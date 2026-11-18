@@ -5,9 +5,10 @@
  *
  * Entry point: NextAuth's signIn callback redirects here after an OAuth
  * sign-in where no matching BCC account was found, with
- * ?email=<email>&provider=<p>#pt=<token> (lib/auth.ts completeProfileUrl;
- * email omitted when the provider didn't supply one — currently always the
- * case for Twitter). The token is in the FRAGMENT so no server ever sees it.
+ * ?email=<email>&provider=<p> (lib/auth.ts completeProfileUrl; email
+ * omitted when the provider didn't supply one — currently always the case
+ * for Twitter). The provider token is NOT in the URL: it arrives in a
+ * short-lived cookie scoped to this path (lib/auth/provider-token-handoff.ts).
  *
  * Flow:
  *   1. User picks a handle (and optionally edits their display name).
@@ -20,10 +21,9 @@
  *
  * The provider_token is short-lived (15 min). On expiry, show an error
  * with a link back to /login so they can restart the OAuth flow. It is
- * read once at mount, held in memory and removed from the URL right away,
- * so it never stays in the address bar or browser history. The server
- * render cannot see a fragment, so the page shows a brief "reading" card
- * until mount — never a "Session expired" flash.
+ * read once at mount, held in memory, and the cookie is deleted right
+ * away. The token is read in the browser, so the server render shows a
+ * brief "reading" card until mount — never a "Session expired" flash.
  *
  * Validation errors (handle taken / invalid, email taken / invalid) leave
  * the provider_token intact on the backend so the user can correct and
@@ -43,6 +43,7 @@ import { BccApiError } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
+import { takeProviderTokenCookie } from "@/lib/auth/provider-token-handoff";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -62,14 +63,25 @@ const ERROR_COPY: Record<string, string> = {
 };
 
 /**
- * Read the provider token from the URL and remove it, without a navigation
- * or a new history entry. Other params stay. Returns "" when there is none.
+ * The provider token for this sign-up, taken exactly once: from the cookie
+ * lib/auth.ts sets (deleted as it is read), else from the URL. Any token in
+ * the URL is removed either way. Returns "" when there is none.
+ */
+function takeProviderToken(): string {
+  const fromCookie = takeProviderTokenCookie();
+  const fromUrl = takeProviderTokenFromUrl();
+  return fromCookie !== "" ? fromCookie : fromUrl;
+}
+
+/**
+ * DEPLOY SKEW ONLY — remove after one deploy cycle. Read a provider token
+ * from the URL and remove it, without a navigation or a new history entry.
+ * Other params stay. Returns "" when there is none.
  *
- * The fragment (`#pt=`) is where lib/auth.ts puts it. A query `?pt=` is
- * still accepted — and scrubbed — for a redirect issued by a deployment
- * from before the fragment (deploy skew); it can be dropped later.
- * Next keeps `useSearchParams` in step with `history.replaceState`, so the
- * page must hold its own copy.
+ * Earlier deployments put the token in the fragment (`#pt=`) and, before
+ * that, the query (`?pt=`). A redirect one of them issued can still arrive,
+ * so both are still accepted and scrubbed. Next keeps `useSearchParams` in
+ * step with `history.replaceState`, so the page must hold its own copy.
  */
 function takeProviderTokenFromUrl(): string {
   const url = new URL(window.location.href);
@@ -90,18 +102,17 @@ function takeProviderTokenFromUrl(): string {
 function CompleteProfileContent() {
   const router       = useRouter();
   const searchParams = useSearchParams();
-  // The provider token is a credential: read it once, at mount, then take
-  // it out of the URL so a later visitor to this history entry, or anyone
-  // handed the address, cannot replay it. `undefined` until then — the
-  // server render cannot see a fragment.
+  // The provider token is a credential: read it once, at mount, and delete
+  // the cookie (and scrub any URL copy) so nothing later can replay it.
+  // `undefined` until then — it is read in the browser, not the server.
   const [pt, setPt]  = useState<string | undefined>(undefined);
   // Taken exactly once: StrictMode runs effects twice in development, and
-  // the second run would find the URL already scrubbed.
+  // the second run would find the cookie already deleted.
   const tokenTaken   = useRef(false);
   useEffect(() => {
     if (tokenTaken.current) return;
     tokenTaken.current = true;
-    setPt(takeProviderTokenFromUrl());
+    setPt(takeProviderToken());
   }, []);
   const needsEmail   = (searchParams.get("email") ?? "") === "";
   // `?provider=` is appended by the OAuth callback (lib/auth.ts).

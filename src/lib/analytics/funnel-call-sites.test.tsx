@@ -184,8 +184,9 @@ describe("signup_completed marker at each account-creation point", () => {
     ["google", "google"],
     ["twitter", "x"],
   ])("oauth: complete-profile success with ?provider=%s marks %s", async (provider, method) => {
-    // The OAuth callback puts the token in the fragment (lib/auth.ts).
-    window.history.replaceState(null, "", "/signup/complete-profile#pt=provider-token");
+    // The OAuth callback hands the token over in a cookie (lib/auth.ts).
+    window.history.replaceState(null, "", "/signup/complete-profile");
+    document.cookie = "bcc_oauth_pt=provider-token; Path=/signup/complete-profile";
     searchParams.set("email", "a@b.co");
     searchParams.set("provider", provider);
     render(<CompleteProfilePage />);
@@ -196,8 +197,9 @@ describe("signup_completed marker at each account-creation point", () => {
   });
 
   it("oauth: no marker when ?provider= is missing or unknown", async () => {
-    // The OAuth callback puts the token in the fragment (lib/auth.ts).
-    window.history.replaceState(null, "", "/signup/complete-profile#pt=provider-token");
+    // The OAuth callback hands the token over in a cookie (lib/auth.ts).
+    window.history.replaceState(null, "", "/signup/complete-profile");
+    document.cookie = "bcc_oauth_pt=provider-token; Path=/signup/complete-profile";
     searchParams.set("email", "a@b.co");
     searchParams.set("provider", "github");
     render(<CompleteProfilePage />);

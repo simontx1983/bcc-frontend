@@ -36,11 +36,18 @@ import type { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import TwitterProvider from "next-auth/providers/twitter";
+import { cookies } from "next/headers";
 
 import { analyticsIdFor } from "@/lib/analytics/analytics-id";
+import { appOrigin } from "@/lib/app-origin";
 import { bearerFailsConsistencyCheck, readBearerConsistencyClaims } from "@/lib/auth/bearer-claims";
 import { parseSuspendedCredential } from "@/lib/auth/auth-flags";
 import { parseCanModerateCredential } from "@/lib/auth/can-moderate";
+import {
+  PROVIDER_TOKEN_COOKIE,
+  PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
+  PROVIDER_TOKEN_COOKIE_PATH,
+} from "@/lib/auth/provider-token-handoff";
 import { clientEnv, serverEnv } from "@/lib/env";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
 import type { ApiSuccess, AuthTokenResponse } from "@/lib/api/types";
@@ -224,32 +231,43 @@ async function callBccAuth(
 }
 
 /**
- * Where a new OAuth member goes to pick a handle.
- *
- * The provider token is a credential, so it rides in the URL FRAGMENT
- * (`#pt=`), never the query: a fragment is never sent to a server (no
- * request log records it), never appears in a Referer, and is not part of
- * the page segment key Next stores in history.state. The page reads it
- * once at mount and removes it from the URL.
+ * Where a new OAuth member goes to pick a handle. The URL never carries the
+ * provider token: handOffProviderToken() puts it in a cookie.
  *
  * Twitter doesn't return an email, so `email` is "" and the param is
  * omitted — the page treats a missing param as "collect one". `provider`
  * is for the `signup_completed` analytics method: a provider name, never
  * an identifier, and the page validates it against a closed set.
  */
-export function completeProfileUrl(input: {
-  providerToken: string;
-  email: string;
-  provider: string;
-}): string {
+export function completeProfileUrl(input: { email: string; provider: string }): string {
   const query = new URLSearchParams();
   if (input.email !== "") query.set("email", input.email);
   if (input.provider === "google" || input.provider === "twitter") {
     query.set("provider", input.provider);
   }
   const qs = query.toString();
-  const fragment = new URLSearchParams({ pt: input.providerToken }).toString();
-  return `/signup/complete-profile${qs === "" ? "" : `?${qs}`}#${fragment}`;
+  return `/signup/complete-profile${qs === "" ? "" : `?${qs}`}`;
+}
+
+/**
+ * Hand the provider token to /signup/complete-profile in a short-lived
+ * cookie that only that path receives (lib/auth/provider-token-handoff.ts
+ * says why it is not in the URL).
+ *
+ * Called from the signIn callback, which runs inside NextAuth's App Router
+ * route handler: Next merges a cookie set there into the handler's
+ * response, so it arrives on the same 302 as the redirect. Secure exactly
+ * when this app is served over https, as NextAuth's own cookies are (local
+ * dev runs on http://localhost).
+ */
+export async function handOffProviderToken(providerToken: string): Promise<void> {
+  (await cookies()).set(PROVIDER_TOKEN_COOKIE, providerToken, {
+    path:     PROVIDER_TOKEN_COOKIE_PATH,
+    maxAge:   PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
+    sameSite: "lax",
+    secure:   appOrigin().startsWith("https://"),
+    httpOnly: false,
+  });
 }
 
 /**
@@ -507,10 +525,12 @@ export const authOptions: NextAuthOptions = {
         });
 
         if ("status" in result && result.status === "handle_required") {
+          // If the cookie cannot be set, sign-in fails (catch below)
+          // rather than putting the token in the URL.
+          await handOffProviderToken(result.provider_token);
           return completeProfileUrl({
-            providerToken: result.provider_token,
-            email:         result.email,
-            provider:      account.provider,
+            email:    result.email,
+            provider: account.provider,
           });
         }
 
