@@ -304,6 +304,17 @@ describe("deploy skew: a redirect from an earlier deployment", () => {
     expect((await submitHandle())["provider_token"]).toBe(TOKEN);
   });
 
+  it("a URL an earlier page left behind (?email=, token already scrubbed): the expired card, and the address is scrubbed", async () => {
+    // #316's page scrubbed #pt= but kept ?email=, so a copied or
+    // bookmarked address can still hold it.
+    arriveAt(LEGACY_QUERY);
+    render(<CompleteProfilePage />);
+
+    expect(await screen.findByText("Session expired")).toBeInTheDocument();
+    expect(window.location.href).not.toContain("example.com");
+    expect(`${window.location.pathname}${window.location.search}`).toBe(ARRIVAL);
+  });
+
   it("an X redirect (no ?email=) still asks for an email", async () => {
     arriveAt(`/signup/complete-profile?provider=twitter#pt=${TOKEN}`);
     render(<CompleteProfilePage />);
