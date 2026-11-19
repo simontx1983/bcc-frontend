@@ -4,11 +4,12 @@
  * OAuth complete-profile page — /signup/complete-profile
  *
  * Entry point: NextAuth's signIn callback redirects here after an OAuth
- * sign-in where no matching BCC account was found, with
- * ?email=<email>&provider=<p> (lib/auth.ts completeProfileUrl; email
- * omitted when the provider didn't supply one — currently always the case
- * for Twitter). The provider token is NOT in the URL: it arrives in a
- * short-lived cookie scoped to this path (lib/auth/provider-token-handoff.ts).
+ * sign-in where no matching BCC account was found, with ?provider=<p>
+ * (lib/auth.ts completeProfileUrl). The provider token and whether to ask
+ * for an email (the provider supplied none — always the case for Twitter)
+ * are NOT in the URL: they arrive in a short-lived cookie scoped to this
+ * path (lib/auth/provider-token-handoff.ts). The address itself never
+ * reaches the browser.
  *
  * Flow:
  *   1. User picks a handle (and optionally edits their display name).
@@ -43,7 +44,7 @@ import { BccApiError } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
-import { takeProviderTokenCookie } from "@/lib/auth/provider-token-handoff";
+import { type ProviderHandoff, takeProviderHandoffCookie } from "@/lib/auth/provider-token-handoff";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -63,40 +64,49 @@ const ERROR_COPY: Record<string, string> = {
 };
 
 /**
- * The provider token for this sign-up, taken exactly once: from the cookie
- * lib/auth.ts sets (deleted as it is read), else from the URL. Any token in
- * the URL is removed either way. Returns "" when there is none.
+ * The handoff for this sign-up, taken exactly once: from the cookie
+ * lib/auth.ts sets (deleted as it is read), else from the URL. Any token or
+ * email address in the URL is removed either way. `pt` is "" when there is
+ * no token.
  */
-function takeProviderToken(): string {
-  const fromCookie = takeProviderTokenCookie();
-  const fromUrl = takeProviderTokenFromUrl();
-  return fromCookie !== "" ? fromCookie : fromUrl;
+function takeHandoff(): ProviderHandoff {
+  const fromCookie = takeProviderHandoffCookie();
+  const fromUrl = takeHandoffFromUrl();
+  return fromCookie ?? fromUrl;
 }
 
 /**
  * DEPLOY SKEW ONLY — remove after one deploy cycle. Read a provider token
- * from the URL and remove it, without a navigation or a new history entry.
- * Other params stay. Returns "" when there is none.
+ * and the email param from the URL and remove both, without a navigation
+ * or a new history entry. Other params stay.
  *
  * Earlier deployments put the token in the fragment (`#pt=`) and, before
- * that, the query (`?pt=`). A redirect one of them issued can still arrive,
- * so both are still accepted and scrubbed. Next keeps `useSearchParams` in
- * step with `history.replaceState`, so the page must hold its own copy.
+ * that, the query (`?pt=`), and the provider's address in `?email=` (absent
+ * when there was none to collect). A redirect one of them issued can still
+ * arrive, so they are still accepted and scrubbed. Next keeps
+ * `useSearchParams` in step with `history.replaceState`, so the page must
+ * hold its own copy.
  */
-function takeProviderTokenFromUrl(): string {
+function takeHandoffFromUrl(): ProviderHandoff {
   const url = new URL(window.location.href);
   const fragment = new URLSearchParams(url.hash.replace(/^#/, ""));
-  const token = fragment.get("pt") ?? url.searchParams.get("pt") ?? "";
-  if (!fragment.has("pt") && !url.searchParams.has("pt")) return token;
+  const handoff = {
+    pt:           fragment.get("pt") ?? url.searchParams.get("pt") ?? "",
+    collectEmail: (url.searchParams.get("email") ?? "") === "",
+  };
+  if (!fragment.has("pt") && !url.searchParams.has("pt") && !url.searchParams.has("email")) {
+    return handoff;
+  }
   fragment.delete("pt");
   url.searchParams.delete("pt");
+  url.searchParams.delete("email");
   const hash = fragment.toString();
   window.history.replaceState(
     null,
     "",
     `${url.pathname}${url.search}${hash === "" ? "" : `#${hash}`}`,
   );
-  return token;
+  return handoff;
 }
 
 function CompleteProfileContent() {
@@ -105,16 +115,17 @@ function CompleteProfileContent() {
   // The provider token is a credential: read it once, at mount, and delete
   // the cookie (and scrub any URL copy) so nothing later can replay it.
   // `undefined` until then — it is read in the browser, not the server.
-  const [pt, setPt]  = useState<string | undefined>(undefined);
+  const [handoff, setHandoff] = useState<ProviderHandoff | undefined>(undefined);
   // Taken exactly once: StrictMode runs effects twice in development, and
   // the second run would find the cookie already deleted.
   const tokenTaken   = useRef(false);
   useEffect(() => {
     if (tokenTaken.current) return;
     tokenTaken.current = true;
-    setPt(takeProviderToken());
+    setHandoff(takeHandoff());
   }, []);
-  const needsEmail   = (searchParams.get("email") ?? "") === "";
+  const pt           = handoff?.pt;
+  const needsEmail   = handoff?.collectEmail === true;
   // `?provider=` is appended by the OAuth callback (lib/auth.ts).
   const signupMethod = signupMethodForProvider(searchParams.get("provider"));
 

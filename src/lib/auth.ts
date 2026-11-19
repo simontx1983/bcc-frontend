@@ -47,6 +47,8 @@ import {
   PROVIDER_TOKEN_COOKIE,
   PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
   PROVIDER_TOKEN_COOKIE_PATH,
+  providerHandoffCookieValue,
+  type ProviderHandoff,
 } from "@/lib/auth/provider-token-handoff";
 import { clientEnv, serverEnv } from "@/lib/env";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
@@ -231,28 +233,24 @@ async function callBccAuth(
 }
 
 /**
- * Where a new OAuth member goes to pick a handle. The URL never carries the
- * provider token: handOffProviderToken() puts it in a cookie.
+ * Where a new OAuth member goes to pick a handle. The URL carries neither
+ * the provider token nor the email address: handOffToCompleteProfile()
+ * puts what the page needs in a cookie.
  *
- * Twitter doesn't return an email, so `email` is "" and the param is
- * omitted — the page treats a missing param as "collect one". `provider`
- * is for the `signup_completed` analytics method: a provider name, never
- * an identifier, and the page validates it against a closed set.
+ * `provider` is for the `signup_completed` analytics method: a provider
+ * name, never an identifier, and the page validates it against a closed
+ * set.
  */
-export function completeProfileUrl(input: { email: string; provider: string }): string {
-  const query = new URLSearchParams();
-  if (input.email !== "") query.set("email", input.email);
-  if (input.provider === "google" || input.provider === "twitter") {
-    query.set("provider", input.provider);
-  }
-  const qs = query.toString();
-  return `/signup/complete-profile${qs === "" ? "" : `?${qs}`}`;
+export function completeProfileUrl(provider: string): string {
+  return provider === "google" || provider === "twitter"
+    ? `/signup/complete-profile?provider=${provider}`
+    : "/signup/complete-profile";
 }
 
 /**
- * Hand the provider token to /signup/complete-profile in a short-lived
- * cookie that only that path receives (lib/auth/provider-token-handoff.ts
- * says why it is not in the URL).
+ * Hand the provider token, and whether to ask for an email, to
+ * /signup/complete-profile in a short-lived cookie that only that path
+ * receives (lib/auth/provider-token-handoff.ts says why not the URL).
  *
  * Called from the signIn callback, which runs inside NextAuth's App Router
  * route handler: Next merges a cookie set there into the handler's
@@ -260,8 +258,8 @@ export function completeProfileUrl(input: { email: string; provider: string }): 
  * when this app is served over https, as NextAuth's own cookies are (local
  * dev runs on http://localhost).
  */
-export async function handOffProviderToken(providerToken: string): Promise<void> {
-  (await cookies()).set(PROVIDER_TOKEN_COOKIE, providerToken, {
+export async function handOffToCompleteProfile(handoff: ProviderHandoff): Promise<void> {
+  (await cookies()).set(PROVIDER_TOKEN_COOKIE, providerHandoffCookieValue(handoff), {
     path:     PROVIDER_TOKEN_COOKIE_PATH,
     maxAge:   PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
     sameSite: "lax",
@@ -526,12 +524,14 @@ export const authOptions: NextAuthOptions = {
 
         if ("status" in result && result.status === "handle_required") {
           // If the cookie cannot be set, sign-in fails (catch below)
-          // rather than putting the token in the URL.
-          await handOffProviderToken(result.provider_token);
-          return completeProfileUrl({
-            email:    result.email,
-            provider: account.provider,
+          // rather than putting the token in the URL. The page asks for
+          // an email only when the provider gave none (X never does); the
+          // address itself stays on the backend's token.
+          await handOffToCompleteProfile({
+            pt:           result.provider_token,
+            collectEmail: result.email === "",
           });
+          return completeProfileUrl(account.provider);
         }
 
         return true;

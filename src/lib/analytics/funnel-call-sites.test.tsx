@@ -18,6 +18,12 @@ import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 import type * as AnalyticsModule from "@/lib/analytics/posthog";
 
+import {
+  PROVIDER_TOKEN_COOKIE,
+  PROVIDER_TOKEN_COOKIE_PATH,
+  providerHandoffCookieValue,
+} from "@/lib/auth/provider-token-handoff";
+
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
@@ -73,6 +79,12 @@ const { WalletSignupPrompt } = await import("@/components/auth/WalletSignupPromp
 const { SSOButton } = await import("@/components/auth/AuthCard");
 const VerifyEmailPage = (await import("@/app/(auth)/verify-email/page")).default;
 const CompleteProfilePage = (await import("@/app/(auth)/signup/complete-profile/page")).default;
+
+/** The OAuth callback's handoff cookie (lib/auth.ts), as the browser holds it after the 302. */
+function plantProviderHandoff() {
+  const value = providerHandoffCookieValue({ pt: "provider-token", collectEmail: false });
+  document.cookie = `${PROVIDER_TOKEN_COOKIE}=${encodeURIComponent(value)}; Path=${PROVIDER_TOKEN_COOKIE_PATH}`;
+}
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -186,8 +198,7 @@ describe("signup_completed marker at each account-creation point", () => {
   ])("oauth: complete-profile success with ?provider=%s marks %s", async (provider, method) => {
     // The OAuth callback hands the token over in a cookie (lib/auth.ts).
     window.history.replaceState(null, "", "/signup/complete-profile");
-    document.cookie = "bcc_oauth_pt=provider-token; Path=/signup/complete-profile";
-    searchParams.set("email", "a@b.co");
+    plantProviderHandoff();
     searchParams.set("provider", provider);
     render(<CompleteProfilePage />);
     typeHandle("tester");
@@ -199,8 +210,7 @@ describe("signup_completed marker at each account-creation point", () => {
   it("oauth: no marker when ?provider= is missing or unknown", async () => {
     // The OAuth callback hands the token over in a cookie (lib/auth.ts).
     window.history.replaceState(null, "", "/signup/complete-profile");
-    document.cookie = "bcc_oauth_pt=provider-token; Path=/signup/complete-profile";
-    searchParams.set("email", "a@b.co");
+    plantProviderHandoff();
     searchParams.set("provider", "github");
     render(<CompleteProfilePage />);
     typeHandle("tester");

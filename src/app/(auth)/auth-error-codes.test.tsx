@@ -22,6 +22,11 @@ import {
   clearPendingVerificationEmail,
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
+import {
+  PROVIDER_TOKEN_COOKIE,
+  PROVIDER_TOKEN_COOKIE_PATH,
+  providerHandoffCookieValue,
+} from "@/lib/auth/provider-token-handoff";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -62,6 +67,12 @@ const { SignupPageClient } = await import("@/app/(auth)/signup/SignupPageClient"
 const ResetPasswordPage = (await import("@/app/(auth)/reset-password/page")).default;
 const CompleteProfilePage = (await import("@/app/(auth)/signup/complete-profile/page")).default;
 const VerifyEmailPage = (await import("@/app/(auth)/verify-email/page")).default;
+
+/** The OAuth callback's handoff cookie (lib/auth.ts), as the browser holds it after the 302. */
+function plantProviderHandoff() {
+  const value = providerHandoffCookieValue({ pt: "provider-token", collectEmail: false });
+  document.cookie = `${PROVIDER_TOKEN_COOKIE}=${encodeURIComponent(value)}; Path=${PROVIDER_TOKEN_COOKIE_PATH}`;
+}
 
 const breached = () =>
   new BccApiError("bcc_password_breached", "RAW SERVER TEXT", 422, null);
@@ -200,8 +211,7 @@ describe("oauth-complete: another submit for this token is in flight", () => {
   it("says to try again and keeps the form, not the session-expired card", async () => {
     // The OAuth callback hands the token over in a cookie (lib/auth.ts).
     window.history.replaceState(null, "", "/signup/complete-profile");
-    document.cookie = "bcc_oauth_pt=provider-token; Path=/signup/complete-profile";
-    searchParams.set("email", "jo@example.com");
+    plantProviderHandoff();
     h.oauthComplete.mockRejectedValue(new BccApiError("bcc_unavailable", "RAW SERVER TEXT", 503, null));
     render(<CompleteProfilePage />);
 
