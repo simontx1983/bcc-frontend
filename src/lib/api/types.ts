@@ -4929,10 +4929,30 @@ export interface AdminValidatorPageRelationships {
   conflict_users: Array<{ user: AdminUserRef; verification: ValidatorOwnerVerification }>;
   /** The revoke reasons to offer, in order. Never hard-coded client-side. */
   revoke_reasons: AdminValidatorRevokeReason[];
+  /**
+   * The page's team, pending invites included (PR B3). Optional: a server
+   * without the team service omits it, and the team panel says so.
+   */
+  team?: ValidatorTeamMembership[];
+  /**
+   * Server-decided, by the same D3 check as the owner lock: `false` ONLY
+   * for an unowned page or a staff-verified owner. Staff may add or remove
+   * team members only on an explicit `false`; true, missing or not a
+   * boolean reads as locked (fail closed), and the owner manages the team.
+   */
+  team_locked_for_staff?: boolean;
+  /** The staff team-removal reasons, in order; separate from `revoke_reasons`. */
+  team_remove_reasons?: AdminValidatorRevokeReason[];
 }
 
+/** An ownership write: password, then a code emailed to the admin. */
+export type ValidatorOwnerStepUpAction = "link_owner" | "revoke_owner" | "cancel_link";
+
+/** A staff team change: the password only; no code is sent. */
+export type ValidatorTeamStepUpAction = "add_team_member" | "remove_team_member";
+
 /** The write a step-up is bound to. */
-export type ValidatorStepUpAction = "link_owner" | "revoke_owner" | "cancel_link";
+export type ValidatorStepUpAction = ValidatorOwnerStepUpAction | ValidatorTeamStepUpAction;
 
 /**
  * POST /admin/validator-pages/:pageId/step-up. V1's credential is the
@@ -4942,6 +4962,12 @@ export interface ValidatorStepUpStartRequest {
   action: ValidatorStepUpAction;
   target_user_id: number;
   current_password: string;
+  /**
+   * `add_team_member` only: the role being granted, which the step-up is
+   * bound to. Every other action sends none: the server binds ownership
+   * actions to the owner role, and a remove to the member's current role.
+   */
+  role?: ValidatorTeamRole;
 }
 
 /** Times are seconds from now. The address the code went to is never sent. */
@@ -4958,9 +4984,13 @@ export interface ValidatorStepUpResendResponse {
   resend_after: number;
 }
 
-/** What every V1 write carries to prove the step-up. */
-export interface ValidatorStepUpProof {
+/** What a staff team write carries: the password-only step-up's id, and no code. */
+export interface ValidatorStepUpPasswordProof {
   step_up_id: string;
+}
+
+/** What an ownership write carries to prove the step-up. */
+export interface ValidatorStepUpProof extends ValidatorStepUpPasswordProof {
   code: string;
 }
 
@@ -4999,6 +5029,30 @@ export interface CancelValidatorOwnerLinkResponse {
   cancelled: true;
   /** The owner the cancelled link had replaced, now restored; null if none. */
   restored_owner: AdminUserRef | null;
+}
+
+/**
+ * POST /admin/validator-pages/:pageId/team (PR B3). A staff add is an
+ * invite: the member still accepts it. Answers 201 `ValidatorTeamMembershipResponse`
+ * with a pending membership (`added_by: null`, `added_by_staff: true`).
+ */
+export interface StaffAddValidatorTeamMemberRequest extends ValidatorStepUpPasswordProof {
+  user_id: number;
+  role: ValidatorTeamRole;
+  /** Optional (empty string), ≤2000. Staff-only: never shown to members. */
+  evidence_note: string;
+}
+
+/**
+ * POST /admin/validator-pages/:pageId/team/:membershipId/remove. Removes
+ * an active member or cancels a pending invite. Answers
+ * `RemoveValidatorTeamMemberResponse`.
+ */
+export interface StaffRemoveValidatorTeamMemberRequest extends ValidatorStepUpPasswordProof {
+  /** A `key` from the page's `team_remove_reasons`. */
+  reason: string;
+  /** Optional (empty string), ≤2000. */
+  note: string;
 }
 
 /**

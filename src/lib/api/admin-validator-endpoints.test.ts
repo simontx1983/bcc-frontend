@@ -22,6 +22,8 @@ const {
   resendValidatorStepUp,
   revokeValidatorOwner,
   searchAdminUsers,
+  staffAddValidatorTeamMember,
+  staffRemoveValidatorTeamMember,
   startValidatorStepUp,
 } = await import("@/lib/api/admin-validator-endpoints");
 
@@ -144,5 +146,21 @@ describe("step-up and ownership writes (PR B)", () => {
     await cancelValidatorOwnerLink(40, 77, { note: "", ...proof });
     expect(pathOf()).toBe("admin/validator-pages/40/relationships/77/cancel");
     expect(optionsOf()).toEqual({ method: "POST", body: { note: "", ...proof } });
+  });
+});
+
+describe("staff team writes (PR B3)", () => {
+  it("POSTs a staff add to the page's team route with {step_up_id} and no code", async () => {
+    const body = { user_id: 12, role: "representative" as const, evidence_note: "", step_up_id: "su-1" };
+    await staffAddValidatorTeamMember(40, body);
+    expect(pathOf()).toBe("admin/validator-pages/40/team");
+    expect(optionsOf()).toEqual({ method: "POST", body });
+  });
+
+  it("POSTs a staff remove to the membership's remove route", async () => {
+    const body = { reason: "member_requested", note: "", step_up_id: "su-1" };
+    await staffRemoveValidatorTeamMember(40, 71, body);
+    expect(pathOf()).toBe("admin/validator-pages/40/team/71/remove");
+    expect(optionsOf()).toEqual({ method: "POST", body });
   });
 });

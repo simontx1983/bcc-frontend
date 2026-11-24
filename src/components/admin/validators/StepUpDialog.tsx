@@ -1,15 +1,21 @@
 "use client";
 
 /**
- * StepUpDialog — the owner-level confirmation every validator admin V1
- * write passes: the admin's password, then a code emailed to their
- * account address. Shared by link, revoke and cancel.
+ * StepUpDialog — the confirmation every validator admin write passes.
+ * An ownership write (link, revoke, cancel) takes the admin's password,
+ * then a code emailed to their account address. A staff team change
+ * (add, remove) takes the password only: no code is sent.
  *
  *   Step 1 "Confirm it's you": POST step-up {action, target_user_id,
  *          current_password}. The password is checked there, so a wrong
- *          one sends no email.
+ *          one sends no email. A team change runs the caller's write with
+ *          {step_up_id} straight away and never reaches step 2.
  *   Step 2 "Enter the code": "Resend code" waits out `resend_after`;
  *          "Confirm" runs the caller's write with {step_up_id, code}.
+ *
+ * Which path an action takes is fixed by its type: the props tie each
+ * action to the proof its write accepts, so a team write can't be handed
+ * a code and an ownership write can't skip one.
  *
  * The address the code went to is never shown (the server never sends
  * it). The password and code live only in this component's state: they
@@ -46,6 +52,7 @@ import {
 import { PasswordConfirmField } from "@/components/admin/validators/PasswordConfirmField";
 import { OneTimeCodeInput } from "@/components/auth/OneTimeCodeInput";
 import { Dialog } from "@/components/ui/Dialog";
+import { TEAM_CONFLICT_COPY } from "@/components/validator-team/team-copy";
 import { useResendValidatorStepUp, useStartValidatorStepUp } from "@/hooks/useAdminValidators";
 import {
   conflictReason,
@@ -58,11 +65,18 @@ import {
 } from "@/lib/api/admin-errors";
 import { isCode, isServiceUnavailable } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
-import type { ValidatorStepUpAction, ValidatorStepUpProof } from "@/lib/api/types";
+import type {
+  ValidatorOwnerStepUpAction,
+  ValidatorStepUpPasswordProof,
+  ValidatorStepUpProof,
+  ValidatorTeamRole,
+  ValidatorTeamStepUpAction,
+} from "@/lib/api/types";
 
 export const STEP_UP_COPY = {
   passwordHeading: "Confirm it's you",
   passwordIntro: "Enter your password. We'll then email a code to your account address.",
+  passwordOnlyIntro: "Enter your password to confirm this change.",
   codeHeading: "Enter the code",
   emailed: "We emailed a code to your account address.",
   wrongPassword: "That password isn't right.",
@@ -146,7 +160,10 @@ export function stepUpErrorOutcome(
   }
   if (isOwnershipConflict(err)) {
     const reason = conflictReason(err);
-    return { kind: "close", message: (reason !== null ? CONFLICT_COPY[reason] : undefined) ?? CONFLICT_FALLBACK_COPY };
+    // A staff team change refuses with the team's reasons (already_member, …).
+    const message =
+      reason !== null ? (CONFLICT_COPY[reason] ?? TEAM_CONFLICT_COPY[reason]) : undefined;
+    return { kind: "close", message: message ?? CONFLICT_FALLBACK_COPY };
   }
   if (isAdminIdNotFound(err)) return { kind: "close", message: STEP_UP_COPY.vanished };
   if (isCode(err, "bcc_invalid_request")) {
@@ -162,11 +179,11 @@ export function stepUpErrorOutcome(
 }
 
 /** The write a confirmed step-up unlocks, supplied by the caller. */
-export interface StepUpWrite {
+export interface StepUpWrite<P = ValidatorStepUpProof> {
   /** The write's mutation is in flight. */
   isPending: boolean;
   /**
-   * The write mutation's `reset`. Called on a failed write so the code it
+   * The write mutation's `reset`. Called on a failed write so the proof it
    * carried leaves the mutation's variables at once.
    */
   reset: () => void;
@@ -174,17 +191,18 @@ export interface StepUpWrite {
    * Run the write with the proof. Success is the caller's to handle (it
    * closes this dialog); a failure goes to `onError`.
    */
-  run: (proof: ValidatorStepUpProof, onError: (err: unknown) => void) => void;
+  run: (proof: P, onError: (err: unknown) => void) => void;
 }
 
-export interface StepUpDialogProps {
+interface StepUpDialogBaseProps {
   pageId: number;
-  action: ValidatorStepUpAction;
-  /** The user the write acts on: the owner to link, revoke or cancel. */
+  /**
+   * The user the write acts on: the owner to link, revoke or cancel, or
+   * the member to add or remove.
+   */
   targetUserId: number;
   /** The dialog's name and eyebrow, e.g. "Link an owner". */
   title: string;
-  write: StepUpWrite;
   /** A 409 or a vanished link: close, show `message`, refresh. */
   onConflict: (message: string) => void;
   /**
@@ -196,21 +214,45 @@ export interface StepUpDialogProps {
   onClose: () => void;
 }
 
+/** An ownership write: password, then the emailed code. */
+export interface OwnerStepUpDialogProps extends StepUpDialogBaseProps {
+  action: ValidatorOwnerStepUpAction;
+  write: StepUpWrite<ValidatorStepUpProof>;
+}
+
+/** A staff team add: the password only, bound to the role being granted. */
+export interface AddTeamMemberStepUpDialogProps extends StepUpDialogBaseProps {
+  action: Extract<ValidatorTeamStepUpAction, "add_team_member">;
+  role: ValidatorTeamRole;
+  write: StepUpWrite<ValidatorStepUpPasswordProof>;
+}
+
+/**
+ * A staff team remove: the password only. No role is sent: the server
+ * binds the step-up to the member's current role when it starts.
+ */
+export interface RemoveTeamMemberStepUpDialogProps extends StepUpDialogBaseProps {
+  action: Extract<ValidatorTeamStepUpAction, "remove_team_member">;
+  write: StepUpWrite<ValidatorStepUpPasswordProof>;
+}
+
+export type TeamStepUpDialogProps = AddTeamMemberStepUpDialogProps | RemoveTeamMemberStepUpDialogProps;
+
+export type StepUpDialogProps = OwnerStepUpDialogProps | TeamStepUpDialogProps;
+
+/** A team change sends no code: the password-only step-up's id is the whole proof. */
+function isPasswordOnly(props: StepUpDialogProps): props is TeamStepUpDialogProps {
+  return props.action === "add_team_member" || props.action === "remove_team_member";
+}
+
 interface ActiveStepUp {
   id: string;
   expiresIn: number;
 }
 
-export function StepUpDialog({
-  pageId,
-  action,
-  targetUserId,
-  title,
-  write,
-  onConflict,
-  onFieldError,
-  onClose,
-}: StepUpDialogProps) {
+export function StepUpDialog(props: StepUpDialogProps) {
+  const { pageId, action, targetUserId, title, write, onConflict, onFieldError, onClose } = props;
+  const passwordOnly = isPasswordOnly(props);
   const start = useStartValidatorStepUp(pageId);
   const resend = useResendValidatorStepUp();
 
@@ -309,13 +351,28 @@ export function StepUpDialog({
     latch.current = true;
     setError(null);
     start.mutate(
-      { action, target_user_id: targetUserId, current_password: password },
+      {
+        action,
+        target_user_id: targetUserId,
+        current_password: password,
+        // Only an add names a role; the server reads a remove's from the membership.
+        ...(props.action === "add_team_member" ? { role: props.role } : {}),
+      },
       {
         onSuccess: (res) => {
-          latch.current = false;
           // Drop the password from the mutation's state and this component's.
           start.reset();
           setPassword("");
+          if (isPasswordOnly(props)) {
+            // No code was sent: the step-up's id is the whole proof. The
+            // latch holds until the write settles (handleError frees it).
+            props.write.run({ step_up_id: res.step_up_id }, (err) => {
+              props.write.reset();
+              handleError(err);
+            });
+            return;
+          }
+          latch.current = false;
           setStepUp({ id: res.step_up_id, expiresIn: res.expires_in });
           setResendIn(res.resend_after);
           setCode("");
@@ -340,12 +397,13 @@ export function StepUpDialog({
       refocus();
       return;
     }
+    if (isPasswordOnly(props)) return;
     latch.current = true;
     setError(null);
     setNotice(null);
-    write.run({ step_up_id: stepUp.id, code }, (err) => {
+    props.write.run({ step_up_id: stepUp.id, code }, (err) => {
       // Same for the code a failed write carried.
-      write.reset();
+      props.write.reset();
       handleError(err);
     });
   }
@@ -390,7 +448,9 @@ export function StepUpDialog({
       {step === 1 ? (
         <form noValidate onSubmit={submitPassword} className="mt-2 flex flex-col gap-4">
           <h2 className="bcc-stencil text-2xl text-bcc-text">{STEP_UP_COPY.passwordHeading}</h2>
-          <p className="font-serif text-bcc-text-secondary">{STEP_UP_COPY.passwordIntro}</p>
+          <p className="font-serif text-bcc-text-secondary">
+            {passwordOnly ? STEP_UP_COPY.passwordOnlyIntro : STEP_UP_COPY.passwordIntro}
+          </p>
           <PasswordConfirmField
             ref={passwordRef}
             id={passwordId}
@@ -412,10 +472,16 @@ export function StepUpDialog({
             <button
               type="submit"
               aria-disabled={pending}
-              aria-busy={start.isPending}
+              aria-busy={passwordOnly ? pending : start.isPending}
               className={ADMIN_PRIMARY_BUTTON_CLASS}
             >
-              {start.isPending ? "Checking…" : "Continue"}
+              {passwordOnly
+                ? pending
+                  ? "Confirming…"
+                  : "Confirm"
+                : start.isPending
+                  ? "Checking…"
+                  : "Continue"}
             </button>
           </div>
         </form>

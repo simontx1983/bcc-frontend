@@ -1,8 +1,8 @@
 /**
  * Typed wrappers for the validator admin V1 endpoints: the Validator
  * Directory, one page's relationships, the global and per-page history,
- * the audit-log health check, the admin user search, the step-up, and
- * the owner link / revoke / cancel writes.
+ * the audit-log health check, the admin user search, the step-up, the
+ * owner link / revoke / cancel writes, and the staff team add / remove.
  *
  * Every route is capability-gated server-side (`manage_options`). These
  * wrappers don't pre-validate — the server is the authority, and a 403
@@ -19,13 +19,17 @@ import type {
   CancelValidatorOwnerLinkResponse,
   LinkValidatorOwnerRequest,
   LinkValidatorOwnerResponse,
+  RemoveValidatorTeamMemberResponse,
   RevokeValidatorOwnerRequest,
   RevokeValidatorOwnerResponse,
+  StaffAddValidatorTeamMemberRequest,
+  StaffRemoveValidatorTeamMemberRequest,
   ValidatorRelationshipHealth,
   ValidatorRelationshipHistoryResponse,
   ValidatorStepUpResendResponse,
   ValidatorStepUpStartRequest,
   ValidatorStepUpStartResponse,
+  ValidatorTeamMembershipResponse,
 } from "@/lib/api/types";
 
 export interface AdminValidatorDirectoryParams {
@@ -190,6 +194,29 @@ export function revokeValidatorOwner(
 ): Promise<RevokeValidatorOwnerResponse> {
   return bccFetchAsClient<RevokeValidatorOwnerResponse>(
     `${pagePath(pageId)}/relationships/${linkId}/revoke`,
+    { method: "POST", body },
+  );
+}
+
+/** Staff team add (PR B3): invite a member; they join once they accept. */
+export function staffAddValidatorTeamMember(
+  pageId: number,
+  body: StaffAddValidatorTeamMemberRequest,
+): Promise<ValidatorTeamMembershipResponse> {
+  return bccFetchAsClient<ValidatorTeamMembershipResponse>(`${pagePath(pageId)}/team`, {
+    method: "POST",
+    body,
+  });
+}
+
+/** Staff team remove (PR B3): remove a member, or cancel a pending invite. */
+export function staffRemoveValidatorTeamMember(
+  pageId: number,
+  membershipId: number,
+  body: StaffRemoveValidatorTeamMemberRequest,
+): Promise<RemoveValidatorTeamMemberResponse> {
+  return bccFetchAsClient<RemoveValidatorTeamMemberResponse>(
+    `${pagePath(pageId)}/team/${membershipId}/remove`,
     { method: "POST", body },
   );
 }

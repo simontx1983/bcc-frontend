@@ -13,6 +13,7 @@
  *   — one page's relationships and its own history (PR B).
  * - `useAdminUserSearch(query)` — the debounced admin user picker search.
  * - The step-up and the owner link / revoke / cancel writes (PR B).
+ * - The staff team add / remove writes (PR B3).
  *
  * Retry: an admin denial or a route the server does not have yet cannot
  * succeed on a second attempt, so neither is retried — the screen shows
@@ -32,6 +33,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { MY_TEAM_INVITES_QUERY_KEY, validatorTeamQueryKey } from "@/hooks/useValidatorTeam";
 import {
   cancelValidatorOwnerLink,
   getAdminValidatorDirectory,
@@ -43,6 +45,8 @@ import {
   resendValidatorStepUp,
   revokeValidatorOwner,
   searchAdminUsers,
+  staffAddValidatorTeamMember,
+  staffRemoveValidatorTeamMember,
   startValidatorStepUp,
   type AdminValidatorDirectoryParams,
   type AdminValidatorPageHistoryParams,
@@ -65,13 +69,17 @@ import type {
   CancelValidatorOwnerLinkResponse,
   LinkValidatorOwnerRequest,
   LinkValidatorOwnerResponse,
+  RemoveValidatorTeamMemberResponse,
   RevokeValidatorOwnerRequest,
   RevokeValidatorOwnerResponse,
+  StaffAddValidatorTeamMemberRequest,
+  StaffRemoveValidatorTeamMemberRequest,
   ValidatorRelationshipHealth,
   ValidatorRelationshipHistoryResponse,
   ValidatorStepUpResendResponse,
   ValidatorStepUpStartRequest,
   ValidatorStepUpStartResponse,
+  ValidatorTeamMembershipResponse,
 } from "@/lib/api/types";
 
 const PAGE_SIZE = 25;
@@ -342,4 +350,50 @@ export function useCancelValidatorOwnerLink(pageId: number) {
     CancelValidatorOwnerLinkResponse,
     { linkId: number; body: CancelValidatorOwnerLinkRequest }
   >(pageId, ({ linkId, body }) => cancelValidatorOwnerLink(pageId, linkId, body));
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Staff team add / remove (PR B3)
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * A staff team write changes the admin page's team (route 2), its history
+ * and the log health, plus the members' own team screen and any invite
+ * list it touches (an admin may be on the team too).
+ */
+function refreshStaffTeamReads(queryClient: QueryClient, pageId: number): void {
+  refreshOwnershipReads(queryClient, pageId);
+  void queryClient.invalidateQueries({ queryKey: validatorTeamQueryKey(pageId) });
+  void queryClient.invalidateQueries({ queryKey: MY_TEAM_INVITES_QUERY_KEY });
+}
+
+/** One staff team write: refresh on success and on a 409. */
+function useStaffTeamWrite<TData, TVariables>(
+  pageId: number,
+  mutationFn: (variables: TVariables) => Promise<TData>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<TData, BccApiError, TVariables>({
+    mutationFn,
+    // The variables carry the step-up id; they leave with the dialog.
+    gcTime: SECRET_GC_TIME,
+    onSuccess: () => refreshStaffTeamReads(queryClient, pageId),
+    onError: (err) => {
+      if (isOwnershipConflict(err)) refreshStaffTeamReads(queryClient, pageId);
+    },
+  });
+}
+
+export function useStaffAddValidatorTeamMember(pageId: number) {
+  return useStaffTeamWrite<ValidatorTeamMembershipResponse, StaffAddValidatorTeamMemberRequest>(
+    pageId,
+    (body) => staffAddValidatorTeamMember(pageId, body),
+  );
+}
+
+export function useStaffRemoveValidatorTeamMember(pageId: number) {
+  return useStaffTeamWrite<
+    RemoveValidatorTeamMemberResponse,
+    { membershipId: number; body: StaffRemoveValidatorTeamMemberRequest }
+  >(pageId, ({ membershipId, body }) => staffRemoveValidatorTeamMember(pageId, membershipId, body));
 }

@@ -3,7 +3,8 @@
 /**
  * ValidatorPageAdmin — the admin view of one validator page (validator
  * admin V1, PR B): the header, the owner panel (link / revoke / cancel
- * behind the step-up), and the page's own history.
+ * behind the step-up), the team (staff add / remove, PR B3), and the
+ * page's own history.
  *
  * Everything shown is server-decided: the state, the owner, the staff
  * lock, whether a link is cancellable, and the revoke reasons. A failed
@@ -20,6 +21,7 @@ import { HistoryList } from "@/components/admin/validators/HistoryList";
 import { OwnerNotice, type OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
 import { OwnerPanel } from "@/components/admin/validators/OwnerPanel";
 import { LockedMarker, lockedForStaff, StatePill } from "@/components/admin/validators/StatePill";
+import { TeamStaffPanel } from "@/components/admin/validators/TeamStaffPanel";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import {
   useAdminValidatorPage,
@@ -64,6 +66,7 @@ export function ValidatorPageAdmin({ pageId }: { pageId: number }) {
       )}
       <OwnerNotice notice={notice} />
       <OwnerPanel data={data} onNotice={setNotice} />
+      <TeamStaffPanel data={data} />
       <PageHistory pageId={pageId} />
     </div>
   );
