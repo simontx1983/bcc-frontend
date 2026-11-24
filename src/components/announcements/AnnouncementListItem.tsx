@@ -16,6 +16,7 @@ import { Pin } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 
+import { PostedByLine } from "@/components/identity/PostedByLine";
 import { formatShortDate, formatAbsoluteDateTime } from "@/lib/format";
 import type { Announcement } from "@/lib/api/types";
 
@@ -38,6 +39,7 @@ export function AnnouncementListItem({
     archived_at,
     comment_count,
     links,
+    posted_by,
   } = announcement;
 
   return (
@@ -119,6 +121,7 @@ export function AnnouncementListItem({
         <span className="bcc-mono text-ink-ghost" style={{ fontSize: "11px" }}>
           {comment_count === 1 ? "1 comment" : `${comment_count} comments`}
         </span>
+        <PostedByLine postedBy={posted_by} surface="paper" as="span" />
         {/* Same crossing as PINNED above: 2.95:1 on paper. `text-ink`
             measures 16.92:1 and the underline-on-hover still marks it as
             the way through. */}

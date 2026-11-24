@@ -748,6 +748,16 @@ export interface Card {
    */
   page_stream?: { can_post: boolean } | null;
   /**
+   * PR C — the verified owner's public verification label. Absent on every
+   * backend before SA6's Card PR, and then no badge renders.
+   */
+  owner_verification?: PublicOwnerVerification | null;
+  /**
+   * PR C — the public team (active, opted-in members, server-filtered).
+   * Absent or empty → no team section.
+   */
+  team?: ValidatorPublicTeamMember[];
+  /**
    * F-255 (contract v1.NEXT, §3.2) — is the viewer watching this, and the
    * handle to unwatch it with (`DELETE /me/watching/:follow_id?source=`).
    * THE source of truth for every watch button: never derive it from a
@@ -1637,6 +1647,8 @@ export interface SearchSuggestion {
    *  Constant false on member/community rows (§3.2 — not
    *  on-chain-claimable). */
   is_claim_verified: boolean;
+  /** PR C — when present with a label, replaces the VerifiedBadge. */
+  owner_verification?: PublicOwnerVerification | null;
   /** Pre-built headless route (`/v/:slug`, `/p/:slug`, `/c/:slug`;
    *  v1.70 adds `/halls/:slug` | `/communities/:slug` | `/u/:handle`),
    *  server-validated as a relative internal path. */
@@ -1694,6 +1706,8 @@ export interface ProjectSearchResult {
   /** Verified operator/creator claim (§ verified-wins) — distinct from
    *  the email-verified `verified` flag. Drives the VerifiedBadge. */
   is_claim_verified: boolean;
+  /** PR C — when present with a label, replaces the VerifiedBadge. */
+  owner_verification?: PublicOwnerVerification | null;
   followers: number;
   category: string | null;
   category_slug: string | null;
@@ -2997,6 +3011,10 @@ interface ReviewReplyShared {
     can_delete: CardPermissionEntry;
     can_report: CardPermissionEntry;
   };
+  /** PR C — null or absent = not a team post; anything else is one. */
+  posted_by?: TeamPostedBy | null;
+  /** PR C — team posts only: the only URLs in `body` that may be clickable. */
+  links?: TeamPostLink[];
 }
 
 export interface ReviewReplyMember extends ReviewReplyShared {
@@ -4732,8 +4750,9 @@ export interface UndoReportResponse {
 // validator admin API V1 agreed with bcc-trust on 2026-11-23.
 
 /**
- * A user as the validator admin routes carry them. Never an email or a
- * login: the server never sends either, and this type must not grow them.
+ * A user as the validator admin routes carry them, and the public team and
+ * `posted_by` shapes too. Never an email or a login: the server never sends
+ * either, and this type must not grow them.
  */
 export interface AdminUserRef {
   user_id: number;
@@ -4741,6 +4760,55 @@ export interface AdminUserRef {
   display_name: string;
   /** Empty or null when the user has no avatar. */
   avatar_url: string | null;
+}
+
+/** A validator page team role (TEAM ROLES V1). Names live in lib/validators/team-roles. */
+export type ValidatorTeamRole = "administrator" | "representative";
+
+/**
+ * The page owner's verification as the PUBLIC Card and search items carry
+ * it (PR C). Server copy: render `label` and `description` verbatim, never
+ * text derived from `kind`. It carries no date and no method by design (the
+ * public no-dates rule). A missing or blank `label` means no badge.
+ */
+export interface PublicOwnerVerification {
+  kind: ValidatorOwnerVerificationKind;
+  label: string;
+  description: string;
+}
+
+/**
+ * One row of the public team list (`Card.team`): an ACTIVE member who chose
+ * to be shown. The server filters; the client renders what it was sent and
+ * never counts it. No dates of any kind.
+ */
+export interface ValidatorPublicTeamMember {
+  user: AdminUserRef;
+  role: ValidatorTeamRole;
+  /** "team": added by the verified owner; "staff": verified by BCC. */
+  label: "team" | "staff";
+}
+
+/**
+ * Who on the validator's team wrote a post (announcement or review reply).
+ * The field is `posted_by`; ONLY null or absent means the owner posted.
+ * `user` is null when the poster's profile level doesn't admit this viewer:
+ * the post is still a team post, shown as "a team member".
+ */
+export interface TeamPostedBy {
+  user: AdminUserRef | null;
+  role: ValidatorTeamRole;
+  role_label: string;
+}
+
+/**
+ * A URL the server allows to be clickable in a team post's plain-text body.
+ * Only these occurrences become links; `interstitial` puts the "You're
+ * leaving BCC" step in front of an external one.
+ */
+export interface TeamPostLink {
+  url: string;
+  interstitial: boolean;
 }
 
 /**
@@ -7491,6 +7559,22 @@ export interface AnnouncementModeration {
   hidden_at: string | null;
 }
 
+/**
+ * The hold on a team announcement's delegator notice (PR C). Sent ONLY to
+ * the owner and team; `cancellable` is true only for the owner while held.
+ */
+export interface DelegatorNotice {
+  status: "held" | "sent" | "cancelled";
+  /** ISO-8601 UTC: publish + the server's hold. */
+  send_at: string;
+  cancellable: boolean;
+}
+
+/** POST /me/validator-pages/:pageId/announcements/:id/notice/cancel response. */
+export interface CancelDelegatorNoticeResponse {
+  delegator_notice: DelegatorNotice | null;
+}
+
 /** §4.32.3 — one announcement as list/detail report it. */
 export interface Announcement {
   /** Opaque, form `ann_<int>`. */
@@ -7512,7 +7596,16 @@ export interface Announcement {
   archived_at: string | null;
   comment_count: number;
   comments_enabled: boolean;
+  /**
+   * The route object. ⚠ The team-post link list (`[{url, interstitial}]`)
+   * cannot share this key, so announcements carry none until the backend
+   * names its own key: a team announcement's body links nothing meanwhile.
+   */
   links: { self: string };
+  /** PR C — null or absent = the owner posted; anything else is a team post. */
+  posted_by?: TeamPostedBy | null;
+  /** PR C — owner and team viewers only; the key is omitted for everyone else. */
+  delegator_notice?: DelegatorNotice | null;
   /**
    * F-307 B2 — present on owner rows and detail, absent on public list
    * rows and on backends before bcc-trust #700. Absent reads as "not

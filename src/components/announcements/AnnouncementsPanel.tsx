@@ -57,6 +57,10 @@ import { AnnouncementListItem } from "@/components/announcements/AnnouncementLis
 import { AnnouncementManagement } from "@/components/announcements/AnnouncementManagement";
 import { AnnouncementOwnerActions } from "@/components/announcements/AnnouncementOwnerActions";
 import { AnnouncementReportControl } from "@/components/announcements/AnnouncementReportControl";
+import {
+  DelegatorNotice,
+  hasDelegatorNoticeLine,
+} from "@/components/announcements/DelegatorNotice";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
@@ -274,6 +278,14 @@ function ActiveSectionData({
       .flatMap((page) => page.items)
       .map((row) => [row.id, row.capabilities]),
   );
+  // The held delegator notice reaches only the owner and the team. Which
+  // list carries it is the server's call, so a row's own value wins and the
+  // owner row fills in when the public row has none.
+  const ownerNoticeById = new Map<string, unknown>(
+    (ownerRows.data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .map((row) => [row.id, row.delegator_notice]),
+  );
 
   // A denied REFRESH of the list already on screen withdraws it. A denied
   // next page does not — it says nothing about the rows already served
@@ -397,13 +409,26 @@ function ActiveSectionData({
               />
             ) : null;
 
+          /* Presence of the server's `delegator_notice` is the gate; only
+             a held or cancelled notice says anything. */
+          const notice = item.delegator_notice ?? ownerNoticeById.get(item.id);
+          const noticeAction = hasDelegatorNoticeLine(notice) ? (
+            <DelegatorNotice
+              pageId={pageId}
+              announcementId={item.id}
+              notice={notice}
+              surface="paper"
+            />
+          ) : null;
+
           return (
             <li key={item.id}>
               <AnnouncementListItem
                 announcement={item}
                 actions={
-                  ownerActions === null && reportAction === null ? null : (
+                  ownerActions === null && reportAction === null && noticeAction === null ? null : (
                     <>
+                      {noticeAction}
                       {ownerActions}
                       {reportAction}
                     </>

@@ -15,8 +15,15 @@
 import { BlogMarkdownRenderer } from "@/components/blog/markdown/BlogMarkdownRenderer";
 import { AnnouncementComments } from "@/components/announcements/AnnouncementComments";
 import { AnnouncementReportControl } from "@/components/announcements/AnnouncementReportControl";
+import {
+  DelegatorNotice,
+  hasDelegatorNoticeLine,
+} from "@/components/announcements/DelegatorNotice";
+import { TeamPostBody } from "@/components/common/TeamPostBody";
+import { PostedByLine } from "@/components/identity/PostedByLine";
 import { formatAbsoluteDateTime, formatShortDate } from "@/lib/format";
 import type { AnnouncementDetail } from "@/lib/api/types";
+import { isTeamPost } from "@/lib/validators/team-posts";
 
 /**
  * An edit shows an "updated" line only when it is materially later than
@@ -40,12 +47,15 @@ interface AnnouncementDetailViewProps {
   announcement: AnnouncementDetail;
   validatorName: string;
   viewerAuthed: boolean;
+  /** The validator page id. Without it a held notice shows, but no Cancel. */
+  pageId?: number | undefined;
 }
 
 export function AnnouncementDetailView({
   announcement,
   validatorName,
   viewerAuthed,
+  pageId,
 }: AnnouncementDetailViewProps) {
   const {
     id,
@@ -59,6 +69,8 @@ export function AnnouncementDetailView({
     is_pinned,
     capabilities,
     moderation,
+    posted_by,
+    delegator_notice,
   } = announcement;
 
   const showUpdated = isMateriallyUpdated(published_at, updated_at);
@@ -139,7 +151,19 @@ export function AnnouncementDetailView({
               Updated {formatShortDate(updated_at)}
             </span>
           )}
+          <PostedByLine postedBy={posted_by} surface="panel" as="span" />
         </div>
+
+        {hasDelegatorNoticeLine(delegator_notice) && (
+          <div className="mt-3">
+            <DelegatorNotice
+              pageId={pageId}
+              announcementId={id}
+              notice={delegator_notice}
+              surface="panel"
+            />
+          </div>
+        )}
       </header>
 
       {is_archived && (
@@ -170,10 +194,23 @@ export function AnnouncementDetailView({
       )}
 
       <div className="px-5 py-6 sm:px-8">
-        {/* Markdown SOURCE from the server. BlogMarkdownRenderer escapes
-            raw HTML (no rehype-raw) and scheme-filters every URL, so an
-            operator typing markup gets literal text, never execution. */}
-        <BlogMarkdownRenderer body={body} />
+        {isTeamPost(posted_by) ? (
+          // A team post is plain text, never markdown. Its clickable URLs
+          // would be the server's link list, but `links` on an announcement
+          // is the route object, so none is agreed yet: nothing links.
+          <p
+            className="whitespace-pre-line font-serif text-bcc-text"
+            style={{ fontSize: "16px", lineHeight: 1.6 }}
+            data-testid="team-post-body"
+          >
+            <TeamPostBody body={body} links={undefined} />
+          </p>
+        ) : (
+          /* Markdown SOURCE from the server. BlogMarkdownRenderer escapes
+             raw HTML (no rehype-raw) and scheme-filters every URL, so an
+             operator typing markup gets literal text, never execution. */
+          <BlogMarkdownRenderer body={body} />
+        )}
       </div>
 
       {/* Reporting lives here, below the content it concerns and above the

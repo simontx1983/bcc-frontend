@@ -5,6 +5,10 @@
  *
  * Every child surface is stubbed: this pins EntityProfile's own wiring,
  * not the children.
+ *
+ * Also PR C's two public mounts (rendered for real, not stubbed): the
+ * owner-verification badge in the header and the team section. Absent
+ * fields render today's page.
  */
 
 import { cleanup, render, screen } from "@testing-library/react";
@@ -179,5 +183,42 @@ describe("EntityProfile Backing empty state", () => {
     expect(screen.getByTestId("roster").textContent).toBe(
       "No attestations on file yet. Be the first to vouch.",
     );
+  });
+});
+
+
+describe("EntityProfile PR C public relationships", () => {
+  it("renders neither the badge nor the team section when the card has neither field", () => {
+    renderProfile(card({}));
+    expect(screen.queryByTestId("owner-verification")).toBeNull();
+    expect(screen.queryByTestId("validator-team")).toBeNull();
+  });
+
+  it("shows the server's verification label in the page header", () => {
+    renderProfile(
+      card({ owner_verification: { kind: "wallet", label: "Wallet Verified", description: "Cryptographic proof" } }),
+    );
+    const badge = screen.getByTestId("owner-verification");
+    expect(badge.closest("header")).not.toBeNull();
+    expect(badge).toHaveTextContent("Wallet Verified");
+  });
+
+  it("mounts the team section only for a non-empty team", () => {
+    renderProfile(card({ team: [] }));
+    expect(screen.queryByTestId("validator-team")).toBeNull();
+    cleanup();
+
+    renderProfile(
+      card({
+        team: [
+          {
+            user: { user_id: 9, handle: "ada", display_name: "Ada", avatar_url: null },
+            role: "representative",
+            label: "team",
+          },
+        ],
+      }),
+    );
+    expect(screen.getByTestId("validator-team")).toHaveTextContent("@ada");
   });
 });

@@ -38,6 +38,7 @@ import { CardWatchersPanel } from "@/components/entity/panels/CardWatchersPanel"
 import { DelegatorGroupPanel } from "@/components/entity/panels/DelegatorGroupPanel";
 import { PageStreamPanel } from "@/components/entity/panels/PageStreamPanel";
 import { LockedStreamPanel } from "@/components/entity/LockedStreamPanel";
+import { ValidatorTeamSection } from "@/components/entity/ValidatorTeamSection";
 import { FileRail } from "@/components/layout/FileRail";
 import { PageHero } from "@/components/layout/PageHero";
 import { MessageValidatorButton } from "@/components/messages/MessageValidatorButton";
@@ -45,6 +46,7 @@ import { AttestationActionCluster } from "@/components/profile/AttestationAction
 import { AttestationRoster } from "@/components/profile/AttestationRoster";
 import { ReputationSummaryPanel } from "@/components/profile/ReputationSummaryPanel";
 import { ReviewCallout } from "@/components/review/ReviewCallout";
+import { OwnerVerificationBadge } from "@/components/ui/OwnerVerificationBadge";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import type {
   AttestationTargetKind,
@@ -202,6 +204,8 @@ export function EntityProfile({
             @{card.handle}
           </p>
         )}
+        {/* How the owner was verified: server copy, verbatim. Absent → nothing. */}
+        <OwnerVerificationBadge verification={card.owner_verification} />
       </header>
 
       {/* ── HERO — unified PageHero shape ───────────────────────────
@@ -339,6 +343,10 @@ export function EntityProfile({
           ) : null}
         />
       </section>
+
+      {/* ── Team — the server's public rows only; absent or empty
+          renders nothing. ───────────────────────────────────────── */}
+      <ValidatorTeamSection team={card.team} />
 
       {/* ── Delegator group — validator pages only; an absent block
           renders nothing. Above the tabs so a delegator can find it. ─ */}

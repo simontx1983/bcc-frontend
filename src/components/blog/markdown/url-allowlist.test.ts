@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { internalPathOf, isInternalPath, safeUrlTransform } from "./url-allowlist";
+import { internalPathOf, isInternalPath, isWebUrl, safeUrlTransform } from "./url-allowlist";
 
 /**
  * Audit F4: the blog renderer's link/image URL safety must be an explicit,
@@ -106,6 +106,29 @@ describe("isInternalPath", () => {
       expect(p).not.toBeNull();
       expect(internalPathOf(p ?? "")).toBe(p);
       expect(p?.startsWith("//")).toBe(false);
+    }
+  });
+});
+
+describe("isWebUrl (team-post bodies)", () => {
+  it("is true for http and https only", () => {
+    expect(isWebUrl("https://example.com/x")).toBe(true);
+    expect(isWebUrl("HTTP://example.com")).toBe(true);
+  });
+
+  it("is false for every other scheme and for relative URLs", () => {
+    for (const url of [
+      "mailto:a@b.com",
+      "javascript:alert(1)",
+      " javascript:alert(1)",
+      "data:text/html,x",
+      "ftp://example.com",
+      "/v/anvil",
+      "//evil.example",
+      "#top",
+      "",
+    ]) {
+      expect(isWebUrl(url), url).toBe(false);
     }
   });
 });

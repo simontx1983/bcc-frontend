@@ -35,6 +35,7 @@ import { ChevronLeft, ChevronRight, Pause, Pin, Play } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
 
+import { PostedByLine } from "@/components/identity/PostedByLine";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
@@ -324,7 +325,7 @@ export function AnnouncementBar({
  * own page, which this links to with the server's own href.
  */
 function AnnouncementSlide({ announcement }: { announcement: Announcement }) {
-  const { title, summary, published_at, links, is_pinned } = announcement;
+  const { title, summary, published_at, links, is_pinned, posted_by } = announcement;
   return (
     // `max-w-3xl` caps the TEXT measure, left-aligned (no `mx-auto`), so the
     // card can span the page container without a 300-character summary
@@ -415,6 +416,7 @@ function AnnouncementSlide({ announcement }: { announcement: Announcement }) {
             {formatShortDate(published_at)}
           </time>
         )}
+        <PostedByLine postedBy={posted_by} surface="panel" as="span" />
         {/* The server's href, verbatim. Never reconstructed from an id. */}
         <Link
           href={links.self as Route}

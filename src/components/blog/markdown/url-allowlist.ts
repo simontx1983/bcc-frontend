@@ -23,10 +23,29 @@ export const ALLOWED_URL_SCHEMES = new Set(["http", "https", "mailto"]);
 export function safeUrlTransform(url: string): string {
   const sanitized = defaultUrlTransform(url);
   if (sanitized === "") return "";
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(sanitized.trim());
+  const scheme = schemeOf(sanitized);
   // No scheme → relative path / fragment / query; safe to keep.
-  if (scheme === null || scheme[1] === undefined) return sanitized;
-  return ALLOWED_URL_SCHEMES.has(scheme[1].toLowerCase()) ? sanitized : "";
+  if (scheme === null) return sanitized;
+  return ALLOWED_URL_SCHEMES.has(scheme) ? sanitized : "";
+}
+
+/** The lower-cased scheme of a URL, or null when it has none. */
+function schemeOf(url: string): string | null {
+  const match = /^([a-z][a-z0-9+.-]*):/i.exec(url.trim());
+  return match?.[1] === undefined ? null : match[1].toLowerCase();
+}
+
+/**
+ * True for an absolute http(s) URL that survives {@link safeUrlTransform}.
+ * Narrower than the markdown allowlist on purpose: a team post's plain-text
+ * body never links mailto: or any other scheme. Same-site paths are a
+ * separate question, answered by {@link internalPathOf}.
+ */
+export function isWebUrl(url: string): boolean {
+  const kept = safeUrlTransform(url);
+  if (kept === "") return false;
+  const scheme = schemeOf(kept);
+  return scheme === "http" || scheme === "https";
 }
 
 /**

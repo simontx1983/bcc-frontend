@@ -28,6 +28,7 @@ import type { InfiniteData, QueryKey } from "@tanstack/react-query";
 
 import {
   archiveAnnouncement,
+  cancelAnnouncementNotice,
   createAnnouncement,
   createAnnouncementComment,
   getAnnouncementAsClient,
@@ -51,6 +52,7 @@ import type {
   AnnouncementListResponse,
   AnnouncementListState,
   AnnouncementStatus,
+  CancelDelegatorNoticeResponse,
   OwnerAnnouncementListResponse,
   CreateAnnouncementRequest,
   UpdateAnnouncementRequest,
@@ -457,6 +459,24 @@ export function usePublishAnnouncement(pageId: number) {
   const queryClient = useQueryClient();
   return useMutation<unknown, BccApiError, { announcementId: string }>({
     mutationFn: ({ announcementId }) => publishAnnouncement(pageId, announcementId),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });
+      void queryClient.invalidateQueries({
+        queryKey: announcementDetailKeyRoot(variables.announcementId),
+      });
+    },
+  });
+}
+
+/**
+ * Cancel a team announcement's held delegator notice (owner only). Stops
+ * the notice; the post stays, so nothing moves between lists — only each
+ * row's `delegator_notice` is stale, and the scope-blind roots cover it.
+ */
+export function useCancelAnnouncementNotice(pageId: number) {
+  const queryClient = useQueryClient();
+  return useMutation<CancelDelegatorNoticeResponse, BccApiError, { announcementId: string }>({
+    mutationFn: ({ announcementId }) => cancelAnnouncementNotice(pageId, announcementId),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });
       void queryClient.invalidateQueries({

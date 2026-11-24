@@ -11,15 +11,22 @@
  * and crest and links the page, never person fields. A stale reply
  * (v1.174, the viewer's own after a hand-over) says it isn't public. One reply, no thread: a reply takes no comments
  * and no reactions, so this block has no such affordance.
+ *
+ * A team member's reply (`posted_by` non-null, PR C) adds the "Posted by"
+ * byline and renders its body as plain text with only the server's
+ * `links[]` clickable. `compact` sits inside a link, so it links nothing.
  */
 
 import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 
+import { TeamPostBody } from "@/components/common/TeamPostBody";
 import { Avatar } from "@/components/identity/Avatar";
+import { PostedByLine } from "@/components/identity/PostedByLine";
 import type { ReviewReply, ReviewReplyPageAuthor } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatRelativeTime } from "@/lib/format";
+import { isTeamPost } from "@/lib/validators/team-posts";
 
 /**
  * Which colour family the host uses. Never crossed: the review panels are
@@ -114,11 +121,16 @@ export function ReviewReplyView({
           </>
         )}
       </Line>
+      <PostedByLine postedBy={reply.posted_by} surface={surface} as={Line} linked={!compact} />
       <Line
         className={`mt-1 block whitespace-pre-line font-serif ${tone.body} ${compact ? "line-clamp-2" : ""}`}
         style={{ fontSize: "14px", lineHeight: 1.5 }}
       >
-        {reply.body}
+        {isTeamPost(reply.posted_by) ? (
+          <TeamPostBody body={reply.body} links={reply.links} linkable={!compact} />
+        ) : (
+          reply.body
+        )}
       </Line>
       {children}
     </Box>

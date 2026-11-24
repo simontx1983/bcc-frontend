@@ -111,6 +111,7 @@ export default async function AnnouncementDetailPage({ params }: PageProps) {
         announcement={announcement}
         validatorName={card.name}
         viewerAuthed={session !== null}
+        pageId={card.id}
       />
     </main>
   );
