@@ -29,6 +29,7 @@ import { TeamMemberPicker } from "@/components/validator-team/TeamMemberPicker";
 import {
   isCredentialInvalid,
   ROLE_LABEL,
+  TEAM_ROLES,
   TEAM_ERROR_COPY,
   teamWriteErrorCopy,
 } from "@/components/validator-team/team-copy";
@@ -50,12 +51,9 @@ export const INVITE_COPY = {
   roleRequired: "Pick a role.",
 } as const;
 
-/** The contract's two roles, in the order the select lists them. */
-const ROLES: readonly ValidatorTeamRole[] = ["administrator", "representative"];
-
 /** The roles `can` lets the viewer invite. Only an explicit `true` counts. */
 export function invitableRoles(can: ValidatorTeamCan): ValidatorTeamRole[] {
-  return ROLES.filter((role) =>
+  return TEAM_ROLES.filter((role) =>
     role === "administrator" ? can.invite_administrator === true : can.invite_representative === true,
   );
 }

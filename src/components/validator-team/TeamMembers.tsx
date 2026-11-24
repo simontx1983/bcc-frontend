@@ -25,16 +25,19 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { AdminUserChip } from "@/components/admin/validators/AdminUserChip";
 import { ADMIN_OUTLINE_BUTTON_CLASS } from "@/components/admin/validators/form-classes";
 import type { OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
 import { PasswordConfirmDialog } from "@/components/validator-team/PasswordConfirmDialog";
 import {
   isCredentialInvalid,
-  roleLabel,
+  MEMBER_COPY,
   TEAM_ERROR_COPY,
   teamWriteErrorCopy,
 } from "@/components/validator-team/team-copy";
+import {
+  memberName,
+  TeamMemberSummary,
+} from "@/components/validator-team/TeamMemberSummary";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   mutateThenReset,
@@ -43,21 +46,6 @@ import {
 } from "@/hooks/useValidatorTeam";
 import { isServiceUnavailable } from "@/lib/api/errors";
 import { BccApiError, type ValidatorTeamCan, type ValidatorTeamMembership } from "@/lib/api/types";
-import { formatShortDate } from "@/lib/format";
-
-export const MEMBER_COPY = {
-  heading: "MEMBERS",
-  empty: "No one else is on this team yet.",
-  addedByStaff: "Added by BCC staff",
-  needsYourReconfirm: "Needs your re-confirmation",
-  awaitingReconfirm: "Awaiting re-confirmation",
-} as const;
-
-/** The display name, or @handle when the account has none. */
-function nameOf(member: ValidatorTeamMembership): string {
-  const name = member.user.display_name.trim();
-  return name !== "" ? name : `@${member.user.handle}`;
-}
 
 /** The viewer may manage (remove, re-confirm) a member of this role. Only an explicit `true`. */
 function mayManage(can: ValidatorTeamCan, member: ValidatorTeamMembership): boolean {
@@ -133,8 +121,8 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
       tone: "status",
       text:
         member.status === "pending"
-          ? `The invite to ${nameOf(member)} is cancelled.`
-          : `${nameOf(member)} is off the team.`,
+          ? `The invite to ${memberName(member)} is cancelled.`
+          : `${memberName(member)} is off the team.`,
     });
   }
 
@@ -148,8 +136,8 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
     const { member, nextId } = dialog;
     const pendingInvite = member.status === "pending";
     const what = pendingInvite
-      ? `Cancels the invite to ${nameOf(member)}.`
-      : `Removes ${nameOf(member)} from this team.`;
+      ? `Cancels the invite to ${memberName(member)}.`
+      : `Removes ${memberName(member)} from this team.`;
     if (member.role === "administrator") {
       dialogNode = (
         <PasswordConfirmDialog
@@ -206,7 +194,7 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
     dialogNode = (
       <PasswordConfirmDialog
         title="Re-confirm member"
-        body={`Confirms ${nameOf(member)} with your password, so powers newly given to their role reach them.`}
+        body={`Confirms ${memberName(member)} with your password, so powers newly given to their role reach them.`}
         confirmLabel="Re-confirm"
         pending={reconfirm.isPending}
         run={(password, fail) =>
@@ -218,7 +206,7 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
                 // Re-confirm leaves with the flag; the row's Remove stays.
                 focusAfterClose.current = removeButtons.current.get(member.membership_id) ?? heading();
                 close();
-                onNotice({ tone: "status", text: `${nameOf(member)} is re-confirmed.` });
+                onNotice({ tone: "status", text: `${memberName(member)} is re-confirmed.` });
               },
               onError: (err) => {
                 if (isCredentialInvalid(err)) fail(TEAM_ERROR_COPY.credentialInvalid, true);
@@ -250,7 +238,7 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
           {items.map((member, index) => {
             const manage = mayManage(can, member);
             const showReconfirm = manage && member.needs_reconfirm === true;
-            const name = nameOf(member);
+            const name = memberName(member);
             const setFirst = (el: HTMLButtonElement | null) => {
               if (el === null) firstActions.current.delete(member.membership_id);
               else firstActions.current.set(member.membership_id, el);
@@ -260,23 +248,10 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
                 key={member.membership_id}
                 className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
               >
-                <div className="flex min-w-0 flex-col gap-2">
-                  <AdminUserChip user={member.user} />
-                  <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-                    {roleLabel(member.role).toUpperCase()} · <MemberStatus member={member} />
-                  </p>
-                  <AddedBy member={member} />
-                  {member.needs_reconfirm === true && (
-                    <span className="bcc-mono inline-flex w-fit items-center gap-1.5 rounded-sm border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.16em] text-bcc-text">
-                      <span
-                        aria-hidden
-                        className="h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ background: "var(--bcc-warning)" }}
-                      />
-                      {(manage ? MEMBER_COPY.needsYourReconfirm : MEMBER_COPY.awaitingReconfirm).toUpperCase()}
-                    </span>
-                  )}
-                </div>
+                <TeamMemberSummary
+                  member={member}
+                  reconfirmLabel={manage ? MEMBER_COPY.needsYourReconfirm : MEMBER_COPY.awaitingReconfirm}
+                />
 
                 {manage && (
                   <div className="flex shrink-0 flex-wrap gap-2">
@@ -319,27 +294,5 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
 
       {dialogNode}
     </section>
-  );
-}
-
-function MemberStatus({ member }: { member: ValidatorTeamMembership }) {
-  if (member.status !== "pending") return <>ACTIVE</>;
-  const expires = member.expires_at;
-  if (typeof expires !== "string" || expires === "") return <>PENDING</>;
-  return (
-    <>
-      PENDING · EXPIRES <time dateTime={expires}>{formatShortDate(expires).toUpperCase()}</time>
-    </>
-  );
-}
-
-/** "Added by BCC staff" never names the staff member. */
-function AddedBy({ member }: { member: ValidatorTeamMembership }) {
-  if (member.added_by_staff) {
-    return <p className="font-serif text-sm text-bcc-text-secondary">{MEMBER_COPY.addedByStaff}</p>;
-  }
-  if (member.added_by === null) return null;
-  return (
-    <p className="font-serif text-sm text-bcc-text-secondary">Added by @{member.added_by.handle}</p>
   );
 }

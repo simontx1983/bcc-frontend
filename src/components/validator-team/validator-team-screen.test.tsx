@@ -89,7 +89,7 @@ vi.mock("@/lib/api/admin-validator-endpoints", () => ({
   cancelValidatorOwnerLink: vi.fn(),
 }));
 
-import { MEMBER_COPY } from "@/components/validator-team/TeamMembers";
+import { MEMBER_COPY } from "@/components/validator-team/team-copy";
 import { REVERT_COPY } from "@/components/validator-team/TeamRevert";
 import { TEAM_CONFLICT_COPY, TEAM_ERROR_COPY } from "@/components/validator-team/team-copy";
 import { TEAM_SCREEN_COPY, ValidatorTeamScreen } from "@/components/validator-team/ValidatorTeamScreen";

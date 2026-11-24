@@ -45,6 +45,18 @@ export const TEAM_ERROR_COPY = {
   passwordRequired: "Enter your current password.",
 } as const;
 
+/** The member list's words, shared by the team screen and the admin page view. */
+export const MEMBER_COPY = {
+  heading: "MEMBERS",
+  empty: "No one else is on this team yet.",
+  addedByStaff: "Added by BCC staff",
+  needsYourReconfirm: "Needs your re-confirmation",
+  awaitingReconfirm: "Awaiting re-confirmation",
+} as const;
+
+/** The contract's two roles, in the order every role select lists them. */
+export const TEAM_ROLES: readonly ValidatorTeamRole[] = ["administrator", "representative"];
+
 export const ROLE_LABEL: Readonly<Record<ValidatorTeamRole, string>> = {
   administrator: "Administrator",
   representative: "Representative",

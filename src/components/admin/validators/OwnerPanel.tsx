@@ -23,6 +23,7 @@ import { Lock } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 
 import { AdminField } from "@/components/admin/validators/AdminField";
+import { AdminNoteField } from "@/components/admin/validators/AdminNoteField";
 import { AdminUserChip } from "@/components/admin/validators/AdminUserChip";
 import {
   EvidenceNote,
@@ -34,7 +35,6 @@ import {
   ADMIN_INPUT_CLASS,
   ADMIN_LABEL_CLASS,
   ADMIN_OUTLINE_BUTTON_CLASS,
-  ADMIN_TEXTAREA_CLASS,
 } from "@/components/admin/validators/form-classes";
 import {
   EVIDENCE_TYPE_LABEL,
@@ -301,7 +301,8 @@ function RevokeOwner({ pageId, owner, reasons, onNotice }: StaffOwnerStateProps)
             </p>
           )}
         </div>
-        <NoteField
+        <AdminNoteField
+          label="NOTE"
           id={`${idPrefix}-note`}
           value={note}
           onChange={(v) => {
@@ -399,7 +400,8 @@ function CancelLink({
           </h3>
           <p className="mt-1 font-serif text-bcc-text-secondary">{OWNER_COPY.cancelIntro}</p>
         </div>
-        <NoteField
+        <AdminNoteField
+          label="NOTE"
           id={`${idPrefix}-note`}
           value={note}
           onChange={(v) => {
@@ -456,42 +458,5 @@ function CancelLink({
         />
       )}
     </>
-  );
-}
-
-function NoteField({
-  id,
-  value,
-  onChange,
-  error,
-  textareaRef,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  error: string | undefined;
-  textareaRef: React.Ref<HTMLTextAreaElement>;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={ADMIN_LABEL_CLASS}>
-        NOTE <span className="tracking-normal">(optional)</span>
-      </label>
-      <textarea
-        ref={textareaRef}
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={2}
-        aria-invalid={error !== undefined}
-        aria-describedby={error !== undefined ? `${id}-error` : undefined}
-        className={ADMIN_TEXTAREA_CLASS}
-      />
-      {error !== undefined && (
-        <p id={`${id}-error`} role="alert" className={ADMIN_FIELD_ERROR_CLASS}>
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
