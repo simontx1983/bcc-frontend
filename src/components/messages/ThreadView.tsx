@@ -56,6 +56,7 @@ import {
   type MessageItem,
   type MessageUserMini,
 } from "@/lib/api/types";
+import { formatTimeOfDay } from "@/lib/format";
 
 interface ThreadViewProps {
   conversationId: number;
@@ -333,7 +334,7 @@ function MessageTime({ iso }: { iso: string }) {
       className="bcc-mono px-1 text-[9px] tracking-[0.16em] text-bcc-text-secondary"
       suppressHydrationWarning
     >
-      {formatTime(iso)}
+      {formatTimeOfDay(iso)}
     </time>
   );
 }
@@ -489,7 +490,7 @@ const BlockedRun = memo(function BlockedRun({
           </div>
           <span className="flex items-center gap-1">
             <MessageTime iso={first.posted_at} />
-            {count > 1 && formatTime(last.posted_at) !== formatTime(first.posted_at) && (
+            {count > 1 && formatTimeOfDay(last.posted_at) !== formatTimeOfDay(first.posted_at) && (
               <>
                 <span aria-hidden className="bcc-mono text-[9px] text-bcc-text-secondary">–</span>
                 <MessageTime iso={last.posted_at} />
@@ -571,10 +572,3 @@ function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, "");
 }
 
-function formatTime(iso: string): string {
-  if (iso === "") return "";
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return "";
-  const d = new Date(ts);
-  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}

@@ -81,6 +81,19 @@ export function formatAbsoluteDateTime(input: string): string {
   });
 }
 
+/**
+ * Format an ISO 8601 timestamp as a time of day in the viewer's locale,
+ * e.g. "3:42 PM". Returns "" for empty or unparseable input so callers
+ * can omit it. Used by message bubbles and the held delegator notice
+ * ("Notifying delegators at 3:42 PM").
+ */
+export function formatTimeOfDay(iso: string): string {
+  if (iso === "") return "";
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return "";
+  return new Date(ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
 /** Format an ISO timestamp as "Mmm d, yyyy" in the viewer's locale. */
 export function formatShortDate(iso: string): string {
   const t = Date.parse(iso);
