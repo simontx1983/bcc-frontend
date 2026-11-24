@@ -11,12 +11,17 @@
  * BCC staff" without a name).
  *
  * Actions come ONLY from `can`:
- *   - Remove (active) / Cancel invite (pending) when `can.remove[role]`.
+ *   - Remove (active) / Cancel invite (pending) when `can.remove[role]`
+ *     allows (a boolean or the permission triple: `readPermission`).
  *     An ADMINISTRATOR asks for the viewer's password; a representative
  *     takes a plain confirm and sends no password at all.
  *   - Re-confirm, with the viewer's password, when the member
  *     `needs_reconfirm` and `can.remove[role]` lets the viewer manage
  *     that role.
+ *   - When `can.remove[role]` is LOCKED (refused with an `unlock_hint`,
+ *     e.g. the new-owner 72-hour lock), the row shows the server's hint
+ *     where its buttons would be, and no buttons. A refusal without a
+ *     hint shows nothing.
  *
  * After a removal, focus moves to the next row's first action, or to the
  * list heading when no later row has one (the BlocksList pattern): the
@@ -44,6 +49,7 @@ import {
 import { isServiceUnavailable } from "@/lib/api/errors";
 import { BccApiError, type ValidatorTeamCan, type ValidatorTeamMembership } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
+import { readPermission, type PermissionView } from "@/lib/permissions";
 
 export const MEMBER_COPY = {
   heading: "MEMBERS",
@@ -59,9 +65,9 @@ function nameOf(member: ValidatorTeamMembership): string {
   return name !== "" ? name : `@${member.user.handle}`;
 }
 
-/** The viewer may manage (remove, re-confirm) a member of this role. Only an explicit `true`. */
-function mayManage(can: ValidatorTeamCan, member: ValidatorTeamMembership): boolean {
-  return (can.remove as Readonly<Record<string, unknown>> | undefined)?.[member.role] === true;
+/** Whether the viewer may manage (remove, re-confirm) a member of this role. Only an explicit allow counts. */
+function mayManage(can: ValidatorTeamCan, member: ValidatorTeamMembership): PermissionView {
+  return readPermission((can.remove as Readonly<Record<string, unknown>> | undefined)?.[member.role]);
 }
 
 /** Errors the viewer can retry in place; anything else means the team changed or the action is refused. */
@@ -248,7 +254,9 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
       ) : (
         <ul className="flex flex-col divide-y divide-bcc-border border-y border-bcc-border">
           {items.map((member, index) => {
-            const manage = mayManage(can, member);
+            const permission = mayManage(can, member);
+            const manage = permission.allowed;
+            const lockedHint = permission.hint;
             const showReconfirm = manage && member.needs_reconfirm === true;
             const name = nameOf(member);
             const setFirst = (el: HTMLButtonElement | null) => {
@@ -310,6 +318,14 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
                       {member.status === "pending" ? "Cancel invite" : "Remove"}
                     </button>
                   </div>
+                )}
+                {!manage && lockedHint !== null && (
+                  <p
+                    data-testid="member-action-locked"
+                    className="font-serif text-sm text-bcc-text-secondary sm:max-w-xs"
+                  >
+                    {lockedHint}
+                  </p>
                 )}
               </li>
             );

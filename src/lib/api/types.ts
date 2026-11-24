@@ -5055,17 +5055,23 @@ export interface ValidatorTeamMembership {
 
 /**
  * What the viewer may do on the team screen. Policy output: the UI
- * renders an action ONLY when its key is true. Route 5's `can` also
+ * renders an action ONLY when its key allows it. Route 5's `can` also
  * carries the page power keys (`publish_announcements`, `edit_profile`,
- * …); the team screen doesn't read them.
+ * …), which stay booleans; the team screen doesn't read them.
+ *
+ * Every ACTION key below is a boolean today. Once route 5 moves to the
+ * canonical permission triple ({@link CardPermissionEntry}), a refusal
+ * can carry an `unlock_hint`, e.g. the new-owner 72-hour lock, and is
+ * then explained rather than hidden. Read each through
+ * `readPermission` (lib/permissions): never test the raw value for truthiness.
  */
 export interface ValidatorTeamCan {
-  invite_administrator: boolean;
-  invite_representative: boolean;
+  invite_administrator: boolean | CardPermissionEntry;
+  invite_representative: boolean | CardPermissionEntry;
   /** Remove a member, or cancel a pending invite, of that role. */
-  remove: Record<ValidatorTeamRole, boolean>;
-  leave: boolean;
-  set_visibility: boolean;
+  remove: Record<ValidatorTeamRole, boolean | CardPermissionEntry>;
+  leave: boolean | CardPermissionEntry;
+  set_visibility: boolean | CardPermissionEntry;
 }
 
 /** One change the owner can undo in a step (30-day window, once per event). */
@@ -5212,6 +5218,13 @@ export interface ValidatorTeamPermissions {
   /** ISO 8601 UTC; null when never changed. */
   updated_at: string | null;
   updated_by: AdminUserRef | null;
+  /**
+   * Whether the owner may change the grid now. Absent on a server without
+   * it: the grid is editable, as the route is owner-only. A refusal with
+   * an `unlock_hint` (e.g. the new-owner 72-hour lock) shows the grid
+   * read-only with the hint. Read through `readPermission` (lib/permissions).
+   */
+  can?: { edit_permissions?: boolean | CardPermissionEntry };
 }
 
 /** PUT /me/validator-pages/:pageId/team/permissions. Locked keys are never sent. */

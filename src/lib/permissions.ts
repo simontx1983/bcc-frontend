@@ -124,3 +124,29 @@ export function reasonCode(permissions: unknown, capability: string): string | n
   }
   return code;
 }
+
+/** A single permission as a screen uses it: may the viewer act, and if not, why. */
+export interface PermissionView {
+  allowed: boolean;
+  /** Server copy explaining a LOCKED refusal; null when simply not offered. */
+  hint: string | null;
+}
+
+/**
+ * Read ONE permission value sent either as a bare boolean (routes that
+ * haven't moved to the entry shape yet) or as the canonical
+ * `{allowed, unlock_hint, reason_code}` entry. Only an explicit `true` (or
+ * `allowed: true`) allows. A refused entry with a non-blank `unlock_hint`
+ * is LOCKED and must be explained (§N7: shown with its hint, never silently
+ * hidden); a refusal with no hint is simply not offered. `reason_code` is
+ * never branched on. Unlike {@link unlockHint}, a whitespace-only hint
+ * counts as none.
+ */
+export function readPermission(value: unknown): PermissionView {
+  if (value === true) return { allowed: true, hint: null };
+  if (value === null || typeof value !== "object") return { allowed: false, hint: null };
+  const entry = value as { allowed?: unknown; unlock_hint?: unknown };
+  if (entry.allowed === true) return { allowed: true, hint: null };
+  const hint = typeof entry.unlock_hint === "string" && entry.unlock_hint.trim() !== "" ? entry.unlock_hint : null;
+  return { allowed: false, hint };
+}

@@ -5,11 +5,14 @@
  * member (validator admin V1, PR B2). Everything is driven by route 5:
  *
  *   - the members (TeamMembers), with Remove / Cancel invite / Re-confirm
- *     only where `can` allows;
+ *     only where `can` allows; a LOCKED row shows the server's hint
+ *     instead of its buttons;
  *   - the invite form, only when `can.invite_administrator` or
- *     `can.invite_representative`;
+ *     `can.invite_representative` allows; a LOCKED invite (refused with
+ *     the server's hint, e.g. the new-owner 72-hour lock) is explained
+ *     by TeamInviteLocked, never silently hidden;
  *   - the viewer's own membership (visibility, leave), only where `can`
- *     allows;
+ *     allows; a LOCKED key shows the server's hint instead;
  *   - for the owner (route 5's `viewer.role`): the link to the
  *     permissions page and "Recent changes you can undo" from
  *     `revertable`;
@@ -29,7 +32,11 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { OwnerNotice, type OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
-import { TeamInviteForm, invitableRoles } from "@/components/validator-team/TeamInviteForm";
+import {
+  TeamInviteForm,
+  TeamInviteLocked,
+  invitableRoles,
+} from "@/components/validator-team/TeamInviteForm";
 import { TeamMembers } from "@/components/validator-team/TeamMembers";
 import { TeamReadFailure } from "@/components/validator-team/TeamReadFailure";
 import { RevertConfirm, TeamRevertList } from "@/components/validator-team/TeamRevert";
@@ -125,6 +132,7 @@ export function ValidatorTeamScreen({ pageId, revertEventId }: ValidatorTeamScre
 
       <TeamMembers pageId={pageId} items={data.items} can={data.can} onNotice={setNotice} />
       {mayInvite && <TeamInviteForm pageId={pageId} data={data} />}
+      <TeamInviteLocked can={data.can} />
       <TeamSelfSection pageId={pageId} data={data} onLeft={() => setLeft(true)} />
       {isOwner && <TeamRevertList pageId={pageId} items={revertable} onNotice={setNotice} />}
     </div>
