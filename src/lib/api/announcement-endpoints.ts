@@ -322,18 +322,17 @@ export async function setAnnouncementPin(
 }
 
 /**
- * POST /me/validator-pages/:pageId/announcements/:id/notice/cancel — stop a
- * team announcement's HELD delegator notice. Owner only; the post stays.
- *
- * ⚠ A different root from the announcement routes above (`me/validator-pages`,
- * as the validator team API names it), with the same bare numeric id.
+ * POST /me/validators/:pageId/announcements/:id/notice/cancel — stop a team
+ * announcement's HELD delegator notice. Owner only; the post stays. The
+ * owner REST family, with the same bare numeric id. (The email's FRONTEND
+ * page is /me/validator-pages/:pageId/announcements/:id?cancel_notice=1.)
  */
 export async function cancelAnnouncementNotice(
   pageId: number,
   announcementId: string,
 ): Promise<CancelDelegatorNoticeResponse> {
   return bccFetchAsClient<CancelDelegatorNoticeResponse>(
-    `me/validator-pages/${encodeURIComponent(String(pageId))}/announcements/${pathId(announcementId, "announcement")}/notice/cancel`,
+    `me/${announcementsRoot(pageId)}/${pathId(announcementId, "announcement")}/notice/cancel`,
     { method: "POST" },
   );
 }

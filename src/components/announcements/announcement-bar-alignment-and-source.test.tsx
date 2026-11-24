@@ -54,7 +54,7 @@ vi.mock("@/lib/api/announcement-endpoints", async (orig) => {
   };
 });
 
-const { AnnouncementBar } = await import("@/components/announcements/AnnouncementBar");
+const { AnnouncementBar, BAR_SOURCE_COPY } = await import("@/components/announcements/AnnouncementBar");
 const { SECOND_ANNOUNCEMENT, announcementListResponse } = await import(
   "@/lib/announcements/fixtures"
 );
@@ -250,5 +250,48 @@ describe("D2 — the billboard says who is speaking", () => {
     );
     // The source is a property of the bar, not of the pin.
     expect(screen.queryByTestId("announcement-bar-pinned")).toBeNull();
+  });
+});
+
+describe("D2b — a team member's post never reads as the operator speaking (#842)", () => {
+  const TEAM_SOURCE = "Update from the validator's team.";
+  type PostedBy = Exclude<Announcement["posted_by"], undefined>;
+
+  function teamItem(postedBy: PostedBy): Announcement {
+    return { ...makeItem("ann_9", "Node migration window", true), posted_by: postedBy };
+  }
+
+  it("pins both approved strings", () => {
+    expect(BAR_SOURCE_COPY.owner).toBe(SOURCE_LABEL);
+    expect(BAR_SOURCE_COPY.team).toBe(TEAM_SOURCE);
+  });
+
+  it.each<[string, PostedBy]>([
+    ["a hidden poster (user null, as every shared-cache row sends)", { user: null, role: "representative", role_label: "Representative" }],
+    [
+      "a named poster",
+      {
+        user: { user_id: 7, handle: "ada", display_name: "Ada Lovelace", avatar_url: null },
+        role: "administrator",
+        role_label: "Administrator",
+      },
+    ],
+  ])("%s: says the team is speaking, never the operator", async (_label, postedBy) => {
+    getAnnouncementRotator.mockResolvedValue(announcementListResponse([teamItem(postedBy)]));
+    mount();
+    const label = await screen.findByTestId("announcement-bar-source");
+    expect(label).toHaveTextContent(TEAM_SOURCE);
+    expect(label).not.toHaveTextContent(SOURCE_LABEL);
+    // The same two constraints as the operator line.
+    const text = (label.textContent ?? "").toLowerCase();
+    for (const word of ["bcc", "blue collar", "endorse", "approved", "official", "verified", "confirmed", "authentic", "trusted"]) {
+      expect(text).not.toContain(word);
+    }
+  });
+
+  it("an explicit posted_by null is the owner: the operator line", async () => {
+    getAnnouncementRotator.mockResolvedValue(announcementListResponse([teamItem(null)]));
+    mount();
+    expect(await screen.findByTestId("announcement-bar-source")).toHaveTextContent(SOURCE_LABEL);
   });
 });

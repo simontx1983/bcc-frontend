@@ -127,7 +127,7 @@ export function ReviewReplyView({
         style={{ fontSize: "14px", lineHeight: 1.5 }}
       >
         {isTeamPost(reply.posted_by) ? (
-          <TeamPostBody body={reply.body} links={reply.links} linkable={!compact} />
+          <TeamPostBody body={reply.body} links={reply.body_links} linkable={!compact} />
         ) : (
           reply.body
         )}

@@ -44,6 +44,18 @@ import { ROTATOR_MAX_ITEMS } from "@/lib/api/announcement-endpoints";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useAnnouncementRotator } from "@/hooks/useAnnouncements";
 import type { Announcement } from "@/lib/api/types";
+import { isTeamPost } from "@/lib/validators/team-posts";
+
+/**
+ * Who is speaking on a slide (see the note at the source line). `posted_by`
+ * null or absent is the owner ("operator" = the page owner); any other value
+ * is a team post, which must never read as the owner speaking (the security
+ * review of trust PR 842).
+ */
+export const BAR_SOURCE_COPY = {
+  owner: "Update from the validator operator.",
+  team: "Update from the validator's team.",
+} as const;
 
 /** Contract cadence for automatic advance. */
 export const ROTATE_INTERVAL_MS = 8000;
@@ -393,7 +405,7 @@ function AnnouncementSlide({ announcement }: { announcement: Announcement }) {
         style={{ fontSize: "11px", marginBottom: "6px" }}
         data-testid="announcement-bar-source"
       >
-        Update from the validator operator.
+        {isTeamPost(posted_by) ? BAR_SOURCE_COPY.team : BAR_SOURCE_COPY.owner}
       </p>
 
       <h3 className="bcc-stencil text-bcc-text" style={{ fontSize: "20px", lineHeight: 1.15 }}>

@@ -91,7 +91,7 @@ describe("ReviewReplyView team replies", () => {
       <ReviewReplyView
         reply={memberReply({
           posted_by: { user: null, role: "administrator", role_label: "Administrator" },
-          links: LINKS,
+          body_links: LINKS,
         })}
         surface="panel"
       />,
@@ -108,7 +108,7 @@ describe("ReviewReplyView team replies", () => {
       <ReviewReplyView
         reply={pageReply({
           posted_by: { user: null, role: "representative", role_label: "Representative" },
-          links: LINKS,
+          body_links: LINKS,
         })}
         surface="paper"
       />,
@@ -131,7 +131,7 @@ describe("ReviewReplyView team replies", () => {
   it("compact links nothing and stays phrasing content", () => {
     const { container } = render(
       <ReviewReplyView
-        reply={pageReply({ posted_by: { user: ADA, role: "representative", role_label: "Representative" }, links: LINKS })}
+        reply={pageReply({ posted_by: { user: ADA, role: "representative", role_label: "Representative" }, body_links: LINKS })}
         surface="panel"
         compact
       />,

@@ -203,7 +203,7 @@ export function AnnouncementDetailView({
             style={{ fontSize: "16px", lineHeight: 1.6 }}
             data-testid="team-post-body"
           >
-            <TeamPostBody body={body} links={undefined} />
+            <TeamPostBody body={body} links={announcement.body_links} />
           </p>
         ) : (
           /* Markdown SOURCE from the server. BlogMarkdownRenderer escapes

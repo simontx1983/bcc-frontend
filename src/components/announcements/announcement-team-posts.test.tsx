@@ -141,9 +141,26 @@ describe("detail: owner detection and the body", () => {
     const body = screen.getByTestId("team-post-body");
     expect(body.textContent).toBe(MARKDOWN_BODY);
     expect(container.querySelector("strong")).toBeNull();
-    // Announcements carry no team link list yet, so nothing links.
+    // No `body_links`: nothing links.
     expect(within(body).queryByRole("link")).toBeNull();
     expect(within(body).queryByRole("button")).toBeNull();
+  });
+
+  it("a team post links ONLY its body_links, never the route object `links`", () => {
+    const body = "Status at https://figment.io/status and the page at /v/fixture-validator.";
+    renderDetail(
+      detail({
+        posted_by: HIDDEN_REP,
+        body,
+        body_links: [{ url: "https://figment.io/status", interstitial: true }],
+      }),
+    );
+    const el = screen.getByTestId("team-post-body");
+    expect(el.textContent).toBe(body);
+    // The one listed URL goes through the interstitial…
+    expect(within(el).getByRole("button", { name: "https://figment.io/status" })).toBeInTheDocument();
+    // …and the unlisted same-site path stays text.
+    expect(within(el).queryByRole("link")).toBeNull();
   });
 
   it("a named poster gets a linked byline and the same plain-text body", () => {

@@ -3014,7 +3014,7 @@ interface ReviewReplyShared {
   /** PR C — null or absent = not a team post; anything else is one. */
   posted_by?: TeamPostedBy | null;
   /** PR C — team posts only: the only URLs in `body` that may be clickable. */
-  links?: TeamPostLink[];
+  body_links?: TeamPostLink[];
 }
 
 export interface ReviewReplyMember extends ReviewReplyShared {
@@ -7596,14 +7596,12 @@ export interface Announcement {
   archived_at: string | null;
   comment_count: number;
   comments_enabled: boolean;
-  /**
-   * The route object. ⚠ The team-post link list (`[{url, interstitial}]`)
-   * cannot share this key, so announcements carry none until the backend
-   * names its own key: a team announcement's body links nothing meanwhile.
-   */
+  /** The route object. The team-post link list is `body_links`, never this key. */
   links: { self: string };
   /** PR C — null or absent = the owner posted; anything else is a team post. */
   posted_by?: TeamPostedBy | null;
+  /** PR C — team posts only: the only URLs in the detail `body` that may be clickable. */
+  body_links?: TeamPostLink[];
   /** PR C — owner and team viewers only; the key is omitted for everyone else. */
   delegator_notice?: DelegatorNotice | null;
   /**

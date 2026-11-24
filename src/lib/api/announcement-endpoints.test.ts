@@ -190,6 +190,14 @@ describe("archive", () => {
   });
 });
 
+describe("held delegator notice cancel", () => {
+  it("POSTs to the OWNER REST family (me/validators), with the bare numeric id", async () => {
+    await endpoints.cancelAnnouncementNotice(1842, "ann_7");
+    expect(lastPath(bccFetchAsClient)).toBe("me/validators/1842/announcements/7/notice/cancel");
+    expect(lastOptions(bccFetchAsClient).method).toBe("POST");
+  });
+});
+
 describe("detail read", () => {
   /**
    * The detail response carries a viewer-specific capability block, so it
