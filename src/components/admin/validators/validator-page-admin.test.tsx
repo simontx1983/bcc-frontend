@@ -664,6 +664,21 @@ describe("Step-up — resend", () => {
       "true",
     );
   });
+
+  it("a resend past the step-up's life (expired) goes back to the password step, never a retry loop", async () => {
+    await openStaffRevokeDialog();
+    api.start.mockResolvedValue(stepUpStarted({ resend_after: 0 }));
+    await passPassword();
+    // The server caps a step-up's life however often it is resent.
+    api.resend.mockRejectedValueOnce(apiError("bcc_step_up_failed", 403, { reason: "expired" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+
+    expect(await screen.findByText(STEP_UP_COPY.expired)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: STEP_UP_COPY.passwordHeading })).toBeInTheDocument();
+    expect(screen.getByLabelText("CURRENT PASSWORD")).toHaveValue("");
+    expect(screen.queryByText(STEP_UP_COPY.resendFailed)).toBeNull();
+    expect(api.revoke).not.toHaveBeenCalled();
+  });
 });
 
 describe("Revoke", () => {
