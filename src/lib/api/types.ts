@@ -4603,12 +4603,25 @@ export interface MemberLinks {
 // wire them when the backend phases up via a §9 contract amendment.
 // ─────────────────────────────────────────────────────────────────────
 
-/** Phase-4 placeholder. Today, use top-level `is_in_good_standing` instead. */
+/**
+ * `standing` on GET /users/:handle (the MemberProfileComposer extras).
+ * For good standing itself, read top-level `is_in_good_standing`.
+ */
 export interface MemberStanding {
   is_in_good_standing: boolean;
   since_label: string;
   /** Pre-rendered facts strip on the green ribbon, max ~3 items. */
   facts: string[];
+  /**
+   * F-582 M1 (trust #902): does a Caution or Risky tier currently limit
+   * this member's reach? ⛔ TRI-STATE, AND NULL IS NOT FALSE:
+   *   true  — you are the member, and your reach IS limited;
+   *   false — you are the member, and it is not;
+   *   null  — not disclosed (you are not this member).
+   * Optional: absent on a backend before #902. Show something only for
+   * exactly `true`, and only on the member's own file.
+   */
+  reach_limited?: boolean | null;
 }
 
 /** A single stat in the platform-tagged stats strip. */

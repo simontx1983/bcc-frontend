@@ -49,6 +49,33 @@ import type {
   ReputationTier,
 } from "@/lib/api/types";
 
+/**
+ * F-582 M1: a Caution or Risky tier keeps the member's posts from other
+ * members. Shown only on the member's OWN file and only when the server
+ * says exactly `true` (it sends null to anyone else, and null is "no
+ * answer", never false).
+ */
+export function reachLimitedForSelf(profile: MemberProfile): boolean {
+  return profile.is_self === true && profile.standing?.reach_limited === true;
+}
+
+export const REACH_LIMITED_NOTE =
+  "While your trust tier is Caution or Risky, other members don't see your posts: not in feeds, on your file, or by link. You still see them here. Your comments and reviews aren't affected. Your tier follows your trust score, and this lifts on its own when your tier rises above Caution.";
+
+export const REACH_LIMITED_ACTIVITY =
+  "Posts you write are visible only to you while your reach is limited; your comments and reviews still reach other members.";
+
+function ReachLimitedNote() {
+  return (
+    <section aria-labelledby="reach-limited-kicker" className="bcc-panel mb-8 max-w-prose p-4">
+      <p id="reach-limited-kicker" className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-safety">
+        REACH LIMITED
+      </p>
+      <p className="mt-2 font-serif text-base leading-relaxed text-bcc-text-secondary">{REACH_LIMITED_NOTE}</p>
+    </section>
+  );
+}
+
 export function StandingFileBody({ profile }: { profile: MemberProfile }) {
   const progression = profile.progression;
   // Discriminant narrowing doubles as the old-backend guard: a legacy
@@ -65,6 +92,7 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
 
   return (
     <>
+      {reachLimitedForSelf(profile) && <ReachLimitedNote />}
       <SectionFrame fileNumber="01" label="CURRENT GRADE">
         <CurrentGradeBlock
           memberState={profile.member_state}
@@ -393,10 +421,14 @@ function OnTheFloorBlock({ profile }: { profile: MemberProfile }) {
   return (
     <div className="flex flex-col gap-5">
       <p className="font-serif text-base leading-relaxed text-bcc-text-secondary max-w-prose">
-        Posts, reviews, and comments you write surface to other
-        members on the floor. Solids are lightweight community
-        acknowledgements — they show where your work is being noticed,
-        but they do not directly change your trust score.
+        {/* F-582 M1: the first sentence must not claim reach the member
+            doesn't have while a Caution or Risky tier limits it. */}
+        {reachLimitedForSelf(profile)
+          ? REACH_LIMITED_ACTIVITY
+          : "Posts, reviews, and comments you write surface to other members on the floor."}{" "}
+        Solids are lightweight community acknowledgements — they show
+        where your work is being noticed, but they do not directly change
+        your trust score.
       </p>
 
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
