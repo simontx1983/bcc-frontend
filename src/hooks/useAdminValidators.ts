@@ -246,8 +246,11 @@ const USER_SEARCH_DEBOUNCE_MS = 300;
 /**
  * Debounced like useMentionSearch: an empty query sends nothing. The
  * server caps results at 10. Over its per-administrator limit it answers
- * 429 `bcc_rate_limited`; that is retried after the server's hinted wait,
- * and the picker shows its error line if the search still fails.
+ * 429 `bcc_rate_limited` for a 60-second window. That 429 carries
+ * `data.retry_after`, not the `data.retry_after_seconds` the shared retry
+ * helpers read, so the hook retries after the short fixed pauses
+ * (RATE_LIMIT_RETRY_DELAYS_MS), all inside that window, and the picker
+ * then shows its error line.
  */
 export function useAdminUserSearch(query: string) {
   const [debounced, setDebounced] = useState(query);
