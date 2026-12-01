@@ -245,8 +245,9 @@ const USER_SEARCH_DEBOUNCE_MS = 300;
 
 /**
  * Debounced like useMentionSearch: an empty query sends nothing. The
- * server caps results at 10 and answers an over-throttled search with an
- * empty list, so "no matches" is all the UI can say either way.
+ * server caps results at 10. Over its per-administrator limit it answers
+ * 429 `bcc_rate_limited`; that is retried after the server's hinted wait,
+ * and the picker shows its error line if the search still fails.
  */
 export function useAdminUserSearch(query: string) {
   const [debounced, setDebounced] = useState(query);

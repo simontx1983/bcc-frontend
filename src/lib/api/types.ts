@@ -5063,9 +5063,10 @@ export interface CancelValidatorOwnerLinkResponse {
 }
 
 /**
- * GET /admin/users/search?q= — at most 10. Matches handle or display
- * name, or an exact email or login, and never echoes either back. An
- * over-throttled search answers 200 with no items, like no match.
+ * POST /admin/users/search with the JSON body `{ q }` — at most 10.
+ * Matches handle or display name, or an exact email or login, and never
+ * echoes either back. Over the per-administrator limit the route answers
+ * 429 `bcc_rate_limited` with `Retry-After`, not an empty result.
  */
 export interface AdminUserSearchResponse {
   items: AdminUserRef[];
