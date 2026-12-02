@@ -52,6 +52,8 @@ export function NotFoundContent() {
 
   return (
     <div
+      // No opening logo animation on a 404 (UI audit B-02; see preloader-gate.ts).
+      data-bcc-no-preloader=""
       className="relative flex flex-col overflow-hidden"
       style={{ minHeight: "100dvh", background: "var(--bcc-bg)" }}
     >

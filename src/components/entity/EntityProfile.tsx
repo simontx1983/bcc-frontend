@@ -27,6 +27,8 @@ import type { ReactNode } from "react";
 
 import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
 import { kindTextColor } from "@/components/cards/kind-text-color";
+import { standingAlarm } from "@/components/cards/standing-alarm";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
@@ -153,6 +155,7 @@ export function EntityProfile({
   const targetKind     = cardKindToAttestationTargetKind(card.card_kind);
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
+  const alarm          = standingAlarm(card);
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
@@ -192,7 +195,14 @@ export function EntityProfile({
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
-        chips={card.is_claimed === false ? <Chip>Unclaimed</Chip> : undefined}
+        chips={
+          alarm !== null || card.is_claimed === false ? (
+            <>
+              {alarm !== null && <WarningChip text={alarm} />}
+              {card.is_claimed === false && <Chip>Unclaimed</Chip>}
+            </>
+          ) : undefined
+        }
         actions={
           <>
             <EntityWatchButton card={card} />
@@ -343,7 +353,7 @@ export function EntityProfile({
         }
         side={
           <>
-            <SideBlock title="Standing">
+            <SideBlock title="Standing" id="standing">
               {/* §J.6 reputation-first panel — same component /u/[handle]
                   uses, sourced from card data. */}
               <ReputationSummaryPanel
@@ -407,6 +417,35 @@ export function EntityProfile({
         }
       />
     </DetailPage>
+  );
+}
+
+/**
+ * The page's active trust warning (standingAlarm: "Under review", "Jailed
+ * on-chain", "2 open disputes"…), as a chip that jumps to the Standing block.
+ * Phones and tablets only (Phillip, 2026-12-02): below `lg` the side column
+ * follows the tabs, so the warning would otherwise sit below the fold; from
+ * `lg` Standing is on screen beside the tabs. The same amber ground with
+ * night text as the card's alarm row (globals.css,
+ * `.bcc-card-standing-row[data-tone="alarm"]`), so it reads as the same
+ * warning.
+ */
+function WarningChip({ text }: { text: string }) {
+  return (
+    <a
+      href="#standing"
+      aria-label={`${text}: see Standing`}
+      className={`${HIT_AREA_44} bcc-mono rounded-full px-2.5 py-1 lg:hidden`}
+      style={{
+        fontSize: "10px",
+        letterSpacing: "0.14em",
+        textTransform: "uppercase",
+        background: "var(--bcc-trust-caution)",
+        color: "var(--bcc-night)",
+      }}
+    >
+      {text}
+    </a>
   );
 }
 
