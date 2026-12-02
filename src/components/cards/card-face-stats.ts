@@ -97,8 +97,9 @@ export function cardFaceStats(card: Card): CardStat[] {
  * Card doctrine (Phillip, 2026-11-23, F-563): the four person/entity
  * families say their family word (VALIDATOR, PROJECT, CREATOR, MEMBER).
  * A COMMUNITY-family card says WHICH kind of community it is, from the
- * server's `kicker` (§3.2.4: CHAIN HALL, HOLDER COMMUNITY, DELEGATOR
- * COMMUNITY, SYSTEM COMMUNITY, COMMUNITY), still in the community colour,
+ * server's `kicker` (§3.2.4: CHAIN HALL, TOPIC HALL or HALL for a Hall
+ * by its kind (bcc-trust #908), HOLDER GROUP, DELEGATOR GROUP, SYSTEM
+ * COMMUNITY, COMMUNITY), still in the community colour,
  * so the family stays readable. A Hall card used to say "COMMUNITY" on a
  * page titled HALL. No kicker → "community". Server copy, rendered as is.
  */
