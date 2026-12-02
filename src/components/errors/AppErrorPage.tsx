@@ -25,6 +25,12 @@
  * - **Theme:** synced from the stored preference on mount, as every
  *   standalone surface does (see `NotFoundContent`). Best-effort: storage
  *   can throw, and an error page must not.
+ *
+ * **`inShell`:** the same card, for the boundaries inside the app shell
+ * (`(main)/(app)/error.tsx`, `(main)/(detail)/error.tsx`). There the
+ * shell's header, search and sidebars are still mounted and already hold
+ * the page's one `<main>` and its theme, so the card renders in a plain
+ * box: no second `<main>`, no full-screen height, no theme sync.
  */
 
 import * as Sentry from "@sentry/nextjs";
@@ -43,9 +49,12 @@ export const APP_ERROR_MESSAGE =
 export function AppErrorPage({
   error,
   reset,
+  inShell = false,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
+  /** Rendered inside the app shell: no `<main>` of its own. */
+  inShell?: boolean;
 }) {
   const { retry, isRetrying } = useBoundaryRetry(error, reset);
   const headingId = useId();
@@ -56,12 +65,44 @@ export function AppErrorPage({
   }, [error]);
 
   useEffect(() => {
+    if (inShell) return; // the shell already applied the theme
     try {
       applyTheme(getStoredTheme(), getStoredAccent());
     } catch {
       // Storage unavailable: keep the server's default theme.
     }
-  }, []);
+  }, [inShell]);
+
+  const card = (
+    <section
+      aria-labelledby={headingId}
+      aria-busy={isRetrying || undefined}
+      className="bcc-panel w-full max-w-md p-6 text-center sm:p-8"
+    >
+      <h1
+        id={headingId}
+        className="bcc-stencil text-bcc-text"
+        style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, letterSpacing: "0.02em" }}
+      >
+        This page didn&rsquo;t load
+      </h1>
+      <LoadFailure message={APP_ERROR_MESSAGE} />
+      <ReloadControl onReload={retry} isBusy={isRetrying} testIdPrefix="app-error" />
+      <nav aria-label="Where to go instead" className="mt-4 flex justify-center">
+        <Link href="/" className="bcc-btn bcc-btn-sm bcc-btn-primary">
+          Back to the Floor
+        </Link>
+      </nav>
+    </section>
+  );
+
+  if (inShell) {
+    return (
+      <div data-bcc-no-preloader="" className="flex justify-center px-4 py-10">
+        {card}
+      </div>
+    );
+  }
 
   return (
     <main
@@ -69,26 +110,7 @@ export function AppErrorPage({
       className="flex items-center justify-center px-4 py-16"
       style={{ minHeight: "100dvh", background: "var(--bcc-bg)" }}
     >
-      <section
-        aria-labelledby={headingId}
-        aria-busy={isRetrying || undefined}
-        className="bcc-panel w-full max-w-md p-6 text-center sm:p-8"
-      >
-        <h1
-          id={headingId}
-          className="bcc-stencil text-bcc-text"
-          style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, letterSpacing: "0.02em" }}
-        >
-          This page didn&rsquo;t load
-        </h1>
-        <LoadFailure message={APP_ERROR_MESSAGE} />
-        <ReloadControl onReload={retry} isBusy={isRetrying} testIdPrefix="app-error" />
-        <nav aria-label="Where to go instead" className="mt-4 flex justify-center">
-          <Link href="/" className="bcc-btn bcc-btn-sm bcc-btn-primary">
-            Back to the Floor
-          </Link>
-        </nav>
-      </section>
+      {card}
     </main>
   );
 }
