@@ -175,8 +175,8 @@ describe("StatusTick — all four copies collapsed into it", () => {
 
 describe("E3 — shared card components carry no muted text", () => {
   const CARD_SITES = [
-    ["CardFrontFace @handle", FRONT, "@{card.handle}"],
-    ["CardBackFace @handle", BACK, "@{card.handle}"],
+    ["CardFrontFace @handle", FRONT, "@{displayHandle(card.handle)}"],
+    ["CardBackFace @handle", BACK, "@{displayHandle(card.handle)}"],
     ["CardBackFace social proof", BACK, "{card.social_proof.headline}"],
     ["CardOnchainSignals dt label", SIGNALS, "{row.label}"],
   ] as const;

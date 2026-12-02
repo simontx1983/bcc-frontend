@@ -23,6 +23,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { CardStat } from "@/lib/api/types";
+import { displayHandle } from "@/lib/format";
 
 /** The page-wide frame of a detail page. */
 export function DetailPage({ children }: { children: ReactNode }) {
@@ -140,7 +141,7 @@ export function DetailHeader({
           </div>
           {handle !== "" && (
             <p className="bcc-mono mt-1 text-bcc-text-secondary" style={{ fontSize: "12px" }}>
-              @{handle}
+              @{displayHandle(handle)}
             </p>
           )}
           {chips !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>}

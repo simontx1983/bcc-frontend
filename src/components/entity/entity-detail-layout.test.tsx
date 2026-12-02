@@ -50,7 +50,14 @@ function stub(name: string) {
 // Everything but the layout, the real crest and the real tab strip is a marker.
 vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({ AnnouncementsTopSection: stub("atop") }));
 vi.mock("@/components/announcements/AnnouncementsPanel", () => ({ AnnouncementsPanel: stub("apanel") }));
-vi.mock("@/components/layout/FileRail", () => ({ FileRail: stub("rail") }));
+// The rail stays a marker; its last `subject` is kept for the handle checks.
+const rail = vi.hoisted(() => ({ subject: null as string | null }));
+vi.mock("@/components/layout/FileRail", () => ({
+  FileRail: (props: { subject: string }) => {
+    rail.subject = props.subject;
+    return <div data-testid="rail" />;
+  },
+}));
 vi.mock("@/components/common/ShareButton", () => ({ ShareButton: () => <button type="button">Share</button> }));
 vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: () => <button type="button">Watch</button> }));
 vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: stub("attestation-cluster") }));
@@ -196,6 +203,16 @@ describe("1. regression guard: the page-image edit moved from the hero card to t
 });
 
 describe("2. the header", () => {
+  it("A6: a percent-encoded page handle reads decoded in the header and the file rail", () => {
+    const raw = "perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno-9dgnc2";
+    const { container } = renderPage(card({ handle: raw, links: { self: `/v/${raw}` } }));
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("@perseverance-🇩🇪-juno-9dgnc2")).toBeInTheDocument();
+    expect(rail.subject).toBe("@PERSEVERANCE-🇩🇪-JUNO-9DGNC2");
+    // Display only: no percent-encoding left on screen.
+    expect(container.textContent).not.toMatch(/%[0-9a-f]{2}/i);
+  });
+
   it("kind word, Watch / Vouch / Message, Share; no chain chip on a real page card", () => {
     renderPage(card({ chains: null, claim_target: null }));
     const header = screen.getByRole("banner");

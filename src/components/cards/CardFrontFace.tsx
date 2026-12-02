@@ -38,6 +38,7 @@ import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilitySt
 import { FOLLOW_COPY } from "@/lib/copy";
 import type { Card, CardStat } from "@/lib/api/types";
 import { isWpMediaUrl } from "@/lib/media";
+import { displayHandle } from "@/lib/format";
 
 export function CardFrontFace({
   card,
@@ -445,7 +446,7 @@ function Nameplate({
           className="bcc-mono w-full truncate"
           style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
         >
-          @{card.handle}
+          @{displayHandle(card.handle)}
         </p>
       )}
 
