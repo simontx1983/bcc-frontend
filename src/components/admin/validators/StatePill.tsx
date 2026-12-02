@@ -57,7 +57,7 @@ export function LockedMarker() {
 
 /** Why a directory row has no owner although its claims say it's owned. */
 export const OWNER_RECORD_MISSING_COPY =
-  "This page's verified claim points to a record that's gone or no longer matches the page. Owner actions stay unavailable until the record is repaired.";
+  "A verified claim on this page points to a record that's gone or no longer matches the page. Owner actions stay unavailable until the record is repaired.";
 
 /**
  * Whether the server flagged this row's owner record as unreadable. Only an
