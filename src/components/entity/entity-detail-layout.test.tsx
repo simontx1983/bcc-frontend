@@ -246,6 +246,13 @@ describe("2. the header", () => {
     expect(within(screen.getByRole("banner")).queryByRole("link", { name: /see Standing/ })).toBeNull();
   });
 
+  it("an unclaimed page with no warning: the Unclaimed chip alone, no warning chip", () => {
+    renderPage(card({ is_claimed: false, negative_signals: { under_review: false, divergence_state: null, volatile: false, unresolved_claims_count: 0 }, flags: [] }));
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByText("Unclaimed")).toBeInTheDocument();
+    expect(header.queryByRole("link", { name: /see Standing/ })).toBeNull();
+  });
+
   it("an unclaimed page says so in the header", () => {
     renderPage(card({ is_claimed: false }));
     expect(within(screen.getByRole("banner")).getByText("Unclaimed")).toBeInTheDocument();
