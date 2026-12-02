@@ -48,6 +48,8 @@ const COPY: Record<string, string> = {
   // wins the race (see setPendingAuthNotice in lib/auth/session-boundary).
   "password-changed":
     "Your password was changed. We couldn't keep this device signed in, so sign in again using your NEW password.",
+  // After /reset-password succeeds; it lands on /login with this slug (B-09).
+  "password-reset": "Your password has been reset. Sign in with your new password.",
   login: "You're already signed in — no need to log in again.",
   signup: "You're already a member and signed in — no need to sign up again.",
   "forgot-password":
