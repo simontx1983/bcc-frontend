@@ -4,12 +4,18 @@ import { Menu, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
+import type { RefObject } from "react";
 
 import { NewPostTrigger } from "@/components/composer/NewPostTrigger";
 import { NavIcon, phoneBarFor } from "@/components/layout/nav-items";
+import { MAIN_OFFCANVAS_ID } from "@/lib/offcanvas-store";
 
 interface MobileNavProps {
   onMenuOpen?: () => void;
+  /** Whether the Menu it opens is showing, for the button's `aria-expanded`. */
+  menuOpen?: boolean;
+  /** The Menu button, so the menu can return focus to it when it closes. */
+  menuButtonRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -17,7 +23,7 @@ interface MobileNavProps {
  * Home · Explore · ＋ · Communities · Menu; a guest, who can't post, gets
  * Members in the ＋ slot. Everything else is in the Menu (MainOffcanvas).
  */
-export function MobileNav({ onMenuOpen }: MobileNavProps) {
+export function MobileNav({ onMenuOpen, menuOpen = false, menuButtonRef }: MobileNavProps) {
   const pathname = usePathname() ?? "/";
   // Same signed-in test as LeftSidebar: the session is seeded server-side,
   // so this is settled on the first render.
@@ -137,7 +143,16 @@ export function MobileNav({ onMenuOpen }: MobileNavProps) {
         if (slot.kind === "menu") {
           // Opens the offcanvas Menu.
           return (
-            <button key="menu" onClick={onMenuOpen} style={itemStyle("__menu__")} aria-label="Open menu">
+            <button
+              key="menu"
+              ref={menuButtonRef}
+              onClick={onMenuOpen}
+              style={itemStyle("__menu__")}
+              aria-label="Open menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              aria-controls={MAIN_OFFCANVAS_ID}
+            >
               <Menu size={20} strokeWidth={1.7} aria-hidden />
               <span style={labelStyle}>Menu</span>
             </button>
