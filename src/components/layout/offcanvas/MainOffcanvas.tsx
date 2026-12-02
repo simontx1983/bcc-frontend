@@ -21,7 +21,7 @@ import {
   youItemHref,
 } from "@/components/layout/nav-items";
 import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
-import { useModalDismiss } from "@/hooks/useModalDismiss";
+import { ModalDismiss } from "@/hooks/useModalDismiss";
 import { useUser } from "@/hooks/useUser";
 import { MAIN_OFFCANVAS_ID } from "@/lib/offcanvas-store";
 import { applyTheme, getStoredAccent, getStoredTheme, type Accent, type Theme } from "@/lib/theme";
@@ -98,7 +98,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
   // controlled via the .bcc-offcanvas--open modifier class and
   // pointer-events. While closed it is also `inert` (UI audit B-04):
   // off-screen and aria-hidden, its links and buttons were still reachable
-  // by Tab, on desktop too. While open, `OffcanvasDismiss` moves focus in,
+  // by Tab, on desktop too. While open, `ModalDismiss` moves focus in,
   // keeps Tab inside, and closes on Escape with focus back on the trigger.
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -416,27 +416,8 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
       </div>
 
       {open && modal && (
-        <OffcanvasDismiss panelRef={panelRef} anchorRef={anchorRef ?? noAnchor} onClose={onClose} />
+        <ModalDismiss panelRef={panelRef} anchorRef={anchorRef ?? noAnchor} onClose={onClose} />
       )}
     </>
   );
-}
-
-/**
- * Mounted only while the menu is open, so `useModalDismiss` sees the same
- * mount-on-open, unmount-on-close life as the header pop-ups: focus moves
- * into the panel on open, Tab stays inside, Escape and an outside click
- * close it, and focus returns to the trigger unless a link is navigating.
- */
-function OffcanvasDismiss({
-  panelRef,
-  anchorRef,
-  onClose,
-}: {
-  panelRef: RefObject<HTMLElement | null>;
-  anchorRef: RefObject<HTMLElement | null>;
-  onClose: () => void;
-}) {
-  useModalDismiss(panelRef, anchorRef, onClose);
-  return null;
 }

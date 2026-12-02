@@ -23,7 +23,7 @@ export interface CssRule {
   body: string;
   /** 0-based position among the file's style rules. */
   index: number;
-  /** The nearest enclosing `@layer` name, or null when unlayered. */
+  /** The nearest enclosing `@layer` name, or null when unlayered (Tailwind moves layered blocks; see SECTION). */
   layer: string | null;
   /** The nearest enclosing `@media` condition, or null. */
   media: string | null;
@@ -131,14 +131,36 @@ function compare(a: [number, number, number], b: [number, number, number]): numb
 }
 
 /**
+ * Where a rule lands in the CSS Tailwind 3 builds. Tailwind strips the
+ * `@layer base|components|utilities` wrappers and moves each block to its
+ * `@tailwind` directive, so the built file has NO native cascade layers:
+ * base blocks, then component blocks, then utilities, then every rule
+ * written outside a layer, in source order. That holds while the three
+ * directives open the file, which focus-ring-suppression.test.ts checks
+ * for globals.css. (SA3, #507 review: the first version modelled native
+ * `@layer`, where an unlayered rule beats any layered one.)
+ */
+const SECTION: Readonly<Record<string, number>> = { base: 0, components: 1, utilities: 2 };
+
+function section(rule: CssRule): number {
+  if (rule.layer === null) return 3;
+  const s = SECTION[rule.layer];
+  if (s === undefined) {
+    throw new Error(`@layer ${rule.layer}: Tailwind 3 only moves base, components and utilities`);
+  }
+  return s;
+}
+
+/**
  * Whether rule `a` (through its selector `selA`) overrides rule `b`
- * (through `selB`) on an element both match, for a property both set.
- * Both rules come from one file. Unlayered beats layered; in one layer the
- * more specific selector wins, and on a tie the later rule.
+ * (through `selB`) on an element both match, for a property both set, in
+ * the CSS Tailwind builds from one file (see SECTION). The more specific
+ * selector wins; on a tie, the one that lands later.
  */
 export function overrides(a: CssRule, selA: string, b: CssRule, selB: string): boolean {
-  if (a.layer === null && b.layer !== null) return true;
-  if (a.layer !== b.layer) return false;
   const d = compare(specificity(selA), specificity(selB));
-  return d > 0 || (d === 0 && a.index > b.index);
+  if (d !== 0) return d > 0;
+  const sa = section(a);
+  const sb = section(b);
+  return sa !== sb ? sa > sb : a.index > b.index;
 }
