@@ -64,7 +64,9 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
       </div>
-      {children}
+      <main id="main" tabIndex={-1}>
+        {children}
+      </main>
     </div>
   );
 }

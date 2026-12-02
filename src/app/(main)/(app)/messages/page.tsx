@@ -151,7 +151,7 @@ function MessagesPageContent() {
   };
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label={"DIRECT \u00a0//\u00a0 INBOX"} />
 
       <header className="mx-auto max-w-3xl px-2 sm:px-3 pt-12">
@@ -285,7 +285,7 @@ function MessagesPageContent() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 

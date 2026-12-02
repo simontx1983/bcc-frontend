@@ -227,7 +227,9 @@ describe("2. DetailBody and DetailPage", () => {
 
   it("DetailPage opts out of the 680px reading cap", () => {
     render(<DetailPage>x</DetailPage>);
-    expect(screen.getByRole("main")).toHaveClass("bcc-page-wide");
+    // The page's one <main> is AppShell's; the layout is a plain wrapper.
+    expect(screen.queryByRole("main")).toBeNull();
+    expect(document.querySelector("[data-detail-page]")).toHaveClass("bcc-page-wide");
   });
 });
 

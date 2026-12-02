@@ -70,7 +70,9 @@ export default function MarketingLayout({
           </div>
         </div>
       </div>
-      {children}
+      <main id="main" tabIndex={-1}>
+        {children}
+      </main>
 
       {/* Same footer type as the auth pages (MinimalShell) — copyright +
           legal links — but static/end-of-page rather than fixed, since

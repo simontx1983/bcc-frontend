@@ -27,7 +27,11 @@ import { displayHandle } from "@/lib/format";
 
 /** The page-wide frame of a detail page. */
 export function DetailPage({ children }: { children: ReactNode }) {
-  return <main className="bcc-page-wide pb-24">{children}</main>;
+  return (
+    <div className="bcc-page-wide pb-24" data-detail-page="">
+      {children}
+    </div>
+  );
 }
 
 /** The 1440px container every detail section sits in. */

@@ -150,7 +150,7 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
   // state is just for input responsiveness.
 
   return (
-    <main className="bcc-page-wide pb-24">
+    <div className="bcc-page-wide pb-24">
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={page.label} />
 
       <SectionHeader
@@ -172,7 +172,7 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
           <DirectoryResults filters={filtersFromUrl} />
         </section>
       </div>
-    </main>
+    </div>
   );
 }
 

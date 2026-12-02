@@ -239,7 +239,7 @@ function MembersPageContent() {
   };
 
   return (
-    <main className="bcc-page-wide pb-24">
+    <div className="bcc-page-wide pb-24">
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 ALL MEMBERS"} />
 
       <SectionHeader
@@ -368,7 +368,7 @@ function MembersPageContent() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 

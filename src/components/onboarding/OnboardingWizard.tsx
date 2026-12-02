@@ -200,7 +200,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   const secureApplies = secureLatched || needsRecoveryEmail;
   const secureUndecided = wallets.isPending;
 
-  const mainRef = useRef<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
   // Skip the focus/announce effect on first mount — landing on a fresh
   // wizard should not steal focus or announce anything the visitor did not
   // cause. Only real transitions move focus.
@@ -336,7 +336,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   // Move focus to the new screen's heading so keyboard and screen-reader
   // users are taken to the content they just asked for. The <h1> is made
   // programmatically focusable by the step components' own markup; falling
-  // back to the <main> keeps focus inside the wizard either way.
+  // back to the wizard's wrapper keeps focus inside the wizard either way.
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
@@ -417,7 +417,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
         </div>
       )}
 
-      <main className="bcc-onb-wrap" ref={mainRef}>
+      <div className="bcc-onb-wrap" ref={mainRef}>
         {step === "welcome" && (
           <WelcomeStep
             handle={handle}
@@ -479,7 +479,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
         {step === "dopamine" && (
           <DopamineStep homeChain={homeChain} pulledCards={pulls.snapshot()} />
         )}
-      </main>
+      </div>
     </div>
   );
 }

@@ -686,6 +686,36 @@
     border-radius: var(--bcc-radius-sm);
   }
 
+  /* Skip link (UI audit B-07): off-screen until it takes focus, then the
+     first thing visible. Above the preloader overlay (z-index 9999). The
+     global :focus-visible ring above outlines it. */
+  .bcc-skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 10000;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--bcc-border);
+    border-radius: var(--bcc-radius-lg);
+    background: var(--bcc-surface);
+    color: var(--bcc-text);
+    font-weight: 700;
+    transform: translateY(-200%);
+  }
+  .bcc-skip-link:focus {
+    transform: none;
+  }
+
+  /* The skip link's target is the page's one <main id="main">. It takes
+     focus only so the next Tab starts inside it; it is not a control, so
+     it gets no ring. */
+  #main:focus {
+    outline: none;
+  }
+
   /* Links */
   a {
     color: var(--bcc-accent-text);
@@ -829,7 +859,7 @@
     padding-top: var(--bcc-header-h);
   }
   /* Wide-page escape hatch — grid pages (communities / members /
-     directory / validators) mark their <main> with .bcc-page-wide to
+     directory / validators) mark their root element with .bcc-page-wide to
      opt out of the 680px reading-width cap; the page then manages its
      own max-width. */
   .bcc-col-center > div:has(.bcc-page-wide) {
@@ -1924,6 +1954,19 @@
   position: relative;
   padding: 40px 16px 60px 16px;
 }
+/* MinimalShell's <main>: the shell's own centring, one level down, so the
+   page's one main landmark wraps the content without moving it. */
+.bcc-minimal-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
 .bcc-minimal-shell::before {
   content: '';
   position: absolute;

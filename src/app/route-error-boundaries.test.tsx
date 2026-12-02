@@ -15,8 +15,9 @@
  *   applied it). They recover like every boundary (refresh and reset,
  *   once per failure), report to Sentry and the analytics capture, and
  *   show none of the error's own text;
- * - on a phone the detail layout mounts no shell, so its boundary renders
- *   the full page instead (its own `<main>` and the theme sync);
+ * - on a phone the detail layout has no shell but holds the page's
+ *   `<main>` itself (#500), so its boundary renders no `<main>` there
+ *   either, and does the theme sync nothing else on that branch does;
  * - every layout that mounts the app shell has an `error.tsx` beside it,
  *   so a new shell layout can't ship without one;
  * - the root boundaries exist, and every boundary is a client component.
@@ -129,8 +130,9 @@ describe.each(IN_SHELL)("%s", (_file, Boundary) => {
 });
 
 describe("(main)/(detail)/error.tsx on a phone", () => {
-  // At ≤ 599px the detail layout renders bare: no header, no AppShell and
-  // no <main>. The boundary must then be the whole page.
+  // At ≤ 599px the detail layout renders bare: no header and no AppShell,
+  // but its own <main> (#500). The boundary adds no second one, and syncs
+  // the theme that nothing else on that branch applies.
   const desktopWidth = window.innerWidth;
   beforeEach(() => {
     Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
@@ -139,9 +141,9 @@ describe("(main)/(detail)/error.tsx on a phone", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: desktopWidth });
   });
 
-  it("renders the full page: its own <main> and the theme sync", () => {
+  it("renders no <main> of its own, and syncs the theme", () => {
     const { container } = render(<DetailShellError error={failure()} reset={vi.fn()} />);
-    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(container.querySelector("main")).toBeNull();
     expect(applyTheme).toHaveBeenCalledTimes(1);
     expect(within(container).getByRole("button", { name: /reload this page/i })).toBeInTheDocument();
   });

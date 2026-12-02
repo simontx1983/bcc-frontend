@@ -50,11 +50,18 @@ export function AppErrorPage({
   error,
   reset,
   inShell = false,
+  syncTheme = !inShell,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
-  /** Rendered inside the app shell: no `<main>` of its own. */
+  /** Rendered inside a layout that holds the page's `<main>`: no `<main>` of its own. */
   inShell?: boolean;
+  /**
+   * Apply the stored theme on mount. Defaults to the full-page form only.
+   * The post-page layout's phone branch holds the `<main>` but mounts
+   * nothing that syncs the theme, so its boundary asks for both.
+   */
+  syncTheme?: boolean;
 }) {
   const { retry, isRetrying } = useBoundaryRetry(error, reset);
   const headingId = useId();
@@ -65,13 +72,13 @@ export function AppErrorPage({
   }, [error]);
 
   useEffect(() => {
-    if (inShell) return; // the shell already applied the theme
+    if (!syncTheme) return; // the shell already applied the theme
     try {
       applyTheme(getStoredTheme(), getStoredAccent());
     } catch {
       // Storage unavailable: keep the server's default theme.
     }
-  }, [inShell]);
+  }, [syncTheme]);
 
   const card = (
     <section
@@ -106,6 +113,8 @@ export function AppErrorPage({
 
   return (
     <main
+      id="main"
+      tabIndex={-1}
       data-bcc-no-preloader=""
       className="flex items-center justify-center px-4 py-16"
       style={{ minHeight: "100dvh", background: "var(--bcc-bg)" }}

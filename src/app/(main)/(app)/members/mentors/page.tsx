@@ -120,7 +120,7 @@ function MentorsPageContent() {
     : [];
 
   return (
-    <main className="bcc-page-wide pb-24">
+    <div className="bcc-page-wide pb-24">
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 LISTED MENTORS"} />
 
       <SectionHeader
@@ -212,7 +212,7 @@ function MentorsPageContent() {
           </>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 

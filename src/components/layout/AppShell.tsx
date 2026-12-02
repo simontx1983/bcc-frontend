@@ -91,7 +91,13 @@ export function AppShell({
           </aside>
         )}
 
-        <main ref={centerRef} className="bcc-col bcc-col-center" style={{ position: "relative" }}>
+        <main
+          ref={centerRef}
+          id="main"
+          tabIndex={-1}
+          className="bcc-col bcc-col-center"
+          style={{ position: "relative" }}
+        >
           <div
             ref={glowRef}
             aria-hidden

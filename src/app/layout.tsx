@@ -129,6 +129,11 @@ export default async function RootLayout({
         {/* Without JavaScript nothing would ever remove the overlay. */}
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${PRELOADER_HIDE_CSS}</style>` }} />
         <Preloader />
+        {/* First Tab stop on every page (UI audit B-07). Every shell renders
+            exactly one <main id="main"> for it to land on. */}
+        <a href="#main" className="bcc-skip-link">
+          Skip to content
+        </a>
         <NavigationProgress />
         <Providers session={session}>
           {children}
