@@ -48,7 +48,7 @@ export function AnalyticsConsentBanner() {
           publishing a post, to see how the site is used? This uses PostHog.
           Page addresses are sent without query strings, and nothing is
           recorded unless you allow it. You can change this later on the{" "}
-          <Link href="/privacy" className="text-[var(--bcc-accent)] underline">
+          <Link href="/privacy" className="text-[var(--bcc-accent-text)] underline">
             Privacy page
           </Link>
           .

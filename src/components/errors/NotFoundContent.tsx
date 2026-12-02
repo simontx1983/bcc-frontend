@@ -92,7 +92,7 @@ export function NotFoundContent() {
                 fontSize: "clamp(64px, 13vw, 112px)",
                 fontWeight: 900,
                 lineHeight: 1,
-                color: "var(--bcc-accent)",
+                color: "var(--bcc-accent-text)",
                 letterSpacing: "0.02em",
               }}
             >

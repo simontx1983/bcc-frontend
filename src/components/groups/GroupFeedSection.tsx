@@ -363,7 +363,7 @@ function GroupFeedBodyData({
             Load more
           </button>
           {query.isFetchingNextPage && (
-            <span className="text-[var(--bcc-accent)]">
+            <span className="text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </span>
           )}
@@ -447,7 +447,7 @@ function GroupFeedBodyData({
               Load more
             </button>
             {query.isFetchingNextPage && (
-              <span className="text-[var(--bcc-accent)]">
+              <span className="text-[var(--bcc-accent-text)]">
                 <Spinner size={18} />
               </span>
             )}

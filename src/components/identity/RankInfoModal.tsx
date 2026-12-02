@@ -272,7 +272,7 @@ export function RankInfoModal({
                       {row.label.toUpperCase()}
                     </span>
                     {active && (
-                      <span className="bcc-mono ml-auto text-[9px] tracking-[0.2em] text-[var(--bcc-accent)]">
+                      <span className="bcc-mono ml-auto text-[9px] tracking-[0.2em] text-[var(--bcc-accent-text)]">
                         YOU
                       </span>
                     )}

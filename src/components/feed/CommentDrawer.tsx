@@ -621,7 +621,7 @@ function CommentThread({
           hasMore &&
           !denied &&
           (query.isFetchingNextPage ? (
-            <div className="mt-3 flex py-1 text-[var(--bcc-accent)]">
+            <div className="mt-3 flex py-1 text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </div>
           ) : (
@@ -891,7 +891,7 @@ function ContinueControl({
     >
       {/* Several stacked strokes = "more replies are threaded below". */}
       <HiddenThreadLines />
-      <span className="bcc-mono text-[11px] tracking-[0.08em] text-[var(--bcc-accent)] group-hover:underline">
+      <span className="bcc-mono text-[11px] tracking-[0.08em] text-[var(--bcc-accent-text)] group-hover:underline">
         {CONTINUE_LABEL}
         {count > 0 ? ` (${count})` : ""} →
       </span>
@@ -1046,7 +1046,7 @@ function CommentFilterRow({
                 className={
                   "bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] tracking-[0.12em] transition-colors " +
                   (isActive
-                    ? "text-[var(--bcc-accent)]"
+                    ? "text-[var(--bcc-accent-text)]"
                     : "text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]")
                 }
                 style={isActive ? { background: "var(--bcc-accent-subtle)" } : undefined}
@@ -1865,7 +1865,7 @@ function CommentComposer({
           <div className="flex items-center gap-1.5">
             <span className="bcc-mono min-w-0 truncate text-[11px] text-[var(--bcc-text-secondary)]">
               Replying to{" "}
-              <span className="text-[var(--bcc-accent)]">@{replyTarget.handle}</span>
+              <span className="text-[var(--bcc-accent-text)]">@{replyTarget.handle}</span>
             </span>
             <button
               type="button"
@@ -1957,7 +1957,7 @@ function CommentComposer({
           <div className="flex items-center gap-2">
             <div className="relative inline-flex">
               {uploading ? (
-                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-[var(--bcc-border)] text-[var(--bcc-accent)]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
                   <Spinner size={18} />
                 </div>
               ) : (
@@ -2162,9 +2162,9 @@ function MediaIconButton({
       title={label}
       className={
         `${HIT_AREA_44} inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 transition-colors hover:bg-[var(--bcc-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 ` +
-        (active ? "" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-accent)]")
+        (active ? "" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-accent-text)]")
       }
-      style={active ? { color: "var(--bcc-accent)" } : undefined}
+      style={active ? { color: "var(--bcc-accent-text)" } : undefined}
     >
       {children}
     </button>
