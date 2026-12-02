@@ -20,7 +20,7 @@
     "@vercel/analytics": "2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "lucide-react": "^1.25.0",
-    "next": "^15.5.29",
+    "next": "^16.4.6",
     "next-auth": "^4.24.15",
     "posthog-js": "^1.447.10",
     "react": "^19.0.0",
@@ -45,7 +45,7 @@
     "eslint-config-next": "^15.0.0",
     "jsdom": "^29.1.1",
     "knip": "^6.29.0",
-    "postcss": "^8.4.49",
+    "postcss": "^8.5.23",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.9.3",
     "vitest": "^4.1.9"
