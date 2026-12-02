@@ -126,6 +126,19 @@ export interface AuthTokenResponse {
    * BCC JWT expires + the session re-authenticates).
    */
   in_good_standing: boolean;
+  /**
+   * Whether the user passes the admin routes' own capability check.
+   * DISPLAY ONLY: it shows or hides the avatar menu's Admin group, and
+   * the server re-checks every admin request. Optional: a backend from
+   * before the field sends nothing, which reads as "hide".
+   */
+  can_moderate?: boolean;
+  /**
+   * Contract v1.136 (F-305): the member is suspended and signed in
+   * READ-ONLY. DISPLAY ONLY: it shows the suspension notice (F-582); the
+   * server refuses every write. Optional: absent means "unknown".
+   */
+  suspended?: boolean;
 }
 
 export interface HandleUpdateResponse {
@@ -196,17 +209,13 @@ export type CardKind = "validator" | "project" | "creator" | "member" | "communi
 /**
  * The five-band trust axis.
  *
- * `proven` is the current name for the top band; `elite` is the LEGACY
- * wire value and is retained only until bcc-trust ships the rename.
- * Both are accepted and both render violet, so the two repos can deploy
- * independently instead of needing a flag day — the same dual-accept
- * pattern §J.11 used for `reputation_score` / `trust_score`.
- *
- * Drop `elite` once the backend emits `proven` everywhere (including the
- * directory's `tier` query param).
+ * The top band is `elite`, labelled "Elite": bcc-trust's
+ * `ReputationTierMap::TIER_LABEL`, an owner decision ("Proven" was
+ * considered and rejected; glossary §6). A frontend-only `proven` key
+ * once sat here for a rename the server never shipped; it is gone. Show
+ * the server's `reputation_tier_label` wherever the payload carries one.
  */
 export type ReputationTier =
-  | "proven"
   | "elite"
   | "trusted"
   | "neutral"
@@ -564,6 +573,13 @@ export interface Card {
   handle: string;
   card_kind: CardKind;
   /**
+   * Structure A row 17: the card's cover photo, an absolute URL; null when
+   * it has none (members: their profile cover; communities and pages:
+   * their cover meta, never PeepSo's default). Absent on older backends.
+   * The front face's portrait shows it in place of the halftone.
+   */
+  cover_photo_url?: string | null;
+  /**
    * Short editorial bio for the back-face render — one paragraph, max
    * ~200 chars, server-truncated at word boundary with "…" suffix.
    * Empty string when the entity hasn't set a bio. Source per kind:
@@ -609,7 +625,7 @@ export interface Card {
    */
   reputation_tier_label: string | null;
   /**
-   * Group-type kicker ("HOLDER COMMUNITY", "CHAIN HALL", …) — `community`
+   * Group-type kicker ("CHAIN HALL", "HOLDER GROUP", …; §3.2.4) — `community`
    * cards only.
    *
    * Until v1.57 this rode on `tier_label`, overloading a trust field to
@@ -1524,8 +1540,8 @@ export type DirectoryKind = "validator" | "project" | "creator";
 
 /**
  * Sort modes accepted by the cards-list endpoint. `self_stake` (bonded
- * self-stake, DESC) is validator-only — meaningful on `/validators`,
- * where every result is a validator.
+ * self-stake, DESC) is validator-only — meaningful on Explore ▸ Validators
+ * (`/explore`), where every result is a validator.
  */
 export type DirectorySort =
   | "trust"
@@ -1785,7 +1801,14 @@ export type NotificationKind =
   | "bcc_content_auto_hidden"
   | "bcc_claim_badge_removed"
   | "bcc_announcement_hidden"
-  | "bcc_announcement_restored";
+  | "bcc_announcement_restored"
+  // Validator admin V1 (bell only). To every admin: an owner linked,
+  // revoked or link cancelled. To the member: ownership granted or removed.
+  | "bcc_validator_owner_linked"
+  | "bcc_validator_owner_revoked"
+  | "bcc_validator_owner_link_cancelled"
+  | "bcc_validator_ownership_granted"
+  | "bcc_validator_ownership_removed";
 
 export interface NotificationActor {
   id: number;
@@ -2105,6 +2128,16 @@ export interface HallItem {
   links: {
     self: string;
   };
+  /**
+   * The Hall's community Card (§3.2.4), from the same builder as the
+   * GET /groups items, so Communities ▸ Halls shows the same card as every
+   * other list. A chain Hall's card carries a `validators` stat (SA4 sends
+   * it after `posts_7d`); a topic Hall's omits it. The card face orders a
+   * Hall's row Members · Posts (7d) · Validators itself (CardFrontFace),
+   * so the server's stat order doesn't decide it. Additive: absent on a
+   * backend before it, and the tab then keeps its plain Hall panel.
+   */
+  card?: Card | null;
 }
 
 /** One entry in a Hall's validator preview (§4.7). */
@@ -2191,7 +2224,7 @@ export interface ChainProfile {
  *
  * Both previews are capped server-side (6) and ordered by stake /
  * holder count. They are a "worth a look" teaser, NOT a directory —
- * link to `/validators?chain=` and `/cards` for the full lists rather
+ * link to `/explore?chain=` and `/cards` for the full lists rather
  * than paginating here. Empty arrays (never null) when the Hall has no
  * chain or nothing is indexed.
  */
@@ -2335,19 +2368,28 @@ export interface GroupBlock {
  * Note: the contract doc (§4.7.1 lines 1465–1469) reserves an
  * `active_members_last_7d` field for v2.5 — the current backend does
  * NOT emit it. When the backend starts emitting it, widen this type.
+ *
+ * Unreadable counts: activity counts leave out posts moderation has
+ * hidden. When the server can't read that list it sends no numbers —
+ * `posts_last_7d`, `heat`, `heat_label` and `last_activity_at` all null —
+ * rather than a guess. Null means "unknown": render no number and no heat
+ * label (never 0, never "Quiet"), and sort the row after known ones.
+ * Read it through components/groups/group-activity.ts.
  */
 export interface GroupActivity {
-  posts_last_7d: number;
-  /** ISO 8601 UTC. Null when no posts in window or timestamp invalid. */
+  /** Null when the server couldn't count (see above). */
+  posts_last_7d: number | null;
+  /** ISO 8601 UTC. Null when no posts in window, timestamp invalid, or unreadable. */
   last_activity_at: string | null;
-  heat: "cold" | "warm" | "hot";
+  /** Null when the server couldn't count (see above). */
+  heat: "cold" | "warm" | "hot" | null;
   /**
    * Server-authoritative display string for the heat bucket
    * ("Hot" / "Warm" / "Quiet" by default; filterable server-side via
    * `bcc_group_heat_label`). Frontend renders verbatim per §A2 — no
-   * client-side `heat === "hot" ? "Hot" : ...` mapping.
+   * client-side `heat === "hot" ? "Hot" : ...` mapping. Null with `heat`.
    */
-  heat_label: string;
+  heat_label: string | null;
 }
 
 /**
@@ -4008,13 +4050,28 @@ export interface ClaimPageRequest {
   entity_id: number;
 }
 
+/**
+ * POST /pages/:id/claim → 200: the payload under the standard envelope's
+ * `data` (contract §4, `POST /bcc/v1/pages/:id/claim`). There is no `ok`
+ * field. `status` is `already_verified` when the member already held the
+ * verified claim (nothing new was written).
+ */
 export interface ClaimPageResponse {
-  ok: true;
+  claim_id: number;
+  page_id: number;
+  entity_type: "validator" | "collection";
+  entity_id: number;
+  /**
+   * `operator` (a validator) or `creator` (a collection). A wallet that only
+   * holds a collection is refused (403, reason `holder_not_owner`), so a
+   * successful claim is never `holder`.
+   */
+  role: "operator" | "creator";
+  is_primary: boolean;
   status: "verified" | "already_verified";
-  claim_id?: number;
-  role: "operator" | "creator" | "holder";
-  is_primary?: boolean;
-  message?: string;
+  message: string;
+  /** The claimer's public identity. */
+  claimed_by: { user_id: number; handle: string };
 }
 
 /**
@@ -4397,8 +4454,12 @@ export interface MemberWallet {
   chain_slug: string;
   chain_name: string;
   is_primary: boolean;
-  /** ISO 8601. May be empty when no verification timestamp was recorded. */
-  verified_at: string;
+  /**
+   * ISO 8601. May be empty when no verification timestamp was recorded,
+   * and may be absent for other viewers (when a wallet was verified is
+   * private). Not rendered on profiles.
+   */
+  verified_at?: string;
 }
 
 /** Hall membership entry inside MemberProfile.halls. */
@@ -5002,10 +5063,10 @@ export interface CancelValidatorOwnerLinkResponse {
 }
 
 /**
- * POST /admin/users/search with `{q}` in the JSON body — at most 10.
+ * POST /admin/users/search with the JSON body `{ q }` — at most 10.
  * Matches handle or display name, or an exact email or login, and never
- * echoes either back. An over-throttled search answers 200 with no items,
- * like no match.
+ * echoes either back. Over the per-administrator limit the route answers
+ * 429 `bcc_rate_limited` with `Retry-After`, not an empty result.
  */
 export interface AdminUserSearchResponse {
   items: AdminUserRef[];
@@ -6068,8 +6129,13 @@ export interface MemberProfile {
    * peepso_cover_position_x / peepso_cover_position_y user_meta.
    */
   cover_photo_position: { x: number; y: number };
-  /** ISO 8601 UTC. */
-  joined_at: string;
+  /**
+   * ISO 8601 UTC. For other viewers it is month-truncated (the 1st,
+   * 00:00Z) or absent (bcc-trust privacy change, Phillip 2026-11-24).
+   * Render only through formatJoinDate (month + year); never compute an
+   * age or a day from it.
+   */
+  joined_at?: string | null;
   is_self: boolean;
   trust_score: number;
   /**
@@ -6119,8 +6185,18 @@ export interface MemberProfile {
   /** Pre-rendered rank label. Null for New Members (Phase 5). */
   rank_label: string | null;
   is_in_good_standing: boolean;
-  /** V1 catalogue: suspended, shadow_limited, hidden, under_review. */
+  /**
+   * Moderation flags. ⚠ The member's and administrators' to see (trust #902,
+   * F-582): every other viewer receives `[]`, so an empty list means
+   * "nothing to show YOU", never "no flags". Never infer anything from it.
+   */
   flags: string[];
+  /**
+   * Contract v1.228 (F-518): whether a search engine may index this profile,
+   * the anonymous answer whoever asks. The robots tag reads exactly this.
+   * Optional: absent means "do not index".
+   */
+  indexable?: boolean;
   /** Plain string. Server-sanitized. §3.1 contract. */
   bio: string;
   /**
@@ -6522,7 +6598,14 @@ export type BellEventType =
   | "bcc_content_auto_hidden"
   | "bcc_claim_badge_removed"
   | "bcc_announcement_hidden"
-  | "bcc_announcement_restored";
+  | "bcc_announcement_restored"
+  // Validator admin V1 (bell only). To every admin: an owner linked,
+  // revoked or link cancelled. To the member: ownership granted or removed.
+  | "bcc_validator_owner_linked"
+  | "bcc_validator_owner_revoked"
+  | "bcc_validator_owner_link_cancelled"
+  | "bcc_validator_ownership_granted"
+  | "bcc_validator_ownership_removed";
 
 export interface NotificationPrefs {
   email_digest: boolean;
@@ -6610,8 +6693,11 @@ export interface MemberSummary {
   display_name: string;
   /** Absolute URL or empty string when no avatar resolved. */
   avatar_url: string;
-  /** ISO 8601 UTC. */
-  joined_at: string;
+  /**
+   * ISO 8601 UTC; month-truncated or absent for other viewers (see
+   * MemberProfile.joined_at). Not rendered; never compute an age from it.
+   */
+  joined_at?: string | null;
   /**
    * Pre-rendered tier word. Mirrors the same field on the full
    * `MemberProfile` (`/users/:handle`); the accompanying `reputation_tier`
@@ -7037,8 +7123,19 @@ export interface GroupMember extends MemberSummary {
    *  "MEMBER" by default; filterable via `bcc_group_role_labels`).
    *  Render verbatim per §A2 — no client-side enum→label mapping. */
   role_label: string;
-  /** ISO 8601 UTC — when this user joined THIS group. */
-  joined_at: string;
+  /**
+   * ISO 8601 UTC — when this user joined THIS group. Leaving the public
+   * roster (Phillip, 2026-11-24): optional, and never rendered.
+   */
+  joined_at?: string | null;
+  /**
+   * The member's Card, from the same builder as the /members directory
+   * (incl. is_mentor), so a group's Members tab shows the same card as
+   * every other list. `null` = show this member as a plain tile (private,
+   * suspended or blocked for this viewer, or a per-item build failure).
+   * Absent on a backend before it; treated the same as null.
+   */
+  card?: Card | null;
 }
 
 /**
@@ -7424,6 +7521,13 @@ export interface BadgesResponse {
   notifications_unread: number;
   /** Map of open conversation root id → latest-message hint. Empty when caller passes no open_threads param. */
   open_thread_hints: Record<string, BadgesOpenThreadHint>;
+  /**
+   * How many disputes the viewer filed that are still open (status
+   * `reviewing`): the open subset of GET /disputes/mine. Null when the
+   * server could not read the count (never a guessed 0); absent on a
+   * backend from before the field. Read it through useOpenCaseCount.
+   */
+  disputes_open?: number | null;
   /** Server timestamp (ISO 8601 UTC). Useful for staleness debugging. */
   polled_at: string;
 }
@@ -7443,8 +7547,13 @@ export interface ColdStartHall {
   slug: string;
   /** Pre-rendered display name per §A2. */
   name: string;
-  /** Server-resolved chain slug (cosmos / osmosis / etc.) — drives the chain accent. */
-  chain_slug: string;
+  /**
+   * Server-resolved chain slug (cosmos / osmosis / etc.) — drives the chain
+   * accent. NULL for a chainless ("GENERAL") Hall: the backend sends
+   * `?string` (FeedColdStartService::composeHalls), and the no-home-chain
+   * cold start takes the first Halls by title, so one can arrive here.
+   */
+  chain_slug: string | null;
   /** Member-count tally — informational only. NOT used for ranking on FE. */
   member_count: number;
 }
@@ -7645,7 +7754,10 @@ export type AnnouncementCommentDeniedReason =
   | "announcement_unavailable"
   | "suspended"
   | "fraud_locked"
-  | "feature_disabled";
+  | "feature_disabled"
+  // The viewer's standing could not be read (bcc-trust PR 857): a retryable
+  // state, not a verdict about the account.
+  | "unavailable";
 
 /**
  * Additive-optional block on the validator Card view-model.
