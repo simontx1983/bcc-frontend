@@ -451,9 +451,46 @@ describe("sending", () => {
     ending.mockReturnValue(false);
     markProvenAnonymous();
     getSessionMock.mockResolvedValue(null);
+    // Nothing left but the departed reader's views: no session read at all.
+    await act(async () => {
+      await flushPostViews();
+    });
+    expect(getSessionMock).not.toHaveBeenCalled();
+
     sendPostView(9, "feed");
     await flush();
     expect(viewCalls().map((c) => [c.path, c.token])).toEqual([["posts/9/view", null]]);
+  });
+
+  it("a session that becomes unconfirmed during the read holds the batch", async () => {
+    getSessionMock.mockImplementationOnce(async () => {
+      unknown.mockReturnValue(true);
+      return { bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 };
+    });
+    seeThree();
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    unknown.mockReturnValue(false);
+    sendPostView(4, "feed");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("a teardown that finishes during the read: that read's token is never reused for the next reader", async () => {
+    getSessionMock.mockImplementationOnce(async () => {
+      // Sign-out and a second account's sign-in, all while the read was out.
+      boundary.epoch += 1;
+      return { bccToken: "tok-a", bccTokenExpiresAt: Date.now() + 3_600_000 };
+    });
+    seeThree();
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    getSessionMock.mockResolvedValue({ bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    sendPostView(9, "feed");
+    await flush();
+    expect(viewCalls().map((c) => [c.path, c.token])).toEqual([["posts/9/view", "tok-b"]]);
   });
 
   it("a teardown that starts during the session read holds the batch, and the departure drops it", async () => {
