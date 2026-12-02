@@ -38,7 +38,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import type { MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -81,6 +81,25 @@ function vouchTargetKind(kind: CardKind): AttestationTargetKind | undefined {
     case "creator":   return "creator_card";
     default:          return undefined;
   }
+}
+
+/** The pills' accent (border and fill). */
+const PILL_ACCENT = "var(--bcc-accent)";
+
+/**
+ * A pill's colours: `--pill-color` paints its border and fill; `--pill-text`
+ * its label. The accent is too light to read as text on a light card, so an
+ * accent pill's label takes the accent's text value (UI audit B-03); any
+ * other colour (verified) already reads as text and is used as is.
+ */
+export function pillStyle(color: string): CSSProperties {
+  return {
+    ["--pill-color" as string]: color,
+    ["--pill-text" as string]: color === PILL_ACCENT ? "var(--bcc-accent-text)" : color,
+    // The active pill's label on its own fill: dark on the light accent
+    // (--bcc-on-accent), the theme inverse on verified, which reads either way.
+    ["--pill-on" as string]: color === PILL_ACCENT ? "var(--bcc-on-accent)" : "var(--bcc-text-inverse)",
+  };
 }
 
 /**
@@ -141,7 +160,7 @@ function ActionPill({
         onClick();
       }}
       className={`bcc-card-pill${active ? " bcc-card-pill-on" : ""}`}
-      style={{ ["--pill-color" as string]: color }}
+      style={pillStyle(color)}
     >
       {icon}
       {active ? (
@@ -293,7 +312,7 @@ function SignInPill({
       aria-label={ariaLabel}
       onClick={onClick}
       className="bcc-card-pill"
-      style={{ ["--pill-color" as string]: color }}
+      style={pillStyle(color)}
     >
       {icon}
       <span>{label}</span>
@@ -423,7 +442,7 @@ function MessageLinkPill({
       // navigate it. Harmless where suppressBodyLink is set.
       onClick={(e: MouseEvent) => e.stopPropagation()}
       className="bcc-card-pill bcc-card-pill-message"
-      style={{ ["--pill-color" as string]: "var(--bcc-accent)" }}
+      style={pillStyle(PILL_ACCENT)}
     >
       <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
       <span>Message</span>
@@ -460,7 +479,7 @@ function DisabledMessagePill({
           onLocked(hint);
         }}
         className="bcc-card-pill bcc-card-pill-message"
-        style={{ ["--pill-color" as string]: "var(--bcc-accent)" }}
+        style={pillStyle(PILL_ACCENT)}
       >
         <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
         <span>Message</span>
@@ -647,7 +666,7 @@ export function ActionBar({
     >
       {watchNeedsSignIn ? (
         <SignInPill
-          color="var(--bcc-accent)"
+          color={PILL_ACCENT}
           icon={<WatchIcon size={14} strokeWidth={1.9} aria-hidden />}
           label="Watch"
           ariaLabel={`Sign in to watch ${card.name}`}
@@ -656,7 +675,7 @@ export function ActionBar({
         />
       ) : (
       <ActionPill
-        color="var(--bcc-accent)"
+        color={PILL_ACCENT}
         active={effectivePulled}
         disabled={false}
         locked={!watchAllowed}

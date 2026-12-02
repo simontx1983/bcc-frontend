@@ -46,6 +46,7 @@ import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { kindTextColor } from "@/components/cards/kind-text-color";
 
 const KIND_RAIL_LABEL: Record<GroupDetailResponse["type"], string> = {
   nft:    "HOLDERS",
@@ -67,7 +68,8 @@ function presentUrl(url: string | null | undefined): string | null {
 }
 
 /** The card family's colour for a community (CardFactory's KIND_TO_COLOR_VAR). */
-const COMMUNITY_COLOR = "var(--kind-community)";
+/** The kind word as text: the community kind's readable value (UI audit B-03). */
+const COMMUNITY_COLOR = kindTextColor("community");
 
 export interface GroupDetailShellProps {
   group: GroupDetailResponse;

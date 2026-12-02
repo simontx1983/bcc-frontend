@@ -338,7 +338,11 @@ describe("the load-bearing border is NOT covered by that ruling", () => {
   it("the active pill flips its foreground with the theme", () => {
     const on = /\.bcc-card-pill-on\s*\{[^}]*\}/.exec(CSS)?.[0] ?? "";
     expect(on).toContain("background: var(--pill-color, var(--bcc-accent))");
-    expect(on).toContain("color: var(--bcc-text-inverse)");
+    // UI audit B-03: the foreground is --pill-on. CardActionBar sets it to the
+    // theme inverse for a verified pill (so it still flips with the theme) and
+    // to --bcc-on-accent for the accent fill, where the inverse was white on
+    // light cyan at 2.39:1. The inverse stays the fallback.
+    expect(on).toContain("color: var(--pill-on, var(--bcc-text-inverse))");
   });
 });
 

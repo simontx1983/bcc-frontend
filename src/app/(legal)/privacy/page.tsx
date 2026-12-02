@@ -145,7 +145,7 @@ export default function PrivacyPage() {
         </LegalP>
         <LegalP>
           To exercise your rights, contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
           We may need to verify your identity. You may also have the right to
           complain to your local data-protection authority.
         </LegalP>
@@ -200,7 +200,7 @@ export default function PrivacyPage() {
           <strong>Your choice.</strong> Turning analytics off stops collection
           from this browser straight away. To ask us to delete analytics data
           already collected, contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
         </LegalP>
         <LegalP>
           <strong>Vercel Web Analytics.</strong> Separately, our host Vercel

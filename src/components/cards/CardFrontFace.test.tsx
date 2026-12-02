@@ -140,7 +140,6 @@ describe("CardFrontFace handle line (A6)", () => {
         flipped={false}
         onFlip={() => {}}
         isPulled={false}
-        canEditAvatar={false}
         suppressBodyLink={false}
       />,
     );

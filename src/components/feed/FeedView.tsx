@@ -331,12 +331,12 @@ export function FeedBody(props: FeedBodyProps) {
             onClick={handleLoadMore}
             aria-disabled={isFetchingNextPage}
             aria-busy={isFetchingNextPage}
-            className="bcc-stencil rounded-lg border border-[var(--bcc-border)] px-6 py-2.5 text-[var(--bcc-text-secondary)] transition-colors hover:border-[var(--bcc-accent)] hover:text-[var(--bcc-accent)] aria-disabled:cursor-wait aria-disabled:opacity-60"
+            className="bcc-stencil rounded-lg border border-[var(--bcc-border)] px-6 py-2.5 text-[var(--bcc-text-secondary)] transition-colors hover:border-[var(--bcc-accent)] hover:text-[var(--bcc-accent-text)] aria-disabled:cursor-wait aria-disabled:opacity-60"
           >
             Load more
           </button>
           {isFetchingNextPage && (
-            <span className="text-[var(--bcc-accent)]">
+            <span className="text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </span>
           )}
@@ -396,14 +396,14 @@ export function FeedBody(props: FeedBodyProps) {
               forever past the empty-run bound. */}
           {items.length > 0 && <div ref={setSentinel} aria-hidden className="h-px" />}
           {isFetchingNextPage ? (
-            <div className="mt-4 flex justify-center py-2.5 text-[var(--bcc-accent)]">
+            <div className="mt-4 flex justify-center py-2.5 text-[var(--bcc-accent-text)]">
               <Spinner size={22} />
             </div>
           ) : (
             <button
               type="button"
               onClick={handleLoadMore}
-              className="bcc-stencil mx-auto mt-4 rounded-lg border border-[var(--bcc-border)] px-6 py-2.5 text-[var(--bcc-text-secondary)] transition-colors hover:border-[var(--bcc-accent)] hover:text-[var(--bcc-accent)]"
+              className="bcc-stencil mx-auto mt-4 rounded-lg border border-[var(--bcc-border)] px-6 py-2.5 text-[var(--bcc-text-secondary)] transition-colors hover:border-[var(--bcc-accent)] hover:text-[var(--bcc-accent-text)]"
             >
               Load more
             </button>
