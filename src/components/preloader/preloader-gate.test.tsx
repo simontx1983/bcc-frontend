@@ -164,9 +164,11 @@ describe("wiring", () => {
     expect(css).toMatch(/body:has\(\[data-bcc-no-preloader\]\) \.bcc-preloader \{\s*display: none !important;\s*\}/);
   });
 
-  it("the 404 page and the profile error page carry the opt-out marker", () => {
+  it("the 404 page, the profile error page and the root error page carry the opt-out marker", () => {
     expect(read("src/components/errors/NotFoundContent.tsx")).toContain('data-bcc-no-preloader=""');
     expect(read("src/app/(main)/(app)/u/[handle]/error.tsx")).toContain('data-bcc-no-preloader=""');
+    // app/error.tsx and app/global-error.tsx both render AppErrorPage.
+    expect(read("src/components/errors/AppErrorPage.tsx")).toContain('data-bcc-no-preloader=""');
   });
 
   it("the Cookies page lists the session flag", () => {
