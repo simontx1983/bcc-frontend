@@ -180,7 +180,15 @@ describe("1. regression guard: the page-image edit moved from the hero card to t
     expect(within(header).queryByRole("button", { name: "Update avatar" })).toBeNull();
     expect(within(header).queryByLabelText("Upload new avatar")).toBeNull();
     expect(within(header).queryByRole("button", { name: /remove/i })).toBeNull();
-    expect(within(header).getByText("AV")).toBeInTheDocument();
+    // The crest itself still shows: here the page's image (the fixture has one).
+    expect(header.querySelector('img[src="https://img.example/anvil.png"]')).not.toBeNull();
+  });
+
+  it("the header draws the crest at header size, not the card's 108px", () => {
+    renderPage(card());
+    const header = screen.getByRole("banner");
+    expect(header.querySelector('[style*="width: 64px"]')).not.toBeNull();
+    expect(header.querySelector('[style*="width: 108px"]')).toBeNull();
   });
 });
 
