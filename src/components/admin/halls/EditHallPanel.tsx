@@ -182,7 +182,10 @@ export function EditHallPanel({ hall, onCancel, onSaved, onGone }: EditHallPanel
 
   const fieldProps = (field: HallEditableField) => ({
     id: `${idPrefix}-${field}`,
-    value: drafts[field],
+    // A disabled input shows the Hall's value, never an unsaved draft: after
+    // a 400 not_editable the refreshed row can disable a field the admin
+    // had typed in. A disabled field is never sent either (onSubmit).
+    value: enabled[field] ? drafts[field] : original[field],
     onChange: (v: string) => setDraft(field, v),
     error: errors[field],
     disabledReason: enabled[field] ? null : hallDisabledReason(hall, field),

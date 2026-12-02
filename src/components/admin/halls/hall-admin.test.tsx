@@ -963,6 +963,25 @@ describe("Edit — outcomes and focus", () => {
     noRawText();
   });
 
+  it("400 not_editable whose refresh disables the field: the input shows the Hall's name, not the unsaved one", async () => {
+    api.list
+      .mockResolvedValueOnce(listOf([hall(1)]))
+      .mockResolvedValue(listOf([hall(1, { editable: { name: false, description: true, topic_label: true } })]));
+    api.update.mockRejectedValue(
+      apiError("bcc_invalid_request", 400, { reason: "not_editable", field: "name" }),
+    );
+    renderScreen();
+    const form = await openEdit("Hall 1");
+    fireEvent.change(within(form).getByLabelText("NAME"), { target: { value: "Renamed" } });
+    saveEdit(form);
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(HALL_COPY.fieldNotEditable);
+    await waitFor(() => expect(within(form).getByLabelText("NAME")).toBeDisabled());
+    expect(within(form).getByLabelText("NAME")).toHaveValue("Hall 1");
+    // The fields that stay enabled keep the admin's drafts.
+    expect(within(form).getByLabelText("TOPIC LABEL")).toBeEnabled();
+  });
+
   it("400 nothing_to_change: 'Nothing to save.' as a status line, not an alert", async () => {
     api.list.mockResolvedValue(listOf([hall(1)]));
     api.update.mockRejectedValue(apiError("bcc_invalid_request", 400, { reason: "nothing_to_change" }));
@@ -990,7 +1009,8 @@ describe("Edit — outcomes and focus", () => {
   it("an edit's 503 says part of it may be saved (§4.34), keeps the panel and its values; Save again resends the same body", async () => {
     api.list.mockResolvedValue(listOf([hall(1)]));
     api.update
-      .mockRejectedValueOnce(apiError("bcc_unavailable", 503, { reason: "unverified" }))
+      // §4.34: a PATCH 503 carries no data.
+      .mockRejectedValueOnce(apiError("bcc_unavailable", 503))
       .mockResolvedValue({ hall: hall(1, { name: "Renamed" }), audit_degraded: false });
     renderScreen();
     const form = await openEdit("Hall 1");
