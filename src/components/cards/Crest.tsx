@@ -130,16 +130,19 @@ export function Crest({
   ) : null;
 
   // While an upload runs, the line under the circle says so (and REMOVE
-  // waits); inside the circle the strip shows only "…".
-  const uploadingLine = pageUpload.isPending ? (
+  // waits); inside the circle the strip shows only "…". The status node is
+  // ALWAYS mounted (visually hidden while idle, so it takes no room) and
+  // only its text changes: some screen readers miss a live region that is
+  // inserted with its text already in it.
+  const statusLine = (
     <span
       role="status"
-      className="bcc-mono whitespace-nowrap text-bcc-text-secondary"
-      style={{ fontSize: "9px", letterSpacing: "0.16em" }}
+      className={pageUpload.isPending ? "bcc-mono whitespace-nowrap text-bcc-text-secondary" : "sr-only"}
+      style={pageUpload.isPending ? { fontSize: "9px", letterSpacing: "0.16em" } : undefined}
     >
-      UPLOADING…
+      {pageUpload.isPending ? "UPLOADING…" : ""}
     </span>
-  ) : null;
+  );
 
   // Inline error surface: under the circle when the upload OR remove
   // mutation fails.
@@ -233,8 +236,8 @@ export function Crest({
             state is invisible (pointer events stay enabled so the click
             target is still live); hover/focus reveals a scrim + UPDATE
             label. The hidden file input is anchored next to the button so
-            the picker opens from inside the card without a separate
-            modal. */}
+            the picker opens from the crest itself, without a separate
+            modal. Only a page's detail-header crest is an editor. */}
         {editable && (
           <>
             <input
@@ -250,10 +253,11 @@ export function Crest({
             onClick={handleOpenPicker}
             aria-label="Update avatar"
             disabled={pageUpload.isPending || pageDelete.isPending}
-            // z-[10]: above the card's z-5 .bcc-card-body-link nav overlay
-            // (interactive affordances live at 10+ — see globals.css). The
-            // old z-[4] only worked while the Portrait wrapper's own
-            // stacking context existed, which also made it unclickable.
+            // z-[10]: interactive affordances live at 10+ (see globals.css),
+            // so the button stays above anything layered over the header
+            // crest. (It dates from the card crest, where it had to clear the
+            // z-5 .bcc-card-body-link overlay; the card is no longer an
+            // editor.)
             className="group absolute inset-0 z-[10] cursor-pointer rounded-full border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait"
           >
             {/* Hover/focus label — solid strip pinned to the BOTTOM of
@@ -295,7 +299,8 @@ export function Crest({
   return (
     <div className="flex flex-col items-center gap-1.5">
       {circle}
-      {uploadingLine ?? removeButton}
+      {statusLine}
+      {pageUpload.isPending ? null : removeButton}
       {errorLine}
     </div>
   );

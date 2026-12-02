@@ -6,7 +6,8 @@
  *   - REMOVE sits in the flow UNDER the circle, visible, and never covers the
  *     UPDATE target (at 64px the old top-right spot covered about a quarter
  *     of the circle);
- *   - while an upload runs, the line under the circle says "UPLOADING…" and
+ *   - while an upload runs, the line under the circle says "UPLOADING…" (an
+ *     always-mounted status node, so screen readers announce it) and
  *     the circle shows only "…" (the full word was cut by the circle's edge);
  *   - only a page card's crest is ever an editor; a card crest is just the
  *     circle, and a member's avatar is edited in settings.
@@ -122,6 +123,25 @@ describe("the editor's controls sit under the circle, never on it", () => {
     expect(circle.textContent).not.toContain("UPLOADING");
     expect(circle.textContent).toContain("…");
     expect(screen.queryByRole("button", { name: /remove page image/i })).toBeNull();
+  });
+
+  it("the status is mounted before the upload starts (empty, visually hidden); the SAME node gets the text", () => {
+    const client = new QueryClient();
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <Crest card={card()} canEditAvatar size={64} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree());
+    const idle = screen.getByRole("status");
+    expect(idle).toHaveTextContent("");
+    expect(idle.className.split(" ")).toContain("sr-only");
+    upload.pending = true;
+    rerender(tree());
+    const busy = screen.getByRole("status");
+    expect(busy).toBe(idle);
+    expect(busy).toHaveTextContent("UPLOADING…");
+    expect(busy.className.split(" ")).not.toContain("sr-only");
   });
 });
 
