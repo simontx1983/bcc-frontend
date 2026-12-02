@@ -6,7 +6,11 @@
  *   - a click on the author's own profile link is a `profile_visit`;
  *   - views are sent in batches with ONE session read per batch, through
  *     bccFetch (never a token refresh or a sign-out), and a failure is
- *     swallowed: a lost view never breaks a render.
+ *     swallowed: a lost view never breaks a render;
+ *   - a view goes without a token only when the reader is known to be
+ *     signed out. getSession() resolves null for a failed read too, so a
+ *     null after a viewer was on screen, a teardown, or a session the app
+ *     can't confirm drops the batch.
  */
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -15,15 +19,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Client from "@/lib/api/client";
 import type { PostViewSource } from "@/lib/api/types";
+import type * as Boundary from "@/lib/auth/session-boundary";
+import {
+  __resetSessionIdentityForTests,
+  markProvenAnonymous,
+  markProvenViewer,
+  noteEstablishedViewer,
+} from "@/lib/auth/session-identity";
 
 const fetchMock = vi.hoisted(() => vi.fn());
 const getSessionMock = vi.hoisted(() => vi.fn());
+const ending = vi.hoisted(() => vi.fn(() => false));
+const unknown = vi.hoisted(() => vi.fn(() => false));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({ getSession: getSessionMock }));
 vi.mock("@/lib/api/client", async (importActual) => ({
   ...(await importActual<typeof Client>()),
   bccFetch: fetchMock,
+}));
+vi.mock("@/lib/auth/session-boundary", async (importActual) => ({
+  ...(await importActual<typeof Boundary>()),
+  isEndingSession: ending,
+  isSessionUnknown: unknown,
 }));
 
 const { usePostProfileVisit, usePostViewBeacon, resetPostViewObserverForTests, VIEW_DWELL_MS } = await import(
@@ -151,12 +169,15 @@ beforeEach(() => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
   fetchMock.mockReset().mockResolvedValue(undefined);
   getSessionMock.mockReset().mockResolvedValue({ bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
+  ending.mockReset().mockReturnValue(false);
+  unknown.mockReset().mockReturnValue(false);
 });
 
 afterEach(() => {
   cleanup();
   resetPostViewObserverForTests();
   resetPostViewBeaconForTests();
+  __resetSessionIdentityForTests();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -312,7 +333,7 @@ describe("sending", () => {
     ]);
   });
 
-  it("a signed-out reader's views go without a token", async () => {
+  it("a signed-out reader's views go without a token (no viewer has been here)", async () => {
     getSessionMock.mockResolvedValue(null);
     seeThree();
     await flush();
@@ -320,15 +341,70 @@ describe("sending", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("an expired token, or a session that can't be read, drops the batch rather than send it as signed out", async () => {
+  it("an expired token, or a viewer with no usable token, drops the batch", async () => {
     getSessionMock.mockResolvedValue({ bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
     seeThree();
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    // Fresh mounts are fresh views; this time the session read itself fails.
+    // Fresh mounts are fresh views; this time the session has no token left.
+    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "" });
+    cleanup();
+    seeThree();
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a failed session read is null, as next-auth resolves it: after a viewer was on screen it drops the batch", async () => {
+    noteEstablishedViewer("7");
+    getSessionMock.mockResolvedValue(null);
+    seeThree();
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // A readable answer that named the viewer doesn't make a later null anonymous either.
+    markProvenViewer("7");
+    cleanup();
+    seeThree();
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Even a read that throws can't make the flush reject or send.
     getSessionMock.mockRejectedValue(new Error("session endpoint down"));
     cleanup();
+    seeThree();
+    await act(async () => {
+      await expect(flushPostViews()).resolves.toBeUndefined();
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("once a readable answer proves the viewer signed out, their views go without a token", async () => {
+    noteEstablishedViewer("7");
+    markProvenAnonymous();
+    getSessionMock.mockResolvedValue(null);
+    seeThree();
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(viewCalls().every((c) => c.token === null)).toBe(true);
+  });
+
+  it.each([
+    ["a session teardown is running", ending],
+    ["the app can't confirm the session", unknown],
+  ])("while %s, nothing is read or sent, token or not", async (_why, flag) => {
+    flag.mockReturnValue(true);
+    seeThree();
+    await flush();
+    expect(getSessionMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a teardown that starts during the session read still drops the batch", async () => {
+    getSessionMock.mockImplementation(async () => {
+      ending.mockReturnValue(true);
+      return { bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 };
+    });
     seeThree();
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();

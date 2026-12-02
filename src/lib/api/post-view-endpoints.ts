@@ -15,9 +15,18 @@
  * so a fast scroll through a long feed reads the session ONCE per flush
  * rather than once per post. It deliberately uses `bccFetch` with the
  * session's token, not `bccFetchAsClient`: a beacon must never refresh a
- * token or end a session. A flush whose session can't be read, or whose
- * token has expired, is dropped rather than sent as a signed-out reader's,
- * so a view is never attributed to a different kind of reader.
+ * token or end a session.
+ *
+ * A view goes without a token only when the reader is KNOWN to be signed
+ * out, never on a guess: a signed-in reader sent tokenless would be counted
+ * a second time, as an anonymous reader, with a code derived from their IP
+ * address and browser, which the privacy policy says happens only when
+ * signed out. next-auth's `getSession()` resolves `null` for a failed read
+ * exactly as for a signed-out reader, so a `null` proves nothing on its
+ * own. The flush is dropped while a session teardown runs, while the app
+ * can't confirm the session, when the token has expired, and when a `null`
+ * arrives in a document where a viewer has been on screen and no readable
+ * answer has proved them gone (the same evidence `useViewerScope` uses).
  *
  * No `keepalive`: the request carries a Bearer header and a JSON body, so it
  * needs a CORS preflight, which keepalive requests do not reliably support.
@@ -28,6 +37,8 @@ import { getSession } from "next-auth/react";
 
 import { bccFetch, tokenFromSession } from "@/lib/api/client";
 import type { PostViewKind, PostViewSource } from "@/lib/api/types";
+import { isEndingSession, isSessionUnknown } from "@/lib/auth/session-boundary";
+import { getEstablishedViewer, getSessionProof } from "@/lib/auth/session-identity";
 
 /** How long views wait to be sent together. */
 export const POST_VIEW_FLUSH_MS = 1500;
@@ -69,6 +80,23 @@ export function sendPostView(actId: number, source: PostViewSource, kind: PostVi
   }
 }
 
+/** A teardown is running, or the app can't confirm who is here. */
+function sessionInDoubt(): boolean {
+  return isEndingSession() || isSessionUnknown();
+}
+
+/**
+ * Whether a session read with no viewer in it can be taken as signed out:
+ * a readable `{}` proved it, or no viewer has been on screen in this
+ * document. A viewer seen earlier with nothing proved since is doubt.
+ */
+function provenSignedOut(): boolean {
+  const proof = getSessionProof();
+  if (proof.kind === "anonymous") return true;
+  if (proof.kind === "viewer") return false;
+  return getEstablishedViewer() === null;
+}
+
 /** Send everything queued now. Resolves when every request has settled; never rejects. */
 export async function flushPostViews(): Promise<void> {
   if (timer !== null) {
@@ -78,16 +106,20 @@ export async function flushPostViews(): Promise<void> {
   const batch = queue;
   queue = [];
   if (batch.length === 0) return;
+  if (sessionInDoubt()) return;
 
   let token: string | null = null;
   try {
     const session = await getSession();
+    if (sessionInDoubt()) return;
     const expiresAt = session?.bccTokenExpiresAt;
     if (typeof expiresAt === "number" && Date.now() >= expiresAt) return;
     token = tokenFromSession(session);
+    // No token: send as signed out only on evidence (see the header).
+    if (token === null && (session !== null || !provenSignedOut())) return;
   } catch {
-    // Who the reader is can't be read, so don't guess: a signed-in reader
-    // sent as signed-out would be counted as a different reader. Drop.
+    // getSession() resolves null on a failed read (next-auth 4.24); this
+    // only keeps the never-rejects promise if that ever changes.
     return;
   }
 
