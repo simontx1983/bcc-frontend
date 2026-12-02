@@ -162,13 +162,19 @@ export function DetailHeader({
    * count (value null or empty) is left out: no number rather than a
    * made-up 0. A text stat (e.g. a community's Access) is a fact, not a
    * count; it belongs in the chips or the Facts block, so it's left out too.
+   * A count that is exactly 0 is left out as well: a row of zeros reads as
+   * an empty page (UI audit A12). Scores (Trust) always show, 0 included.
    */
   stats?: readonly CardStat[];
   backHref?: Route;
   backLabel?: string;
 }) {
   const shownStats = (stats ?? []).filter(
-    (stat) => stat.format !== "text" && stat.value !== null && stat.value !== "",
+    (stat) =>
+      stat.format !== "text" &&
+      stat.value !== null &&
+      stat.value !== "" &&
+      !(stat.format === "count" && stat.raw === 0),
   );
 
   return (
