@@ -114,6 +114,10 @@ export default function ProfileError({
   }, [startRetry, router, reset]);
 
   return (
-    <ProfileUnavailable reason="temporary" onRetry={retry} isBusy={isRetrying} />
+    // `contents`: no box of its own. The marker keeps the opening logo
+    // animation off an error page (UI audit B-02; see preloader-gate.ts).
+    <div className="contents" data-bcc-no-preloader="">
+      <ProfileUnavailable reason="temporary" onRetry={retry} isBusy={isRetrying} />
+    </div>
   );
 }
