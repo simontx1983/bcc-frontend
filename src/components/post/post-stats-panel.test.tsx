@@ -14,6 +14,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BccApiError, type PostAnalytics } from "@/lib/api/types";
 
 const getMyPostAnalytics = vi.hoisted(() => vi.fn());
+/** Who `useSession()` reports; the stats are keyed by this viewer. */
+const viewer = vi.hoisted(() => ({
+  status: "authenticated" as "authenticated" | "loading" | "unauthenticated",
+  id: "9001",
+}));
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({
+    data: viewer.status === "authenticated" ? { user: { id: viewer.id } } : null,
+    status: viewer.status,
+  }),
+}));
 vi.mock("@/lib/api/post-analytics-endpoints", () => ({ getMyPostAnalytics }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next/link", () => ({
@@ -78,8 +89,54 @@ const section = (name: string) => screen.getByRole("region", { name });
 // and mockReset() returns the mock itself.
 beforeEach(() => {
   getMyPostAnalytics.mockReset();
+  viewer.status = "authenticated";
+  viewer.id = "9001";
 });
 afterEach(cleanup);
+
+describe("the stats are cached per viewer", () => {
+  function mount() {
+    const qc = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+    const ui = () => (
+      <QueryClientProvider client={qc}>
+        <PostStatsPanel actId={4821} />
+      </QueryClientProvider>
+    );
+    const view = render(ui());
+    return { qc, rerender: () => view.rerender(ui()) };
+  }
+
+  it("the query key carries the viewer's id", async () => {
+    const { qc } = mount();
+    getMyPostAnalytics.mockResolvedValue(analytics());
+    fireEvent.click(screen.getByRole("button", { name: /STATS FOR THIS POST/ }));
+    await screen.findByRole("heading", { name: POST_STATS_COPY.reach });
+    expect(qc.getQueryCache().getAll().map((q) => q.queryKey)).toEqual([["me", "post-analytics", "9001", 4821]]);
+  });
+
+  it("another viewer in the same tab is never shown the first viewer's cached stats", async () => {
+    const { rerender } = mount();
+    getMyPostAnalytics.mockResolvedValueOnce(analytics());
+    fireEvent.click(screen.getByRole("button", { name: /STATS FOR THIS POST/ }));
+    await screen.findByText("312");
+
+    viewer.id = "9002";
+    getMyPostAnalytics.mockResolvedValueOnce(
+      analytics({ reach: { available: true, views: 5, daily_unique_viewers: 4, profile_visits: 0, by_source: {} } }),
+    );
+    rerender();
+    await screen.findByText("5");
+    expect(screen.queryByText("312")).toBeNull();
+    expect(getMyPostAnalytics).toHaveBeenCalledTimes(2);
+  });
+
+  it("while identity is unavailable, opening the panel sends nothing", () => {
+    viewer.status = "loading";
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: /STATS FOR THIS POST/ }));
+    expect(getMyPostAnalytics).not.toHaveBeenCalled();
+  });
+});
 
 describe("the disclosure", () => {
   it("is collapsed and sends nothing until opened; then one request for this act_id", async () => {
