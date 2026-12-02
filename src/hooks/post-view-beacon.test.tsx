@@ -4,13 +4,15 @@
  *   - viewed = at least 50% on screen for 1 s without a break, tab visible;
  *   - one beacon per mounted post, none for a quick scroll past;
  *   - a click on the author's own profile link is a `profile_visit`;
- *   - views are sent in batches with ONE session read per batch, through
- *     bccFetch (never a token refresh or a sign-out), and a failure is
+ *   - views are sent in batches through bccFetch (never a token refresh or
+ *     a sign-out), at most two at a time, one flush at a time, with a
+ *     signed-in reader's token reused between flushes; a failure is
  *     swallowed: a lost view never breaks a render;
  *   - a view goes without a token only when the reader is known to be
  *     signed out. getSession() resolves null for a failed read too, so a
  *     null after a viewer was on screen, a teardown, or a session the app
- *     can't confirm drops the batch.
+ *     can't confirm HOLDS the batch for the next flush, and a view from a
+ *     viewer who has since left is never sent.
  */
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -31,6 +33,8 @@ const fetchMock = vi.hoisted(() => vi.fn());
 const getSessionMock = vi.hoisted(() => vi.fn());
 const ending = vi.hoisted(() => vi.fn(() => false));
 const unknown = vi.hoisted(() => vi.fn(() => false));
+/** The viewer epoch; a departure (sign-out, account switch) moves it. */
+const boundary = vi.hoisted(() => ({ epoch: 0 }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({ getSession: getSessionMock }));
@@ -42,14 +46,23 @@ vi.mock("@/lib/auth/session-boundary", async (importActual) => ({
   ...(await importActual<typeof Boundary>()),
   isEndingSession: ending,
   isSessionUnknown: unknown,
+  currentViewerEpoch: () => boundary.epoch,
+  isStaleEpoch: (epoch: number) => epoch !== boundary.epoch,
 }));
 
 const { usePostProfileVisit, usePostViewBeacon, resetPostViewObserverForTests, VIEW_DWELL_MS } = await import(
   "@/hooks/usePostViewBeacon"
 );
-const { POST_VIEW_FLUSH_MS, flushPostViews, resetPostViewBeaconForTests } = await import(
-  "@/lib/api/post-view-endpoints"
-);
+const {
+  POST_VIEW_FLUSH_MS,
+  POST_VIEW_QUEUE_MAX,
+  POST_VIEW_SEND_CONCURRENCY,
+  POST_VIEW_TOKEN_REUSE_MS,
+  flushPostViews,
+  resetPostViewBeaconForTests,
+  sendPostView,
+} = await import("@/lib/api/post-view-endpoints");
+const { BccApiError } = await import("@/lib/api/types");
 
 /** The fake screen's height, in px. */
 const SCREEN = 1000;
@@ -171,6 +184,7 @@ beforeEach(() => {
   getSessionMock.mockReset().mockResolvedValue({ bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
   ending.mockReset().mockReturnValue(false);
   unknown.mockReset().mockReturnValue(false);
+  boundary.epoch = 0;
 });
 
 afterEach(() => {
@@ -341,21 +355,30 @@ describe("sending", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("an expired token, or a viewer with no usable token, drops the batch", async () => {
+  it("an expired token, or a viewer with no usable token, holds the batch; it rides with the next flush", async () => {
     getSessionMock.mockResolvedValue({ bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
     seeThree();
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    // Fresh mounts are fresh views; this time the session has no token left.
     getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "" });
-    cleanup();
-    seeThree();
+    sendPostView(4, "feed");
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
+
+    getSessionMock.mockResolvedValue({ bccToken: "new", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    sendPostView(5, "feed");
+    await flush();
+    expect(viewCalls().map((c) => [c.path, c.token])).toEqual([
+      ["posts/1/view", "new"],
+      ["posts/2/view", "new"],
+      ["posts/3/view", "new"],
+      ["posts/4/view", "new"],
+      ["posts/5/view", "new"],
+    ]);
   });
 
-  it("a failed session read is null, as next-auth resolves it: after a viewer was on screen it drops the batch", async () => {
+  it("a failed session read is null, as next-auth resolves it: after a viewer was on screen it holds the batch", async () => {
     noteEstablishedViewer("7");
     getSessionMock.mockResolvedValue(null);
     seeThree();
@@ -403,14 +426,53 @@ describe("sending", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("a teardown that starts during the session read still drops the batch", async () => {
-    getSessionMock.mockImplementation(async () => {
+  it("views held while the session was unconfirmed go with the next flush once it is confirmed", async () => {
+    unknown.mockReturnValue(true);
+    seeThree();
+    await flush();
+    unknown.mockReturnValue(false);
+    sendPostView(4, "feed");
+    await flush();
+    expect(viewCalls().map((c) => [c.path, c.token])).toEqual([
+      ["posts/1/view", "tok"],
+      ["posts/2/view", "tok"],
+      ["posts/3/view", "tok"],
+      ["posts/4/view", "tok"],
+    ]);
+  });
+
+  it("views held through a teardown are never sent, not even once the next reader is known", async () => {
+    ending.mockReturnValue(true);
+    seeThree();
+    await flush();
+    // The teardown moved the viewer boundary and finished; the tab is now
+    // proven signed out.
+    boundary.epoch += 1;
+    ending.mockReturnValue(false);
+    markProvenAnonymous();
+    getSessionMock.mockResolvedValue(null);
+    sendPostView(9, "feed");
+    await flush();
+    expect(viewCalls().map((c) => [c.path, c.token])).toEqual([["posts/9/view", null]]);
+  });
+
+  it("a teardown that starts during the session read holds the batch, and the departure drops it", async () => {
+    getSessionMock.mockImplementationOnce(async () => {
       ending.mockReturnValue(true);
+      boundary.epoch += 1;
       return { bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 };
     });
     seeThree();
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
+
+    // Another account signs in: the departed reader's views never go with
+    // its token, and the token read during the teardown is never reused.
+    ending.mockReturnValue(false);
+    getSessionMock.mockResolvedValue({ bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    sendPostView(9, "feed");
+    await flush();
+    expect(viewCalls().map((c) => [c.path, c.token])).toEqual([["posts/9/view", "tok-b"]]);
   });
 
   it("a failed send is swallowed: the flush still resolves, and the post stays rendered", async () => {
@@ -428,5 +490,153 @@ describe("sending", () => {
     setVisibility("hidden");
     await act(async () => vi.advanceTimersByTimeAsync(0));
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("sending is bounded (the server takes 240 beacons per reader per 5 minutes)", () => {
+  /** Each send stays in flight until the test lets it go. */
+  function holdSends() {
+    const waiting: Array<() => void> = [];
+    let inFlight = 0;
+    let peak = 0;
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          inFlight += 1;
+          peak = Math.max(peak, inFlight);
+          waiting.push(() => {
+            inFlight -= 1;
+            resolve();
+          });
+        }),
+    );
+    return {
+      peak: () => peak,
+      inFlight: () => inFlight,
+      /** Let every send go, as each one frees a slot for the next. */
+      async releaseAll() {
+        for (let i = 0; i < 200 && (waiting.length > 0 || i < 5); i++) {
+          waiting.shift()?.();
+          await vi.advanceTimersByTimeAsync(0);
+        }
+      },
+    };
+  }
+
+  it(`at most ${POST_VIEW_SEND_CONCURRENCY} beacons are in flight at once, even across two flushes`, async () => {
+    const sends = holdSends();
+    for (let id = 1; id <= 6; id++) sendPostView(id, "feed");
+    const first = flushPostViews();
+    for (let id = 7; id <= 9; id++) sendPostView(id, "feed");
+    const second = flushPostViews();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sends.inFlight()).toBe(POST_VIEW_SEND_CONCURRENCY);
+
+    await sends.releaseAll();
+    await first;
+    await second;
+    expect(fetchMock).toHaveBeenCalledTimes(9);
+    expect(sends.peak()).toBe(POST_VIEW_SEND_CONCURRENCY);
+  });
+
+  it(`the queue holds at most ${POST_VIEW_QUEUE_MAX} views; more are dropped`, async () => {
+    for (let id = 1; id <= POST_VIEW_QUEUE_MAX + 10; id++) sendPostView(id, "feed");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(POST_VIEW_QUEUE_MAX);
+  });
+
+  it("a held backlog stays within the cap, with views that arrived during the read", async () => {
+    for (let id = 1; id <= POST_VIEW_QUEUE_MAX; id++) sendPostView(id, "feed");
+    getSessionMock.mockImplementationOnce(async () => {
+      for (let id = 101; id <= 110; id++) sendPostView(id, "feed");
+      return { bccToken: "old", bccTokenExpiresAt: Date.now() - 1 };
+    });
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await flushPostViews();
+    expect(fetchMock).toHaveBeenCalledTimes(POST_VIEW_QUEUE_MAX);
+    expect(viewCalls().map((c) => c.path)).not.toContain("posts/101/view");
+  });
+
+  it("a departure mid-batch: what is left of the batch is not sent", async () => {
+    const sends = holdSends();
+    for (let id = 1; id <= 5; id++) sendPostView(id, "feed");
+    const done = flushPostViews();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(POST_VIEW_SEND_CONCURRENCY);
+
+    boundary.epoch += 1;
+    await sends.releaseAll();
+    await done;
+    expect(fetchMock).toHaveBeenCalledTimes(POST_VIEW_SEND_CONCURRENCY);
+  });
+});
+
+describe("a signed-in reader's token is reused between flushes", () => {
+  const tokens = () => viewCalls().map((c) => c.token);
+
+  it("for up to a minute: one session read, then a fresh one", async () => {
+    sendPostView(1, "feed");
+    await flush();
+    sendPostView(2, "feed");
+    await flush();
+    expect(getSessionMock).toHaveBeenCalledTimes(1);
+    expect(tokens()).toEqual(["tok", "tok"]);
+
+    await vi.advanceTimersByTimeAsync(POST_VIEW_TOKEN_REUSE_MS);
+    sendPostView(3, "feed");
+    await flush();
+    expect(getSessionMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("not past the token's own expiry", async () => {
+    getSessionMock.mockResolvedValueOnce({ bccToken: "short", bccTokenExpiresAt: Date.now() + POST_VIEW_FLUSH_MS + 500 });
+    sendPostView(1, "feed");
+    await flush();
+    sendPostView(2, "feed");
+    await flush();
+    expect(getSessionMock).toHaveBeenCalledTimes(2);
+    expect(tokens()).toEqual(["short", "tok"]);
+  });
+
+  it("not after a departure: the next reader's views carry the next reader's token", async () => {
+    sendPostView(1, "feed");
+    await flush();
+    boundary.epoch += 1;
+    getSessionMock.mockResolvedValue({ bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    sendPostView(2, "feed");
+    await flush();
+    expect(tokens()).toEqual(["tok", "tok-b"]);
+  });
+
+  it("not after a 401; a send that fails any other way keeps it", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("network down"));
+    sendPostView(1, "feed");
+    await flush();
+    sendPostView(2, "feed");
+    await flush();
+    expect(getSessionMock).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockRejectedValueOnce(new BccApiError("bcc_unauthorized", "rejected", 401, null));
+    sendPostView(3, "feed");
+    await flush();
+    sendPostView(4, "feed");
+    await flush();
+    expect(getSessionMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("a signed-out answer is never reused, so a reader who signs in is sent with their token at once", async () => {
+    getSessionMock.mockResolvedValue(null);
+    sendPostView(1, "feed");
+    await flush();
+    sendPostView(2, "feed");
+    await flush();
+    expect(getSessionMock).toHaveBeenCalledTimes(2);
+
+    getSessionMock.mockResolvedValue({ bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    sendPostView(3, "feed");
+    await flush();
+    expect(tokens()).toEqual([null, null, "tok"]);
   });
 });
