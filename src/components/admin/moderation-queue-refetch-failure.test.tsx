@@ -141,3 +141,47 @@ describe("ModerationQueue — failed refresh", () => {
     },
   );
 });
+
+describe("ModerationQueue — first load, loading and empty states", () => {
+  it("a FIRST-load failure offers a Retry that refetches the queue", () => {
+    state.result = result("first");
+    render(<ModerationQueue />);
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("loading shows skeleton rows with a screen-reader status", () => {
+    state.result = { isPending: true, isError: false, isLoadingError: false, isRefetchError: false, refetch };
+    render(<ModerationQueue />);
+    expect(screen.getByRole("status")).toHaveTextContent(/loading reports/i);
+  });
+
+  const empty = () => ({
+    isPending: false,
+    isLoading: false,
+    isSuccess: true,
+    isError: false,
+    isLoadingError: false,
+    isRefetchError: false,
+    error: null,
+    data: { items: [], pagination: { page: 1, per_page: 20, total: 0, total_pages: 0 } },
+    refetch,
+  });
+
+  it("an empty queue on the default filters has no clear-filters action", () => {
+    state.result = empty();
+    render(<ModerationQueue />);
+    expect(screen.getByText(/queue clear/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
+  });
+
+  it("an empty queue under a changed filter offers CLEAR FILTERS, which restores the defaults", () => {
+    state.result = empty();
+    render(<ModerationQueue />);
+    fireEvent.click(screen.getByRole("tab", { name: /^all$/i }));
+    expect(screen.getByRole("tab", { name: /^all$/i })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+    expect(screen.getByRole("tab", { name: /^pending$/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
+  });
+});
