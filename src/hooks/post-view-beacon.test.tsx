@@ -362,7 +362,10 @@ describe("sending", () => {
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    // A readable answer that named the viewer doesn't make a later null anonymous either.
+    // A readable answer that named a viewer makes a later null doubt too, even
+    // when the session object never reported them (useSession() can stay at
+    // null after a recovery, so nothing was established).
+    __resetSessionIdentityForTests();
     markProvenViewer("7");
     cleanup();
     seeThree();
