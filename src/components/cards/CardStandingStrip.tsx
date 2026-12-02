@@ -36,6 +36,7 @@
  */
 
 import { holdingRequirement } from "@/components/cards/community-access";
+import { standingAlarm } from "@/components/cards/standing-alarm";
 import type { Card, ReputationTier } from "@/lib/api/types";
 import { FlipIcon } from "@/components/icons/registry";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
@@ -49,35 +50,13 @@ interface StandingRow {
   dotColor?: string;
 }
 
-/** T1 — anything actively wrong. Server-resolved flags + negative signals. */
+/**
+ * T1 — anything actively wrong. The rule is standingAlarm(), shared with the
+ * detail header's warning chip; the strip draws it as its alarm row.
+ */
 function resolveAlarm(card: Card): StandingRow | null {
-  const flags = card.flags;
-  const negative = card.negative_signals;
-
-  if (flags.includes("suspended")) {
-    return { tone: "alarm", text: "Suspended" };
-  }
-  // A jailed validator is live financial risk. The on-chain strip does
-  // state it, but in 9px grey as a fact among facts — this announces it.
-  if (card.onchain_signals?.status === "jailed") {
-    return { tone: "alarm", text: "Jailed on-chain" };
-  }
-  if (negative?.under_review === true || flags.includes("under_review")) {
-    return { tone: "alarm", text: "Under review" };
-  }
-  if (flags.includes("shadow_limited")) {
-    return { tone: "alarm", text: "Limited" };
-  }
-  if (flags.includes("hidden")) {
-    return { tone: "alarm", text: "Hidden" };
-  }
-  // "claim" already means claiming an unclaimed page in this product, so
-  // unresolved_claims_count must NEVER render as the word "claim".
-  if (negative !== undefined && negative.unresolved_claims_count > 0) {
-    const n = negative.unresolved_claims_count;
-    return { tone: "alarm", text: `${n} open ${n === 1 ? "dispute" : "disputes"}` };
-  }
-  return null;
+  const text = standingAlarm(card);
+  return text === null ? null : { tone: "alarm", text };
 }
 
 /**

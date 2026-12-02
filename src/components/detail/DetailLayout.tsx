@@ -193,9 +193,19 @@ export function DetailBody({ main, side }: { main: ReactNode; side?: ReactNode }
 }
 
 /** One block in the side column: a labelled panel. */
-export function SideBlock({ title, children }: { title: string; children: ReactNode }) {
+export function SideBlock({
+  title,
+  children,
+  id,
+}: {
+  title: string;
+  children: ReactNode;
+  /** An in-page anchor, e.g. the header's warning chip jumps to `#standing`. */
+  id?: string;
+}) {
   return (
-    <section aria-label={title} className="bcc-panel p-4">
+    // scroll-mt clears the fixed site header when a link jumps here.
+    <section id={id} aria-label={title} className="bcc-panel scroll-mt-20 p-4">
       <h2 className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "10px", letterSpacing: "0.2em" }}>
         {title.toUpperCase()}
       </h2>

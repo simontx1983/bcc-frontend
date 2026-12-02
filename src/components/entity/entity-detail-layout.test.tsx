@@ -231,6 +231,21 @@ describe("2. the header", () => {
     expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-4");
   });
 
+  it("an active trust warning: a chip on phones that jumps to Standing (Phillip, 2026-12-02)", () => {
+    renderPage(card({ negative_signals: { under_review: true, divergence_state: null, volatile: false, unresolved_claims_count: 0 }, flags: [] }));
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Under review: see Standing" });
+    expect(chip).toHaveAttribute("href", "#standing");
+    expect(chip.textContent).toBe("Under review");
+    // Phones and tablets only: from lg the Standing block is beside the tabs.
+    expect(chip.className.split(" ")).toContain("lg:hidden");
+    expect(document.getElementById("standing")).toBe(screen.getByRole("region", { name: "Standing" }));
+  });
+
+  it("no active warning, no chip: a rating swing alone stays in the Standing panel", () => {
+    renderPage(card({ negative_signals: { under_review: false, divergence_state: "diverged", volatile: true, unresolved_claims_count: 0 }, flags: [] }));
+    expect(within(screen.getByRole("banner")).queryByRole("link", { name: /see Standing/ })).toBeNull();
+  });
+
   it("an unclaimed page says so in the header", () => {
     renderPage(card({ is_claimed: false }));
     expect(within(screen.getByRole("banner")).getByText("Unclaimed")).toBeInTheDocument();
