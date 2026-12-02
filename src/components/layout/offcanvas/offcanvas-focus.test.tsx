@@ -32,7 +32,10 @@ vi.mock("@/components/composer/NewPostTrigger", () => ({ NewPostTrigger: () => n
 
 const { MainOffcanvas } = await import("@/components/layout/offcanvas/MainOffcanvas");
 const { MobileShell } = await import("@/components/layout/MobileShell");
-const { MAIN_OFFCANVAS_ID, setOffcanvasOpen } = await import("@/lib/offcanvas-store");
+const { MAIN_OFFCANVAS_ID, getOffcanvasModal, getOffcanvasOpen, setOffcanvasOpen } = await import(
+  "@/lib/offcanvas-store"
+);
+const { tourRegistry } = await import("@/lib/tour/registry");
 const { useModalDismiss } = await import("@/hooks/useModalDismiss");
 
 beforeAll(() => {
@@ -176,5 +179,63 @@ describe("useModalDismiss skips inert controls", () => {
     expect(document.activeElement).toBe(live);
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(live);
+  });
+});
+
+describe("opened by the tour (the phone step that points into the menu)", () => {
+  function renderWithTourCard() {
+    render(
+      <>
+        <div role="dialog" aria-label="Tour">
+          <p>Your watchlist lives here.</p>
+          <button>Next</button>
+        </div>
+        <MobileShell />
+      </>,
+    );
+    const next = screen.getByRole("button", { name: "Next" });
+    next.focus();
+    return next;
+  }
+
+  it("the tour's step opens the menu without making it modal", () => {
+    const step = Object.values(tourRegistry)
+      .flatMap((tour) => tour.steps)
+      .find((s) => s.target === '[data-bcc-tour="nav.watching"]');
+    expect(step?.beforeEnter).toBeDefined();
+    const width = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    try {
+      act(() => step?.beforeEnter?.());
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: width });
+    }
+    expect(getOffcanvasOpen()).toBe(true);
+    expect(getOffcanvasModal()).toBe(false);
+  });
+
+  it("focus stays in the tour card, and neither a tap on the card nor Escape closes the menu", () => {
+    const next = renderWithTourCard();
+    act(() => setOffcanvasOpen(true, { modal: false }));
+    expect(panel()).not.toHaveAttribute("inert");
+    expect(document.activeElement).toBe(next);
+
+    fireEvent.mouseDown(screen.getByText("Your watchlist lives here."));
+    fireEvent.keyDown(document, { key: "Tab" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(getOffcanvasOpen()).toBe(true);
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("once the tour closes it, the viewer's next open is modal again", () => {
+    render(<MobileShell />);
+    act(() => setOffcanvasOpen(true, { modal: false }));
+    act(() => setOffcanvasOpen(false));
+    expect(getOffcanvasModal()).toBe(true);
+
+    const button = screen.getByRole("button", { name: "Open menu" });
+    button.focus();
+    fireEvent.click(button);
+    expect(panel().contains(document.activeElement)).toBe(true);
   });
 });

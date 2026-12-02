@@ -31,12 +31,18 @@ interface MainOffcanvasProps {
   onClose: () => void;
   /** The button that opened the menu; focus goes back to it on Escape or close. */
   anchorRef?: RefObject<HTMLElement | null>;
+  /**
+   * Whether the open menu takes focus and closes on Escape or an outside
+   * click. False when the tour opened it under its own card, which keeps
+   * focus (see offcanvas-store).
+   */
+  modal?: boolean;
 }
 
 /** The theme drawer inside the menu, for the palette button's `aria-controls`. */
 const THEME_DRAWER_ID = "bcc-offcanvas-theme-drawer";
 
-export function MainOffcanvas({ open, onClose, anchorRef }: MainOffcanvasProps) {
+export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOffcanvasProps) {
   const pathname = usePathname() ?? "/";
   const { data: session } = useSession();
   const signedIn = session !== null && session !== undefined;
@@ -407,7 +413,7 @@ export function MainOffcanvas({ open, onClose, anchorRef }: MainOffcanvasProps) 
         </div>
       </div>
 
-      {open && (
+      {open && modal && (
         <OffcanvasDismiss panelRef={panelRef} anchorRef={anchorRef ?? noAnchor} onClose={onClose} />
       )}
     </>
