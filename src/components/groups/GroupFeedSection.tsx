@@ -514,5 +514,5 @@ const GroupFeedItem = memo(function GroupFeedItem({
   item: FeedItem;
   canInteract: boolean;
 }) {
-  return <FeedItemCard item={item} canInteract={canInteract} />;
+  return <FeedItemCard item={item} canInteract={canInteract} viewSource="group" />;
 });
