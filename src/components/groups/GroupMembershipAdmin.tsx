@@ -325,7 +325,7 @@ function InvitePicker({ groupId }: { groupId: number }) {
           onChange={(e) => setInput(e.target.value)}
           aria-describedby={hintId}
           autoComplete="off"
-          className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text outline-none focus:border-bcc-accent"
+          className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text focus:border-bcc-accent"
         />
       </label>
       <p id={hintId} className="bcc-mono text-[10px] leading-snug text-bcc-text-secondary">

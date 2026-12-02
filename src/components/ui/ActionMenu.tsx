@@ -152,7 +152,10 @@ export function ActionMenu({
                       disabled={item.disabled === true}
                       onClick={() => select(item)}
                       onMouseEnter={() => menu.hover(i)}
-                      className={`block w-full px-2 py-2 text-left font-serif text-[13px] text-bcc-text transition hover:bg-bcc-surface-hover focus:bg-bcc-surface-hover focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
+                      // Inset focus ring (UI audit B-15): the items are
+                      // stacked edge to edge, so the global ring's offset
+                      // would draw over the neighbouring items.
+                      className={`block w-full px-2 py-2 text-left font-serif text-[13px] text-bcc-text transition hover:bg-bcc-surface-hover focus:bg-bcc-surface-hover focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40 ${
                         item.destructive === true
                           ? "mt-1 border-l-[3px] border-l-safety"
                           : ""

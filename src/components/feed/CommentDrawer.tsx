@@ -1851,7 +1851,7 @@ function CommentComposer({
 
       <div
         onClick={expanded ? undefined : expand}
-        className="flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
+        className="bcc-field-frame flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
         style={{
           background: "var(--bcc-glass-bg)",
           backdropFilter: "blur(var(--bcc-glass-blur))",
@@ -1910,7 +1910,7 @@ function CommentComposer({
               maxLength={COMMENT_MAX_LENGTH * 2 /* soft over-type buffer; canSubmit gates submit */}
               placeholder={replyTarget !== null ? `Reply to @${replyTarget.handle}…` : "Write a comment…"}
               className={
-                "w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
+                "bcc-field-frame-input w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
                 (showCollapsedPreview ? " opacity-0" : "")
               }
             />

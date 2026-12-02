@@ -144,6 +144,9 @@ export function GlobalSearch({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  // Set while Escape hands focus back to the box from inside the panel,
+  // so that focus doesn't reopen the list it just closed.
+  const refocusingRef = useRef<boolean>(false);
 
   // The settled (debounced, floored) term the query keys on. GlobalSearch
   // owns it so it knows which term the rows on screen answer (F-264).
@@ -224,6 +227,12 @@ export function GlobalSearch({
   // Close on outside click + Escape — same primitive as the SiteHeader
   // avatar menu. Single effect, scoped on `open` to avoid leaking
   // listeners when the dropdown is hidden.
+  //
+  // Escape keeps focus in the box (UI audit B-12), as a combobox should:
+  // it used to blur the box and drop focus to the page. From a control
+  // inside the open panel (a recent or trending search), focus comes back
+  // to the box. A second Escape, with the list closed, empties the box
+  // (handleKeyDown).
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -239,7 +248,19 @@ export function GlobalSearch({
         // and would re-open the dropdown this handler just closed.
         event.preventDefault();
         setOpen(false);
-        inputRef.current?.blur();
+        setActiveIndex(-1);
+        const input = inputRef.current;
+        const active = document.activeElement;
+        if (
+          input !== null &&
+          active !== input &&
+          active instanceof Node &&
+          containerRef.current?.contains(active) === true
+        ) {
+          refocusingRef.current = true;
+          input.focus();
+          refocusingRef.current = false;
+        }
       }
     };
     window.addEventListener("pointerdown", onPointerDown);
@@ -310,6 +331,16 @@ export function GlobalSearch({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      // Open, the window listener above closes the list. Closed, Escape
+      // empties the box and leaves it closed. preventDefault stops the
+      // search input's own clear, whose change event would reopen it.
+      if (!open && query !== "") {
+        event.preventDefault();
+        setQuery("");
+      }
+      return;
+    }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       // Closed: open it. The rows become actionable once they are shown.
@@ -413,7 +444,10 @@ export function GlobalSearch({
           setQuery(e.target.value);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (refocusingRef.current) return;
+          setOpen(true);
+        }}
         onKeyDown={handleKeyDown}
         role="combobox"
         // The popup the combobox controls is the suggestions listbox only
