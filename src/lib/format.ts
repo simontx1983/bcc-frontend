@@ -156,7 +156,39 @@ export function presentationName(
   }
   const handle = identity.handle.trim();
   if (handle !== "" && !handle.includes("@")) {
-    return handle.toUpperCase();
+    return displayHandle(handle).toUpperCase();
   }
   return "MEMBER";
+}
+
+/** `decodeURIComponent`, or the value unchanged when it isn't valid percent-encoding. */
+export function decodeSafely(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * C0/C1 controls, the bidirectional marks (U+061C, U+200E, U+200F), and the
+ * embeddings, overrides and isolates. Written as escapes, so no invisible
+ * character sits in the source.
+ */
+const UNSHOWABLE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/**
+ * A handle as text to read: DISPLAY ONLY. Links, routes and requests keep
+ * the handle exactly as the server sent it.
+ *
+ * A page's handle is its WordPress slug, which stores non-ASCII
+ * percent-encoded (`perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno`), so it is
+ * decoded here. A member's handle has no `%` and comes back unchanged.
+ * Malformed encoding shows as sent. Controls and bidi formatting
+ * characters are dropped, so a decoded handle can't reorder the text
+ * around it.
+ */
+export function displayHandle(handle: string): string {
+  if (!handle.includes("%")) return handle;
+  return decodeSafely(handle).replace(UNSHOWABLE, "");
 }

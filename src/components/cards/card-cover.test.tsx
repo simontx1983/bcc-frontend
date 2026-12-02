@@ -73,7 +73,7 @@ function makeCard(over: Partial<Card> = {}): Card {
 
 const face = (card: Card) =>
   render(
-    <CardFrontFace card={card} kindColor="var(--kind-member)" flipped={false} onFlip={() => {}} isPulled={false} canEditAvatar={false} />,
+    <CardFrontFace card={card} kindColor="var(--kind-member)" flipped={false} onFlip={() => {}} isPulled={false} />,
   );
 
 afterEach(cleanup);

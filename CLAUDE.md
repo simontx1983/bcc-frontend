@@ -118,8 +118,9 @@ sitting on the app rather than as part of it.
 
 ### Structure, spacing, radii, shadows
 
-- 1px borders are the primary divider; `border-dashed` is a real motif (see
-  [`PageHero`](src/components/layout/PageHero.tsx), whose hero frame is a dashed box).
+- 1px borders are the primary divider; `border-dashed` is a real motif, as a
+  rule on a `-t` / `-b` edge (see
+  [`CaseFileChrome`](src/components/disputes/CaseFileChrome.tsx)).
 - Radii: `rounded-sm` (2px) and `rounded-full` are the working scale. Larger radii
   appear only on a few deliberately soft objects. Don't round things to "modernize".
 - **Shadows are close to absent.** If you're reaching for one to separate two
@@ -141,8 +142,11 @@ sitting on the app rather than as part of it.
   (`/members`, `/members/mentors`, `/explore` and its tabs, `/communities`,
   `/watching`); the page then owns its cap — `max-w-[1560px]` grids,
   `max-w-[1440px]` hero pages, with `px-4 sm:px-7`.
-- [`PageHero`](src/components/layout/PageHero.tsx) is the hero grammar for every
-  profile-style and group-style page. Compose it; don't hand-roll a parallel hero.
+- [`DetailLayout`](src/components/detail/DetailLayout.tsx) (`DetailPage` ·
+  `DetailHeader` · `DetailBody` · `SideBlock`) is the one layout for detail pages:
+  validator, project, creator, community and Hall today; the member profile
+  moves next (Site Structure A §12). Compose it; don't hand-roll a parallel
+  header. (It replaced the old `PageHero` hero card, now deleted.)
 - Layering, established: MobileNav 200 · header 200 CSS / 300 in `SiteHeader` ·
   offcanvas scrim 390 / panel 400 · hovercard 500 · `Dialog` 550 · tour 4000.
 
@@ -218,7 +222,7 @@ app-chrome density rules into them. Extend each on its own terms.
    [`Dialog`](src/components/ui/Dialog.tsx) (focus trap, ESC, focus return,
    scroll lock, body portal, bottom-sheet on phones / centered `md+`),
    `Skeleton` / `Spinner` / `LoadFailure`, `FilterChipRow`, `PagerNav`,
-   `Lightbox`, `VerifiedBadge`, `PageHero`; and the classes `.bcc-panel`,
+   `Lightbox`, `VerifiedBadge`, `DetailLayout`; and the classes `.bcc-panel`,
    `.bcc-paper` / `.bcc-paper-head`, `.bcc-widget`, `.bcc-btn` (+ `-primary` /
    `-outline` / `-ghost` / `-icon` / `-sm` / `-lg`), `.bcc-tab`, `.bcc-nav-item`,
    `.bcc-mono`, `.bcc-stencil`, `.bcc-avatar-*`, `.bcc-rank-chip`,
