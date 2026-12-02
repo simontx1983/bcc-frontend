@@ -159,6 +159,9 @@ describe("dead-CSS removal — the scan is honest before it concludes", () => {
     // Guards against a broken regex reporting universal absence.
     expect(present("bcc-text-muted")).toBe(true);
     expect(present("bcc-panel")).toBe(true);
+    // ...and only the whole name: a prefix of a present class is absent.
+    expect(present("bcc-text-mute")).toBe(false);
+    expect(present("bcc-pane")).toBe(false);
   });
 });
 

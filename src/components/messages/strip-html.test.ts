@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { stripHtml } from "@/components/messages/strip-html";
+
+afterEach(cleanup);
 
 describe("stripHtml", () => {
   it("removes tags and keeps their text", () => {
@@ -26,6 +30,20 @@ describe("stripHtml", () => {
       const out = stripHtml(input);
       expect(out, input).not.toMatch(/<[^>]*>/);
       expect(stripHtml(out), input).toBe(out);
+    }
+  });
+
+  it("a tag split by another tag leaves only text, and renders as text", () => {
+    for (const [input, expected] of [
+      ["<<b>script>", "script>"],
+      ["<scr<b>ipt>", "ipt>"],
+    ] as const) {
+      const out = stripHtml(input);
+      expect(out, input).toBe(expected);
+      const { container } = render(createElement("p", null, out));
+      const p = container.querySelector("p");
+      expect(p?.childElementCount, input).toBe(0);
+      expect(p?.textContent, input).toBe(expected);
     }
   });
 });
