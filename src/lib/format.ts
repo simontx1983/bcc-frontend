@@ -171,11 +171,20 @@ export function decodeSafely(value: string): string {
 }
 
 /**
- * C0/C1 controls, the bidirectional marks (U+061C, U+200E, U+200F), and the
- * embeddings, overrides and isolates. Written as escapes, so no invisible
- * character sits in the source.
+ * What a handle never shows:
+ *   - C0/C1 controls and the soft hyphen (U+00AD);
+ *   - the bidirectional marks (U+061C, U+200E, U+200F), and the
+ *     embeddings, overrides and isolates;
+ *   - the zero-width space (U+200B), the word joiner and invisible
+ *     operators (U+2060-U+2064), and U+FEFF;
+ *   - the line and paragraph separators (U+2028, U+2029);
+ *   - the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0).
+ * F-620 (private tracker) widened the set. The joiner inside an emoji
+ * (U+200D) stays, so a joined emoji shows as one picture. Written as
+ * escapes, so no invisible character sits in the source.
  */
-const UNSHOWABLE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const UNSHOWABLE =
+  /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\uffa0]/g;
 
 /**
  * A handle as text to read: DISPLAY ONLY. Links, routes and requests keep
@@ -183,12 +192,12 @@ const UNSHOWABLE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u
  *
  * A page's handle is its WordPress slug, which stores non-ASCII
  * percent-encoded (`perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno`), so it is
- * decoded here. A member's handle has no `%` and comes back unchanged.
- * Malformed encoding shows as sent. Controls and bidi formatting
- * characters are dropped, so a decoded handle can't reorder the text
- * around it.
+ * decoded here. A handle without `%` isn't decoded. Malformed encoding
+ * shows as sent. On every handle, decoded or not, the UNSHOWABLE
+ * characters are dropped (F-620, private tracker), so what shows is the
+ * handle's visible text and can't reorder the text around it.
  */
 export function displayHandle(handle: string): string {
-  if (!handle.includes("%")) return handle;
-  return decodeSafely(handle).replace(UNSHOWABLE, "");
+  const text = handle.includes("%") ? decodeSafely(handle) : handle;
+  return text.replace(UNSHOWABLE, "");
 }
