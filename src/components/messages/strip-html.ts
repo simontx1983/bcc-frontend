@@ -5,9 +5,11 @@
  * so a stray `<a>` from a paste doesn't show as markup. The result is only
  * ever rendered as React text.
  *
- * The replace runs until the string stops changing, so removing one tag
- * can never leave another behind. A `<` with no `>` after it isn't a tag
- * and stays, as in "I <3 you".
+ * One pass already leaves no complete tag: every `<` with a `>` somewhere
+ * after it is consumed. The replace still runs until the string stops
+ * changing, because that's the form code scanning recognises; the loop
+ * changes no output. A `<` with no `>` after it isn't a tag and stays, as
+ * in "I <3 you".
  */
 export function stripHtml(html: string): string {
   let text = html;
