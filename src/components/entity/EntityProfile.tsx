@@ -208,20 +208,6 @@ export function EntityProfile({
         actions={
           <>
             <EntityWatchButton card={card} />
-            {/* Never-claimed validator (messaging.destination "queue", NOT
-                is_claimed): no operator behind the page, so Vouch, Back and
-                Report are not offered. Watch and Message stay. */}
-            {!neverClaimed && (
-              <AttestationActionCluster
-                targetKind={targetKind}
-                targetId={card.id}
-                canVouch={card.permissions.can_vouch}
-                canStandBehind={card.permissions.can_stand_behind}
-                canReport={card.permissions.can_report}
-                viewerAttestation={card.viewer_attestation}
-                viewerHasEndorsed={card.viewer_has_endorsed}
-              />
-            )}
             {/* Validator pages only. Visibility past this kind check is the
                 server's call (messaging.destination + can_message); never
                 card.is_claimed. */}
@@ -231,6 +217,26 @@ export function EntityProfile({
                 permissions={card.permissions}
                 messaging={card.messaging}
               />
+            )}
+            {/* Never-claimed validator (messaging.destination "queue", NOT
+                is_claimed): no operator behind the page, so Vouch, Back and
+                Report are not offered. Watch and Message stay.
+                The cluster gets its own full-width row under Watch and
+                Message: it is a two-column grid with a hint under each
+                button, and inline beside Watch it sprawled across the header
+                at every width (local render, 2026-12-02). */}
+            {!neverClaimed && (
+              <div className="basis-full">
+                <AttestationActionCluster
+                  targetKind={targetKind}
+                  targetId={card.id}
+                  canVouch={card.permissions.can_vouch}
+                  canStandBehind={card.permissions.can_stand_behind}
+                  canReport={card.permissions.can_report}
+                  viewerAttestation={card.viewer_attestation}
+                  viewerHasEndorsed={card.viewer_has_endorsed}
+                />
+              </div>
             )}
           </>
         }

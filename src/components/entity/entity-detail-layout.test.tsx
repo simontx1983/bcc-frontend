@@ -206,6 +206,20 @@ describe("2. the header", () => {
     expect(within(header).queryByText("Unclaimed")).toBeNull();
   });
 
+  it("Watch and Message share a row; the Vouch cluster takes its own row below them", () => {
+    renderPage(card());
+    const header = screen.getByRole("banner");
+    const watch = within(header).getByRole("button", { name: "Watch" });
+    const message = within(header).getByTestId("message-validator");
+    const cluster = within(header).getByTestId("attestation-cluster");
+    expect(watch.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message.compareDocumentPosition(cluster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // basis-full breaks the header's wrapping action row, so the two-column
+    // cluster never sits inline beside Watch.
+    expect(cluster.parentElement?.className.split(" ")).toContain("basis-full");
+    expect(watch.parentElement).toBe(cluster.parentElement?.parentElement);
+  });
+
   it("the card's four counts, two across on a phone", () => {
     const { container } = renderPage(card());
     const labels = Array.from(container.querySelectorAll("header dl dt")).map((dt) => dt.textContent);
