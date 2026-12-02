@@ -184,4 +184,22 @@ describe("ModerationQueue — first load, loading and empty states", () => {
     expect(screen.getByRole("tab", { name: /^pending$/i })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
   });
+
+  it("CLEAR FILTERS moves focus to the restored Pending tab, not <body>", () => {
+    state.result = empty();
+    render(<ModerationQueue />);
+    fireEvent.click(screen.getByRole("tab", { name: /^all$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^pending$/i }));
+  });
+
+  it("a first-load failure on a narrowed view offers CLEAR FILTERS; on the defaults it does not", () => {
+    state.result = result("first");
+    render(<ModerationQueue />);
+    expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^all$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+    expect(screen.getByRole("tab", { name: /^pending$/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
+  });
 });

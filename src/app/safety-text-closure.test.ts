@@ -385,8 +385,8 @@ describe("#205 — control: the scanners find planted offenders", () => {
  * thread's load failure moved to the shared LoadFailure (retryable 503).
  * 74 since F-294: the leaked-password line on Settings' new-password field.
  * 75 since F-319: the ?to_user pin's failure line on /messages/new.
- * 74 since the admin moderation queue's first-load failure moved to the
- * shared LoadFailure (retryable).
+ * 74 since #501: the moderation queue's load failure moved to the shared
+ * LoadFailure (retryable).
  */
 const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/app/(main)/(app)/communities/new/page.tsx": 1,

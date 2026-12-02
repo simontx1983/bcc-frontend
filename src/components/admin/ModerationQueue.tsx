@@ -178,7 +178,12 @@ export function ModerationQueue() {
     sinceDraft !== "" ||
     untilDraft !== "";
 
+  // CLEAR FILTERS unmounts its own button; focus moves to the restored
+  // (Pending) status tab instead of dropping to <body>.
+  const focusStatusTab = useRef(false);
+
   const clearFilters = () => {
+    focusStatusTab.current = true;
     setHandleDraft("");
     setSinceDraft("");
     setUntilDraft("");
@@ -351,6 +356,7 @@ export function ModerationQueue() {
           untilDraft={untilDraft}
           onUntilDraftChange={setUntilDraft}
           reporterInputRef={reporterInputRef}
+          focusStatusTab={focusStatusTab}
         />
         <AdminListSkeleton label="Loading reports…" rowClassName="h-40" />
       </div>
@@ -368,6 +374,7 @@ export function ModerationQueue() {
         onChange={handleStatusChange}
         error={query.error}
         onRetry={() => void query.refetch()}
+        onClearFilters={filtersActive ? clearFilters : undefined}
       />
     );
   }
@@ -388,6 +395,7 @@ export function ModerationQueue() {
         untilDraft={untilDraft}
         onUntilDraftChange={setUntilDraft}
         reporterInputRef={reporterInputRef}
+        focusStatusTab={focusStatusTab}
       />
 
       <KeyboardHint onOpenOverlay={() => setShortcutsOpen(true)} />
@@ -492,6 +500,7 @@ interface FilterPanelProps {
   untilDraft: string;
   onUntilDraftChange: (next: string) => void;
   reporterInputRef: React.RefObject<HTMLInputElement | null>;
+  focusStatusTab: React.RefObject<boolean>;
 }
 
 function FilterPanel({
@@ -506,13 +515,14 @@ function FilterPanel({
   untilDraft,
   onUntilDraftChange,
   reporterInputRef,
+  focusStatusTab,
 }: FilterPanelProps) {
   return (
     <section
       aria-label="Report filters"
       className="bcc-panel flex flex-col gap-5 p-5"
     >
-      <StatusTabs value={filters.status} onChange={onStatusChange} />
+      <StatusTabs value={filters.status} onChange={onStatusChange} focusActive={focusStatusTab} />
 
       <FilterChipRow
         label="REASON"
@@ -586,11 +596,20 @@ function FilterPanel({
 interface StatusTabsProps {
   value: ModerationStatusFilter;
   onChange: (next: ModerationStatusFilter) => void;
+  /** When set, the next render focuses the active tab and clears the flag. */
+  focusActive?: React.RefObject<boolean> | undefined;
 }
 
-function StatusTabs({ value, onChange }: StatusTabsProps) {
+function StatusTabs({ value, onChange, focusActive }: StatusTabsProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusActive?.current !== true) return;
+    focusActive.current = false;
+    listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+  });
+
   return (
-    <div role="tablist" aria-label="Report status filter" className="flex flex-wrap gap-2">
+    <div ref={listRef} role="tablist" aria-label="Report status filter" className="flex flex-wrap gap-2">
       {STATUS_FILTERS.map((tab) => {
         const active = value === tab.key;
         return (
@@ -963,6 +982,8 @@ interface QueueErrorProps {
   onChange: (next: ModerationStatusFilter) => void;
   error: BccApiError;
   onRetry: () => void;
+  /** Offered when filters are narrowed, so a failed narrowed view can be cleared. */
+  onClearFilters?: (() => void) | undefined;
 }
 
 function queueFailureCopy(error: BccApiError): string {
@@ -978,7 +999,7 @@ function queueFailureCopy(error: BccApiError): string {
   );
 }
 
-function QueueError({ filter, onChange, error, onRetry }: QueueErrorProps) {
+function QueueError({ filter, onChange, error, onRetry, onClearFilters }: QueueErrorProps) {
   if (isAdminDenial(error)) {
     return <AdminAccessRequired subject="The moderation queue" />;
   }
@@ -987,6 +1008,13 @@ function QueueError({ filter, onChange, error, onRetry }: QueueErrorProps) {
     <div className="bcc-panel p-6">
       <StatusTabs value={filter} onChange={onChange} />
       <LoadFailure message={queueFailureCopy(error)} onRetry={onRetry} />
+      {onClearFilters !== undefined && (
+        <div className="flex justify-center">
+          <button type="button" onClick={onClearFilters} className="bcc-btn bcc-btn-outline min-h-[44px]">
+            CLEAR FILTERS
+          </button>
+        </div>
+      )}
     </div>
   );
 }
