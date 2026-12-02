@@ -94,7 +94,7 @@ export function LegalTabsMobile() {
                 borderRadius: "var(--bcc-radius-md)",
                 fontSize: 12,
                 letterSpacing: "0.08em",
-                color: active ? "var(--bcc-accent)" : "var(--bcc-text-secondary)",
+                color: active ? "var(--bcc-accent-text)" : "var(--bcc-text-secondary)",
                 background: active ? "var(--bcc-accent-subtle)" : "transparent",
               }}
             >

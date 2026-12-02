@@ -94,12 +94,20 @@ describe("dark theme keeps the bright values where they already read", () => {
  * icons, never text.
  */
 const BRIGHT = String.raw`var\(--bcc-(?:accent|primary|secondary)(?:-light|-dark)?\)`;
+/** A quoted bright value, in any of JS's three quotes. */
+const QUOTED_BRIGHT = String.raw`["'\x60]${BRIGHT}["'\x60]`;
+/** An optional `cond ? ` (and `"x" : `), so a bright value on either branch counts. */
+const BRANCH = String.raw`(?:[^,}"'\x60]*\?\s*(?:["'\x60][^"'\x60]*["'\x60]\s*:\s*)?)?`;
 const BRIGHT_TEXT_IN_CODE: readonly RegExp[] = [
   // Tailwind: text-[var(--bcc-…)] and the text-bcc-… colour classes.
   new RegExp(String.raw`text-\[${BRIGHT}\]`),
   /\btext-bcc-(?:accent|primary|secondary)(?:-light|-dark)?(?![-\w])/,
-  // An inline style's text colour: style={{ …, color: "var(--bcc-…)" }}, over lines.
-  new RegExp(String.raw`style=\{\{[^}]*[{\s,]color:\s*"${BRIGHT}"`),
+  // An inline style's text colour: style={{ …, color: "var(--bcc-…)" }} or
+  // color: active ? "var(--bcc-…)" : …, over lines. Limit: [^}]* stops at the
+  // first `}`, so a `${…}` template before the colour hides it.
+  new RegExp(String.raw`style=\{\{[^}]*[{\s,]color:\s*${BRANCH}${QUOTED_BRIGHT}`),
+  // A handler setting it: el.style.color = "var(--bcc-…)".
+  new RegExp(String.raw`\.style\.color\s*=\s*${QUOTED_BRIGHT}`),
   // The accent as any `color:` value (the first B-03 scan).
   /color: "var\(--bcc-accent\)"/,
 ];
@@ -135,11 +143,27 @@ describe("no text is painted in a bright colour", () => {
     ["landing ticker dash", "src/app/globals.css", ".bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary);"],
     ["landing peek Stoke count", "src/app/globals.css", ".bcc-ldg-pc-rail .stoke { color: var(--bcc-accent-text-secondary);"],
     ["reputation demo Stoke count", "src/components/onboarding/reputation-demo/DemoPostCard.tsx", 'style={{ color: "var(--bcc-accent-text-secondary)" }}'],
+    // These three reach their colour through a variable, which the scans can't follow.
+    ["feed Stoke label", "src/components/feed/ReactionRail.tsx", 'style={{ color: hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)" }}'],
+    ["comment Stoke label", "src/components/feed/CommentDrawer.tsx", 'const labelColor = hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)";'],
+    ["password strength label", "src/components/auth/PasswordStrengthMeter.tsx", 'const LABEL_COLORS: Record<PasswordStrength, string> = { ...COLORS, 3: "var(--bcc-accent-text)" };'],
   ] as const) {
     it(`${label} uses the text-safe form`, () => {
       expect(read(file)).toContain(needle);
     });
   }
+
+  it("the comment Stoke pill's text reads labelColor, never the flame's colour", () => {
+    const src = read("src/components/feed/CommentDrawer.tsx");
+    expect(src.match(/style=\{\{ color: labelColor \}\}/g)).toHaveLength(2);
+    expect(src).not.toContain("style={{ color }}");
+  });
+
+  it("the password strength label reads LABEL_COLORS; the bar keeps COLORS", () => {
+    const src = read("src/components/auth/PasswordStrengthMeter.tsx");
+    expect(src).toContain("style={{ color: LABEL_COLORS[score], marginTop: 3");
+    expect(src).toContain('background: i < score ? color : "var(--bcc-border)"');
+  });
 });
 
 describe("kind words use the kind's text colour", () => {
