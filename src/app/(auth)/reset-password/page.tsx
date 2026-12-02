@@ -6,16 +6,23 @@
  * Reads `key` and `login` from the URL — both were emailed to the user
  * via /auth/forgot-password. POSTs to /auth/reset-password with the
  * pair plus the chosen new password. On success, replace()s to
- * /login?reset=1 so the login page can flash a "password reset" banner.
+ * /login?authNotice=password-reset: the (auth) layout's AuthRedirectNotice
+ * says the password was reset, then scrubs the param (B-09; the old
+ * `?reset=1` promised that banner but nothing read it).
  *
  * Error contract:
  *   - bcc_invalid_reset_token → link expired or already used
- *   - bcc_weak_password       → < 8 chars
+ *   - bcc_weak_password       → < 8 chars, shown on the password field
  *   - bcc_rate_limited        → 10/hour attempt cap tripped
  *   - bcc_password_breached   → a leaked password (F-294), shown on the
  *                               password field; the key is not consumed,
  *                               so the same link takes another password
+ *   - network failure         → "Couldn't reach BCC …" (B-09)
  *   - missing key/login in URL → "Invalid reset link"
+ *
+ * Focus (UI audit B-09): after a failure, focus goes to the field the
+ * error is about (the new password, or the confirmation that doesn't
+ * match), or to the error itself.
  */
 
 import type { Route } from "next";
@@ -25,8 +32,9 @@ import { type FormEvent, useState, Suspense } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { confirmPasswordReset } from "@/lib/api/auth-endpoints";
-import { BccApiError } from "@/lib/api/types";
+import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -36,7 +44,13 @@ const ERROR_COPY: Record<string, string> = {
   bcc_weak_password:       `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
   bcc_rate_limited:        "Too many attempts. Try again later.",
   bcc_invalid_request:     "Missing required fields.",
+  [NETWORK_ERROR_CODE]:    NETWORK_ERROR_COPY,
 };
+
+const ERROR_ID = "reset-error";
+
+/** Which field the form-level error is about, if one. */
+type ErrorField = "password" | "confirm" | null;
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -50,38 +64,57 @@ function ResetPasswordContent() {
   const [error, setError] = useState<string | null>(null);
   /** A refusal of the password alone (F-294), shown on its field. */
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  /** The field the form-level error is about: marked invalid and described by it (B-09). */
+  const [errorField, setErrorField] = useState<ErrorField>(null);
+  const focusAfterRender = useFocusRequest();
 
   const linkValid = key !== "" && login !== "";
+
+  function fail(message: string, field: ErrorField) {
+    setError(message);
+    setErrorField(field);
+    focusAfterRender(field ?? ERROR_ID);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setPasswordError(null);
+    setErrorField(null);
 
     if (password !== confirm) {
-      setError("Passwords don't match.");
+      fail("Passwords don't match.", "confirm");
       return;
     }
     if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      fail(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, "password");
       return;
     }
 
     setSubmitting(true);
     try {
       await confirmPasswordReset(key, login, password);
-      router.replace("/login?reset=1" as Route);
+      router.replace("/login?authNotice=password-reset" as Route);
     } catch (err) {
-      if (err instanceof BccApiError && err.code === PASSWORD_BREACHED_CODE) {
+      const code = authErrorCode(err);
+      if (code === PASSWORD_BREACHED_CODE) {
         setPasswordError(PASSWORD_BREACHED_COPY);
-      } else if (err instanceof BccApiError) {
-        setError(ERROR_COPY[err.code] ?? "Something went wrong. Try again.");
+        focusAfterRender("password");
       } else {
-        setError("Something went wrong. Try again.");
+        fail(ERROR_COPY[code] ?? "Something went wrong. Try again.", code === "bcc_weak_password" ? "password" : null);
       }
       setSubmitting(false);
     }
   }
+
+  /** aria-describedby for a field: its own refusal and/or the form error about it. */
+  const describedBy = (field: "password" | "confirm"): string | undefined => {
+    const ids = [
+      field === "password" && passwordError !== null ? "password-error" : null,
+      errorField === field ? ERROR_ID : null,
+    ].filter((x): x is string => x !== null);
+    return ids.length > 0 ? ids.join(" ") : undefined;
+  };
 
   if (!linkValid) {
     return (
@@ -119,9 +152,10 @@ function ResetPasswordContent() {
             onChange={(e) => {
               setPassword(e.target.value);
               setPasswordError(null);
+              if (errorField === "password") setErrorField(null);
             }}
-            aria-invalid={passwordError !== null}
-            aria-describedby={passwordError !== null ? "password-error" : undefined}
+            aria-invalid={passwordError !== null || errorField === "password" || undefined}
+            aria-describedby={describedBy("password")}
             className="bcc-auth-input"
           />
           <PasswordStrengthMeter password={password} />
@@ -141,13 +175,18 @@ function ResetPasswordContent() {
             minLength={MIN_PASSWORD_LENGTH}
             autoComplete="new-password"
             value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
+            onChange={(e) => {
+              setConfirm(e.target.value);
+              if (errorField === "confirm") setErrorField(null);
+            }}
+            aria-invalid={errorField === "confirm" || undefined}
+            aria-describedby={describedBy("confirm")}
             className="bcc-auth-input"
           />
         </div>
 
         {error !== null && (
-          <p role="alert" className="bcc-auth-error">{error}</p>
+          <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">{error}</p>
         )}
 
         <button
