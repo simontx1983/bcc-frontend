@@ -60,10 +60,21 @@ const { LegalTabsMobile } = await import("@/components/legal/LegalTabsMobile");
 afterEach(cleanup);
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8").replace(/\r\n/g, "\n");
-// `className={HIT_AREA_44}` names the mechanism itself; classesOf only
-// resolves constants defined in the file.
+/**
+ * The tag's className value only: a string, a template literal or a
+ * `{CONSTANT}`. Matching the whole tag would let a comment inside it that
+ * names HIT_AREA_44 pass for the class.
+ */
+const classAttr = (tag: string): string =>
+  /className=(\{`[^`]*`\}|"[^"]*"|\{\w+\})/.exec(tag)?.[1] ?? "";
+
+/** Tags whose className carries neither 44px mechanism. */
 const short = (tags: string[], src: string) =>
-  tags.filter((t) => !MECHANISM.test(t) && !MECHANISM.test(classesOf(t, src)));
+  tags.filter((t) => {
+    const cls = classAttr(t);
+    if (MECHANISM.test(cls)) return false; // includes className={HIT_AREA_44}
+    return !(cls.startsWith("{") && !cls.startsWith("{`") && MECHANISM.test(classesOf(t, src)));
+  });
 
 // ── Components: a 44px box or HIT_AREA_44 ─────────────────────────────
 
@@ -75,6 +86,14 @@ describe("components carry a 44px tap target", () => {
     { name: "Halls tab pager", path: "src/components/communities/HallsTabPanel.tsx", tag: "Link", pick: /rel="(?:prev|next)"/, floor: 2 },
     { name: "linked avatar", path: "src/components/identity/Avatar.tsx", tag: "Link", pick: /\/u\/\$\{handle\}/, floor: 1 },
   ];
+
+  it("a comment in the tag that names HIT_AREA_44 doesn't count as the class", () => {
+    const tag = ["<button", "  // HIT_AREA_44 would go here", '  className="px-2"', ">"].join("\n");
+    expect(short([tag], "")).toEqual([tag]);
+    expect(short(["<button className={HIT_AREA_44}>"], "")).toEqual([]);
+    expect(short(["<a className={`$" + "{HIT_AREA_44} x`}>"], "")).toEqual([]);
+    expect(short(['<a className="min-h-[44px] x">'], "")).toEqual([]);
+  });
 
   for (const s of SCOPES) {
     it(s.name, () => {
@@ -91,7 +110,7 @@ describe("components carry a 44px tap target", () => {
     const start = src.lastIndexOf("<a", at);
     const tag = openTagAt(src, start);
     expect(src.slice(start + tag.length, start + tag.length + 80)).toContain("View on");
-    expect(tag).toMatch(MECHANISM);
+    expect(classAttr(tag)).toMatch(MECHANISM);
   });
 
   it("the Dispute / Report size is a 44px box, like the Vouch / Back size", () => {
