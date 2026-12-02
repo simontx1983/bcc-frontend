@@ -45,6 +45,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
+import { AdminEmptyState, AdminListSkeleton } from "@/components/admin/validators/AdminListStates";
 import { UndoToast, type UndoToastDescriptor } from "@/components/admin/UndoToast";
 import {
   useAdminReports,
@@ -166,6 +167,27 @@ export function ModerationQueue() {
     value: AdminReportsFilters[K],
   ) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(1);
+  };
+
+  const filtersActive =
+    (Object.keys(DEFAULT_ADMIN_REPORTS_FILTERS) as (keyof AdminReportsFilters)[]).some(
+      (key) => filters[key] !== DEFAULT_ADMIN_REPORTS_FILTERS[key],
+    ) ||
+    handleDraft !== "" ||
+    sinceDraft !== "" ||
+    untilDraft !== "";
+
+  // CLEAR FILTERS unmounts its own button; focus moves to the restored
+  // (Pending) status tab instead of dropping to <body>.
+  const focusStatusTab = useRef(false);
+
+  const clearFilters = () => {
+    focusStatusTab.current = true;
+    setHandleDraft("");
+    setSinceDraft("");
+    setUntilDraft("");
+    setFilters(DEFAULT_ADMIN_REPORTS_FILTERS);
     setPage(1);
   };
 
@@ -334,8 +356,9 @@ export function ModerationQueue() {
           untilDraft={untilDraft}
           onUntilDraftChange={setUntilDraft}
           reporterInputRef={reporterInputRef}
+          focusStatusTab={focusStatusTab}
         />
-        <p className="bcc-mono text-bcc-text-secondary">Loading reports…</p>
+        <AdminListSkeleton label="Loading reports…" rowClassName="h-40" />
       </div>
     );
   }
@@ -345,7 +368,15 @@ export function ModerationQueue() {
   // so a blanket `isError` here meant one failed background refetch
   // blanked every report the moderator was working through.
   if (query.isLoadingError || (query.isRefetchError && isAdminDenial(query.error))) {
-    return <QueueError filter={filters.status} onChange={handleStatusChange} error={query.error} />;
+    return (
+      <QueueError
+        filter={filters.status}
+        onChange={handleStatusChange}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        onClearFilters={filtersActive ? clearFilters : undefined}
+      />
+    );
   }
 
   const { pagination } = query.data;
@@ -364,6 +395,7 @@ export function ModerationQueue() {
         untilDraft={untilDraft}
         onUntilDraftChange={setUntilDraft}
         reporterInputRef={reporterInputRef}
+        focusStatusTab={focusStatusTab}
       />
 
       <KeyboardHint onOpenOverlay={() => setShortcutsOpen(true)} />
@@ -383,17 +415,12 @@ export function ModerationQueue() {
           not support it. */}
       {items.length === 0 ? (
         query.isError ? null : (
-        <div className="bcc-panel p-6">
-          <p
-            className="bcc-mono mb-3 text-bcc-text-safety"
-            style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-          >
-            QUEUE CLEAR
-          </p>
-          <p className="font-serif italic text-bcc-text-secondary">
-            No reports {filters.status === "all" ? "match the current filters." : `with status "${filters.status}".`}
-          </p>
-        </div>
+        <AdminEmptyState
+          eyebrow="QUEUE CLEAR"
+          heading="Nothing to review"
+          body={`No reports ${filters.status === "all" ? "match the current filters." : `with status "${filters.status}".`}`}
+          action={filtersActive ? { label: "CLEAR FILTERS", onClick: clearFilters } : undefined}
+        />
         )
       ) : (
         <ul className="flex flex-col gap-3">
@@ -473,6 +500,7 @@ interface FilterPanelProps {
   untilDraft: string;
   onUntilDraftChange: (next: string) => void;
   reporterInputRef: React.RefObject<HTMLInputElement | null>;
+  focusStatusTab: React.RefObject<boolean>;
 }
 
 function FilterPanel({
@@ -487,13 +515,14 @@ function FilterPanel({
   untilDraft,
   onUntilDraftChange,
   reporterInputRef,
+  focusStatusTab,
 }: FilterPanelProps) {
   return (
     <section
       aria-label="Report filters"
       className="bcc-panel flex flex-col gap-5 p-5"
     >
-      <StatusTabs value={filters.status} onChange={onStatusChange} />
+      <StatusTabs value={filters.status} onChange={onStatusChange} focusActive={focusStatusTab} />
 
       <FilterChipRow
         label="REASON"
@@ -567,11 +596,20 @@ function FilterPanel({
 interface StatusTabsProps {
   value: ModerationStatusFilter;
   onChange: (next: ModerationStatusFilter) => void;
+  /** When set, the next render focuses the active tab and clears the flag. */
+  focusActive?: React.RefObject<boolean> | undefined;
 }
 
-function StatusTabs({ value, onChange }: StatusTabsProps) {
+function StatusTabs({ value, onChange, focusActive }: StatusTabsProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusActive?.current !== true) return;
+    focusActive.current = false;
+    listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+  });
+
   return (
-    <div role="tablist" aria-label="Report status filter" className="flex flex-wrap gap-2">
+    <div ref={listRef} role="tablist" aria-label="Report status filter" className="flex flex-wrap gap-2">
       {STATUS_FILTERS.map((tab) => {
         const active = value === tab.key;
         return (
@@ -943,6 +981,9 @@ interface QueueErrorProps {
   filter: ModerationStatusFilter;
   onChange: (next: ModerationStatusFilter) => void;
   error: BccApiError;
+  onRetry: () => void;
+  /** Offered when filters are narrowed, so a failed narrowed view can be cleared. */
+  onClearFilters?: (() => void) | undefined;
 }
 
 function queueFailureCopy(error: BccApiError): string {
@@ -958,7 +999,7 @@ function queueFailureCopy(error: BccApiError): string {
   );
 }
 
-function QueueError({ filter, onChange, error }: QueueErrorProps) {
+function QueueError({ filter, onChange, error, onRetry, onClearFilters }: QueueErrorProps) {
   if (isAdminDenial(error)) {
     return <AdminAccessRequired subject="The moderation queue" />;
   }
@@ -966,9 +1007,14 @@ function QueueError({ filter, onChange, error }: QueueErrorProps) {
   return (
     <div className="bcc-panel p-6">
       <StatusTabs value={filter} onChange={onChange} />
-      <p role="alert" className="bcc-mono mt-4 text-bcc-text-error">
-        {queueFailureCopy(error)}
-      </p>
+      <LoadFailure message={queueFailureCopy(error)} onRetry={onRetry} />
+      {onClearFilters !== undefined && (
+        <div className="flex justify-center">
+          <button type="button" onClick={onClearFilters} className="bcc-btn bcc-btn-outline min-h-[44px]">
+            CLEAR FILTERS
+          </button>
+        </div>
+      )}
     </div>
   );
 }
