@@ -5120,8 +5120,7 @@ export interface AdminUserSearchResponse {
 // PATCH /admin/halls/:id. `manage_options`-gated server-side; the
 // frontend has no role gate.
 //
-// Source of truth until the umbrella contract §4.34 entry lands: the
-// DRAFT admin Halls API (bcc-trust #904), 2026-11-24.
+// Source of truth: umbrella contract §4.34 (routes in bcc-trust #904).
 
 /** `null` is a Hall the server can't place in either kind. */
 export type AdminHallKind = "chain" | "topic";
