@@ -65,6 +65,8 @@ export function AppErrorPage({
 
   return (
     <main
+      id="main"
+      tabIndex={-1}
       data-bcc-no-preloader=""
       className="flex items-center justify-center px-4 py-16"
       style={{ minHeight: "100dvh", background: "var(--bcc-bg)" }}

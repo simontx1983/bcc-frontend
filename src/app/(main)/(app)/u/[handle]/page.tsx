@@ -329,7 +329,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
       : null;
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       {jsonLd !== null && (
         // Pre-escaped by serializeJsonLd: every <, >, & and line separator
         // is already a \uXXXX sequence, so no literal closing script tag
@@ -506,7 +506,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               trust signal they need a real public surface; the old
               read-only panel was never one. */}
       </>
-    </main>
+    </div>
   );
 }
 
