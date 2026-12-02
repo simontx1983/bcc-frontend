@@ -102,7 +102,7 @@ function renderFace(suppressBodyLink: boolean) {
       flipped={false}
       onFlip={() => {}}
       isPulled={false}
-      canEditAvatar={false}
+     
       suppressBodyLink={suppressBodyLink}
     />,
   );

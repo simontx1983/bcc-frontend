@@ -47,7 +47,6 @@ export function CardFrontFace({
   onFlip,
   onPull,
   isPulled,
-  canEditAvatar,
   onJoin,
   isJoined = false,
   joinPending = false,
@@ -61,7 +60,6 @@ export function CardFrontFace({
   onFlip: () => void;
   onPull?: ((card: Card) => void) | undefined;
   isPulled: boolean;
-  canEditAvatar: boolean;
   onJoin?: ((card: Card) => void) | undefined;
   isJoined?: boolean | undefined;
   joinPending?: boolean | undefined;
@@ -93,9 +91,9 @@ export function CardFrontFace({
 
       <CardHeader card={card} kindColor={kindColor} />
 
-      {/* Community cards never surface the avatar-upload affordance —
-          group art is managed by the group owner surface, not here. */}
-      <Portrait card={card} canEditAvatar={isCommunity ? false : canEditAvatar} />
+      {/* The card's crest is never an editor: a page's image is edited from
+          its detail header (EntityProfile), a member's avatar in settings. */}
+      <Portrait card={card} />
 
       <Nameplate card={card} audienceStats={audienceStats} />
 
@@ -269,26 +267,19 @@ function ChainPill({ slug }: { slug: string }) {
  * halftone, never a made-up gradient. A cover that fails to load — on
  * either image path — falls back to the halftone (CardCover).
  */
-function Portrait({
-  card,
-  canEditAvatar,
-}: {
-  card: Card;
-  canEditAvatar: boolean;
-}) {
+function Portrait({ card }: { card: Card }) {
   const showRibbon = !card.is_claimed && card.claim_target !== null;
   const cover = coverUrl(card.cover_photo_url);
 
   return (
-    // `relative` WITHOUT a z-index — a z-index here creates a stacking
-    // context that flattens the Crest's z-[10]/z-[11] upload + REMOVE
-    // buttons to this wrapper's level, trapping them (unclickable)
-    // beneath the z-5 .bcc-card-body-link nav overlay. See the z-order
-    // comment in globals.css.
+    // `relative` WITHOUT a z-index: a z-index here would create a stacking
+    // context that traps anything interactive inside it beneath the z-5
+    // .bcc-card-body-link nav overlay (see the z-order comment in
+    // globals.css). The card's crest itself is not interactive.
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
       {/* Keyed on the URL so a new cover gets a fresh load (and error) state. */}
       {cover !== null ? <CardCover key={cover} url={cover} /> : <Halftone />}
-      <Crest card={card} canEditAvatar={canEditAvatar} />
+      <Crest card={card} />
       {showRibbon && <UnclaimedRibbon />}
     </div>
   );
