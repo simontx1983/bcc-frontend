@@ -47,7 +47,8 @@ import { MyGroupInvitations } from "@/components/communities/MyGroupInvitations"
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
-import { SectionTabs, withActiveCount, type SectionTab } from "@/components/ui/SectionTabs";
+import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
+import { withActiveCount } from "@/components/ui/section-tab-counts";
 import type { GroupsDiscoveryPagination } from "@/lib/api/types";
 
 interface PageProps {
