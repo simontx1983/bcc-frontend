@@ -455,11 +455,26 @@ Separation in this UI comes from **lines**, not from elevation.
   a full dashed box for a hero region. See
   [`PageHero`](../src/components/layout/PageHero.tsx), whose entire hero frame is
   `border border-dashed border-cardstock-edge`.
-- **Radii are tight.** `rounded-sm` (2px) and `rounded-full` are the working
-  scale. `rounded-lg`/`xl`/`2xl` appear on a small number of deliberately
-  soft objects (hovercards, glass modal panels, offcanvas identity card) — not
-  as a default. Squared corners are part of the look; don't round things to
-  "modernize" them.
+- **Radii come from the `--bcc-radius-*` scale, and the soft corners are
+  decided.** The rounded corners stay rather than being squared (the project
+  owner's decision, 2026-12-02, UI audit A7); this replaces the old "radii are
+  tight" rule. The scale lives in `globals.css` and reaches the UI through the
+  shared classes:
+  - `--bcc-radius-md` **10px**: controls (`.bcc-btn`, `.bcc-btn-icon`,
+    `.bcc-nav-item`, the auth inputs and buttons);
+  - `--bcc-radius-lg` **16px**: surfaces (`.bcc-panel`, `.bcc-widget`, the
+    offcanvas identity card, the onboarding and landing panels); the trading
+    card's face is 16px too;
+  - `--bcc-radius-xl` **24px**: the largest floating surfaces (the auth card,
+    16px under 480px wide; the sign-out modal);
+  - `--bcc-radius-sm` 6px for small buttons (`.bcc-btn-sm`) and the focus
+    outline; `--bcc-radius-full` / `50%` for pills, avatars and dots.
+
+  A new surface or control gets its radius by reusing the shared class (§5.13),
+  so it lands on this scale. Don't invent an off-scale radius, and don't square
+  or further round a surface on your own: the scale is the decided look, not
+  drift. Inside components, Tailwind's `rounded-sm` (2px) and `rounded-full`
+  remain the common utilities for small marks (tags, inline chips, badges).
 - **Shadows are close to absent.** There are ~16 `shadow-*` utilities in the
   whole app. `.bcc-paper` and the trading card carry their own shadow because
   they are physical objects; almost nothing else should. If you are reaching for
@@ -650,7 +665,9 @@ Before building a new screen or component:
    (`.bcc-card-interactive`, `.bcc-glass`, `.bcc-post*`, `.bcc-input`,
    `.bcc-label`, `.bcc-field`, `.bcc-badge*`, `.bcc-tabs`, `.bcc-divider`), as do
    the `rounded-bcc-*` and `shadow-bcc-*` Tailwind aliases. They are dead CSS,
-   not the standard — don't adopt them because they look official.
+   not the standard — don't adopt them because they look official. (The
+   radius **tokens** behind `rounded-bcc-*` are live: the shared classes use
+   them, §5.5. Only the Tailwind aliases are unused.)
 
 ### 5.14 Tailwind, inline styles, and tokens
 
@@ -770,7 +787,7 @@ Visual checks (§5):
       literals (§5.4)
 - [ ] Type roles respected: mono for labels, stencil for headings/controls,
       serif for prose (§5.1–5.2)
-- [ ] No new shadow, large radius, gradient or decorative effect that the
+- [ ] No new shadow, off-scale radius, gradient or decorative effect that the
       surrounding UI doesn't already use (§5.5, §5.15)
 - [ ] Reused an existing shared primitive, or stated why none fit (§5.13)
 - [ ] Empty / loading / error states present and drawn from the §5.11 shapes
