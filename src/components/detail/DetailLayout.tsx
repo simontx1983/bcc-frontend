@@ -49,38 +49,63 @@ const STATS_SM_COLS = [
   "sm:grid-cols-6",
 ] as const;
 
-/** One Big Shoulders Stencil capital is about 0.54em wide; rounded up. */
-const STENCIL_CHAR_EM = 0.6;
+/**
+ * One character's advance in the header name, in em. A Big Shoulders
+ * Stencil capital is about 0.54em, plus `.bcc-stencil`'s 0.06em
+ * letter-spacing (globals.css) = 0.60em; 0.66 leaves room for the wide
+ * capitals (M, W, O, D).
+ */
+const STENCIL_CHAR_EM = 0.66;
+
+/**
+ * Scripts written without spaces between words (Chinese, Japanese, Thai,
+ * Lao, Khmer, Myanmar). A word in one of these is NOT a no-wrap box: the
+ * browser's own line breaking splits it where the script allows.
+ */
+const UNSPACED_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+function nameWords(name: string): string[] {
+  return name.trim().split(/\s+/).filter((word) => word !== "");
+}
 
 /**
  * The header name's font size. As large as the header allows (52px), but
- * small enough that the name's LONGEST word fits the identity column
- * (`100cqi`: the column is a size container), and no more than 7.5vw, so
- * a phone keeps the size it had. Floor 1.5rem: a word too long even at
- * that size ends in an ellipsis (HeaderName); it never splits mid-word.
+ * small enough that the name's LONGEST spaced word fits the identity
+ * column (`100cqi`: the column is a size container), and no more than
+ * 7.5vw, so a phone keeps the size it had. Floor 1.5rem: a word too long
+ * even at that size ends in an ellipsis (HeaderName); it never splits
+ * mid-word. Unspaced-script words wrap on their own, so they don't count.
+ * The heading's class carries the old size as the fallback for a browser
+ * without container units, which drops this declaration.
  */
 export function headerNameFontSize(name: string): string {
-  const longest = Math.max(6, ...name.split(/\s+/).map((word) => Array.from(word).length));
+  const spaced = nameWords(name).filter((word) => !UNSPACED_SCRIPT.test(word));
+  const longest = Math.max(6, ...spaced.map((word) => Array.from(word).length));
   return `clamp(1.5rem, min(calc(100cqi / ${(longest * STENCIL_CHAR_EM).toFixed(2)}), 7.5vw), 3.25rem)`;
 }
 
 /**
- * The name as one no-wrap box per word, so lines break only between words.
- * A single word wider than the column ends in an ellipsis instead of
- * breaking mid-word. `overflow-x: clip` leaves the vertical axis visible,
- * so tall capitals aren't cut by the tight leading. The heading's text,
- * and so its accessible name, is still the whole name.
+ * The name, each spaced word in a no-wrap box, so lines break only between
+ * words. A single word wider than the column ends in an ellipsis instead
+ * of breaking mid-word. `overflow-x: clip` leaves the vertical axis
+ * visible, so tall capitals aren't cut by the tight leading. Unspaced-
+ * script words stay plain text and wrap the way their script allows. The
+ * heading's text, and so its accessible name, is the whole name.
  */
 function HeaderName({ name }: { name: string }) {
-  const words = name.trim().split(/\s+/).filter((word) => word !== "");
   return (
     <>
-      {words.map((word, i) => (
+      {nameWords(name).map((word, i) => (
         <Fragment key={i}>
           {i > 0 && " "}
-          <span className="inline-block max-w-full overflow-x-clip text-ellipsis whitespace-nowrap align-top">
-            {word}
-          </span>
+          {UNSPACED_SCRIPT.test(word) ? (
+            word
+          ) : (
+            <span className="inline-block max-w-full overflow-x-clip text-ellipsis whitespace-nowrap align-top">
+              {word}
+            </span>
+          )}
         </Fragment>
       ))}
     </>
@@ -175,14 +200,13 @@ export function DetailHeader({
             {share !== undefined && <div className="shrink-0">{share}</div>}
           </div>
           <h1
-            className="bcc-stencil text-bcc-text leading-[0.92]"
+            className="bcc-stencil text-[length:clamp(1.75rem,4.5vw,3.25rem)] text-bcc-text leading-[0.92]"
             style={{ fontSize: headerNameFontSize(name) }}
-            title={name}
           >
             <HeaderName name={name} />
           </h1>
           {handle !== "" && (
-            <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }} title={`@${handle}`}>
+            <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
               @{handle}
             </p>
           )}

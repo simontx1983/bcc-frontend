@@ -22,6 +22,9 @@
  *      scan in src/app/server-client-boundary.test.ts, which also pins this
  *      shell and its helper modules.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -102,8 +105,13 @@ describe("1. DetailHeader", () => {
     const long = "Perseverance Validators Supercalifragilisticexpialidocious";
     render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name={long} handle="p" />);
     const h1 = screen.getByRole("heading", { level: 1, name: long });
-    // No mid-word breaking anywhere on the heading.
+    // No mid-word breaking anywhere on the heading, and no title (a screen
+    // reader could read the name twice).
     expect(h1.getAttribute("style") ?? "").not.toMatch(/word-break|overflow-wrap/);
+    expect(h1).not.toHaveAttribute("title");
+    // The old size stays on the class: the fallback when a browser drops the
+    // container-unit declaration.
+    expect(h1.className.split(" ")).toContain("text-[length:clamp(1.75rem,4.5vw,3.25rem)]");
     const words = Array.from(h1.querySelectorAll("span"));
     expect(words.map((w) => w.textContent)).toEqual(["Perseverance", "Validators", "Supercalifragilisticexpialidocious"]);
     for (const w of words) {
@@ -118,10 +126,20 @@ describe("1. DetailHeader", () => {
     expect(src).toMatch(/style=\{\{ fontSize: headerNameFontSize\(name\) \}\}/);
   });
 
-  it("the name's size: the longest word sets it, six characters at least", () => {
-    expect(headerNameFontSize("Akash Hall")).toBe("clamp(1.5rem, min(calc(100cqi / 3.60), 7.5vw), 3.25rem)");
-    expect(headerNameFontSize("Perseverance")).toContain("100cqi / 7.20");
-    expect(headerNameFontSize("")).toContain("100cqi / 3.60");
+  it("the name's size: the longest spaced word sets it (0.66em a character), six characters at least", () => {
+    expect(headerNameFontSize("Akash Hall")).toBe("clamp(1.5rem, min(calc(100cqi / 3.96), 7.5vw), 3.25rem)");
+    expect(headerNameFontSize("Perseverance")).toContain("100cqi / 7.92");
+    expect(headerNameFontSize("")).toContain("100cqi / 3.96");
+    // An unspaced-script word wraps on its own, so it doesn't size the name.
+    expect(headerNameFontSize("東京バリデーターノード Akash")).toContain("100cqi / 3.96");
+  });
+
+  it("a word in a script without spaces stays plain text and wraps where its script allows", () => {
+    render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="東京バリデーターノード Akash" handle="t" />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "東京バリデーターノード Akash" });
+    const boxed = Array.from(h1.querySelectorAll("span")).map((s) => s.textContent);
+    expect(boxed).toEqual(["Akash"]);
+    expect(h1.textContent).toBe("東京バリデーターノード Akash");
   });
 
   it("the name has its row to itself: Share sits on the kind line, the column is a size container", () => {
@@ -148,11 +166,11 @@ describe("1. DetailHeader", () => {
     expect(column.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "flex-1", "md:basis-[26rem]"]));
   });
 
-  it("a long handle stays on one line, cut with an ellipsis, the full handle in its title", () => {
+  it("a long handle stays on one line, cut with an ellipsis", () => {
     render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="P" handle="perseverance-juno-9dgnc2" />);
     const handle = screen.getByText("@perseverance-juno-9dgnc2");
     expect(handle.className.split(" ")).toContain("truncate");
-    expect(handle).toHaveAttribute("title", "@perseverance-juno-9dgnc2");
+    expect(handle).not.toHaveAttribute("title");
   });
 
   it("the stats strip holds counts only: no text fact, no blank value", () => {
