@@ -26,7 +26,7 @@
 import type { ReactNode } from "react";
 
 import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
-import { standingAlarm } from "@/components/cards/standing-alarm";
+import { standingWarning, type StandingWarning } from "@/components/cards/standing-alarm";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
@@ -62,6 +62,7 @@ import type {
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator } from "@/lib/validators/messaging";
+import { displayHandle } from "@/lib/format";
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -161,7 +162,7 @@ export function EntityProfile({
   const targetKind     = cardKindToAttestationTargetKind(card.card_kind);
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
-  const alarm          = standingAlarm(card);
+  const warning        = standingWarning(card);
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
@@ -183,7 +184,7 @@ export function EntityProfile({
           unclaimed ones — the same word the card ribbon and ClaimCallout use. */}
       <FileRail
         kind={kindLabel}
-        subject={card.handle !== "" ? `@${card.handle.toUpperCase()}` : ""}
+        subject={card.handle !== "" ? `@${displayHandle(card.handle).toUpperCase()}` : ""}
         fileNumber={String(card.id).padStart(4, "0")}
         status={card.is_claimed === false ? "UNCLAIMED" : "OPEN"}
       />
@@ -202,9 +203,9 @@ export function EntityProfile({
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
         chips={
-          alarm !== null || card.is_claimed === false ? (
+          warning !== null || card.is_claimed === false ? (
             <>
-              {alarm !== null && <WarningChip text={alarm} />}
+              {warning !== null && <WarningChip warning={warning} />}
               {card.is_claimed === false && <Chip>Unclaimed</Chip>}
             </>
           ) : undefined
@@ -388,7 +389,7 @@ export function EntityProfile({
               </SideBlock>
             )}
             {facts.length > 0 && (
-              <SideBlock title="Facts">
+              <SideBlock title="Facts" id="facts">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
                   {facts.map((fact) => (
                     <div key={fact.label} className="contents">
@@ -427,20 +428,34 @@ export function EntityProfile({
 }
 
 /**
- * The page's active trust warning (standingAlarm: "Under review", "Jailed
- * on-chain", "2 open disputes"…), as a chip that jumps to the Standing block.
- * Phones and tablets only (Phillip, 2026-12-02): below `lg` the side column
- * follows the tabs, so the warning would otherwise sit below the fold; from
- * `lg` Standing is on screen beside the tabs. The same amber ground with
- * night text as the card's alarm row (globals.css,
+ * Where each warning is stated on this page. The Standing panel shows the
+ * trust standing (flags, under review, open disputes) but no on-chain status;
+ * "Status: Jailed" is in Facts, which a jailed validator always has (its
+ * on-chain status is always a fact).
+ */
+const WARNING_BLOCK: Record<StandingWarning["source"], { href: string; title: string }> = {
+  standing: { href: "#standing", title: "Standing" },
+  onchain: { href: "#facts", title: "Facts" },
+};
+
+/**
+ * The page's active trust warning (standingWarning: "Under review", "Jailed
+ * on-chain", "2 open disputes"…), as a chip that jumps to the side block that
+ * states it: Standing, or Facts for the on-chain status. Phones and tablets
+ * only (the project owner, 2026-12-02): below `lg` the side column follows
+ * the tabs, so the warning would otherwise sit below the fold; from `lg` the
+ * side column is on screen beside the tabs. The same amber ground with night
+ * text as the card's alarm row (globals.css,
  * `.bcc-card-standing-row[data-tone="alarm"]`), so it reads as the same
  * warning.
  */
-function WarningChip({ text }: { text: string }) {
+function WarningChip({ warning }: { warning: StandingWarning }) {
+  const { text } = warning;
+  const block = WARNING_BLOCK[warning.source];
   return (
     <a
-      href="#standing"
-      aria-label={`${text}: see Standing`}
+      href={block.href}
+      aria-label={`${text}: see ${block.title}`}
       className={`${HIT_AREA_44} bcc-mono rounded-full px-2.5 py-1 lg:hidden`}
       style={{
         fontSize: "10px",

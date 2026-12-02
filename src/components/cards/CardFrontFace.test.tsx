@@ -102,7 +102,7 @@ function renderFace(suppressBodyLink: boolean) {
       flipped={false}
       onFlip={() => {}}
       isPulled={false}
-      canEditAvatar={false}
+     
       suppressBodyLink={suppressBodyLink}
     />,
   );
@@ -123,5 +123,29 @@ describe("CardFrontFace body-link overlay", () => {
   it("omits the overlay when suppressBodyLink is set", () => {
     renderFace(true);
     expect(screen.queryByRole("link", { name: "Open Anvil Validator" })).toBeNull();
+  });
+});
+
+describe("CardFrontFace handle line (A6)", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("shows a percent-encoded page handle decoded, while the link keeps the slug as sent", () => {
+    const raw = "perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno-9dgnc2";
+    render(
+      <CardFrontFace
+        card={{ ...makeCard(), handle: raw, links: { self: `/v/${raw}` } }}
+        kindColor="var(--kind-validator)"
+        flipped={false}
+        onFlip={() => {}}
+        isPulled={false}
+        canEditAvatar={false}
+        suppressBodyLink={false}
+      />,
+    );
+    expect(screen.getByText("@perseverance-🇩🇪-juno-9dgnc2")).toBeInTheDocument();
+    expect(screen.queryByText(`@${raw}`)).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Anvil Validator" }).getAttribute("href")).toBe(`/v/${raw}`);
   });
 });

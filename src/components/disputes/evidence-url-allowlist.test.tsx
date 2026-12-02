@@ -77,10 +77,12 @@ describe("source guards", () => {
     expect(src).toMatch(/id:\s*"wallet"/);
   });
 
-  it("Crest invalidates the useUser key, not a key nothing uses", () => {
+  it("Crest has no member-avatar upload, and never a key nothing uses", () => {
+    // The card crest's member upload (and its ["user"] invalidation) was
+    // deleted with the dead card edit path (D2 follow-up): a member's avatar
+    // is edited in settings. Crest keeps only the page image editor.
     const crest = read("src/components/cards/Crest.tsx");
-    expect(read("src/hooks/useUser.ts")).toMatch(/queryKey:\s*\["user",\s*handle\]/);
-    expect(crest).toContain('invalidateQueries({ queryKey: ["user"] })');
+    expect(crest).not.toContain("useUploadAvatar");
     expect(crest).not.toContain('"user-by-handle"');
   });
 });

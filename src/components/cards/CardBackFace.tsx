@@ -23,6 +23,7 @@ import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
 import { CommunityDossierBack } from "@/components/cards/CommunityDossier";
 import { MemberDossierBack } from "@/components/cards/MemberDossier";
 import type { Card } from "@/lib/api/types";
+import { displayHandle } from "@/lib/format";
 
 export function CardBackFace({
   card,
@@ -73,7 +74,7 @@ export function CardBackFace({
                 className="bcc-mono truncate"
                 style={{ fontSize: 9, color: "var(--bcc-text-secondary)" }}
               >
-                @{card.handle}
+                @{displayHandle(card.handle)}
               </span>
             )}
           </span>

@@ -19,31 +19,31 @@
 
 import { type ChangeEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 
-import { useUploadAvatar } from "@/hooks/useUpdateProfile";
 import { useUploadPageAvatar, useDeletePageAvatar } from "@/hooks/usePageAvatar";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { isWpMediaUrl } from "@/lib/media";
 import type { Card } from "@/lib/api/types";
-
-/** The card's crest diameter. Anything smaller is a header crest. */
-const CARD_CREST_SIZE = 108;
 
 /** How long an armed "CONFIRM REMOVE" waits for the second tap. */
 export const REMOVE_CONFIRM_MS = 5000;
 
 export function Crest({
   card,
-  canEditAvatar,
+  canEditAvatar = false,
   size = 108,
 }: {
   card: Card;
-  canEditAvatar: boolean;
+  /**
+   * The page image editor: upload and remove. Only a page card's header
+   * crest is ever editable (EntityProfile, gated by the server's
+   * `can_edit_image`); cards and member avatars never are here (a member's
+   * avatar is edited in settings).
+   */
+  canEditAvatar?: boolean;
   /**
    * The circle's diameter in px. 108 on the card; a detail page's header
-   * draws it smaller (Site Structure A §12) with the same upload/remove.
+   * draws it smaller (Site Structure A §12).
    */
   size?: number;
 }) {
@@ -51,44 +51,18 @@ export function Crest({
   const initialsPx = Math.round((38 * size) / 108);
   const { initials, image_url: imageUrl, image_fallback_url: imageFallbackUrl } = card.crest;
 
-  // Member cards edit their avatar via /me/profile/avatar (PeepSo member
-  // photo); page cards (validator/project/creator) edit via the claimer-
-  // gated /pages/{id}/avatar routes, keyed by the card id. We call all
-  // hooks unconditionally (Rules of Hooks) and pick the active mutation
-  // by card_kind. Member behaviour is unchanged: same hook, same
-  // `["user"]` invalidation, same router.refresh(); page mutations
-  // own their `["card"]` invalidation + refresh inside the hook.
-  const isPageCard = card.card_kind !== "member";
+  // Page cards (validator / project / creator) edit their image through
+  // the claimer-gated /pages/{id}/avatar routes, keyed by the card id.
+  const editable = canEditAvatar && card.card_kind !== "member";
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const router = useRouter();
-  const queryClient = useQueryClient();
 
-  // Member avatar upload — hover "UPDATE AVATAR" hint, click opens the
-  // picker, selection fires the PeepSo upload. Cache invalidation
-  // (the `["user"]` prefix) refreshes the crest after upload; router.refresh()
-  // rehydrates the server-rendered profile so adjacent surfaces (header
-  // avatar, composer chip) reflect the change without a hard reload.
-  const memberUpload = useUploadAvatar({
-    onSuccess: () => {
-      // useUser keys on ["user", handle]; the previous key matched no
-      // query, so the crest never refreshed from the cache.
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      router.refresh();
-    },
-  });
-
-  // Page (claimer) avatar — upload + remove. The hooks invalidate the
-  // `["card"]` root and call router.refresh() internally so the crest
-  // re-resolves (uploaded image ranks above the auto logo; delete
-  // reverts to logo / initials).
+  // Upload + remove. The hooks invalidate the `["card"]` root and call
+  // router.refresh() internally so the crest re-resolves (an uploaded
+  // image ranks above the auto logo; delete reverts to logo / initials).
+  // Called unconditionally (Rules of Hooks); idle unless edited.
   const pageUpload = useUploadPageAvatar(card.id);
   const pageDelete = useDeletePageAvatar(card.id);
-
-  // Active upload mutation drives the picker + pending/error UI. Both
-  // hooks expose the React Query shape, so the consuming JSX only needs
-  // `.mutate` / `.isPending` / `.isError`.
-  const activeUpload = isPageCard ? pageUpload : memberUpload;
 
   const handleOpenPicker = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -100,7 +74,7 @@ export function Crest({
     if (file === undefined) {
       return;
     }
-    activeUpload.mutate(file);
+    pageUpload.mutate(file);
     // Reset so picking the same file twice re-triggers onChange.
     event.target.value = "";
   };
@@ -128,33 +102,22 @@ export function Crest({
   };
 
   const hasImage = imageUrl !== null && imageUrl !== "";
-  // Remove affordance is page-only (member avatar removal lives in the
-  // settings ProfileHero) and only when an image is actually present.
-  const canRemoveImage = canEditAvatar && isPageCard && hasImage;
+  // Remove only when an image is actually present.
+  const canRemoveImage = editable && hasImage;
 
-  // A header crest (smaller than the card's) is too small to carry REMOVE
-  // on its edge: there it would cover a quarter of the UPDATE circle. So
-  // below card size, REMOVE and the error line sit in the flow UNDER the
-  // circle, always visible to the editor. On the card, REMOVE stays on
-  // the top-right edge, revealed on hover or focus and unclickable while
-  // hidden.
-  const compact = size < CARD_CREST_SIZE;
-
+  // The editor's controls sit in the flow UNDER the circle, never on it: a
+  // header crest is too small to carry them on its edge (REMOVE there
+  // covered a quarter of the UPDATE target), and a label like "UPLOADING…"
+  // would be cut by the circle's edge.
   const removeLabel = pageDelete.isPending ? "REMOVING…" : confirmingRemove ? "CONFIRM REMOVE" : "REMOVE";
-  const removeReveal = compact
-    ? ""
-    : confirmingRemove
-      ? "absolute right-0 top-1 opacity-100"
-      : "absolute right-0 top-1 pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100";
   const removeButton = canRemoveImage ? (
     <button
       type="button"
       onClick={handleRemove}
       onBlur={() => setConfirmingRemove(false)}
       aria-label={confirmingRemove ? "Confirm: remove page image" : "Remove page image"}
-      disabled={pageDelete.isPending || activeUpload.isPending}
-      // z-[11]: above the UPDATE circle and the z-5 nav overlay.
-      className={`bcc-mono z-[11] cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 backdrop-blur transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait ${removeReveal}`}
+      disabled={pageDelete.isPending || pageUpload.isPending}
+      className="bcc-mono cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait"
       style={{
         fontSize: "8.5px",
         letterSpacing: "0.14em",
@@ -166,15 +129,29 @@ export function Crest({
     </button>
   ) : null;
 
-  // Inline error surface: below the circle when the upload OR remove
-  // mutation fails. Quiet mono, doesn't break the card layout.
+  // While an upload runs, the line under the circle says so (and REMOVE
+  // waits); inside the circle the strip shows only "…". The status node is
+  // ALWAYS mounted (visually hidden while idle, so it takes no room) and
+  // only its text changes: some screen readers miss a live region that is
+  // inserted with its text already in it.
+  const statusLine = (
+    <span
+      role="status"
+      className={pageUpload.isPending ? "bcc-mono whitespace-nowrap text-bcc-text-secondary" : "sr-only"}
+      style={pageUpload.isPending ? { fontSize: "9px", letterSpacing: "0.16em" } : undefined}
+    >
+      {pageUpload.isPending ? "UPLOADING…" : ""}
+    </span>
+  );
+
+  // Inline error surface: under the circle when the upload OR remove
+  // mutation fails.
   const errorLine =
-    canEditAvatar && (activeUpload.isError || pageDelete.isError) ? (
+    editable && (pageUpload.isError || pageDelete.isError) ? (
       <span
         role="alert"
-        className={`bcc-mono whitespace-nowrap ${compact ? "" : "absolute left-1/2 z-[5] -translate-x-1/2"}`}
+        className="bcc-mono whitespace-nowrap"
         style={{
-          ...(compact ? {} : { bottom: "-18px" }),
           fontSize: "9px",
           letterSpacing: "0.16em",
           color: "var(--bcc-danger)",
@@ -185,9 +162,6 @@ export function Crest({
     ) : null;
 
   const circle = (
-    // Outer wrapper deliberately does NOT clip: on the card, the REMOVE
-    // button and the error line sit outside the circle's edge and would
-    // be swallowed by the overflow:hidden that the photo needs.
     <div
       className="group relative"
       style={{ width: size, height: size, flex: "none" }}
@@ -262,9 +236,9 @@ export function Crest({
             state is invisible (pointer events stay enabled so the click
             target is still live); hover/focus reveals a scrim + UPDATE
             label. The hidden file input is anchored next to the button so
-            the picker opens from inside the card without a separate
-            modal. */}
-        {canEditAvatar && (
+            the picker opens from the crest itself, without a separate
+            modal. Only a page's detail-header crest is an editor. */}
+        {editable && (
           <>
             <input
             ref={fileInputRef}
@@ -278,11 +252,12 @@ export function Crest({
             type="button"
             onClick={handleOpenPicker}
             aria-label="Update avatar"
-            disabled={activeUpload.isPending || pageDelete.isPending}
-            // z-[10]: above the card's z-5 .bcc-card-body-link nav overlay
-            // (interactive affordances live at 10+ — see globals.css). The
-            // old z-[4] only worked while the Portrait wrapper's own
-            // stacking context existed, which also made it unclickable.
+            disabled={pageUpload.isPending || pageDelete.isPending}
+            // z-[10]: interactive affordances live at 10+ (see globals.css),
+            // so the button stays above anything layered over the header
+            // crest. (It dates from the card crest, where it had to clear the
+            // z-5 .bcc-card-body-link overlay; the card is no longer an
+            // editor.)
             className="group absolute inset-0 z-[10] cursor-pointer rounded-full border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait"
           >
             {/* Hover/focus label — solid strip pinned to the BOTTOM of
@@ -305,28 +280,27 @@ export function Crest({
                 fontWeight: 600,
               }}
             >
-              {activeUpload.isPending ? "UPLOADING…" : "UPDATE"}
+              {/* "UPLOADING…" would be cut by the circle's edge at header
+                  size; the status line under the circle says it instead. */}
+              {pageUpload.isPending ? "…" : "UPDATE"}
             </span>
           </button>
           </>
         )}
       </div>
-
-      {/* On the card: REMOVE on the circle's top-right edge (clear of the
-          bottom UPDATE strip) and the error line under the circle. */}
-      {!compact && removeButton}
-      {!compact && errorLine}
     </div>
   );
 
-  if (!compact) {
+  // A card crest (not editable) is just the circle.
+  if (!editable) {
     return circle;
   }
-  // Header crest: REMOVE and the error line in the flow under the circle.
+  // The editor: the circle, then its controls in the flow beneath it.
   return (
     <div className="flex flex-col items-center gap-1.5">
       {circle}
-      {removeButton}
+      {statusLine}
+      {pageUpload.isPending ? null : removeButton}
       {errorLine}
     </div>
   );
