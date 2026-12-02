@@ -865,6 +865,9 @@ export function SiteHeader() {
         {viewerHandle ? (
           <button
             ref={avatarRef}
+            // 36px tall with its padding; HIT_AREA_44 makes the tap area 44
+            // (B-10). It's the cluster's last control, so nothing follows it.
+            className={HIT_AREA_44}
             onClick={() => avatarOpen ? setAvatarOpen(false) : openAvatar()}
             aria-label={
               openCases !== null

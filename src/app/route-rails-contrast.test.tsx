@@ -414,7 +414,8 @@ describe("E2 — disabled pagers stay muted, and stay distinguishable", () => {
       const src = read(file);
       expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">← Previous</span>');
       expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">Next →</span>');
-      const links = [...src.matchAll(/className="bcc-mono text-bcc-text-secondary hover:underline"/g)];
+      // The live links also carry HIT_AREA_44, a 44px tap area (UI audit B-10).
+      const links = [...src.matchAll(/className=\{`\$\{HIT_AREA_44\} bcc-mono text-bcc-text-secondary hover:underline`\}/g)];
       expect(links).toHaveLength(2);
     });
   }

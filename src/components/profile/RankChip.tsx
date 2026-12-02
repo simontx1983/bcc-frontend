@@ -29,6 +29,7 @@
 
 import { type CSSProperties, useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { RankInfoModal } from "@/components/identity/RankInfoModal";
 import type { ReputationTier } from "@/lib/api/types";
 
@@ -242,7 +243,8 @@ export function RankChip({
         // intensify the TIER tint instead of swapping to accent — the inline
         // tier style would beat any hover class on specificity. The
         // motion-reduce guard is kept from the Phase 9 a11y sweep.
-        className={`${baseClass} cursor-pointer transition-colors motion-reduce:transition-none`}
+        // Drawn 20–24px tall; HIT_AREA_44 makes the tap area 44 (B-10).
+        className={`${HIT_AREA_44} ${baseClass} cursor-pointer transition-colors motion-reduce:transition-none`}
       >
         {inner}
       </button>
@@ -393,7 +395,8 @@ export function TrustChip({
         aria-haspopup="dialog"
         title={`${tooltip} — what does this mean?`}
         style={tierStyle}
-        className={`${baseClass} cursor-pointer transition-colors motion-reduce:transition-none`}
+        // Drawn 20–24px tall; HIT_AREA_44 makes the tap area 44 (B-10).
+        className={`${HIT_AREA_44} ${baseClass} cursor-pointer transition-colors motion-reduce:transition-none`}
       >
         {inner}
       </button>

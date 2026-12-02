@@ -24,7 +24,12 @@
  *
  * In CSS, every rule with `outline: none` needs a `:focus-visible` rule
  * drawing the ring token for the same selector, unless the element is
- * never a Tab stop.
+ * never a Tab stop. That rule must also win: `.x:focus` and
+ * `.x:focus-visible` weigh the same, so the ring rule has to come later
+ * in the same layer (or be unlayered when the suppression is layered).
+ *
+ * A ring means a visible one: `ring-0` and `outline-0` draw nothing, so
+ * they don't count.
  *
  * Class lists are read with the TypeScript compiler, so a comment that
  * mentions `outline-none` is not counted.
@@ -35,6 +40,8 @@ import { join, relative, resolve } from "node:path";
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+
+import { cssRules, overrides } from "@/app/css-rules.testing";
 
 const ROOT = process.cwd();
 const SRC = resolve(ROOT, "src");
@@ -51,8 +58,9 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 const SUPPRESS = /(?:^|\s)(?:[\w-]+:)*outline-none(?=\s|$)/;
-const RING = /(?:^|\s)(?:focus|focus-visible):(?:ring|ring-\d+|ring-\[\d+px\]|outline|outline-\d+)(?=\s|$)/;
-const WITHIN_RING = /(?:^|\s|["'`])focus-within:(?:ring|ring-\d+|outline|outline-\d+)(?=[\s"'`]|$)/;
+// A width of 0 draws nothing: ring-0, ring-[0px] and outline-0 aren't rings.
+const RING = /(?:^|\s)(?:focus|focus-visible):(?:ring|ring-[1-9]\d*|ring-\[[1-9]\d*px\]|outline|outline-[1-9]\d*)(?=\s|$)/;
+const WITHIN_RING = /(?:^|\s|["'`])focus-within:(?:ring|ring-[1-9]\d*|outline|outline-[1-9]\d*)(?=[\s"'`]|$)/;
 const FRAME = /(?:^|[\s"'`])bcc-field-frame(?=[\s"'`]|$)/;
 const FRAME_INPUT = /(?:^|[\s"'`])bcc-field-frame-input(?=[\s"'`]|$)/;
 
@@ -202,6 +210,14 @@ describe("the classifier, on snippets", () => {
     expect(kinds(`const A = () => <a className={\`x \${y} focus-visible:outline-none focus-visible:ring-2\`} />;`)).toEqual(["ring"]);
   });
 
+  it("a zero-width ring or outline is not a ring", () => {
+    expect(kinds(`const A = () => <input className="focus:outline-none focus:ring-0" />;`)).toEqual([null]);
+    expect(kinds(`const A = () => <input className="focus:outline-none focus-visible:ring-[0px]" />;`)).toEqual([null]);
+    expect(kinds(`const A = () => <input className="outline-none focus:outline-0" />;`)).toEqual([null]);
+    expect(kinds(`const A = () => <div className="focus-within:ring-0"><input className="outline-none" /></div>;`)).toEqual([null]);
+    expect(kinds(`const A = () => <input className="focus:outline-none focus:ring-1" />;`)).toEqual(["ring"]);
+  });
+
   it("only an element that is never a Tab stop is excused by its tabIndex", () => {
     expect(kinds(`const A = () => <h3 tabIndex={-1} className="outline-none" />;`)).toEqual(["not-a-tab-stop"]);
     expect(kinds(`const A = () => <span tabIndex={f ? -1 : undefined} className="focus:outline-none" />;`)).toEqual(["not-a-tab-stop"]);
@@ -280,16 +296,10 @@ const CSS_NOT_A_TAB_STOP: ReadonlyArray<{ selector: string; evidence: [string, R
   { selector: ".bcc-tour-pop", evidence: ["src/components/tour/TourLayer.tsx", /tabIndex=\{-1\}\s*className=\{"bcc-tour-pop"/] },
 ];
 
-function cssRules(css: string): Array<{ selector: string; body: string }> {
-  const plain = css.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
-  return [...plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-    selector: (m[1] ?? "").trim(),
-    body: m[2] ?? "",
-  }));
-}
-
 describe("every outline: none in CSS has a visible replacement", () => {
-  const rules = CSS_FILES.flatMap((f) => cssRules(read(f)));
+  // Per file, so a rule's index is its order in its own file.
+  const byFile = CSS_FILES.map((f) => cssRules(read(f)));
+  const rules = byFile.flat();
   const suppressing = rules.filter((r) => /(?:^|[;\s])outline:\s*(?:none|0)\s*(?:;|$)/.test(r.body));
 
   it("finds the suppressing rules", () => {
@@ -309,7 +319,24 @@ describe("every outline: none in CSS has a visible replacement", () => {
       const base = r.selector.replace(/:focus$/, "");
       const ring = rules.find((x) => x.selector === `${base}:focus-visible`);
       expect(ring?.body, r.selector).toMatch(/outline:\s*2px solid var\(--bcc-focus-ring\);/);
+      if (ring === undefined) continue;
+      const sameFile = byFile.some((f) => f.includes(ring) && f.includes(r));
+      expect(sameFile, `${r.selector}: its ring rule is in another file`).toBe(true);
+      expect(overrides(ring, ring.selector, r, r.selector), `${r.selector}: its :focus-visible rule loses to it`).toBe(true);
     }
+  });
+
+  it("the order check sees a ring rule that comes too early", () => {
+    const tie = cssRules(".x:focus-visible { outline: 2px solid red; }\n.x:focus { outline: none; }");
+    const [ring, supp] = [tie[0]!, tie[1]!];
+    expect(overrides(ring, ring.selector, supp, supp.selector)).toBe(false);
+    const fixed = cssRules(".x:focus { outline: none; }\n.x:focus-visible { outline: 2px solid red; }");
+    expect(overrides(fixed[1]!, ".x:focus-visible", fixed[0]!, ".x:focus")).toBe(true);
+    // A more specific ring wins wherever it is; an unlayered suppression beats a layered ring.
+    const spec = cssRules(".x:focus-visible { outline: 2px solid red; }\n.x { outline: none; }");
+    expect(overrides(spec[0]!, ".x:focus-visible", spec[1]!, ".x")).toBe(true);
+    const layered = cssRules("@layer components { .x:focus-visible { outline: 2px solid red; } }\n.x:focus { outline: none; }");
+    expect(overrides(layered[0]!, ".x:focus-visible", layered[1]!, ".x:focus")).toBe(false);
   });
 
   it("the field frame draws the ring token inset while its text box has keyboard focus", () => {

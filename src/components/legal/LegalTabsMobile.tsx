@@ -89,7 +89,10 @@ export function LegalTabsMobile() {
               aria-current={active ? "page" : undefined}
               className="bcc-mono"
               style={{
-                display: "block",
+                // A 44px row (B-10), with the text centred in it.
+                display: "flex",
+                alignItems: "center",
+                minHeight: 44,
                 padding: "8px 12px",
                 borderRadius: "var(--bcc-radius-md)",
                 fontSize: 12,
