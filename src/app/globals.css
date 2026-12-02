@@ -686,6 +686,19 @@
     border-radius: var(--bcc-radius-sm);
   }
 
+  /* A field drawn by its wrapper (UI audit B-15): the composer card, the
+     comment box, and the tag inputs. The text box inside has no edge of
+     its own, so a ring on it would outline an invisible box, and in the composer
+     an overflow-hidden parent clips it. The wrapper the reader sees as
+     the field takes the same ring instead, while the text box marked
+     `bcc-field-frame-input` has keyboard focus. Inset (-2px, drawn over
+     the wrapper's own edge), so no ancestor can clip it. Only the marked
+     box lights it: another control inside keeps its own ring. */
+  .bcc-field-frame:has(.bcc-field-frame-input:focus-visible) {
+    outline: 2px solid var(--bcc-focus-ring);
+    outline-offset: -2px;
+  }
+
   /* Skip link (UI audit B-07): off-screen until it takes focus, then the
      first thing visible. Above the preloader overlay (z-index 9999). The
      global :focus-visible ring above outlines it. */
@@ -1090,6 +1103,13 @@
     background: var(--bcc-input-bg-focus);
     border-color: var(--bcc-accent);
     box-shadow: 0 0 0 3px var(--bcc-accent-subtle);
+  }
+  /* UI audit B-15: the base rule's `outline: none` beats the global ring,
+     and the 8% glow above doesn't read as focus. The global ring token,
+     as `.bcc-auth-input` does; the accent edge and glow stay as decoration. */
+  .bcc-search-input:focus-visible {
+    outline: 2px solid var(--bcc-focus-ring);
+    outline-offset: 2px;
   }
   .bcc-search-icon {
     position: absolute;
@@ -4415,6 +4435,11 @@
   font-family: var(--font-serif), Georgia, serif; font-size: 1rem; line-height: 1.5;
 }
 .bcc-onb-textarea:focus { outline: none; border-color: var(--bcc-input-border-focus); box-shadow: 0 0 0 3px var(--bcc-accent-subtle); }
+/* UI audit B-15: the same 8% glow as the search field; the ring shows focus. */
+.bcc-onb-textarea:focus-visible {
+  outline: 2px solid var(--bcc-focus-ring);
+  outline-offset: 2px;
+}
 .bcc-onb-textarea::placeholder { color: var(--bcc-text-placeholder); opacity: 1; }
 .bcc-onb-err { font-family: var(--font-mono), monospace; font-size: 11px; color: var(--bcc-danger); }
 .bcc-onb-mini-btn { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px 14px; border-radius: var(--bcc-radius-full); border: 1px solid var(--bcc-border); background: var(--bcc-surface); color: var(--bcc-text-secondary); cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; transition: border-color 0.18s, color 0.18s; }

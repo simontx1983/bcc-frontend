@@ -92,7 +92,9 @@ export function GifPicker({ config, onSelect, onClose }: GifPickerProps) {
                 <button
                   type="button"
                   onClick={() => onSelect(gif)}
-                  className="block w-full overflow-hidden rounded-sm border border-bcc-border bg-ink/40 transition hover:border-bcc-accent focus:border-bcc-accent focus:outline-none"
+                  // Inset focus ring (UI audit B-15): the grid scrolls,
+                  // so the global ring's offset is clipped at its edges.
+                  className="block w-full overflow-hidden rounded-sm border border-bcc-border bg-ink/40 transition hover:border-bcc-accent focus:border-bcc-accent focus-visible:outline-offset-[-2px]"
                   aria-label={gif.title !== "" ? gif.title : "Select GIF"}
                   title={gif.title}
                 >

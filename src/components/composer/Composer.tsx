@@ -568,7 +568,7 @@ function InlineStatusComposer({
       */}
       <div
         className={
-          "bcc-panel flex flex-col rounded-2xl p-2 shadow-[var(--bcc-shadow-md)] transition-colors sm:p-3 " +
+          "bcc-panel bcc-field-frame flex flex-col rounded-2xl p-2 shadow-[var(--bcc-shadow-md)] transition-colors sm:p-3 " +
           (expanded ? "gap-2" : "gap-0 sm:gap-2") + " " +
           (hasAttachment ? "border-blueprint/40" : "")
         }
@@ -789,7 +789,7 @@ function InlineStatusComposer({
               // overflowing content), which left a permanent sliver at
               // the card's bottom edge when collapsed. A child's margin
               // is ordinary overflowing content and collapses cleanly.
-              className="mt-2 w-full resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60"
+              className="bcc-field-frame-input mt-2 w-full resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60"
             />
 
             {/*
