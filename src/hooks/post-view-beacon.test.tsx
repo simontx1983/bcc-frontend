@@ -336,10 +336,11 @@ describe("sending", () => {
     dwell();
   }
 
-  it("one session read per batch, one request per view", async () => {
+  it("one session read per batch, without a cross-tab broadcast; one request per view", async () => {
     seeThree();
     await flush();
     expect(getSessionMock).toHaveBeenCalledTimes(1);
+    expect(getSessionMock).toHaveBeenCalledWith({ broadcast: false });
     expect(viewCalls().map((c) => [c.path, c.body])).toEqual([
       ["posts/1/view", { source: "feed" }],
       ["posts/2/view", { source: "hot" }],

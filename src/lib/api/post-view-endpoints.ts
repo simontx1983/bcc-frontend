@@ -161,7 +161,9 @@ async function sendAs(): Promise<string | null | typeof HOLD> {
   const epoch = currentViewerEpoch();
   let session: Awaited<ReturnType<typeof getSession>>;
   try {
-    session = await getSession();
+    // No broadcast: a beacon's read must not make every other open tab
+    // re-read its session, and it writes nothing to `localStorage`.
+    session = await getSession({ broadcast: false });
   } catch {
     // getSession() resolves null on a failed read (next-auth 4.24); this
     // only keeps the never-rejects promise if that ever changes.
