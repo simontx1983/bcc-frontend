@@ -451,10 +451,9 @@ Separation in this UI comes from **lines**, not from elevation.
 
 - **1px borders are the primary divider.** `border` + `border-bcc-border` is the
   most common structural pairing in the codebase.
-- **Dashed rules are a real motif** — `border-dashed` on a `-t` / `-b` edge, or
-  a full dashed box for a hero region. See
-  [`PageHero`](../src/components/layout/PageHero.tsx), whose entire hero frame is
-  `border border-dashed border-cardstock-edge`.
+- **Dashed rules are a real motif** — `border-dashed` on a `-t` / `-b` edge,
+  e.g. [`CaseFileChrome`](../src/components/disputes/CaseFileChrome.tsx)'s
+  `border-b border-dashed border-bcc-border` and `border-t …` rules.
 - **Radii are tight.** `rounded-sm` (2px) and `rounded-full` are the working
   scale. `rounded-lg`/`xl`/`2xl` appear on a small number of deliberately
   soft objects (hovercards, glass modal panels, offcanvas identity card) — not
@@ -494,10 +493,16 @@ The UI is dense. Use the rhythm already in place rather than the unused
   (`/members`, `/members/mentors`, `/explore` and its tabs, `/communities`,
   `/watching`). The page then owns its own cap — `max-w-[1560px]` for full-bleed
   grids, `max-w-[1440px]` for hero pages — with `px-4 sm:px-7`.
-- **`PageHero` is the hero grammar** for every profile-style and group-style
-  page: dashed box containing card + action cluster, optional full-width
-  `belowHero` slot, then trust panel, then tabs. Compose it; don't hand-roll a
-  parallel hero.
+- **[`DetailLayout`](../src/components/detail/DetailLayout.tsx) is the one
+  layout for detail pages** (Site Structure A §12; Phillip chose the compact
+  identity header, option B): the page's rail → an owner banner (owner and team
+  only) → `DetailHeader` (avatar or crest, kind word, name, @handle, chips,
+  actions, the card's counts) → tabs and `DetailBody`, a main column beside a
+  300px side column of `SideBlock`s (on phones the side blocks follow the main
+  column). Validator, project, creator, community and Hall pages use it; the
+  member profile moves next. Compose it; don't hand-roll a parallel header. It
+  replaced the old `PageHero` hero card, now deleted; the trading card stays on
+  lists.
 - Content-width helpers in use: `max-w-2xl` (centered empty states, dialogs),
   `max-w-3xl`, `max-w-md` (auth cards), `max-w-prose`.
 - **Layering** (established, don't invent new bands): MobileNav 200 · header 200
@@ -639,7 +644,8 @@ Before building a new screen or component:
    - [`PagerNav`](../src/components/ui/PagerNav.tsx) — PREV / PAGE x / y / NEXT
    - [`Lightbox`](../src/components/ui/Lightbox.tsx),
      [`VerifiedBadge`](../src/components/ui/VerifiedBadge.tsx)
-   - [`PageHero`](../src/components/layout/PageHero.tsx) — profile/group hero
+   - [`DetailLayout`](../src/components/detail/DetailLayout.tsx) — `DetailPage` /
+     `DetailHeader` / `DetailBody` / `SideBlock`, the detail-page layout
    - `.bcc-panel`, `.bcc-paper` / `.bcc-paper-head`, `.bcc-widget`,
      `.bcc-btn` + `-primary` / `-outline` / `-ghost` / `-icon` / `-sm` / `-lg`,
      `.bcc-tab`, `.bcc-nav-item`, `.bcc-mono`, `.bcc-stencil`, `.bcc-avatar-*`,
