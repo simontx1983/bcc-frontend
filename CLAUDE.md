@@ -299,8 +299,8 @@ surface families, same vocabulary, not a separate mobile style.
 - For multi-step features, write a plan and confirm before implementing
 - Never commit, push, or open a PR unless explicitly told to that turn — make the change and stop
 - **Attempt backend work too.** A change in `bcc-trust` / `bcc-core` is in scope, not
-  automatically Phillip's. Stop and raise it only when the blast radius is genuinely wide
+  automatically the project owner's. Stop and raise it only when the blast radius is genuinely wide
   or the change is behaviour-critical (live capability/permission data, vote weighting,
-  rate limiting, migrations over existing user rows) — then present the call and let Tia
+  rate limiting, migrations over existing user rows) — then present the call and let the second engineer
   decide whether to proceed or hand it over. `php -l` every file touched; local PHPStan
   and PHPUnit can't run here (`composer install` doesn't resolve), so CI is the real gate
