@@ -15,8 +15,14 @@
  *   - the stored theme is synced on mount, and a storage failure doesn't
  *     take the page down;
  *   - global-error renders its own `<html>` and `<body>`, with the root
- *     layout's theme attributes.
+ *     layout's theme attributes, and defines every `--font-*` variable
+ *     globals.css uses: the layout's next/font classes, which normally
+ *     define them, are gone on that document, and an undefined `var()`
+ *     with no fallback voids the whole font stack.
  */
+
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -150,14 +156,33 @@ describe.each(BOUNDARIES)("%s", (_name, Boundary) => {
 });
 
 describe("app/global-error.tsx's document", () => {
+  const document_ = () => renderToStaticMarkup(<GlobalError error={failure()} reset={vi.fn()} />);
+  /** The `style` attribute of the rendered `<html>`. */
+  const htmlStyle = () => /^<html [^>]*style="([^"]*)"/.exec(document_())?.[1] ?? "";
+
   it("renders its own <html> and <body>, with the root layout's theme attributes", () => {
-    const html = renderToStaticMarkup(<GlobalError error={failure()} reset={vi.fn()} />);
+    const html = document_();
     // React's server renderer adds an empty <head> of its own.
-    expect(html).toMatch(
-      /^<html lang="en" data-theme="dark" data-accent="primary" style="background-color:var\(--bcc-night\)">(<head><\/head>)?<body>/,
-    );
+    expect(html).toMatch(/^<html lang="en" data-theme="dark" data-accent="primary" style="[^"]*">(<head><\/head>)?<body>/);
+    expect(htmlStyle()).toContain("background-color:var(--bcc-night)");
     expect(html).toMatch(/<\/body><\/html>$/);
     expect(html.match(/<main\b/g)).toHaveLength(1);
     expect(html).not.toContain(SECRET);
+  });
+
+  it("defines the four --font-* variables with the generic faces their stacks name", () => {
+    const style = htmlStyle();
+    expect(style).toContain("--font-stencil:Impact, sans-serif");
+    expect(style).toContain("--font-serif:Georgia, serif");
+    expect(style).toContain("--font-mono:ui-monospace, monospace");
+    expect(style).toContain("--font-script:cursive");
+  });
+
+  it("defines every --font-* variable globals.css uses (an undefined var() voids the whole stack)", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8");
+    const used = new Set([...css.matchAll(/var\((--font-[a-z]+)/g)].map((m) => m[1] as string));
+    expect(used.size).toBeGreaterThan(0);
+    const style = htmlStyle();
+    for (const name of used) expect(style).toContain(`${name}:`);
   });
 });
