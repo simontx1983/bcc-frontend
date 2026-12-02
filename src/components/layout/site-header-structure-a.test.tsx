@@ -155,7 +155,7 @@ describe("2. avatar menu", () => {
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
       "My profile", "Standing", "My Reliability", "My cases", "Settings",
-      "Show me around", "Moderation", "Validators", "Theme", "Sign Out",
+      "Show me around", "Moderation", "Validators", "Halls", "Theme", "Sign Out",
     ]);
   });
 

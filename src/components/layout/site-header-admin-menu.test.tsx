@@ -1,7 +1,7 @@
 /**
  * The avatar menu is the only inbound link to the admin screens. Its
  * "Admin" group carries Moderation and, right after it, Validators
- * (validator admin V1).
+ * (validator admin V1), then Halls (admin Halls, F-597).
  *
  * Role gate (Site Structure A, bcc-trust #876): the group renders ONLY
  * when the session's `canModerate` is exactly `true`. It is display only
@@ -64,14 +64,15 @@ function openMenu(user: Record<string, unknown>) {
 }
 
 describe("avatar menu — Admin group", () => {
-  it("canModerate === true: an Admin group with Moderation, then Validators", () => {
+  it("canModerate === true: an Admin group with Moderation, Validators, then Halls", () => {
     openMenu({ handle: "welder", canModerate: true });
 
     const group = screen.getByRole("group", { name: "Admin" });
     const items = within(group).getAllByRole("menuitem");
-    expect(items.map((el) => el.textContent)).toEqual(["Moderation", "Validators"]);
+    expect(items.map((el) => el.textContent)).toEqual(["Moderation", "Validators", "Halls"]);
     expect(items[0]).toHaveAttribute("href", "/admin/moderation");
     expect(items[1]).toHaveAttribute("href", "/admin/validators");
+    expect(items[2]).toHaveAttribute("href", "/admin/halls");
   });
 
   it.each([
@@ -86,6 +87,7 @@ describe("avatar menu — Admin group", () => {
     expect(screen.queryByRole("group", { name: "Admin" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Moderation" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Validators" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Halls" })).toBeNull();
     const menu = screen.getByRole("menu", { name: "User menu" });
     expect(menu.querySelector('a[href^="/admin/"]')).toBeNull();
     // The rest of the menu is still there.

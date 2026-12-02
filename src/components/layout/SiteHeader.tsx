@@ -18,6 +18,7 @@ import {
   Bell,
   ChevronDown,
   Compass,
+  Globe,
   LogOut,
   MessageSquare,
   Moon,
@@ -423,6 +424,7 @@ function NotifModal({ onClose, anchorRef }: NotifModalProps) {
 const ADMIN_MENU = [
   { id: "moderation", label: "Moderation", href: "/admin/moderation", icon: <ShieldCheck size={16} strokeWidth={1.8} aria-hidden /> },
   { id: "validators", label: "Validators", href: "/admin/validators", icon: <BadgeCheck size={16} strokeWidth={1.8} aria-hidden /> },
+  { id: "halls", label: "Halls", href: "/admin/halls", icon: <Globe size={16} strokeWidth={1.8} aria-hidden /> },
 ] as const;
 
 const ADMIN_GROUP_LABEL_ID = "bcc-header-admin-group";

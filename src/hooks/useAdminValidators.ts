@@ -78,7 +78,8 @@ const PAGE_SIZE = 25;
 
 export const ADMIN_VALIDATORS_QUERY_KEY_ROOT = ["admin", "validators"] as const;
 
-function retryAdminRead(failureCount: number, err: unknown): boolean {
+/** Shared with the other admin read hooks (useAdminHalls). */
+export function retryAdminRead(failureCount: number, err: unknown): boolean {
   if (isAdminDenial(err) || isAdminToolUnavailable(err) || isAdminIdNotFound(err)) return false;
   return retryRateLimitedRead(failureCount, err);
 }

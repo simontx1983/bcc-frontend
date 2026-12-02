@@ -5056,6 +5056,91 @@ export interface AdminUserSearchResponse {
   items: AdminUserRef[];
 }
 
+// Admin Halls (F-597 topic Halls) — GET / POST /admin/halls and
+// PATCH /admin/halls/:id. `manage_options`-gated server-side; the
+// frontend has no role gate.
+//
+// Source of truth until the umbrella contract §4.34 entry lands: the
+// DRAFT admin Halls API (bcc-trust #904), 2026-11-24.
+
+/** `null` is a Hall the server can't place in either kind. */
+export type AdminHallKind = "chain" | "topic";
+
+/**
+ * Which inputs the edit form may enable. Server-decided: a topic Hall
+ * all three; every other Hall (chain, no kind) description only. The UI
+ * enables an input ONLY on an exact `true`; missing or not a boolean
+ * reads as not editable (fail closed).
+ */
+export interface AdminHallEditable {
+  name: boolean;
+  description: boolean;
+  topic_label: boolean;
+}
+
+export interface AdminHall {
+  id: number;
+  slug: string;
+  name: string;
+  /** Empty or null when the Hall has none. */
+  description: string | null;
+  hall_kind: AdminHallKind | null;
+  /** Topic Halls only. */
+  topic: { slug: string; label: string } | null;
+  /** Chain Halls only: the chain's slug. */
+  chain: string | null;
+  member_count: number;
+  editable: AdminHallEditable;
+  links: { self: string };
+}
+
+/** GET /admin/halls — page-numbered, not a cursor. */
+export interface AdminHallListResponse {
+  items: AdminHall[];
+  pagination: { page: number; page_size: number; total: number; total_pages: number };
+}
+
+/**
+ * POST /admin/halls — creates a topic Hall. `topic_slug` becomes the
+ * PERMANENT address `/communities/{topic_slug}`. The server owns every
+ * rule beyond presence and length.
+ */
+export interface CreateAdminHallRequest {
+  /** 1–80. */
+  name: string;
+  /** ≤50: lowercase letters and digits in hyphen-separated runs. */
+  topic_slug: string;
+  /** 1–60. */
+  topic_label: string;
+  /** ≤1000; omitted when empty. */
+  description?: string;
+}
+
+/**
+ * 201. `incomplete`: the Hall exists but its ownership needs a repair;
+ * submitting the same topic again repairs it. `message` is server copy
+ * and never renders.
+ */
+export interface CreateAdminHallResponse {
+  status: "created" | "incomplete";
+  message: string;
+  hall: AdminHall;
+  /** The audit log couldn't record the write. */
+  audit_degraded: boolean;
+}
+
+/** PATCH /admin/halls/:id — only the fields that change. */
+export interface UpdateAdminHallRequest {
+  name?: string;
+  description?: string;
+  topic_label?: string;
+}
+
+export interface UpdateAdminHallResponse {
+  hall: AdminHall;
+  audit_degraded: boolean;
+}
+
 // §K1 Phase B — content reports (POST /me/reports)
 //
 // Reason taxonomy is locked here in lockstep with ContentReportService::
