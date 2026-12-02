@@ -15,7 +15,7 @@ export default function PrivacyPage() {
     <LegalDoc
       docKey="privacy"
       title="Privacy Policy"
-      intro={`This policy explains what information ${LEGAL.brand} collects, why, how we use and share it, and the choices and rights you have. ${LEGAL.entity} is the controller responsible for your information.`}
+      intro={`This policy explains what information ${LEGAL.brand} collects, why, how we use and share it, and the choices and rights you have. ${LEGAL.entity}, doing business as ${LEGAL.dba}, is the controller responsible for your information.`}
     >
       <LegalSection n={1} heading="Scope">
         <LegalP>
