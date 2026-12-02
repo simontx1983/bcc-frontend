@@ -52,11 +52,13 @@ interface PostDetailProps {
   /** Opens with the comment composer focused + scrolled into view. */
   focusComposer?: boolean;
   /**
-   * F-324: the view beacon's source. A post's own page is `direct`, which
-   * is every current host; a future host that embeds the detail view
-   * inside another surface passes that surface's source instead.
+   * F-324: the view beacon's source. A post's own page is `direct`, the
+   * default; a future host that embeds the detail view inside another
+   * surface passes that surface's source instead. `null` counts nothing:
+   * the route's `loading.tsx` preview passes it, so that a click-through,
+   * which mounts the preview and then the page, sends one view, not two.
    */
-  viewSource?: PostViewSource;
+  viewSource?: PostViewSource | null;
 }
 
 export function PostDetail({
@@ -77,8 +79,9 @@ export function PostDetail({
   // the whole article: the comment thread and the stats panel below it can
   // make the article many screens tall once they load.
   const postRef = useRef<HTMLDivElement>(null);
-  usePostViewBeacon(postRef, item.id, viewSource);
-  const onHeaderClick = usePostProfileVisit(item.id, item.author.handle, viewSource);
+  const counted = viewSource ?? undefined;
+  usePostViewBeacon(postRef, item.id, counted);
+  const onHeaderClick = usePostProfileVisit(item.id, item.author.handle, counted);
   // F-324: the author's stats. The server decides who may see them
   // (`can_view_analytics`, author only); absent means no disclosure.
   const statsActId =

@@ -17,7 +17,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FeedItem, FeedItemPermission } from "@/lib/api/types";
+import type { FeedItem, FeedItemPermission, PostViewSource } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({
@@ -74,6 +74,18 @@ describe("1. every post surface names its view source", () => {
     }
   });
 
+  it("a post page counts one view: its loading preview counts nothing, the page itself is direct", () => {
+    const tag = /<PostDetail\b[^>]*>/g;
+    for (const dir of ["src/app/(main)/(detail)/post/[id]", "src/app/(main)/(detail)/u/[handle]/post/[shortcode]"]) {
+      const preview = code(`${dir}/loading.tsx`).match(tag) ?? [];
+      expect(preview, `${dir}/loading.tsx`).toHaveLength(1);
+      expect(preview[0]).toContain("viewSource={null}");
+      const page = code(`${dir}/page.tsx`).match(tag) ?? [];
+      expect(page, `${dir}/page.tsx`).toHaveLength(1);
+      expect(page[0]).not.toContain("viewSource");
+    }
+  });
+
   it("there is no cold-start source", () => {
     expect(read("src/lib/api/types.ts")).toContain(
       'export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";',
@@ -109,13 +121,39 @@ describe("2. the post page's stats disclosure is the server's call", () => {
   afterEach(cleanup);
 
   // Typed as the server's real entry, so a fixture it would never send fails tsc.
-  function show(permissions: Record<string, FeedItemPermission>) {
+  function show(permissions: Record<string, FeedItemPermission>, viewSource?: PostViewSource | null) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     render(
       <QueryClientProvider client={qc}>
-        <PostDetail item={item(permissions)} />
+        {viewSource === undefined ? (
+          <PostDetail item={item(permissions)} />
+        ) : (
+          <PostDetail item={item(permissions)} viewSource={viewSource} />
+        )}
       </QueryClientProvider>,
     );
+  }
+
+  /** Run `check` with a stub IntersectionObserver; it gets every element the beacon watches. */
+  function withObserver(check: (observed: Element[]) => void) {
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe(el: Element) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      check(observed);
+    } finally {
+      cleanup();
+      resetPostViewObserverForTests();
+      vi.unstubAllGlobals();
+    }
   }
   const disclosure = () => screen.queryByRole("button", { name: /STATS FOR THIS POST/ });
 
@@ -143,18 +181,7 @@ describe("2. the post page's stats disclosure is the server's call", () => {
   });
 
   it("the view beacon watches the post itself, not the comment thread or the stats panel below it", () => {
-    const observed: Element[] = [];
-    vi.stubGlobal(
-      "IntersectionObserver",
-      class {
-        observe(el: Element) {
-          observed.push(el);
-        }
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    try {
+    withObserver((observed) => {
       show({ can_view_analytics: { allowed: true, unlock_hint: null } });
       expect(observed).toHaveLength(1);
       const post = observed[0] as Element;
@@ -164,11 +191,15 @@ describe("2. the post page's stats disclosure is the server's call", () => {
       const stats = disclosure();
       expect(stats).not.toBeNull();
       expect(post.contains(stats)).toBe(false);
-    } finally {
-      cleanup();
-      resetPostViewObserverForTests();
-      vi.unstubAllGlobals();
-    }
+    });
+  });
+
+  it("a preview render (viewSource null) shows the post but watches nothing, so it sends nothing", () => {
+    withObserver((observed) => {
+      show({}, null);
+      expect(screen.getByText("my own words")).toBeInTheDocument();
+      expect(observed).toHaveLength(0);
+    });
   });
 });
 
