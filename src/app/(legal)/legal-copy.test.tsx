@@ -1,0 +1,109 @@
+/**
+ * Legal copy the project owner approved word for word (2026-12-02):
+ *   - Terms section 2, "A social platform, not financial advice";
+ *   - the operator named with its trade name (DBA) in the Terms intro, the
+ *     Terms notices line, the Privacy intro and every legal document's
+ *     header (Terms, Privacy, Cookies).
+ *
+ * The approved text is kept below exactly as approved: `{brand}` and
+ * `{entity}` stand for LEGAL.brand and LEGAL.entity, and `**` marks the
+ * bold runs. The checks read the RENDERED text, so a JSX line break that
+ * swallows a space ("operated byBlue…") fails here.
+ */
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { LEGAL } from "@/lib/legal/config";
+
+import CookiesPage from "./cookies/page";
+import PrivacyPage from "./privacy/page";
+import TermsPage from "./terms/page";
+
+vi.mock("@/components/analytics/AnalyticsConsentControl", () => ({
+  AnalyticsConsentControl: () => null,
+}));
+
+const APPROVED_SECTION_2 = [
+  "{brand} is a social media platform operated by {entity}. It is a place for members to connect, post, and share information and opinions. We are not a broker, dealer, exchange, investment adviser, or financial institution, and **we do not give financial, investment, tax, or legal advice.**",
+  "Trust ratings, tiers, ranks, reviews, vouches, and other signals on the Service describe activity on the Service and on public blockchains. **A high trust rating is not an endorsement or a recommendation, and it does not mean that a member, project, validator, token, or any other asset is a good investment.**",
+  "Posts, reviews, and other content are the views of the members who post them, not ours. **By using the Service you agree to do your own research** and, where appropriate, to consult a qualified professional before making any financial decision. You agree not to rely on the Service, on any member, or on any trust rating as the basis for an investment.",
+];
+
+const fill = (text: string) => text.replace("{brand}", LEGAL.brand).replace("{entity}", LEGAL.entity);
+const plain = (text: string) => fill(text).replaceAll("**", "");
+const boldRuns = (text: string) => [...fill(text).matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1]);
+
+const TERMS_HEADINGS = [
+  "Acceptance of these terms",
+  "A social platform, not financial advice",
+  "Eligibility",
+  "Accounts and security",
+  "Wallets, on-chain activity, and no custody",
+  "Acceptable use",
+  "Trust, reputation, and disputes",
+  "Your content",
+  "Fraud prevention and monitoring",
+  "Intellectual property",
+  "Third-party services",
+  "Disclaimers",
+  "Limitation of liability",
+  "Indemnification",
+  "Suspension and termination",
+  "Changes to the Service and these terms",
+  "Governing law and disputes",
+  "Miscellaneous",
+];
+
+const DBA = `${LEGAL.entity}, doing business as ${LEGAL.dba}`;
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("Terms of Service", () => {
+  it("numbers its 18 sections 1 to 18, in order, with no gap", () => {
+    const { container } = render(<TermsPage />);
+    const sections = [...container.querySelectorAll("section")];
+    expect(sections.map((s) => s.id)).toEqual(TERMS_HEADINGS.map((_, i) => `s${i + 1}`));
+    expect(sections.map((s) => s.querySelector("h2")?.textContent)).toEqual(
+      TERMS_HEADINGS.map((h, i) => `${String(i + 1).padStart(2, "0")} · ${h.toUpperCase()}`),
+    );
+  });
+
+  it("section 2 reads exactly as approved, with the approved bold runs", () => {
+    const { container } = render(<TermsPage />);
+    const section = container.querySelector("section#s2");
+    expect(section).not.toBeNull();
+    const paragraphs = [...section!.querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual(APPROVED_SECTION_2.map(plain));
+    expect(paragraphs.map((p) => [...p.querySelectorAll("strong")].map((s) => s.textContent))).toEqual(
+      APPROVED_SECTION_2.map(boldRuns),
+    );
+  });
+
+  it("names the operator with its trade name in the intro and the notices line", () => {
+    const { container } = render(<TermsPage />);
+    expect(container.textContent).toContain(
+      `These terms are a binding agreement between you and ${DBA} ("we", "us", "our") governing your access to and use of ${LEGAL.brand} (the "Service").`,
+    );
+    expect(container.querySelector("section#s18")?.textContent).toContain(
+      `${DBA}, is based in ${LEGAL.address}.`,
+    );
+  });
+});
+
+describe("the trade name on the other legal surfaces", () => {
+  it("every document's header line names the operator with its trade name", () => {
+    for (const Page of [TermsPage, PrivacyPage, CookiesPage]) {
+      const { container } = render(<Page />);
+      const header = [...container.querySelectorAll("header p")].map((p) => p.textContent);
+      expect(header).toContain(`Effective ${LEGAL.effectiveDate} · ${LEGAL.brand} is operated by ${DBA}.`);
+      cleanup();
+    }
+  });
+
+  it("the Privacy intro names the controller with its trade name", () => {
+    const { container } = render(<PrivacyPage />);
+    expect(container.textContent).toContain(`${DBA}, is the controller responsible for your information.`);
+  });
+});
