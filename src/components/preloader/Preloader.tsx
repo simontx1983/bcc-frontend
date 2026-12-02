@@ -1,16 +1,19 @@
 "use client";
 
 /**
- * BCC Preloader — full-screen logo reveal on first load.
+ * BCC Preloader — full-screen logo reveal on the first load of a session.
  *
- * Shows on every hard load (initial visit, browser refresh, new tab).
- * Does NOT show on client-side navigation because the root layout is
- * stable across navigations and this component never remounts mid-session.
+ * Plays on the first hard load of a browser session only, never for
+ * reduced-motion users, and never on sign-in or sign-up (Phillip,
+ * 2026-12-02, UI audit A4). That decision is made before the first paint
+ * by the gate script in the root layout (preloader-gate.ts); when it skips,
+ * this component unmounts at once. It also doesn't show on client-side
+ * navigation: the root layout is stable and this never remounts.
  *
- * Animation phases:
- *   drawing  → stroke-dashoffset animates to 0 (logo draws in, ~1.8s)
- *   filling  → fill colours transition in (~400ms)
- *   exiting  → overlay fades out (~500ms)
+ * Animation phases, under a second in all:
+ *   drawing  → stroke-dashoffset animates to 0 (logo draws in, ~450ms)
+ *   filling  → fill colours transition in (~240ms)
+ *   exiting  → overlay fades out (~180ms)
  *   gone     → component returns null and unmounts
  *
  * Path lengths are measured via getTotalLength() in useEffect so the
@@ -18,20 +21,31 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { PRELOADER_OPT_OUT_ATTR, PRELOADER_SKIP_STYLE_ID } from "./preloader-gate";
 import "./preloader.css";
 
 type Phase = "drawing" | "filling" | "exiting" | "gone";
 
-// Delay constants (ms) — adjust here if timing needs tuning
-const T_FILL  = 1900;   // drawing  → filling  (gives ~1.85s for stroke draw-in)
-const T_EXIT  = 2700;   // filling  → exiting  (800ms window for fill-fade + glow)
-const T_GONE  = 3200;   // exiting  → gone     (500ms for overlay fade-out)
+// Delay constants (ms); preloader.css times the animations to fit them.
+// Whole run under a second (Phillip, 2026-12-02).
+export const T_FILL = 480; // drawing  → filling  (~450ms stroke draw-in)
+export const T_EXIT = 720; // filling  → exiting  (240ms fill-fade + glow)
+export const T_GONE = 900; // exiting  → gone     (180ms overlay fade-out)
 
 export function Preloader() {
   const svgRef    = useRef<SVGSVGElement>(null);
   const [phase, setPhase] = useState<Phase | null>(null);
 
   useEffect(() => {
+    // The gate script skipped this load (seen this session, reduced motion,
+    // or sign-in/sign-up) and already hid the overlay: unmount, no timers.
+    if (
+      document.getElementById(PRELOADER_SKIP_STYLE_ID) !== null ||
+      document.querySelector(`[${PRELOADER_OPT_OUT_ATTR}]`) !== null
+    ) {
+      setPhase("gone");
+      return;
+    }
     const svg = svgRef.current;
     if (!svg) { setPhase("gone"); return; }
 
