@@ -31,7 +31,9 @@ export default function MarketingLayout({
 }) {
   return (
     <div className="bcc-marketing-shell min-h-screen" style={{ background: "var(--bcc-bg)" }}>
-      <div className="sticky top-0 z-10 border-b border-[var(--bcc-header-border)]">
+      {/* The page's banner landmark, so the logo and its controls are in
+          one (axe "region"). */}
+      <header className="sticky top-0 z-10 border-b border-[var(--bcc-header-border)]">
         <div
           aria-hidden
           style={{
@@ -69,7 +71,7 @@ export default function MarketingLayout({
             </Link>
           </div>
         </div>
-      </div>
+      </header>
       <main id="main" tabIndex={-1}>
         {children}
       </main>

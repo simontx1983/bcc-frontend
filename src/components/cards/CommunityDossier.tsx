@@ -28,6 +28,7 @@ import type { MouseEvent } from "react";
 import { collectionFacts } from "@/components/cards/collection-facts";
 import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
 import { DossierSection, Row } from "@/components/cards/MemberDossier";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import type { CardCommunityDossier } from "@/lib/api/types";
 
@@ -116,7 +117,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={stop}
-            className="bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline"
+            className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline`}
           >
             View on {stats.marketplace.label} ↗
           </a>
