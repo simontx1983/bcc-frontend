@@ -206,7 +206,7 @@ function AddHallPanel({ id, nameRef, onFindInList, onClose }: AddHallPanelProps)
       },
       (err: unknown) => {
         latch.current = false;
-        const failure = hallWriteError(err);
+        const failure = hallWriteError(err, "create");
         switch (failure.kind) {
           case "field":
             if (isCreateField(failure.field)) {

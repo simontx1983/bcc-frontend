@@ -997,7 +997,7 @@ describe("Edit — outcomes and focus", () => {
     expect(await within(form).findByRole("alert")).toHaveTextContent(HALL_COPY.formRejected);
   });
 
-  it("a 503 keeps the panel and its values; Save again resends the same body", async () => {
+  it("an edit's 503 says part of it may be saved (§4.34), keeps the panel and its values; Save again resends the same body", async () => {
     api.list.mockResolvedValue(listOf([hall(1)]));
     api.update
       .mockRejectedValueOnce(apiError("bcc_unavailable", 503, { reason: "unverified" }))
@@ -1007,7 +1007,10 @@ describe("Edit — outcomes and focus", () => {
     fireEvent.change(within(form).getByLabelText("NAME"), { target: { value: "Renamed" } });
     saveEdit(form);
 
-    expect(await within(form).findByRole("alert")).toHaveTextContent(HALL_COPY.unavailable);
+    // The name/description write can land before the topic-label write
+    // fails, so an edit's 503 never claims that nothing changed.
+    expect(await within(form).findByRole("alert")).toHaveTextContent(HALL_COPY.editUnavailable);
+    expect(within(form).queryByText(HALL_COPY.unavailable)).toBeNull();
     expect(within(form).getByLabelText("NAME")).toHaveValue("Renamed");
     noRawText();
     saveEdit(form);

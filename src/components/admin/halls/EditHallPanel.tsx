@@ -155,7 +155,7 @@ export function EditHallPanel({ hall, onCancel, onSaved, onGone, onFindInList }:
       },
       (err: unknown) => {
         latch.current = false;
-        const failure = hallWriteError(err);
+        const failure = hallWriteError(err, "edit");
         switch (failure.kind) {
           case "field":
             if (isEditField(failure.field) && enabled[failure.field]) {

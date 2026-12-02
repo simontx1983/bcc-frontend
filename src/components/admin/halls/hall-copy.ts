@@ -92,7 +92,12 @@ export const HALL_COPY = {
   addressTaken: "That address is already in use.",
   createInProgress: "Someone is creating that Hall right now. Try again in a moment.",
   conflictFallback: "This changed while you were working. The latest list is shown.",
+  // A create's 503: the server rolls the Hall back (§4.34), so nothing is left.
   unavailable: "The server couldn't finish this just now, and nothing was changed. Try again.",
+  // An edit's 503: the name/description write can land before the topic-label
+  // write fails (§4.34), and resending the same body finishes the edit.
+  editUnavailable:
+    "The server couldn't finish this just now, and part of your change may already be saved. Save changes again to finish it.",
   signIn: "Your session has ended. Sign in again, then try again.",
   toolUnavailable: "This tool isn't available on the server yet.",
   rateLimited: "Too many attempts. Wait a moment and try again.",
@@ -141,8 +146,11 @@ const line = (message: string, findInList = false): HallWriteError => ({
   findInList,
 });
 
+/** Which write failed: a create's 503 left nothing behind, an edit's may be half saved. */
+export type HallWriteOp = "create" | "edit";
+
 /** Where a failed create or edit leaves the form, and what it says. Pure; keyed on code + data. */
-export function hallWriteError(err: unknown): HallWriteError {
+export function hallWriteError(err: unknown, op: HallWriteOp): HallWriteError {
   if (isAdminDenial(err)) return { kind: "denied" };
   if (isAdminToolUnavailable(err)) return line(HALL_COPY.toolUnavailable);
   if (isCode(err, "bcc_invalid_request")) {
@@ -185,7 +193,9 @@ export function hallWriteError(err: unknown): HallWriteError {
     }
   }
   if (isAdminIdNotFound(err)) return { kind: "gone" };
-  if (isServiceUnavailable(err)) return line(HALL_COPY.unavailable);
+  if (isServiceUnavailable(err)) {
+    return line(op === "edit" ? HALL_COPY.editUnavailable : HALL_COPY.unavailable);
+  }
   if (err instanceof BccApiError && err.status === 401) return line(HALL_COPY.signIn);
   if (isCode(err, "bcc_rate_limited") || (err instanceof BccApiError && err.status === 429)) {
     return line(HALL_COPY.rateLimited);
