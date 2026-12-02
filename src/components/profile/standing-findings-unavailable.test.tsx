@@ -51,7 +51,8 @@ const FINDING = {
   created_at: "2026-11-30T00:00:00Z",
 } as unknown as RankFinding;
 
-function ranked(extra: Partial<MemberProgressionRanked> & Record<string, unknown> = {}): MemberProgressionRanked {
+/** `extra` overrides fields; a key set to `undefined` is REMOVED (an absent field, as an old backend sends it). */
+function ranked(extra: Record<string, unknown> = {}): MemberProgressionRanked {
   const base = {
     member_state: "ranked",
     rank: "journeyman",
