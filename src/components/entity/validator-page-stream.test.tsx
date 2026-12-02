@@ -48,9 +48,19 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The hero and the Backing tab are not under test and fetch on their own.
-vi.mock("@/components/layout/PageHero", () => ({ PageHero: () => null }));
+// The header, the side column and the Backing tab are not under test and
+// fetch on their own (Site Structure A §12: the header and side blocks
+// replaced the hero this file used to stub).
 vi.mock("@/components/common/ShareButton", () => ({ ShareButton: () => null }));
+vi.mock("@/components/cards/Crest", () => ({ Crest: () => null }));
+vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: () => null }));
+vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: () => null }));
+vi.mock("@/components/messages/MessageValidatorButton", () => ({ MessageValidatorButton: () => null }));
+vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: () => null }));
+vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: () => null }));
+vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: () => null }));
+vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: () => null }));
+vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: () => null }));
 vi.mock("@/components/profile/AttestationRoster", () => ({
   AttestationRoster: () => null,
 }));
@@ -102,6 +112,8 @@ function makeCard(overrides: Partial<Card> = {}): Card {
     chains: null,
     claim_target: null,
     onchain_signals: null,
+    bio: "",
+    crest: { initials: "FV", monogram_color: "#777777", background_kind: "tier", background_value: "neutral", image_url: null },
     ...overrides,
   } as unknown as Card;
 }

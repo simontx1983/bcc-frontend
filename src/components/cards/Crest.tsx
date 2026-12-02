@@ -31,10 +31,18 @@ import type { Card } from "@/lib/api/types";
 export function Crest({
   card,
   canEditAvatar,
+  size = 108,
 }: {
   card: Card;
   canEditAvatar: boolean;
+  /**
+   * The circle's diameter in px. 108 on the card; a detail page's header
+   * draws it smaller (Site Structure A §12) with the same upload/remove.
+   */
+  size?: number;
 }) {
+  // The initials keep the card's proportion (38px in a 108px circle).
+  const initialsPx = Math.round((38 * size) / 108);
   const { initials, image_url: imageUrl, image_fallback_url: imageFallbackUrl } = card.crest;
 
   // Member cards edit their avatar via /me/profile/avatar (PeepSo member
@@ -107,7 +115,7 @@ export function Crest({
     // the overflow:hidden that the photo needs.
     <div
       className="group relative"
-      style={{ width: 108, height: 108, flex: "none" }}
+      style={{ width: size, height: size, flex: "none" }}
     >
       <div
         className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full"
@@ -133,7 +141,7 @@ export function Crest({
               src={imageUrl}
               alt=""
               fill
-              sizes="108px"
+              sizes={`${size}px`}
               className="object-cover"
               style={{ filter: "saturate(0.92) contrast(1.02)" }}
             />
@@ -152,7 +160,7 @@ export function Crest({
               placeholder={
                 <span
                   className="bcc-stencil flex h-full w-full items-center justify-center"
-                  style={{ fontSize: 38, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
+                  style={{ fontSize: initialsPx, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
                 >
                   {initials}
                 </span>
@@ -169,7 +177,7 @@ export function Crest({
         // rule in CLAUDE.md.
         <span
           className="bcc-stencil relative z-[2]"
-          style={{ fontSize: 38, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
+          style={{ fontSize: initialsPx, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
         >
           {initials}
         </span>

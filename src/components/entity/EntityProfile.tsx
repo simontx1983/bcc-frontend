@@ -4,7 +4,8 @@
  *
  *   Announcements   validator pages: the bar, and the operator's button
  *   FileRail        FLOOR // {KIND} · @handle … FILE NNNN // OPEN
- *   DetailHeader    crest avatar · the card's kind word · name · @handle ·
+ *   DetailHeader    the card's crest (the claimer's page-image editor, as
+ *                   on the hero card it replaces) · kind word · name · @handle ·
  *                   chips (chain, UNCLAIMED) · Watch · Vouch · Message ·
  *                   Share · the card's counts
  *   ClaimCallout    unclaimed pages only, full width above the tabs, so a
@@ -25,6 +26,7 @@
 import type { ReactNode } from "react";
 
 import { cardFaceStats, cardHeaderWord, chainSlug } from "@/components/cards/card-face-stats";
+import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
@@ -41,7 +43,6 @@ import { CardWatchersPanel } from "@/components/entity/panels/CardWatchersPanel"
 import { DelegatorGroupPanel } from "@/components/entity/panels/DelegatorGroupPanel";
 import { PageStreamPanel } from "@/components/entity/panels/PageStreamPanel";
 import { LockedStreamPanel } from "@/components/entity/LockedStreamPanel";
-import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import { MessageValidatorButton } from "@/components/messages/MessageValidatorButton";
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
@@ -106,11 +107,6 @@ const KIND_COLOR: Partial<Record<CardKind, string>> = {
   project: "var(--kind-project)",
   creator: "var(--kind-creator)",
 };
-
-/** A URL the server actually sent (null, undefined and "" all mean none). */
-function presentUrl(url: string | null | undefined): string | null {
-  return url !== null && url !== undefined && url.trim() !== "" ? url : null;
-}
 
 export interface EntityProfileProps {
   card: Card;
@@ -192,14 +188,11 @@ export function EntityProfile({
       />
 
       <DetailHeader
-        avatar={
-          <Avatar
-            avatarUrl={presentUrl(card.crest.image_url)}
-            handle={card.handle !== "" ? card.handle : String(card.id)}
-            displayName={card.name}
-            size="lg"
-          />
-        }
+        // The card's own crest, at header size. It is also the verified
+        // claimer's page-image editor (upload / remove), exactly as it was
+        // on the hero card: editable only when the server says
+        // `can_edit_image`, so feed and directory cards stay read-only.
+        avatar={<Crest card={card} canEditAvatar={isAllowed(card.permissions, "can_edit_image")} size={64} />}
         kind={cardHeaderWord(card)}
         kindColor={KIND_COLOR[card.card_kind] ?? "var(--bcc-text-secondary)"}
         name={card.name}
