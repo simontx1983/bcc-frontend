@@ -30,12 +30,13 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/post/feed_1",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/components/feed/CommentDrawer", () => ({ CommentDrawer: () => null }));
+vi.mock("@/components/feed/CommentDrawer", () => ({ CommentDrawer: () => <div data-testid="comment-thread" /> }));
 const getMyPostAnalytics = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/post-analytics-endpoints", () => ({ getMyPostAnalytics }));
 
 const { PostDetail } = await import("@/components/feed/PostDetail");
 const { POST_VIEW_COUNTS_BODY, POST_VIEW_COUNTS_LEAD } = await import("@/lib/legal/post-view-counts");
+const { resetPostViewObserverForTests } = await import("@/hooks/usePostViewBeacon");
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 /** Code only, so prose in a comment can neither satisfy nor trip a check. */
@@ -139,6 +140,35 @@ describe("2. the post page's stats disclosure is the server's call", () => {
     fireEvent.click(button as HTMLElement);
     expect(getMyPostAnalytics).toHaveBeenCalledTimes(1);
     expect(getMyPostAnalytics.mock.calls[0]?.[0]).toBe(1);
+  });
+
+  it("the view beacon watches the post itself, not the comment thread or the stats panel below it", () => {
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe(el: Element) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      show({ can_view_analytics: { allowed: true, unlock_hint: null } });
+      expect(observed).toHaveLength(1);
+      const post = observed[0] as Element;
+      expect(post.querySelector("header")).not.toBeNull();
+      expect(post.contains(screen.getByText("my own words"))).toBe(true);
+      expect(post.contains(screen.getByTestId("comment-thread"))).toBe(false);
+      const stats = disclosure();
+      expect(stats).not.toBeNull();
+      expect(post.contains(stats)).toBe(false);
+    } finally {
+      cleanup();
+      resetPostViewObserverForTests();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

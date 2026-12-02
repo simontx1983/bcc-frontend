@@ -4,12 +4,15 @@
  * F-324 — when a post counts as VIEWED, and when a click on it counts as a
  * visit to its author's profile.
  *
- * Viewed = at least VIEW_VISIBLE_RATIO of the post on screen for
- * VIEW_DWELL_MS without a break, with the tab visible (main agent, 12-02).
- * A post scrolled past faster than that is not counted: the contract counts
- * posts actually rendered to a reader, not posts delivered in a page. One
- * beacon per mounted post; the server de-duplicates repeats, so this does
- * not try to.
+ * Viewed = on screen for VIEW_DWELL_MS without a break, with the tab
+ * visible, where "on screen" is at least VIEW_VISIBLE_RATIO of the post OR
+ * a visible part covering at least VIEW_VISIBLE_RATIO of the screen (main
+ * agent, 12-02). The second half is what lets a post taller than two
+ * screens count at all: its visible share can never reach 50%. A post
+ * scrolled past faster than that is not counted: the contract counts posts
+ * actually rendered to a reader, not posts delivered in a page. One beacon
+ * per mounted post; the server de-duplicates repeats, so this does not try
+ * to.
  *
  * One IntersectionObserver and one visibilitychange listener serve every
  * post on the page. Without IntersectionObserver nothing is sent (no
@@ -22,11 +25,30 @@ import { postActId } from "@/lib/api/feed-ids";
 import { flushPostViews, sendPostView } from "@/lib/api/post-view-endpoints";
 import type { PostViewSource } from "@/lib/api/types";
 
-/** How much of the post must be on screen. */
+/** How much of the post, or of the screen, must be showing it. */
 export const VIEW_VISIBLE_RATIO = 0.5;
 
 /** How long it must stay there, unbroken, with the tab visible. */
 export const VIEW_DWELL_MS = 1000;
+
+/**
+ * Where the observer reports. An observer calls back only when a post's
+ * visible share crosses one of these, so the points below 50% are what
+ * report a tall post as it scrolls through, not only as it enters and
+ * leaves. Their spacing bounds how late "fills half the screen" is seen,
+ * and the smallest covers a post up to 50 screens tall.
+ */
+export const VIEW_THRESHOLDS: readonly number[] = [
+  0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, VIEW_VISIBLE_RATIO,
+];
+
+/** On screen: half of the post showing, or the part showing fills half the screen. */
+function isOnScreen(entry: IntersectionObserverEntry): boolean {
+  if (!entry.isIntersecting) return false;
+  if (entry.intersectionRatio >= VIEW_VISIBLE_RATIO) return true;
+  const screenHeight = entry.rootBounds?.height ?? window.innerHeight;
+  return screenHeight > 0 && entry.intersectionRect.height >= VIEW_VISIBLE_RATIO * screenHeight;
+}
 
 interface Watcher {
   inView: boolean;
@@ -49,11 +71,11 @@ function sharedObserver(): IntersectionObserver | null {
         for (const entry of entries) {
           const w = watchers.get(entry.target);
           if (w === undefined) continue;
-          w.inView = entry.isIntersecting && entry.intersectionRatio >= VIEW_VISIBLE_RATIO;
+          w.inView = isOnScreen(entry);
           w.update();
         }
       },
-      { threshold: [0, VIEW_VISIBLE_RATIO] },
+      { threshold: [...VIEW_THRESHOLDS] },
     );
   }
   if (!visibilityListening) {

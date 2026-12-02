@@ -33,10 +33,27 @@ const { POST_VIEW_FLUSH_MS, flushPostViews, resetPostViewBeaconForTests } = awai
   "@/lib/api/post-view-endpoints"
 );
 
+/** The fake screen's height, in px. */
+const SCREEN = 1000;
+
+/**
+ * Behaves as a real IntersectionObserver does where it matters here: it
+ * reports an element only when its visible share crosses one of the
+ * observer's own thresholds, and an entry carries the visible part's
+ * height and the screen's, so a post taller than the screen is modelled.
+ */
 class FakeIO {
   static instances: FakeIO[] = [];
   readonly observed = new Set<Element>();
-  constructor(private readonly cb: IntersectionObserverCallback) {
+  readonly thresholds: number[];
+  /** Per element, how many thresholds it was last reported past. */
+  private readonly reported = new Map<Element, number>();
+  constructor(
+    private readonly cb: IntersectionObserverCallback,
+    options?: IntersectionObserverInit,
+  ) {
+    const t = options?.threshold ?? 0;
+    this.thresholds = typeof t === "number" ? [t] : [...t];
     FakeIO.instances.push(this);
   }
   observe(el: Element) {
@@ -44,16 +61,36 @@ class FakeIO {
   }
   unobserve(el: Element) {
     this.observed.delete(el);
+    this.reported.delete(el);
   }
   disconnect() {
     this.observed.clear();
+    this.reported.clear();
   }
-  /** Report `el` at this visible ratio (0 = off screen). */
-  show(el: Element, ratio: number) {
+  /** `visible` px of an element `height` px tall are on screen. */
+  place(el: Element, height: number, visible: number) {
+    if (!this.observed.has(el)) return;
+    const isIntersecting = visible > 0;
+    const ratio = height > 0 ? visible / height : 0;
+    const past = this.thresholds.filter((t) => (t === 0 ? isIntersecting : ratio >= t)).length;
+    if (this.reported.get(el) === past) return;
+    this.reported.set(el, past);
     this.cb(
-      [{ target: el, isIntersecting: ratio > 0, intersectionRatio: ratio } as unknown as IntersectionObserverEntry],
+      [
+        {
+          target: el,
+          isIntersecting,
+          intersectionRatio: ratio,
+          intersectionRect: { height: visible },
+          rootBounds: { height: SCREEN },
+        } as unknown as IntersectionObserverEntry,
+      ],
       this as unknown as IntersectionObserver,
     );
+  }
+  /** A post shorter than the screen, with this share of it showing (0 = off screen). */
+  show(el: Element, ratio: number) {
+    this.place(el, 200, 200 * ratio);
   }
 }
 
@@ -155,6 +192,31 @@ describe("a post counts as viewed after 1 s at 50%, tab visible", () => {
   it("less than half on screen never counts", async () => {
     render(<Post />);
     act(() => io().show(screen.getByTestId("feed_42"), 0.49));
+    dwell(5_000);
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a post taller than two screens counts once it fills half the screen, though half of it never shows", async () => {
+    render(<Post />);
+    const el = screen.getByTestId("feed_42");
+    const tall = 4 * SCREEN;
+    act(() => io().place(el, tall, 0));
+    act(() => io().place(el, tall, 100)); // its top edge: a tenth of the screen
+    dwell(5_000);
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => io().place(el, tall, 600)); // 60% of the screen, only 15% of the post
+    dwell(VIEW_DWELL_MS);
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("a tall post filling less than half the screen never counts", async () => {
+    render(<Post />);
+    const el = screen.getByTestId("feed_42");
+    act(() => io().place(el, 4 * SCREEN, 0));
+    act(() => io().place(el, 4 * SCREEN, 450));
     dwell(5_000);
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
