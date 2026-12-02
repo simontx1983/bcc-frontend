@@ -7789,3 +7789,78 @@ export interface CreateAnnouncementCommentRequest {
   /** Plain text. 1–2000 chars after normalization. Never Markdown-rendered. */
   body: string;
 }
+
+// ── Floor ledger (landing page) — GET /floor/ledger, contract §4.36 ────
+
+/**
+ * Where a ledger event points. `member` targets a profile; the other
+ * three target a page.
+ *
+ * ⚠ A member target carries NO handle — only `name` and `links.self` —
+ * so one row shape renders every kind and the client needs no per-kind
+ * link building.
+ */
+export type FloorLedgerTargetKind = "member" | "validator" | "project" | "creator";
+
+/** A review's verdict. Server-resolved from the stored vote type. */
+export type FloorLedgerGrade = "trust" | "neutral" | "caution";
+
+/** The member who did the thing. Always a member, never a page. */
+export interface FloorLedgerActor {
+  handle: string;
+  /** Honours "hide my real name" server-side; render as given. */
+  display_name: string;
+  links: { self: string };
+}
+
+export interface FloorLedgerTarget {
+  kind: FloorLedgerTargetKind;
+  name: string;
+  links: { self: string };
+}
+
+/**
+ * One row of the landing page's reputation ledger.
+ *
+ * A union on `kind`, so `grade` is reachable ONLY on a review — the key
+ * is absent on the other two kinds rather than null, matching the wire.
+ *
+ * ⚠⚠ THERE IS NO ID AND NO TIMESTAMP, AND THERE WILL NOT BE ONE.
+ * Timing is the privacy question on this surface (no public dates of
+ * wallet verification, page claims or group joins), so the server emits
+ * neither. Consequences the client must live with:
+ *   - React keys come from the index, since no row has an identity;
+ *   - nothing can be sorted, grouped by day, or labelled "2h ago". The
+ *     ARRAY ORDER is the only time signal, newest first, and the header
+ *     says "THIS WEEK" rather than anything finer.
+ *
+ * The client builds no copy from these fields beyond the verb per kind.
+ */
+export type FloorLedgerItem =
+  | {
+      kind: "review";
+      actor: FloorLedgerActor;
+      target: FloorLedgerTarget;
+      grade: FloorLedgerGrade;
+    }
+  | {
+      kind: "vouch" | "stand_behind";
+      actor: FloorLedgerActor;
+      target: FloorLedgerTarget;
+    };
+
+/**
+ * ⚠ A SHORT LIST IS NORMAL, AND AN EMPTY ONE SAYS NOTHING. The server's
+ * privacy gates drop events after the read, and a read it could not
+ * trust also answers `items: []` with a 200 — so the client cannot tell
+ * a quiet week from a gate that could not answer, and must not try.
+ * Both mean the same thing: render nothing.
+ *
+ * The panel is shown only at 5 items or more, it never falls back to
+ * sample data, and the hero does not wait for it.
+ */
+export interface FloorLedgerResponse {
+  items: FloorLedgerItem[];
+  /** A coarse label, `"7d"` today. Not a parseable duration — display only. */
+  window: string;
+}
