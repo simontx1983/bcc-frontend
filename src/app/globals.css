@@ -4043,9 +4043,12 @@
    renders as the muted default, which is why these previously showed no
    color at all despite the rule existing. Brand-fixed colors (not
    `--bcc-accent`) — the ticker is a static identity device, unlike the
-   hero strike-through (see `.bcc-ldg-strike`), which does track accent. */
-.bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-secondary); font-weight: 700; }
-.bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-primary); font-style: italic; }
+   hero strike-through (see `.bcc-ldg-strike`), which does track accent.
+   The text-safe forms (UI audit B-03): the bright orange and blue are
+   about 2.4:1 on the light page; these are the same hues at 4.5:1 or
+   better, and in dark they ARE the bright values. */
+.bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-accent-text-secondary); font-weight: 700; }
+.bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary); font-style: italic; }
 @keyframes bcc-ldg-slide { to { transform: translateX(-50%); } }
 
 /* ---- shared section frame ---- */
@@ -4089,7 +4092,7 @@
 .bcc-ldg-hero > div { position: relative; z-index: 1; }
 .bcc-ldg-hero canvas { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .bcc-ldg-status {
-  display: inline-flex; align-items: center; gap: 9px; color: var(--bcc-secondary);
+  display: inline-flex; align-items: center; gap: 9px; color: var(--bcc-accent-text-secondary);
   font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
 }
 .bcc-ldg-pulse {
@@ -4238,7 +4241,7 @@
   display: flex; align-items: center; gap: 18px; border-top: 1px solid var(--bcc-border-light); padding-top: 12px; margin-top: auto;
   font-family: var(--font-mono), monospace; font-size: 11px; color: var(--bcc-text-secondary);
 }
-.bcc-ldg-pc-rail .stoke { color: var(--bcc-secondary); display: inline-flex; align-items: center; gap: 6px; }
+.bcc-ldg-pc-rail .stoke { color: var(--bcc-accent-text-secondary); display: inline-flex; align-items: center; gap: 6px; }
 .bcc-ldg-pc-rail span { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 860px) { .bcc-ldg-peek { grid-template-columns: 1fr; } }
 
