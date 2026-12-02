@@ -8,13 +8,15 @@
  * `/u/[handle]` had a boundary inside the shell.
  *
  * Pinned here:
- * - `(main)/(app)/error.tsx` and `(main)/(detail)/error.tsx` render
- *   `AppErrorPage` in its in-shell form: the same heading, message,
+ * - `(main)/(app)/error.tsx`, and `(main)/(detail)/error.tsx` on desktop,
+ *   render `AppErrorPage` in its in-shell form: the same heading, message,
  *   reload with its warning, and way home, but no `<main>` of its own
  *   (the shell holds the page's one) and no theme sync (the shell already
  *   applied it). They recover like every boundary (refresh and reset,
  *   once per failure), report to Sentry and the analytics capture, and
  *   show none of the error's own text;
+ * - on a phone the detail layout mounts no shell, so its boundary renders
+ *   the full page instead (its own `<main>` and the theme sync);
  * - every layout that mounts the app shell has an `error.tsx` beside it,
  *   so a new shell layout can't ship without one;
  * - the root boundaries exist, and every boundary is a client component.
@@ -123,6 +125,31 @@ describe.each(IN_SHELL)("%s", (_file, Boundary) => {
     expect(captureAnalyticsException).toHaveBeenCalledWith(error);
     expect(container.textContent).not.toContain("internal detail");
     expect(container.textContent).not.toContain("digest-1234");
+  });
+});
+
+describe("(main)/(detail)/error.tsx on a phone", () => {
+  // At ≤ 599px the detail layout renders bare: no header, no AppShell and
+  // no <main>. The boundary must then be the whole page.
+  const desktopWidth = window.innerWidth;
+  beforeEach(() => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: desktopWidth });
+  });
+
+  it("renders the full page: its own <main> and the theme sync", () => {
+    const { container } = render(<DetailShellError error={failure()} reset={vi.fn()} />);
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(applyTheme).toHaveBeenCalledTimes(1);
+    expect(within(container).getByRole("button", { name: /reload this page/i })).toBeInTheDocument();
+  });
+
+  it("the app-shell boundary stays in the shell at the same width", () => {
+    const { container } = render(<AppShellError error={failure()} reset={vi.fn()} />);
+    expect(container.querySelector("main")).toBeNull();
+    expect(applyTheme).not.toHaveBeenCalled();
   });
 });
 
