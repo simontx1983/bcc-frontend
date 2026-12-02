@@ -267,7 +267,7 @@ export function SideBlock({
 }: {
   title: string;
   children: ReactNode;
-  /** An in-page anchor, e.g. the header's warning chip jumps to `#standing`. */
+  /** An in-page anchor, e.g. the header's warning chip jumps to `#standing` or `#facts`. */
   id?: string;
 }) {
   return (
