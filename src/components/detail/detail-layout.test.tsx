@@ -98,6 +98,24 @@ describe("1. DetailHeader", () => {
     expect(screen.getByRole("link", { name: "← HALLS" })).toHaveAttribute("href", "/communities?tab=halls");
   });
 
+  it("a count of exactly 0 is left out (UI audit A12); a score of 0 still shows", () => {
+    const zeroPosts = stat("posts_7d", "Posts (7d)", 0);
+    const trustZero: CardStat = { key: "trust", label: "Trust", value: "0", raw: 0, format: "score" };
+    const { container } = render(
+      <DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="N" handle="n" stats={[trustZero, members, zeroPosts]} />,
+    );
+    expect(headerStats(container)).toEqual(["Trust", "Members"]);
+    // The column rule follows what's shown: two counts, two across.
+    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-2");
+  });
+
+  it("only zero counts: no strip at all", () => {
+    const { container } = render(
+      <DetailHeader avatar={null} kind="HALL" kindColor="x" name="N" handle="n" stats={[stat("members", "Members", 0), stat("posts_7d", "Posts (7d)", 0)]} />,
+    );
+    expect(container.querySelector("header dl")).toBeNull();
+  });
+
   it("the stats strip holds counts only: no text fact, no blank value", () => {
     const blank: CardStat = { ...active, value: "" };
     const { container } = render(
