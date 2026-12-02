@@ -195,7 +195,7 @@ function isAllowedUse(id: ts.Identifier): boolean {
 }
 
 /** The code to report for a failing use: the whole `extends X` clause or `prop={X}` attribute, else the parent. */
-function useText(id: ts.Identifier, sf: ts.SourceFile): string {
+function reportedCode(id: ts.Identifier, sf: ts.SourceFile): string {
   const p = id.parent;
   if (isClassExtends(p)) return p.parent.getText(sf);
   if (ts.isJsxExpression(p) && ts.isJsxAttribute(p.parent)) return p.parent.getText(sf);
@@ -210,7 +210,7 @@ function componentUses(src: string, local: string): ComponentUse[] {
     if (ts.isIdentifier(node) && node.text === local && !isNotAReference(node)) {
       const ok = isAllowedUse(node);
       out.push({
-        use: ok ? local : useText(node, sf),
+        use: ok ? local : reportedCode(node, sf),
         line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
         ok,
       });
