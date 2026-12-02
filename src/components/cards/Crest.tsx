@@ -17,7 +17,7 @@
  * without a Gravatar / WP avatar).
  */
 
-import { type ChangeEvent, type MouseEvent, useRef } from "react";
+import { type ChangeEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,13 +28,27 @@ import { FallbackImg } from "@/components/ui/FallbackImg";
 import { isWpMediaUrl } from "@/lib/media";
 import type { Card } from "@/lib/api/types";
 
+/** The card's crest diameter. Anything smaller is a header crest. */
+const CARD_CREST_SIZE = 108;
+
+/** How long an armed "CONFIRM REMOVE" waits for the second tap. */
+export const REMOVE_CONFIRM_MS = 5000;
+
 export function Crest({
   card,
   canEditAvatar,
+  size = 108,
 }: {
   card: Card;
   canEditAvatar: boolean;
+  /**
+   * The circle's diameter in px. 108 on the card; a detail page's header
+   * draws it smaller (Site Structure A §12) with the same upload/remove.
+   */
+  size?: number;
 }) {
+  // The initials keep the card's proportion (38px in a 108px circle).
+  const initialsPx = Math.round((38 * size) / 108);
   const { initials, image_url: imageUrl, image_fallback_url: imageFallbackUrl } = card.crest;
 
   // Member cards edit their avatar via /me/profile/avatar (PeepSo member
@@ -91,8 +105,25 @@ export function Crest({
     event.target.value = "";
   };
 
+  // Removing is two taps: the first arms "CONFIRM REMOVE", the second
+  // deletes. Leaving the button or waiting REMOVE_CONFIRM_MS disarms it,
+  // so a stray tap can never delete the page image on its own.
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  useEffect(() => {
+    if (!confirmingRemove) {
+      return;
+    }
+    const timer = window.setTimeout(() => setConfirmingRemove(false), REMOVE_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [confirmingRemove]);
+
   const handleRemove = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
+    if (!confirmingRemove) {
+      setConfirmingRemove(true);
+      return;
+    }
+    setConfirmingRemove(false);
     pageDelete.mutate();
   };
 
@@ -101,13 +132,65 @@ export function Crest({
   // settings ProfileHero) and only when an image is actually present.
   const canRemoveImage = canEditAvatar && isPageCard && hasImage;
 
-  return (
-    // Outer wrapper deliberately does NOT clip: the REMOVE button and the
-    // error line sit outside the circle's edge and would be swallowed by
-    // the overflow:hidden that the photo needs.
+  // A header crest (smaller than the card's) is too small to carry REMOVE
+  // on its edge: there it would cover a quarter of the UPDATE circle. So
+  // below card size, REMOVE and the error line sit in the flow UNDER the
+  // circle, always visible to the editor. On the card, REMOVE stays on
+  // the top-right edge, revealed on hover or focus and unclickable while
+  // hidden.
+  const compact = size < CARD_CREST_SIZE;
+
+  const removeLabel = pageDelete.isPending ? "REMOVING…" : confirmingRemove ? "CONFIRM REMOVE" : "REMOVE";
+  const removeReveal = compact
+    ? ""
+    : confirmingRemove
+      ? "absolute right-0 top-1 opacity-100"
+      : "absolute right-0 top-1 pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100";
+  const removeButton = canRemoveImage ? (
+    <button
+      type="button"
+      onClick={handleRemove}
+      onBlur={() => setConfirmingRemove(false)}
+      aria-label={confirmingRemove ? "Confirm: remove page image" : "Remove page image"}
+      disabled={pageDelete.isPending || activeUpload.isPending}
+      // z-[11]: above the UPDATE circle and the z-5 nav overlay.
+      className={`bcc-mono z-[11] cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 backdrop-blur transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait ${removeReveal}`}
+      style={{
+        fontSize: "8.5px",
+        letterSpacing: "0.14em",
+        background: "rgb(var(--bcc-black-rgb) / 0.72)",
+        color: "var(--bcc-white)",
+      }}
+    >
+      {removeLabel}
+    </button>
+  ) : null;
+
+  // Inline error surface: below the circle when the upload OR remove
+  // mutation fails. Quiet mono, doesn't break the card layout.
+  const errorLine =
+    canEditAvatar && (activeUpload.isError || pageDelete.isError) ? (
+      <span
+        role="alert"
+        className={`bcc-mono whitespace-nowrap ${compact ? "" : "absolute left-1/2 z-[5] -translate-x-1/2"}`}
+        style={{
+          ...(compact ? {} : { bottom: "-18px" }),
+          fontSize: "9px",
+          letterSpacing: "0.16em",
+          color: "var(--bcc-danger)",
+        }}
+      >
+        {pageDelete.isError ? "REMOVE FAILED" : "UPLOAD FAILED"}
+      </span>
+    ) : null;
+
+  const circle = (
+    // Outer wrapper deliberately does NOT clip: on the card, the REMOVE
+    // button and the error line sit outside the circle's edge and would
+    // be swallowed by the overflow:hidden that the photo needs.
     <div
       className="group relative"
-      style={{ width: 108, height: 108, flex: "none" }}
+      style={{ width: size, height: size, flex: "none" }}
     >
       <div
         className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full"
@@ -133,7 +216,7 @@ export function Crest({
               src={imageUrl}
               alt=""
               fill
-              sizes="108px"
+              sizes={`${size}px`}
               className="object-cover"
               style={{ filter: "saturate(0.92) contrast(1.02)" }}
             />
@@ -152,7 +235,7 @@ export function Crest({
               placeholder={
                 <span
                   className="bcc-stencil flex h-full w-full items-center justify-center"
-                  style={{ fontSize: 38, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
+                  style={{ fontSize: initialsPx, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
                 >
                   {initials}
                 </span>
@@ -169,7 +252,7 @@ export function Crest({
         // rule in CLAUDE.md.
         <span
           className="bcc-stencil relative z-[2]"
-          style={{ fontSize: 38, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
+          style={{ fontSize: initialsPx, lineHeight: 1, color: "var(--bcc-text-secondary)" }}
         >
           {initials}
         </span>
@@ -229,46 +312,22 @@ export function Crest({
         )}
       </div>
 
-      {/* Remove affordance — page cards only, shown when an image is set
-          and the viewer can edit. Sits just outside the circle's top-right
-          so it never collides with the bottom UPDATE strip. */}
-      {canRemoveImage && (
-        <button
-          type="button"
-          onClick={handleRemove}
-          aria-label="Remove page image"
-          disabled={pageDelete.isPending || activeUpload.isPending}
-          // z-[11]: one above the UPDATE circle so REMOVE stays clickable
-          // where the two overlap, and above the z-5 nav overlay.
-          className="bcc-mono absolute right-0 top-1 z-[11] cursor-pointer rounded-full px-2 py-0.5 opacity-0 backdrop-blur transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait group-hover:opacity-100"
-          style={{
-            fontSize: "8.5px",
-            letterSpacing: "0.14em",
-            background: "rgb(var(--bcc-black-rgb) / 0.72)",
-            color: "var(--bcc-white)",
-          }}
-        >
-          {pageDelete.isPending ? "REMOVING…" : "REMOVE"}
-        </button>
-      )}
+      {/* On the card: REMOVE on the circle's top-right edge (clear of the
+          bottom UPDATE strip) and the error line under the circle. */}
+      {!compact && removeButton}
+      {!compact && errorLine}
+    </div>
+  );
 
-      {/* Inline error surface — sits below the hex when the upload OR
-          remove mutation fails. Quiet mono, doesn't break the card
-          layout. */}
-      {canEditAvatar && (activeUpload.isError || pageDelete.isError) && (
-        <span
-          role="alert"
-          className="bcc-mono absolute left-1/2 z-[5] -translate-x-1/2 whitespace-nowrap"
-          style={{
-            bottom: "-18px",
-            fontSize: "9px",
-            letterSpacing: "0.16em",
-            color: "var(--bcc-danger)",
-          }}
-        >
-          {pageDelete.isError ? "REMOVE FAILED" : "UPLOAD FAILED"}
-        </span>
-      )}
+  if (!compact) {
+    return circle;
+  }
+  // Header crest: REMOVE and the error line in the flow under the circle.
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      {circle}
+      {removeButton}
+      {errorLine}
     </div>
   );
 }

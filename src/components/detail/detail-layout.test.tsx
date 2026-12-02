@@ -106,7 +106,12 @@ describe("1. DetailHeader", () => {
       <DetailHeader avatar={null} kind="COMMUNITY" kindColor="x" name="N" handle="n" stats={[members, access, blank, posts]} />,
     );
     expect(headerStats(container)).toEqual(["Members", "Posts (7d)"]);
-    expect(container.querySelector("header dl")).toHaveStyle({ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" });
+    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-2");
+  });
+
+  it("no '@' line for a page with no handle", () => {
+    render(<DetailHeader avatar={null} kind="PROJECT" kindColor="x" name="Forge" handle="" />);
+    expect(screen.queryByText(/^@/)).toBeNull();
   });
 
   it("no strip at all when there is nothing to count; no back link without a label", () => {
