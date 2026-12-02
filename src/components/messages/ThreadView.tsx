@@ -46,6 +46,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 
 import { Avatar } from "@/components/identity/Avatar";
+import { stripHtml } from "@/components/messages/strip-html";
 import { BottomSlot } from "@/components/ui/BottomSlot";
 import { Spinner } from "@/components/ui/Spinner";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -559,16 +560,6 @@ function senderLabelOf(senders: readonly MessageUserMini[]): string {
   const others = senders.length - 1;
   if (others === 0) return name;
   return `${name} + ${others} ${others === 1 ? "other" : "others"}`;
-}
-
-/**
- * PeepSo stores message bodies in `wp_posts.post_content`, which can
- * contain filtered HTML. The server preview is plain text already;
- * full bodies aren't stripped on the wire. Strip here so a stray
- * `<a>` from a paste doesn't render unexpectedly.
- */
-function stripHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, "");
 }
 
 function formatTime(iso: string): string {

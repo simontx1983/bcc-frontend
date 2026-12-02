@@ -123,14 +123,31 @@ const DELETED: readonly string[] = [
   "bcc-tier-trusted",
 ];
 
-/** Token-exact so a longer name that merely starts the same cannot match. */
-const present = (cls: string) =>
-  new RegExp(`(?<![-\w])\.${cls}(?![-\w])`).test(RULES);
+/**
+ * A class selector for `cls`: a literal dot, the name, and no further name
+ * characters, so a longer name that merely starts the same cannot match.
+ * `String.raw` keeps `\.` and `\w` as regex escapes; a plain template
+ * literal drops the backslashes. There's no lookbehind: the dot already
+ * starts the class token, and a word character before it is a compound
+ * selector (`a.bcc-x`), which must still count as present.
+ */
+const classSelector = (cls: string) => new RegExp(String.raw`\.${cls}(?![-\w])`);
+const present = (cls: string) => classSelector(cls).test(RULES);
 
 describe("dead-CSS removal — the scan is honest before it concludes", () => {
   it("read a real stylesheet", () => {
     expect(CSS.length).toBeGreaterThan(100_000);
     expect(CSS).toContain("@tailwind");
+  });
+
+  it("the matcher needs a real dot and the whole name", () => {
+    const m = classSelector("bcc-x");
+    expect(m.test(".bcc-x { color: red; }")).toBe(true);
+    expect(m.test("a.bcc-x:hover { color: red; }")).toBe(true); // compound selector
+    expect(m.test(".bcc-x-y { color: red; }")).toBe(false); // longer name
+    expect(m.test(".bcc-xa { color: red; }")).toBe(false); // longer name
+    expect(m.test("#bcc-x { color: red; }")).toBe(false); // an id, not a class
+    expect(m.test("--bcc-x: red;")).toBe(false); // a custom property
   });
 
   it("the removal set is exactly 72 unique selectors", () => {
