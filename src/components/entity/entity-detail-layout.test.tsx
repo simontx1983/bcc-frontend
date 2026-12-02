@@ -4,8 +4,9 @@
  *   1. REGRESSION GUARD: the page-image edit moved from the hero card to the
  *      header crest. A claimer (`can_edit_image` allowed) gets upload and
  *      remove on it; anyone else gets a read-only crest;
- *   2. the header: kind word, chain by name, Unclaimed, Watch, Share and the
- *      card's counts (four or more go two across on a phone);
+ *   2. the header: kind word, Unclaimed, Watch, Share and the card's counts
+ *      (four or more go two across on a phone). No chain chip: page cards
+ *      carry no single-chain field yet;
  *   3. the claim callout sits under the header, above the tabs;
  *   4. the side column: Standing, About, Facts (status, commission, rank,
  *      delegators — never stake amounts or dates), the page's own blocks,
@@ -133,8 +134,10 @@ function card(overrides: Record<string, unknown> = {}): Card {
     crest: {
       initials: "AV",
       monogram_color: "#777777",
-      background_kind: "chain",
-      background_value: "cosmos",
+      // The server's real page-card crest: keyed by trust tier. Only
+      // community cards ever send background_kind "chain".
+      background_kind: "tier",
+      background_value: "trusted",
       image_url: "https://img.example/anvil.png",
       image_fallback_url: null,
     },
@@ -193,12 +196,13 @@ describe("1. regression guard: the page-image edit moved from the hero card to t
 });
 
 describe("2. the header", () => {
-  it("kind word, chain by name, Watch / Vouch / Message, Share", () => {
-    renderPage(card());
+  it("kind word, Watch / Vouch / Message, Share; no chain chip on a real page card", () => {
+    renderPage(card({ chains: null, claim_target: null }));
     const header = screen.getByRole("banner");
     expect(within(header).getByRole("heading", { level: 1, name: "Anvil Validator" })).toBeInTheDocument();
     expect(within(header).getByText("validator")).toBeInTheDocument();
-    expect(within(header).getByText("Cosmos Hub")).toBeInTheDocument();
+    // The tier-keyed crest is not a chain: it must not surface as a chip.
+    expect(within(header).queryByText(/trusted|cosmos/i)).toBeNull();
     expect(within(header).getByRole("button", { name: "Watch" })).toBeInTheDocument();
     expect(within(header).getByTestId("attestation-cluster")).toBeInTheDocument();
     expect(within(header).getByTestId("message-validator")).toBeInTheDocument();
@@ -260,16 +264,16 @@ describe("4. the side column", () => {
     expect(within(act).getByTestId("dispute")).toBeInTheDocument();
   });
 
-  it("Facts: chain, status, commission, rank and delegators; never stake amounts or dates", () => {
+  it("Facts: status, commission, rank and delegators; never stake amounts, dates or a chain row", () => {
     renderPage(card());
     const facts = screen.getByRole("region", { name: "Facts" });
     const text = facts.textContent ?? "";
-    for (const fact of ["Cosmos Hub", "Active", "5.00%", "#12", "340"]) expect(text).toContain(fact);
-    expect(text).not.toMatch(/Stake|1\.5M|25K|SYNCED|2026|Uptime/i);
+    for (const fact of ["Active", "5.00%", "#12", "340"]) expect(text).toContain(fact);
+    expect(text).not.toMatch(/Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
   });
 
-  it("no About block for an empty bio; no Facts for a page with no chain and no on-chain data", () => {
-    renderPage(card({ bio: "  ", onchain_signals: null, crest: { ...card().crest, background_kind: "tier" } }));
+  it("no About block for an empty bio; no Facts for a page with no on-chain data", () => {
+    renderPage(card({ bio: "  ", onchain_signals: null }));
     const blocks = within(screen.getByRole("complementary"))
       .getAllByRole("region")
       .map((r) => r.getAttribute("aria-label"));

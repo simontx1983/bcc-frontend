@@ -6,7 +6,7 @@
  *   FileRail        FLOOR // {KIND} · @handle … FILE NNNN // OPEN
  *   DetailHeader    the card's crest (the claimer's page-image editor, as
  *                   on the hero card it replaces) · kind word · name · @handle ·
- *                   chips (chain, UNCLAIMED) · Watch · Vouch · Message ·
+ *                   chips (UNCLAIMED) · Watch · Message · Vouch ·
  *                   Share · the card's counts
  *   ClaimCallout    unclaimed pages only, full width above the tabs, so a
  *                   claimer finds it on a phone without scrolling the feed
@@ -25,7 +25,7 @@
 
 import type { ReactNode } from "react";
 
-import { cardFaceStats, cardHeaderWord, chainSlug } from "@/components/cards/card-face-stats";
+import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
@@ -57,7 +57,6 @@ import type {
   EntityCardKind,
   OnchainSignals,
 } from "@/lib/api/types";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator } from "@/lib/validators/messaging";
@@ -160,7 +159,6 @@ export function EntityProfile({
   const targetKind     = cardKindToAttestationTargetKind(card.card_kind);
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
-  const chain          = chainName(card);
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
@@ -197,14 +195,10 @@ export function EntityProfile({
         kindColor={KIND_COLOR[card.card_kind] ?? "var(--bcc-text-secondary)"}
         name={card.name}
         handle={card.handle}
-        chips={
-          chain !== null || card.is_claimed === false ? (
-            <>
-              {chain !== null && <Chip>{chain}</Chip>}
-              {card.is_claimed === false && <Chip>Unclaimed</Chip>}
-            </>
-          ) : undefined
-        }
+        // No chain chip: a page card has no single-chain field (its crest is
+        // keyed by trust tier, and `chains` lists 2+ chains only). The chip
+        // waits for a server field.
+        chips={card.is_claimed === false ? <Chip>Unclaimed</Chip> : undefined}
         actions={
           <>
             <EntityWatchButton card={card} />
@@ -422,12 +416,6 @@ export function EntityProfile({
   );
 }
 
-/** The card's chain by name ("Cosmos Hub"), the slug when the catalog has none. */
-function chainName(card: Card): string | null {
-  const slug = chainSlug(card);
-  return slug !== null ? (communityChainLabel(slug) ?? slug) : null;
-}
-
 /** A plain fact chip in the header (no dot: a dot means trust). */
 function Chip({ children }: { children: ReactNode }) {
   return (
@@ -447,16 +435,15 @@ function Chip({ children }: { children: ReactNode }) {
 }
 
 /**
- * The Facts block: the chain, and a validator's status, commission, voting
- * rank and delegator count, formatted exactly as the On-chain tab formats
- * them (onchainCells). Never stake amounts or dates.
+ * The Facts block: a validator's status, commission, voting rank and
+ * delegator count, formatted exactly as the On-chain tab formats them
+ * (onchainCells). Never stake amounts or dates. No chain row until page
+ * cards carry a chain field (see the header chips).
  */
 const FACT_CELL_KEYS = new Set(["status", "commission", "rank", "delegators"]);
 
 function entityFacts(card: Card): Array<{ label: string; value: string }> {
   const facts: Array<{ label: string; value: string }> = [];
-  const chain = chainName(card);
-  if (chain !== null) facts.push({ label: "Chain", value: chain });
   if (card.onchain_signals != null) {
     for (const cell of onchainCells(card.onchain_signals)) {
       if (FACT_CELL_KEYS.has(cell.key)) facts.push({ label: cell.label, value: cell.value });
