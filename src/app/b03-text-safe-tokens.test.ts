@@ -166,6 +166,27 @@ describe("no text is painted in a bright colour", () => {
   });
 });
 
+/**
+ * Both Stoke pills hover to --bcc-surface-active, which SURFACES leaves out
+ * (two dark kind-* text colours fall short on it). The stoked label is 4.51:1
+ * there in light, so a lighter orange or a darker hover surface fails here.
+ */
+describe("the stoked Stoke label on its hover surface", () => {
+  for (const file of ["src/components/feed/ReactionRail.tsx", "src/components/feed/CommentDrawer.tsx"]) {
+    it(`${file}: the pill hovers to --bcc-surface-active`, () => {
+      expect(read(file)).toMatch(/const pillClass = `[^`]*bcc-stoke-button[^`]*hover:bg-\[var\(--bcc-surface-active\)\]/);
+    });
+  }
+
+  for (const theme of THEMES) {
+    it(`${theme}: --bcc-accent-text-secondary clears 4.5:1 on it`, () => {
+      expect(
+        tokenContrast("var(--bcc-accent-text-secondary)", "var(--bcc-surface-active)", theme),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
 describe("kind words use the kind's text colour", () => {
   it("kindTextColor names the -text token", () => {
     expect(kindTextColor("validator")).toBe("var(--kind-validator-text)");
