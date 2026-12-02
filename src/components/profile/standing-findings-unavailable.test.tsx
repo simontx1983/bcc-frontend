@@ -147,7 +147,7 @@ describe("findings_unavailable", () => {
     expect(questsLabel()).toMatch(/FILE 07/);
   });
 
-  it("true: the section says it couldn't load them and offers Try again — never the list, never nothing", () => {
+  it("true: the section says it couldn't load them and offers Retry — never the list, never nothing", () => {
     render(<StandingFileBody profile={profile(ranked({ findings: [], findings_unavailable: true }))} />);
     expect(findingsFrame()).not.toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your findings.");
@@ -157,9 +157,9 @@ describe("findings_unavailable", () => {
     expect(screen.getByTestId("quests")).toBeInTheDocument();
   });
 
-  it("Try again re-runs the server render that carries the progression", () => {
+  it("Retry re-runs the server render that carries the progression", () => {
     render(<StandingFileBody profile={profile(ranked({ findings: [], findings_unavailable: true }))} />);
-    fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Retry$/ }));
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 

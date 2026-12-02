@@ -11,6 +11,9 @@
  * progression from the server-rendered own profile, an authed and
  * uncached read, so a refresh re-requests it. The page holds no drafts,
  * so a refresh that falls back to a full load costs nothing here.
+ *
+ * The button keeps LoadFailure's default "Retry", like every other load
+ * failure (a guard in account-a11y-descriptions.test.tsx keeps it so).
  */
 
 import { useRouter } from "next/navigation";
@@ -20,7 +23,6 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 
 export const FINDINGS_UNAVAILABLE_COPY = {
   message: "Couldn't load your findings.",
-  retry: "Try again",
 } as const;
 
 export function FindingsUnavailable() {
@@ -29,7 +31,6 @@ export function FindingsUnavailable() {
   return (
     <LoadFailure
       message={FINDINGS_UNAVAILABLE_COPY.message}
-      retryLabel={FINDINGS_UNAVAILABLE_COPY.retry}
       onRetry={() => startTransition(() => router.refresh())}
     />
   );
