@@ -129,7 +129,7 @@ export function DemoPostCard({
             burstKey={burstKey}
             particleRadius={18}
           />
-          <span className="bcc-mono text-[11px]" style={{ color: "var(--bcc-secondary)" }}>
+          <span className="bcc-mono text-[11px]" style={{ color: "var(--bcc-accent-text-secondary)" }}>
             <span className="hidden sm:inline">Stoke</span> {combo.stokeCount}
           </span>
         </span>
