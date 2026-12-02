@@ -248,7 +248,7 @@ describe("2. the header", () => {
     expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-4");
   });
 
-  it("an active trust warning: a chip on phones that jumps to Standing (Phillip, 2026-12-02)", () => {
+  it("an active trust warning: a chip on phones that jumps to Standing (the project owner, 2026-12-02)", () => {
     renderPage(card({ negative_signals: { under_review: true, divergence_state: null, volatile: false, unresolved_claims_count: 0 }, flags: [] }));
     const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Under review: see Standing" });
     expect(chip).toHaveAttribute("href", "#standing");
@@ -258,16 +258,27 @@ describe("2. the header", () => {
     expect(document.getElementById("standing")).toBe(screen.getByRole("region", { name: "Standing" }));
   });
 
+  it("a jailed validator's chip jumps to Facts, the block that says Jailed (Standing never does)", () => {
+    renderPage(card({ onchain_signals: { ...SIGNALS, status: "jailed" }, flags: [] }));
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Jailed on-chain: see Facts" });
+    expect(chip).toHaveAttribute("href", "#facts");
+    expect(chip.textContent).toBe("Jailed on-chain");
+    const facts = screen.getByRole("region", { name: "Facts" });
+    expect(document.getElementById("facts")).toBe(facts);
+    expect(within(facts).getByText("Jailed")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Standing" })).queryByText(/jailed/i)).toBeNull();
+  });
+
   it("no active warning, no chip: a rating swing alone stays in the Standing panel", () => {
     renderPage(card({ negative_signals: { under_review: false, divergence_state: "diverged", volatile: true, unresolved_claims_count: 0 }, flags: [] }));
-    expect(within(screen.getByRole("banner")).queryByRole("link", { name: /see Standing/ })).toBeNull();
+    expect(within(screen.getByRole("banner")).queryByRole("link", { name: /: see / })).toBeNull();
   });
 
   it("an unclaimed page with no warning: the Unclaimed chip alone, no warning chip", () => {
     renderPage(card({ is_claimed: false, negative_signals: { under_review: false, divergence_state: null, volatile: false, unresolved_claims_count: 0 }, flags: [] }));
     const header = within(screen.getByRole("banner"));
     expect(header.getByText("Unclaimed")).toBeInTheDocument();
-    expect(header.queryByRole("link", { name: /see Standing/ })).toBeNull();
+    expect(header.queryByRole("link", { name: /: see / })).toBeNull();
   });
 
   it("an unclaimed page says so in the header", () => {
