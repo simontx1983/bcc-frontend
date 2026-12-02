@@ -56,6 +56,7 @@ const config: Config = {
         // These are the ones you should use in most components.
         // They automatically become blue or orange based on user preference.
         "bcc-accent":           "var(--bcc-accent)",
+        "bcc-accent-text": "var(--bcc-accent-text)",
         "bcc-accent-light":     "var(--bcc-accent-light)",
         "bcc-accent-dark":      "var(--bcc-accent-dark)",
         "bcc-accent-subtle":    "var(--bcc-accent-subtle)",

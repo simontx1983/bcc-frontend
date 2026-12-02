@@ -38,6 +38,7 @@ import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilitySt
 import { FOLLOW_COPY } from "@/lib/copy";
 import type { Card, CardStat } from "@/lib/api/types";
 import { isWpMediaUrl } from "@/lib/media";
+import { kindTextColor } from "@/components/cards/kind-text-color";
 
 export function CardFrontFace({
   card,
@@ -90,7 +91,7 @@ export function CardFrontFace({
         />
       )}
 
-      <CardHeader card={card} kindColor={kindColor} />
+      <CardHeader card={card} />
 
       {/* Community cards never surface the avatar-upload affordance —
           group art is managed by the group owner surface, not here. */}
@@ -175,7 +176,7 @@ export function CardFrontFace({
  * The kind word is a closed set of five, so it can never overflow.
  */
 
-function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
+function CardHeader({ card }: { card: Card }) {
   const slug = chainSlug(card);
   const word = cardHeaderWord(card);
   const showChainPill =
@@ -199,7 +200,8 @@ function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
           lineHeight: 1,
           letterSpacing: "0.04em",
           textTransform: "uppercase",
-          color: kindColor,
+          // The word as text: the kind's readable value, not its frame colour.
+          color: kindTextColor(card.card_kind),
         }}
       >
         {word}

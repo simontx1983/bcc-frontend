@@ -81,7 +81,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
   return (
     <>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-accent)]">
+        <p className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-accent-text)]">
           COLLECTION
         </p>
         {stats.token_standard !== null && (
@@ -126,7 +126,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={stop}
-            className="bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent)] underline-offset-2 hover:underline"
+            className="bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline"
           >
             View on {stats.marketplace.label} ↗
           </a>

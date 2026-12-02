@@ -26,6 +26,7 @@
 import type { ReactNode } from "react";
 
 import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
+import { kindTextColor } from "@/components/cards/kind-text-color";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
@@ -99,13 +100,6 @@ function cardKindToAttestationTargetKind(
       return undefined;
   }
 }
-
-/** The card family's colour per kind (CardFactory's KIND_TO_COLOR_VAR). */
-const KIND_COLOR: Partial<Record<CardKind, string>> = {
-  validator: "var(--kind-validator)",
-  project: "var(--kind-project)",
-  creator: "var(--kind-creator)",
-};
 
 export interface EntityProfileProps {
   card: Card;
@@ -192,7 +186,7 @@ export function EntityProfile({
         // `can_edit_image`, so feed and directory cards stay read-only.
         avatar={<Crest card={card} canEditAvatar={isAllowed(card.permissions, "can_edit_image")} size={64} />}
         kind={cardHeaderWord(card)}
-        kindColor={KIND_COLOR[card.card_kind] ?? "var(--bcc-text-secondary)"}
+        kindColor={kindTextColor(card.card_kind)}
         name={card.name}
         handle={card.handle}
         // No chain chip: a page card has no single-chain field (its crest is
