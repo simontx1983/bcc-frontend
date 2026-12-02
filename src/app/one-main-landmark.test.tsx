@@ -21,7 +21,7 @@ import { join, relative, resolve } from "node:path";
 
 import { cleanup, render, screen } from "@testing-library/react";
 import ts from "typescript";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -31,7 +31,27 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+// The post-page layout's desktop branch mounts the real chrome; only its
+// phone branch is rendered here.
+vi.mock("@/components/layout/SiteHeader", () => ({ SiteHeader: () => null }));
+vi.mock("@/components/layout/AppShell", () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("@/components/layout/MobileShell", () => ({ MobileShell: () => null }));
+vi.mock("@/components/celebration/CelebrationGate", () => ({ CelebrationGate: () => null }));
+// For the post-page error boundary rendered inside that layout.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
+vi.mock("@/lib/analytics/posthog", () => ({ captureAnalyticsException: vi.fn() }));
+vi.mock("@/lib/theme", () => ({
+  applyTheme: vi.fn(),
+  getStoredTheme: () => "dark",
+  getStoredAccent: () => "primary",
+}));
+
 const { MinimalShell } = await import("@/components/layout/shells/MinimalShell");
+const { default: DetailLayout } = await import("@/app/(main)/(detail)/layout");
+const { default: DetailShellError } = await import("@/app/(main)/(detail)/error");
 
 afterEach(cleanup);
 
@@ -78,6 +98,7 @@ function mainTags(file: string): Array<Record<string, string>> {
 
 const SHELLS = [
   "src/app/(legal)/layout.tsx",
+  "src/app/(main)/(detail)/layout.tsx",
   "src/app/(main)/(marketing)/layout.tsx",
   "src/components/errors/AppErrorPage.tsx",
   "src/components/errors/NotFoundContent.tsx",
@@ -137,5 +158,38 @@ describe("MinimalShell (auth pages)", () => {
     expect(main).toContainElement(screen.getByRole("heading", { name: "Sign in" }));
     expect(main.querySelector("footer")).toBeNull();
     expect(document.querySelector("footer")).not.toBeNull();
+  });
+});
+
+describe("the post-page layout on a phone (no AppShell on that branch)", () => {
+  const desktopWidth = window.innerWidth;
+  beforeEach(() => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: desktopWidth });
+  });
+
+  it("holds the page's one <main>, so the skip link has a target", () => {
+    const { container } = render(
+      <DetailLayout>
+        <p>A post</p>
+      </DetailLayout>,
+    );
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("id", "main");
+    expect(mains[0]).toContainElement(screen.getByText("A post"));
+  });
+
+  it("still has exactly one <main> when the post's error boundary renders inside it", () => {
+    const error = new Error("boom");
+    const { container } = render(
+      <DetailLayout>
+        <DetailShellError error={error} reset={vi.fn()} />
+      </DetailLayout>,
+    );
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /reload this page/i })).toBeInTheDocument();
   });
 });

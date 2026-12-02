@@ -3,19 +3,14 @@
 /**
  * Error boundary for the detail routes (post permalinks).
  *
- * The detail layout splits on viewport (`useIsMobile`), and so does this:
- * - Desktop: the layout mounts `SiteHeader` + `AppShell` around this
- *   boundary, so the card renders in the shell (`inShell`) and the nav
- *   stays.
- * - Mobile: the layout renders bare (no header, shell or `<main>`; the
- *   page's own back button was its header), so the card renders as the
- *   full page: its own `<main>`, full height, and the theme sync nothing
- *   else on that branch does.
+ * The detail layout holds the page's one `<main>` on both of its branches:
+ * AppShell's on desktop, its own on the bare phone branch. So the card
+ * always renders in-shell, with no `<main>` of its own.
  *
- * `useIsMobile` starts false and corrects on mount, so a phone paints the
- * in-shell card for one frame, the same trade the layout makes. The
- * page's theme effect depends on `inShell`, so the sync still runs when it
- * flips.
+ * On a phone nothing else on that branch applies the stored theme (no
+ * header, no menu), so the card does (`syncTheme`). `useIsMobile` starts
+ * false and corrects on mount, the same trade the layout makes; the
+ * card's theme effect depends on `syncTheme`, so it runs when it flips.
  */
 
 import { AppErrorPage } from "@/components/errors/AppErrorPage";
@@ -29,5 +24,5 @@ export default function DetailShellError({
   reset: () => void;
 }) {
   const isMobile = useIsMobile();
-  return <AppErrorPage error={error} reset={reset} inShell={!isMobile} />;
+  return <AppErrorPage error={error} reset={reset} inShell syncTheme={isMobile} />;
 }
