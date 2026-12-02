@@ -30,7 +30,7 @@ export function LegalTabs() {
               fontSize: "11px",
               letterSpacing: "0.14em",
               background: active ? "var(--bcc-accent-subtle)" : "transparent",
-              color: active ? "var(--bcc-accent)" : "var(--bcc-text-secondary)",
+              color: active ? "var(--bcc-accent-text)" : "var(--bcc-text-secondary)",
             }}
           >
             {tab.label.toUpperCase()}

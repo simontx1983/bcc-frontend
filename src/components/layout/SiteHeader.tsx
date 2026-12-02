@@ -363,7 +363,7 @@ function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSi
       onMouseEnter={e => {
         const el = e.currentTarget as HTMLElement;
         el.style.background = "var(--bcc-surface-hover)";
-        el.style.color = "var(--bcc-accent)";
+        el.style.color = "var(--bcc-accent-text)";
         el.style.fontWeight = "600";
       }}
       onMouseLeave={e => {
