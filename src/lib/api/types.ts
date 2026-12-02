@@ -133,6 +133,12 @@ export interface AuthTokenResponse {
    * before the field sends nothing, which reads as "hide".
    */
   can_moderate?: boolean;
+  /**
+   * Contract v1.136 (F-305): the member is suspended and signed in
+   * READ-ONLY. DISPLAY ONLY: it shows the suspension notice (F-582); the
+   * server refuses every write. Optional: absent means "unknown".
+   */
+  suspended?: boolean;
 }
 
 export interface HandleUpdateResponse {
@@ -2147,9 +2153,11 @@ export interface HallItem {
   /**
    * The Hall's community Card (§3.2.4), from the same builder as the
    * GET /groups items, so Communities ▸ Halls shows the same card as every
-   * other list. A chain Hall's card carries a `validators` stat before
-   * `posts_7d`; a topic Hall's omits it. Additive: absent on a backend
-   * before it, and the tab then keeps its plain Hall panel.
+   * other list. A chain Hall's card carries a `validators` stat (SA4 sends
+   * it after `posts_7d`); a topic Hall's omits it. The card face orders a
+   * Hall's row Members · Posts (7d) · Validators itself (CardFrontFace),
+   * so the server's stat order doesn't decide it. Additive: absent on a
+   * backend before it, and the tab then keeps its plain Hall panel.
    */
   card?: Card | null;
 }
@@ -2382,19 +2390,28 @@ export interface GroupBlock {
  * Note: the contract doc (§4.7.1 lines 1465–1469) reserves an
  * `active_members_last_7d` field for v2.5 — the current backend does
  * NOT emit it. When the backend starts emitting it, widen this type.
+ *
+ * Unreadable counts: activity counts leave out posts moderation has
+ * hidden. When the server can't read that list it sends no numbers —
+ * `posts_last_7d`, `heat`, `heat_label` and `last_activity_at` all null —
+ * rather than a guess. Null means "unknown": render no number and no heat
+ * label (never 0, never "Quiet"), and sort the row after known ones.
+ * Read it through components/groups/group-activity.ts.
  */
 export interface GroupActivity {
-  posts_last_7d: number;
-  /** ISO 8601 UTC. Null when no posts in window or timestamp invalid. */
+  /** Null when the server couldn't count (see above). */
+  posts_last_7d: number | null;
+  /** ISO 8601 UTC. Null when no posts in window, timestamp invalid, or unreadable. */
   last_activity_at: string | null;
-  heat: "cold" | "warm" | "hot";
+  /** Null when the server couldn't count (see above). */
+  heat: "cold" | "warm" | "hot" | null;
   /**
    * Server-authoritative display string for the heat bucket
    * ("Hot" / "Warm" / "Quiet" by default; filterable server-side via
    * `bcc_group_heat_label`). Frontend renders verbatim per §A2 — no
-   * client-side `heat === "hot" ? "Hot" : ...` mapping.
+   * client-side `heat === "hot" ? "Hot" : ...` mapping. Null with `heat`.
    */
-  heat_label: string;
+  heat_label: string | null;
 }
 
 /**
@@ -4055,13 +4072,28 @@ export interface ClaimPageRequest {
   entity_id: number;
 }
 
+/**
+ * POST /pages/:id/claim → 200: the payload under the standard envelope's
+ * `data` (contract §4, `POST /bcc/v1/pages/:id/claim`). There is no `ok`
+ * field. `status` is `already_verified` when the member already held the
+ * verified claim (nothing new was written).
+ */
 export interface ClaimPageResponse {
-  ok: true;
+  claim_id: number;
+  page_id: number;
+  entity_type: "validator" | "collection";
+  entity_id: number;
+  /**
+   * `operator` (a validator) or `creator` (a collection). A wallet that only
+   * holds a collection is refused (403, reason `holder_not_owner`), so a
+   * successful claim is never `holder`.
+   */
+  role: "operator" | "creator";
+  is_primary: boolean;
   status: "verified" | "already_verified";
-  claim_id?: number;
-  role: "operator" | "creator" | "holder";
-  is_primary?: boolean;
-  message?: string;
+  message: string;
+  /** The claimer's public identity. */
+  claimed_by: { user_id: number; handle: string };
 }
 
 /**
@@ -5066,9 +5098,10 @@ export interface CancelValidatorOwnerLinkResponse {
 }
 
 /**
- * GET /admin/users/search?q= — at most 10. Matches handle or display
- * name, or an exact email or login, and never echoes either back. An
- * over-throttled search answers 200 with no items, like no match.
+ * POST /admin/users/search with the JSON body `{ q }` — at most 10.
+ * Matches handle or display name, or an exact email or login, and never
+ * echoes either back. Over the per-administrator limit the route answers
+ * 429 `bcc_rate_limited` with `Retry-After`, not an empty result.
  */
 export interface AdminUserSearchResponse {
   items: AdminUserRef[];
@@ -5978,8 +6011,18 @@ export interface MemberProfile {
   /** Pre-rendered rank label. Null for New Members (Phase 5). */
   rank_label: string | null;
   is_in_good_standing: boolean;
-  /** V1 catalogue: suspended, shadow_limited, hidden, under_review. */
+  /**
+   * Moderation flags. ⚠ The member's and administrators' to see (trust #902,
+   * F-582): every other viewer receives `[]`, so an empty list means
+   * "nothing to show YOU", never "no flags". Never infer anything from it.
+   */
   flags: string[];
+  /**
+   * Contract v1.228 (F-518): whether a search engine may index this profile,
+   * the anonymous answer whoever asks. The robots tag reads exactly this.
+   * Optional: absent means "do not index".
+   */
+  indexable?: boolean;
   /** Plain string. Server-sanitized. §3.1 contract. */
   bio: string;
   /**
