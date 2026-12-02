@@ -103,7 +103,9 @@ export function CardFrontFace({
           room the portrait can give without clipping it — the on-chain
           strip takes that room on a validator card. The clamps live with
           the card's own size rules in globals.css (.bcc-card-bio). No bio
-          → no line. The back still carries the longer bio. */}
+          → no line. The back (CardBackFace) shows this same `card.bio`
+          under its own 3-line clamp: since contract v1.250 there is one
+          server-bounded bio (25 words / 120 characters), not a longer one. */}
       {card.bio.trim() !== "" && (
         <p
           className="bcc-card-bio font-serif"
