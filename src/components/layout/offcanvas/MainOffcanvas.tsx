@@ -119,7 +119,9 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
         id={MAIN_OFFCANVAS_ID}
         role="dialog"
         aria-label="Main menu"
-        aria-modal="true"
+        // Only a viewer-opened menu is modal. Under the tour, its card is the
+        // one modal dialog; two would leave a screen reader confined here.
+        aria-modal={modal ? "true" : undefined}
         aria-hidden={!open}
         inert={!open}
         style={{ pointerEvents: open ? "auto" : "none" }}

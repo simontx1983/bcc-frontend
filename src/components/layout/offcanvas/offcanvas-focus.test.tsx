@@ -218,6 +218,7 @@ describe("opened by the tour (the phone step that points into the menu)", () => 
     const next = renderWithTourCard();
     act(() => setOffcanvasOpen(true, { modal: false }));
     expect(panel()).not.toHaveAttribute("inert");
+    expect(panel()).not.toHaveAttribute("aria-modal");
     expect(document.activeElement).toBe(next);
 
     fireEvent.mouseDown(screen.getByText("Your watchlist lives here."));
@@ -236,6 +237,7 @@ describe("opened by the tour (the phone step that points into the menu)", () => 
     const button = screen.getByRole("button", { name: "Open menu" });
     button.focus();
     fireEvent.click(button);
+    expect(panel()).toHaveAttribute("aria-modal", "true");
     expect(panel().contains(document.activeElement)).toBe(true);
   });
 });
