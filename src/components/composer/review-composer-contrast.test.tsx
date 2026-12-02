@@ -88,16 +88,13 @@ describe("the grade picker", () => {
   }
 });
 
-describe("the reasoning field and the submit button", () => {
-  it("focus uses --bcc-focus-ring; the disabled submit uses secondary text", () => {
+describe("the reasoning field", () => {
+  it("focus uses --bcc-focus-ring (the disabled submit keeps muted text: WCAG exempts disabled controls, and it matches StatusForm)", () => {
     renderReview();
     const field = screen.getByRole("textbox", { name: "YOUR REASONING" });
     expect(field.className).toContain("focus:ring-[var(--bcc-focus-ring)]");
     expect(field.className).toContain("focus:border-[var(--bcc-focus-ring)]");
     expect(field.className).not.toMatch(/focus:ring-bcc-accent\b/);
-    const submit = screen.getByRole("button", { name: "POST REVIEW" });
-    expect(submit).toBeDisabled();
-    expect(submit.className).toContain("text-bcc-text-secondary");
   });
 
   for (const theme of THEMES) {
