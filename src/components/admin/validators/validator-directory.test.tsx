@@ -10,6 +10,10 @@
  *     label; each title links to the page view; a Locked marker shows
  *     unless the server says `owner.locked_for_staff === false` (fail
  *     closed: a missing flag is locked);
+ *   - a row the server flags `owner_unreadable` reads "Owner record
+ *     missing", with its marker, never "No owner" or an owner; the claims'
+ *     state pill still shows. A row without the flag (or from a server
+ *     without the field) reads as before;
  *   - Load more sends the server's cursor;
  *   - 403 → "Admin access required" (no Retry), 503 → Retry,
  *     404 rest_no_route → "not available yet"; 404 bcc_not_found → its own line.
@@ -37,6 +41,7 @@ vi.mock("@/lib/api/admin-validator-endpoints", () => ({
 }));
 
 import { ADMIN_ID_NOT_FOUND_COPY } from "@/components/admin/validators/AdminReadFailure";
+import { OWNER_RECORD_MISSING_COPY } from "@/components/admin/validators/StatePill";
 import { ValidatorDirectory } from "@/components/admin/validators/ValidatorDirectory";
 
 beforeAll(() => {
@@ -84,10 +89,18 @@ function item(id: number, over: Partial<AdminValidatorDirectoryItem> = {}): Admi
     operator_addresses: [`cosmosvaloper1addr${id}`],
     state: "unclaimed",
     owner: null,
+    owner_unreadable: false,
     uncovered_validator_count: 0,
     wallet_claim_possible: true,
     ...over,
   };
+}
+
+/** A row from a server that doesn't send `owner_unreadable` yet. */
+function itemWithoutFlag(id: number, over: Partial<AdminValidatorDirectoryItem> = {}): AdminValidatorDirectoryItem {
+  const row: Partial<AdminValidatorDirectoryItem> = item(id, over);
+  delete row.owner_unreadable;
+  return row as AdminValidatorDirectoryItem;
 }
 
 function page(
@@ -285,6 +298,56 @@ describe("Validator Directory — rows", () => {
     expect(within(await row("Validator 4")).queryByText("LOCKED")).toBeNull();
     // No server label: the labels.ts fallback for the method.
     expect(within(await row("Validator 1")).getByText("VIA NODE KEY PROOF")).toBeInTheDocument();
+  });
+
+  it("owner_unreadable: the row reads 'Owner record missing' with its marker, not 'No owner'; the claims' state still shows", async () => {
+    const ada = {
+      user: { user_id: 9, handle: "ada", display_name: "Ada Lovelace", avatar_url: null },
+      verification: { kind: "wallet" as const, method: "wallet" as const, verified_at: "2026-11-01T00:00:00Z" },
+      locked_for_staff: true,
+    };
+    getDir.mockResolvedValue(
+      page([
+        item(1, { state: "wallet_verified", owner: null, owner_unreadable: true }),
+        // Never sent (the contract pairs `true` with `owner: null`), but a
+        // flagged row must not show an owner or its lock either way.
+        item(2, { state: "wallet_verified", owner: ada, owner_unreadable: true }),
+      ]),
+    );
+    renderDirectory();
+
+    const row = async (title: string) =>
+      (await screen.findByRole("heading", { name: title })).closest("li") as HTMLElement;
+    for (const title of ["Validator 1", "Validator 2"]) {
+      const r = await row(title);
+      expect(within(r).getByText("WALLET VERIFIED")).toBeInTheDocument();
+      expect(within(r).getByText("OWNER RECORD MISSING")).toBeInTheDocument();
+      expect(within(r).getByText("Owner record missing")).toBeInTheDocument();
+      expect(within(r).getByText(OWNER_RECORD_MISSING_COPY)).toBeInTheDocument();
+      expect(within(r).queryByText("No owner")).toBeNull();
+      expect(within(r).queryByText("Ada Lovelace")).toBeNull();
+      expect(within(r).queryByText("LOCKED")).toBeNull();
+    }
+  });
+
+  it("a row without the flag, or from a server without the field, reads as before: 'No owner', no marker", async () => {
+    getDir.mockResolvedValue(
+      page([
+        item(1, { state: "conflict", owner: null, owner_unreadable: false }),
+        itemWithoutFlag(2, { state: "conflict", owner: null }),
+      ]),
+    );
+    renderDirectory();
+
+    const row = async (title: string) =>
+      (await screen.findByRole("heading", { name: title })).closest("li") as HTMLElement;
+    for (const title of ["Validator 1", "Validator 2"]) {
+      const r = await row(title);
+      expect(within(r).getByText("CONFLICT")).toBeInTheDocument();
+      expect(within(r).getByText("No owner")).toBeInTheDocument();
+      expect(within(r).queryByText("Owner record missing")).toBeNull();
+      expect(within(r).queryByText("OWNER RECORD MISSING")).toBeNull();
+    }
   });
 
   it("Load more requests the server's cursor and appends the next page", async () => {

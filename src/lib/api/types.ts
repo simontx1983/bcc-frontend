@@ -4904,6 +4904,16 @@ export interface AdminValidatorDirectoryItem {
     /** Server-decided; see {@link AdminValidatorPageOwner.locked_for_staff}. */
     locked_for_staff?: boolean;
   } | null;
+  /**
+   * v1.NEXT. `true` when the page's verified owner claim points to a record
+   * that can't be resolved: the claimant's account or the claim row is gone,
+   * or the claim no longer matches the page's bindings. Such a row has
+   * `owner: null` whatever `state` says (`state` still comes from the
+   * claims), its relationships read answers 503, and it offers no owner
+   * action: render it as "owner record missing". `false` on every other row.
+   * A server without this field reads as `false` (the row shows no owner).
+   */
+  owner_unreadable: boolean;
   uncovered_validator_count: number;
   /** Server-decided: whether this page's chain supports a wallet claim. */
   wallet_claim_possible: boolean;

@@ -1,12 +1,13 @@
 /**
  * The validator page's server-decided ownership state, and the staff
- * lock marker — shared by the Validator Directory rows and the page view.
+ * lock marker — shared by the Validator Directory rows and the page view —
+ * plus the directory's "owner record missing" marker (`owner_unreadable`).
  *
  * Colour the mark, not the word: the dot carries the state's hue and the
  * label stays neutral.
  */
 
-import { Lock } from "lucide-react";
+import { Lock, UserX } from "lucide-react";
 
 import { STATE_LABEL, labelFor } from "@/components/admin/validators/labels";
 import type { AdminValidatorPageState } from "@/lib/api/types";
@@ -50,6 +51,29 @@ export function LockedMarker() {
       <Lock aria-hidden className="h-2.5 w-2.5 shrink-0" />
       LOCKED
       <span className="sr-only"> — {LOCKED_FOR_STAFF_COPY}</span>
+    </span>
+  );
+}
+
+/** Why a directory row has no owner although its claims say it's owned. */
+export const OWNER_RECORD_MISSING_COPY =
+  "This page's verified claim points to a record that's gone or no longer matches the page. Owner actions stay unavailable until the record is repaired.";
+
+/**
+ * Whether the server flagged this row's owner record as unreadable. Only an
+ * explicit `owner_unreadable === true` counts; a server without the field
+ * reads as today (no owner).
+ */
+export function ownerRecordMissing(item: { owner_unreadable?: unknown }): boolean {
+  return item.owner_unreadable === true;
+}
+
+/** Shown beside the state pill wherever `ownerRecordMissing(item)` is true. */
+export function OwnerRecordMissingMarker() {
+  return (
+    <span className={CHIP_CLASS + " text-bcc-text-secondary"} title={OWNER_RECORD_MISSING_COPY}>
+      <UserX aria-hidden className="h-2.5 w-2.5 shrink-0" />
+      OWNER RECORD MISSING
     </span>
   );
 }
