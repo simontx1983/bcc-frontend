@@ -84,7 +84,7 @@ describe("Terms of Service", () => {
   it("names the operator with its trade name in the intro and the notices line", () => {
     const { container } = render(<TermsPage />);
     expect(container.textContent).toContain(
-      `These terms are a binding agreement between you and ${DBA} ("we", "us", "our") governing your access to and use of ${LEGAL.brand} (the "Service").`,
+      `These terms are a binding agreement between you and ${DBA} ("we", "us", "our"), governing your access to and use of ${LEGAL.brand} (the "Service").`,
     );
     expect(container.querySelector("section#s18")?.textContent).toContain(
       `${DBA}, is based in ${LEGAL.address}.`,
@@ -97,7 +97,7 @@ describe("the trade name on the other legal surfaces", () => {
     for (const Page of [TermsPage, PrivacyPage, CookiesPage]) {
       const { container } = render(<Page />);
       const header = [...container.querySelectorAll("header p")].map((p) => p.textContent);
-      expect(header).toContain(`Effective ${LEGAL.effectiveDate} · ${LEGAL.brand} is operated by ${DBA}.`);
+      expect(header).toContain(`Effective ${LEGAL.effectiveDate} · Operated by ${DBA}.`);
       cleanup();
     }
   });

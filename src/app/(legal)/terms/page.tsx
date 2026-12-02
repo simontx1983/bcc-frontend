@@ -14,7 +14,7 @@ export default function TermsPage() {
     <LegalDoc
       docKey="terms"
       title="Terms of Service"
-      intro={`These terms are a binding agreement between you and ${LEGAL.entity}, doing business as ${LEGAL.dba} ("we", "us", "our") governing your access to and use of ${LEGAL.brand} (the "Service"). Read them carefully — by using the Service you agree to them.`}
+      intro={`These terms are a binding agreement between you and ${LEGAL.entity}, doing business as ${LEGAL.dba} ("we", "us", "our"), governing your access to and use of ${LEGAL.brand} (the "Service"). Read them carefully — by using the Service you agree to them.`}
     >
       <LegalSection n={1} heading="Acceptance of these terms">
         <LegalP>
