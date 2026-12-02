@@ -356,12 +356,27 @@ describe("reset password", () => {
     await waitFor(() => expect(focusedId()).toBe("reset-error"));
   });
 
-  it("success lands on sign-in with a notice that says the password was reset", async () => {
-    h.confirmPasswordReset.mockResolvedValue(undefined);
-    render(<ResetPasswordPage />);
-    fill("a-fresh-one-9");
-    submit("Set new password");
-    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/login?authNotice=password-reset"));
+  it("success loads sign-in with a notice that says the password was reset", async () => {
+    // A document load, not router.replace: /login shares the (auth) layout,
+    // whose AuthRedirectNotice reads the slug only when it mounts, so a
+    // client navigation showed nothing (seen in the browser, not in jsdom).
+    const realLocation = window.location;
+    const locationReplace = vi.fn();
+    Object.defineProperty(window, "location", {
+      value: { ...realLocation, replace: locationReplace },
+      writable: true,
+      configurable: true,
+    });
+    try {
+      h.confirmPasswordReset.mockResolvedValue(undefined);
+      render(<ResetPasswordPage />);
+      fill("a-fresh-one-9");
+      submit("Set new password");
+      await waitFor(() => expect(locationReplace).toHaveBeenCalledWith("/login?authNotice=password-reset"));
+      expect(h.replace).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, "location", { value: realLocation, writable: true, configurable: true });
+    }
   });
 
   it("the sign-in page shows that notice", async () => {

@@ -5,10 +5,10 @@
  *
  * Reads `key` and `login` from the URL — both were emailed to the user
  * via /auth/forgot-password. POSTs to /auth/reset-password with the
- * pair plus the chosen new password. On success, replace()s to
- * /login?authNotice=password-reset: the (auth) layout's AuthRedirectNotice
- * says the password was reset, then scrubs the param (B-09; the old
- * `?reset=1` promised that banner but nothing read it).
+ * pair plus the chosen new password. On success, loads
+ * /login?authNotice=password-reset in place of this page: the (auth)
+ * layout's AuthRedirectNotice says the password was reset, then scrubs the
+ * param (B-09; the old `?reset=1` promised that banner but nothing read it).
  *
  * Error contract:
  *   - bcc_invalid_reset_token → link expired or already used
@@ -27,7 +27,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState, Suspense } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
@@ -53,7 +53,6 @@ const ERROR_ID = "reset-error";
 type ErrorField = "password" | "confirm" | null;
 
 function ResetPasswordContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const key   = searchParams.get("key")   ?? "";
   const login = searchParams.get("login") ?? "";
@@ -94,7 +93,12 @@ function ResetPasswordContent() {
     setSubmitting(true);
     try {
       await confirmPasswordReset(key, login, password);
-      router.replace("/login?authNotice=password-reset" as Route);
+      // A document load, not router.replace: /login shares the (auth)
+      // layout, which stays mounted across a client navigation, and its
+      // AuthRedirectNotice reads the slug only when it mounts. Replace, so
+      // Back doesn't return to a used reset link (as force-signout does
+      // for its notices).
+      window.location.replace("/login?authNotice=password-reset");
     } catch (err) {
       const code = authErrorCode(err);
       if (code === PASSWORD_BREACHED_CODE) {

@@ -152,6 +152,20 @@ describe("sign-up: a leaked password", () => {
 });
 
 describe("password reset: a leaked password", () => {
+  // Success is a document load (B-09), so the location is stubbed.
+  const realLocation = window.location;
+  const locationReplace = vi.fn();
+  beforeEach(() => {
+    Object.defineProperty(window, "location", {
+      value: { ...realLocation, replace: locationReplace },
+      writable: true,
+      configurable: true,
+    });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, "location", { value: realLocation, writable: true, configurable: true });
+  });
+
   it("is shown on the new-password field, and the same link can try again", async () => {
     searchParams.set("key", "k");
     searchParams.set("login", "jo");
@@ -172,7 +186,7 @@ describe("password reset: a leaked password", () => {
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "a-fresh-one-9" } });
     fireEvent.click(screen.getByRole("button", { name: "Set new password" }));
     // The (auth) layout's AuthRedirectNotice reads this slug (B-09).
-    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/login?authNotice=password-reset"));
+    await waitFor(() => expect(locationReplace).toHaveBeenCalledWith("/login?authNotice=password-reset"));
     expect(h.confirmPasswordReset).toHaveBeenLastCalledWith("k", "jo", "a-fresh-one-9");
   });
 });
