@@ -16,7 +16,10 @@
  *                06 VESTING & STANDING (maturity meter, decay, recovery)
  *                07 FINDINGS (§15 own-view, Phase 8 — only when the
  *                   findings block is present AND non-empty; old
- *                   backends omit it and the section never renders)
+ *                   backends omit it and the section never renders.
+ *                   F-539: when the server could not read them
+ *                   (`findings_unavailable`), the section shows a load
+ *                   failure with a retry, never a clean file)
  *                07/08 TRUST QUESTS (renumbered when FINDINGS shows)
  *   new_member → 04 GETTING STARTED (§5.1 readiness checklist)
  *   neither    → nothing extra. An old backend's legacy progression
@@ -36,6 +39,7 @@ import Link from "next/link";
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { StatusTick } from "@/components/profile/StatusTick";
 import { FindingsSection } from "@/components/profile/FindingsSection";
+import { FindingsUnavailable } from "@/components/profile/FindingsUnavailable";
 import { NewMemberChip } from "@/components/identity/NewMemberChip";
 import { RankChip } from "@/components/profile/RankChip";
 import { TrustQuestShareAction } from "@/components/profile/TrustQuestShareAction";
@@ -62,6 +66,16 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
     progression !== undefined && progression.member_state === "new_member"
       ? progression
       : null;
+  // F-539: findings the server could not read are a load failure, not a
+  // clean file. Absent `findings_unavailable` is false (older backends),
+  // so the section shows exactly as before.
+  const findingsUnavailable = ranked !== null && ranked.findings_unavailable === true;
+  const findingsListed =
+    ranked !== null &&
+    !findingsUnavailable &&
+    ranked.findings !== undefined &&
+    ranked.findings.length > 0;
+  const showFindings = findingsUnavailable || findingsListed;
 
   return (
     <>
@@ -101,20 +115,21 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
             §15 findings (Phase 8) — own-view only by construction
             (the findings block ships solely on the self-scoped
             progression). Absent (old backend) or empty (clean file)
-            → no section, and TRUST QUESTS keeps its 07 slot.
+            → no section, and TRUST QUESTS keeps its 07 slot. Unreadable
+            (F-539) → the section says so and offers a retry.
           */}
-          {ranked.findings !== undefined && ranked.findings.length > 0 && (
+          {showFindings && (
             <SectionFrame fileNumber="07" label="FINDINGS">
-              <FindingsSection findings={ranked.findings} />
+              {findingsUnavailable ? (
+                <FindingsUnavailable />
+              ) : (
+                <FindingsSection findings={ranked.findings ?? []} />
+              )}
             </SectionFrame>
           )}
 
           <SectionFrame
-            fileNumber={
-              ranked.findings !== undefined && ranked.findings.length > 0
-                ? "08"
-                : "07"
-            }
+            fileNumber={showFindings ? "08" : "07"}
             label="TRUST QUESTS"
           >
             <TrustQuestsBlock

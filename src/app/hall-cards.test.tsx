@@ -37,6 +37,7 @@ vi.mock("next/link", () => ({
 
 const { HallsList } = await import("@/components/communities/HallsTabPanel");
 const { CardFrontFace } = await import("@/components/cards/CardFrontFace");
+const { cardHeaderWord } = await import("@/components/cards/card-face-stats");
 
 afterEach(cleanup);
 
@@ -175,5 +176,67 @@ describe("3. a Hall card's counts", () => {
     const { container } = face(hallCard("Night Shift", [members, posts, active, access], "user"));
     expect(statsRow(container)).toEqual({ cols: "3", labels: ["Posts (7d)", "Active", "Access"] });
     expect(screen.getByText("Members")).toBeInTheDocument();
+  });
+});
+
+describe("4. topic Halls 2b (bcc-trust #908): the server names the Hall's kind", () => {
+  const withKicker = (kicker: string, hall_kind: "chain" | "topic" | null, topic_label: string | null): Card => {
+    const c = hallCard("DeFi Hall", [], "hall");
+    return {
+      ...c,
+      handle: "defi-hall",
+      kicker,
+      community_dossier: { ...c.community_dossier!, chain_tag: null, hall_kind, topic_label },
+    } as Card;
+  };
+
+  it("the header word is the server's kicker, verbatim: CHAIN HALL, TOPIC HALL, or HALL for an unknown kind", () => {
+    expect(cardHeaderWord(withKicker("CHAIN HALL", "chain", null))).toBe("CHAIN HALL");
+    expect(cardHeaderWord(withKicker("TOPIC HALL", "topic", "DeFi"))).toBe("TOPIC HALL");
+    // Never a kind guessed from the dossier, the name or the slug.
+    expect(cardHeaderWord(withKicker("HALL", null, null))).toBe("HALL");
+  });
+
+  it("a topic Hall's card front shows TOPIC HALL and no chain pill", () => {
+    render(
+      <CardFrontFace
+        card={withKicker("TOPIC HALL", "topic", "DeFi")}
+        kindColor="var(--kind-community)"
+        flipped={false}
+        onFlip={() => {}}
+        isPulled={false}
+        canEditAvatar={false}
+      />,
+    );
+    expect(screen.getByText("TOPIC HALL")).toBeInTheDocument();
+    expect(screen.queryByText(/CHAIN HALL/)).toBeNull();
+    expect(screen.queryByText(/akash/i)).toBeNull();
+  });
+
+  it("GET /halls items with the v1.260 hall_kind / topic fields draw exactly as before", () => {
+    const topicHall: HallItem = {
+      ...hall(3),
+      chain: null,
+      hall_kind: "topic",
+      topic: { slug: "defi", label: "DeFi" },
+      validator_count: 0,
+    };
+    const chainHall: HallItem = { ...hall(4), hall_kind: "chain", topic: null };
+    const unknownKind: HallItem = { ...hall(5), hall_kind: null, topic: null };
+
+    render(<HallsList items={[topicHall, chainHall, unknownKind]} />);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    cleanup();
+
+    render(
+      <HallsList
+        items={[
+          { ...topicHall, card: withKicker("TOPIC HALL", "topic", "DeFi") },
+          // A distinct card id: the list keys cards by it.
+          { ...chainHall, card: { ...hallCard("Akash Hall", []), id: 8 } },
+        ]}
+      />,
+    );
+    expect(screen.getAllByTestId("community-card")).toHaveLength(2);
   });
 });

@@ -807,6 +807,9 @@ const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
   invite_only: "Members join by invitation.",
   trust_threshold: "Your standing is below what this community requires.",
   not_eligible: "You can't join this community.",
+  // bcc-trust #908: every join door refuses a suspended account. The pill
+  // keeps its "Join" label (locked); the reason is the server's hint.
+  suspended: "Your account is suspended.",
   unavailable: JOIN_UNKNOWN_COPY,
 };
 

@@ -411,6 +411,16 @@ export interface CardCommunityDossier {
   trust_min: 25 | 50 | 75 | null;
   collection_stats: CollectionStats | null;
   /**
+   * Topic Halls 2b (bcc-trust #908, contract §3.2.4): a Hall card's kind,
+   * by the same rule as `HallItem.hall_kind` (GET /halls). `null` on every
+   * other kind of community, and on a Hall whose kind is unknown. Optional:
+   * absent on a backend before #908. The card's header word comes from
+   * `kicker` (CHAIN HALL / TOPIC HALL / HALL), not from this field.
+   */
+  hall_kind?: HallKind | null;
+  /** A topic Hall's display label, verbatim (e.g. "DeFi"); else `null`. Optional, as `hall_kind`. */
+  topic_label?: string | null;
+  /**
    * True when the current viewer is an active member of the group.
    * Always false for anonymous viewers. Drives the MEMBER ✓ state of
    * the community action bar and the pinned back-face member line.
@@ -423,7 +433,10 @@ export interface CardCommunityDossier {
    * eligibility from `privacy` / `type` / `trust_min`. List-only
    * `can_join.reason_code` values: `verify_on_join` (holder group in a
    * list: allowed, and the join verifies the wallet) and `unavailable`
-   * (membership unreadable: never offer Join). Optional for deploy skew;
+   * (membership unreadable: never offer Join). `suspended` (bcc-trust
+   * #908, on every community card and §4.7.5): the viewer's account is
+   * suspended, so every join door refuses it; an unknown suspension state
+   * is `unavailable`. Optional for deploy skew;
    * `null` on a surface that has not adopted the verdict yet — treat both
    * as "ask the group page" (§3.2.4).
    */
@@ -2105,6 +2118,19 @@ export interface HallMembership {
   joined_at: string | null;
 }
 
+/**
+ * What a Hall is about (contract §4.7 `GET /halls`, v1.260 topic Halls):
+ * `"chain"`, a chain's Hall; `"topic"`, a subject such as DeFi.
+ */
+export type HallKind = "chain" | "topic";
+
+/** A topic Hall's subject (§4.7, v1.260). */
+export interface HallTopic {
+  slug: string;
+  /** The display name an admin gave it (the slug when it has none). Render verbatim. */
+  label: string;
+}
+
 export interface HallItem {
   id: number;
   slug: string;
@@ -2114,6 +2140,16 @@ export interface HallItem {
    *  Resolved server-side from the `_bcc_chain_tag` group meta via
    *  ChainRepository — NOT parsed from the display name. */
   chain: string | null;
+  /**
+   * v1.260 (topic Halls): `"chain"` (then `topic` is null), `"topic"` (then
+   * `chain` is null and `validator_count` / `collection_count` are 0), or
+   * `null` when the Hall has neither or the response could not read it:
+   * show no kind-specific label then, and never guess one from the name or
+   * slug. Optional: absent on a backend before v1.260.
+   */
+  hall_kind?: HallKind | null;
+  /** A topic Hall's subject; `null` for a chain Hall or an unknown kind. Optional, as `hall_kind`. */
+  topic?: HallTopic | null;
   member_count: number;
   /**
    * Indexed on-chain content for this Hall's chain. A Hall with one
@@ -4375,9 +4411,17 @@ export interface MemberProgressionRanked {
   /**
    * §15 own-view findings (Rank Phase 8): active findings + reversals
    * from the last 30 days. `[]` when clean; absent on old backends —
-   * both render nothing.
+   * both render nothing. When `findings_unavailable` is true this is `[]`
+   * and means nothing: the list could not be read.
    */
   findings?: RankFinding[];
+  /**
+   * F-539: `true` when the findings could not be read. `findings` is then
+   * `[]`, and must NOT render as a clean file (all or nothing: never a
+   * partial list). Absent (an older backend, or a progression without
+   * `findings`) means `false`, today's behaviour.
+   */
+  findings_unavailable?: boolean;
   quests: MemberQuestProgress;
 }
 
@@ -6769,7 +6813,9 @@ export interface GroupDetailPermissionEntry {
    * `resolveCanReadFeed`:
    *   `auth_required`, `already_member`, `not_member`,
    *   `not_eligible`, `requires_approval`, `invite_only`,
-   *   `membership_required`. Unknown values tolerated for forward
+   *   `membership_required`, and on `can_join` `suspended` (bcc-trust
+   *   #908: the viewer's account is suspended; `unlock_hint` says so).
+   *   Unknown values tolerated for forward
    *   compat — never branch UI off the message text.
    */
   reason_code: string | null;
