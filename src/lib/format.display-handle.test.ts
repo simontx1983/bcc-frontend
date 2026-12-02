@@ -28,12 +28,14 @@ describe("displayHandle", () => {
   it("drops controls and bidi formatting characters a decoded slug could carry", () => {
     expect(displayHandle("abc-%E2%80%AE-def")).toBe("abc--def"); // U+202E right-to-left override
     expect(displayHandle("abc-%E2%81%A6-def")).toBe("abc--def"); // U+2066 left-to-right isolate
+    expect(displayHandle("abc-%D8%9C-def")).toBe("abc--def"); // U+061C Arabic letter mark
+    expect(displayHandle("abc-%E2%80%8E%E2%80%8F-def")).toBe("abc--def"); // U+200E, U+200F marks
     expect(displayHandle("abc-%00%1f%7f-def")).toBe("abc--def"); // C0 controls and DEL
     expect(displayHandle("abc-%C2%85-def")).toBe("abc--def"); // C1 control (NEL)
   });
 
   it("keeps emoji joiners, so a joined emoji stays one picture", () => {
-    expect(displayHandle("team-%F0%9F%91%A9%E2%80%8D%F0%9F%92%BB")).toBe("team-👩‍💻");
+    expect(displayHandle("team-%F0%9F%91%A9%E2%80%8D%F0%9F%92%BB")).toBe("team-\u{1F469}\u200d\u{1F4BB}");
   });
 });
 

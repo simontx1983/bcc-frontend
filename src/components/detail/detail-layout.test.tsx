@@ -22,6 +22,9 @@
  *      scan in src/app/server-client-boundary.test.ts, which also pins this
  *      shell and its helper modules.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +60,7 @@ vi.mock("@/components/groups/GroupMembersStrip", () => ({ GroupMembersStrip: () 
 vi.mock("@/components/groups/GroupMembershipStrip", () => ({ GroupMembershipStrip: () => <button type="button">Join</button> }));
 vi.mock("@/components/groups/GroupTabs", () => ({ GroupTabs: () => <nav data-testid="tabs" /> }));
 
-const { DetailBody, DetailHeader, DetailPage, SideBlock } = await import("@/components/detail/DetailLayout");
+const { DetailBody, DetailHeader, DetailPage, SideBlock, headerNameFontSize } = await import("@/components/detail/DetailLayout");
 const { GroupDetailShell } = await import("@/components/groups/GroupDetailShell");
 
 afterEach(cleanup);
@@ -96,6 +99,78 @@ describe("1. DetailHeader", () => {
     expect(screen.getByRole("button", { name: "Join" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "← HALLS" })).toHaveAttribute("href", "/communities?tab=halls");
+  });
+
+  it("a long name breaks only between words; a too-long word ends in an ellipsis, never split", () => {
+    const long = "Perseverance Validators Supercalifragilisticexpialidocious";
+    render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name={long} handle="p" />);
+    const h1 = screen.getByRole("heading", { level: 1, name: long });
+    // No mid-word breaking anywhere on the heading, and no title (a screen
+    // reader could read the name twice).
+    expect(h1.getAttribute("style") ?? "").not.toMatch(/word-break|overflow-wrap/);
+    expect(h1).not.toHaveAttribute("title");
+    // The old size stays on the class: the fallback when a browser drops the
+    // container-unit declaration.
+    expect(h1.className.split(" ")).toContain("text-[length:clamp(1.75rem,4.5vw,3.25rem)]");
+    const words = Array.from(h1.querySelectorAll("span"));
+    expect(words.map((w) => w.textContent)).toEqual(["Perseverance", "Validators", "Supercalifragilisticexpialidocious"]);
+    for (const w of words) {
+      expect(w.className.split(" ")).toEqual(
+        expect.arrayContaining(["inline-block", "max-w-full", "whitespace-nowrap", "overflow-x-clip", "text-ellipsis"]),
+      );
+    }
+    // The size follows the longest word and the column's width. jsdom drops a
+    // font-size in container units, so pin the wiring in the source; the rule
+    // itself is the next test, and the real layout was checked in a browser.
+    const src = readFileSync(resolve(process.cwd(), "src/components/detail/DetailLayout.tsx"), "utf-8");
+    expect(src).toMatch(/style=\{\{ fontSize: headerNameFontSize\(name\) \}\}/);
+  });
+
+  it("the name's size: the longest spaced word sets it (0.66em a character), six characters at least", () => {
+    expect(headerNameFontSize("Akash Hall")).toBe("clamp(1.5rem, min(calc(100cqi / 3.96), 7.5vw), 3.25rem)");
+    expect(headerNameFontSize("Perseverance")).toContain("100cqi / 7.92");
+    expect(headerNameFontSize("")).toContain("100cqi / 3.96");
+    // An unspaced-script word wraps on its own, so it doesn't size the name.
+    expect(headerNameFontSize("東京バリデーターノード Akash")).toContain("100cqi / 3.96");
+  });
+
+  it("a word in a script without spaces stays plain text and wraps where its script allows", () => {
+    render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="東京バリデーターノード Akash" handle="t" />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "東京バリデーターノード Akash" });
+    const boxed = Array.from(h1.querySelectorAll("span")).map((s) => s.textContent);
+    expect(boxed).toEqual(["Akash"]);
+    expect(h1.textContent).toBe("東京バリデーターノード Akash");
+  });
+
+  it("the name has its row to itself: Share sits on the kind line, the column is a size container", () => {
+    render(
+      <DetailHeader
+        avatar={null}
+        kind="VALIDATOR"
+        kindColor="x"
+        name="Perseverance"
+        handle="perseverance-juno"
+        actions={<button type="button">Watch</button>}
+        share={<button type="button">Share</button>}
+      />,
+    );
+    const share = screen.getByRole("button", { name: "Share" });
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const kindLine = screen.getByText("VALIDATOR").parentElement;
+    expect(kindLine?.contains(share)).toBe(true);
+    expect(h1.parentElement?.contains(share)).toBe(true); // same column…
+    expect(kindLine?.contains(h1)).toBe(false); // …but not the name's row
+    const column = h1.parentElement as HTMLElement;
+    expect(column.style.containerType).toBe("inline-size");
+    // From md up the identity asks for 26rem, so long actions wrap below it.
+    expect(column.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "flex-1", "md:basis-[26rem]"]));
+  });
+
+  it("a long handle stays on one line, cut with an ellipsis", () => {
+    render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="P" handle="perseverance-juno-9dgnc2" />);
+    const handle = screen.getByText("@perseverance-juno-9dgnc2");
+    expect(handle.className.split(" ")).toContain("truncate");
+    expect(handle).not.toHaveAttribute("title");
   });
 
   it("the stats strip holds counts only: no text fact, no blank value", () => {

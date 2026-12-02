@@ -21,9 +21,18 @@
   align-items: center;
   justify-content: center;
   background-color: var(--bcc-bg);
-  transition: opacity 500ms ease, visibility 500ms ease;
+  /* 180ms = T_GONE - T_EXIT in Preloader.tsx */
+  transition: opacity 180ms ease, visibility 180ms ease;
   opacity: 1;
   visibility: visible;
+  /* Decorative and aria-hidden, so it never blocks the pointer: mouse and
+     touch reach the page just as keyboard focus does (UI audit B-02). */
+  pointer-events: none;
+}
+
+/* A 404 or error page opts out (preloader-gate.ts, PRELOADER_OPT_OUT_ATTR). */
+body:has([data-bcc-no-preloader]) .bcc-preloader {
+  display: none !important;
 }
 
 .bcc-preloader--exiting {
@@ -82,14 +91,15 @@
   opacity: 1;
 }
 
+/* All three strokes are drawn by ~0.44s, inside T_FILL (480ms). */
 .bcc-preloader--drawing #bcc-p0 {
-  animation: bcc-draw 1.0s cubic-bezier(0.4, 0, 0.2, 1) 0.05s forwards;
+  animation: bcc-draw 0.38s cubic-bezier(0.4, 0, 0.2, 1) 0.02s forwards;
 }
 .bcc-preloader--drawing #bcc-p1 {
-  animation: bcc-draw 0.6s cubic-bezier(0.4, 0, 0.2, 1) 1.0s forwards;
+  animation: bcc-draw 0.24s cubic-bezier(0.4, 0, 0.2, 1) 0.2s forwards;
 }
 .bcc-preloader--drawing #bcc-p2 {
-  animation: bcc-draw 0.25s cubic-bezier(0.4, 0, 0.2, 1) 1.55s forwards;
+  animation: bcc-draw 0.12s cubic-bezier(0.4, 0, 0.2, 1) 0.32s forwards;
 }
 
 @keyframes bcc-draw {
@@ -124,16 +134,17 @@
   stroke-width: 1;
 }
 
-/* Slow fill-fade — ID selectors beat the class `animation:none` above.
-   Each path fades in sequentially, bottom layers first. */
+/* Fill-fade — ID selectors beat the class `animation:none` above.
+   Each path fades in sequentially, bottom layers first, all inside the
+   240ms filling window (T_EXIT - T_FILL). */
 .bcc-preloader--filling #bcc-p0 {
-  animation: bcc-fill-fade 600ms ease-out 0ms   forwards;
+  animation: bcc-fill-fade 220ms ease-out 0ms  forwards;
 }
 .bcc-preloader--filling #bcc-p1 {
-  animation: bcc-fill-fade 480ms ease-out 120ms forwards;
+  animation: bcc-fill-fade 190ms ease-out 30ms forwards;
 }
 .bcc-preloader--filling #bcc-p2 {
-  animation: bcc-fill-fade 300ms ease-out 260ms forwards;
+  animation: bcc-fill-fade 160ms ease-out 60ms forwards;
 }
 
 @keyframes bcc-fill-fade {
@@ -148,17 +159,18 @@
   fill-opacity: 1;
 }
 
-/* Glow — delayed so it fires AFTER the fill is mostly visible (~480ms in) */
+/* Glow — delayed so it fires after the fill is mostly visible */
 .bcc-preloader__logo {
-  transition: filter 350ms ease;
+  transition: filter 160ms ease;
 }
 .bcc-preloader--filling .bcc-preloader__logo,
 .bcc-preloader--exiting .bcc-preloader__logo {
   filter: drop-shadow(0 0 12px rgb(var(--bcc-primary-rgb) / 0.35));
-  transition: filter 350ms ease 480ms; /* 480ms delay — fills are mostly in */
+  transition: filter 160ms ease 120ms; /* 120ms delay — fills are mostly in */
 }
 
-/* ── Reduce motion — skip straight to filled state ── */
+/* ── Reduce motion — the gate script skips the overlay entirely for these
+   users (preloader-gate.ts); this is the fallback if it couldn't run. ── */
 @media (prefers-reduced-motion: reduce) {
   .bcc-path {
     animation: none !important;

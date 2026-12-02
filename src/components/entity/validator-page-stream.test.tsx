@@ -112,6 +112,8 @@ function makeCard(overrides: Partial<Card> = {}): Card {
     chains: null,
     claim_target: null,
     onchain_signals: null,
+    // The server always sends `flags` (contract §3.2); the header reads it.
+    flags: [],
     bio: "",
     crest: { initials: "FV", monogram_color: "#777777", background_kind: "tier", background_value: "neutral", image_url: null },
     ...overrides,

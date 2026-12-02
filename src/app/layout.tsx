@@ -6,6 +6,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Providers } from "./providers";
 import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
 import { Preloader } from "@/components/preloader/Preloader";
+import { PRELOADER_GATE_SCRIPT, PRELOADER_HIDE_CSS } from "@/components/preloader/preloader-gate";
 import { NavigationProgress } from "@/components/preloader/NavigationProgress";
 import { authOptions } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
@@ -120,6 +121,13 @@ export default async function RootLayout({
       style={{ backgroundColor: "var(--bcc-night)" }}
     >
       <body>
+        {/* Decides before the first paint whether the logo animation plays
+            (first load of a session only; not for reduced motion; not on
+            sign-in/sign-up), so a skipped overlay never flashes. It must
+            stay directly before <Preloader />. */}
+        <script dangerouslySetInnerHTML={{ __html: PRELOADER_GATE_SCRIPT }} />
+        {/* Without JavaScript nothing would ever remove the overlay. */}
+        <noscript dangerouslySetInnerHTML={{ __html: `<style>${PRELOADER_HIDE_CSS}</style>` }} />
         <Preloader />
         <NavigationProgress />
         <Providers session={session}>

@@ -66,12 +66,17 @@
 
 import { Avatar } from "@/components/identity/Avatar";
 import {
+  ENDORSEMENTS_LOAD_FAILED_COPY,
+  ENDORSEMENTS_UNAVAILABLE_COPY,
+} from "@/components/profile/EndorsementsGivenView";
+import {
   ProfilePrivateNotice,
+  ProfileReadFailure,
   type PrivateNoticeCopy,
 } from "@/components/profile/ProfilePrivateNotice";
 import { RELIABILITY_LABEL } from "@/components/reliability/ReliabilityStandingBadge";
 import { PROFILE_ROSTER_PARAMS } from "@/lib/api/attestations-endpoints";
-import { isProfilePrivate } from "@/lib/api/errors";
+import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { useAttestationRoster } from "@/hooks/useAttestationRoster";
 import type {
@@ -133,7 +138,7 @@ export function AttestationRoster({
   // have a target. include_revoked=true so the "SHOW REVOKED" toggle
   // below has rows to reveal without a follow-up request.
   const shouldFetch = items === undefined;
-  const { data, error } = useAttestationRoster(
+  const { data, error, retry } = useAttestationRoster(
     shouldFetch ? targetKind : undefined,
     shouldFetch ? targetId : undefined,
     PROFILE_ROSTER_PARAMS,
@@ -148,6 +153,25 @@ export function AttestationRoster({
 
   const effectiveItems: AttestationRosterItem[] | undefined =
     items ?? data?.items;
+
+  // A failed read is not "no backers": with nothing to show, the failure
+  // renders with a Retry, never the empty invitation, which would claim
+  // nobody has vouched. Rows from an earlier read stay through a failed
+  // refresh. The same rule as the Vouches-given tab (F-421).
+  if (shouldFetch && error !== null && (effectiveItems?.length ?? 0) === 0) {
+    return (
+      <ProfileReadFailure
+        error={error}
+        privateCopy={VOUCHES_HIDDEN_COPY}
+        message={humanizeCode(
+          error,
+          { bcc_unavailable: ENDORSEMENTS_UNAVAILABLE_COPY },
+          ENDORSEMENTS_LOAD_FAILED_COPY,
+        )}
+        onRetry={retry}
+      />
+    );
+  }
 
   // Rollout posture: during the initial query window AND when the
   // server returns zero rows, render the SAME empty-state block.

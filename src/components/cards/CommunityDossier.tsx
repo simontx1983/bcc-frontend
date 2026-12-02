@@ -7,9 +7,10 @@
  *
  * Two registers, dispatched on `collection_stats`:
  *   - NFT holder groups → "COLLECTION" header + token-standard chip,
- *     dl rows over the server's `*_display` strings (§A2 — rendered
- *     verbatim, no client-side number formatting), a "Requires N NFT"
- *     footer, and an external marketplace link.
+ *     holders and supply rows over the server's `*_display` strings (§A2,
+ *     verbatim), a "Requires N NFT" footer, and an external marketplace
+ *     link. Never price or market data: no floor, volume, listings or
+ *     royalty (collection-facts.ts; BCC never puts price forward).
  *   - Halls / plain groups → "THE FLOOR" header with Members /
  *     Access / Chain rows. (The dossier carries no activity block on
  *     the wire today — the Activity row appears if the backend ever
@@ -24,6 +25,7 @@
 
 import type { MouseEvent } from "react";
 
+import { collectionFacts } from "@/components/cards/collection-facts";
 import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
 import { DossierSection, Row } from "@/components/cards/MemberDossier";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
@@ -52,7 +54,7 @@ export function CommunityDossierBack({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// NFT register — collection market data.
+// NFT register — the collection: who holds it, how many exist. No price.
 // ─────────────────────────────────────────────────────────────────────
 
 function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
@@ -62,21 +64,9 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
   const stop = (event: MouseEvent) => event.stopPropagation();
   const requirement = holdingRequirement(stats);
 
-  // Row order is fixed; rows with a null display string are dropped
-  // (the server emits "—" for present-but-empty, null for absent).
-  const rows: Array<{ key: string; label: string; value: string }> = [];
-  if (stats.floor_display !== null)
-    rows.push({ key: "floor", label: "FLOOR", value: stats.floor_display });
-  if (stats.volume_display !== null)
-    rows.push({ key: "volume", label: "VOLUME", value: stats.volume_display });
-  if (stats.holders_display !== null)
-    rows.push({ key: "holders", label: "HOLDERS", value: stats.holders_display });
-  if (stats.supply_display !== null)
-    rows.push({ key: "supply", label: "SUPPLY", value: stats.supply_display });
-  if (stats.listed_display !== null)
-    rows.push({ key: "listed", label: "LISTED", value: stats.listed_display });
-  if (stats.royalty_display !== null)
-    rows.push({ key: "royalty", label: "ROYALTY", value: stats.royalty_display });
+  // Holders and supply only, the same rule as the community page's
+  // Collection block; a null display string is left out.
+  const rows = collectionFacts(stats).map((fact) => ({ ...fact, label: fact.label.toUpperCase() }));
 
   return (
     <>

@@ -170,8 +170,12 @@ export function decodeSafely(value: string): string {
   }
 }
 
-/** C0/C1 controls and the bidirectional marks, embeddings, overrides and isolates. */
-const UNSHOWABLE = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
+/**
+ * C0/C1 controls, the bidirectional marks (U+061C, U+200E, U+200F), and the
+ * embeddings, overrides and isolates. Written as escapes, so no invisible
+ * character sits in the source.
+ */
+const UNSHOWABLE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /**
  * A handle as text to read: DISPLAY ONLY. Links, routes and requests keep
