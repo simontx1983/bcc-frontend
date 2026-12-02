@@ -135,16 +135,6 @@ export function HallAdmin() {
     setQDraft("");
     writeUrl({ kind: null, q: "", page: 1 });
   }, [writeUrl]);
-  const findInList = useCallback(
-    (topicLabel: string) => {
-      const q = parseQ(topicLabel);
-      lastUrlQ.current = q;
-      setQDraft(q);
-      // Every kind: a topic Hall must not hide behind a Chain filter.
-      writeUrl({ kind: null, q, page: 1 });
-    },
-    [writeUrl],
-  );
 
   const query = useAdminHalls({ kind: urlKind, chain: null, q: urlQ, page: urlPage });
 
@@ -265,7 +255,6 @@ export function HallAdmin() {
                 onCancelEdit={closeEdit}
                 onSaved={onSaved}
                 onGone={onGone}
-                onFindInList={findInList}
               />
             ))}
           </ul>
@@ -283,7 +272,7 @@ export function HallAdmin() {
 
   return (
     <div className="flex flex-col gap-4">
-      <AddHallForm onFindInList={findInList} />
+      <AddHallForm />
 
       <section aria-label="Hall filters" className="bcc-panel flex flex-col gap-5 p-5">
         <FilterChipRow label="KIND" options={KIND_OPTIONS} selected={urlKind} onSelect={selectKind} />

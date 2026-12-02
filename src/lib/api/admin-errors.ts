@@ -80,10 +80,3 @@ export function invalidField(err: unknown): string | null {
 export function invalidRule(err: unknown): string | null {
   return dataString(err, "bcc_invalid_request", "rule");
 }
-
-/** A 409 `bcc_conflict`'s `data.group_id` when it is a positive whole number, or null. */
-export function conflictGroupId(err: unknown): number | null {
-  if (!(err instanceof BccApiError) || err.code !== "bcc_conflict") return null;
-  const value = err.data?.["group_id"];
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
-}

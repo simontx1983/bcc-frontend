@@ -27,7 +27,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
-import { AuditDegradedLine, FindInListButton } from "@/components/admin/halls/HallNoticeParts";
+import { AuditDegradedLine } from "@/components/admin/halls/HallNoticeParts";
 import { HallField } from "@/components/admin/halls/HallField";
 import {
   HALL_COPY,
@@ -58,15 +58,10 @@ function isCreateField(field: string): field is CreateField {
 type CreateOutcome =
   | { kind: "created"; hall: AdminHall; auditDegraded: boolean }
   | { kind: "incomplete"; auditDegraded: boolean }
-  | { kind: "error"; message: string; findLabel: string | null }
+  | { kind: "error"; message: string }
   | { kind: "denied" };
 
-export interface AddHallFormProps {
-  /** A 409 `topic_exists` that named the Hall: show it in the list. */
-  onFindInList: (topicLabel: string) => void;
-}
-
-export function AddHallForm({ onFindInList }: AddHallFormProps) {
+export function AddHallForm() {
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -102,7 +97,6 @@ export function AddHallForm({ onFindInList }: AddHallFormProps) {
         <AddHallPanel
           id={panelId}
           nameRef={nameRef}
-          onFindInList={onFindInList}
           onClose={() => {
             setOpen(false);
             setFocusTick("close");
@@ -116,11 +110,10 @@ export function AddHallForm({ onFindInList }: AddHallFormProps) {
 interface AddHallPanelProps {
   id: string;
   nameRef: React.RefObject<HTMLInputElement | null>;
-  onFindInList: (topicLabel: string) => void;
   onClose: () => void;
 }
 
-function AddHallPanel({ id, nameRef, onFindInList, onClose }: AddHallPanelProps) {
+function AddHallPanel({ id, nameRef, onClose }: AddHallPanelProps) {
   const [name, setName] = useState("");
   const [topicLabel, setTopicLabel] = useState("");
   const [slug, setSlug] = useState("");
@@ -213,15 +206,11 @@ function AddHallPanel({ id, nameRef, onFindInList, onClose }: AddHallPanelProps)
               setErrors({ [failure.field]: failure.message });
               focusField(failure.field);
             } else {
-              setOutcome({ kind: "error", message: HALL_COPY.formRejected, findLabel: null });
+              setOutcome({ kind: "error", message: HALL_COPY.formRejected });
             }
             return;
           case "line":
-            setOutcome({
-              kind: "error",
-              message: failure.message,
-              findLabel: failure.findInList ? body.topic_label : null,
-            });
+            setOutcome({ kind: "error", message: failure.message });
             return;
           case "denied":
             setOutcome({ kind: "denied" });
@@ -229,7 +218,7 @@ function AddHallPanel({ id, nameRef, onFindInList, onClose }: AddHallPanelProps)
           // Neither belongs to a create; say only that it didn't save.
           case "nothing":
           case "gone":
-            setOutcome({ kind: "error", message: HALL_COPY.generic, findLabel: null });
+            setOutcome({ kind: "error", message: HALL_COPY.generic });
             return;
         }
       },
@@ -256,8 +245,6 @@ function AddHallPanel({ id, nameRef, onFindInList, onClose }: AddHallPanelProps)
     noticeExtra = outcome.auditDegraded ? <AuditDegradedLine /> : undefined;
   } else if (outcome?.kind === "error") {
     notice = { tone: "alert", text: outcome.message };
-    const label = outcome.findLabel;
-    noticeExtra = label !== null ? <FindInListButton onClick={() => onFindInList(label)} /> : undefined;
   }
 
   return (

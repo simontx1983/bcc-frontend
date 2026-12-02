@@ -11,16 +11,3 @@ export function AuditDegradedLine() {
     <span className="mt-1 block font-serif text-bcc-text-error">{HALL_COPY.auditDegraded}</span>
   );
 }
-
-/** A 409 `topic_exists` that named the Hall: filter the list to its topic. */
-export function FindInListButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex min-h-[44px] items-center font-serif text-bcc-text underline underline-offset-2 hover:text-bcc-text-secondary"
-    >
-      {HALL_COPY.findInList}
-    </button>
-  );
-}

@@ -2,12 +2,11 @@
  * Copy, labels and the write-error mapping for the admin Halls screen.
  *
  * §γ: every line a failed write shows is keyed on `code` and `data.*`
- * (`data.reason` first, then `data.field` / `data.rule`, and a 409's
- * `data.group_id`), never on the server's message — see `hallWriteError`.
+ * (`data.reason` first, then `data.field` / `data.rule`), never on the
+ * server's message — see `hallWriteError`.
  */
 
 import {
-  conflictGroupId,
   conflictReason,
   invalidField,
   invalidReason,
@@ -88,7 +87,6 @@ export const HALL_COPY = {
   fieldNotEditable: "That field can't be changed on this Hall.",
   nothingToSave: "Nothing to save.",
   topicExists: "That topic already has a Hall.",
-  findInList: "Find it in the list",
   addressTaken: "That address is already in use.",
   createInProgress: "Someone is creating that Hall right now. Try again in a moment.",
   conflictFallback: "This changed while you were working. The latest list is shown.",
@@ -131,8 +129,8 @@ export function hallDisabledReason(hall: AdminHall, field: HallEditableField): s
 export type HallWriteError =
   /** A 400 `invalid_value` naming `field`: the caller marks that input (or falls back to a form line). */
   | { kind: "field"; field: string; message: string }
-  /** A form-level line. `findInList`: a 409 topic_exists that named the Hall. */
-  | { kind: "line"; message: string; findInList: boolean }
+  /** A form-level line. */
+  | { kind: "line"; message: string }
   /** 400 `nothing_to_change`: an info line, not a failure. */
   | { kind: "nothing" }
   /** 403: the "Admin access required" panel. */
@@ -140,11 +138,7 @@ export type HallWriteError =
   /** 404 `bcc_not_found`: the Hall is gone (an edit). */
   | { kind: "gone" };
 
-const line = (message: string, findInList = false): HallWriteError => ({
-  kind: "line",
-  message,
-  findInList,
-});
+const line = (message: string): HallWriteError => ({ kind: "line", message });
 
 /** Which write failed: a create's 503 left nothing behind, an edit's may be half saved. */
 export type HallWriteOp = "create" | "edit";
@@ -183,7 +177,7 @@ export function hallWriteError(err: unknown, op: HallWriteOp): HallWriteError {
   if (isCode(err, "bcc_conflict")) {
     switch (conflictReason(err)) {
       case "topic_exists":
-        return line(HALL_COPY.topicExists, conflictGroupId(err) !== null);
+        return line(HALL_COPY.topicExists);
       case "address_taken":
         return line(HALL_COPY.addressTaken);
       case "create_in_progress":

@@ -22,7 +22,6 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
 import { HallField } from "@/components/admin/halls/HallField";
-import { FindInListButton } from "@/components/admin/halls/HallNoticeParts";
 import {
   HALL_COPY,
   HALL_DESCRIPTION_MAX,
@@ -48,7 +47,7 @@ function isEditField(field: string): field is HallEditableField {
 
 type PanelLine =
   | { kind: "info"; message: string }
-  | { kind: "error"; message: string; findLabel: string | null }
+  | { kind: "error"; message: string }
   | { kind: "denied" };
 
 export interface EditHallPanelProps {
@@ -57,10 +56,9 @@ export interface EditHallPanelProps {
   onSaved: (res: UpdateAdminHallResponse) => void;
   /** 404 `bcc_not_found`: the Hall no longer exists. */
   onGone: () => void;
-  onFindInList: (topicLabel: string) => void;
 }
 
-export function EditHallPanel({ hall, onCancel, onSaved, onGone, onFindInList }: EditHallPanelProps) {
+export function EditHallPanel({ hall, onCancel, onSaved, onGone }: EditHallPanelProps) {
   const original: Record<HallEditableField, string> = {
     name: hall.name,
     topic_label: hall.topic?.label ?? "",
@@ -162,15 +160,11 @@ export function EditHallPanel({ hall, onCancel, onSaved, onGone, onFindInList }:
               setErrors({ [failure.field]: failure.message });
               focusField(failure.field);
             } else {
-              setPanelLine({ kind: "error", message: HALL_COPY.formRejected, findLabel: null });
+              setPanelLine({ kind: "error", message: HALL_COPY.formRejected });
             }
             return;
           case "line":
-            setPanelLine({
-              kind: "error",
-              message: failure.message,
-              findLabel: failure.findInList && body.topic_label !== undefined ? body.topic_label : null,
-            });
+            setPanelLine({ kind: "error", message: failure.message });
             return;
           case "nothing":
             setPanelLine({ kind: "info", message: HALL_COPY.nothingToSave });
@@ -227,16 +221,6 @@ export function EditHallPanel({ hall, onCancel, onSaved, onGone, onFindInList }:
       {panelLine?.kind === "error" && (
         <p role="alert" className="font-serif text-bcc-text-error">
           {panelLine.message}
-          {panelLine.findLabel !== null && (
-            <>
-              {" "}
-              <FindInListButton
-                onClick={() => {
-                  if (panelLine.findLabel !== null) onFindInList(panelLine.findLabel);
-                }}
-              />
-            </>
-          )}
         </p>
       )}
       {panelLine?.kind === "denied" && (

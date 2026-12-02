@@ -664,9 +664,12 @@ describe("Add a Hall — 409 and other failures (never the server's text)", () =
     api.list.mockResolvedValue(listOf([hall(1)]));
   });
 
-  it("topic_exists with a group_id: the line plus 'Find it in the list', which sets q to the topic", async () => {
+  it.each([
+    ["with a group_id", { reason: "topic_exists", group_id: 31 }],
+    ["without one", { reason: "topic_exists" }],
+  ])("topic_exists %s: its own line, no search hint (q matches names, not topics), and the list refreshes", async (_label, data) => {
     nav.searchParams = new URLSearchParams("kind=chain");
-    api.create.mockRejectedValue(apiError("bcc_conflict", 409, { reason: "topic_exists", group_id: 31 }));
+    api.create.mockRejectedValue(apiError("bcc_conflict", 409, data));
     renderScreen();
     const form = await openAddForm();
     fillAddForm(form);
@@ -674,24 +677,12 @@ describe("Add a Hall — 409 and other failures (never the server's text)", () =
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(HALL_COPY.topicExists);
+    expect(within(alert).queryByRole("button")).toBeNull();
     noRawText();
-    fireEvent.click(within(alert).getByRole("button", { name: HALL_COPY.findInList }));
-    // Every kind, so a Chain filter can't hide the topic Hall.
-    expect(nav.replace).toHaveBeenLastCalledWith("/admin/halls?q=Rust", { scroll: false });
-    expect(screen.getByLabelText("SEARCH")).toHaveValue("Rust");
+    // The filters are untouched: nothing rewrites q from the topic label.
+    expect(nav.replace).not.toHaveBeenCalled();
     // A 409 refreshes the list.
     await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
-  });
-
-  it("topic_exists without a numeric group_id: the line, no 'Find it in the list'", async () => {
-    api.create.mockRejectedValue(apiError("bcc_conflict", 409, { reason: "topic_exists", group_id: "31" }));
-    renderScreen();
-    const form = await openAddForm();
-    fillAddForm(form);
-    submitAdd(form);
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(HALL_COPY.topicExists);
-    expect(within(alert).queryByRole("button", { name: HALL_COPY.findInList })).toBeNull();
   });
 
   it.each([
@@ -706,7 +697,6 @@ describe("Add a Hall — 409 and other failures (never the server's text)", () =
     fillAddForm(form);
     submitAdd(form);
     expect(await screen.findByRole("alert")).toHaveTextContent(copy);
-    expect(screen.queryByRole("button", { name: HALL_COPY.findInList })).toBeNull();
     noRawText();
     await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
   });

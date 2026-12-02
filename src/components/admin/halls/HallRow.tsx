@@ -34,7 +34,6 @@ export interface HallRowProps {
   onCancelEdit: () => void;
   onSaved: (res: UpdateAdminHallResponse) => void;
   onGone: () => void;
-  onFindInList: (topicLabel: string) => void;
 }
 
 export function HallRow({
@@ -44,7 +43,6 @@ export function HallRow({
   onCancelEdit,
   onSaved,
   onGone,
-  onFindInList,
 }: HallRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
@@ -99,7 +97,6 @@ export function HallRow({
             onSaved(res);
           }}
           onGone={onGone}
-          onFindInList={onFindInList}
         />
       ) : (
         <div className="flex justify-end">
