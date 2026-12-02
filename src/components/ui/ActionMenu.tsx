@@ -16,9 +16,9 @@
  * own "⋯" markup). This component is the labelled, grouped rendering.
  *
  * Deliberately narrow: a trigger, optional labelled groups, and items.
- * No submenus, no checkable items, no typeahead, no portal — the profile
- * caption is a normal flow container and the menu is short enough that
- * arrow keys and Home/End cover it.
+ * No submenus, no checkable items, no portal — the profile caption is a
+ * normal flow container. Typeahead comes from useMenuButton, which every
+ * menu on the hook shares.
  *
  * ## Keyboard contract (APG menu button, implemented in useMenuButton)
  *
@@ -29,10 +29,13 @@
  *            Home / End                → first / last
  *            Escape                    → close, focus returns to trigger
  *            Tab                       → close (focus proceeds naturally)
+ *            a letter (or a prefix)    → the next enabled item starting
+ *                                          with it, wrapping
  *            outside click             → close
  *
- * Disabled items are skipped by arrow navigation rather than focused and
- * then refused, so a keyboard user never lands somewhere inert.
+ * Disabled items are skipped by arrow navigation and by typeahead rather
+ * than focused and then refused, so a keyboard user never lands somewhere
+ * inert.
  *
  * Hover opens nothing. That is the whole point: the controls this
  * replaced were hover-revealed overlays, invisible on touch.
