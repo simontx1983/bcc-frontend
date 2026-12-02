@@ -932,7 +932,7 @@ function InlineStatusComposer({
                   className={
                     "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
                     (hasPhoto
-                      ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent)]"
+                      ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                       : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
                   }
                 >
@@ -953,7 +953,7 @@ function InlineStatusComposer({
                     className={
                       "bcc-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[9px] transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
                       (hasGif || gifPickerOpen
-                        ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent)]"
+                        ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                         : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
                     }
                   >
@@ -1373,15 +1373,23 @@ function StatusForm({
 // reviewer can never mis-target their post.
 // ─────────────────────────────────────────────────────────────────────
 
-const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
+/*
+ * Each grade's hue colours its MARK (the dot and the selected bar), never
+ * its label: the label stays in the theme text colour (doctrine §5.4,
+ * "colour the mark, not the word"). Every mark clears 3:1 on the card in
+ * both themes. NEUTRAL was `--blueprint`, a theme-blind dark blue at
+ * 1.09:1 on the dark card, so its label and bar all but vanished in dark
+ * mode (UI audit B-03).
+ */
+export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   key: ReviewGrade;
   label: string;
   description: string;
-  accent: string;
+  mark: string;
 }> = [
-  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", accent: "var(--verified)" },
-  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", accent: "var(--blueprint)" },
-  { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  accent: "var(--bcc-text-safety)" },
+  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", mark: "var(--verified)" },
+  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", mark: "var(--bcc-text-secondary)" },
+  { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  mark: "var(--bcc-text-safety)" },
 ];
 
 /**
@@ -1493,15 +1501,17 @@ function ReviewForm({
                 className={
                   "rounded-sm border px-3 py-3 text-left transition " +
                   (active
-                    ? "border-bcc-accent bg-bcc-surface-hover"
+                    ? "border-[var(--bcc-accent-indicator)] bg-bcc-surface-hover"
                     : "border-bcc-border bg-bcc-surface-hover hover:border-bcc-border-strong")
                 }
-                style={active ? { boxShadow: `inset 0 -3px 0 ${opt.accent}` } : {}}
+                style={active ? { boxShadow: `inset 0 -3px 0 ${opt.mark}` } : {}}
               >
-                <span
-                  className="bcc-stencil block text-[12px] tracking-[0.2em]"
-                  style={{ color: opt.accent }}
-                >
+                <span className="bcc-stencil flex items-center gap-2 text-[12px] tracking-[0.2em] text-bcc-text">
+                  <span
+                    aria-hidden
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: opt.mark }}
+                  />
                   {opt.label}
                 </span>
                 <span className="mt-1 block font-serif text-[13px] text-bcc-text-secondary">
@@ -1531,7 +1541,7 @@ function ReviewForm({
           rows={6}
           maxLength={REVIEW_BODY_MAX_LENGTH + 200}
           disabled={pending}
-          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60 sm:min-h-[140px]"
+          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
         />
         <p className={`bcc-mono mt-1 text-[11px] ${counterTone}`}>
           {length} / {REVIEW_BODY_MAX_LENGTH}

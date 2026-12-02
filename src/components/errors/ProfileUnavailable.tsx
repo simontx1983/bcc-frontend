@@ -101,8 +101,6 @@ export function ProfileUnavailable({
    */
   isBusy?: boolean;
 }) {
-  const canReload = reason === "temporary" && onRetry !== undefined;
-
   return (
     <section
       className="mx-auto max-w-xl px-4 py-10 text-center"
@@ -120,8 +118,12 @@ export function ProfileUnavailable({
       ) : (
         <LoadFailure message={COPY[reason]} />
       )}
-      {/* The recovery action and its warning: see ReloadControl. */}
-      {canReload && (
+      {/*
+        The recovery action, named for what it may actually do ("reload",
+        not "retry"), with its warning read BEFORE it is pressed. Why, with
+        the measurement: `ReloadControl`'s docblock.
+      */}
+      {reason === "temporary" && onRetry !== undefined && (
         <ReloadControl onReload={onRetry} isBusy={isBusy} testIdPrefix="profile" />
       )}
 

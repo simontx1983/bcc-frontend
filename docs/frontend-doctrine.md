@@ -40,10 +40,10 @@ bcc-frontend is one of five sibling repos under `github.com/simontx1983/`:
 
 Two on-disk layouts exist and both are legitimate:
 
-- **Phillip's (umbrella) layout** — plugins nested inside a Local-by-Flywheel
+- **The umbrella layout** (the project owner's machine) — plugins nested inside a Local-by-Flywheel
   WordPress install, umbrella repo at the root. The umbrella's `.claude/` hooks
   and skills assume this layout.
-- **Tia's (flat) layout** — the repos checked out side by side in one folder,
+- **The flat layout** (the second engineer's machine) — the repos checked out side by side in one folder,
   with the umbrella cloned as a plain sibling (`Blue-collar-crypto/`).
 
 The umbrella **docs** are layout-agnostic and canonical. Before inventing or
@@ -451,15 +451,29 @@ Separation in this UI comes from **lines**, not from elevation.
 
 - **1px borders are the primary divider.** `border` + `border-bcc-border` is the
   most common structural pairing in the codebase.
-- **Dashed rules are a real motif** — `border-dashed` on a `-t` / `-b` edge, or
-  a full dashed box for a hero region. See
-  [`PageHero`](../src/components/layout/PageHero.tsx), whose entire hero frame is
-  `border border-dashed border-cardstock-edge`.
-- **Radii are tight.** `rounded-sm` (2px) and `rounded-full` are the working
-  scale. `rounded-lg`/`xl`/`2xl` appear on a small number of deliberately
-  soft objects (hovercards, glass modal panels, offcanvas identity card) — not
-  as a default. Squared corners are part of the look; don't round things to
-  "modernize" them.
+- **Dashed rules are a real motif** — `border-dashed` on a `-t` / `-b` edge,
+  e.g. [`CaseFileChrome`](../src/components/disputes/CaseFileChrome.tsx)'s
+  `border-b border-dashed border-bcc-border` and `border-t …` rules.
+- **Radii come from the `--bcc-radius-*` scale, and the soft corners are
+  decided.** The rounded corners stay rather than being squared (the project
+  owner's decision, 2026-12-02, UI audit A7); this replaces the old "radii are
+  tight" rule. The scale lives in `globals.css` and reaches the UI through the
+  shared classes:
+  - `--bcc-radius-md` **10px**: controls (`.bcc-btn`, `.bcc-btn-icon`,
+    `.bcc-nav-item`, the auth inputs and buttons);
+  - `--bcc-radius-lg` **16px**: surfaces (`.bcc-panel`, `.bcc-widget`, the
+    offcanvas identity card, the onboarding and landing panels); the trading
+    card's face is 16px too;
+  - `--bcc-radius-xl` **24px**: the largest floating surfaces (the auth card,
+    16px under 480px wide; the sign-out modal);
+  - `--bcc-radius-sm` 6px for small buttons (`.bcc-btn-sm`) and the focus
+    outline; `--bcc-radius-full` / `50%` for pills, avatars and dots.
+
+  A new surface or control gets its radius by reusing the shared class (§5.13),
+  so it lands on this scale. Don't invent an off-scale radius, and don't square
+  or further round a surface on your own: the scale is the decided look, not
+  drift. Inside components, Tailwind's `rounded-sm` (2px) and `rounded-full`
+  remain the common utilities for small marks (tags, inline chips, badges).
 - **Shadows are close to absent.** There are ~16 `shadow-*` utilities in the
   whole app. `.bcc-paper` and the trading card carry their own shadow because
   they are physical objects; almost nothing else should. If you are reaching for
@@ -494,10 +508,16 @@ The UI is dense. Use the rhythm already in place rather than the unused
   (`/members`, `/members/mentors`, `/explore` and its tabs, `/communities`,
   `/watching`). The page then owns its own cap — `max-w-[1560px]` for full-bleed
   grids, `max-w-[1440px]` for hero pages — with `px-4 sm:px-7`.
-- **`PageHero` is the hero grammar** for every profile-style and group-style
-  page: dashed box containing card + action cluster, optional full-width
-  `belowHero` slot, then trust panel, then tabs. Compose it; don't hand-roll a
-  parallel hero.
+- **[`DetailLayout`](../src/components/detail/DetailLayout.tsx) is the one
+  layout for detail pages** (Site Structure A §12; the project owner chose the
+  compact identity header, option B): the page's rail → an owner banner (owner and team
+  only) → `DetailHeader` (avatar or crest, kind word, name, @handle, chips,
+  actions, the card's counts) → tabs and `DetailBody`, a main column beside a
+  300px side column of `SideBlock`s (on phones the side blocks follow the main
+  column). Validator, project, creator, community and Hall pages use it; the
+  member profile moves next. Compose it; don't hand-roll a parallel header. It
+  replaced the old `PageHero` hero card, now deleted; the trading card stays on
+  lists.
 - Content-width helpers in use: `max-w-2xl` (centered empty states, dialogs),
   `max-w-3xl`, `max-w-md` (auth cards), `max-w-prose`.
 - **Layering** (established, don't invent new bands): MobileNav 200 · header 200
@@ -639,7 +659,8 @@ Before building a new screen or component:
    - [`PagerNav`](../src/components/ui/PagerNav.tsx) — PREV / PAGE x / y / NEXT
    - [`Lightbox`](../src/components/ui/Lightbox.tsx),
      [`VerifiedBadge`](../src/components/ui/VerifiedBadge.tsx)
-   - [`PageHero`](../src/components/layout/PageHero.tsx) — profile/group hero
+   - [`DetailLayout`](../src/components/detail/DetailLayout.tsx) — `DetailPage` /
+     `DetailHeader` / `DetailBody` / `SideBlock`, the detail-page layout
    - `.bcc-panel`, `.bcc-paper` / `.bcc-paper-head`, `.bcc-widget`,
      `.bcc-btn` + `-primary` / `-outline` / `-ghost` / `-icon` / `-sm` / `-lg`,
      `.bcc-tab`, `.bcc-nav-item`, `.bcc-mono`, `.bcc-stencil`, `.bcc-avatar-*`,
@@ -650,7 +671,9 @@ Before building a new screen or component:
    (`.bcc-card-interactive`, `.bcc-glass`, `.bcc-post*`, `.bcc-input`,
    `.bcc-label`, `.bcc-field`, `.bcc-badge*`, `.bcc-tabs`, `.bcc-divider`), as do
    the `rounded-bcc-*` and `shadow-bcc-*` Tailwind aliases. They are dead CSS,
-   not the standard — don't adopt them because they look official.
+   not the standard — don't adopt them because they look official. (The
+   radius **tokens** behind `rounded-bcc-*` are live: the shared classes use
+   them, §5.5. Only the Tailwind aliases are unused.)
 
 ### 5.14 Tailwind, inline styles, and tokens
 
@@ -770,7 +793,7 @@ Visual checks (§5):
       literals (§5.4)
 - [ ] Type roles respected: mono for labels, stencil for headings/controls,
       serif for prose (§5.1–5.2)
-- [ ] No new shadow, large radius, gradient or decorative effect that the
+- [ ] No new shadow, off-scale radius, gradient or decorative effect that the
       surrounding UI doesn't already use (§5.5, §5.15)
 - [ ] Reused an existing shared primitive, or stated why none fit (§5.13)
 - [ ] Empty / loading / error states present and drawn from the §5.11 shapes

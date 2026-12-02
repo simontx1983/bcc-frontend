@@ -2,11 +2,19 @@
 
 /**
  * Error boundary for the detail routes (post permalinks). The detail
- * layout wraps this boundary, so its shell stays mounted.
+ * layout wraps this boundary, so its shell stays mounted. Without it, a
+ * throw here reached the root `app/error.tsx`, which replaces the whole
+ * page, chrome included.
  */
 
-import { RouteError } from "@/components/errors/RouteError";
+import { AppErrorPage } from "@/components/errors/AppErrorPage";
 
-export default function DetailRouteError(props: { error: Error & { digest?: string }; reset: () => void }) {
-  return <RouteError {...props} />;
+export default function DetailShellError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  return <AppErrorPage error={error} reset={reset} inShell />;
 }

@@ -24,10 +24,20 @@
  *      only components, to render them: PascalCase names. A function,
  *      hook, constant or `*` fails, even one only passed on as a prop.
  *      Move it to a plain module instead.
+ *      Each component it imports is used only as a JSX tag (`<X …>`), as
+ *      a bare prop value on another component (`<Y prop={X}>`, never on a
+ *      DOM tag like `<div>`, which can't take a reference), in a type
+ *      (`typeof X`, `implements X`), or passed on by an export. On the
+ *      server it is only a reference, so anything that reaches into it
+ *      fails: a call (`X()`), a member (`<X.Sub/>`, `X.displayName`), a
+ *      class `extends X` (run when the class is defined), an argument, an
+ *      assignment, `{X}` as a child.
  *   B. Server code calls no hooks (`useX(`). Next refuses those in the
  *      server graph.
  *
- * Limit: a PascalCase name is trusted to be a component.
+ * Limits: a PascalCase name is trusted to be a component. A component
+ * that a server module re-exports (`export { X } from`) is checked by
+ * name only; its uses in the files that import it from there aren't.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -50,6 +60,8 @@ const parse = (src: string) => ts.createSourceFile("x.tsx", src, ts.ScriptTarget
 interface Imported {
   name: string;
   kind: "default" | "named" | "namespace";
+  /** The binding an import declares (`h` in `{ helper as h }`); null for a re-export. */
+  local: string | null;
 }
 
 interface Edge {
@@ -75,12 +87,17 @@ function edges(src: string): Edge[] {
       const clause = st.importClause;
       if (clause?.isTypeOnly === true) continue;
       const names: Imported[] = [];
-      if (clause?.name !== undefined) names.push({ name: clause.name.text, kind: "default" });
+      if (clause?.name !== undefined) {
+        names.push({ name: clause.name.text, kind: "default", local: clause.name.text });
+      }
       const bindings = clause?.namedBindings;
-      if (bindings !== undefined && ts.isNamespaceImport(bindings)) names.push({ name: "*", kind: "namespace" });
-      else if (bindings !== undefined) {
+      if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
+        names.push({ name: "*", kind: "namespace", local: bindings.name.text });
+      } else if (bindings !== undefined) {
         for (const el of bindings.elements) {
-          if (!el.isTypeOnly) names.push({ name: (el.propertyName ?? el.name).text, kind: "named" });
+          if (!el.isTypeOnly) {
+            names.push({ name: (el.propertyName ?? el.name).text, kind: "named", local: el.name.text });
+          }
         }
       }
       out.push({ spec: st.moduleSpecifier.text, names });
@@ -91,8 +108,8 @@ function edges(src: string): Edge[] {
         clause !== undefined && ts.isNamedExports(clause)
           ? clause.elements
               .filter((el) => !el.isTypeOnly)
-              .map((el) => ({ name: (el.propertyName ?? el.name).text, kind: "named" as const }))
-          : [{ name: "*", kind: "namespace" }];
+              .map((el) => ({ name: (el.propertyName ?? el.name).text, kind: "named" as const, local: null }))
+          : [{ name: "*", kind: "namespace", local: null }];
       out.push({ spec: st.moduleSpecifier.text, names });
     }
   }
@@ -113,6 +130,102 @@ const isComponentName = (name: string) => /^[A-Z]/.test(name) && /[a-z]/.test(na
 /** Rule A for one edge into a client module: the names server code may not take. */
 const forbiddenFromClient = (names: Imported[]) =>
   names.filter((n) => n.kind === "namespace" || !isComponentName(n.name)).map((n) => n.name);
+
+/** One reference to an imported component, and whether rule A allows it. */
+interface ComponentUse {
+  /** The code around the reference: `<Tabs.Panel />` reports `Tabs.Panel`. */
+  use: string;
+  line: number;
+  ok: boolean;
+}
+
+/** `class A extends X`: the parser files it as a type, but it evaluates `X` when the class is defined. */
+function isClassExtends(node: ts.Node): boolean {
+  const clause = node.parent;
+  return (
+    ts.isExpressionWithTypeArguments(node) &&
+    ts.isHeritageClause(clause) &&
+    clause.token === ts.SyntaxKind.ExtendsKeyword &&
+    (ts.isClassDeclaration(clause.parent) || ts.isClassExpression(clause.parent))
+  );
+}
+
+/** Inside a type (`typeof X`, `ComponentProps<typeof X>`, `implements X`): erased, never run. */
+function inType(node: ts.Node): boolean {
+  let p = node.parent;
+  while (ts.isQualifiedName(p)) p = p.parent;
+  return ts.isTypeNode(p) && !isClassExtends(p);
+}
+
+/** A component element (`<Shell>`, `<Ns.Shell>`), not a DOM tag (`<div>`, `<svg:g>`), which can't take a reference. */
+function isComponentTag(tag: ts.JsxTagNameExpression): boolean {
+  if (ts.isJsxNamespacedName(tag)) return false;
+  return !(ts.isIdentifier(tag) && /^[a-z]/.test(tag.text));
+}
+
+/** The identifier names something other than the binding: a member, a key, an attribute, the import itself. */
+function isNotAReference(id: ts.Identifier): boolean {
+  const p = id.parent;
+  if (ts.isImportClause(p) || ts.isImportSpecifier(p) || ts.isNamespaceImport(p)) return true;
+  if (ts.isPropertyAccessExpression(p)) return p.name === id;
+  if (ts.isQualifiedName(p)) return p.right === id;
+  return (
+    (ts.isPropertyAssignment(p) ||
+      ts.isJsxAttribute(p) ||
+      ts.isPropertySignature(p) ||
+      ts.isPropertyDeclaration(p) ||
+      ts.isMethodDeclaration(p)) &&
+    p.name === id
+  );
+}
+
+/** The ways a client reference works in server code: rendered, passed as a prop, typed, or exported. */
+function isAllowedUse(id: ts.Identifier): boolean {
+  const p = id.parent;
+  if ((ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p) || ts.isJsxClosingElement(p)) && p.tagName === id) {
+    return true;
+  }
+  if (ts.isJsxExpression(p) && ts.isJsxAttribute(p.parent) && p.expression === id) {
+    // JsxAttribute › JsxAttributes › the opening or self-closing element.
+    const element = p.parent.parent.parent;
+    return isComponentTag(element.tagName);
+  }
+  if (ts.isExportSpecifier(p) || (ts.isExportAssignment(p) && p.expression === id)) return true;
+  return inType(id);
+}
+
+/** The code to report for a failing use: the whole `extends X` clause or `prop={X}` attribute, else the parent. */
+function reportedCode(id: ts.Identifier, sf: ts.SourceFile): string {
+  const p = id.parent;
+  if (isClassExtends(p)) return p.parent.getText(sf);
+  if (ts.isJsxExpression(p) && ts.isJsxAttribute(p.parent)) return p.parent.getText(sf);
+  return p.getText(sf);
+}
+
+/** Rule A, second half: every reference to `local` (a component imported from a client module) in `src`. */
+function componentUses(src: string, local: string): ComponentUse[] {
+  const sf = parse(src);
+  const out: ComponentUse[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && node.text === local && !isNotAReference(node)) {
+      const ok = isAllowedUse(node);
+      out.push({
+        use: ok ? local : reportedCode(node, sf),
+        line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+        ok,
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** Rule A on one import from a client module: each reference to each component it takes. */
+const clientComponentUses = (src: string, names: Imported[]): ComponentUse[] =>
+  names
+    .filter((n) => n.kind !== "namespace" && isComponentName(n.name) && n.local !== null)
+    .flatMap((n) => componentUses(src, n.local as string));
 
 /** Rule B: the hooks a module calls, as `useX(` or `React.useX(`. */
 function hookCalls(src: string): string[] {
@@ -157,6 +270,8 @@ function scan() {
   const entries = walk(join(SRC, "app")).filter((p) => ENTRY.test(basename(p)) && !isClientModule(read(p)));
   const server = new Set<string>();
   const clientImports: string[] = [];
+  const clientUses: string[] = [];
+  let allowedUses = 0;
   const hooks: string[] = [];
   const queue = [...entries];
   while (queue.length > 0) {
@@ -172,12 +287,16 @@ function scan() {
         for (const n of forbiddenFromClient(names)) {
           clientImports.push(`${rel(file)} takes ${n} from the client module ${rel(target)}`);
         }
+        for (const u of clientComponentUses(src, names)) {
+          if (u.ok) allowedUses += 1;
+          else clientUses.push(`${rel(file)}:${u.line} uses \`${u.use}\`, a reference into the client module ${rel(target)}`);
+        }
       } else {
         queue.push(target);
       }
     }
   }
-  return { entries, server: new Set([...server].map(rel)), clientImports, hooks };
+  return { entries, server: new Set([...server].map(rel)), clientImports, clientUses, allowedUses, hooks };
 }
 
 const result = scan();
@@ -212,49 +331,113 @@ describe("the scanner sees what it must", () => {
       {
         spec: "@/components/ui/SectionTabs",
         names: [
-          { name: "SectionTabs", kind: "named" },
-          { name: "withActiveCount", kind: "named" },
+          { name: "SectionTabs", kind: "named", local: "SectionTabs" },
+          { name: "withActiveCount", kind: "named", local: "withActiveCount" },
         ],
       },
-      { spec: "next/link", names: [{ name: "Link", kind: "default" }] },
-      { spec: "./all", names: [{ name: "*", kind: "namespace" }] },
+      { spec: "next/link", names: [{ name: "Link", kind: "default", local: "Link" }] },
+      { spec: "./all", names: [{ name: "*", kind: "namespace", local: "All" }] },
       {
         spec: "./mixed",
         names: [
-          { name: "Def", kind: "default" },
-          { name: "helper", kind: "named" },
+          { name: "Def", kind: "default", local: "Def" },
+          { name: "helper", kind: "named", local: "h" },
         ],
       },
       {
         spec: "./multi",
         names: [
-          { name: "A", kind: "named" },
-          { name: "b", kind: "named" },
+          { name: "A", kind: "named", local: "A" },
+          { name: "b", kind: "named", local: "b" },
         ],
       },
       { spec: "./side-effect", names: [] },
       {
         spec: "./wizard",
         names: [
-          { name: "isValidStep", kind: "named" },
-          { name: "Wizard", kind: "named" },
+          { name: "isValidStep", kind: "named", local: null },
+          { name: "Wizard", kind: "named", local: null },
         ],
       },
-      { spec: "./barrel", names: [{ name: "*", kind: "namespace" }] },
+      { spec: "./barrel", names: [{ name: "*", kind: "namespace", local: null }] },
       { spec: "./Lazy", names: [] },
     ]);
   });
 
   it("rule A lets components through and stops everything else", () => {
     const names: Imported[] = [
-      { name: "SectionTabs", kind: "named" },
-      { name: "withActiveCount", kind: "named" },
-      { name: "useThing", kind: "named" },
-      { name: "HALLS_TAB_HREF", kind: "named" },
-      { name: "*", kind: "namespace" },
-      { name: "Panel", kind: "default" },
+      { name: "SectionTabs", kind: "named", local: "SectionTabs" },
+      { name: "withActiveCount", kind: "named", local: "withActiveCount" },
+      { name: "useThing", kind: "named", local: "useThing" },
+      { name: "HALLS_TAB_HREF", kind: "named", local: "HALLS_TAB_HREF" },
+      { name: "*", kind: "namespace", local: "All" },
+      { name: "Panel", kind: "default", local: "Panel" },
     ];
     expect(forbiddenFromClient(names)).toEqual(["withActiveCount", "useThing", "HALLS_TAB_HREF", "*"]);
+  });
+
+  /** The rule A verdicts for `body`, in a file that imports Tabs from a client module. */
+  const tabsUses = (body: string) => {
+    const src = `import { Tabs } from "./client";\n${body}`;
+    return clientComponentUses(src, edges(src)[0]?.names ?? []);
+  };
+
+  it("rule A: a component from a client module may be rendered, passed as a prop, typed or exported", () => {
+    const allowed = [
+      "const a = <Tabs />;",
+      "const a = <Tabs items={x}>child</Tabs>;",
+      "const a = <Shell icon={Tabs} />;",
+      "const a = <Ns.Shell icon={Tabs} />;",
+      "type P = React.ComponentProps<typeof Tabs>;",
+      "class A implements Tabs {}",
+      "interface I extends Tabs {}",
+      "export default Tabs;",
+      "export { Tabs };",
+    ];
+    for (const body of allowed) {
+      const uses = tabsUses(body);
+      expect(uses.length, body).toBeGreaterThan(0);
+      expect(uses.filter((u) => !u.ok), body).toEqual([]);
+    }
+    // Other things that happen to be called Tabs aren't references to it.
+    expect(tabsUses('const o = { Tabs: 1 }; o.Tabs; const a = <div data-x={o.Tabs} />;')).toEqual([]);
+  });
+
+  it("rule A: anything that reaches into the reference fails, with what it did and where", () => {
+    const bad: Array<[string, string]> = [
+      ["Tabs();", "Tabs()"],
+      ["const a = <Tabs.Panel />;", "Tabs.Panel"],
+      ['Tabs.displayName = "Tabs";', "Tabs.displayName"],
+      ["const n = Tabs.displayName;", "Tabs.displayName"],
+      ["render(Tabs);", "render(Tabs)"],
+      ["const C = Tabs;", "C = Tabs"],
+      ["const a = <div>{Tabs}</div>;", "{Tabs}"],
+      ["const a = <Shell {...{ icon: Tabs }} />;", "icon: Tabs"],
+      ["new Tabs();", "new Tabs()"],
+      // A class's `extends` runs when the class is defined; `implements` (allowed) is a type.
+      ["class A extends Tabs {}", "extends Tabs"],
+      ["const C = class extends Tabs {};", "extends Tabs"],
+      // A DOM tag can't take a reference as a prop; only a component can.
+      ["const a = <div onClick={Tabs} />;", "onClick={Tabs}"],
+      ["const a = <svg:g data={Tabs} />;", "data={Tabs}"],
+    ];
+    for (const [body, use] of bad) {
+      expect(tabsUses(body), body).toEqual([{ use, line: 2, ok: false }]);
+    }
+  });
+
+  it("rule A follows the local name of an aliased or default import", () => {
+    const src = [
+      'import Panel, { Wizard as W } from "./client";',
+      "const a = <Panel />;",
+      "W();",
+      "const b = Panel.displayName;",
+    ].join("\n");
+    expect(clientComponentUses(src, edges(src)[0]?.names ?? [])).toEqual([
+      { use: "Panel", line: 2, ok: true },
+      { use: "Panel.displayName", line: 4, ok: false },
+      { use: "W()", line: 3, ok: false },
+    ]);
   });
 
   it("rule B finds hook calls, not hooks in comments or strings", () => {
@@ -308,6 +491,12 @@ describe("the scan reaches the real server code", () => {
 describe("the boundary holds", () => {
   it("A: server code takes only components from client modules", () => {
     expect(result.clientImports).toEqual([]);
+  });
+
+  it("A: and only renders them, passes them as props, types or exports them", () => {
+    expect(result.clientUses).toEqual([]);
+    // Not blind: the scan checked real uses (170 on main at #470).
+    expect(result.allowedUses).toBeGreaterThan(100);
   });
 
   it("B: server code calls no hooks", () => {

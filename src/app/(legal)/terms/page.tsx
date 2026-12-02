@@ -14,7 +14,7 @@ export default function TermsPage() {
     <LegalDoc
       docKey="terms"
       title="Terms of Service"
-      intro={`These terms are a binding agreement between you and ${LEGAL.entity} ("we", "us", "our") governing your access to and use of ${LEGAL.brand} (the "Service"). Read them carefully — by using the Service you agree to them.`}
+      intro={`These terms are a binding agreement between you and ${LEGAL.entity}, doing business as ${LEGAL.dba} ("we", "us", "our"), governing your access to and use of ${LEGAL.brand} (the "Service"). Read them carefully — by using the Service you agree to them.`}
     >
       <LegalSection n={1} heading="Acceptance of these terms">
         <LegalP>
@@ -31,7 +31,32 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={2} heading="Eligibility">
+      <LegalSection n={2} heading="A social platform, not financial advice">
+        <LegalP>
+          {LEGAL.brand} is a social media platform operated by {LEGAL.entity}.
+          It is a place for members to connect, post, and share information and
+          opinions. We are not a broker, dealer, exchange, investment adviser,
+          or financial institution, and <strong>we do not give financial,
+          investment, tax, or legal advice.</strong>
+        </LegalP>
+        <LegalP>
+          Trust ratings, tiers, ranks, reviews, vouches, and other signals on the
+          Service describe activity on the Service and on public blockchains.{" "}
+          <strong>A high trust rating is not an endorsement or a
+          recommendation, and it does not mean that a member, project,
+          validator, token, or any other asset is a good investment.</strong>
+        </LegalP>
+        <LegalP>
+          Posts, reviews, and other content are the views of the members who
+          post them, not ours. <strong>By using the Service you agree to do
+          your own research</strong> and, where appropriate, to consult a
+          qualified professional before making any financial decision. You
+          agree not to rely on the Service, on any member, or on any trust
+          rating as the basis for an investment.
+        </LegalP>
+      </LegalSection>
+
+      <LegalSection n={3} heading="Eligibility">
         <LegalP>You may use the Service only if you:</LegalP>
         <LegalUL>
           <li>are at least 18 years old and have the legal capacity to enter into these terms;</li>
@@ -45,20 +70,20 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={3} heading="Accounts and security">
+      <LegalSection n={4} heading="Accounts and security">
         <LegalP>
           You must provide accurate information when registering and keep it
           current. You are responsible for all activity under your account and
           for maintaining the confidentiality of your credentials. Notify us
           promptly at{" "}
-          <a href={`mailto:${LEGAL.legalEmail}`} className="text-[var(--bcc-accent)] underline">{LEGAL.legalEmail}</a>{" "}
+          <a href={`mailto:${LEGAL.legalEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.legalEmail}</a>{" "}
           of any unauthorized use. One person or entity may not maintain
           multiple accounts to manipulate reputation, disputes, or any other
           feature of the Service.
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={4} heading="Wallets, on-chain activity, and no custody">
+      <LegalSection n={5} heading="Wallets, on-chain activity, and no custody">
         <LegalP>
           The Service lets you link blockchain wallet addresses by signing a
           message to prove control. <strong>We never take custody of your
@@ -73,7 +98,7 @@ export default function TermsPage() {
         </LegalUL>
       </LegalSection>
 
-      <LegalSection n={5} heading="Acceptable use">
+      <LegalSection n={6} heading="Acceptable use">
         <LegalP>You agree not to, and not to attempt to:</LegalP>
         <LegalUL>
           <li>create fake, duplicate, or automated accounts, or otherwise manipulate trust scores, reputation, attestations, votes, disputes, or on-chain gating;</li>
@@ -86,7 +111,7 @@ export default function TermsPage() {
         </LegalUL>
       </LegalSection>
 
-      <LegalSection n={6} heading="Trust, reputation, and disputes">
+      <LegalSection n={7} heading="Trust, reputation, and disputes">
         <LegalP>
           The Service computes and displays trust scores, reputation tiers,
           attestations, and community dispute outcomes. These are informational
@@ -100,7 +125,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={7} heading="Your content">
+      <LegalSection n={8} heading="Your content">
         <LegalP>
           You retain ownership of the content you submit (posts, comments,
           profile information, media). You grant us a worldwide, non-exclusive,
@@ -112,7 +137,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={8} heading="Fraud prevention and monitoring">
+      <LegalSection n={9} heading="Fraud prevention and monitoring">
         <LegalP>
           To protect the integrity of the Service, we use automated
           fraud-prevention measures including device checks, device
@@ -124,7 +149,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={9} heading="Intellectual property">
+      <LegalSection n={10} heading="Intellectual property">
         <LegalP>
           The Service, including its software, design, text, graphics, and
           trademarks, is owned by us or our licensors and protected by
@@ -136,7 +161,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={10} heading="Third-party services">
+      <LegalSection n={11} heading="Third-party services">
         <LegalP>
           The Service integrates third-party services (for example, blockchain
           RPC and data providers, single sign-on providers, media providers,
@@ -146,7 +171,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={11} heading="Disclaimers">
+      <LegalSection n={12} heading="Disclaimers">
         <LegalP>
           THE SERVICE IS PROVIDED &quot;AS IS&quot; AND &quot;AS AVAILABLE&quot;
           WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED, OR STATUTORY,
@@ -162,7 +187,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={12} heading="Limitation of liability">
+      <LegalSection n={13} heading="Limitation of liability">
         <LegalP>
           TO THE MAXIMUM EXTENT PERMITTED BY LAW, WE AND OUR AFFILIATES,
           OFFICERS, EMPLOYEES, AND AGENTS WILL NOT BE LIABLE FOR ANY INDIRECT,
@@ -176,7 +201,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={13} heading="Indemnification">
+      <LegalSection n={14} heading="Indemnification">
         <LegalP>
           You agree to indemnify and hold us harmless from any claims,
           liabilities, damages, losses, and expenses (including reasonable legal
@@ -185,7 +210,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={14} heading="Suspension and termination">
+      <LegalSection n={15} heading="Suspension and termination">
         <LegalP>
           You may stop using the Service and request account deletion at any
           time. We may suspend or terminate your access, with or without notice,
@@ -196,7 +221,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={15} heading="Changes to the Service and these terms">
+      <LegalSection n={16} heading="Changes to the Service and these terms">
         <LegalP>
           We may modify or discontinue the Service or these terms at any time. If
           we make material changes, we will update the effective date and, where
@@ -205,7 +230,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={16} heading="Governing law and disputes">
+      <LegalSection n={17} heading="Governing law and disputes">
         <LegalP>
           These terms are governed by the laws of {LEGAL.jurisdiction}, without
           regard to conflict-of-laws rules. Any dispute will be subject to the
@@ -217,7 +242,7 @@ export default function TermsPage() {
         </LegalP>
       </LegalSection>
 
-      <LegalSection n={17} heading="Miscellaneous">
+      <LegalSection n={18} heading="Miscellaneous">
         <LegalP>
           These terms, together with the Privacy Policy and Cookie Policy, are
           the entire agreement between you and us regarding the Service. If any
@@ -228,8 +253,8 @@ export default function TermsPage() {
         </LegalP>
         <LegalP>
           Notices to us may be sent to{" "}
-          <a href={`mailto:${LEGAL.legalEmail}`} className="text-[var(--bcc-accent)] underline">{LEGAL.legalEmail}</a>.
-          {" "}{LEGAL.entity} is based in {LEGAL.address}.
+          <a href={`mailto:${LEGAL.legalEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.legalEmail}</a>.
+          {" "}{LEGAL.entity}, doing business as {LEGAL.dba}, is based in {LEGAL.address}.
         </LegalP>
       </LegalSection>
     </LegalDoc>

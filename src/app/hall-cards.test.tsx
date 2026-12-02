@@ -125,7 +125,7 @@ describe("1–2. which card the Halls tab draws", () => {
 describe("3. a Hall card's counts", () => {
   const face = (card: Card) =>
     render(
-      <CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} canEditAvatar={false} />,
+      <CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} />,
     );
 
   // What a community card carries on the wire today (§3.2.4), plus the
@@ -205,7 +205,7 @@ describe("4. topic Halls 2b (bcc-trust #908): the server names the Hall's kind",
         flipped={false}
         onFlip={() => {}}
         isPulled={false}
-        canEditAvatar={false}
+       
       />,
     );
     expect(screen.getByText("TOPIC HALL")).toBeInTheDocument();

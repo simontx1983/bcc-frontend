@@ -201,7 +201,7 @@ export function FeedTabs({ active, onChange }: FeedTabsProps) {
           onClick={handleExpandTap}
           aria-label={`Change feed (${activeTab?.label ?? "For You"}) — tap to open`}
           className={
-            "flex h-[42px] w-[42px] items-center justify-center rounded-full text-[var(--bcc-accent)] " +
+            "flex h-[42px] w-[42px] items-center justify-center rounded-full text-[var(--bcc-accent-text)] " +
             (reducedMotion ? "" : "motion-safe:transition-opacity motion-safe:duration-200")
           }
           style={{

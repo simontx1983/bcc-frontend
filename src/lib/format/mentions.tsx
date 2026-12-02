@@ -106,7 +106,7 @@ export function renderTextWithMentions(
       >
         <Link
           href={`/u/${m.handle}` as Route}
-          className="text-[var(--bcc-accent)] hover:underline"
+          className="text-[var(--bcc-accent-text)] hover:underline"
         >
           @{m.display_name}
         </Link>

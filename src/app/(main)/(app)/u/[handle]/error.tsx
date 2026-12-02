@@ -3,10 +3,12 @@
 /**
  * Profile-segment error boundary.
  *
- * It sits inside the app shell, so nav, search and sidebars stay mounted
- * and the viewer keeps every exit the app normally gives them. It keeps
- * profile-specific copy and exits; every other route in the shell uses
- * `RouteError` through `(app)/error.tsx` and `(detail)/error.tsx`.
+ * Scoped to `/u/[handle]` rather than added higher up: a segment boundary
+ * replaces only its own subtree, so the `(main)` chrome — nav, search,
+ * sidebars — stays mounted and the viewer keeps every exit the app
+ * normally gives them. The root boundaries (`app/error.tsx`, and
+ * `app/global-error.tsx` when the root layout itself fails) replace the
+ * whole page.
  *
  * ## Why this boundary does not classify the error itself
  *
@@ -25,13 +27,20 @@
  * `notFound()` is unaffected: Next routes it to the nearest
  * `not-found.tsx` boundary, never to `error.tsx`.
  *
- * The recovery (refresh AND reset in one transition, one attempt per
- * failure, Sentry reporting) is `useBoundaryReload`; its docblock records
- * the measurements behind it.
+ * ## The recovery
+ *
+ * `useBoundaryRetry` (`src/hooks/useBoundaryRetry.ts`) holds it, with the
+ * measurements behind it: `router.refresh()` AND `reset()` in one
+ * transition, NOT guaranteed to be a soft refresh (so the control is
+ * labelled a reload, with a warning), and latched against re-entry rather
+ * than disabled.
  */
 
+import * as Sentry from "@sentry/nextjs";
+import { useEffect } from "react";
+
 import { ProfileUnavailable } from "@/components/errors/ProfileUnavailable";
-import { useBoundaryReload } from "@/components/errors/use-boundary-reload";
+import { useBoundaryRetry } from "@/hooks/useBoundaryRetry";
 
 export default function ProfileError({
   error,
@@ -40,6 +49,18 @@ export default function ProfileError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const { reload, isReloading } = useBoundaryReload(error, reset);
-  return <ProfileUnavailable reason="temporary" onRetry={reload} isBusy={isReloading} />;
+  const { retry, isRetrying } = useBoundaryRetry(error, reset);
+
+  useEffect(() => {
+    // The detail goes to Sentry, never to the page.
+    Sentry.captureException(error);
+  }, [error]);
+
+  return (
+    // `contents`: no box of its own. The marker keeps the opening logo
+    // animation off an error page (UI audit B-02; see preloader-gate.ts).
+    <div className="contents" data-bcc-no-preloader="">
+      <ProfileUnavailable reason="temporary" onRetry={retry} isBusy={isRetrying} />
+    </div>
+  );
 }

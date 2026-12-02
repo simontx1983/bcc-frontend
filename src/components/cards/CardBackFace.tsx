@@ -23,6 +23,8 @@ import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
 import { CommunityDossierBack } from "@/components/cards/CommunityDossier";
 import { MemberDossierBack } from "@/components/cards/MemberDossier";
 import type { Card } from "@/lib/api/types";
+import { kindTextColor } from "@/components/cards/kind-text-color";
+import { displayHandle } from "@/lib/format";
 
 export function CardBackFace({
   card,
@@ -49,7 +51,7 @@ export function CardBackFace({
             lineHeight: 1,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
-            color: kindColor,
+            color: kindTextColor(card.card_kind),
           }}
         >
           {card.card_kind}
@@ -73,7 +75,7 @@ export function CardBackFace({
                 className="bcc-mono truncate"
                 style={{ fontSize: 9, color: "var(--bcc-text-secondary)" }}
               >
-                @{card.handle}
+                @{displayHandle(card.handle)}
               </span>
             )}
           </span>
