@@ -11,6 +11,9 @@
  * on-screen position while the panel is open on mobile.
  */
 
+/** The mobile menu panel's id, for its trigger's `aria-controls`. */
+export const MAIN_OFFCANVAS_ID = "bcc-main-offcanvas";
+
 type Listener = () => void;
 
 let open = false;
