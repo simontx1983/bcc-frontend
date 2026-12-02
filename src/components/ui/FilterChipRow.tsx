@@ -47,12 +47,7 @@ export function FilterChipRow<T extends string | null>({
               type="button"
               onClick={() => onSelect(opt.value)}
               aria-pressed={isActive}
-              className={
-                "bcc-mono min-h-[36px] rounded-sm px-3 py-1.5 text-[10px] tracking-[0.18em] transition " +
-                (isActive
-                  ? "bg-bcc-accent text-bcc-on-accent"
-                  : "bg-bcc-surface-hover text-bcc-text ring-1 ring-bcc-border hover:bg-bcc-surface-active")
-              }
+              className={`min-h-[36px] ${filterChipClass(isActive)}`}
             >
               {opt.label.toUpperCase()}
             </button>
@@ -60,5 +55,21 @@ export function FilterChipRow<T extends string | null>({
         })}
       </div>
     </div>
+  );
+}
+
+/**
+ * The one single-select chip look (doctrine §5.9: selected = accent fill
+ * with on-accent text; pair it with `aria-pressed`). Shared by every chip
+ * group, including ones with no visible label of their own or a larger tap
+ * target (a Hall's MAIN | RANKED channel adds HIT_AREA_44, F-317 M-gr3).
+ * The caller adds the height / tap-target class.
+ */
+export function filterChipClass(active: boolean): string {
+  return (
+    "bcc-mono rounded-sm px-3 py-1.5 text-[10px] tracking-[0.18em] transition " +
+    (active
+      ? "bg-bcc-accent text-bcc-on-accent"
+      : "bg-bcc-surface-hover text-bcc-text ring-1 ring-bcc-border hover:bg-bcc-surface-active")
   );
 }
