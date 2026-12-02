@@ -7802,9 +7802,6 @@ export interface CreateAnnouncementCommentRequest {
  */
 export type FloorLedgerTargetKind = "member" | "validator" | "project" | "creator";
 
-/** A review's verdict. Server-resolved from the stored vote type. */
-export type FloorLedgerGrade = "trust" | "neutral" | "caution";
-
 /** The member who did the thing. Always a member, never a page. */
 export interface FloorLedgerActor {
   handle: string;
@@ -7841,7 +7838,17 @@ export type FloorLedgerItem =
       kind: "review";
       actor: FloorLedgerActor;
       target: FloorLedgerTarget;
-      grade: FloorLedgerGrade;
+      /**
+       * `ReviewGrade`, the SAME alias the composer and the review view-models
+       * use — not a second copy. This PR first declared its own
+       * `FloorLedgerGrade` with an identical union, which is the duplicate a
+       * §11 scan exists to catch; the scan was skipped on the grounds that a
+       * types-only change could not duplicate anything, and that was wrong.
+       *
+       * Server-resolved from the stored vote type, so the client never maps
+       * it.
+       */
+      grade: ReviewGrade;
     }
   | {
       kind: "vouch" | "stand_behind";
