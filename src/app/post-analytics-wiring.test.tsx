@@ -17,7 +17,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FeedItem } from "@/lib/api/types";
+import type { FeedItem, FeedItemPermission } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({
@@ -93,7 +93,7 @@ describe("2. the post page's stats disclosure is the server's call", () => {
     permissions: {},
     links: { self: "/post/feed_1", author: "/u/anvil" },
   };
-  const item = (permissions: Record<string, unknown>) => ({ ...BASE, permissions }) as unknown as FeedItem;
+  const item = (permissions: Record<string, FeedItemPermission>) => ({ ...BASE, permissions }) as unknown as FeedItem;
 
   beforeAll(() => {
     window.matchMedia = ((q: string) => ({
@@ -107,7 +107,8 @@ describe("2. the post page's stats disclosure is the server's call", () => {
   });
   afterEach(cleanup);
 
-  function show(permissions: Record<string, unknown>) {
+  // Typed as the server's real entry, so a fixture it would never send fails tsc.
+  function show(permissions: Record<string, FeedItemPermission>) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     render(
       <QueryClientProvider client={qc}>
@@ -123,7 +124,7 @@ describe("2. the post page's stats disclosure is the server's call", () => {
   });
 
   it("not the author → no disclosure, and nothing is requested to find out", () => {
-    show({ can_view_analytics: { allowed: false, unlock_hint: null, reason_code: "not_author" } });
+    show({ can_view_analytics: { allowed: false, unlock_hint: null } });
     expect(disclosure()).toBeNull();
     expect(getMyPostAnalytics).not.toHaveBeenCalled();
   });

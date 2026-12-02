@@ -1423,12 +1423,12 @@ export interface FeedItem {
    */
   comment_count?: number;
   /**
-   * Keyed by capability. F-324 adds `can_view_analytics` (bcc-trust, SA5):
-   * `allowed: true` for the post's author only, `{allowed: false,
-   * unlock_hint: null, reason_code: "not_author"}` for everyone else. The
-   * post's stats disclosure renders only when it is allowed; an ABSENT
-   * entry (a backend before it) means no disclosure. The client never
-   * compares the author with the viewer.
+   * Keyed by capability. F-324 adds `can_view_analytics` (bcc-trust, SA5),
+   * the same two keys as every entry here: `allowed: true` for the post's
+   * author only, `allowed: false` for everyone else. The post's stats
+   * disclosure renders only when it is allowed; an ABSENT entry (a backend
+   * before it) means no disclosure. The client reads `allowed` only and
+   * never compares the author with the viewer.
    */
   permissions: Record<string, FeedItemPermission>;
   links: {
