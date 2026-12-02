@@ -51,6 +51,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import type { CardMessaging, CardPermissions } from "@/lib/api/types";
 import { reasonCode } from "@/lib/permissions";
 import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
@@ -58,15 +59,13 @@ import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
 /** Generic, identity-free line for the collapsed `unavailable` state. */
 const UNAVAILABLE_LINE = "Messaging temporarily unavailable";
 
-const BUTTON_BASE_CLASS =
-  "bcc-mono mt-4 inline-flex w-fit items-center gap-2 border-2 px-3 py-1.5 " +
-  "text-[11px] tracking-[0.18em] transition";
-
-const BUTTON_ENABLED_CLASS =
-  "border-bcc-border text-bcc-text hover:bg-bcc-surface-active";
-
-const BUTTON_DISABLED_CLASS =
-  "cursor-not-allowed border-cardstock-edge/40 text-cardstock-deep/60";
+/**
+ * The shared secondary button (UI audit A9): Message sits beside Watch and
+ * Share in the detail header, so it is the same outlined button, not a
+ * bordered mono box that read like a text field. Locked, it is the same
+ * button `disabled` (`.bcc-btn:disabled` dims it), with the hint under it.
+ */
+const BUTTON_CLASS = `${BUTTON_ROLE.secondary} mt-4`;
 
 export interface MessageValidatorButtonProps {
   /** Page id of the validator — the `page_id` the composer will send. */
@@ -105,7 +104,7 @@ export function MessageValidatorButton({
         return (
           <Link
             href={`/login?callbackUrl=${encodeURIComponent(composer)}` as Route}
-            className={`${BUTTON_BASE_CLASS} ${BUTTON_ENABLED_CLASS}`}
+            className={BUTTON_CLASS}
           >
             {action.hint}
           </Link>
@@ -118,7 +117,7 @@ export function MessageValidatorButton({
             disabled
             aria-disabled
             title={action.hint}
-            className={`${BUTTON_BASE_CLASS} ${BUTTON_DISABLED_CLASS}`}
+            className={BUTTON_CLASS}
           >
             {action.label}
           </button>
@@ -133,7 +132,7 @@ export function MessageValidatorButton({
       return (
         <Link
           href={action.href as Route}
-          className={`${BUTTON_BASE_CLASS} ${BUTTON_ENABLED_CLASS}`}
+          className={BUTTON_CLASS}
         >
           {action.label}
         </Link>
