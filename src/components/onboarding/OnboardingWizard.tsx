@@ -66,6 +66,7 @@ import { useViewerScope } from "@/hooks/useViewerScope";
 import { useMyWallets } from "@/hooks/useWallets";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { clearPendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
+import { isValidStep, STEP_ORDER, type Step } from "@/lib/onboarding/steps";
 import { setOnboardingProgress } from "@/lib/onboarding/storage";
 import type { HomeChain, MemberProfile } from "@/lib/api/types";
 
@@ -73,31 +74,9 @@ import type { HomeChain, MemberProfile } from "@/lib/api/types";
 // Step machine
 // ─────────────────────────────────────────────────────────────────────
 
-export type Step =
-  | "welcome"
-  | "secure"
-  | "identity"
-  | "trust"
-  | "watching"
-  | "notifications"
-  | "dopamine";
-
-// Ordered for the progress bar. `dopamine` is the send-off — it reads as
-// "done", so the bar sits at 100% there.
-//
-// `secure` is CONDITIONAL (F-332): it exists in the full order so a
-// ?step=secure deep link and the analytics "advanced past" comparison
-// resolve, but it only counts — and is only reachable — for an account
-// without a recovery email. See activeOrder().
-const STEP_ORDER: readonly Step[] = [
-  "welcome",
-  "secure",
-  "identity",
-  "trust",
-  "watching",
-  "notifications",
-  "dopamine",
-];
+// `Step`, `STEP_ORDER` and `isValidStep` live in lib/onboarding/steps.ts:
+// the /onboarding server page calls `isValidStep()`, which it can't do on
+// an export of this client module.
 
 /**
  * How many SCREENS each step actually renders. Only `trust` differs: it is
@@ -130,11 +109,6 @@ export function totalScreens(includeSecure = false): number {
 
 /** 7 — six steps, with `trust` contributing two screens (no `secure` step). */
 export const TOTAL_SCREENS = totalScreens(false);
-
-/** Type guard for a resume deep link's `?step=` query param — untrusted input. */
-export function isValidStep(value: string): value is Step {
-  return (STEP_ORDER as readonly string[]).includes(value);
-}
 
 /**
  * 1-based index of the screen a visitor is looking at, counting the trust
