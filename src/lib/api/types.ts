@@ -4375,9 +4375,17 @@ export interface MemberProgressionRanked {
   /**
    * §15 own-view findings (Rank Phase 8): active findings + reversals
    * from the last 30 days. `[]` when clean; absent on old backends —
-   * both render nothing.
+   * both render nothing. When `findings_unavailable` is true this is `[]`
+   * and means nothing: the list could not be read.
    */
   findings?: RankFinding[];
+  /**
+   * F-539: `true` when the findings could not be read. `findings` is then
+   * `[]`, and must NOT render as a clean file (all or nothing: never a
+   * partial list). Absent (an older backend, or a progression without
+   * `findings`) means `false`, today's behaviour.
+   */
+  findings_unavailable?: boolean;
   quests: MemberQuestProgress;
 }
 
