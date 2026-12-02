@@ -1271,6 +1271,75 @@ export interface FeedItemPermission {
   unlock_hint: string | null;
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// F-324 post analytics (contract §4, v1.153): the view beacon and the
+// author's per-post analytics read. Both routes key on the peepso act_id.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * `POST /posts/:id/view` `source`. There is deliberately no cold-start
+ * value: cold-start views are recorded as `feed`.
+ */
+export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";
+
+/** `POST /posts/:id/view` `kind`. `profile_visit` = a click from the post to its author's profile. */
+export type PostViewKind = "view" | "profile_visit";
+
+/** One source's reach figures. `daily_unique_viewers` is a SUM of daily uniques, never lifetime. */
+export interface PostReachFigures {
+  views: number;
+  daily_unique_viewers: number;
+  profile_visits: number;
+}
+
+/** `reach` — a failed read is `available: false`, never zeros. */
+export type PostAnalyticsReach =
+  | (PostReachFigures & {
+      available: true;
+      /** Only the sources the server sends; a missing source had no views. */
+      by_source: Partial<Record<PostViewSource, PostReachFigures>>;
+    })
+  | { available: false };
+
+/** The four engagement counts; any of them may be listed in `unreadable`. */
+export type PostEngagementCount = "reactions" | "comments" | "reposts" | "saves";
+
+/**
+ * `engagement`. A count listed in `unreadable` is `null` and is left out of
+ * the rate's numerator. `engagement_rate` is per DAILY unique viewer, a
+ * conservative lower bound, and `null` (render "—", never 0%) when there is
+ * nothing to divide by or reach is unavailable.
+ */
+export type PostAnalyticsEngagement =
+  | {
+      available: true;
+      unreadable: PostEngagementCount[];
+      reactions: number | null;
+      comments: number | null;
+      reposts: number | null;
+      saves: number | null;
+      engagement_rate: number | null;
+    }
+  | { available: false };
+
+/** `trust` is permanently unavailable per post: trust is earned on the profile. */
+export interface PostAnalyticsTrust {
+  available: false;
+  reason: "trust_is_profile_scoped" | (string & {});
+}
+
+/**
+ * `GET /me/posts/:id/analytics` — owner only (a foreign, missing or
+ * malformed id is the same 404). Three INDEPENDENT sections: never summed,
+ * blended or ranked against each other.
+ */
+export interface PostAnalytics {
+  act_id: number;
+  reach: PostAnalyticsReach;
+  engagement: PostAnalyticsEngagement;
+  trust: PostAnalyticsTrust;
+}
+
 /**
  * Recent-reactor entry on a FeedItem's social_proof block. Drives the
  * stacked-avatar rail (Sprint 1 cohesion — replaces the text-only
@@ -1353,6 +1422,14 @@ export interface FeedItem {
    * stays. The two share a name and have different origins.
    */
   comment_count?: number;
+  /**
+   * Keyed by capability. F-324 adds `can_view_analytics` (bcc-trust, SA5):
+   * `allowed: true` for the post's author only, `{allowed: false,
+   * unlock_hint: null, reason_code: "not_author"}` for everyone else. The
+   * post's stats disclosure renders only when it is allowed; an ABSENT
+   * entry (a backend before it) means no disclosure. The client never
+   * compares the author with the viewer.
+   */
   permissions: Record<string, FeedItemPermission>;
   links: {
     self: string;

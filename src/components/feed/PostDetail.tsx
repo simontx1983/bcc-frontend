@@ -32,9 +32,12 @@ import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReactorStack } from "@/components/feed/ReactorStack";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
+import { PostStatsPanel } from "@/components/post/PostStatsPanel";
+import { usePostProfileVisit, usePostViewBeacon } from "@/hooks/usePostViewBeacon";
+import { postActId } from "@/lib/api/feed-ids";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
-import type { FeedItem } from "@/lib/api/types";
+import type { FeedItem, PostViewSource } from "@/lib/api/types";
 
 interface PostDetailProps {
   item: FeedItem;
@@ -48,6 +51,12 @@ interface PostDetailProps {
   className?: string;
   /** Opens with the comment composer focused + scrolled into view. */
   focusComposer?: boolean;
+  /**
+   * F-324: the view beacon's source. A post's own page is `direct`, which
+   * is every current host; a future host that embeds the detail view
+   * inside another surface passes that surface's source instead.
+   */
+  viewSource?: PostViewSource;
 }
 
 export function PostDetail({
@@ -58,11 +67,19 @@ export function PostDetail({
   // own slightly roomier detail-page sizing.
   className = "bcc-panel relative flex flex-col gap-3 p-3.5 pb-2.5 sm:p-5 sm:pb-3.5",
   focusComposer = false,
+  viewSource = "direct",
 }: PostDetailProps) {
   // Reactive read seeded by the server fetch (initialData). Renders
   // instantly with no client fetch; mutations patch this cache so the
   // rail below reflects Stoke immediately instead of staying frozen.
   const item = useFeedItem(initialItem.id, initialItem).data;
+  const articleRef = useRef<HTMLElement>(null);
+  usePostViewBeacon(articleRef, item.id, viewSource);
+  const onHeaderClick = usePostProfileVisit(item.id, item.author.handle, viewSource);
+  // F-324: the author's stats. The server decides who may see them
+  // (`can_view_analytics`, author only); absent means no disclosure.
+  const statsActId =
+    item.permissions["can_view_analytics"]?.allowed === true ? postActId(item.id) : null;
   // H8: deleting removes the post from every cached feed and clears its
   // cache entry, but this view keeps rendering from the server-seeded
   // data, so the post stayed on screen with no word that it was gone.
@@ -111,8 +128,10 @@ export function PostDetail({
   }
 
   return (
-    <article className={className}>
-      <header>
+    <article ref={articleRef} className={className}>
+      {/* A click on the author's avatar or name is a profile visit from
+          this post (F-324); the handler ignores every other link. */}
+      <header onClick={onHeaderClick}>
         <AuthorBadge
           author={item.author}
           size="md"
@@ -186,6 +205,8 @@ export function PostDetail({
         timestamp={item.posted_at}
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}
       />
+
+      {statsActId !== null && <PostStatsPanel actId={statsActId} />}
 
       <CommentDrawer
         feedId={item.id}
