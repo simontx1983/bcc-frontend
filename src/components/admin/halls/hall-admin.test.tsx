@@ -607,6 +607,26 @@ describe("Add a Hall — 400 field errors", () => {
     noRawText();
   });
 
+  it.each([
+    ["format", "name", "NAME"],
+    ["format", "description", "DESCRIPTION"],
+    ["format", "topic_label", "TOPIC LABEL"],
+  ])("rule %s on %s (a non-string value) gets the general field line, not the address advice", async (rule, field, label) => {
+    api.create.mockRejectedValue(
+      apiError("bcc_invalid_request", 400, { reason: "invalid_value", field, rule }),
+    );
+    renderScreen();
+    const form = await openAddForm();
+    fillAddForm(form);
+    submitAdd(form);
+
+    const input = within(form).getByLabelText(label);
+    await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+    expect(within(form).getByText(HALL_COPY.fieldRejected)).toBeInTheDocument();
+    expect(within(form).queryByText(HALL_RULE_COPY["format"] as string)).toBeNull();
+    noRawText();
+  });
+
   it("the markup and no_letter lines read as agreed", () => {
     expect(HALL_RULE_COPY["markup"]).toBe("No HTML or links in this field.");
     expect(HALL_RULE_COPY["no_letter"]).toBe("Use at least one letter.");

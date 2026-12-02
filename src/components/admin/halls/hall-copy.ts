@@ -160,10 +160,16 @@ export function hallWriteError(err: unknown): HallWriteError {
     if (field === null) return line(HALL_COPY.formRejected);
     const rule = invalidRule(err);
     // Own keys only: a rule named "toString" must not reach Object.prototype.
-    const message =
+    // `format` also covers a non-string value in ANY field, but its line
+    // describes the address, so it shows only on `topic_slug`.
+    const ruleCopy =
       rule !== null && Object.prototype.hasOwnProperty.call(HALL_RULE_COPY, rule)
-        ? (HALL_RULE_COPY[rule] ?? HALL_COPY.fieldRejected)
-        : HALL_COPY.fieldRejected;
+        ? HALL_RULE_COPY[rule]
+        : undefined;
+    const message =
+      rule === "format" && field !== "topic_slug"
+        ? HALL_COPY.fieldRejected
+        : (ruleCopy ?? HALL_COPY.fieldRejected);
     return { kind: "field", field, message };
   }
   if (isCode(err, "bcc_conflict")) {
