@@ -34,6 +34,7 @@
 import {
   type CSSProperties,
   type MouseEvent,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -165,7 +166,21 @@ export function CardFactory({
     cardRef.current.style.setProperty("--bcc-ry", "0deg");
   };
 
-  const handleFlip = () => setFlipped((prev) => !prev);
+  // The face turning away becomes `inert`, so a flip chip that had focus
+  // would drop it to <body>. When the flip started inside the card, focus
+  // moves to the flip chip on the face now showing.
+  const flipFromInside = useRef(false);
+  const handleFlip = () => {
+    const card = cardRef.current;
+    flipFromInside.current = card !== null && card.contains(document.activeElement);
+    setFlipped((prev) => !prev);
+  };
+  useEffect(() => {
+    if (!flipFromInside.current) return;
+    flipFromInside.current = false;
+    const showing = flipped ? ".bcc-card-back" : ".bcc-card-face:not(.bcc-card-back)";
+    cardRef.current?.querySelector<HTMLElement>(`${showing} .bcc-card-flip-chip`)?.focus();
+  }, [flipped]);
 
   const kindColor = KIND_TO_COLOR_VAR[card.card_kind];
   const kindStyle = useMemo<CSSProperties>(

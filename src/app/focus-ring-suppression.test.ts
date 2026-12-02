@@ -24,9 +24,11 @@
  *
  * In CSS, every rule with `outline: none` needs a `:focus-visible` rule
  * drawing the ring token for the same selector, unless the element is
- * never a Tab stop. That rule must also win: `.x:focus` and
- * `.x:focus-visible` weigh the same, so the ring rule has to come later
- * in the same layer (or be unlayered when the suppression is layered).
+ * never a Tab stop. That rule must also win in the CSS Tailwind builds:
+ * `.x:focus` and `.x:focus-visible` weigh the same, so the ring rule has to
+ * land later. Tailwind strips `@layer` and moves base and component blocks
+ * to its directives at the top, ahead of every unlayered rule
+ * (css-rules.testing.ts, SECTION).
  *
  * A ring means a visible one: `ring-0` and `outline-0` draw nothing, so
  * they don't count.
@@ -332,11 +334,31 @@ describe("every outline: none in CSS has a visible replacement", () => {
     expect(overrides(ring, ring.selector, supp, supp.selector)).toBe(false);
     const fixed = cssRules(".x:focus { outline: none; }\n.x:focus-visible { outline: 2px solid red; }");
     expect(overrides(fixed[1]!, ".x:focus-visible", fixed[0]!, ".x:focus")).toBe(true);
-    // A more specific ring wins wherever it is; an unlayered suppression beats a layered ring.
+    // A more specific ring wins wherever it is written.
     const spec = cssRules(".x:focus-visible { outline: 2px solid red; }\n.x { outline: none; }");
     expect(overrides(spec[0]!, ".x:focus-visible", spec[1]!, ".x")).toBe(true);
+  });
+
+  it("the order check follows Tailwind's build, not native @layer (SA3, #507)", () => {
+    // A layered rule lands before every unlayered one: on a tie it loses.
     const layered = cssRules("@layer components { .x:focus-visible { outline: 2px solid red; } }\n.x:focus { outline: none; }");
     expect(overrides(layered[0]!, ".x:focus-visible", layered[1]!, ".x:focus")).toBe(false);
+    // But no layer outranks specificity: native @layer would let the
+    // unlayered suppression win here; Tailwind's output doesn't.
+    const specific = cssRules("@layer components { .x.y:focus-visible { outline: 2px solid red; } }\n.x:focus { outline: none; }");
+    expect(overrides(specific[0]!, ".x.y:focus-visible", specific[1]!, ".x:focus")).toBe(true);
+    // Components land after base whatever the source order (native @layer
+    // would rank them by first declaration, components first).
+    const sections = cssRules("@layer components { .x:focus-visible { outline: 2px solid red; } }\n@layer base { .x:focus { outline: none; } }");
+    expect(overrides(sections[0]!, ".x:focus-visible", sections[1]!, ".x:focus")).toBe(true);
+    // A layer Tailwind doesn't move can't be ranked.
+    const unknown = cssRules("@layer vendor { .x:focus { outline: none; } }\n.x:focus-visible { outline: 2px solid red; }");
+    expect(() => overrides(unknown[1]!, ".x:focus-visible", unknown[0]!, ".x:focus")).toThrow(/Tailwind 3/);
+  });
+
+  it("globals.css opens with the three @tailwind directives, which that order assumes", () => {
+    const head = read("src/app/globals.css").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    expect(head.startsWith("@tailwind base;\n@tailwind components;\n@tailwind utilities;")).toBe(true);
   });
 
   it("the field frame draws the ring token inset while its text box has keyboard focus", () => {

@@ -40,7 +40,11 @@ export function CardBackFace({
   const showHandle = !card.handle.includes("@");
 
   return (
-    <div className="bcc-card-face bcc-card-back">
+    // `inert` while the front is showing: hidden by backface-visibility, its
+    // flip chip and links were still Tab stops and read by screen readers
+    // as a second copy of the card. CardFactory moves focus between the
+    // faces' flip chips when the card turns.
+    <div className="bcc-card-face bcc-card-back" inert={!flipped}>
       {/* Header row — mirrors the front's geometry exactly (46px, kind
           word left) so the two faces read as one object turning over. */}
       <div className="relative z-[1] flex h-[46px] shrink-0 items-center px-4">

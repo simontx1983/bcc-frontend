@@ -134,3 +134,27 @@ export function useModalDismiss(
     };
   }, [modalRef, anchorRef, onClose, menu]);
 }
+
+/**
+ * `useModalDismiss` for a panel that stays mounted (so it can animate) and
+ * is `inert` while closed. Render this only while the panel is open: it
+ * gives the hook the same mount-on-open, unmount-on-close life as the
+ * header pop-ups. Focus moves into the panel on open, Tab stays inside,
+ * Escape and an outside click close it, and focus returns to the trigger
+ * unless a link is navigating.
+ *
+ * Used by the phone menu (MainOffcanvas, UI audit B-04) and the legal
+ * pages' phone menu (LegalTabsMobile).
+ */
+export function ModalDismiss({
+  panelRef,
+  anchorRef,
+  onClose,
+}: {
+  panelRef: RefObject<HTMLElement | null>;
+  anchorRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}): null {
+  useModalDismiss(panelRef, anchorRef, onClose);
+  return null;
+}
