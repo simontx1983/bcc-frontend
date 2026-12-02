@@ -33,7 +33,8 @@ vi.mock("@/components/cards/CardGrid", () => ({ CardGrid: () => null }));
 vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
 
 const { SectionHeader } = await import("@/components/layout/SectionHeader");
-const { SectionTabs, withActiveCount } = await import("@/components/ui/SectionTabs");
+const { SectionTabs } = await import("@/components/ui/SectionTabs");
+const { withActiveCount } = await import("@/components/ui/section-tab-counts");
 const { RankTrustNote, RANK_TRUST_NOTE_ID } = await import("@/components/members/RankTrustNote");
 const { TourContext } = await import("@/components/tour/tour-context");
 const { EXPLORE_SECTION } = await import("@/app/(main)/(app)/explore/explore-tabs");

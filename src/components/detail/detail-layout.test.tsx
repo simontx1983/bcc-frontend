@@ -17,13 +17,11 @@
  *      only", a trust group "Trust N+", and a holder group adds its holding
  *      requirement for a non-member, with its collection in the side column
  *      (no prices);
- *   5. the build boundary: the server-rendered shell takes the card rules
- *      from hook-free modules, never from a client card component (tsc and
- *      vitest can't see that; `next build` fails on it).
+ *   5. the build boundary (the shell takes the card rules from hook-free
+ *      modules, never from a client card component) moved to the app-wide
+ *      scan in src/app/server-client-boundary.test.ts, which also pins this
+ *      shell and its helper modules.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -309,30 +307,5 @@ describe("4. any other community", () => {
       />,
     );
     expect(screen.getByTestId("avatar")).toHaveAttribute("data-url", "https://img.example/crest.png");
-  });
-});
-
-describe("5. the build boundary", () => {
-  const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
-
-  it("the shell imports the card rules from hook-free modules, not from a card component", () => {
-    const shell = read("src/components/groups/GroupDetailShell.tsx");
-    expect(shell.startsWith('"use client"')).toBe(false);
-    expect(shell).not.toMatch(/from "@\/components\/cards\/(CardFrontFace|CardFactory|CommunityDossier|CardStandingStrip)"/);
-    expect(shell).toMatch(/from "@\/components\/cards\/card-face-stats"/);
-    expect(shell).toMatch(/from "@\/components\/cards\/community-access"/);
-  });
-
-  it("those modules stay hook-free and JSX-free", () => {
-    for (const p of ["src/components/cards/card-face-stats.ts", "src/components/cards/community-access.ts"]) {
-      const src = read(p);
-      expect(src, p).not.toMatch(/^"use client"/);
-      expect(src, p).not.toMatch(/from "react"/);
-      expect(src, p).not.toMatch(/\buse[A-Z]\w*\(/);
-    }
-  });
-
-  it("the card face, which keeps state, says it is a client component", () => {
-    expect(read("src/components/cards/CardFrontFace.tsx").startsWith('"use client";')).toBe(true);
   });
 });
