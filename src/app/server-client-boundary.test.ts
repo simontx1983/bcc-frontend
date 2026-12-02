@@ -25,10 +25,13 @@
  *      hook, constant or `*` fails, even one only passed on as a prop.
  *      Move it to a plain module instead.
  *      Each component it imports is used only as a JSX tag (`<X …>`), as
- *      a JSX prop value (`prop={X}`), in a type, or passed on by an
- *      export. On the server it is only a reference, so anything that
- *      reaches into it fails: a call (`X()`), a member (`<X.Sub/>`,
- *      `X.displayName`), an argument, an assignment, `{X}` as a child.
+ *      a bare prop value on another component (`<Y prop={X}>`, never on a
+ *      DOM tag like `<div>`, which can't take a reference), in a type
+ *      (`typeof X`, `implements X`), or passed on by an export. On the
+ *      server it is only a reference, so anything that reaches into it
+ *      fails: a call (`X()`), a member (`<X.Sub/>`, `X.displayName`), a
+ *      class `extends X` (run when the class is defined), an argument, an
+ *      assignment, `{X}` as a child.
  *   B. Server code calls no hooks (`useX(`). Next refuses those in the
  *      server graph.
  *
@@ -136,11 +139,28 @@ interface ComponentUse {
   ok: boolean;
 }
 
-/** Inside a type (`typeof X`, `ComponentProps<typeof X>`): erased, never run. */
+/** `class A extends X`: the parser files it as a type, but it evaluates `X` when the class is defined. */
+function isClassExtends(node: ts.Node): boolean {
+  const clause = node.parent;
+  return (
+    ts.isExpressionWithTypeArguments(node) &&
+    ts.isHeritageClause(clause) &&
+    clause.token === ts.SyntaxKind.ExtendsKeyword &&
+    (ts.isClassDeclaration(clause.parent) || ts.isClassExpression(clause.parent))
+  );
+}
+
+/** Inside a type (`typeof X`, `ComponentProps<typeof X>`, `implements X`): erased, never run. */
 function inType(node: ts.Node): boolean {
   let p = node.parent;
   while (ts.isQualifiedName(p)) p = p.parent;
-  return ts.isTypeNode(p);
+  return ts.isTypeNode(p) && !isClassExtends(p);
+}
+
+/** A component element (`<Shell>`, `<Ns.Shell>`), not a DOM tag (`<div>`, `<svg:g>`), which can't take a reference. */
+function isComponentTag(tag: ts.JsxTagNameExpression): boolean {
+  if (ts.isJsxNamespacedName(tag)) return false;
+  return !(ts.isIdentifier(tag) && /^[a-z]/.test(tag.text));
 }
 
 /** The identifier names something other than the binding: a member, a key, an attribute, the import itself. */
@@ -165,9 +185,21 @@ function isAllowedUse(id: ts.Identifier): boolean {
   if ((ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p) || ts.isJsxClosingElement(p)) && p.tagName === id) {
     return true;
   }
-  if (ts.isJsxExpression(p) && ts.isJsxAttribute(p.parent) && p.expression === id) return true;
+  if (ts.isJsxExpression(p) && ts.isJsxAttribute(p.parent) && p.expression === id) {
+    // JsxAttribute › JsxAttributes › the opening or self-closing element.
+    const element = p.parent.parent.parent;
+    return isComponentTag(element.tagName);
+  }
   if (ts.isExportSpecifier(p) || (ts.isExportAssignment(p) && p.expression === id)) return true;
   return inType(id);
+}
+
+/** The code to report for a failing use: the whole `extends X` clause or `prop={X}` attribute, else the parent. */
+function reportedCode(id: ts.Identifier, sf: ts.SourceFile): string {
+  const p = id.parent;
+  if (isClassExtends(p)) return p.parent.getText(sf);
+  if (ts.isJsxExpression(p) && ts.isJsxAttribute(p.parent)) return p.parent.getText(sf);
+  return p.getText(sf);
 }
 
 /** Rule A, second half: every reference to `local` (a component imported from a client module) in `src`. */
@@ -178,7 +210,7 @@ function componentUses(src: string, local: string): ComponentUse[] {
     if (ts.isIdentifier(node) && node.text === local && !isNotAReference(node)) {
       const ok = isAllowedUse(node);
       out.push({
-        use: ok ? local : node.parent.getText(sf),
+        use: ok ? local : reportedCode(node, sf),
         line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
         ok,
       });
@@ -355,7 +387,10 @@ describe("the scanner sees what it must", () => {
       "const a = <Tabs />;",
       "const a = <Tabs items={x}>child</Tabs>;",
       "const a = <Shell icon={Tabs} />;",
+      "const a = <Ns.Shell icon={Tabs} />;",
       "type P = React.ComponentProps<typeof Tabs>;",
+      "class A implements Tabs {}",
+      "interface I extends Tabs {}",
       "export default Tabs;",
       "export { Tabs };",
     ];
@@ -379,6 +414,12 @@ describe("the scanner sees what it must", () => {
       ["const a = <div>{Tabs}</div>;", "{Tabs}"],
       ["const a = <Shell {...{ icon: Tabs }} />;", "icon: Tabs"],
       ["new Tabs();", "new Tabs()"],
+      // A class's `extends` runs when the class is defined; `implements` (allowed) is a type.
+      ["class A extends Tabs {}", "extends Tabs"],
+      ["const C = class extends Tabs {};", "extends Tabs"],
+      // A DOM tag can't take a reference as a prop; only a component can.
+      ["const a = <div onClick={Tabs} />;", "onClick={Tabs}"],
+      ["const a = <svg:g data={Tabs} />;", "data={Tabs}"],
     ];
     for (const [body, use] of bad) {
       expect(tabsUses(body), body).toEqual([{ use, line: 2, ok: false }]);
