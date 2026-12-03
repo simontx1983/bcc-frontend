@@ -16,7 +16,7 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
 
 export async function buildPostMetadata(id: string): Promise<Metadata> {
@@ -58,7 +58,7 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     return { title: "Post not found · Blue Collar Crypto" };
   }
 
-  const name = presentationName({
+  const name = presentationTitle({
     display_name: item.author.display_name ?? "",
     handle: item.author.handle,
   });
