@@ -215,7 +215,7 @@ describe("former phosphor consumers moved to owning semantics", () => {
 
   it("a completed attestation reads verified — border and label, no fill", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    expect(src).toContain("border border-verified/60 text-verified hover:bg-bcc-surface-hover");
+    expect(src).toContain("border border-verified/60 text-verified hover:bg-bcc-surface-raised");
     // The hover feedback must not re-introduce a verified fill.
     expect(src).not.toMatch(/bg-verified\/\d/);
   });
@@ -350,63 +350,23 @@ describe("verified text is never composited over a verified tint", () => {
   });
 
   /**
-   * The dark grounds verified TEXT can land on, each paired with the token
-   * that owns it.
+   * The dark grounds verified TEXT lands on, each paired with the token
+   * that owns it, and cross-checked against its declaration in
+   * `globals.css`: a hole in a guard's SURFACE list is invisible (every
+   * assertion still passes, on fewer grounds).
    *
-   * This list used to be three bare hexes, and it stopped covering the room
-   * the moment a later slice made `--bcc-surface-hover` (`#21262d`) a hover
-   * ground for verified labels — `.bcc-btn-vouch-on:hover` and
-   * `AttestationActionCluster`'s `hover:bg-bcc-surface-hover`. A hole in a
-   * guard's SURFACE list is invisible: every assertion still passes, on
-   * fewer grounds. So the surface is enumerated here, each entry is
-   * cross-checked against its declaration in `globals.css`, and the
-   * shortfall below is declared rather than trimmed away.
+   * `--bcc-surface-hover` is not one of them any more. Verified text there
+   * measured 4.44:1 in dark, 0.06 short of AA. The last consumer, the
+   * attestation cluster's cast state, hovers to `--bcc-surface-raised`
+   * (4.72) now, as `.bcc-btn-vouch-on:hover` already did, so the KNOWN GAP
+   * marker that tracked it is retired. The guard below keeps the pairing
+   * from coming back.
    */
   const DARK_GROUNDS: ReadonlyArray<readonly [string, string]> = [
     ["bcc-bg", "#0d1117"],
     ["bcc-surface", "#161b22"],
     ["bcc-surface-raised", "#1c2128"],
-    ["bcc-surface-hover", "#21262d"],
   ];
-
-  /**
-   * `--bcc-surface-hover` is covered but does NOT pass: verified text
-   * measures **4.44:1** on `#21262d`, 0.06 short of AA. The assertion below
-   * is the FULL 4.5 bar — no threshold is lowered anywhere, and verified is
-   * NOT re-valued — and the case is marked as currently failing.
-   *
-   * ## Why the marker is keyed to a CONSUMER, not to the ratio
-   *
-   * The first draft of this keyed the expected-failure on the token ratio and
-   * claimed the Vouch slice would flip it. That was wrong. `ratio(verified
-   * dark, #21262d)` is a property of two token values; the Vouch slice moved
-   * `.bcc-btn-vouch-on:hover` to `--bcc-surface-raised` (4.72, passing) and
-   * the ratio stayed 4.44 — so the marker would have sat green-as-expected
-   * forever, describing an immortal condition. An expected-failure test
-   * attached to something that can never change is not a test.
-   *
-   * So the gate is now the last real consumer: `AttestationActionCluster`
-   * still hovers verified text onto `--bcc-surface-hover`. While that pairing
-   * exists the shortfall is reachable and the marker is honest. Repair that
-   * consumer — move the hover ground, or stop using verified text on it — and
-   * `stillHasSurfaceHoverConsumer()` goes false, the entry drops out of
-   * `AWAITING_VOUCH_SLICE`, and the full assertion runs for real.
-   *
-   * The test below this one proves that inversion rather than asserting it.
-   */
-  const VERIFIED_ON_SURFACE_HOVER_CONSUMER =
-    "src/components/profile/AttestationActionCluster.tsx";
-
-  /** True while some component still puts verified TEXT on `--bcc-surface-hover`. */
-  function stillHasSurfaceHoverConsumer(src = read(VERIFIED_ON_SURFACE_HOVER_CONSUMER)): boolean {
-    return /text-verified[^"`']*hover:bg-bcc-surface-hover|hover:bg-bcc-surface-hover[^"`']*text-verified/.test(
-      src,
-    );
-  }
-
-  const AWAITING_VOUCH_SLICE: readonly string[] = stillHasSurfaceHoverConsumer()
-    ? ["bcc-surface-hover"]
-    : [];
 
   /**
    * Entries whose hex is NOT what `globals.css` declares for that token in
@@ -420,7 +380,7 @@ describe("verified text is never composited over a verified tint", () => {
       .map(([token, hex]) => `--${token}=${hex}`);
 
   it("the ground list carries the real token values, both dark blocks agreeing", () => {
-    expect(DARK_GROUNDS.length).toBeGreaterThanOrEqual(4);
+    expect(DARK_GROUNDS.length).toBeGreaterThanOrEqual(3);
     for (const [token] of DARK_GROUNDS) {
       expect(decls(token).length, `--${token} is not declared at all`).toBeGreaterThan(0);
     }
@@ -449,57 +409,38 @@ describe("verified text is never composited over a verified tint", () => {
     expect(ratio(vLight, "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 
-  /**
-   * The forcing function, proven both directions. If this ever passes
-   * vacuously the KNOWN GAP marker above becomes a decorative gravestone:
-   * permanently "expected to fail", attached to a condition nobody can clear.
-   */
-  it("the KNOWN GAP marker is gated on a real consumer, and flips when it is repaired", () => {
-    const real = read(VERIFIED_ON_SURFACE_HOVER_CONSUMER);
-    expect(real.length).toBeGreaterThan(2_000); // scan surface, not an empty read
+  for (const [token, hex] of DARK_GROUNDS) {
+    it(`verified text clears 4.5:1 on --${token} (${hex})`, () => {
+      const vDark = decls("bcc-verified")[1] ?? "";
+      expect(ratio(vDark, hex), `verified text on --${token} (${hex})`).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 
-    // 1. The gate is currently held open by a live pairing.
-    expect(stillHasSurfaceHoverConsumer(real)).toBe(true);
-    expect(AWAITING_VOUCH_SLICE).toContain("bcc-surface-hover");
+  /** Verified text and a surface-hover hover in ONE class string (a quoted or template string). */
+  const VERIFIED_ON_SURFACE_HOVER =
+    /text-verified[^"`']*hover:bg-bcc-surface-hover\b|hover:bg-bcc-surface-hover\b[^"`']*text-verified/;
 
-    // 2. Repair that consumer — the only edit is the hover ground — and the
-    //    gate closes, which promotes the KNOWN GAP entry to a real assertion.
-    const repaired = real.replace(/hover:bg-bcc-surface-hover/g, "hover:bg-bcc-surface-raised");
-    expect(repaired).not.toBe(real); // substitution actually happened
-    expect(stillHasSurfaceHoverConsumer(repaired)).toBe(false);
-
-    // 3. And it is the CONSUMER that moves the gate, not the ratio: the token
-    //    pair is immortal at 4.44, which is exactly why keying on it failed.
+  it("verified text never hovers onto --bcc-surface-hover, where it is 4.44:1", () => {
+    // Why the pairing is banned, and where the cast state hovers instead.
     const vDark = decls("bcc-verified")[1] ?? "";
-    expect(ratio(vDark, "#21262d")).toBeLessThan(4.5);
-    expect(ratio(vDark, "#1c2128")).toBeGreaterThanOrEqual(4.5); // where the repair lands
-
-    // 4. Must-not-flag: an unrelated hover ground does not hold the gate open.
-    expect(stillHasSurfaceHoverConsumer('className="text-verified hover:bg-bcc-surface-active"')).toBe(
-      false,
+    expect(ratio(vDark, decls("bcc-surface-hover")[1] ?? "")).toBeLessThan(4.5);
+    expect(ratio(vDark, decls("bcc-surface-raised")[1] ?? "")).toBeGreaterThanOrEqual(4.5);
+    const pairings = FILES.filter((f) => VERIFIED_ON_SURFACE_HOVER.test(f.code)).map((f) => f.path);
+    expect(pairings).toEqual([]);
+    // The former consumer.
+    expect(read("src/components/profile/AttestationActionCluster.tsx")).toContain(
+      "border border-verified/60 text-verified hover:bg-bcc-surface-raised",
     );
   });
 
-  for (const [token, hex] of DARK_GROUNDS) {
-    const assertAA = () => {
-      const vDark = decls("bcc-verified")[1] ?? "";
-      expect(ratio(vDark, hex), `verified text on --${token} (${hex})`).toBeGreaterThanOrEqual(4.5);
-    };
-    if (AWAITING_VOUCH_SLICE.includes(token)) {
-      it.fails(`KNOWN GAP — verified text is still under 4.5:1 on --${token} (${hex})`, assertAA);
-    } else {
-      it(`verified text clears 4.5:1 on --${token} (${hex})`, assertAA);
-    }
-  }
-
-  it("--bcc-surface-hover is a ground verified TEXT actually lands on", () => {
-    // If nothing pairs verified text with that background the entry above is
-    // theoretical, and a theoretical known-gap is just noise. At least one
-    // real pairing must exist for the gap to be worth carrying.
-    const pairings = FILES.filter(
-      (f) => /text-verified\b/.test(f.code) && /hover:bg-bcc-surface-hover\b/.test(f.code),
-    ).map((f) => f.path);
-    expect(pairings.length, "no verified-text-on-surface-hover pairing found").toBeGreaterThan(0);
+  it("the pairing detector sees one class string, and not two strings in one file", () => {
+    expect(VERIFIED_ON_SURFACE_HOVER.test('className="border text-verified hover:bg-bcc-surface-hover"')).toBe(true);
+    expect(VERIFIED_ON_SURFACE_HOVER.test("`hover:bg-bcc-surface-hover ${x} text-verified`")).toBe(true);
+    expect(VERIFIED_ON_SURFACE_HOVER.test('className="text-verified hover:bg-bcc-surface-raised"')).toBe(false);
+    expect(VERIFIED_ON_SURFACE_HOVER.test('className="text-verified hover:bg-bcc-surface-active"')).toBe(false);
+    // Two separate strings in one file (AboutSections' ✓ glyph and a list
+    // row's hover) are not a pairing.
+    expect(VERIFIED_ON_SURFACE_HOVER.test('a="text-verified"; b="hover:bg-bcc-surface-hover"')).toBe(false);
   });
 });
 

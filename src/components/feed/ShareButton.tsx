@@ -48,7 +48,6 @@ export function ShareButton({
       <ActionRailButton
         icon={<ShareIcon />}
         label="Share"
-        hoverClassName="hover:text-[var(--bcc-success)]"
         onClick={handleClick}
         ariaLabel="Share post"
         title={copied ? "Link copied" : "Share"}

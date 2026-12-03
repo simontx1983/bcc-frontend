@@ -435,8 +435,9 @@
     --bcc-surface-hover:   #21262d;
     /* Two steps darker than #282e37 (UI audit, Stoke label): secondary text
        sits on this (a hovered Stoke pill or /members refine chip, the NEW
-       MEMBER and composer FLOOR chips) and read 4.44:1; it is 4.57:1 now,
-       one visible step above hover. */
+       MEMBER, composer FLOOR and feed kind chips) and read 4.44:1; it is
+       4.57:1 now, one visible step above hover. The post rail's buttons
+       hover onto it too, their label then --bcc-text. */
     --bcc-surface-active:  #262c35;
 
     --bcc-border:          #30363d;

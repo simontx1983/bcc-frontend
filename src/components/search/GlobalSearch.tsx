@@ -719,7 +719,12 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
       onMouseEnter={onHover}
       className={
         "flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left motion-safe:transition motion-safe:duration-bcc-fast " +
-        (active ? "bg-bcc-surface-active" : "bg-bcc-surface-raised hover:bg-bcc-surface-hover")
+        // The keyboard-active option: the fill alone was 1.15:1 against the
+        // other rows, so a 3px --bcc-accent-indicator bar marks it (>= 3:1 on
+        // the fill in both themes and accents, as the nav's active bar).
+        (active
+          ? "bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"
+          : "bg-bcc-surface-raised hover:bg-bcc-surface-hover")
       }
     >
       <span className="flex flex-col gap-0.5 overflow-hidden">

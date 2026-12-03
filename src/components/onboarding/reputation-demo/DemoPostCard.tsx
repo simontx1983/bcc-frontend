@@ -137,7 +137,6 @@ export function DemoPostCard({
           icon={<ReplyIcon />}
           label="Comment"
           count={combo.commentCount}
-          hoverClassName="hover:text-[var(--bcc-info)]"
           ariaLabel="Comment (demo, view-only)"
           soon
         />
@@ -145,7 +144,6 @@ export function DemoPostCard({
           icon={<ShareIcon />}
           label="Share"
           count={combo.shareCount}
-          hoverClassName="hover:text-[var(--bcc-success)]"
           ariaLabel="Share (demo, view-only)"
           soon
         />

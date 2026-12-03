@@ -345,7 +345,7 @@ function Avatar({
   return (
     <span
       aria-hidden
-      className={`flex h-10 w-10 shrink-0 items-center justify-center bg-bcc-surface-active text-sm font-bold text-blueprint ${radius}`}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center bg-bcc-surface-active text-sm font-bold text-bcc-text-secondary ${radius}`}
     >
       {initial}
     </span>
