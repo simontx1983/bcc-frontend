@@ -115,22 +115,6 @@ export function formatJoinDate(iso: string | null | undefined): string {
 }
 
 /**
- * Pick the cleanest available label for a page-title rendering of an
- * operator's identity. Centralizes the rule that an email-shaped
- * `display_name` is not page-title-grade input — falls through to the
- * handle, then a generic "OPERATOR · @{handle}" label.
- *
- * This is presentation only (§A2-compliant): same class as
- * `formatJoinDate` — derives nothing from the trust model, just picks
- * which presentation field to render.
- *
- * Priority:
- *   1. `display_name` if non-empty AND not email-shaped (no `@`)
- *      AND ≤ 32 chars.
- *   2. Otherwise the handle uppercased (the operator's chosen identity).
- *   3. Otherwise a defensive `OPERATOR` fallback for missing data.
- */
-/**
  * Client-side mirror of the server's display-name hygiene gate
  * (AuthSupport::sanitizePublicDisplayName, owner-directed 2026-08-06).
  * Returns "" for values that must never render publicly — email-shaped
@@ -147,11 +131,59 @@ export function publicDisplayNameOrEmpty(name: string | null | undefined): strin
   return trimmed;
 }
 
+/** The longest name shown whole; a longer one is shortened, never replaced. */
+export const PRESENTATION_NAME_MAX = 32;
+
+/** Characters as a reader counts them, so a cut never splits an emoji or a flag. */
+function graphemes(text: string): string[] {
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+/**
+ * `name` cut to at most `max` characters, ending in "…": at the last space
+ * when that keeps at least half the room, and without a trailing separator
+ * ("Red Lion | Daily autocompound via Restake" → "Red Lion | Daily
+ * autocompound…").
+ */
+export function shortenName(name: string, max: number = PRESENTATION_NAME_MAX): string {
+  const chars = graphemes(name);
+  if (chars.length <= max) return name;
+  let cut = chars.slice(0, max - 1).join("");
+  const space = cut.lastIndexOf(" ");
+  if (space >= Math.floor(max / 2)) cut = cut.slice(0, space);
+  cut = cut.replace(/[\s|·•,;:/\-–—(]+$/u, "");
+  return `${cut}…`;
+}
+
+/**
+ * Pick the cleanest available label for an identity's name on its page:
+ * headers and headings, in full (they wrap). Centralizes the rule that an
+ * email-shaped `display_name` is not title-grade input.
+ *
+ * This is presentation only (§A2-compliant): same class as
+ * `formatJoinDate` — derives nothing from the trust model, just picks
+ * which presentation field to render.
+ *
+ * Priority:
+ *   1. `display_name`, with the invisible-character strip applied (F-620,
+ *      private tracker), if non-empty and not email-shaped (no `@`), at
+ *      any length. A name over 32 characters used to fall back to the
+ *      handle, so a validator's title and share card showed its machine
+ *      slug instead of its name (vibe audit #3, 2026-12-03).
+ *   2. Otherwise the handle uppercased, as displayHandle shows it.
+ *   3. Otherwise a defensive `MEMBER` fallback for missing data.
+ *
+ * Titles, metadata and share cards, which have a fixed room, use
+ * presentationTitle instead.
+ */
 export function presentationName(
   identity: { display_name: string; handle: string },
 ): string {
-  const dn = identity.display_name.trim();
-  if (dn !== "" && !dn.includes("@") && dn.length <= 32) {
+  const dn = stripUnshowable(identity.display_name).trim();
+  if (dn !== "" && !dn.includes("@")) {
     return dn;
   }
   const handle = identity.handle.trim();
@@ -159,6 +191,17 @@ export function presentationName(
     return displayHandle(handle).toUpperCase();
   }
   return "MEMBER";
+}
+
+/**
+ * presentationName for a fixed room: a page <title>, share metadata, a
+ * share card. A name past PRESENTATION_NAME_MAX characters is shortened at
+ * a word (shortenName); the page itself shows it in full.
+ */
+export function presentationTitle(
+  identity: { display_name: string; handle: string },
+): string {
+  return shortenName(presentationName(identity));
 }
 
 /** `decodeURIComponent`, or the value unchanged when it isn't valid percent-encoding. */
@@ -199,5 +242,10 @@ const UNSHOWABLE =
  */
 export function displayHandle(handle: string): string {
   const text = handle.includes("%") ? decodeSafely(handle) : handle;
+  return stripUnshowable(text);
+}
+
+/** `text` without the UNSHOWABLE characters (display only). */
+export function stripUnshowable(text: string): string {
   return text.replace(UNSHOWABLE, "");
 }

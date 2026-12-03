@@ -28,11 +28,22 @@ import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { getUser } from "@/lib/api/user-endpoints";
 import type { ReputationTier, MemberProfile } from "@/lib/api/types";
 import { authOptions } from "@/lib/auth";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
 interface PageProps {
   // Next 15 App Router: searchParams is async per the routes contract.
   searchParams: Promise<{ compose?: string }>;
 }
+
+/**
+ * The signed-in home is the Floor's feed. Guests (and link previews) get
+ * /welcome at this address instead, which carries the landing's title.
+ */
+export const metadata = staticPageMetadata({
+  title: "The Floor · Blue Collar Crypto",
+  description: "The Floor — trust, identity, and reputation for crypto operators.",
+  path: "/",
+});
 
 export default async function HomePage({ searchParams }: PageProps) {
   const session = await getServerSession(authOptions);

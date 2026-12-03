@@ -64,6 +64,7 @@ import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator } from "@/lib/validators/messaging";
 import { displayHandle } from "@/lib/format";
+import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -179,8 +180,8 @@ export function EntityProfile({
       <FileRail
         kind={kindLabel}
         subject={card.handle !== "" ? `@${displayHandle(card.handle).toUpperCase()}` : ""}
-        fileNumber={String(card.id).padStart(4, "0")}
-        status={card.is_claimed === false ? "UNCLAIMED" : "OPEN"}
+        fileNumber={fileNumber(card.id)}
+        status={entityFileStatus(card.is_claimed)}
       />
 
       <DetailHeader

@@ -31,7 +31,7 @@
  * server-resolved); JOIN wiring lives in CommunityCardGrid.
  */
 
-import type { Route } from "next";
+import type { Metadata, Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 
@@ -39,6 +39,7 @@ import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { humanizeCode } from "@/lib/api/errors";
 import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
@@ -72,6 +73,28 @@ const COMMUNITIES_SECTION = {
   title: "Communities",
   lede: "Places you join: chain Halls, holder and delegator groups, and member-made rooms.",
 } as const;
+
+/**
+ * The All tab and the Halls tab are different listings at one route, so
+ * each has its own title and canonical; a pasted Halls link previews as
+ * Halls. Only `tab` matters here: chain and page stay on the tab's
+ * canonical.
+ */
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const params = await searchParams;
+  if (params.tab === "halls") {
+    return staticPageMetadata({
+      title: "Halls · Blue Collar Crypto",
+      description: "Per-chain rooms where members organize, hang, and bias their feeds.",
+      path: HALLS_TAB_HREF,
+    });
+  }
+  return staticPageMetadata({
+    title: "Communities · Blue Collar Crypto",
+    description: COMMUNITIES_SECTION.lede,
+    path: "/communities",
+  });
+}
 
 const COMMUNITIES_TABS: readonly SectionTab[] = [
   { label: "All", href: ALL_TAB_HREF },

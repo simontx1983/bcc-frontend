@@ -71,7 +71,7 @@ import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canoni
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { formatJoinDate, presentationName } from "@/lib/format";
+import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import {
   BccApiError,
@@ -127,7 +127,7 @@ export async function generateMetadata({
     };
   }
 
-  const name = presentationName(profile);
+  const name = presentationTitle(profile);
   const handleSuffix = profile.handle.includes("@")
     ? ""
     : ` (@${profile.handle})`;
@@ -294,10 +294,12 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   // display_name fields fall through to handle uppercased rather than
   // rendering "BLUECOLLARCRYPTOLEARNING@GMAIL.COM" at 5.5rem stencil.
   const title = presentationName(profile);
-  // When display_name was rejected by presentationName (email-shaped /
-  // too long), surface the literal field as a small audit caption so a
-  // viewer can still see what the server returned.
-  const titleFallbackUsed = title !== profile.display_name.trim();
+  // When display_name was rejected by presentationName (email-shaped, or
+  // empty once invisible characters are dropped), surface the field as a
+  // small audit caption so a viewer can still see what the server returned.
+  // Compared with the stripped name, so a name that only lost invisible
+  // characters isn't flagged.
+  const titleFallbackUsed = title !== stripUnshowable(profile.display_name).trim();
 
   // Other members see when an account was created to the MONTH only
   // (Phillip, 2026-11-24). The "JUST CLOCKED IN" frame that said
