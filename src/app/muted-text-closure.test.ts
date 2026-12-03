@@ -224,7 +224,6 @@ const APPROVED_SURVIVORS: readonly string[] = [
     "src/components/creator/CreatorGallery.tsx :: ? \"cursor-wait bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/disputes/DisputeDetail.tsx :: ? \"cursor-not-allowed border-bcc-border text-bcc-text-muted\"",
     "src/components/disputes/OpenDisputeModal.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
-    "src/components/endorse/EndorseButton.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
     "src/components/endorse/EndorseButton.tsx :: ? \"cursor-wait bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
@@ -247,17 +246,18 @@ const APPROVED_SURVIVORS: readonly string[] = [
 const identity = (h: Hit) => `${h.file} :: ${h.text.slice(0, 88)}`;
 
 describe("closure invariant — every surviving muted use is exempt", () => {
-  // 36 since 2026-12-03: AttestationActionCluster's locked button left the
-  // set (credibility audit #4); its label is readable secondary text now.
-  it("there are exactly 36 survivors", () => {
-    expect(HITS).toHaveLength(36);
+  // 35 since 2026-12-03: the locked Vouch buttons left the set (credibility
+  // audit #4), AttestationActionCluster's and EndorseButton's; their labels
+  // are readable secondary text now.
+  it("there are exactly 35 survivors", () => {
+    expect(HITS).toHaveLength(35);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(36);
+    expect(APPROVED_SURVIVORS).toHaveLength(35);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -284,7 +284,8 @@ describe("closure invariant — every surviving muted use is exempt", () => {
     }, {});
     expect(counts).toEqual({
       // 21: #196 removed ClaimCallout's disabled button (was 22).
-      "disabled-inline": 21,
+      // 20: EndorseButton's locked VOUCH is readable (2026-12-03).
+      "disabled-inline": 20,
       "disabled-branch": 4,
       // "disabled-guard": 0 since 2026-12-03. Its one member was
       // AttestationActionCluster's locked button, readable now (audit #4).
@@ -348,12 +349,13 @@ describe("closure — the 18 exclusions from E3, E4 and E5 survive", () => {
   it("E3 kept its 4", () => expect(count(E3)).toBe(4));
   it("E4 kept its 10", () => expect(count(E4)).toBe(10));
   it("E5 kept its 4", () => expect(count(E5)).toBe(4));
-  it("18 in total, plus E6's 17 and #203's 1, is the whole set", () => {
+  it("18 in total, plus E6's 16 and #203's 1, is the whole set", () => {
     expect(count([...E3, ...E4, ...E5])).toBe(18);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
-    // #203 widened it.
-    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(18);
+    // #203 widened it. 16 from E6 since 2026-12-03: EndorseButton's locked
+    // VOUCH is readable now (credibility audit #4).
+    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(17);
   });
 });
 

@@ -328,6 +328,12 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     expect(hint).not.toContain("text-bcc-text-safety");
   });
 
+  it("EndorseButton's locked VOUCH (a page's \"Act on this page\") is the same readable locked button", () => {
+    const src = read("src/components/endorse/EndorseButton.tsx");
+    expect(src).toContain(': "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary")');
+    expect(src).not.toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
+  });
+
   // The cluster renders on the trust card and the entity "Act on this page"
   // panel: the page surface and the raised one, in both themes.
   for (const theme of ["light", "dark"] as const) {

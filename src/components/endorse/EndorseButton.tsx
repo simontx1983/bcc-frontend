@@ -155,7 +155,10 @@ export function EndorseButton({
           "bcc-stencil mt-4 inline-flex min-h-[44px] w-fit items-center rounded-sm px-4 text-[11px] tracking-[0.2em] transition " +
           (enabled && !pending
             ? "bg-cardstock text-ink ring-1 ring-cardstock-edge hover:bg-cardstock-deep"
-            : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
+            // Locked: the same readable, dashed "locked" button as the
+            // attestation cluster (credibility audit 2026-12-03, #4). It was
+            // muted text on a grey fill, which read as an empty square.
+            : "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary")
         }
         style={
           enabled && !pending
