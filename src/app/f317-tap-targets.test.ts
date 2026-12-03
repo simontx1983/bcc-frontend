@@ -81,8 +81,9 @@ describe("F-317 — the discovery filters have a 44px target", () => {
 
   it("/communities chain picker, APPLY and CLEAR", () => {
     const body = functionBody(read(COMMUNITIES), "ChainDropdown");
-    // APPLY (now only inside <noscript>) and CLEAR.
-    const tags = [...openTags(body, "button"), ...openTags(body, "Link")];
+    // APPLY (now only inside <noscript>) and CLEAR (a FocusOnClickLink, which
+    // leaves focus on the select once it has removed itself).
+    const tags = [...openTags(body, "button"), ...openTags(body, "Link"), ...openTags(body, "FocusOnClickLink")];
     expect(tags.length).toBeGreaterThanOrEqual(2);
     expect(short(tags, body)).toEqual([]);
     // The select applies on change (AutoSubmitSelect, vibe audit #9) and
