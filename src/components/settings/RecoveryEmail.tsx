@@ -27,6 +27,7 @@ import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
 import { humanizeLinkError } from "@/lib/wallet/linkFlow";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 // ─────────────────────────────────────────────────────────────────────
 // Recovery email — banner + inline two-step form.
@@ -104,7 +105,7 @@ export function RecoveryEmailPanel({
               <button
                 type="button"
                 onClick={() => setFormOpen(true)}
-                className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock"
+                className={BUTTON_ROLE.secondary}
               >
                 Add recovery email
               </button>
@@ -275,7 +276,7 @@ export function RecoveryEmailForm({
             type="button"
             onClick={confirmCode}
             disabled={verify.isPending}
-            className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
+            className={BUTTON_ROLE.primary}
           >
             {verify.isPending ? "Confirming…" : "Confirm"}
           </button>
@@ -348,7 +349,7 @@ export function RecoveryEmailForm({
               type="button"
               onClick={sendCode}
               disabled={request.isPending}
-              className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
+              className={BUTTON_ROLE.primary}
             >
               {request.isPending ? "Waiting for wallet…" : "Send code"}
             </button>
