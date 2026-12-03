@@ -27,6 +27,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
+import { BUTTON_GATED } from "@/components/ui/button-roles";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
@@ -105,17 +106,10 @@ export function EndorseButton({
           disabled={removing}
           aria-disabled={removing}
           title={`Remove your vouch for ${pageName}.`}
-          className={
-            "bcc-stencil mt-4 inline-flex min-h-[44px] w-fit items-center rounded-sm px-4 text-[11px] tracking-[0.2em] transition " +
-            (removing
-              ? "cursor-wait bg-bcc-surface-active text-bcc-text-muted"
-              : "ring-1 ring-cardstock-edge bg-cardstock text-ink hover:bg-cardstock-deep")
-          }
-          style={
-            !removing
-              ? { boxShadow: "inset 0 -3px 0 var(--verified)" }
-              : undefined
-          }
+          // The vouch pair's cast state (.bcc-btn-vouch-on: verified label
+          // and edge on a neutral plate). While removing, `.bcc-btn:disabled`
+          // dims it like every busy button.
+          className="bcc-btn bcc-btn-vouch-on mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em]"
         >
           {removing ? "REMOVING…" : "REMOVE VOUCH"}
         </button>
@@ -152,22 +146,18 @@ export function EndorseButton({
         aria-describedby={locked ? reasonId : undefined}
         title={tooltip}
         className={
-          "bcc-stencil mt-4 inline-flex min-h-[44px] w-fit items-center rounded-sm px-4 text-[11px] tracking-[0.2em] transition " +
-          (enabled && !pending
-            ? "bg-cardstock text-ink ring-1 ring-cardstock-edge hover:bg-cardstock-deep"
-            // Pending ("VOUCHING…"): the button just clicked keeps its look,
-            // with a wait cursor; it is busy, not locked.
-            : pending
-              ? "cursor-wait bg-cardstock text-ink ring-1 ring-cardstock-edge"
-              // Locked: the same readable, dashed "locked" button as the
-              // attestation cluster (credibility audit 2026-12-03, #4). It was
-              // muted text on a grey fill, which read as an empty square.
-              : "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary")
-        }
-        style={
-          enabled
-            ? { boxShadow: "inset 0 -3px 0 var(--verified)" }
-            : undefined
+          "bcc-btn mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em] " +
+          // Enabled, or pending ("VOUCHING…"): the vouch pair's neutral
+          // state (.bcc-btn-vouch). Pending is busy, not locked: the button
+          // just clicked keeps its plate, dimmed by `.bcc-btn:disabled` like
+          // every busy button. It was a cream cardstock slab with a verified
+          // bar, off the button system and verified before any vouch.
+          (enabled || pending
+            ? "bcc-btn-vouch"
+            // Locked: the shared gated look, as on the attestation cluster
+            // (credibility audit 2026-12-03, #4). It was muted text on a
+            // grey fill, which read as an empty square.
+            : BUTTON_GATED)
         }
       >
         {pending ? "VOUCHING…" : "VOUCH"}

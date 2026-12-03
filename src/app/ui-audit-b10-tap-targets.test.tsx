@@ -115,9 +115,11 @@ describe("components carry a 44px tap target", () => {
 
   it("the Dispute / Report size is a 44px box, like the Vouch / Back size", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    expect(src).toMatch(/secondary: "min-h-\[44px\] px-3 py-2 text-\[11px\]"/);
-    // Vouch / Back: 12px + a 20px line + 12px.
-    expect(src).toMatch(/primary: {3}"px-4 py-3 text-sm"/);
+    // Every size shares the base's 44px box (on .bcc-btn since A9 phase 1b);
+    // the sizes differ only in padding and label size.
+    expect(src).toContain('const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";');
+    expect(src).toMatch(/primary: "px-5",\s*secondary: "px-4 text-\[11px\]",/);
+    expect(src.match(/\$\{BASE_BUTTON_CLASS\} \$\{sizeClass\}/g)).toHaveLength(2); // gated, and every tone
   });
 
   it("the author line: the name link is 44px tall to a tap, and a wrapped chip row sits clear of it", () => {

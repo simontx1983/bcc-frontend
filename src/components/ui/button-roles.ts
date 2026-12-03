@@ -7,7 +7,8 @@
  *   - secondary: the other actions (accent outline);
  *   - quiet:     low-emphasis and in-row actions (bordered, secondary text).
  *
- * Icon-only buttons use `.bcc-btn .bcc-btn-icon` with an `aria-label`.
+ * Icon-only buttons use `.bcc-btn .bcc-btn-icon` with an `aria-label`. A
+ * gated action (visible, disabled, with its unlock hint) uses BUTTON_GATED.
  *
  * Each role is 44px tall (doctrine §5.9 tap targets) and sized like the claim
  * CTA, the first button moved onto the system (claim-cta-theme.test.ts).
@@ -48,3 +49,27 @@ export const BUTTON_LOCKED = "aria-disabled:cursor-not-allowed aria-disabled:opa
 export function buttonRoleClass(role: ButtonRole, locked = false): string {
   return locked ? `${BUTTON_ROLE[role]} ${BUTTON_LOCKED}` : BUTTON_ROLE[role];
 }
+
+/**
+ * A GATED action (§N7, contract §5.1): visible, disabled and readable, with
+ * the server's unlock hint on a line under it (`DisabledReason`).
+ *
+ * Not BUTTON_LOCKED's dimming. That is for a button busy for a moment
+ * ("Saving…"). A gated button can stay locked for a whole visit, and dimmed
+ * to 0.45 a signed-out visitor read Vouch / Back / Report as empty grey
+ * boxes (credibility audit 2026-12-03, #4). So the label stays in secondary
+ * text, and a dashed --bcc-border-strong edge (the doctrine's "locked"
+ * motif) on no fill says "locked", not "empty".
+ *
+ * Put it on `.bcc-btn` with the size the button has when it unlocks, so
+ * unlocking doesn't move the row. On `.bcc-btn`:
+ *   - `border border-dashed`: `.bcc-btn` sets `border: none`, so a width
+ *     alone would draw nothing; the style is set too;
+ *   - `disabled:opacity-100` undoes `.bcc-btn:disabled`'s 0.45. Both are
+ *     (0,2,0), and Tailwind emits its variants after the custom CSS;
+ *   - `disabled:pointer-events-auto`: `.bcc-btn:disabled` turns pointer
+ *     events off, which would hide the not-allowed cursor and a `title`.
+ *     A disabled button fires no click either way.
+ */
+export const BUTTON_GATED =
+  "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary disabled:pointer-events-auto disabled:opacity-100";

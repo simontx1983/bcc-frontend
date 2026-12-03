@@ -50,6 +50,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { AutoSubmitSelect } from "@/components/ui/AutoSubmitSelect";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
@@ -336,15 +337,21 @@ function FilterStrip({
  * modal is a V1.5 path (would call PeepSo's REST or a new BCC
  * endpoint; tracked as a separate scope).
  *
- * Anon viewers see a "Sign in to create" disabled treatment instead
- * of being dumped at a create page they can't submit.
+ * Anon viewers get "Sign in to create" instead of being dumped at a
+ * create page they can't submit.
+ *
+ * Both are the header's one action, so both are the primary role (UI audit
+ * A9 phase 1b), like a Hall's SIGN IN TO JOIN and a validator's CLAIM THIS
+ * PAGE. Signed out it was a grey box in secondary text that read as
+ * disabled though it's a working link; signed in, a safety-orange slab, the
+ * only orange primary on the app.
  */
 function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
   if (isAnon) {
     return (
       <Link
         href={"/login" as Route}
-        className="bcc-stencil inline-flex shrink-0 items-center gap-2 rounded-sm border-2 border-bcc-border bg-bcc-surface-hover px-5 py-3 text-sm tracking-[0.12em] text-bcc-text-secondary transition hover:border-bcc-border-strong hover:text-bcc-text"
+        className={BUTTON_ROLE.primary}
         title="Sign in to create a community"
       >
         <span aria-hidden>＋</span>
@@ -359,12 +366,10 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
   return (
     <Link
       href={"/communities/new" as Route}
-      // Same two-ground pairing as the submit button on /communities/new,
-      // and deliberately identical to it — this CTA and that one are the
-      // same affordance. Rest: dark on solid safety (5.59:1). Hover: the
-      // ground becomes fixed --ink, so the foreground becomes cardstock
-      // (15.51:1) — the pairing the empty state's bg-ink button below uses.
-      className="bcc-stencil inline-flex shrink-0 items-center gap-2 rounded-sm bg-safety px-5 py-3 text-sm tracking-[0.12em] text-bcc-on-accent transition hover:bg-ink hover:text-cardstock"
+      // Not painted like /communities/new's submit any more: that one sits
+      // on a cream paper form, where the roles (built for the theme
+      // surfaces) don't apply.
+      className={BUTTON_ROLE.primary}
     >
       <span aria-hidden>＋</span>
       Create community
@@ -519,10 +524,9 @@ function EmptyState({
       <p className="mt-3 font-serif leading-relaxed text-bcc-text-secondary">{body}</p>
       {mineOnly && isAnon && (
         <p className="mt-5">
-          <Link
-            href={"/login" as Route}
-            className="bcc-mono rounded-full bg-ink px-4 py-2 text-[11px] tracking-[0.16em] text-cardstock transition hover:bg-safety"
-          >
+          {/* The primary role (A9 phase 1b). It was an ink pill, which on
+              this theme panel all but vanished in dark (testnet audit B2). */}
+          <Link href={"/login" as Route} className={BUTTON_ROLE.primary}>
             SIGN IN →
           </Link>
         </p>

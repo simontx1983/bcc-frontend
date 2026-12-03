@@ -49,6 +49,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { StatusTick } from "@/components/profile/StatusTick";
+import { BUTTON_GATED } from "@/components/ui/button-roles";
 import { tokenContrast } from "@/test-support/token-contrast";
 
 const C = "src/components/cards";
@@ -321,7 +322,10 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     const i = src.indexOf("if (isDisabled)");
     expect(i).toBeGreaterThan(-1);
     const branch = src.slice(i, src.indexOf("`;", src.indexOf("return", i)));
-    expect(branch).toContain("border-dashed border-bcc-border-strong text-bcc-text-secondary");
+    // The shared gated look (button-roles, A9 phase 1b), whose own classes
+    // are pinned in button-roles.test.ts.
+    expect(branch).toContain("${BUTTON_GATED}");
+    expect(BUTTON_GATED).toContain("border-dashed border-bcc-border-strong text-bcc-text-secondary");
     expect(branch).not.toContain("text-bcc-text-muted");
     // The hint is the shared visible reason (F-321), tied to the button,
     // not a hand-styled safety-orange line.
@@ -334,10 +338,11 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
 
   it("EndorseButton's locked VOUCH (a page's \"Act on this page\") is the same readable locked button", () => {
     const src = read("src/components/endorse/EndorseButton.tsx");
-    expect(src).toContain(': "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary")');
+    expect(src).toMatch(/: BUTTON_GATED\)/);
     expect(src).not.toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
-    // Pending ("VOUCHING…") is busy, not locked: its own arm, a wait cursor.
-    expect(src).toContain('? "cursor-wait bg-cardstock text-ink ring-1 ring-cardstock-edge"');
+    // Pending ("VOUCHING…") is busy, not locked: it keeps the vouch plate
+    // (dimmed by `.bcc-btn:disabled`), never the gated look.
+    expect(src).toMatch(/\(enabled \|\| pending\s*\?\s*"bcc-btn-vouch"/);
   });
 
   // Where the locked buttons actually sit: the `.bcc-panel` of the trust card

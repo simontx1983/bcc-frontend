@@ -15,14 +15,21 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+
 const src = readFileSync(resolve(process.cwd(), "src/components/claim/ClaimCallout.tsx"), "utf-8");
 
-/** The className of the element whose text is `label`. */
+/**
+ * The className of the element whose text is `label`: a string, or the
+ * shared primary role (UI audit A9 phase 1b), resolved to its real classes.
+ */
 function classOf(label: string): string {
   const at = src.indexOf(label);
   expect(at, `${label} not found`).toBeGreaterThan(-1);
   const before = src.slice(0, at);
-  const cls = before.slice(before.lastIndexOf("className=")).match(/className="([^"]*)"/)?.[1];
+  const attr = before.slice(before.lastIndexOf("className="));
+  if (attr.startsWith("className={BUTTON_ROLE.primary}")) return BUTTON_ROLE.primary;
+  const cls = attr.match(/className="([^"]*)"/)?.[1];
   expect(cls, `${label} has no className`).toBeDefined();
   return cls!;
 }
