@@ -168,7 +168,8 @@ describe("no text is painted in a bright colour", () => {
 
 /**
  * Both Stoke pills hover to --bcc-surface-active, which SURFACES leaves out
- * (two dark kind-* text colours fall short on it). The stoked label is 4.51:1
+ * (in dark, --kind-creator-text falls short on it at 4.42:1; validator was
+ * the second, until the surface darkened below). The stoked label is 4.51:1
  * there in light, so a lighter orange or a darker hover surface fails here.
  */
 describe("the stoked Stoke label on its hover surface", () => {
@@ -185,6 +186,44 @@ describe("the stoked Stoke label on its hover surface", () => {
       ).toBeGreaterThanOrEqual(4.5);
     });
   }
+});
+
+/**
+ * The RESTING Stoke label is secondary text, and it hovers onto the same
+ * --bcc-surface-active. In dark that was 4.44:1 (#8b949e on #282e37). The
+ * dark surface-active moved two steps darker (#262c35, 4.57:1) rather than
+ * secondary text getting lighter: the surface shows on hover and press and
+ * in two small chips, while secondary text is every muted line on the site.
+ * The same pair, beyond the Stoke pills: a hovered /members refine chip, and
+ * at rest the NEW MEMBER chip and the composer's FLOOR chip.
+ */
+describe("the resting Stoke label on its hover surface", () => {
+  for (const [file, rest] of [
+    ["src/components/feed/ReactionRail.tsx", 'color: hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)"'],
+    ["src/components/feed/CommentDrawer.tsx", 'const labelColor = hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)";'],
+  ] as const) {
+    it(`${file}: the resting label is secondary text`, () => {
+      expect(read(file)).toContain(rest);
+    });
+  }
+
+  for (const theme of THEMES) {
+    it(`${theme}: --bcc-text-secondary clears 4.5:1 on it`, () => {
+      expect(tokenContrast("var(--bcc-text-secondary)", "var(--bcc-surface-active)", theme)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it("the old dark surface really fell short, so the test above can fail", () => {
+    expect(tokenContrast("var(--bcc-text-secondary)", "#282e37", "dark")).toBeLessThan(4.5);
+  });
+
+  it("the dark hover → active step survives: active stays a visible step lighter than hover", () => {
+    // Both dark blocks declare the same value.
+    const css = read("src/app/globals.css");
+    const values = [...css.matchAll(/--bcc-surface-active:\s*(#[0-9a-f]{6});/gi)].map((m) => m[1]);
+    expect(values).toEqual(["#eef0f3", "#262c35", "#262c35"]);
+    expect(tokenContrast("var(--bcc-surface-active)", "var(--bcc-surface-hover)", "dark")).toBeGreaterThan(1.05);
+  });
 });
 
 describe("kind words use the kind's text colour", () => {

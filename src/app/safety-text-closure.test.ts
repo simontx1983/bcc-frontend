@@ -76,7 +76,7 @@ const TOKEN_NAME = { error: "bcc-text-error", safety: "bcc-text-safety" } as con
 
 const GROUNDS = {
   light: { bg: "#ffffff", surface: "#ffffff", raised: "#f9f9f9", hover: "#f3f4f6", active: "#eef0f3" },
-  dark: { bg: "#0d1117", surface: "#161b22", raised: "#1c2128", hover: "#21262d", active: "#282e37" },
+  dark: { bg: "#0d1117", surface: "#161b22", raised: "#1c2128", hover: "#21262d", active: "#262c35" },
 } as const;
 const GROUND_NAME = {
   bg: "bcc-bg",
