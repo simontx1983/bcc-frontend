@@ -192,9 +192,10 @@ describe("the stoked Stoke label on its hover surface", () => {
  * The RESTING Stoke label is secondary text, and it hovers onto the same
  * --bcc-surface-active. In dark that was 4.44:1 (#8b949e on #282e37). The
  * dark surface-active moved two steps darker (#262c35, 4.57:1) rather than
- * secondary text getting lighter: the surface only shows on hover and press,
- * while secondary text is every muted line on the site. The same pair is
- * the post rail's Comment / Share and the comment drawer's menu rows.
+ * secondary text getting lighter: the surface shows on hover and press and
+ * in two small chips, while secondary text is every muted line on the site.
+ * The same pair, beyond the Stoke pills: a hovered /members refine chip, and
+ * at rest the NEW MEMBER chip and the composer's FLOOR chip.
  */
 describe("the resting Stoke label on its hover surface", () => {
   for (const [file, rest] of [
