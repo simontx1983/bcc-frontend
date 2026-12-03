@@ -433,7 +433,10 @@
     --bcc-surface:         #161b22;
     --bcc-surface-raised:  #1c2128;
     --bcc-surface-hover:   #21262d;
-    --bcc-surface-active:  #282e37;
+    /* Two steps darker than #282e37 (UI audit, Stoke label): secondary text
+       hovers onto this (the Stoke pills, the post rail, menu rows) and
+       read 4.44:1; it is 4.57:1 now, one visible step above hover. */
+    --bcc-surface-active:  #262c35;
 
     --bcc-border:          #30363d;
     --bcc-border-rgb:      48 54 61;
@@ -519,7 +522,7 @@
   --bcc-surface:         #161b22;
   --bcc-surface-raised:  #1c2128;
   --bcc-surface-hover:   #21262d;
-  --bcc-surface-active:  #282e37;
+  --bcc-surface-active:  #262c35; /* see the dark block above */
 
   --bcc-border:          #30363d;
   --bcc-border-rgb:      48 54 61;
@@ -1596,7 +1599,7 @@
      numbers are backdrop-invariant:
 
        un-cast rest   text/fill  16.12 light · 12.88 dark
-       un-cast hover  text/fill  15.54 light · 11.57 dark
+       un-cast hover  text/fill  15.54 light · 11.90 dark
        cast rest      text/fill   5.38 light ·  5.04 dark
        cast hover     text/fill   5.11 light ·  4.72 dark
 
