@@ -31,7 +31,7 @@ import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar"
 import { cardHeaderWord, chainSlug, splitStats, STATS_ROW_MAX } from "@/components/cards/card-face-stats";
 import { OnchainSignalsStrip } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
-import { zeroStatDashName } from "@/components/cards/community-zero-stat";
+import { showsZeroDash } from "@/components/cards/community-zero-stat";
 import { Crest } from "@/components/cards/Crest";
 import { RankChip } from "@/components/profile/RankChip";
 import { FallbackImg } from "@/components/ui/FallbackImg";
@@ -530,16 +530,18 @@ const STATS_COLS: Record<number, string> = {
 
 /**
  * A stat's value: the server's, verbatim (§A2), except a community card's
- * count of exactly 0, which shows as "—" with an accessible name
- * (community-zero-stat.ts). The slot and its size stay the same.
+ * count of exactly 0, which shows as "—" (community-zero-stat.ts). The dash
+ * is hidden from screen readers, which hear "none" after the label
+ * ("Posts (7d) none") as one run: a role="img" name made each one "graphic"
+ * and repeated the label. The slot and its size stay the same.
  */
 function StatValue({ stat, kind }: { stat: CardStat; kind: CardKind }) {
-  const dashName = zeroStatDashName(kind, stat);
-  if (dashName === null) return <>{stat.value}</>;
+  if (!showsZeroDash(kind, stat)) return <>{stat.value}</>;
   return (
-    <span role="img" aria-label={dashName}>
-      —
-    </span>
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">none</span>
+    </>
   );
 }
 
