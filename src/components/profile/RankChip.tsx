@@ -119,7 +119,7 @@ const SIZE_STYLES: Record<
   default: { dot: 7, gap: "gap-1.5", pad: "py-[3px] pl-1.5 pr-2.5", font: "text-[11px]",   tracking: "tracking-[0.18em]" },
   compact: { dot: 6, gap: "gap-1.5", pad: "py-[2px] pl-1.5 pr-2",   font: "text-[10px]",   tracking: "tracking-[0.18em]" },
   micro:   { dot: 5, gap: "gap-1",   pad: "py-0 pl-1 pr-1.5",       font: "text-[9px]",    tracking: "tracking-[0.18em]" },
-  card:    { dot: 7, gap: "gap-1.5", pad: "py-[2px] pl-1.5 pr-2",   font: "text-[9.5px]",  tracking: "tracking-[0.17em]" },
+  card:    { dot: 7, gap: "gap-1.5", pad: "py-[2px] pl-1.5 pr-2",   font: "text-[10px]",   tracking: "tracking-[0.17em]" },
 };
 
 export function RankChip({

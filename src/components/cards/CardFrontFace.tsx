@@ -242,7 +242,7 @@ function ChainPill({ slug }: { slug: string }) {
     <span
       className="bcc-mono"
       style={{
-        fontSize: 9.5,
+        fontSize: 10,
         fontWeight: 600,
         letterSpacing: "0.17em",
         textTransform: "uppercase",
@@ -376,7 +376,7 @@ function UnclaimedRibbon() {
         transform: "rotate(45deg)",
         background: "var(--bcc-primary)",
         color: "var(--bcc-night)",
-        fontSize: 8.5,
+        fontSize: 10,
         fontWeight: 700,
         letterSpacing: "0.22em",
         padding: "5px 0",
@@ -474,7 +474,7 @@ function Nameplate({
               </span>
               <span
                 className="bcc-mono"
-                style={{ fontSize: 8.5, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
               >
                 {labelFor(stat)}
               </span>
@@ -500,7 +500,7 @@ function Nameplate({
         <span
           className="bcc-mono mt-1.5 inline-flex items-center rounded-sm px-1.5 py-[2px]"
           style={{
-            fontSize: "9px",
+            fontSize: "10px",
             letterSpacing: "0.2em",
             color: "var(--verified)",
             border: "1px solid rgb(var(--verified-rgb) / 0.32)",
@@ -551,7 +551,7 @@ function StatsPanel({ stats }: { stats: CardStat[] }) {
         >
           <span
             className="bcc-mono"
-            style={{ fontSize: 8.5, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+            style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
           >
             {stat.label}
           </span>

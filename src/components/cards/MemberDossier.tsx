@@ -233,7 +233,7 @@ export function TypedRoleBadge({
       style={{
         background: palette.bg,
         color: palette.text,
-        fontSize: "9px",
+        fontSize: "10px",
         letterSpacing: "0.18em",
       }}
     >
@@ -250,7 +250,7 @@ export function PrimaryHallChip({
   return (
     <span
       className="bcc-mono inline-flex items-center gap-1 border border-[var(--bcc-glass-border)] px-1.5 py-[2px] text-[var(--bcc-text)]"
-      style={{ fontSize: "9px", letterSpacing: "0.16em" }}
+      style={{ fontSize: "10px", letterSpacing: "0.16em" }}
     >
       <span className="truncate">{hall.name.toUpperCase()}</span>
     </span>
