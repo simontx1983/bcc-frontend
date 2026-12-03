@@ -33,6 +33,7 @@
 
 import type { Metadata, Route } from "next";
 import { getServerSession } from "next-auth";
+import Form from "next/form";
 import Link from "next/link";
 
 import { authOptions } from "@/lib/auth";
@@ -372,10 +373,16 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
 }
 
 /**
- * Chain picker: a native <form method="GET"> builds the URL from its
- * fields, and hidden inputs keep the current scope, so a chain pick on
- * /communities?mine=1 stays mine=1. The select applies on change
- * (AutoSubmitSelect); APPLY is kept for visitors without JavaScript only.
+ * Chain picker: a GET form builds the URL from its fields, and hidden
+ * inputs keep the current scope, so a chain pick on /communities?mine=1
+ * stays mine=1. The select applies on change (AutoSubmitSelect); APPLY is
+ * kept for visitors without JavaScript only.
+ *
+ * It's next/form's <Form>, not a native <form>: on Windows, ArrowDown on a
+ * closed select fires `change` at every step, and a native submit reloaded
+ * the page and dropped focus to <body>, so a keyboard user couldn't step
+ * through the chains (WCAG 3.2.2). <Form> navigates on the client and
+ * focus stays on the select. Without JavaScript it's a plain GET form.
  * The filter kit's themed select and chip look (vibe audit #9).
  */
 function ChainDropdown({
@@ -386,11 +393,7 @@ function ChainDropdown({
   scope: "all" | "verified" | "mine";
 }) {
   return (
-    <form
-      method="GET"
-      action="/communities"
-      className="flex flex-wrap items-end gap-2"
-    >
+    <Form action="/communities" className="flex flex-wrap items-end gap-2">
       {scope === "verified" && <input type="hidden" name="verified" value="1" />}
       {scope === "mine" && <input type="hidden" name="mine" value="1" />}
       <div className="flex w-full flex-col gap-2 sm:w-56">
@@ -430,7 +433,7 @@ function ChainDropdown({
           CLEAR
         </Link>
       )}
-    </form>
+    </Form>
   );
 }
 

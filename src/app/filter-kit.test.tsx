@@ -176,4 +176,14 @@ describe("Communities and its Halls tab take the kit", () => {
     expect(picker).toMatch(/<noscript>\s*<button[\s\S]*?APPLY[\s\S]*?<\/noscript>/);
     expect(picker).not.toMatch(CREAM);
   });
+
+  it("the chain form is next/form, so stepping through chains with the keyboard keeps focus", () => {
+    // On Windows, ArrowDown on a closed select fires `change` at every step.
+    // A native GET form reloaded the page and dropped focus to <body>; next/form
+    // navigates on the client (and is a plain GET form without JavaScript).
+    expect(page).toMatch(/^import Form from "next\/form";$/m);
+    const picker = fn("ChainDropdown");
+    expect(picker).toMatch(/<Form\s+action="\/communities"/);
+    expect(picker).not.toMatch(/<form\b/);
+  });
 });
