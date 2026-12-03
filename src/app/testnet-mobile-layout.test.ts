@@ -60,7 +60,8 @@ describe("S5 — 44px tap targets on the tester journeys", () => {
     { name: "header Sign Up", path: "src/components/layout/SiteHeader.tsx", tag: "Link", pick: /href="\/signup"/, floor: 1 },
     { name: "marketing header CTA (Link)", path: "src/components/landing/MarketingHeaderCta.tsx", tag: "Link", pick: /bcc-btn/, floor: 1 },
     { name: "card Flip chip", path: "src/components/cards/CardStandingStrip.tsx", tag: "button", pick: /bcc-card-flip-chip/, floor: 1 },
-    { name: "WRITE A REVIEW / REMOVE", path: "src/components/review/ReviewCallout.tsx", tag: "button", pick: /bcc-stencil mt-4/, floor: 2 },
+    // On the button roles since A9 phase 2: secondary / gated, and quiet.
+    { name: "WRITE A REVIEW / REMOVE", path: "src/components/review/ReviewCallout.tsx", tag: "button", pick: /\} mt-4`\}/, floor: 2 },
     { name: "VOUCH / REMOVE", path: "src/components/endorse/EndorseButton.tsx", tag: "button", pick: /"bcc-btn (?:bcc-btn-vouch-on )?mt-4/, floor: 2 },
     { name: "phone menu legal links", path: "src/components/layout/offcanvas/MainOffcanvas.tsx", tag: "Link", pick: /bcc-legal-link/, floor: 1 },
     { name: "marketing footer legal links", path: "src/app/(main)/(marketing)/layout.tsx", tag: "Link", pick: /bcc-legal-link/, floor: 3 },

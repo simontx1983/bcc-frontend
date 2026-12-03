@@ -14,11 +14,17 @@
  *
  * Anonymous viewers get no button; the caller suppresses it on one's own
  * card.
+ *
+ * `look`: "compact" (the default) in the author card's tight row; "button"
+ * in a detail header, where it takes the button roles (UI audit A9): the
+ * secondary role to watch, the quiet role once watching, dimmed by
+ * BUTTON_LOCKED while the state is unknown.
  */
 
 import { useSession } from "next-auth/react";
 import { useId } from "react";
 
+import { buttonRoleClass } from "@/components/ui/button-roles";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { useViewerWatch, WATCH_UNKNOWN_COPY } from "@/hooks/useViewerWatch";
 import type { ViewerWatch } from "@/lib/api/types";
@@ -30,6 +36,7 @@ export function MemberFollowButton({
   viewerIsWatching,
   viewerWatch,
   className = "",
+  look = "compact",
 }: {
   userId: number;
   /** Shown in the accessible name ("Watch Dana Reyes"). */
@@ -38,6 +45,7 @@ export function MemberFollowButton({
   viewerIsWatching?: boolean | null | undefined;
   viewerWatch?: ViewerWatch | null | undefined;
   className?: string;
+  look?: "compact" | "button";
 }) {
   const session = useSession();
   const isAuthed = session.status === "authenticated";
@@ -80,7 +88,11 @@ export function MemberFollowButton({
         // watching X, pressed" (as BlockToggle's did, F-264).
         aria-label={watch.watching ? `Stop watching${who}` : `Watch${who}`}
         title={watch.unknown ? WATCH_UNKNOWN_COPY : undefined}
-        className={`bcc-btn bcc-btn-sm w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-[0.45] ${watch.watching ? "bcc-btn-ghost" : "bcc-btn-outline"}`}
+        className={
+          look === "button"
+            ? buttonRoleClass(watch.watching ? "quiet" : "secondary", showReason)
+            : `bcc-btn bcc-btn-sm w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-[0.45] ${watch.watching ? "bcc-btn-ghost" : "bcc-btn-outline"}`
+        }
       >
         {watch.watching ? FOLLOW_COPY.state : FOLLOW_COPY.cta}
       </button>
