@@ -598,9 +598,11 @@ function ActionButton({
         </p>
       )}
       {showUnlockHint && (
+        // Guidance, not a warning: secondary text, not safety orange, which
+        // read as an error under each locked button (audit 2026-12-03, #4).
         <p
-          className="bcc-mono pl-1 leading-snug text-bcc-text-safety"
-          style={{ fontSize: "10px", letterSpacing: "0.14em" }}
+          className="bcc-mono pl-1 leading-snug text-bcc-text-secondary"
+          style={{ fontSize: "11px", letterSpacing: "0.12em" }}
         >
           {permission.unlock_hint}
         </p>
@@ -635,9 +637,14 @@ function buttonClassFor(
 ): string {
   const sizeClass = SIZE_CLASS[size];
   if (isDisabled) {
-    // Disabled state reads as quiet, not exclusionary. The
-    // unlock_hint below the button carries the path forward.
-    return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-muted`;
+    // Locked: visible but disabled (§N7), with the unlock_hint below
+    // carrying the path forward. The label stays readable (secondary
+    // text) and a dashed edge says "locked", not "empty". It was muted
+    // text on the faint app border, which a signed-out visitor read as
+    // three empty grey boxes (credibility audit 2026-12-03, #4). The
+    // coordinator's call on 2026-12-03 lifts this control out of E3's
+    // "disabled controls stay muted".
+    return `${BASE_BUTTON_CLASS} ${sizeClass} cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary`;
   }
   if (isCast) {
     // Already cast — action remains enabled (the click revokes).
