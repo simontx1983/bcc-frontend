@@ -325,8 +325,8 @@ const FILL = /(?<![\w:-])bg-(?!transparent\b|none\b|opacity-)[\w[\]().#%/-]+/;
 const EDGE = /(?<![\w:-])(?:border(?:-[1-9]|-\[\d|(?![\w-]))|ring(?:-[1-9]|(?![\w-])))/;
 /** Padding, so it's a box and not a bare swatch or icon. */
 const PAD = /(?<![\w:-])p[xy]?-(?:[1-9]|0\.5|\[)/;
-/** On the button system, or the filter kit's chip. */
-const ON_SYSTEM = /\bbcc-btn|\bBUTTON_ROLE\b|\bbuttonRoleClass\(|\bfilterChipClass\(/;
+/** On the button system. */
+const ON_SYSTEM = /\bbcc-btn|\bBUTTON_ROLE\b|\bbuttonRoleClass\(/;
 
 /** The tag's own classes, with a plain string constant it names resolved. */
 function classText(tag: string, src: string): string {
@@ -369,7 +369,10 @@ describe("4. the hand-rolled button ratchet", () => {
       'className="bcc-btn bcc-btn-ghost px-3"', // on the system
       "className={BUTTON_ROLE.quiet}",
       'className={buttonRoleClass("primary", busy)}',
-      "className={`${HIT_AREA_44} inline-flex min-h-[36px] ${filterChipClass(on)}`}", // a filter-kit chip
+      // A role in a template, with box classes of its own: still on the system.
+      "className={`${BUTTON_ROLE.quiet} bg-bcc-surface px-3`}",
+      'className={`${buttonRoleClass("primary", busy)} border px-3`}',
+      "className={`${HIT_AREA_44} inline-flex min-h-[36px] ${filterChipClass(on)}`}", // a filter-kit chip: the kit draws it, no box in the tag
       'className="bcc-mono px-3 py-2 text-bcc-text-secondary hover:bg-bcc-surface-hover"', // hover-only fill
       'className="bcc-mono bg-transparent px-3 py-2"',
       'className="h-6 w-6 rounded-full border border-bcc-border"', // no padding: a swatch or icon
