@@ -17,6 +17,11 @@
  *
  * `stripComments` blanks each comment with spaces and keeps its newlines,
  * so offsets and line numbers in the result still match the file.
+ * `removeComments` deletes the comment's text and keeps its newlines, for a
+ * scan that measures a length or a distance in characters.
+ *
+ * Every source-scan test strips comments through here; the old regex is
+ * gone from src/.
  *
  * Test-only: imported by *.test.ts(x) files, never by shipped code (the
  * same convention as source-tree.testing.ts).
@@ -101,15 +106,30 @@ export function commentRanges(code: string, fileName: string): CommentRange[] {
   return fileName.endsWith(".css") ? cssCommentRanges(code) : scriptCommentRanges(code, fileName);
 }
 
-/** `code` with every comment blanked to spaces, newlines kept. */
-export function stripComments(code: string, fileName: string): string {
+/** `code` with each comment passed through `rewrite`. */
+function rewriteComments(code: string, fileName: string, rewrite: (comment: string) => string): string {
   const ranges = commentRanges(code, fileName);
   if (ranges.length === 0) return code;
   let out = "";
   let at = 0;
   for (const [s, e] of ranges) {
-    out += code.slice(at, s) + code.slice(s, e).replace(/[^\n]/g, " ");
+    out += code.slice(at, s) + rewrite(code.slice(s, e));
     at = e;
   }
   return out + code.slice(at);
+}
+
+/** `code` with every comment blanked to spaces, newlines kept. */
+export function stripComments(code: string, fileName: string): string {
+  return rewriteComments(code, fileName, (c) => c.replace(/[^\n]/g, " "));
+}
+
+/**
+ * `code` with every comment's text deleted, newlines kept. Line numbers
+ * still match the file, but a comment no longer adds to a length or to the
+ * distance between two pieces of code (a scan that looks a fixed number of
+ * characters ahead).
+ */
+export function removeComments(code: string, fileName: string): string {
+  return rewriteComments(code, fileName, (c) => c.replace(/[^\n]/g, ""));
 }

@@ -15,12 +15,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 export type Theme = "light" | "dark";
 type RGBA = { r: number; g: number; b: number; a: number };
 
-const CSS = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8")
-  .replace(/\r\n/g, "\n")
-  .replace(/\/\*[\s\S]*?\*\//g, "");
+const CSS = stripComments(
+  readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8").replace(/\r\n/g, "\n"),
+  "src/app/globals.css",
+);
 
 type Block = { selectors: string[]; decls: Record<string, string> };
 
