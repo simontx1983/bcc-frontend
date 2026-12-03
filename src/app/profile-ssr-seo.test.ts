@@ -11,6 +11,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 /**
@@ -22,9 +24,8 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
  * can use the raw source; absence checks go through here.
  */
 function code(src: string): string {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  // Every file read here is a .tsx page or layout.
+  return stripComments(src, "page.tsx");
 }
 
 const PAGE = read("src/app/(main)/(app)/u/[handle]/page.tsx");

@@ -11,6 +11,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import {
   PRELOADER_GATE_SCRIPT,
   PRELOADER_OPT_OUT_ATTR,
@@ -139,9 +140,10 @@ describe("the Preloader", () => {
  * whole animation, with nothing for React to switch on.
  */
 describe("the run starts at the first paint, not at hydration", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/components/preloader/preloader.css"), "utf-8")
-    .replace(/\r\n/g, "\n")
-    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = stripComments(
+    readFileSync(resolve(process.cwd(), "src/components/preloader/preloader.css"), "utf-8").replace(/\r\n/g, "\n"),
+    "preloader.css",
+  );
 
   it("the server HTML is the plain overlay, with every path measured by pathLength", () => {
     const html = renderToStaticMarkup(<Preloader />);
@@ -195,12 +197,14 @@ describe("wiring", () => {
     expect(gate).toBeGreaterThan(-1);
     expect(fallback).toBeGreaterThan(gate);
     expect(overlay).toBeGreaterThan(fallback);
-    // Only comments and whitespace between the gate and the overlay.
-    const between = layout
+    // Only comments and whitespace between the gate and the overlay. Comments
+    // are blanked in place, so the offsets above still hold; a JSX comment
+    // leaves its empty braces, which go too.
+    const between = stripComments(layout, "src/app/layout.tsx")
       .slice(gate, overlay)
       .replace(/<script dangerouslySetInnerHTML=\{\{ __html: PRELOADER_GATE_SCRIPT \}\} \/>/, "")
       .replace(/<noscript dangerouslySetInnerHTML=\{\{ __html: `<style>\$\{PRELOADER_HIDE_CSS\}<\/style>` \}\} \/>/, "")
-      .replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+      .replace(/\{\s*\}/g, "");
     expect(between.trim()).toBe("");
   });
 

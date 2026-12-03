@@ -38,6 +38,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const CSS = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8");
 
 /**
@@ -45,7 +47,7 @@ const CSS = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8")
  * these selectors. `globals.css` carries a historical note that mentions
  * `.bcc-card-interactive` in prose, and prose is not a style rule.
  */
-const RULES = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+const RULES = stripComments(CSS, "src/app/globals.css");
 
 /** The exact removal set. Machine-readable on purpose. */
 const DELETED: readonly string[] = [

@@ -48,6 +48,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
@@ -62,9 +63,7 @@ const FILES = sourceFiles()
   .filter((f) => !isTestFile(f.rel))
   .map((f) => ({
     path: f.rel,
-    code: f.code
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(?<!:)\/\/.*$/gm, ""),
+    code: stripComments(f.code, f.rel),
   }));
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -129,13 +128,13 @@ describe("phosphor has no readable-text consumers", () => {
   });
 
   it("no rule sets `color` to phosphor", () => {
-    const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = stripComments(CSS, "src/app/globals.css");
     expect(rules).not.toMatch(/color:\s*var\(--phosphor\)/);
     expect(rules).not.toMatch(/\.bcc-phosphor-text/);
   });
 
   it("the dead .bcc-phosphor-dot rule is gone and its comment with it", () => {
-    const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = stripComments(CSS, "src/app/globals.css");
     expect(rules).not.toMatch(/\.bcc-phosphor-dot/);
     // The comment that described it must not outlive it as a ghost.
     expect(CSS).not.toMatch(/bcc-phosphor-dot — the pulsing/);
@@ -226,7 +225,7 @@ describe("former phosphor consumers moved to owning semantics", () => {
     // `bcc-text` is a bare var(): an alpha modifier would emit NO rule.
     // Comment-stripped — the note explaining that trap necessarily spells
     // the broken form out, and must not fail the assertion it documents.
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(?<!:)\/\/.*$/gm, "");
+    const code = stripComments(src, "src/components/profile/AttestationActionCluster.tsx");
     expect(code).not.toMatch(/border-bcc-text\/\d/);
   });
 
@@ -296,9 +295,10 @@ const VERIFIED_TEXT_CHIPS: readonly string[] = [
   "src/components/identity/AuthorBadge.tsx",
   "src/components/identity/AuthorVouchButton.tsx",
   "src/components/profile/AttestationActionCluster.tsx",
-  // The profile page's GOOD STANDING chip moved here with the Figma
-  // Handoff v1 trust header (replaces u/[handle]/page.tsx in this list).
-  "src/components/profile/TrustHeader.tsx",
+  // The member's GOOD STANDING chip and verified checks: the Figma Handoff
+  // v1 trust header had them, and since UI audit A18 the member's detail
+  // header does (TrustHeader was deleted, 2026-12-03).
+  "src/components/profile/MemberDetailHeader.tsx",
   "src/components/reliability/ReliabilityStandingBadge.tsx",
   "src/components/settings/ConnectionsSection.tsx",
 ];
@@ -721,9 +721,7 @@ describe("verified tints repo-wide — exactly two, both decorative", () => {
 describe("closing the loop on section 4b", () => {
   it("the eleven text chips are still tint-free under the hardened detector", () => {
     for (const file of VERIFIED_TEXT_CHIPS) {
-      const code = read(file)
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/(?<!:)\/\/.*$/gm, "");
+      const code = stripComments(read(file), file);
       expect(findVerifiedTints(file, code), `${file} re-grew a tint`).toEqual([]);
     }
   });

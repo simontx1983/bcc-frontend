@@ -16,6 +16,7 @@ import { resolve } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { reviewGradeTone } from "@/components/feed/review-grade-tones";
 import type { FloorLedgerItem, FloorLedgerResponse } from "@/lib/api/types";
 import { tokenContrast, type Theme } from "@/test-support/token-contrast";
@@ -261,9 +262,10 @@ describe("LedgerPanel — motion only when the rows fill the panel", () => {
 });
 
 describe("globals.css — the ledger's focus, label and empty-hero rules", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8")
-    .replace(/\r\n/g, "\n")
-    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = stripComments(
+    readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8").replace(/\r\n/g, "\n"),
+    "src/app/globals.css",
+  );
 
   it("keyboard focus stops the loop at the top and hides the copy, so focused links scroll into view", () => {
     expect(css).toContain(".bcc-ldg-ledger:has(a:focus-visible) .bcc-ldg-ledger-col { animation: none; }");
