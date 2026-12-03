@@ -25,14 +25,14 @@
  * A class can't be measured in jsdom, so this reads the source, as the
  * repo's other token guards do.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { stripComments } from "@/app/source-comments.testing";
 import { SRC_ROOT, sourceFiles } from "@/app/source-tree.testing";
-import { classesOf, MECHANISM, openTagAt } from "@/app/tap-target-scan.testing";
+import { classBranches, classesOf, MECHANISM, onEveryBranch, openTagAt } from "@/app/tap-target-scan.testing";
 import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/components/ui/button-roles";
 
 const ROOT = process.cwd();
@@ -313,9 +313,19 @@ describe("3. the ink-slab ratchet", () => {
  *   - controls that aren't actions: tabs, choice cards (aria-pressed),
  *     listbox options and list rows.
  *
- * What the scan can't see: classes built by a function call (the Vouch /
- * Back / Report cluster's `buttonClassFor`). Those surfaces are pinned by
- * name in sections 2b and 2c instead.
+ * Each branch of a tag's `className` is judged on its own (the shared
+ * scanner's classBranches): a role in one branch doesn't credit the other,
+ * and nothing outside `className` (an aria-label, a comment) counts.
+ *
+ * What the scan can't see (support agent 7 and the review agent on #532):
+ *   - classes built by a function call (the Vouch / Back / Report
+ *     cluster's `buttonClassFor`), a namespace import (`S.box` from
+ *     `import * as S`), a `let`, or a prop passed in from a caller;
+ *   - `<input type="submit">` / `type="button"`, which isn't scanned;
+ *   - an edge drawn by an inset shadow (`shadow-[inset_0_0_0_1px_…]`);
+ *   - a box with a fixed size and no padding (`h-11 w-24 border`);
+ *   - a box only at a breakpoint (`sm:border sm:px-3`).
+ * The surfaces built those ways are pinned by name in sections 2b and 2c.
  */
 const HAND_ROLLED: Record<string, number> = {
   // Paper: the create form's submit (§5.3 B).
@@ -368,6 +378,10 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/entity/panels/PageStreamPanel.tsx": 1,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).
   "src/components/feed/CommentDrawer.tsx": 1,
+  // A floating glass control: the post page's Back to Floor pill, on its own
+  // glass surface over the page (seen since A9 phase 3 reads a concatenated
+  // class constant).
+  "src/components/feed/PostBackButton.tsx": 1,
   "src/components/groups/GroupActionButton.tsx": 1,
   "src/components/groups/GroupFeedSection.tsx": 2,
   "src/components/groups/GroupMembersStrip.tsx": 2,
@@ -446,81 +460,19 @@ function buttonTags(code: string): string[] {
     } catch {
       continue; // a `<` that opens no tag (a generic, a comparison)
     }
-    if (names.has(m[1] ?? "") || /\brole=(?:"button"|'button'|\{["']button["']\})/.test(tag)) out.push(tag);
+    if (names.has(m[1] ?? "") || /\brole=(?:"button"|'button'|\{["'`]button["'`]\})/.test(tag)) out.push(tag);
   }
   return out;
 }
 
-/** Where an import specifier ("@/…" or relative) lives on disk, if it's ours. */
-function moduleFile(spec: string, fromAbs: string): string | null {
-  const base = spec.startsWith("@/")
-    ? resolve(SRC_ROOT, spec.slice(2))
-    : spec.startsWith(".")
-      ? resolve(dirname(fromAbs), spec)
-      : null;
-  if (base === null) return null;
-  for (const ext of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
-    if (existsSync(base + ext)) return base + ext;
-  }
-  return null;
-}
-
-const moduleCode = new Map<string, string>();
-function codeOf(abs: string): string {
-  let code = moduleCode.get(abs);
-  if (code === undefined) {
-    code = readFileSync(abs, "utf-8");
-    moduleCode.set(abs, code);
-  }
-  return code;
-}
-
-/**
- * The text of a class constant the tag names: a plain string or a template
- * (the constants in its own `${…}` resolved in turn), defined in the same
- * file or imported from one of ours (`import { X as Y } from "…"`).
- */
-function constantText(ident: string, code: string, abs: string, depth: number): string | null {
-  if (depth > 3) return null;
-  const local = new RegExp(`(?:^|[^\\w.])const ${ident}\\s*(?::[^=]+)?=\\s*("[^"]*"|'[^']*'|\`[^\`]*\`)`).exec(code);
-  if (local?.[1] !== undefined) {
-    const text = local[1].slice(1, -1);
-    return `${text} ${refsIn(text, code, abs, depth + 1)}`;
-  }
-  for (const m of code.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
-    for (const part of (m[1] ?? "").split(",")) {
-      const [orig, alias] = part.trim().split(/\s+as\s+/);
-      if (orig === undefined || (alias ?? orig) !== ident) continue;
-      const file = moduleFile(m[2] ?? "", abs);
-      return file === null ? null : constantText(orig, codeOf(file), file, depth + 1);
-    }
-  }
-  return null;
-}
-
-/** The resolved text of every class constant named in `expr`. */
-function refsIn(expr: string, code: string, abs: string, depth: number): string {
-  const out: string[] = [];
-  for (const m of expr.matchAll(/(?<![\w.$"'-])([A-Za-z_]\w*)\b/g)) {
-    const text = m[1] === undefined ? null : constantText(m[1], code, abs, depth);
-    if (text !== null) out.push(text);
-  }
-  return out.join(" ");
-}
-
-/**
- * The tag's own classes, plus every class constant its `className`
- * expression names: plain strings, templates and imported constants.
- * Classes built by a function call stay unseen (the Vouch / Back / Report
- * cluster's `buttonClassFor`); those surfaces are pinned by name in 2b.
- */
-function classText(tag: string, code: string, abs: string): string {
-  const expr = /className=\{([\s\S]*?)\}\s*(?:[\w-]+=|\/?>)/.exec(tag)?.[1];
-  return expr === undefined ? tag : `${tag} ${refsIn(expr, code, abs, 0)}`;
-}
-
+/** One branch's classes draw a box (a resting fill or edge, and padding) off the button system. */
 function handRolled(cls: string): boolean {
   return !ON_SYSTEM.test(cls) && (FILL.test(cls) || EDGE.test(cls)) && PAD.test(cls);
+}
+
+/** A tag is hand-rolled when any branch of its `className` is. */
+function handRolledTag(tag: string, code: string, abs: string): boolean {
+  return classBranches(tag, code, abs).some(handRolled);
 }
 
 describe("4. the hand-rolled button ratchet", () => {
@@ -528,7 +480,7 @@ describe("4. the hand-rolled button ratchet", () => {
   for (const f of sourceFiles()) {
     if (!f.rel.endsWith(".tsx") || f.rel.endsWith(".test.tsx")) continue;
     const code = stripComments(f.code, f.rel);
-    const n = buttonTags(code).filter((t) => handRolled(classText(t, code, f.abs))).length;
+    const n = buttonTags(code).filter((t) => handRolledTag(t, code, f.abs)).length;
     if (n > 0) found[`src/${f.rel}`] = n;
   }
 
@@ -549,12 +501,6 @@ describe("4. the hand-rolled button ratchet", () => {
     ];
     const no = [
       'className="bcc-btn bcc-btn-ghost px-3"', // on the system
-      "className={BUTTON_ROLE.quiet}",
-      'className={buttonRoleClass("primary", busy)}',
-      // A role in a template, with box classes of its own: still on the system.
-      "className={`${BUTTON_ROLE.quiet} bg-bcc-surface px-3`}",
-      'className={`${buttonRoleClass("primary", busy)} border px-3`}',
-      "className={`${HIT_AREA_44} inline-flex min-h-[36px] ${filterChipClass(on)}`}", // a filter-kit chip: the kit draws it, no box in the tag
       'className="bcc-mono px-3 py-2 text-bcc-text-secondary hover:bg-bcc-surface-hover"', // hover-only fill
       'className="bcc-mono bg-transparent px-3 py-2"',
       'className="h-6 w-6 rounded-full border border-bcc-border"', // no padding: a swatch or icon
@@ -564,14 +510,50 @@ describe("4. the hand-rolled button ratchet", () => {
     ];
     for (const c of yes) expect(handRolled(c), c).toBe(true);
     for (const c of no) expect(handRolled(c), c).toBe(false);
+    // Roles, resolved to their real classes: on the system, box classes of
+    // their own or not.
+    const abs = resolve(SRC_ROOT, "app/fixture.tsx");
+    for (const tag of [
+      "<button className={BUTTON_ROLE.quiet}>",
+      '<button className={buttonRoleClass("primary", busy)}>',
+      "<button className={`${BUTTON_ROLE.quiet} bg-bcc-surface px-3`}>",
+      '<button className={`${buttonRoleClass("primary", busy)} border px-3`}>',
+      "<button className={`${HIT_AREA_44} inline-flex min-h-[36px] ${filterChipClass(on)}`}>", // a filter-kit chip: the kit draws it
+    ]) {
+      expect(handRolledTag(tag, "", abs), tag).toBe(false);
+    }
   });
 
   it("it reads a tag's named class constant, and survives one it can't resolve", () => {
     const src = 'const BOX = "border border-bcc-border px-3";\nconst T = `${BUTTON_ROLE.quiet} mt-3`;';
     const abs = resolve(SRC_ROOT, "app/fixture.tsx");
-    expect(handRolled(classText("<button className={BOX}>", src, abs))).toBe(true);
-    expect(handRolled(classText("<button className={T}>", src, abs))).toBe(false);
-    expect(handRolled(classText("<button className={boxFor(on)}>", src, abs))).toBe(false); // a function call: unseen
+    expect(handRolledTag("<button className={BOX}>", src, abs)).toBe(true);
+    expect(handRolledTag("<button className={T}>", src, abs)).toBe(false);
+    expect(handRolledTag("<button className={boxFor(on)}>", src, abs)).toBe(false); // a function call: unseen
+  });
+
+  // What #532's reviewers found (the review agent and support agent 7): a
+  // role named anywhere in a tag credited every branch, and an object's
+  // class property went unread.
+  it("each branch is judged on its own, and object class maps are read", () => {
+    const abs = resolve(SRC_ROOT, "app/fixture.tsx");
+    const hand = (tag: string, src = "") => handRolledTag(tag, src, abs);
+    // A role in one branch doesn't credit the other.
+    expect(hand('<button className={on ? BUTTON_ROLE.quiet : "border px-3"}>')).toBe(true);
+    expect(hand('<button className={on ? BUTTON_ROLE.quiet : buttonRoleClass("primary", d)}>')).toBe(false);
+    expect(hand('<button className={`${on && BUTTON_ROLE.quiet} border px-3`}>')).toBe(true); // `on` false: no role
+    // Nothing outside className credits it.
+    expect(hand('<button aria-label="bcc-btn" className="border px-3">')).toBe(true);
+    // Object class maps, by property and by key.
+    expect(hand("<button className={S.box}>", 'const S = { box: "border px-3", link: "underline" };')).toBe(true);
+    expect(hand("<button className={S.link}>", 'const S = { box: "border px-3", link: "underline" };')).toBe(false);
+    expect(hand("<button className={TONE[tone]}>", 'const TONE = { a: BUTTON_ROLE.quiet, b: "bg-ink px-4" } as const;')).toBe(true);
+    // A concatenated constant.
+    expect(hand("<button className={BOX}>", 'const EDGE = "border";\nconst BOX = EDGE + " px-3";')).toBe(true);
+    // And the 44px credit (F-317, F-440, B-10, S5) is every branch too.
+    expect(onEveryBranch('<button className={on ? BUTTON_ROLE.quiet : "px-3"}>', "", MECHANISM)).toBe(false);
+    expect(onEveryBranch('<button aria-label="min-h-[44px]" className="px-3">', "", MECHANISM)).toBe(false);
+    expect(onEveryBranch('<button className={on ? BUTTON_ROLE.quiet : "min-h-[44px] px-3"}>', "", MECHANISM)).toBe(true);
   });
 
   // What the first version missed (the review agent and support agent 3 on
@@ -580,11 +562,12 @@ describe("4. the hand-rolled button ratchet", () => {
   it("it reads every button-like tag and every class constant it names", () => {
     const abs = resolve(SRC_ROOT, "app/fixture.tsx");
     const count = (code: string) =>
-      buttonTags(stripComments(code, "fixture.tsx")).filter((t) => handRolled(classText(t, code, abs))).length;
+      buttonTags(stripComments(code, "fixture.tsx")).filter((t) => handRolledTag(t, code, abs)).length;
     const yes = [
       '<a href="/x" className="border border-bcc-border px-3">X</a>',
       'import NextLink from "next/link";\nconst y = <NextLink href="/x" className="border px-3">X</NextLink>;',
       '<div role="button" tabIndex={0} className="bg-bcc-surface px-3">X</div>',
+      "<div role={`button`} tabIndex={0} className=\"bg-bcc-surface px-3\">X</div>",
       '<button className="border border-bcc-border pl-3">X</button>',
       '<button className="bg-bcc-surface pt-2">X</button>',
       "const BOX = `border ${EDGE} px-3`;\nconst y = <button className={BOX}>X</button>;",

@@ -33,7 +33,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cssRules, type CssRule } from "@/app/css-rules.testing";
-import { MECHANISM, classesOf, openTagAt, openTags } from "@/app/tap-target-scan.testing";
+import { MECHANISM, onEveryBranch, openTagAt, openTags } from "@/app/tap-target-scan.testing";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -61,20 +61,11 @@ afterEach(cleanup);
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8").replace(/\r\n/g, "\n");
 /**
- * The tag's className value only: a string, a template literal or a
- * `{CONSTANT}`. Matching the whole tag would let a comment inside it that
- * names HIT_AREA_44 pass for the class.
+ * Tags with a className branch that carries neither 44px mechanism. Only
+ * the className expression is read (the shared scanner parses it), so a
+ * comment inside the tag that names HIT_AREA_44 can't pass for the class.
  */
-const classAttr = (tag: string): string =>
-  /className=(\{`[^`]*`\}|"[^"]*"|\{\w+\})/.exec(tag)?.[1] ?? "";
-
-/** Tags whose className carries neither 44px mechanism. */
-const short = (tags: string[], src: string) =>
-  tags.filter((t) => {
-    const cls = classAttr(t);
-    if (MECHANISM.test(cls)) return false; // includes className={HIT_AREA_44}
-    return !(cls.startsWith("{") && !cls.startsWith("{`") && MECHANISM.test(classesOf(t, src)));
-  });
+const short = (tags: string[], src: string) => tags.filter((t) => !onEveryBranch(t, src, MECHANISM));
 
 // ── Components: a 44px box or HIT_AREA_44 ─────────────────────────────
 
@@ -110,7 +101,7 @@ describe("components carry a 44px tap target", () => {
     const start = src.lastIndexOf("<a", at);
     const tag = openTagAt(src, start);
     expect(src.slice(start + tag.length, start + tag.length + 80)).toContain("View on");
-    expect(classAttr(tag)).toMatch(MECHANISM);
+    expect(onEveryBranch(tag, src, MECHANISM)).toBe(true);
   });
 
   it("the Dispute / Report size is a 44px box, like the Vouch / Back size", () => {
