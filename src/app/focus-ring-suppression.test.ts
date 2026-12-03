@@ -351,9 +351,16 @@ describe("every outline: none in CSS has a visible replacement", () => {
     // would rank them by first declaration, components first).
     const sections = cssRules("@layer components { .x:focus-visible { outline: 2px solid red; } }\n@layer base { .x:focus { outline: none; } }");
     expect(overrides(sections[0]!, ".x:focus-visible", sections[1]!, ".x:focus")).toBe(true);
-    // A layer Tailwind doesn't move can't be ranked.
+    // A layer Tailwind doesn't move can't be ranked: it throws on a tie...
     const unknown = cssRules("@layer vendor { .x:focus { outline: none; } }\n.x:focus-visible { outline: 2px solid red; }");
     expect(() => overrides(unknown[1]!, ".x:focus-visible", unknown[0]!, ".x:focus")).toThrow(/Tailwind 3/);
+    // ...and when the specificities differ, on either side (#509 review).
+    // Tailwind keeps it as a native layer, so the unlayered suppression on a
+    // bare selector would beat the more specific ring there.
+    const ringInVendor = cssRules("@layer vendor { .x.y:focus-visible { outline: 2px solid red; } }\n.x { outline: none; }");
+    expect(() => overrides(ringInVendor[0]!, ".x.y:focus-visible", ringInVendor[1]!, ".x")).toThrow(/Tailwind 3/);
+    const suppressionInVendor = cssRules("@layer vendor { .x { outline: none; } }\n.x:focus-visible { outline: 2px solid red; }");
+    expect(() => overrides(suppressionInVendor[1]!, ".x:focus-visible", suppressionInVendor[0]!, ".x")).toThrow(/Tailwind 3/);
   });
 
   it("globals.css opens with the three @tailwind directives, which that order assumes", () => {
