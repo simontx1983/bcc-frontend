@@ -416,31 +416,104 @@ describe("verified text is never composited over a verified tint", () => {
     });
   }
 
-  /** Verified text and a surface-hover hover in ONE class string (a quoted or template string). */
-  const VERIFIED_ON_SURFACE_HOVER =
-    /text-verified[^"`']*hover:bg-bcc-surface-hover\b|hover:bg-bcc-surface-hover\b[^"`']*text-verified/;
+  /**
+   * Every spelling of verified as a TEXT colour: the utility, the arbitrary
+   * value (either token name), and an inline `color`.
+   */
+  const VERIFIED_TEXT =
+    /\btext-verified\b|text-\[var\(--(?:bcc-)?verified\)\]|(?<![\w-])color:\s*["'`]?var\(--(?:bcc-)?verified\)/;
+  /**
+   * Every spelling of --bcc-surface-hover as a background, resting or on
+   * hover: the utility (any variant), the arbitrary value, inline styles.
+   */
+  const SURFACE_HOVER_BG =
+    /\bbg-bcc-surface-hover\b|bg-\[var\(--bcc-surface-hover\)\]|background(?:-color|Color)?:\s*["'`]?var\(--bcc-surface-hover\)/;
 
-  it("verified text never hovers onto --bcc-surface-hover, where it is 4.44:1", () => {
+  /** A string literal (quoted or template) that holds both: verified text drawn on that ground. */
+  const pairedInOneString = (code: string): boolean =>
+    [...code.matchAll(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g)].some(
+      (m) => VERIFIED_TEXT.test(m[0]) && SURFACE_HOVER_BG.test(m[0]),
+    );
+
+  /**
+   * The per-FILE backstop. One string can't see `cn("text-verified",
+   * "hover:bg-…")`, a class constant in a template, or an inline colour beside
+   * a hover class; a file can. A file that spells both, anywhere, is listed
+   * here with the reason its verified text never sits on that ground, after
+   * review, or it fails. Two did, unreviewed, when the KNOWN GAP marker was
+   * retired (support agent 7 on #528): WalletsSection's PRIMARY chip and its
+   * link-success line, both verified text on a --bcc-surface-hover card.
+   */
+  const REVIEWED_CO_OCCURRENCE: Readonly<Record<string, string>> = {
+    "app/globals.css":
+      "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (.bcc-btn-vouch's un-cast plate, menus, swatches)",
+    "components/communities/HallsTabPanel.tsx":
+      "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
+    "components/disputes/CaseHeader.tsx":
+      "the ACCEPTED pill is verified text with no fill; surface-hover fills the VOTE OPEN and TIMED OUT pills, whose text is --bcc-text / secondary",
+    "components/identity/AuthorVouchButton.tsx":
+      "the cast pill is verified text on --bcc-surface; surface-hover fills the un-cast pill, whose text is --bcc-text",
+    "components/profile/AttestationActionCluster.tsx":
+      "the cast state is verified text hovering to --bcc-surface-raised; surface-hover is the other tones' plate or hover, with --bcc-text / secondary labels",
+    "components/settings/ConnectionsSection.tsx":
+      "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",
+    "components/settings/PrivacySettingsForm.tsx":
+      "SAVED is verified text in a .bcc-panel row; surface-hover is the off switch's track, which holds no text",
+    "components/profile/about/AboutSections.tsx":
+      "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
+    "components/settings/WalletsSection.tsx":
+      "verified only on the link-success line's ✓ glyph (aria-hidden, a non-text mark, 3:1 rule: 4.44) and in borders; the labels on its --bcc-surface-hover cards are --bcc-text",
+  };
+
+  it("verified text never sits on --bcc-surface-hover, where it is 4.44:1", () => {
     // Why the pairing is banned, and where the cast state hovers instead.
     const vDark = decls("bcc-verified")[1] ?? "";
     expect(ratio(vDark, decls("bcc-surface-hover")[1] ?? "")).toBeLessThan(4.5);
     expect(ratio(vDark, decls("bcc-surface-raised")[1] ?? "")).toBeGreaterThanOrEqual(4.5);
-    const pairings = FILES.filter((f) => VERIFIED_ON_SURFACE_HOVER.test(f.code)).map((f) => f.path);
-    expect(pairings).toEqual([]);
-    // The former consumer.
+    // 1. No single string pairs them, in any spelling.
+    expect(FILES.filter((f) => pairedInOneString(f.code)).map((f) => f.path)).toEqual([]);
+    // 2. Every file that spells both is a reviewed one.
+    const coOccurring = FILES.filter((f) => VERIFIED_TEXT.test(f.code) && SURFACE_HOVER_BG.test(f.code))
+      .map((f) => f.path)
+      .sort();
+    expect(coOccurring).toEqual(Object.keys(REVIEWED_CO_OCCURRENCE).sort());
+    // The former consumers.
     expect(read("src/components/profile/AttestationActionCluster.tsx")).toContain(
       "border border-verified/60 text-verified hover:bg-bcc-surface-raised",
     );
+    const wallets = read("src/components/settings/WalletsSection.tsx");
+    expect(wallets).toContain('<span className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">');
+    expect(wallets).toContain('<p className="bcc-mono text-[11px] text-bcc-text">');
   });
 
-  it("the pairing detector sees one class string, and not two strings in one file", () => {
-    expect(VERIFIED_ON_SURFACE_HOVER.test('className="border text-verified hover:bg-bcc-surface-hover"')).toBe(true);
-    expect(VERIFIED_ON_SURFACE_HOVER.test("`hover:bg-bcc-surface-hover ${x} text-verified`")).toBe(true);
-    expect(VERIFIED_ON_SURFACE_HOVER.test('className="text-verified hover:bg-bcc-surface-raised"')).toBe(false);
-    expect(VERIFIED_ON_SURFACE_HOVER.test('className="text-verified hover:bg-bcc-surface-active"')).toBe(false);
-    // Two separate strings in one file (AboutSections' ✓ glyph and a list
-    // row's hover) are not a pairing.
-    expect(VERIFIED_ON_SURFACE_HOVER.test('a="text-verified"; b="hover:bg-bcc-surface-hover"')).toBe(false);
+  it("the detector reads every spelling, in one string or across a file", () => {
+    // One string, any spelling.
+    for (const s of [
+      'className="border text-verified hover:bg-bcc-surface-hover"',
+      "`hover:bg-bcc-surface-hover ${x} text-verified`",
+      'className="text-[var(--bcc-verified)] hover:bg-[var(--bcc-surface-hover)]"',
+      'style="color: var(--verified); background: var(--bcc-surface-hover)"',
+    ]) {
+      expect(pairedInOneString(s), s).toBe(true);
+    }
+    for (const s of [
+      'className="text-verified hover:bg-bcc-surface-raised"',
+      'className="text-verified hover:bg-bcc-surface-active"',
+      'className="border-verified/50 bg-bcc-surface-hover"', // a border, not text
+    ]) {
+      expect(pairedInOneString(s), s).toBe(false);
+    }
+    // Support agent 7's dodges: a single string misses each; the file sees both.
+    const fileSees = (code: string) => VERIFIED_TEXT.test(code) && SURFACE_HOVER_BG.test(code);
+    for (const code of [
+      'cn("text-verified", "hover:bg-bcc-surface-hover")',
+      'const T = "text-verified";\nconst c = `${T} hover:bg-bcc-surface-hover`;',
+      '<p className="hover:bg-[var(--bcc-surface-hover)]" style={{ color: "var(--verified)" }} />',
+      '<p className="text-[var(--bcc-verified)]" /> <li className="bg-bcc-surface-hover" />',
+    ]) {
+      expect(fileSees(code), code).toBe(true);
+    }
+    expect(fileSees('<p className="text-verified" /> <li className="bg-bcc-surface-raised" />')).toBe(false);
   });
 });
 

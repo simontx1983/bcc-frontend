@@ -367,3 +367,61 @@ describe("search: a readable initial, and a marked keyboard-active option", () =
     }
   });
 });
+
+/**
+ * WalletsSection's two labels on its --bcc-surface-hover cards (support
+ * agent 7 on #528): verified as text read 4.44:1 there in dark. The PRIMARY
+ * chip keeps the hue in its border, the link-success line in a ✓ glyph (a
+ * non-text mark, 3:1 rule); both labels are --bcc-text.
+ */
+describe("WalletsSection: the labels on its surface-hover cards read", () => {
+  it("PRIMARY and the success line are --bcc-text; the hue is in the border and the ✓", () => {
+    const src = read("src/components/settings/WalletsSection.tsx");
+    expect(src).toContain('border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">');
+    expect(src).toContain('<p className="bcc-mono text-[11px] text-bcc-text">');
+    expect(src).toMatch(/<span aria-hidden style=\{\{ color: "var\(--verified\)" \}\}>\s*✓/);
+  });
+
+  for (const theme of THEMES) {
+    it(`${theme}: --bcc-text >= 4.5 and the verified ✓ >= 3 on --bcc-surface-hover`, () => {
+      expect(tokenContrast("var(--bcc-text)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(4.5);
+      expect(tokenContrast("var(--verified)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it("verified as text fell short there in dark, so the pin is not free", () => {
+    expect(tokenContrast("var(--verified)", "var(--bcc-surface-hover)", "dark")).toBeLessThan(4.5);
+  });
+});
+
+/**
+ * Input focus rings (support agent 4 on #528): GlobalSearch's input and
+ * scope select used --blueprint (1.02:1 in dark) and the admin inputs the
+ * accent (2.17:1 in light). Both are --bcc-focus-ring now, the keyboard
+ * focus token, which clears 3:1 on their grounds in both themes and accents.
+ */
+describe("input focus rings are --bcc-focus-ring", () => {
+  it("GlobalSearch's input and scope select; the admin input and textarea", () => {
+    const search = read("src/components/search/GlobalSearch.tsx");
+    expect(search.match(/focus:ring-\[var\(--bcc-focus-ring\)\]/g)).toHaveLength(2);
+    expect(search).not.toMatch(/focus:ring-blueprint\b/);
+    const admin = read("src/components/admin/validators/form-classes.ts");
+    expect(admin.match(/focus:ring-\[var\(--bcc-focus-ring\)\]/g)).toHaveLength(2);
+    expect(admin).not.toMatch(/focus:ring-bcc-accent\b/);
+  });
+
+  for (const theme of THEMES) {
+    it(`${theme}: >= 3:1 on the input grounds, for both accents' ring values`, () => {
+      for (const ring of ["#1081a3", "#b95e05"]) {
+        for (const ground of ["var(--bcc-surface-raised)", "var(--bcc-input-bg)"]) {
+          expect(tokenContrast(ring, ground, theme), `${ring} on ${ground}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  }
+
+  it("the old rings did not", () => {
+    expect(tokenContrast("var(--blueprint)", "var(--bcc-surface-raised)", "dark")).toBeLessThan(3);
+    expect(tokenContrast("var(--bcc-accent)", "var(--bcc-input-bg)", "light")).toBeLessThan(3);
+  });
+});

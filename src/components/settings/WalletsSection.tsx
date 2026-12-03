@@ -391,7 +391,13 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
         </p>
       )}
       {success !== null && (
-        <p className="bcc-mono text-[11px]" style={{ color: "var(--verified)" }}>
+        // --bcc-text on this --bcc-surface-hover card: verified as text read
+        // 4.44:1 there in dark. The verified hue stays in the check mark, a
+        // non-text glyph (3:1 rule).
+        <p className="bcc-mono text-[11px] text-bcc-text">
+          <span aria-hidden style={{ color: "var(--verified)" }}>
+            ✓{" "}
+          </span>
           {success}
         </p>
       )}
@@ -438,10 +444,9 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
             {wallet.chain_name || wallet.chain_slug}
           </span>
           {wallet.is_primary && (
-            <span
-              className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em]"
-              style={{ color: "var(--verified)" }}
-            >
+            // --bcc-text with the verified hue in the border: verified as
+            // text read 4.44:1 on this --bcc-surface-hover row in dark.
+            <span className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">
               PRIMARY
             </span>
           )}

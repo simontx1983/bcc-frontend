@@ -427,7 +427,7 @@ export function GlobalSearch({
           setScope(v === "all" ? undefined : (v as SuggestionKind));
           setOpen(true);
         }}
-        className="bcc-mono shrink-0 rounded-sm border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-blueprint"
+        className="bcc-mono shrink-0 rounded-sm border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)]"
       >
         {SCOPE_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -463,7 +463,7 @@ export function GlobalSearch({
         placeholder={placeholder}
         className={
           inputClassName ??
-          "bcc-mono w-36 bg-bcc-surface-raised px-3 py-1.5 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-blueprint sm:w-48 md:w-64"
+          "bcc-mono w-36 bg-bcc-surface-raised px-3 py-1.5 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-[var(--bcc-focus-ring)] sm:w-48 md:w-64"
         }
       />
 
