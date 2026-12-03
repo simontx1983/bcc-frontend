@@ -119,7 +119,7 @@ export function Crest({
       disabled={pageDelete.isPending || pageUpload.isPending}
       className="bcc-mono cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait"
       style={{
-        fontSize: "8.5px",
+        fontSize: "10px",
         letterSpacing: "0.14em",
         background: "rgb(var(--bcc-black-rgb) / 0.72)",
         color: "var(--bcc-white)",
@@ -138,7 +138,7 @@ export function Crest({
     <span
       role="status"
       className={pageUpload.isPending ? "bcc-mono whitespace-nowrap text-bcc-text-secondary" : "sr-only"}
-      style={pageUpload.isPending ? { fontSize: "9px", letterSpacing: "0.16em" } : undefined}
+      style={pageUpload.isPending ? { fontSize: "10px", letterSpacing: "0.16em" } : undefined}
     >
       {pageUpload.isPending ? "UPLOADING…" : ""}
     </span>
@@ -152,7 +152,7 @@ export function Crest({
         role="alert"
         className="bcc-mono whitespace-nowrap"
         style={{
-          fontSize: "9px",
+          fontSize: "10px",
           letterSpacing: "0.16em",
           color: "var(--bcc-danger)",
         }}
@@ -274,7 +274,7 @@ export function Crest({
                 paddingTop: "5px",
                 paddingBottom: "5px",
                 fontFamily: "var(--font-mono), ui-monospace, monospace",
-                fontSize: "8.5px",
+                fontSize: "10px",
                 letterSpacing: "0.14em",
                 textTransform: "uppercase",
                 fontWeight: 600,
