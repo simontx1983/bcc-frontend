@@ -54,6 +54,37 @@ describe("the chips' screen-reader text ends with a full stop, never a dash", ()
     expect(trust).toHaveAccessibleDescription("What does this mean?");
     expect(trust).toHaveAttribute("title", "Trusted reputation tier · trust score 72. What does this mean?");
   });
+
+  // Every card list, feed and directory renders many chips. A literal id in
+  // place of useId would pass every single-chip test (each description is the
+  // same text, so the first match "resolves" correctly) while every chip
+  // pointed at the first one's span; axe flags the duplicate (SA2, SA3).
+  // Shaped like settings/account-a11y-descriptions.test.tsx.
+  it("two chips of each kind on one page: no duplicate ids, one description target each, all hidden", () => {
+    render(
+      <>
+        <RankChip reputationTier="trusted" tierLabel="Trusted" rankLabel="Journeyman" handle="one" />
+        <RankChip reputationTier="neutral" tierLabel="Neutral" rankLabel="Apprentice" handle="two" />
+        <TrustChip reputationTier="trusted" tierLabel="Trusted" score={72} handle="one" />
+        <TrustChip reputationTier="neutral" tierLabel="Neutral" handle="two" />
+      </>,
+    );
+    const ids = [...document.querySelectorAll("[id]")].map((n) => n.id);
+    expect(new Set(ids).size, `duplicate id among ${ids.join(", ")}`).toBe(ids.length);
+
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(4);
+    const targets = buttons.map((b) => b.getAttribute("aria-describedby") ?? "");
+    expect(new Set(targets).size).toBe(4);
+    for (const id of targets) {
+      const help = document.getElementById(id);
+      expect(help?.textContent).toBe("What does this mean?");
+      // Hidden: the question is the buttons' description, never visible text
+      // or a second thing a screen reader reads in the page.
+      expect(help).toHaveAttribute("hidden");
+      expect(help).not.toBeVisible();
+    }
+  });
 });
 
 /** The visible (non-sr-only) words of the chip, in order. */
