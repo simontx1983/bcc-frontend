@@ -1409,6 +1409,43 @@ export interface FeedItem {
    * is sourced from the announcement's own discussion — correct, and it
    * stays. The two share a name and have different origins.
    */
+  /**
+   * Contract §3.3: how many times this post has been read.
+   *
+   * ⭐ PRESENT ONLY WHEN THE FIGURE MAY BE SHOWN. Otherwise the key is
+   * ABSENT - not 0, not null. Render nothing when it is missing, and
+   * NEVER `?? 0`: a zero would be a published lie about a post somebody
+   * is reading.
+   *
+   * ⚠⚠ ABSENT IS DELIBERATELY AMBIGUOUS, and a client must not try to
+   * resolve it. Four situations produce it: the post is under the floor of
+   * ten views, the server could not read the figure, the viewer may not
+   * see engagement signal on that post (a non-member of the group it was
+   * posted in), or it is a kind that carries no count (`watch_batch`,
+   * `page_claim`). Telling them apart would publish the very number the
+   * floor withholds - a value meaning "under ten" says the post has
+   * between one and nine views. All four mean: show nothing.
+   *
+   * ⚠ NOT the same shape as `comment_count` below, and the difference is
+   * deliberate: that one is always present and 0 when empty, because a
+   * zero comment count is true and harmless. This one withholds.
+   *
+   * ⚠ Total views, never unique viewers and never a per-source breakdown.
+   * The author's own analytics (`GET /me/posts/:id/analytics`) carry those
+   * from the first view; this is the public figure.
+   *
+   * ⚠ Indicative, not audited. On `/feed/hot` it rides a payload cached
+   * 300s behind a CDN and our own revalidation, so it can lag by up to
+   * about fifteen minutes. Absent on the profile Blog tab, which does not
+   * run the server's feed hydration pipeline.
+   *
+   * ℹ Nothing records views until a client sends the §4 view beacon, so
+   * until that ships every post is under the floor and this key is absent
+   * everywhere. That is the expected state, not a bug.
+   *
+   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   */
+  view_count?: number;
   comment_count?: number;
   permissions: Record<string, FeedItemPermission>;
   links: {
