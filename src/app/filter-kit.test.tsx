@@ -129,6 +129,23 @@ describe("AutoSubmitSelect applies on change", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
+
+  it("falls back to submit() where requestSubmit() is missing (Safari before 16)", () => {
+    render(
+      <form aria-label="Filters">
+        <AutoSubmitSelect aria-label="Chain" name="chain" defaultValue="">
+          <option value="">All</option>
+          <option value="osmosis">Osmosis</option>
+        </AutoSubmitSelect>
+      </form>,
+    );
+    const form = screen.getByRole("form", { name: "Filters" }) as HTMLFormElement;
+    Object.defineProperty(form, "requestSubmit", { value: undefined, configurable: true });
+    const submit = vi.fn();
+    Object.defineProperty(form, "submit", { value: submit, configurable: true });
+    expect(() => fireEvent.change(screen.getByLabelText("Chain"), { target: { value: "osmosis" } })).not.toThrow();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Communities and its Halls tab take the kit", () => {
