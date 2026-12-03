@@ -51,6 +51,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 const DELETE_CARD = "src/components/settings/profile/DeleteAccountCard.tsx";
@@ -59,9 +61,8 @@ const CONNECTIONS = "src/components/settings/ConnectionsSection.tsx";
 
 const CSS = read("src/app/globals.css");
 
-/** Strip comments so the docblocks above cannot satisfy a detector. */
-const strip = (s: string) =>
-  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+/** Strip comments so the docblocks above cannot satisfy a detector. Every file read here is a .tsx component. */
+const strip = (s: string) => stripComments(s, "component.tsx");
 
 // ── contrast maths, so the pinned numbers are derived not asserted ──────
 const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);

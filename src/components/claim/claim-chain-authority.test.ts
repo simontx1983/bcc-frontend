@@ -14,6 +14,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 /**
@@ -42,8 +44,8 @@ const CLAIMABILITY = "src/components/claim/claimability.ts";
 const DASHBOARD = "src/app/(main)/(app)/me/validator-pages/page.tsx";
 
 /** Strip comments so prose can never satisfy a code assertion. */
-function code(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\r\n]*/g, "");
+function code(src: string, file: string): string {
+  return stripComments(src, file);
 }
 
 describe("validator claim — chain authority", () => {
@@ -55,9 +57,9 @@ describe("validator claim — chain authority", () => {
   it("claimability is the server's answer: no client chain allowlist (F-552)", () => {
     // Contract F-515: clients decide claimability from claim_target.claimable
     // and can_claim, never from a chain allowlist of their own.
-    const flow = code(read(CLAIM_FLOW));
-    const callout = code(read(CLAIM_CALLOUT));
-    const helper = code(read(CLAIMABILITY));
+    const flow = code(read(CLAIM_FLOW), CLAIM_FLOW);
+    const callout = code(read(CLAIM_CALLOUT), CLAIM_CALLOUT);
+    const helper = code(read(CLAIMABILITY), CLAIMABILITY);
     for (const src of [flow, callout]) {
       expect(src).toContain("claimabilityOf(");
       expect(src).not.toMatch(/isChainClaimable|CLAIMABLE_CHAIN_TYPES|claim-support/);
@@ -78,7 +80,7 @@ describe("validator claim — chain authority", () => {
   });
 
   it("routes provider work through the shared dispatch layer, not a second copy", () => {
-    const src = code(read(CLAIM_FLOW));
+    const src = code(read(CLAIM_FLOW), CLAIM_FLOW);
 
     expect(src).toContain('from "@/lib/wallet/dispatch"');
     expect(src).toContain("connectWallet(");
@@ -86,7 +88,7 @@ describe("validator claim — chain authority", () => {
     // is itself built on the dispatch layer.
     expect(src).toContain("signLinkChallenge(");
     expect(src).toContain("linkOrConfirmOwnWallet(");
-    const flow = code(read(LINK_FLOW));
+    const flow = code(read(LINK_FLOW), LINK_FLOW);
     expect(flow).toContain("signWalletChallenge(");
     expect(flow).toContain("walletTypeFor(");
 
@@ -106,8 +108,8 @@ describe("validator claim — chain authority", () => {
    * chain regardless of wallet.
    */
   it("sends the verifier bundle as `extra`, not a top-level pub_key", () => {
-    const src = code(read(CLAIM_FLOW));
-    const flow = code(read(LINK_FLOW));
+    const src = code(read(CLAIM_FLOW), CLAIM_FLOW);
+    const flow = code(read(LINK_FLOW), LINK_FLOW);
 
     // The shared flow carries the bundle from the signature to the link.
     expect(flow).toContain("extra:      signed.extra");
@@ -117,7 +119,7 @@ describe("validator claim — chain authority", () => {
   });
 
   it("names the right wallet per chain instead of hardcoding Keplr in copy", () => {
-    const src = code(read(CLAIM_FLOW));
+    const src = code(read(CLAIM_FLOW), CLAIM_FLOW);
 
     // Copy is driven by walletNameFor(chainType), not a literal.
     expect(src).toContain("walletNameFor(");
@@ -129,7 +131,7 @@ describe("validator claim — chain authority", () => {
   });
 
   it("offers no retry on a chain that can never be claimed", () => {
-    const whole = code(read(CLAIM_FLOW));
+    const whole = code(read(CLAIM_FLOW), CLAIM_FLOW);
     const connectStep = fn(whole, "ConnectStep");
 
     // Scoped to ConnectStep: the early return must be IN this component.
@@ -150,7 +152,7 @@ describe("validator claim — chain authority", () => {
   });
 
   it("keeps the four-step machine rather than collapsing into runLinkFlow", () => {
-    const src = code(read(CLAIM_FLOW));
+    const src = code(read(CLAIM_FLOW), CLAIM_FLOW);
 
     expect(src).not.toContain("runLinkFlow");
     for (const step of ['"explanation"', '"connect"', '"signature"', '"confirmation"']) {
@@ -170,7 +172,7 @@ describe("operator dashboard — no membership claim", () => {
   it("renders no 'in the active set' / 'not in the current set' badge", () => {
     // Comment-stripped: the docblock explains WHY no badge is rendered, and
     // that explanation must not be what satisfies the assertion.
-    const src = code(read(DASHBOARD));
+    const src = code(read(DASHBOARD), DASHBOARD);
 
     expect(src).not.toMatch(/in the active set/i);
     expect(src).not.toMatch(/not in the current set/i);
@@ -178,21 +180,21 @@ describe("operator dashboard — no membership claim", () => {
   });
 
   it("labels the provider status as reported rather than current", () => {
-    const src = code(read(DASHBOARD));
+    const src = code(read(DASHBOARD), DASHBOARD);
 
     expect(src).toContain("CHAIN REPORTED");
     expect(src).toContain("chain_reported_status");
   });
 
   it("never derives a last-seen date from fetched_at", () => {
-    const src = code(read(DASHBOARD));
+    const src = code(read(DASHBOARD), DASHBOARD);
 
     expect(src).not.toContain("fetched_at");
     expect(src).not.toMatch(/last seen/i);
   });
 
   it("distinguishes a failed read from 'you have claimed nothing'", () => {
-    const src = code(read(DASHBOARD));
+    const src = code(read(DASHBOARD), DASHBOARD);
 
     expect(src).toContain("errorMessage");
     expect(src).toContain("humanizeCode(");
@@ -201,7 +203,7 @@ describe("operator dashboard — no membership claim", () => {
   });
 
   it("is signed-in only", () => {
-    const src = code(read(DASHBOARD));
+    const src = code(read(DASHBOARD), DASHBOARD);
 
     expect(src).toContain("getServerSession(authOptions)");
     expect(src).toContain('redirect("/login?callbackUrl=/me/validator-pages")');

@@ -10,10 +10,12 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 describe("the for-validators page", () => {
-  const page = read("src/components/landing/ForValidators.tsx").replace(/\/\*[\s\S]*?\*\//g, "");
+  const page = stripComments(read("src/components/landing/ForValidators.tsx"), "ForValidators.tsx");
 
   it("explains the claim and never starts one: no wallet connect or signature here", () => {
     expect(page).not.toMatch(/lib\/wallet\/(dispatch|keplr|metamask|phantom|polkadot|linkFlow)/);

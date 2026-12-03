@@ -14,6 +14,8 @@
  * open or close a block.
  */
 
+import { stripComments } from "@/app/source-comments.testing";
+
 export interface CssRule {
   /** The selector list as written, trimmed (".a,\n  .b"). */
   selector: string;
@@ -29,9 +31,12 @@ export interface CssRule {
   media: string | null;
 }
 
-/** `css` with comments blanked out (same length, so positions still line up). */
+/**
+ * `css` with comments blanked out (same length, so positions still line up).
+ * A "/*" inside a string opens nothing (source-comments.testing.ts).
+ */
 function withoutComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  return stripComments(css, "rules.css");
 }
 
 /** Split at commas outside parentheses: `:is(.a, .b), .c` → two parts. */

@@ -48,6 +48,7 @@ import { resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { StatusTick } from "@/components/profile/StatusTick";
 import { BUTTON_GATED } from "@/components/ui/button-roles";
 import { tokenContrast } from "@/test-support/token-contrast";
@@ -78,9 +79,9 @@ const SCOPE = [
 function read(p: string): string {
   return readFileSync(resolve(process.cwd(), p), "utf-8");
 }
-/** Strip comments so "must not contain" assertions test code, not prose. */
+/** Strip comments so "must not contain" assertions test code, not prose. Every file read here is a .tsx component. */
 function code(s: string): string {
-  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  return stripComments(s, "component.tsx");
 }
 
 const MUTED = /text-bcc-text-muted|text-\[var\(--bcc-text-muted\)\]|color:\s*"?var\(--bcc-text-muted\)/;

@@ -12,13 +12,16 @@
  *   - a Tailwind arbitrary size: `text-[9px]`, `text-[0.55rem]`,
  *     `text-[length:9px]`, `text-[length:var(--x)]` (any variant prefix);
  *   - an inline style: `fontSize: 9`, `"9px"`, `"0.55rem"`, and each
- *     literal of a ternary (`fontSize: c ? 9 : 11` counts the 9);
+ *     literal of a ternary (`fontSize: c ? 9 : 11` counts the 9), also when
+ *     the ternary is laid out over several lines;
  *   - a CSS declaration: `font-size: 9px`, and the size in a `font:`
- *     shorthand.
+ *     shorthand, in a stylesheet or as a Tailwind arbitrary property
+ *     (`[font-size:9px]`).
  * Units: px; rem and em at 16px. `clamp(a, b, c)` counts as its minimum
  * `a`; `min()` as its smallest readable argument. `var(--x)` counts when
- * a stylesheet declares `--x` below 10px. Sizes computed at run time
- * (an identifier, `calc()`) aren't read.
+ * a stylesheet declares `--x` below 10px, directly or through another
+ * property or a `clamp()` (`--x: var(--y)`, `--y: 9px`). Sizes computed at
+ * run time (an identifier, `calc()`) aren't read.
  *
  * A class can't be measured in jsdom, so this reads the source, as the
  * repo's other token guards do.
@@ -77,7 +80,11 @@ function sizePx(raw: string, vars: Vars, depth = 0): number | null {
   return fn[1] === "min" ? Math.min(...sizes) : Math.max(...sizes);
 }
 
-/** The expression after `fontSize:`, up to the `,`, `;`, newline or closing bracket that ends it. */
+/**
+ * The expression after `fontSize:`, up to the `,`, `;`, newline or closing
+ * bracket that ends it. A newline doesn't end it when the next line goes on
+ * with `?` or `:`, the layout of a long conditional.
+ */
 function inlineExpression(src: string, from: number): string {
   let depth = 0;
   let quote: string | null = null;
@@ -93,7 +100,12 @@ function inlineExpression(src: string, from: number): string {
     else if (c === ")" || c === "]" || c === "}") {
       if (depth === 0) return src.slice(from, i);
       depth--;
-    } else if ((c === "," || c === "\n" || c === ";") && depth === 0) return src.slice(from, i);
+    } else if ((c === "," || c === ";") && depth === 0) return src.slice(from, i);
+    else if (c === "\n" && depth === 0) {
+      let j = i + 1;
+      while (j < src.length && /\s/.test(src[j] ?? "")) j++;
+      if (src[j] !== "?" && src[j] !== ":") return src.slice(from, i);
+    }
   }
   return src.slice(from);
 }
@@ -145,30 +157,57 @@ function subFloorSizes(code: string, vars: Vars): string[] {
     const expr = inlineExpression(code, (m.index ?? 0) + m[0].length);
     for (const lit of inlineLiterals(expr)) if (under(lit)) out.push(`fontSize: ${lit}`);
   }
-  for (const m of code.matchAll(/(?<![\w-])font-size:\s*([^;}\n]+)/g)) {
+  // `]` ends a value too: `[font-size:9px]` is a Tailwind arbitrary property,
+  // where `_` stands for a space.
+  for (const m of code.matchAll(/(?<![\w-])font-size:\s*([^;}\n\]]+)/g)) {
     if (under((m[1] ?? "").replace(/!important/, ""))) out.push(m[0].trim());
   }
-  for (const m of code.matchAll(/(?<![\w-])font:\s*([^;}\n]+)/g)) {
-    const size = /(?:^|\s)(\d*\.?\d+(?:px|rem|em))(?=\s|\/|$)/.exec(m[1] ?? "");
+  for (const m of code.matchAll(/(?<![\w-])font:\s*([^;}\n\]]+)/g)) {
+    const size = /(?:^|\s)(\d*\.?\d+(?:px|rem|em))(?=\s|\/|$)/.exec((m[1] ?? "").replace(/_/g, " "));
     if (size !== null && under(size[1] ?? "")) out.push(m[0].trim());
   }
   return out;
 }
 
-/** Custom properties the stylesheets declare as a plain size, keeping each one's smallest value. */
+/**
+ * Custom properties the stylesheets declare, each kept at its smallest
+ * readable size. A value may point at another property (`--a: var(--b)`)
+ * or be a `clamp()` or `min()`; it resolves through the same table, so a
+ * chain that ends below 10px counts. A unitless number (a line height, a
+ * z-index) is never a font size and is skipped.
+ */
 function declaredVars(files: ReadonlyArray<{ rel: string; code: string }>): Map<string, string> {
-  const vars = new Map<string, string>();
-  const none: Vars = new Map();
+  const declared = new Map<string, string[]>();
   for (const f of files) {
     if (!f.rel.endsWith(".css")) continue;
     for (const m of stripComments(f.code, f.rel).matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)) {
-      const name = m[1] ?? "";
       const value = (m[2] ?? "").trim();
-      const px = sizePx(value, none);
-      if (px === null || !/^\d*\.?\d+(px|rem|em)$/.test(value)) continue;
-      const prev = vars.get(name);
-      if (prev === undefined || px < (sizePx(prev, none) ?? Infinity)) vars.set(name, value);
+      if (/^\d*\.?\d+$/.test(value)) continue;
+      const name = m[1] ?? "";
+      declared.set(name, [...(declared.get(name) ?? []), value]);
     }
+  }
+  // A link resolves through the table as built so far, so repeat until no
+  // property's smallest size changes; a chain of n links settles in n rounds.
+  const vars = new Map<string, string>();
+  for (let round = 0; round < 10; round++) {
+    let changed = false;
+    for (const [name, values] of declared) {
+      let best: string | undefined;
+      let bestPx = Infinity;
+      for (const value of values) {
+        const px = sizePx(value, vars);
+        if (px !== null && px < bestPx) {
+          best = value;
+          bestPx = px;
+        }
+      }
+      if (best !== undefined && best !== vars.get(name)) {
+        vars.set(name, best);
+        changed = true;
+      }
+    }
+    if (!changed) break;
   }
   return vars;
 }
@@ -263,10 +302,13 @@ describe("A14: type below the 10px micro-label floor", () => {
       'style={{ fontSize: "9px" }}',
       'style={{ fontSize: "0.6rem" }}',
       "style={{ fontSize: compact ? 9 : 11 }}",
+      'style={{\n  fontSize:\n    variant === "chip"\n      ? 9\n      : 11,\n}}', // a long ternary, over several lines
       ".x { font-size: 9px; }",
       ".x { font-size: 0.5em; }",
       ".x { font-size: var(--tiny); }",
       ".x { font: 600 9px/1.2 var(--font-mono); }",
+      'className="[font-size:9px] px-2"', // a Tailwind arbitrary property
+      'className="[font:600_9px/1.2_var(--font-mono)]"',
     ];
     const no = [
       'className="bcc-mono text-[10px] tracking-[0.18em]"',
@@ -279,6 +321,8 @@ describe("A14: type below the 10px micro-label floor", () => {
       ".x { font-size: 0.75rem; }",
       ".x { font-size: calc(1rem - 2px); }",
       ".x { font: 600 12px/1 var(--font-mono); }",
+      'className="[font-size:12px] px-2"',
+      'style={{\n  fontSize: big\n    ? 16\n    : 20,\n  letterSpacing: 9,\n}}', // the next key's 9 is not this size
     ];
     for (const c of yes) expect(subFloorSizes(c, v), c).toHaveLength(1);
     for (const c of no) expect(subFloorSizes(c, v), c).toEqual([]);
@@ -299,5 +343,18 @@ describe("A14: type below the 10px micro-label floor", () => {
     expect(subFloorSizes(stripComments(tsx, "x.tsx"), v)).toHaveLength(3);
     const css = '.a { content: "/*"; font-size: 9px; }\n/* .b { font-size: 8px; } */\n.c { font-size: 9px; }';
     expect(subFloorSizes(stripComments(css, "x.css"), v)).toHaveLength(2);
+  });
+
+  it("a custom property resolves through var() chains and clamp(), in any declaration order", () => {
+    const css = [
+      ":root { --a: var(--b); --b: 9px; --c: clamp(8px, 1vw, 12px); --ok: var(--d); }",
+      ":root { --d: 11px; --line: 1.5; --tint: #fff; }",
+    ].join("\n");
+    const v = declaredVars([{ rel: "x.css", code: css }]);
+    expect(subFloorSizes(".x { font-size: var(--a); }", v)).toHaveLength(1);
+    expect(subFloorSizes(".x { font-size: var(--c); }", v)).toHaveLength(1);
+    expect(subFloorSizes(".x { font-size: var(--ok); }", v)).toEqual([]);
+    expect(subFloorSizes(".x { font-size: var(--tint); }", v)).toEqual([]);
+    expect(v.has("--line")).toBe(false); // a unitless number is never a font size
   });
 });
