@@ -126,7 +126,9 @@ export default async function RootLayout({
             sign-in/sign-up), so a skipped overlay never flashes. It must
             stay directly before <Preloader />. */}
         <script dangerouslySetInnerHTML={{ __html: PRELOADER_GATE_SCRIPT }} />
-        {/* Without JavaScript nothing would ever remove the overlay. */}
+        {/* Without JavaScript the overlay would still fade out by itself
+            (preloader.css), but there is no gate to skip it, so a no-JS
+            visitor would get the animation on every load. Hide it. */}
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${PRELOADER_HIDE_CSS}</style>` }} />
         <Preloader />
         {/* First Tab stop on every page (UI audit B-07). Every shell renders

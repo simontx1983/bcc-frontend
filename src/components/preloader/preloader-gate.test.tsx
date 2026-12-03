@@ -119,8 +119,14 @@ describe("the Preloader", () => {
     expect(T_FILL).toBeLessThan(T_EXIT);
     expect(T_EXIT).toBeLessThan(T_GONE);
     expect(T_GONE).toBeLessThan(1000);
+    // Still there one millisecond before T_GONE, so the unmount can't come
+    // early (a setTimeout(…, 0) would otherwise pass), and gone at T_GONE.
     act(() => {
-      vi.advanceTimersByTime(T_GONE);
+      vi.advanceTimersByTime(T_GONE - 1);
+    });
+    expect(container.querySelector(".bcc-preloader")).not.toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1);
     });
     expect(container.querySelector(".bcc-preloader")).toBeNull();
   });

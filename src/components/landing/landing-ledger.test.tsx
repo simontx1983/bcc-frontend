@@ -152,6 +152,31 @@ describe("isUsableRow — only rows the panel can draw", () => {
     ];
     for (const row of bad) expect(isUsableRow(row), JSON.stringify(row)).toBe(false);
   });
+
+  // The URL parser reads "/\host" as "//host" and strips TAB, LF and CR, so
+  // each of these is another origin even though it starts with "/". Built
+  // from code points so no invisible character sits in this file.
+  const BACKSLASH = String.fromCodePoint(0x5c);
+  const OFF_SITE: ReadonlyArray<readonly [string, string]> = [
+    ["a backslash", `/${BACKSLASH}elsewhere.example/u/x`],
+    ["a TAB", `/${String.fromCodePoint(0x09)}/elsewhere.example/u/x`],
+    ["an LF", `/${String.fromCodePoint(0x0a)}/elsewhere.example/u/x`],
+    ["a CR", `/${String.fromCodePoint(0x0d)}/elsewhere.example/u/x`],
+  ];
+  const withLink = (self: string) => ({ ...VOUCH, target: { ...VOUCH.target, links: { self } } });
+
+  for (const [what, self] of OFF_SITE) {
+    it(`refuses a link that resolves off-site through ${what}`, () => {
+      expect(new URL(self, "https://h.invalid").origin).not.toBe("https://h.invalid");
+      expect(isUsableRow(withLink(self))).toBe(false);
+      expect(isUsableRow({ ...VOUCH, actor: { ...VOUCH.actor, links: { self } } })).toBe(false);
+    });
+  }
+
+  it("accepts an ordinary site path", () => {
+    expect(isUsableRow(withLink("/u/a"))).toBe(true);
+    expect(isUsableRow(withLink("/v/injective-validator"))).toBe(true);
+  });
 });
 
 describe("LedgerPanel — one row per event, as the server sent it", () => {
@@ -243,6 +268,10 @@ describe("globals.css — the ledger's focus, label and empty-hero rules", () =>
   it("keyboard focus stops the loop at the top and hides the copy, so focused links scroll into view", () => {
     expect(css).toContain(".bcc-ldg-ledger:has(a:focus-visible) .bcc-ldg-ledger-col { animation: none; }");
     expect(css).toContain(".bcc-ldg-ledger:has(a:focus-visible) ul[aria-hidden] { display: none; }");
+    // No fade over a focused row 0 at the window's top edge.
+    expect(css).toContain(
+      ".bcc-ldg-ledger:has(a:focus-visible) .bcc-ldg-ledger-feed { mask-image: none; -webkit-mask-image: none; }",
+    );
     // Not keyed on :focus-within, which a mouse click also matches (the
     // column would snap on mousedown and swallow the click).
     expect(css).not.toMatch(/\.bcc-ldg-ledger:focus-within[^{]*\{[^}]*animation:\s*none/);

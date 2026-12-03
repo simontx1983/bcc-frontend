@@ -4258,6 +4258,8 @@
    mouseup, and the click would be lost. */
 .bcc-ldg-ledger:has(a:focus-visible) .bcc-ldg-ledger-col { animation: none; }
 .bcc-ldg-ledger:has(a:focus-visible) ul[aria-hidden] { display: none; }
+/* …and drop the fade at the window's edges, so a focused row 0 isn't under it. */
+.bcc-ldg-ledger:has(a:focus-visible) .bcc-ldg-ledger-feed { mask-image: none; -webkit-mask-image: none; }
 /* Too few events to fill the panel: no loop, and the panel is sized to its rows. */
 .bcc-ldg-ledger.bcc-ldg-ledger--static { height: auto; }
 .bcc-ldg-ledger--static .bcc-ldg-ledger-feed { position: static; mask-image: none; -webkit-mask-image: none; }
