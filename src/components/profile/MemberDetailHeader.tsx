@@ -152,14 +152,14 @@ function VisitorActions({
   return (
     <>
       {/* MemberFollowButton self-hides for anonymous viewers; gating here
-          keeps the slot out of the SSR markup. The arbitrary variant lifts
-          its button to the 44px action floor. */}
+          keeps the slot out of the SSR markup. Its "button" look is the
+          button roles, 44px tall like the Message beside it. */}
       {viewerAuthed && (
         <MemberFollowButton
           userId={profile.user_id}
           viewerIsWatching={profile.viewer_is_watching}
           viewerWatch={profile.viewer_watch}
-          className="[&>button]:min-h-[44px]"
+          look="button"
         />
       )}
       {/* Signed-in visitors only; the server's can_message gates it. */}

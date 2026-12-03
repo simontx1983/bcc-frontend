@@ -9,26 +9,30 @@
  *      header and the status panel) and the validator page's Message button.
  *   2b. Phase 1b's: the Vouch / Back / Report cluster and a page's VOUCH,
  *      the claim CTA, /communities and /explore.
+ *   2c. Phase 2's: the composer, the feed, messages, and the member header's
+ *      Watch, Write a review and Block.
  *   3. The ink-slab ratchet. A fixed `bg-ink` fill with `text-cardstock` is
  *      legitimate on a cream paper object (`.bcc-paper`, doctrine §5.3 B),
  *      but on a theme surface it all but vanishes on the dark page (testnet
  *      audit B2). The slabs that exist today are counted file by file; a new
  *      one fails here. On a theme surface, use a role instead; on a paper
  *      object, add it below with that reason. Phases 2–3 shrink this list.
- *   4. The hand-rolled button ratchet: every `<button>` / `<Link>` drawn
- *      with its own fill or border instead of `.bcc-btn`, counted file by
- *      file. A new one fails here, so the sprawl can't grow back.
+ *   4. The hand-rolled button ratchet: every button-like tag (`<button>`,
+ *      `<a>`, next/link by any name, `role="button"`) drawn with its own
+ *      fill or border instead of `.bcc-btn`, counted file by file. A new one
+ *      fails here, so the sprawl can't grow back.
  *
  * A class can't be measured in jsdom, so this reads the source, as the
  * repo's other token guards do.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { sourceFiles } from "@/app/source-tree.testing";
-import { classesOf, MECHANISM, openTags } from "@/app/tap-target-scan.testing";
+import { stripComments } from "@/app/source-comments.testing";
+import { SRC_ROOT, sourceFiles } from "@/app/source-tree.testing";
+import { classesOf, MECHANISM, openTagAt } from "@/app/tap-target-scan.testing";
 import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/components/ui/button-roles";
 
 const ROOT = process.cwd();
@@ -69,6 +73,15 @@ describe("1. the roles stay on the button system", () => {
     expect(both).toContain(BUTTON_ROLE.primary);
     expect(MECHANISM.test(classesOf('<button className={buttonRoleClass("quiet", d)}>', ""))).toBe(true);
     expect(() => classesOf('<button className={buttonRoleClass("loud")}>', "")).toThrow(/no button role/);
+    // A role inside a template or a condition (A9 phase 2), and the roles' base.
+    const busy = classesOf('<button className={`${buttonRoleClass("quiet", removing)} mt-4`}>', "");
+    expect(busy).toContain(BUTTON_ROLE.quiet);
+    const gated = classesOf("<button className={`${on ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`} mt-4`}>", "");
+    expect(gated).toContain(BUTTON_ROLE.secondary);
+    expect(gated).toContain(BUTTON_SIZE);
+    expect(MECHANISM.test(busy) && MECHANISM.test(gated)).toBe(true);
+    // A template with no role stays unresolved: no 44px box is invented.
+    expect(MECHANISM.test(classesOf("<button className={`${x} mt-4`}>", ""))).toBe(false);
   });
 
   it("a gated button stays readable: secondary text and a dashed edge, never dimmed or muted", () => {
@@ -140,6 +153,17 @@ describe("2b. phase 1b's surfaces use the roles", () => {
   it("/communities: Create (both states) and the empty state's SIGN IN are primary; invitations use the roles", () => {
     const page = read("src/app/(main)/(app)/communities/page.tsx");
     expect(page.match(/className=\{BUTTON_ROLE\.primary\}/g)).toHaveLength(3);
+    // Where each goes (A9 phase 2, from #519's review): signed out, Create
+    // and ?mine=1's SIGN IN go to /login; signed in, Create opens the form.
+    expect(page).toMatch(
+      /<Link\s+href=\{"\/login" as Route\}\s+className=\{BUTTON_ROLE\.primary\}\s+title="Sign in to create a community"\s*>\s*<span aria-hidden>＋<\/span>\s*Sign in to create\s*<\/Link>/,
+    );
+    expect(page).toMatch(
+      /<Link\s+href=\{"\/communities\/new" as Route\}[^<]*?className=\{BUTTON_ROLE\.primary\}\s*>\s*<span aria-hidden>＋<\/span>\s*Create community\s*<\/Link>/,
+    );
+    expect(page).toMatch(
+      /\{mineOnly && isAnon && \([\s\S]{0,400}?<Link href=\{"\/login" as Route\} className=\{BUTTON_ROLE\.primary\}>\s*SIGN IN →\s*<\/Link>/,
+    );
     expect(page).not.toMatch(/\bbg-safety\b|\bborder-2\b/);
     const invites = read("src/components/communities/MyGroupInvitations.tsx");
     expect(invites.match(/className=\{BUTTON_ROLE\.quiet\}/g)).toHaveLength(2); // SHOW MORE, DECLINE
@@ -154,6 +178,64 @@ describe("2b. phase 1b's surfaces use the roles", () => {
   });
 });
 
+describe("2c. phase 2's surfaces use the roles", () => {
+  // A form's submit is its region's one action: primary, dimmed by
+  // BUTTON_LOCKED until the form can be sent (the `disabled` attribute
+  // dims it too, through `.bcc-btn:disabled`). They were ink slabs on the
+  // theme surface (testnet audit B2), or an accent pill.
+  it("the composer: its three submits (POST, POST TO THE FLOOR, POST REVIEW) are primary", () => {
+    const src = read("src/components/composer/Composer.tsx");
+    expect(src.match(/buttonRoleClass\("primary", !canSubmit\)/g)).toHaveLength(3);
+    expect(src).not.toMatch(/"bg-ink text-cardstock hover:bg-blueprint"|rounded-full px-3 py-1\.5 text-\[11px\]/);
+  });
+
+  it("the report dialog: CANCEL is quiet, SUBMIT REPORT primary", () => {
+    const src = read("src/components/feed/ReportButton.tsx");
+    expect(src).toMatch(/onClick=\{onClose\}\s+className=\{BUTTON_ROLE\.quiet\}/);
+    expect(src).toContain('className={buttonRoleClass("primary", !canSubmit)}');
+    expect(src).not.toMatch(/\bbg-ink text-cardstock\b/); // the slab (the backdrop's bg-ink/70 tint stays)
+  });
+
+  it("the feed: both Load more buttons are quiet, dimmed while a page loads", () => {
+    const src = read("src/components/feed/FeedView.tsx");
+    expect(src).toContain('className={buttonRoleClass("quiet", isFetchingNextPage)}');
+    expect(src).toContain("className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}");
+    expect(src).not.toMatch(/rounded-lg border border-\[var\(--bcc-border\)\] px-6/);
+  });
+
+  it("messages: SEND (thread and new) and + NEW MESSAGE are primary; the New messages jump is secondary on its own fill", () => {
+    expect(read("src/components/messages/MessageComposer.tsx")).toContain("className={`${BUTTON_ROLE.primary} ml-auto`}");
+    expect(read("src/app/(main)/(app)/messages/new/page.tsx")).toMatch(
+      /disabled=\{!canSend\}\s+className=\{BUTTON_ROLE\.primary\}/,
+    );
+    expect(read("src/app/(main)/(app)/messages/page.tsx")).toMatch(
+      /href=\{"\/messages\/new" as Route\}\s+className=\{BUTTON_ROLE\.primary\}\s*>\s*\+ NEW MESSAGE/,
+    );
+    expect(read("src/components/messages/ThreadView.tsx")).toContain(
+      "className={`${BUTTON_ROLE.secondary} pointer-events-auto bg-bcc-surface shadow-lg hover:bg-bcc-surface-hover`}",
+    );
+  });
+
+  it("the member header: Watch, Write a review and Block are on the roles", () => {
+    // Watch: the header's "button" look. The author card keeps its compact one.
+    const follow = read("src/components/identity/MemberFollowButton.tsx");
+    expect(follow).toContain('buttonRoleClass(watch.watching ? "quiet" : "secondary", showReason)');
+    const header = read("src/components/profile/MemberDetailHeader.tsx");
+    expect(header).toMatch(/<MemberFollowButton[^>]*look="button"/);
+    expect(header).not.toContain("[&>button]:min-h-[44px]");
+    // Write a review: secondary; locked, the gated look on the roles' base.
+    // Remove your review: quiet. Both were cream cardstock slabs.
+    const review = read("src/components/review/ReviewCallout.tsx");
+    expect(review).toContain("className={`${enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`} mt-4`}");
+    expect(review).toContain('className={`${buttonRoleClass("quiet", removing)} mt-4`}');
+    expect(review).not.toMatch(/\bbg-cardstock\b|ring-cardstock-edge|inset 0 -3px 0 var\(--safety\)/);
+    // Block / Unblock: quiet, dimmed while working.
+    const block = read("src/components/profile/BlockToggle.tsx");
+    expect(block).toContain('className={buttonRoleClass("quiet", pending)}');
+    expect(block).not.toMatch(/border-safety\/60|border-2/);
+  });
+});
+
 /** Files under src with fixed ink-slab lines today (bg-ink with text-cardstock on one line), and how many. */
 const INK_SLABS: Record<string, number> = {
   // Vibe audit #9 retired two on /communities (the selected scope pill and
@@ -164,12 +246,12 @@ const INK_SLABS: Record<string, number> = {
   "src/components/auth/EligibleCommunitiesModal.tsx": 1,
   "src/components/blog/BlogComposer.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
-  "src/components/composer/Composer.tsx": 3,
+  // The selected Update / Review / Blog tab (a tablist, not an action; A10 owns selected states).
+  "src/components/composer/Composer.tsx": 1,
   "src/components/composer/PhotoPicker.tsx": 1,
   "src/components/creator/CreatorGallery.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
-  "src/components/feed/ReportButton.tsx": 1,
   // A cream paper object (.bcc-paper): the ink block is the doctrine's (§5.3 B).
   "src/components/groups/GroupMembershipStrip.tsx": 1,
   "src/components/groups/GroupTransferOwnership.tsx": 1,
@@ -213,9 +295,12 @@ describe("3. the ink-slab ratchet", () => {
 });
 
 /**
- * Files under src with hand-rolled buttons today, and how many: a `<button>`
- * or `<Link>` whose own classes draw a box (a resting fill or edge, and
- * padding) without `.bcc-btn`. Phases 2–3 move most onto the roles.
+ * Files under src with hand-rolled buttons today, and how many: a
+ * button-like tag (`<button>`, `<a>`, next/link by any name, or
+ * `role="button"`) whose own classes draw a box (a resting fill or edge, and
+ * padding on any side) without `.bcc-btn`. Its classes include the class
+ * constants it names: plain strings, templates and imported ones. Phases 2–3
+ * move most onto the roles.
  *
  * Some stay by design, and are counted here like the rest:
  *   - controls on a cream paper object (`.bcc-paper`, doctrine §5.3 B): the
@@ -224,11 +309,13 @@ describe("3. the ink-slab ratchet", () => {
  *   - chips (a filter or a dismissible filter token, doctrine §5.9's compact
  *     family), including /members' type chips and /explore's clear-filter
  *     tokens;
- *   - the landing page's and the trading card's own grammar (doctrine §5.12).
+ *   - the landing page's and the trading card's own grammar (doctrine §5.12);
+ *   - controls that aren't actions: tabs, choice cards (aria-pressed),
+ *     listbox options and list rows.
  *
- * What the scan can't see: classes built by a function or a template
- * constant (the Vouch / Back / Report cluster's `buttonClassFor`). Those
- * surfaces are pinned by name in section 2b instead.
+ * What the scan can't see: classes built by a function call (the Vouch /
+ * Back / Report cluster's `buttonClassFor`). Those surfaces are pinned by
+ * name in sections 2b and 2c instead.
  */
 const HAND_ROLLED: Record<string, number> = {
   // Paper: the create form's submit (§5.3 B).
@@ -240,9 +327,10 @@ const HAND_ROLLED: Record<string, number> = {
   "src/app/(main)/(app)/me/validator-pages/page.tsx": 2,
   // Paper: SHOW ALL MEMBERS and CLEAR REFINEMENT in the empty states; a chip: the refine FilterChip.
   "src/app/(main)/(app)/members/page.tsx": 3,
+  // Paper: the not-found state's back link (§5.3 B).
   "src/app/(main)/(app)/messages/[id]/page.tsx": 1,
-  "src/app/(main)/(app)/messages/new/page.tsx": 1,
-  "src/app/(main)/(app)/messages/page.tsx": 5,
+  // Paper: the signed-out, error and empty states' links (§5.3 B).
+  "src/app/(main)/(app)/messages/page.tsx": 4,
   "src/components/admin/ModerationQueue.tsx": 4,
   "src/components/admin/UndoToast.tsx": 1,
   "src/components/admin/validators/AdminListStates.tsx": 1,
@@ -265,42 +353,42 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/blog/StatusToggle.tsx": 1,
   "src/components/blog/UserBlogList.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
-  "src/components/composer/Composer.tsx": 6,
+  // Not actions: the Update / Review / Blog tabs (role="tab"), and the
+  // visibility and grade choice cards (aria-pressed, a label and a line each).
+  "src/components/composer/Composer.tsx": 3,
+  // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
   "src/components/creator/CreatorGallery.tsx": 1,
+  "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/DisputeCallout.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 2,
   "src/components/entity/panels/CardWatchersPanel.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
   "src/components/entity/panels/PageStreamPanel.tsx": 1,
+  // A chip: the comment sort menu's compact trigger (HIT_AREA_44).
   "src/components/feed/CommentDrawer.tsx": 1,
-  "src/components/feed/FeedView.tsx": 2,
-  "src/components/feed/ReportButton.tsx": 2,
   "src/components/groups/GroupActionButton.tsx": 1,
   "src/components/groups/GroupFeedSection.tsx": 2,
   "src/components/groups/GroupMembersStrip.tsx": 2,
-  "src/components/groups/GroupMembershipAdmin.tsx": 2,
+  "src/components/groups/GroupMembershipAdmin.tsx": 3,
   // A cream paper object (.bcc-paper, §5.3 B): all four render on it. Two
   // (InviteAnswer, PendingRequestsPointer) paint theme tokens on the cream,
   // a separate fix.
   "src/components/groups/GroupMembershipStrip.tsx": 4,
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
   "src/components/groups/GroupTransferOwnership.tsx": 3,
+  // Not an action: a conversation's list row (its unread fill marks the row).
   "src/components/messages/ConversationList.tsx": 1,
-  "src/components/messages/MessageComposer.tsx": 1,
-  "src/components/messages/ThreadView.tsx": 1,
   "src/components/notifications/NotificationsPanel.tsx": 1,
   "src/components/onchain/CollectionStancePanel.tsx": 2,
   "src/components/onchain/NftPickerModal.tsx": 3,
   "src/components/onchain/NftShowcaseSettings.tsx": 4,
-  "src/components/profile/BlockToggle.tsx": 1,
   "src/components/profile/ReportMemberModal.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,
   "src/components/profile/panels/ActivityPanel.tsx": 1,
-  "src/components/profile/panels/PhotosPanel.tsx": 1,
+  "src/components/profile/panels/PhotosPanel.tsx": 2,
   "src/components/profile/panels/WatchingPanel.tsx": 1,
-  "src/components/review/ReviewCallout.tsx": 2,
   "src/components/search/GlobalSearch.tsx": 1,
   "src/components/settings/AccountActivitySection.tsx": 4,
   "src/components/settings/BlocksList.tsx": 3,
@@ -318,25 +406,117 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/settings/profile/ProfileFieldsList.tsx": 1,
   "src/components/settings/profile/ProfileHero.tsx": 2,
   "src/components/settings/profile/ProfilePrefsSection.tsx": 1,
-  "src/components/ui/ActionMenu.tsx": 2,
+  "src/components/ui/ActionMenu.tsx": 1,
+  // Chips: the pager's PREV / NEXT (§5.9's compact family, 36px).
+  "src/components/ui/PagerNav.tsx": 2,
 };
 
 /** A resting fill: `bg-…` with no variant prefix, that paints. */
 const FILL = /(?<![\w:-])bg-(?!transparent\b|none\b|opacity-)[\w[\]().#%/-]+/;
 /** A resting edge: `border`, `border-2`, `border-[1.5px]`, or a `ring` that draws one. */
 const EDGE = /(?<![\w:-])(?:border(?:-[1-9]|-\[\d|(?![\w-]))|ring(?:-[1-9]|(?![\w-])))/;
-/** Padding, so it's a box and not a bare swatch or icon. */
-const PAD = /(?<![\w:-])p[xy]?-(?:[1-9]|0\.5|\[)/;
+/** Padding on any side, so it's a box and not a bare swatch or icon. */
+const PAD = /(?<![\w:-])p[xytrblse]?-(?:[1-9]|0\.5|\[)/;
 /** On the button system. */
 const ON_SYSTEM = /\bbcc-btn|\bBUTTON_ROLE\b|\bbuttonRoleClass\(/;
 
-/** The tag's own classes, with a plain string constant it names resolved. */
-function classText(tag: string, src: string): string {
-  try {
-    return classesOf(tag, src);
-  } catch {
-    return tag; // a constant that isn't a plain string: the tag alone
+/** next/link's default import, by whatever name the file gives it. */
+function linkNames(code: string): string[] {
+  const names = new Set(["Link"]);
+  for (const m of code.matchAll(/import\s+(\w+)\s+from\s+["']next\/link["']/g)) {
+    if (m[1] !== undefined) names.add(m[1]);
   }
+  return [...names];
+}
+
+/**
+ * Every opening tag that acts as a button: `<button>`, `<a>`, next/link by
+ * any name, and any element with `role="button"`. Read from the code with
+ * its comments blanked (the shared TS-compiler helper), so a tag quoted in
+ * a comment doesn't count.
+ */
+function buttonTags(code: string): string[] {
+  const names = new Set(["button", "a", ...linkNames(code)]);
+  const out: string[] = [];
+  const re = /<([A-Za-z][\w.]*)[\s>]/g;
+  for (let m = re.exec(code); m !== null; m = re.exec(code)) {
+    let tag: string;
+    try {
+      tag = openTagAt(code, m.index);
+    } catch {
+      continue; // a `<` that opens no tag (a generic, a comparison)
+    }
+    if (names.has(m[1] ?? "") || /\brole=(?:"button"|'button'|\{["']button["']\})/.test(tag)) out.push(tag);
+  }
+  return out;
+}
+
+/** Where an import specifier ("@/…" or relative) lives on disk, if it's ours. */
+function moduleFile(spec: string, fromAbs: string): string | null {
+  const base = spec.startsWith("@/")
+    ? resolve(SRC_ROOT, spec.slice(2))
+    : spec.startsWith(".")
+      ? resolve(dirname(fromAbs), spec)
+      : null;
+  if (base === null) return null;
+  for (const ext of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+    if (existsSync(base + ext)) return base + ext;
+  }
+  return null;
+}
+
+const moduleCode = new Map<string, string>();
+function codeOf(abs: string): string {
+  let code = moduleCode.get(abs);
+  if (code === undefined) {
+    code = readFileSync(abs, "utf-8");
+    moduleCode.set(abs, code);
+  }
+  return code;
+}
+
+/**
+ * The text of a class constant the tag names: a plain string or a template
+ * (the constants in its own `${…}` resolved in turn), defined in the same
+ * file or imported from one of ours (`import { X as Y } from "…"`).
+ */
+function constantText(ident: string, code: string, abs: string, depth: number): string | null {
+  if (depth > 3) return null;
+  const local = new RegExp(`(?:^|[^\\w.])const ${ident}\\s*(?::[^=]+)?=\\s*("[^"]*"|'[^']*'|\`[^\`]*\`)`).exec(code);
+  if (local?.[1] !== undefined) {
+    const text = local[1].slice(1, -1);
+    return `${text} ${refsIn(text, code, abs, depth + 1)}`;
+  }
+  for (const m of code.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+    for (const part of (m[1] ?? "").split(",")) {
+      const [orig, alias] = part.trim().split(/\s+as\s+/);
+      if (orig === undefined || (alias ?? orig) !== ident) continue;
+      const file = moduleFile(m[2] ?? "", abs);
+      return file === null ? null : constantText(orig, codeOf(file), file, depth + 1);
+    }
+  }
+  return null;
+}
+
+/** The resolved text of every class constant named in `expr`. */
+function refsIn(expr: string, code: string, abs: string, depth: number): string {
+  const out: string[] = [];
+  for (const m of expr.matchAll(/(?<![\w.$"'-])([A-Za-z_]\w*)\b/g)) {
+    const text = m[1] === undefined ? null : constantText(m[1], code, abs, depth);
+    if (text !== null) out.push(text);
+  }
+  return out.join(" ");
+}
+
+/**
+ * The tag's own classes, plus every class constant its `className`
+ * expression names: plain strings, templates and imported constants.
+ * Classes built by a function call stay unseen (the Vouch / Back / Report
+ * cluster's `buttonClassFor`); those surfaces are pinned by name in 2b.
+ */
+function classText(tag: string, code: string, abs: string): string {
+  const expr = /className=\{([\s\S]*?)\}\s*(?:[\w-]+=|\/?>)/.exec(tag)?.[1];
+  return expr === undefined ? tag : `${tag} ${refsIn(expr, code, abs, 0)}`;
 }
 
 function handRolled(cls: string): boolean {
@@ -347,8 +527,8 @@ describe("4. the hand-rolled button ratchet", () => {
   const found: Record<string, number> = {};
   for (const f of sourceFiles()) {
     if (!f.rel.endsWith(".tsx") || f.rel.endsWith(".test.tsx")) continue;
-    const tags = [...openTags(f.code, "button"), ...openTags(f.code, "Link")];
-    const n = tags.filter((t) => handRolled(classText(t, f.code))).length;
+    const code = stripComments(f.code, f.rel);
+    const n = buttonTags(code).filter((t) => handRolled(classText(t, code, f.abs))).length;
     if (n > 0) found[`src/${f.rel}`] = n;
   }
 
@@ -388,7 +568,39 @@ describe("4. the hand-rolled button ratchet", () => {
 
   it("it reads a tag's named class constant, and survives one it can't resolve", () => {
     const src = 'const BOX = "border border-bcc-border px-3";\nconst T = `${BUTTON_ROLE.quiet} mt-3`;';
-    expect(handRolled(classText("<button className={BOX}>", src))).toBe(true);
-    expect(handRolled(classText("<button className={T}>", src))).toBe(false);
+    const abs = resolve(SRC_ROOT, "app/fixture.tsx");
+    expect(handRolled(classText("<button className={BOX}>", src, abs))).toBe(true);
+    expect(handRolled(classText("<button className={T}>", src, abs))).toBe(false);
+    expect(handRolled(classText("<button className={boxFor(on)}>", src, abs))).toBe(false); // a function call: unseen
+  });
+
+  // What the first version missed (the review agent and support agent 3 on
+  // #519): <a>, next/link by another name, role="button", one-sided padding,
+  // template and imported constants, and comments.
+  it("it reads every button-like tag and every class constant it names", () => {
+    const abs = resolve(SRC_ROOT, "app/fixture.tsx");
+    const count = (code: string) =>
+      buttonTags(stripComments(code, "fixture.tsx")).filter((t) => handRolled(classText(t, code, abs))).length;
+    const yes = [
+      '<a href="/x" className="border border-bcc-border px-3">X</a>',
+      'import NextLink from "next/link";\nconst y = <NextLink href="/x" className="border px-3">X</NextLink>;',
+      '<div role="button" tabIndex={0} className="bg-bcc-surface px-3">X</div>',
+      '<button className="border border-bcc-border pl-3">X</button>',
+      '<button className="bg-bcc-surface pt-2">X</button>',
+      "const BOX = `border ${EDGE} px-3`;\nconst y = <button className={BOX}>X</button>;",
+      'const BOX = "border px-3";\nconst y = <button className={`${BOX} self-start`}>X</button>;',
+      'const BOX = "border px-3";\nconst y = <button className={BOX + (on ? "" : " opacity-40")}>X</button>;',
+      'import { ADMIN_INPUT_CLASS as BOX } from "@/components/admin/validators/form-classes";\nconst y = <button className={BOX}>X</button>;',
+    ];
+    const no = [
+      '<a href="/x" className="underline underline-offset-2">X</a>',
+      "const T = `${BUTTON_ROLE.quiet} mt-3`;\nconst y = <a href=\"/x\" className={T}>X</a>;",
+      '// <button className="border px-3">X</button>\nconst y = 1;',
+      // A box word in a comment inside the tag (ActionMenu's "ring's").
+      '<button\n  // the ring around it\n  className="px-3 hover:bg-bcc-surface-hover">X</button>',
+      '<div className="border px-3">X</div>', // not button-like
+    ];
+    for (const c of yes) expect(count(c), c).toBe(1);
+    for (const c of no) expect(count(c), c).toBe(0);
   });
 });

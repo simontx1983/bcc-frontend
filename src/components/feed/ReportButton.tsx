@@ -26,6 +26,7 @@
 
 import { useEffect, useState } from "react";
 
+import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Dialog } from "@/components/ui/Dialog";
 import { useReportContent } from "@/hooks/useReportContent";
 import { humanizeCode } from "@/lib/api/errors";
@@ -261,7 +262,7 @@ export function ReportModal({
             <button
               type="button"
               onClick={onClose}
-              className="bcc-mono border-2 border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
+              className={BUTTON_ROLE.quiet}
             >
               CANCEL
             </button>
@@ -269,12 +270,7 @@ export function ReportModal({
               type="submit"
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
-              className={
-                "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
-                (canSubmit
-                  ? "bg-ink text-cardstock hover:bg-blueprint"
-                  : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-              }
+              className={buttonRoleClass("primary", !canSubmit)}
             >
               {mutation.isPending ? "Sending…" : "SUBMIT REPORT"}
             </button>

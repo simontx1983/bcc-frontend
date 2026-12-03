@@ -443,26 +443,58 @@ describe("verified text is never composited over a verified tint", () => {
    * review, or it fails. Two did, unreviewed, when the KNOWN GAP marker was
    * retired (support agent 7 on #528): WalletsSection's PRIMARY chip and its
    * link-success line, both verified text on a --bcc-surface-hover card.
+   *
+   * Each file is listed with how many verified-text and surface-hover
+   * spellings it had when reviewed (as micro-type-floor's SUB_FLOOR counts).
+   * A listed file is still read: a new label or a new ground in it changes a
+   * count, so the list fails until someone reviews it again (SA4 and SA7).
    */
-  const REVIEWED_CO_OCCURRENCE: Readonly<Record<string, string>> = {
-    "app/globals.css":
-      "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (.bcc-btn-vouch's un-cast plate, menus, swatches)",
-    "components/communities/HallsTabPanel.tsx":
-      "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
-    "components/disputes/CaseHeader.tsx":
-      "the ACCEPTED pill is verified text with no fill; surface-hover fills the VOTE OPEN and TIMED OUT pills, whose text is --bcc-text / secondary",
-    "components/identity/AuthorVouchButton.tsx":
-      "the cast pill is verified text on --bcc-surface; surface-hover fills the un-cast pill, whose text is --bcc-text",
-    "components/profile/AttestationActionCluster.tsx":
-      "the cast state is verified text hovering to --bcc-surface-raised; surface-hover is the other tones' plate or hover, with --bcc-text / secondary labels",
-    "components/settings/ConnectionsSection.tsx":
-      "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",
-    "components/settings/PrivacySettingsForm.tsx":
-      "SAVED is verified text in a .bcc-panel row; surface-hover is the off switch's track, which holds no text",
-    "components/profile/about/AboutSections.tsx":
-      "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
-    "components/settings/WalletsSection.tsx":
-      "verified only on the link-success line's ✓ glyph (aria-hidden, a non-text mark, 3:1 rule: 4.44) and in borders; the labels on its --bcc-surface-hover cards are --bcc-text",
+  const REVIEWED_CO_OCCURRENCE: Readonly<Record<string, { why: string; verified: number; ground: number }>> = {
+    "app/globals.css": {
+      why: "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (.bcc-btn-vouch's un-cast plate, menus, swatches)",
+      verified: 1,
+      ground: 7,
+    },
+    "components/communities/HallsTabPanel.tsx": {
+      why: "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
+      verified: 1,
+      ground: 1,
+    },
+    "components/disputes/CaseHeader.tsx": {
+      why: "the ACCEPTED pill and the ACCEPTED verdict stamp are verified text with no fill; surface-hover fills the VOTE OPEN and TIMED OUT pills, whose text is --bcc-text / secondary",
+      verified: 2,
+      ground: 2,
+    },
+    "components/identity/AuthorVouchButton.tsx": {
+      why: "the cast pill is verified text on --bcc-surface; surface-hover fills the un-cast pill, whose text is --bcc-text",
+      verified: 1,
+      ground: 1,
+    },
+    "components/profile/AttestationActionCluster.tsx": {
+      why: "the cast state is verified text hovering to --bcc-surface-raised; surface-hover is the other tones' plate or hover, with --bcc-text / secondary labels",
+      verified: 1,
+      ground: 3,
+    },
+    "components/settings/ConnectionsSection.tsx": {
+      why: "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",
+      verified: 1,
+      ground: 1,
+    },
+    "components/settings/PrivacySettingsForm.tsx": {
+      why: "SAVED is verified text in a .bcc-panel row; surface-hover is the off switch's track, which holds no text",
+      verified: 1,
+      ground: 1,
+    },
+    "components/profile/about/AboutSections.tsx": {
+      why: "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
+      verified: 1,
+      ground: 1,
+    },
+    "components/settings/WalletsSection.tsx": {
+      why: "verified only on the link-success line's ✓ glyph (aria-hidden, a non-text mark, 3:1 rule: 4.44) and in borders; the labels on its --bcc-surface-hover cards are --bcc-text",
+      verified: 1,
+      ground: 4,
+    },
   };
 
   it("verified text never sits on --bcc-surface-hover, where it is 4.44:1", () => {
@@ -472,11 +504,22 @@ describe("verified text is never composited over a verified tint", () => {
     expect(ratio(vDark, decls("bcc-surface-raised")[1] ?? "")).toBeGreaterThanOrEqual(4.5);
     // 1. No single string pairs them, in any spelling.
     expect(FILES.filter((f) => pairedInOneString(f.code)).map((f) => f.path)).toEqual([]);
-    // 2. Every file that spells both is a reviewed one.
-    const coOccurring = FILES.filter((f) => VERIFIED_TEXT.test(f.code) && SURFACE_HOVER_BG.test(f.code))
-      .map((f) => f.path)
-      .sort();
-    expect(coOccurring).toEqual(Object.keys(REVIEWED_CO_OCCURRENCE).sort());
+    // 2. Every file that spells both is a reviewed one, with the count of
+    //    each it was reviewed at. Listing a file must not stop the look:
+    //    a new verified label or a new surface-hover ground in it changes
+    //    a count, and so forces a re-review (SA4 and SA7 on #528).
+    const all = (re: RegExp, code: string) => [...code.matchAll(new RegExp(re.source, "g"))].length;
+    const coOccurring = Object.fromEntries(
+      FILES.filter((f) => VERIFIED_TEXT.test(f.code) && SURFACE_HOVER_BG.test(f.code)).map((f) => [
+        f.path,
+        { verified: all(VERIFIED_TEXT, f.code), ground: all(SURFACE_HOVER_BG, f.code) },
+      ]),
+    );
+    expect(coOccurring).toEqual(
+      Object.fromEntries(
+        Object.entries(REVIEWED_CO_OCCURRENCE).map(([path, r]) => [path, { verified: r.verified, ground: r.ground }]),
+      ),
+    );
     // The former consumers.
     expect(read("src/components/profile/AttestationActionCluster.tsx")).toContain(
       "border border-verified/60 text-verified hover:bg-bcc-surface-raised",

@@ -68,6 +68,7 @@ import { useStartConversationMutation } from "@/hooks/useStartConversation";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
   MESSAGE_BODY_MAX_LENGTH,
   type Card,
@@ -516,7 +517,7 @@ function NewMessagePageContent() {
               <button
                 type="submit"
                 disabled={!canSend}
-                className="bcc-mono inline-flex min-h-[44px] items-center gap-2 border-2 border-bcc-border px-3 py-1.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover hover:border-bcc-border-strong disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                className={BUTTON_ROLE.primary}
               >
                 {mutation.isPending ? "SENDING…" : "SEND →"}
               </button>

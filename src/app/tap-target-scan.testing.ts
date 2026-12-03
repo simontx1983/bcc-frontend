@@ -12,7 +12,7 @@
  * reuses it instead of keeping a second copy (§11).
  */
 
-import { BUTTON_ROLE, type ButtonRole } from "@/components/ui/button-roles";
+import { BUTTON_ROLE, BUTTON_SIZE, type ButtonRole } from "@/components/ui/button-roles";
 
 /**
  * The opening tag starting at `start` ("<button …>"), up to the first `>`
@@ -93,6 +93,18 @@ export function classesOf(tag: string, src: string): string {
     // The classes of every role the expression can pick. That each one
     // carries the 44px box is pinned per role in button-roles.test.ts.
     return [tag, ...names.map((n) => BUTTON_ROLE[n])].join(" ");
+  }
+  // A role named inside a template or a condition (A9 phase 2):
+  // `${buttonRoleClass("quiet", busy)} mt-4`, or
+  // `${on ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`} mt-4`.
+  // Each role it names, and the roles' base, resolved the same way.
+  const inTemplate = [
+    ...[...tag.matchAll(/BUTTON_ROLE\.(\w+)/g)].map((m) => m[1]),
+    ...[...tag.matchAll(/buttonRoleClass\(([^)]*)\)/g)].flatMap((m) => [...(m[1] ?? "").matchAll(/"(\w+)"/g)].map((q) => q[1])),
+  ].filter((n): n is ButtonRole => n !== undefined && Object.hasOwn(BUTTON_ROLE, n));
+  const base = /\bBUTTON_SIZE\b/.test(tag) ? [BUTTON_SIZE] : [];
+  if (inTemplate.length > 0 || base.length > 0) {
+    return [tag, ...inTemplate.map((n) => BUTTON_ROLE[n]), ...base].join(" ");
   }
   const ident = /className=\{(\w+)\}/.exec(tag)?.[1];
   if (ident === undefined) return tag;

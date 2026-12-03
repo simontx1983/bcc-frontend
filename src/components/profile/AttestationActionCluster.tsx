@@ -54,7 +54,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
-import { BUTTON_GATED } from "@/components/ui/button-roles";
+import { BUTTON_GATED, BUTTON_LOCKED } from "@/components/ui/button-roles";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
@@ -559,7 +559,12 @@ function ActionButton({
   }
 
   const isEnabled = permission.allowed && onClick !== undefined && !isPending;
-  const className = buttonClassFor(tone, isCast, !isEnabled, size);
+  // Locked (not allowed, or nothing to do) takes the gated look. Busy (a
+  // request in flight) keeps its tone and dims with BUTTON_LOCKED, as
+  // BUTTON_GATED's docblock says: a gated look there flashed "locked" at a
+  // viewer who had just pressed it.
+  const isLocked = !permission.allowed || onClick === undefined;
+  const className = `${buttonClassFor(tone, isCast, isLocked, size)}${isPending && !isLocked ? ` ${BUTTON_LOCKED}` : ""}`;
 
   // Description renders ONLY when the button is enabled — on disabled
   // states the unlock_hint is the operator-actionable copy, and stacking
@@ -593,9 +598,11 @@ function ActionButton({
         className={`${className} ${flashClass}`}
       >
         {showPrimaryNudge && (
+          // mr-0: `.bcc-btn`'s 8px gap already spaces it from the label;
+          // the dot's own 8px margin doubled it.
           <span
             aria-hidden
-            className="bcc-rail-dot"
+            className="bcc-rail-dot mr-0"
             style={{ background: "var(--safety)" }}
           />
         )}
