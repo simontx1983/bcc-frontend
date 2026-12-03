@@ -123,18 +123,12 @@ function ValidatorsPageContent() {
 
       <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
 
-      <div className="mx-auto mt-8 grid max-w-[1560px] grid-cols-1 gap-8 px-7 lg:grid-cols-[300px_1fr]">
-        {/* The <aside> stretches to the grid-row height; the INNER wrapper
-            is the sticky element. (Sticky on the grid item itself is
-            ignored by the browser — it must be a normal block child.) Its
-            top clears the fixed header (--bcc-header-h) plus the compact,
-            single-line ActiveFiltersStrip, so the panel's SEARCH field is
-            never hidden behind the strip when the grid is scrolled. */}
-        <aside>
-          <div className="lg:sticky lg:top-[calc(var(--bcc-header-h)+4rem)]">
-            <ValidatorFilters value={filters} onChange={handleChange} />
-          </div>
-        </aside>
+      {/* Filters in a bar above the grid, as Members has them (vibe audit
+          #8): a 300px side panel left the grid one card wide at 1440. The
+          sticky ActiveFiltersStrip above still says what's applied while
+          the grid scrolls. */}
+      <div className="mx-auto mt-8 flex max-w-[1560px] flex-col gap-8 px-4 sm:px-7">
+        <ValidatorFilters value={filters} onChange={handleChange} />
 
         <section>
           <DirectoryResults filters={filtersFromUrl} />
