@@ -584,6 +584,42 @@ export interface Card {
   id: number;
   name: string;
   handle: string;
+  /**
+   * Contract §3.2: did a PERSON choose that `handle`, or did the indexer
+   * generate it when it minted the page? `true` means generated.
+   *
+   * A minted validator page's slug is
+   * `{moniker-slug}-{chain-slug}-{addr-tail-6}` (or
+   * `{chain-slug}-validator-{addr-tail-6}` when the chain reports no
+   * moniker). Nobody picked it.
+   *
+   * ⭐ SO: `name` IS THE IDENTITY, A MACHINE-MADE `handle` IS A URL. Where
+   * both appear, do not present a `true` handle as a chosen name or an
+   * `@`-style identity - `name` resyncs to the operator's current on-chain
+   * moniker, while the handle is frozen at mint. Nothing in trust, ranking
+   * or eligibility reads this.
+   *
+   * ⚠ It NEVER FLIPS, claiming included: the slug is frozen so an
+   * already-shared `/v/{slug}` link survives a rebrand, and nothing on the
+   * server renames a page. A `true` is permanent and safe to cache with the
+   * rest of the card.
+   *
+   * ⚠⚠ TWO STATES, where `score_state` below has three - there is no
+   * `null` here, and do not add one. The server reads this from the same
+   * page record the card's kind, name and handle come from, so there is no
+   * separate read that could fail on its own: if it could not be read,
+   * there is no card.
+   *
+   * ⚠ The `?` is a ROLLOUT artefact only, unlike `score_state`'s, which is
+   * permanent because community cards never send that key. Here the key is
+   * absent for two reasons that both have an answer: a backend predating
+   * the plugin release omits it, and `member` / `community` cards never
+   * carry it because they have no mint concept and their handles are always
+   * chosen. Treat absent as "not machine-made" - which is correct for both.
+   *
+   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   */
+  handle_is_machine_made?: boolean;
   card_kind: CardKind;
   /**
    * Structure A row 17: the card's cover photo, an absolute URL; null when
