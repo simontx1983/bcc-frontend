@@ -146,6 +146,31 @@ describe("AutoSubmitSelect applies on change", () => {
     expect(() => fireEvent.change(screen.getByLabelText("Chain"), { target: { value: "osmosis" } })).not.toThrow();
     expect(submit).toHaveBeenCalledTimes(1);
   });
+
+  it("follows a changed defaultValue (browser Back, CLEAR) on the same node, so focus stays", () => {
+    // Inside next/form the page isn't remounted when the URL changes, and
+    // React doesn't apply a changed defaultValue to a mounted <select>.
+    const view = (chain: string) => (
+      <form onSubmit={(e) => e.preventDefault()}>
+        <AutoSubmitSelect aria-label="Chain" name="chain" defaultValue={chain}>
+          <option value="">All</option>
+          <option value="cosmos">Cosmos</option>
+          <option value="osmosis">Osmosis</option>
+        </AutoSubmitSelect>
+      </form>
+    );
+    const { rerender } = render(view(""));
+    const select = screen.getByLabelText("Chain") as HTMLSelectElement;
+    select.focus();
+    fireEvent.change(select, { target: { value: "cosmos" } }); // the pick
+    rerender(view("cosmos")); // its navigation lands
+    expect(select.value).toBe("cosmos");
+    rerender(view("")); // Back, or CLEAR: the URL has no chain again
+    expect(select.value).toBe("");
+    // The same node, not a remount (a re-key would drop keyboard focus).
+    expect(screen.getByLabelText("Chain")).toBe(select);
+    expect(document.activeElement).toBe(select);
+  });
 });
 
 describe("Communities and its Halls tab take the kit", () => {
