@@ -149,6 +149,29 @@ describe("the file line comes from the record, as the page's FileRail shows it",
     expect(entityCardData(card({ id: 42, is_claimed: true }), "VALIDATOR").fileLine).toBe("FILE 0042 // OPEN");
   });
 
+  // score_state (credibility audit item 2): the share card agrees with the
+  // page. One builder serves /v, /p and /c, so this covers all three.
+  const chipTexts = (c: Card) => entityCardData(c, "VALIDATOR").chips.map((chip) => chip.text);
+
+  it("an unscored entity's share card says No score yet, with no REP 50", () => {
+    const texts = chipTexts(card({ score_state: "unscored" }));
+    expect(texts).toContain("No score yet");
+    expect(texts.some((t) => t.startsWith("REP"))).toBe(false);
+  });
+
+  it.each([
+    ["scored", "scored"],
+    ["null (could not tell)", null],
+  ] as const)("%s: the share card keeps REP and the number", (_label, state) => {
+    const texts = chipTexts(card({ score_state: state }));
+    expect(texts).toContain("REP 50");
+    expect(texts).not.toContain("No score yet");
+  });
+
+  it("absent (an older build): REP and the number", () => {
+    expect(chipTexts(card({}))).toContain("REP 50");
+  });
+
   it("a community's share card: its number and privacy", () => {
     const group = { id: 12, name: "Akash Hall", slug: "akash-hall", type: "hall", privacy: "closed", member_count: 3, verification: null, chain_tag: null } as unknown as GroupDetailResponse;
     expect(groupCardData(group).fileLine).toBe("FILE 0012 // CLOSED");
