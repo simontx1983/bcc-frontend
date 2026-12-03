@@ -31,12 +31,13 @@ import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar"
 import { cardHeaderWord, chainSlug, splitStats, STATS_ROW_MAX } from "@/components/cards/card-face-stats";
 import { OnchainSignalsStrip } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
+import { showsZeroDash } from "@/components/cards/community-zero-stat";
 import { Crest } from "@/components/cards/Crest";
 import { RankChip } from "@/components/profile/RankChip";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
 import { FOLLOW_COPY } from "@/lib/copy";
-import type { Card, CardStat } from "@/lib/api/types";
+import type { Card, CardKind, CardStat } from "@/lib/api/types";
 import { isWpMediaUrl } from "@/lib/media";
 import { kindTextColor } from "@/components/cards/kind-text-color";
 import { displayHandle } from "@/lib/format";
@@ -128,7 +129,7 @@ export function CardFrontFace({
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -527,7 +528,24 @@ const STATS_COLS: Record<number, string> = {
   3: "grid-cols-3",
 };
 
-function StatsPanel({ stats }: { stats: CardStat[] }) {
+/**
+ * A stat's value: the server's, verbatim (§A2), except a community card's
+ * count of exactly 0, which shows as "—" (community-zero-stat.ts). The dash
+ * is hidden from screen readers, which hear "none" after the label
+ * ("Posts (7d) none") as one run: a role="img" name made each one "graphic"
+ * and repeated the label. The slot and its size stay the same.
+ */
+function StatValue({ stat, kind }: { stat: CardStat; kind: CardKind }) {
+  if (!showsZeroDash(kind, stat)) return <>{stat.value}</>;
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">none</span>
+    </>
+  );
+}
+
+function StatsPanel({ stats, kind }: { stats: CardStat[]; kind: CardKind }) {
   // The server may return more than three; we slice for layout and
   // never re-derive the values (§A2 — `value` is used verbatim).
   const visible = stats.slice(0, STATS_ROW_MAX);
@@ -559,7 +577,7 @@ function StatsPanel({ stats }: { stats: CardStat[] }) {
             className="bcc-stencil"
             style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
           >
-            {stat.value}
+            <StatValue stat={stat} kind={kind} />
           </span>
         </div>
       ))}
