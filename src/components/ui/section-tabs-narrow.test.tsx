@@ -50,7 +50,11 @@ describe("narrow screens", () => {
   it("tabs take 12px side padding below sm; the 16px .bcc-tab rule still applies from sm up", () => {
     render(<SectionTabs label="Communities sections" tabs={TABS} current={TABS[0]!.href} />);
     for (const link of screen.getAllByRole("link")) {
-      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["bcc-tab", "max-sm:px-3"]));
+      // A 44px target both ways: at 12px padding a short label ("ALL") was
+      // 43.9px wide, and the tap-target scans check height only.
+      expect(link.className.split(" ")).toEqual(
+        expect.arrayContaining(["bcc-tab", "max-sm:px-3", "min-h-[44px]", "min-w-[44px]"]),
+      );
       expect(link.className).not.toMatch(/(?:^|\s)px-/);
     }
     const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8");
@@ -75,6 +79,13 @@ describe("narrow screens", () => {
     boxes([16, 344], [100, 180]);
     render(<SectionTabs label="Communities sections" tabs={TABS} current={TABS[1]!.href} />);
     expect(stripOf().scrollLeft).toBe(0);
+  });
+
+  it("scrolls before paint (a layout effect), so a phone never shows the cut-off tab first", () => {
+    // jsdom runs layout and passive effects alike inside render's act(), so
+    // the timing is pinned on the source.
+    const src = readFileSync(resolve(process.cwd(), "src/components/ui/SectionTabs.tsx"), "utf-8");
+    expect(src).toMatch(/useLayoutEffect\(\(\) => \{\s+const strip = stripRef\.current;/);
   });
 
   it("never scrolls the page itself", () => {

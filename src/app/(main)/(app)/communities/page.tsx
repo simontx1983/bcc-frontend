@@ -409,6 +409,9 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
   );
 }
 
+/** The chain select's id: its label's target, and where CLEAR leaves focus. */
+const CHAIN_SELECT_ID = "communities-chain";
+
 /**
  * Chain picker: a GET form builds the URL from its fields, and hidden
  * inputs keep the current scope, so a chain pick on /communities?mine=1
@@ -427,9 +430,6 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
  * focus stays on the select. Without JavaScript it's a plain GET form.
  * The filter kit's themed select and chip look (vibe audit #9).
  */
-/** The chain select's id: its label's target, and where CLEAR leaves focus. */
-const CHAIN_SELECT_ID = "communities-chain";
-
 function ChainDropdown({
   chain,
   scope,

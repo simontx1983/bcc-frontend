@@ -19,6 +19,8 @@
  * take 12px side padding instead of 16, so those four fit at 360 with
  * today's counts, and the active tab is scrolled into view as a backstop,
  * so it's never cut off with no cue. Only the strip scrolls, not the page.
+ * `min-w-[44px]` keeps a short label's tab a 44px target at 12px padding
+ * ("ALL" alone was 43.9px wide).
  *
  * Active = exact pathname match, so `/explore` is not also active on
  * `/explore/projects`. Tabs keyed by a query (Communities ▸ All ·
@@ -29,7 +31,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 export interface SectionTab {
   label: string;
@@ -57,7 +59,10 @@ export function SectionTabs({
   const activeHref = current ?? pathname;
   const stripRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // Before paint, so a phone that loads with the last tab active never shows
+  // it cut off and then jumps. (React 19 doesn't warn about a layout effect
+  // during server rendering; it simply runs on the client.)
+  useLayoutEffect(() => {
     const strip = stripRef.current;
     const tab = strip?.querySelector<HTMLElement>('[aria-current="page"]');
     if (strip == null || tab == null) return;
@@ -77,7 +82,7 @@ export function SectionTabs({
               key={tab.href}
               href={tab.href}
               aria-current={active ? "page" : undefined}
-              className={`bcc-tab min-h-[44px] shrink-0 max-sm:px-3${active ? " active" : ""}`}
+              className={`bcc-tab min-h-[44px] min-w-[44px] shrink-0 max-sm:px-3${active ? " active" : ""}`}
             >
               {tab.label}
               {tab.count !== undefined && (
