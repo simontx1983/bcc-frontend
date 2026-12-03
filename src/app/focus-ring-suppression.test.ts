@@ -85,15 +85,6 @@ const EXCEPTIONS: ReadonlyArray<{
     evidence: (s) =>
       /tabIndex=\{focused \? 0 : -1\}/.test(s) && /\(focused \? "ring-2 ring-blueprint" : ""\)/.test(s),
   },
-  {
-    file: "src/components/search/ScopedSearchField.tsx",
-    classText: "pl-3 pr-11 text-base outline-none",
-    reason: "the ring is in the tone's own input classes, interpolated after it",
-    evidence: (s) => {
-      const inputs = [...s.matchAll(/input:\s*"([^"]*)"/g)].map((m) => m[1] ?? "");
-      return inputs.length >= 2 && inputs.every((c) => RING.test(c)) && s.includes("${styles.input}");
-    },
-  },
 ];
 
 function attr(el: ts.JsxOpeningLikeElement, name: string, sf: ts.SourceFile): ts.JsxAttribute | undefined {

@@ -8,6 +8,8 @@
  * - every filter select, label and checkbox toggle takes the filter kit's
  *   classes (src/components/ui/filter-kit.ts), on the theme's input and chip
  *   tokens, and every scope or chain chip takes filterChipClass;
+ * - the search field (ScopedSearchField) loses its cream "cardstock" tone,
+ *   which had no callers left, and takes the kit's label;
  * - the Communities chain select applies on change (AutoSubmitSelect), and
  *   APPLY stays only for visitors without JavaScript;
  * - "My communities" isn't offered when signed out.
@@ -29,6 +31,7 @@ const { filterChipClass: reExported } = await import("@/components/ui/FilterChip
 const { AutoSubmitSelect } = await import("@/components/ui/AutoSubmitSelect");
 const { ValidatorFilters } = await import("@/components/directory/ValidatorFilters");
 const { DirectoryFilters } = await import("@/components/directory/DirectoryFilters");
+const { ScopedSearchField } = await import("@/components/search/ScopedSearchField");
 import type { DirectoryFilters as Filters } from "@/hooks/useDirectory";
 
 afterEach(cleanup);
@@ -69,6 +72,17 @@ describe("the kit", () => {
   it("a checked toggle looks like a selected chip", () => {
     expect(kit.filterChipClass(true)).toContain("bg-bcc-accent text-bcc-on-accent");
     expect(kit.FILTER_TOGGLE_CLASS).toContain("has-[:checked]:bg-bcc-accent has-[:checked]:text-bcc-on-accent");
+  });
+
+  it("the search field has one look: input tokens, the kit's label, and no cream tone left", () => {
+    const { container } = render(
+      <ScopedSearchField label="SEARCH" placeholder="Search…" value="x" onChange={() => {}} onClear={() => {}} maxLength={10} />,
+    );
+    expect(screen.getByLabelText("SEARCH").className).toMatch(/\bbg-bcc-input-bg\b/);
+    expect(screen.getByText("SEARCH").className).toBe(kit.FILTER_LABEL_CLASS);
+    expect(container.innerHTML).not.toMatch(CREAM);
+    // The code, not the docblock (which names the removed tone).
+    expect(read("src/components/search/ScopedSearchField.tsx")).not.toMatch(/\bcardstock\s*:\s*\{|\btone\?\s*:/);
   });
 });
 
