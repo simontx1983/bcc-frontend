@@ -106,7 +106,8 @@ export const MECHANISM = /min-h-\[44px\]|\bmin-h-11\b|\bh-11\b|\bHIT_AREA_44\b/;
  *   - a namespace import (`import * as S` … `S.box`);
  *   - a `let`, which can be reassigned;
  *   - a prop passed in from a caller (`className={className}`).
- * A tag with no `className` is one branch: the tag's own text.
+ * A tag with no `className` is one empty branch: it has no classes, so
+ * nothing else in the tag (a comment, an aria-label) can credit it.
  */
 export function classBranches(tag: string, src: string, abs?: string): string[] {
   const closed = tag.endsWith("/>") ? tag : `${tag.slice(0, -1)} />`;
@@ -122,7 +123,7 @@ export function classBranches(tag: string, src: string, abs?: string): string[] 
     if (!found) ts.forEachChild(n, visit);
   };
   visit(sf);
-  if (!found) return [tag];
+  if (!found) return [""];
   if (init === undefined) return [""];
   if (ts.isStringLiteral(init)) return [init.text];
   if (ts.isJsxExpression(init) && init.expression !== undefined) {
@@ -161,7 +162,9 @@ interface Scope {
 
 const scopes = new Map<string, Scope>();
 function scopeOf(src: string, abs: string): Scope {
-  const key = `${abs}\u0000${src.length}\u0000${src.slice(0, 200)}`;
+  // The whole source: two files (or two fixtures) that share a path, a
+  // length and a prefix must not share a scope.
+  const key = `${abs}\u0000${src}`;
   const hit = scopes.get(key);
   if (hit !== undefined) return hit;
   const sf = ts.createSourceFile(abs, src, ts.ScriptTarget.Latest, true, abs.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);

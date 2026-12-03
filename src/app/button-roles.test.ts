@@ -382,7 +382,8 @@ describe("3. the ink-slab ratchet", () => {
  *   - `<input type="submit">` / `type="button"`, which isn't scanned;
  *   - an edge drawn by an inset shadow (`shadow-[inset_0_0_0_1px_…]`);
  *   - a box with a fixed size and no padding (`h-11 w-24 border`);
- *   - a box only at a breakpoint (`sm:border sm:px-3`).
+ *   - a box only at a breakpoint (`sm:border sm:px-3`);
+ *   - a box drawn by an inline style (`style={{ border: "1px solid …" }}`).
  * The surfaces built those ways are pinned by name in sections 2b and 2c.
  */
 const HAND_ROLLED: Record<string, number> = {
@@ -605,6 +606,13 @@ describe("4. the hand-rolled button ratchet", () => {
     expect(onEveryBranch('<button className={on ? BUTTON_ROLE.quiet : "px-3"}>', "", MECHANISM)).toBe(false);
     expect(onEveryBranch('<button aria-label="min-h-[44px]" className="px-3">', "", MECHANISM)).toBe(false);
     expect(onEveryBranch('<button className={on ? BUTTON_ROLE.quiet : "min-h-[44px] px-3"}>', "", MECHANISM)).toBe(true);
+    // A tag with no className has no classes: a comment in it credits nothing (SA7).
+    expect(onEveryBranch("<button\n  // min-h-[44px]\n  onClick={go}>", "", MECHANISM)).toBe(false);
+    // Two sources sharing a path, a length and a 200-character prefix keep
+    // their own constants (SA7: the scope cache was keyed on the prefix).
+    const shared = `const PAD = "${"x".repeat(200)}";\n`;
+    expect(hand("<button className={BOX}>", `${shared}const BOX = "border px-3";`)).toBe(true);
+    expect(hand("<button className={BOX}>", `${shared}const BOX = "underline m";`)).toBe(false);
   });
 
   // What the first version missed (the review agent and support agent 3 on
