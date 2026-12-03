@@ -14,11 +14,15 @@
  */
 
 import { bccFetch } from "@/lib/api/client";
-import type { GroupsDiscoveryResponse } from "@/lib/api/types";
+import type { GroupKind, GroupsDiscoveryResponse } from "@/lib/api/types";
 
 export interface GroupsDiscoveryQueryParams {
-  /** When true, restricts to on-chain verified (NFT-gated) groups. */
-  verified?: boolean;
+  /**
+   * Only groups of one kind (contract §4.7.4, v1.239), by the items' `type`:
+   * `nft` (holder groups), `validator` (delegator groups), `hall`, `user`
+   * (member-made) or `system`. Communities' kind tabs use it.
+   */
+  kind?: GroupKind;
   /**
    * V1.6 — when true, restricts to communities the viewer is a member
    * of. Requires a token; anonymous viewers get an empty result back.
@@ -46,8 +50,8 @@ export function getGroupsDiscovery(
   signal?: AbortSignal
 ): Promise<GroupsDiscoveryResponse> {
   const search = new URLSearchParams();
-  if (params.verified === true) {
-    search.set("verified", "1");
+  if (params.kind !== undefined) {
+    search.set("kind", params.kind);
   }
   if (params.mine === true) {
     search.set("mine", "1");

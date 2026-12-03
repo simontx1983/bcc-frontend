@@ -3,16 +3,21 @@
  *
  * Tabs (Site Structure A): All (this discovery list) · Halls
  * (`?tab=halls`, the former /halls directory, rendered by
- * HallsTabPanel; /halls forwards there). The kind tabs (Holder Groups,
- * Delegator Groups, Member-made) follow once /groups takes `kind`.
+ * HallsTabPanel; /halls forwards there) · Gated NFTs (`?tab=gated`) ·
+ * Delegators (`?tab=delegators`). The last two are kind tabs: this same
+ * list narrowed with `kind` on GET /groups, Gated NFTs to holder groups
+ * (`kind=nft`) and Delegators to delegator groups (`kind=validator`); see
+ * community-kind-tabs.ts. More kind tabs (Member-made, `kind=user`) can
+ * follow the same way.
  *
  * Server component. URL is the source of truth for tab + filter + page
  * index so Back/Forward + share-link "just work" without bolting on
  * client router state.
  *
- * Filter UI: a single binary chip strip — All / On-Chain Verified.
- * The verified=1 backend filter restricts to NFT-gated holder groups
- * per contract §4.7.4 line 1678.
+ * Filter UI: the chain dropdown on All and the kind tabs; on All, signed
+ * in, the scope chips All / My communities. The Verified chip became the
+ * Gated NFTs tab (owner request, 2026-12-03), so an old ?verified=1 link
+ * redirects there, keeping its chain and page.
  *
  * Pagination: backend offset pagination (page/page_size, max 50/page).
  * The candidate pool is server-capped at 500 before sort+pagination —
@@ -35,6 +40,7 @@ import type { Metadata, Route } from "next";
 import { getServerSession } from "next-auth";
 import Form from "next/form";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -43,6 +49,14 @@ import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
+import {
+  COMMUNITY_KIND_TABS,
+  DELEGATORS_TAB_HREF,
+  GATED_TAB_HREF,
+  isCommunityKindTab,
+  kindTabHref,
+  type CommunityKindTab,
+} from "@/components/communities/community-kind-tabs";
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { HallsTabPanel, loadHalls } from "@/components/communities/HallsTabPanel";
 import { MyGroupInvitations } from "@/components/communities/MyGroupInvitations";
@@ -76,10 +90,45 @@ const COMMUNITIES_SECTION = {
   lede: "Places you join: chain Halls, holder and delegator groups, and member-made rooms.",
 } as const;
 
+/** A kind tab's title, lede and empty-state copy. */
+const KIND_TAB_COPY: Record<
+  CommunityKindTab,
+  {
+    title: string;
+    lede: string;
+    emptyLabel: string;
+    emptyTitle: string;
+    emptyBody: string;
+    emptyChainTitle: (chainLabel: string) => string;
+  }
+> = {
+  gated: {
+    title: "Gated NFTs · Blue Collar Crypto",
+    lede: "Holder groups for NFT collections. You join by holding the collection's NFTs, checked on chain.",
+    emptyLabel: "NO GATED GROUPS",
+    emptyTitle: "No NFT-gated groups.",
+    emptyBody: "Each one is for the holders of an NFT collection, and it opens here once the collection is approved.",
+    emptyChainTitle: (chainLabel) => `No NFT-gated groups on ${chainLabel}.`,
+  },
+  delegators: {
+    title: "Delegators · Blue Collar Crypto",
+    lede: "Groups a validator opens for the people who delegate to it. You join once your delegation is verified on chain.",
+    emptyLabel: "NO DELEGATOR GROUPS",
+    emptyTitle: "No validator has opened a delegator group.",
+    emptyBody:
+      "A validator's operator can open one from the validator's page, for the people who delegate to it, " +
+      "and set the minimum delegation. When one opens, it shows up here.",
+    emptyChainTitle: (chainLabel) => `No delegator groups on ${chainLabel}.`,
+  },
+};
+
+/** The list the page shows: All (or its My communities scope), or a kind tab. */
+type Scope = "all" | "mine" | CommunityKindTab;
+
 /**
- * The All tab and the Halls tab are different listings at one route, so
- * each has its own title and canonical; a pasted Halls link previews as
- * Halls. Only `tab` matters here: chain and page stay on the tab's
+ * Each tab is a different listing at one route, so each has its own title
+ * and canonical; a pasted Halls (or Gated NFTs, Delegators) link previews
+ * as that tab. Only `tab` matters here: chain and page stay on the tab's
  * canonical.
  */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -89,6 +138,13 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       title: "Halls · Blue Collar Crypto",
       description: "Per-chain rooms where members organize, hang, and bias their feeds.",
       path: HALLS_TAB_HREF,
+    });
+  }
+  if (isCommunityKindTab(params.tab)) {
+    return staticPageMetadata({
+      title: KIND_TAB_COPY[params.tab].title,
+      description: KIND_TAB_COPY[params.tab].lede,
+      path: kindTabHref(params.tab),
     });
   }
   return staticPageMetadata({
@@ -101,11 +157,22 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 const COMMUNITIES_TABS: readonly SectionTab[] = [
   { label: "All", href: ALL_TAB_HREF },
   { label: "Halls", href: HALLS_TAB_HREF },
+  { label: COMMUNITY_KIND_TABS.gated.label, href: GATED_TAB_HREF },
+  { label: COMMUNITY_KIND_TABS.delegators.label, href: DELEGATORS_TAB_HREF },
 ];
 
 export default async function CommunitiesDiscoveryPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const page = clampPage(params.page);
+  const kindTab = isCommunityKindTab(params.tab) ? params.tab : null;
+
+  // The Verified chip became the Gated NFTs tab: an old ?verified=1 link
+  // lands there, keeping its chain and page. Not a route move
+  // (route-moves.ts): those are cached permanent redirects of retired
+  // paths, and Next would carry `verified=1` into the destination.
+  if (params.tab !== "halls" && kindTab === null && params.verified === "1") {
+    redirect(kindTabHref("gated", { chain: normalizeChainSlug(params.chain), page }));
+  }
 
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
@@ -130,17 +197,16 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
     );
   }
 
-  const verifiedOnly = params.verified === "1";
-  const mineOnly = params.mine === "1";
+  const scope: Scope = kindTab ?? (params.mine === "1" ? "mine" : "all");
   const chain = normalizeChainSlug(params.chain);
+  const currentTab = kindTab !== null ? kindTabHref(kindTab) : ALL_TAB_HREF;
 
   let result;
   let fetchError: string | null = null;
   try {
     result = await getGroupsDiscovery(
       {
-        verified: verifiedOnly,
-        mine: mineOnly,
+        ...(kindTab !== null ? { kind: COMMUNITY_KIND_TABS[kindTab].kind } : { mine: scope === "mine" }),
         ...(chain !== null ? { chain } : {}),
         page,
         page_size: 24,
@@ -171,14 +237,20 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
       <CommunitiesHeader isAnon={isAnon} />
       <SectionTabs
         label="Communities sections"
-        tabs={withActiveCount(COMMUNITIES_TABS, ALL_TAB_HREF, pagination?.total)}
-        current={ALL_TAB_HREF}
+        tabs={withActiveCount(COMMUNITIES_TABS, currentTab, pagination?.total)}
+        current={currentTab}
       />
 
       {/* F-272: the member's open invitations — the only way into a secret
           community (user decision: here, not Settings). Renders nothing
           when there are none. */}
-      {!isAnon && <MyGroupInvitations />}
+      {kindTab === null && !isAnon && <MyGroupInvitations />}
+
+      {kindTab !== null && (
+        <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
+          <p className="max-w-2xl font-serif text-bcc-text-secondary">{KIND_TAB_COPY[kindTab].lede}</p>
+        </section>
+      )}
 
       {/* Chain dropdown — own row above the scope pills so the chain
           choice reads as the primary filter axis. Scope pills below
@@ -186,18 +258,17 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
       <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
         <ChainDropdown
           chain={chain}
-          scope={mineOnly ? "mine" : verifiedOnly ? "verified" : "all"}
+          scope={scope}
         />
       </section>
 
-      <section className="mx-auto mt-4 max-w-[1440px] px-6 sm:px-8">
-        <FilterStrip
-          verifiedOnly={verifiedOnly}
-          mineOnly={mineOnly}
-          chain={chain}
-          isAnon={isAnon}
-        />
-      </section>
+      {/* Signed out, All is the only scope left (My communities needs an
+          account), and a lone chip is no choice, so no strip. */}
+      {kindTab === null && !isAnon && (
+        <section className="mx-auto mt-4 max-w-[1440px] px-6 sm:px-8">
+          <FilterStrip mineOnly={scope === "mine"} chain={chain} />
+        </section>
+      )}
 
       <section className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
         {fetchError !== null ? (
@@ -205,12 +276,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
             {fetchError}
           </p>
         ) : items.length === 0 ? (
-          <EmptyState
-            verifiedOnly={verifiedOnly}
-            mineOnly={mineOnly}
-            chain={chain}
-            isAnon={isAnon}
-          />
+          <EmptyState scope={scope} chain={chain} isAnon={isAnon} />
         ) : (
           <CommunityCardGrid cards={items.map((item) => item.card)} />
         )}
@@ -218,12 +284,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 
       {pagination !== null && pagination.total_pages > 1 && (
         <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-          <Pagination
-            verifiedOnly={verifiedOnly}
-            mineOnly={mineOnly}
-            chain={chain}
-            pagination={pagination}
-          />
+          <Pagination scope={scope} chain={chain} pagination={pagination} />
         </section>
       )}
     </div>
@@ -252,67 +313,37 @@ function CommunitiesHeader({ isAnon }: { isAnon: boolean }) {
 }
 
 /**
- * Three mutually-exclusive scope pills + a chain dropdown.
+ * The All tab's scope chips, drawn only when signed in: All / My
+ * communities.
  *
- *   - All        → /communities                       (default)
- *   - Verified   → /communities?verified=1            (NFT-gated only)
- *   - My         → /communities?mine=1                (viewer's memberships)
+ *   - All             → /communities           (default)
+ *   - My communities  → /communities?mine=1    (viewer's memberships)
  *
- * The chain dropdown composes with whichever scope pill is active —
- * picking a chain preserves the current `verified` / `mine` selection.
- * Picking a chain on the All scope simply adds `?chain=<slug>`. When
- * a chain is selected and the result is empty (e.g. no member
- * communities on Osmosis), the empty-state copy explains the
- * combined filter rather than the scope alone.
+ * The chain dropdown composes with either: a chain pick keeps `mine`.
+ * When a chain is selected and the result is empty (e.g. no member
+ * communities on Osmosis), the empty-state copy explains the combined
+ * filter rather than the scope alone.
+ *
+ * The Verified chip is gone: it became the Gated NFTs tab. Signed out the
+ * strip isn't drawn (All would be its only chip); a direct
+ * /communities?mine=1 visit still gets the sign-in empty state below.
  *
  * Same dropdown vocabulary as /directory's CHAIN filter so the two
  * surfaces feel like the same product, and the same chip look
  * (filterChipClass: selected = accent fill), vibe audit #9.
- *
- * A signed-out visitor isn't offered "My communities": they have none to
- * show. A direct /communities?mine=1 visit still gets the sign-in empty
- * state below.
  */
-function FilterStrip({
-  verifiedOnly,
-  mineOnly,
-  chain,
-  isAnon,
-}: {
-  verifiedOnly: boolean;
-  mineOnly: boolean;
-  chain: string | null;
-  isAnon: boolean;
-}) {
-  const filters: ReadonlyArray<{
-    key: "all" | "verified" | "mine";
-    label: string;
-    isActive: boolean;
-  }> = [
-    {
-      key: "all",
-      label: "All",
-      isActive: !verifiedOnly && !mineOnly,
-    },
-    {
-      key: "verified",
-      label: "Verified",
-      isActive: verifiedOnly && !mineOnly,
-    },
-    {
-      key: "mine",
-      label: "My communities",
-      isActive: mineOnly,
-    },
+function FilterStrip({ mineOnly, chain }: { mineOnly: boolean; chain: string | null }) {
+  const filters: ReadonlyArray<{ key: "all" | "mine"; label: string; isActive: boolean }> = [
+    { key: "all", label: "All", isActive: !mineOnly },
+    { key: "mine", label: "My communities", isActive: mineOnly },
   ];
-  const shown = isAnon ? filters.filter((f) => f.key !== "mine") : filters;
 
   // The chips are drawn 36px tall (the compact chip size); HIT_AREA_44
   // makes each tap target 44px (F-317 M-gr3). gap-y-4 keeps the areas of a
   // wrapped second row clear of the first.
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
-      {shown.map((filter) => (
+      {filters.map((filter) => (
         <Link
           key={filter.key}
           href={buildCommunitiesHref({
@@ -380,8 +411,9 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
 /**
  * Chain picker: a GET form builds the URL from its fields, and hidden
  * inputs keep the current scope, so a chain pick on /communities?mine=1
- * stays mine=1. The select applies on change (AutoSubmitSelect); APPLY is
- * kept for visitors without JavaScript only.
+ * stays mine=1, and one on a kind tab stays on that tab. The select applies
+ * on change (AutoSubmitSelect); APPLY is kept for visitors without
+ * JavaScript only.
  *
  * It's next/form's <Form>, not a native <form>: on Windows, ArrowDown on a
  * closed select fires `change` at every step, and a native submit reloaded
@@ -395,11 +427,11 @@ function ChainDropdown({
   scope,
 }: {
   chain: string | null;
-  scope: "all" | "verified" | "mine";
+  scope: Scope;
 }) {
   return (
     <Form action="/communities" className="flex flex-wrap items-end gap-2">
-      {scope === "verified" && <input type="hidden" name="verified" value="1" />}
+      {isCommunityKindTab(scope) && <input type="hidden" name="tab" value={scope} />}
       {scope === "mine" && <input type="hidden" name="mine" value="1" />}
       <div className="flex w-full flex-col gap-2 sm:w-56">
         <label htmlFor="communities-chain" className={FILTER_LABEL_CLASS}>
@@ -447,12 +479,12 @@ function buildCommunitiesHref({
   chain,
   page,
 }: {
-  scope: "all" | "verified" | "mine";
+  scope: Scope;
   chain: string | null;
   page?: number;
 }): Route {
+  if (isCommunityKindTab(scope)) return kindTabHref(scope, { chain, page });
   const parts: string[] = [];
-  if (scope === "verified") parts.push("verified=1");
   if (scope === "mine") parts.push("mine=1");
   if (chain !== null && chain !== "") parts.push(`chain=${encodeURIComponent(chain)}`);
   if (page !== undefined && page > 1) parts.push(`page=${page}`);
@@ -462,16 +494,15 @@ function buildCommunitiesHref({
 }
 
 function EmptyState({
-  verifiedOnly,
-  mineOnly,
+  scope,
   chain,
   isAnon,
 }: {
-  verifiedOnly: boolean;
-  mineOnly: boolean;
+  scope: Scope;
   chain: string | null;
   isAnon: boolean;
 }) {
+  const mineOnly = scope === "mine";
   let label: string;
   let title: string;
   let body: string;
@@ -496,21 +527,21 @@ function EmptyState({
     // cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence or temporal pressure
     title = "You haven't joined anything yet.";
     body =
-      "Hop into a room from All or Verified — once you join, it'll show up here for one-click access.";
-  } else if (chain !== null && verifiedOnly) {
-    label = "NO COMMUNITIES";
-    title = `No verified ${chainLabel} communities yet.`;
-    body =
-      "Drop the chain filter or show all to see the rest of the floor.";
+      "Hop into a room from All — once you join, it'll show up here for one-click access.";
+  } else if (isCommunityKindTab(scope)) {
+    const copy = KIND_TAB_COPY[scope];
+    label = copy.emptyLabel;
+    if (chain !== null) {
+      title = copy.emptyChainTitle(chainLabel ?? chain);
+      body = "Pick a different chain, or clear the filter.";
+    } else {
+      title = copy.emptyTitle;
+      body = copy.emptyBody;
+    }
   } else if (chain !== null) {
     label = "NO COMMUNITIES";
     title = `No ${chainLabel} communities yet.`;
     body = "Pick a different chain or clear the filter to see what's on the floor.";
-  } else if (verifiedOnly) {
-    label = "NO COMMUNITIES";
-    title = "No verified communities yet.";
-    body =
-      "Show all to see the rest of the floor — verified ones will surface here once collections are admin-approved.";
   } else {
     label = "NO COMMUNITIES";
     title = "No communities yet.";
@@ -531,27 +562,28 @@ function EmptyState({
           </Link>
         </p>
       )}
+      {scope === "delegators" && chain === null && (
+        <p className="mt-5">
+          {/* Delegator groups start on a validator's page. */}
+          <Link href={"/explore" as Route} className={BUTTON_ROLE.secondary}>
+            BROWSE VALIDATORS →
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
 
 function Pagination({
-  verifiedOnly,
-  mineOnly,
+  scope,
   chain,
   pagination,
 }: {
-  verifiedOnly: boolean;
-  mineOnly: boolean;
+  scope: Scope;
   chain: string | null;
   pagination: GroupsDiscoveryPagination;
 }) {
   const { page, total_pages } = pagination;
-  const scope: "all" | "verified" | "mine" = mineOnly
-    ? "mine"
-    : verifiedOnly
-    ? "verified"
-    : "all";
 
   const buildHref = (target: number): Route =>
     buildCommunitiesHref({ scope, chain, page: target });

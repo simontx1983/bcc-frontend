@@ -162,10 +162,11 @@ describe("Communities and its Halls tab take the kit", () => {
   });
 
   it("'My communities' is only offered when signed in", () => {
-    const strip = fn("FilterStrip");
-    expect(strip).toContain('const shown = isAnon ? filters.filter((f) => f.key !== "mine") : filters;');
-    expect(strip).toContain("{shown.map((filter) => (");
-    expect(page).toMatch(/<FilterStrip[\s\S]*?isAnon=\{isAnon\}/);
+    // Since the Gated NFTs tab took the Verified chip, the strip is All / My
+    // communities, so signed out it isn't drawn at all (a lone ALL chip is
+    // no choice). Rendered: communities/communities-kind-tabs.test.tsx.
+    expect(page).toMatch(/\{kindTab === null && !isAnon && \(\s*<section[^>]*>\s*<FilterStrip /);
+    expect(fn("FilterStrip")).not.toMatch(/key: "verified"/);
   });
 
   it("the chain select applies on change; APPLY is only for no-JavaScript visitors", () => {

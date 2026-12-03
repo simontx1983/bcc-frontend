@@ -138,6 +138,7 @@ describe("2b. phase 1b's surfaces use the roles", () => {
   it("/communities: Create (both states) and the empty state's SIGN IN are primary; invitations use the roles", () => {
     const page = read("src/app/(main)/(app)/communities/page.tsx");
     expect(page.match(/className=\{BUTTON_ROLE\.primary\}/g)).toHaveLength(3);
+    expect(page.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // the Delegators empty state's BROWSE VALIDATORS
     expect(page).not.toMatch(/\bbg-safety\b|\bborder-2\b/);
     const invites = read("src/components/communities/MyGroupInvitations.tsx");
     expect(invites.match(/className=\{BUTTON_ROLE\.quiet\}/g)).toHaveLength(2); // SHOW MORE, DECLINE
