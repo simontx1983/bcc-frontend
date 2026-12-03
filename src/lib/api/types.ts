@@ -627,9 +627,27 @@ export interface Card {
    * `well_regarded` there and `unscored` here at once. That is why the
    * value is `unscored` while the label a human reads is "Untested".
    *
-   * ⚠ Optional while the plugin release carrying the server half rolls
-   * out, like `reputation_score` below: a card built before it ships
-   * simply omits the field.
+   * ⚠⚠ THE `?` IS PERMANENT, NOT A ROLLOUT ARTEFACT. Two different
+   * reasons make the key absent, and only one of them goes away:
+   *
+   *   - **`community` cards never send it, by design.** They carry no
+   *     trust system — they emit `trust_score: 0` and no `score_state`
+   *     key at all, exactly as they already emit a `null`
+   *     `reputation_tier_label`. That does not change when the plugin
+   *     release ships.
+   *   - and, temporarily, a `member` or entity card built before the
+   *     plugin release carrying the server half omits it too, like
+   *     `reputation_score` below.
+   *
+   * ⚠ So do NOT tighten this to a required field in a later tidy-up: it
+   * would type every community card wrongly.
+   *
+   * ⚠⚠ And in contract §3.2's own words: "a client must handle 'not
+   * present' and not read its absence as `unscored`". That is the one a
+   * `?? "unscored"` gets wrong — on a community card it would invent a
+   * state the server never sent. Absent, `null` and `"unscored"` are THREE
+   * different answers: no such state, could not tell, and nothing has moved
+   * the score.
    *
    * ℹ TYPES ONLY in this change — nothing renders it yet. The "Untested"
    * rendering lands in a follow-up once the plugin release is out, so the
