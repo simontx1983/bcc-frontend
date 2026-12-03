@@ -210,13 +210,11 @@ const SITES: readonly Site[] = [
  * hover-fill this list tracks. So the site is gone rather than moved, and
  * there is nothing left to pin for it.
  */
+// The chain filter's APPLY was the first entry. Vibe audit #9 (2026-12-03)
+// made the chain select apply on change and moved APPLY into <noscript> in
+// the filter kit's quiet chip look, so it no longer has a safety hover and
+// its entry went with it. The others keep their order.
 const HOVER_ONLY: readonly (readonly [string, string])[] = [
-  [
-    // The chain filter's APPLY. F-317 M-gr3 (2026-11-19) gave it a 44px box
-    // (was `px-3 py-1.5`); its ground and hover-only safety are unchanged.
-    "src/app/(main)/(app)/communities/page.tsx",
-    "bcc-mono inline-flex min-h-[44px] items-center rounded-full bg-ink px-4 text-[11px] tracking-[0.16em] text-cardstock transition hover:bg-safety",
-  ],
   [
     "src/app/(main)/(app)/communities/page.tsx",
     "bcc-mono rounded-full bg-ink px-4 py-2 text-[11px] tracking-[0.16em] text-cardstock transition hover:bg-safety",
@@ -381,7 +379,7 @@ describe("solid-safety foreground — preconditions", () => {
   });
 
   it("the pinned-unchanged surface is NON-ZERO too", () => {
-    expect(HOVER_ONLY).toHaveLength(4);
+    expect(HOVER_ONLY).toHaveLength(3);
     for (const [file, exact] of HOVER_ONLY) {
       expect(classStrings(SRC[file] ?? ""), `${file} lost its hover-only string`).toContain(exact);
     }
@@ -866,8 +864,8 @@ describe("mutation control", () => {
 // ──────────────────────────────────────────────────────────────────────────
 
 describe("what this slice deliberately did NOT touch", () => {
-  it("there are exactly four hover-only bg-safety sites, all frozen verbatim", () => {
-    expect(HOVER_ONLY).toHaveLength(4);
+  it("there are exactly three hover-only bg-safety sites, all frozen verbatim", () => {
+    expect(HOVER_ONLY).toHaveLength(3);
     for (const [file, exact] of HOVER_ONLY) {
       const src = SRC[file] ?? "";
       expect(classStrings(src), `${file}: hover-only string moved`).toContain(exact);
@@ -879,18 +877,19 @@ describe("what this slice deliberately did NOT touch", () => {
     }
   });
 
-  it("the four are genuinely distinct shapes, not four copies of one", () => {
+  it("the three are genuinely distinct shapes, not copies of one", () => {
     // Composer's chip is the odd one out: theme-aware surface, theme-aware
     // text. A uniform "must contain text-cardstock" pin would have been a
     // lie about it, so each is frozen as itself.
     //
     // The former shapes[4] — WalletsSection's inline CONFIRM UNLINK — was
     // dropped with the entry itself when that confirmation moved to
-    // ConfirmDialog. The first four indices are unchanged.
+    // ConfirmDialog. The APPLY entry (index 0) went with vibe audit #9, so
+    // Composer's chip is now index 1.
     const shapes = HOVER_ONLY.map(([, s]) => s);
-    expect(new Set(shapes).size).toBe(4);
-    expect(shapes[2]).toContain("text-[var(--bcc-text)]");
-    expect(shapes[2]).not.toContain("text-cardstock");
+    expect(new Set(shapes).size).toBe(3);
+    expect(shapes[1]).toContain("text-[var(--bcc-text)]");
+    expect(shapes[1]).not.toContain("text-cardstock");
   });
 
   it("ProfileHero holds no safety ground for this slice to touch", () => {

@@ -23,6 +23,7 @@ import Link from "next/link";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { hallsTabHref } from "@/components/communities/halls-tab-href";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { filterChipClass } from "@/components/ui/filter-kit";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
 import type { Card, HallItem, HallsResponse } from "@/lib/api/types";
@@ -132,9 +133,9 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
 // ─────────────────────────────────────────────────────────────────────
 
 function ChainFilterStrip({ activeChain }: { activeChain: string | null }) {
-  // The pills are drawn at ~30px; HIT_AREA_44 makes each tap target 44px
-  // without changing that (F-317 M-gr3, same as /communities). gap-y-4
-  // keeps the areas of a wrapped row clear of the row above.
+  // The filter kit's chip (selected = accent fill), 36px tall; HIT_AREA_44
+  // makes each tap target 44px (F-317 M-gr3, same as /communities).
+  // gap-y-4 keeps the areas of a wrapped row clear of the row above.
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
       {CHAIN_FILTERS.map((filter) => {
@@ -145,12 +146,7 @@ function ChainFilterStrip({ activeChain }: { activeChain: string | null }) {
             key={filter.label}
             href={href}
             aria-current={isActive ? "page" : undefined}
-            className={
-              `${HIT_AREA_44} bcc-mono rounded-full px-3 py-1.5 text-[11px] tracking-[0.16em] transition ` +
-              (isActive
-                ? "bg-ink text-cardstock"
-                : "border border-cardstock-edge/40 bg-cardstock text-ink-soft hover:border-cardstock-edge hover:text-ink")
-            }
+            className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}
           >
             {filter.label.toUpperCase()}
           </Link>
