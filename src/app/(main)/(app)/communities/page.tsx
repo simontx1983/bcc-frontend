@@ -33,6 +33,7 @@
 
 import type { Metadata, Route } from "next";
 import { getServerSession } from "next-auth";
+import Form from "next/form";
 import Link from "next/link";
 
 import { authOptions } from "@/lib/auth";
@@ -48,6 +49,8 @@ import { MyGroupInvitations } from "@/components/communities/MyGroupInvitations"
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
+import { AutoSubmitSelect } from "@/components/ui/AutoSubmitSelect";
+import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
 import type { GroupsDiscoveryPagination } from "@/lib/api/types";
@@ -191,6 +194,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
           verifiedOnly={verifiedOnly}
           mineOnly={mineOnly}
           chain={chain}
+          isAnon={isAnon}
         />
       </section>
 
@@ -261,16 +265,23 @@ function CommunitiesHeader({ isAnon }: { isAnon: boolean }) {
  * combined filter rather than the scope alone.
  *
  * Same dropdown vocabulary as /directory's CHAIN filter so the two
- * surfaces feel like the same product.
+ * surfaces feel like the same product, and the same chip look
+ * (filterChipClass: selected = accent fill), vibe audit #9.
+ *
+ * A signed-out visitor isn't offered "My communities": they have none to
+ * show. A direct /communities?mine=1 visit still gets the sign-in empty
+ * state below.
  */
 function FilterStrip({
   verifiedOnly,
   mineOnly,
   chain,
+  isAnon,
 }: {
   verifiedOnly: boolean;
   mineOnly: boolean;
   chain: string | null;
+  isAnon: boolean;
 }) {
   const filters: ReadonlyArray<{
     key: "all" | "verified" | "mine";
@@ -293,13 +304,14 @@ function FilterStrip({
       isActive: mineOnly,
     },
   ];
+  const shown = isAnon ? filters.filter((f) => f.key !== "mine") : filters;
 
-  // The pills are drawn at ~30px; HIT_AREA_44 makes each tap target 44px
-  // without changing that (F-317 M-gr3). gap-y-4 keeps the areas of a
+  // The chips are drawn 36px tall (the compact chip size); HIT_AREA_44
+  // makes each tap target 44px (F-317 M-gr3). gap-y-4 keeps the areas of a
   // wrapped second row clear of the first.
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
-      {filters.map((filter) => (
+      {shown.map((filter) => (
         <Link
           key={filter.key}
           href={buildCommunitiesHref({
@@ -307,12 +319,7 @@ function FilterStrip({
             chain,
           })}
           aria-current={filter.isActive ? "page" : undefined}
-          className={
-            `${HIT_AREA_44} bcc-mono rounded-full px-3 py-1.5 text-[11px] tracking-[0.16em] transition ` +
-            (filter.isActive
-              ? "bg-ink text-cardstock"
-              : "border border-cardstock-edge/40 bg-cardstock text-ink-soft hover:border-cardstock-edge hover:text-ink")
-          }
+          className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(filter.isActive)}`}
         >
           {filter.label.toUpperCase()}
         </Link>
@@ -356,7 +363,7 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
       // and deliberately identical to it — this CTA and that one are the
       // same affordance. Rest: dark on solid safety (5.59:1). Hover: the
       // ground becomes fixed --ink, so the foreground becomes cardstock
-      // (15.51:1) — the pairing already used by the bg-ink pills below.
+      // (15.51:1) — the pairing the empty state's bg-ink button below uses.
       className="bcc-stencil inline-flex shrink-0 items-center gap-2 rounded-sm bg-safety px-5 py-3 text-sm tracking-[0.12em] text-bcc-on-accent transition hover:bg-ink hover:text-cardstock"
     >
       <span aria-hidden>＋</span>
@@ -366,9 +373,17 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
 }
 
 /**
- * No-JS chain picker: native <form method="GET"> auto-builds the URL
- * from form fields. Hidden inputs preserve the current scope so a
- * chain pick on /communities?mine=1 stays mine=1.
+ * Chain picker: a GET form builds the URL from its fields, and hidden
+ * inputs keep the current scope, so a chain pick on /communities?mine=1
+ * stays mine=1. The select applies on change (AutoSubmitSelect); APPLY is
+ * kept for visitors without JavaScript only.
+ *
+ * It's next/form's <Form>, not a native <form>: on Windows, ArrowDown on a
+ * closed select fires `change` at every step, and a native submit reloaded
+ * the page and dropped focus to <body>, so a keyboard user couldn't step
+ * through the chains (WCAG 3.2.2). <Form> navigates on the client and
+ * focus stays on the select. Without JavaScript it's a plain GET form.
+ * The filter kit's themed select and chip look (vibe audit #9).
  */
 function ChainDropdown({
   chain,
@@ -378,50 +393,47 @@ function ChainDropdown({
   scope: "all" | "verified" | "mine";
 }) {
   return (
-    <form
-      method="GET"
-      action="/communities"
-      className="flex flex-wrap items-center gap-2"
-    >
+    <Form action="/communities" className="flex flex-wrap items-end gap-2">
       {scope === "verified" && <input type="hidden" name="verified" value="1" />}
       {scope === "mine" && <input type="hidden" name="mine" value="1" />}
-      <label
-        htmlFor="communities-chain"
-        className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary"
-      >
-        CHAIN
-      </label>
-      <select
-        id="communities-chain"
-        name="chain"
-        defaultValue={chain ?? ""}
-        // 16px text: anything smaller zooms the page on focus in iOS
-        // Safari. A <select> draws no ::before, so it takes a real 44px
-        // box, and APPLY / CLEAR beside it match (F-317 M-gr3).
-        className="bcc-mono min-h-[44px] rounded-full border border-cardstock-edge/40 bg-cardstock px-3 text-base tracking-[0.16em] text-ink focus:outline-none focus:ring-2 focus:ring-blueprint"
-      >
-        <option value="">All chains</option>
-        {COMMUNITY_CHAIN_CATALOG.map((opt) => (
-          <option key={opt.slug} value={opt.slug}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-      <button
-        type="submit"
-        className="bcc-mono inline-flex min-h-[44px] items-center rounded-full bg-ink px-4 text-[11px] tracking-[0.16em] text-cardstock transition hover:bg-safety"
-      >
-        APPLY
-      </button>
+      <div className="flex w-full flex-col gap-2 sm:w-56">
+        <label htmlFor="communities-chain" className={FILTER_LABEL_CLASS}>
+          CHAIN
+        </label>
+        {/* 16px text: anything smaller zooms the page on focus in iOS
+            Safari. A <select> draws no ::before, so it takes a real 44px
+            box, and CLEAR beside it matches (F-317 M-gr3). */}
+        <AutoSubmitSelect
+          id="communities-chain"
+          name="chain"
+          defaultValue={chain ?? ""}
+          className={FILTER_SELECT_CLASS}
+        >
+          <option value="">All chains</option>
+          {COMMUNITY_CHAIN_CATALOG.map((opt) => (
+            <option key={opt.slug} value={opt.slug}>
+              {opt.label}
+            </option>
+          ))}
+        </AutoSubmitSelect>
+      </div>
+      <noscript>
+        <button
+          type="submit"
+          className={`inline-flex min-h-[44px] items-center ${filterChipClass(false)}`}
+        >
+          APPLY
+        </button>
+      </noscript>
       {chain !== null && (
         <Link
           href={buildCommunitiesHref({ scope, chain: null })}
-          className="bcc-mono inline-flex min-h-[44px] items-center rounded-full border border-cardstock-edge/40 bg-cardstock px-3 text-[10px] tracking-[0.16em] text-ink-soft hover:border-cardstock-edge hover:text-ink"
+          className={`inline-flex min-h-[44px] items-center ${filterChipClass(false)}`}
         >
           CLEAR
         </Link>
       )}
-    </form>
+    </Form>
   );
 }
 

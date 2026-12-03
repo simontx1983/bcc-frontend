@@ -34,6 +34,7 @@ import type { ChangeEvent } from "react";
 import { TIER_OPTIONS } from "@/components/directory/DirectoryFilters";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
+import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
 import type {
   DirectorySort,
   ValidatorStatusFilter,
@@ -76,7 +77,6 @@ export function ValidatorFilters({ value, onChange }: Props) {
         {/* Search: scoped to validators (Structure A §9). GET /cards caps q at 100. */}
         <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
           <ScopedSearchField
-            tone="cardstock"
             label="SEARCH"
             placeholder="Search validators by moniker or @handle…"
             value={value.q}
@@ -86,53 +86,56 @@ export function ValidatorFilters({ value, onChange }: Props) {
           />
         </div>
 
-        {/* Chain dropdown — always shown; every row here is a validator. */}
-        <div className="flex w-full flex-col gap-2 sm:w-52">
-          <label
-            htmlFor="validators-chain"
-            className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
-          >
-            CHAIN
-          </label>
-          <select
-            id="validators-chain"
-            value={value.chain ?? ""}
-            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-              update({ chain: e.target.value === "" ? null : e.target.value })
-            }
-            className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
-          >
-            <option value="">All chains</option>
-            {VALIDATOR_CHAIN_CATALOG.map((opt) => (
-              <option key={opt.slug} value={opt.slug}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* Chain and sort flex as one group, so when the row wraps they move together and sort is never left alone on a line (#516 review). */}
+        <div className="flex w-full gap-4 sm:min-w-[20rem] sm:flex-1">
+          {/* Chain dropdown — always shown; every row here is a validator. */}
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <label
+              htmlFor="validators-chain"
+              className={FILTER_LABEL_CLASS}
+            >
+              CHAIN
+            </label>
+            <select
+              id="validators-chain"
+              value={value.chain ?? ""}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                update({ chain: e.target.value === "" ? null : e.target.value })
+              }
+              className={FILTER_SELECT_CLASS}
+            >
+              <option value="">All chains</option>
+              {VALIDATOR_CHAIN_CATALOG.map((opt) => (
+                <option key={opt.slug} value={opt.slug}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {/* Sort */}
-        <div className="flex w-full flex-col gap-2 sm:w-44">
-          <label
-            htmlFor="validators-sort"
-            className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
-          >
-            SORT BY
-          </label>
-          <select
-            id="validators-sort"
-            value={value.sort}
-            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-              update({ sort: e.target.value as DirectorySort })
-            }
-            className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          {/* Sort */}
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <label
+              htmlFor="validators-sort"
+              className={FILTER_LABEL_CLASS}
+            >
+              SORT BY
+            </label>
+            <select
+              id="validators-sort"
+              value={value.sort}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                update({ sort: e.target.value as DirectorySort })
+              }
+              className={FILTER_SELECT_CLASS}
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 

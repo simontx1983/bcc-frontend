@@ -18,6 +18,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { classesOf, MECHANISM, openTags } from "@/app/tap-target-scan.testing";
+import { FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
@@ -79,9 +80,14 @@ describe("F-317 — the discovery filters have a 44px target", () => {
 
   it("/communities chain picker, APPLY and CLEAR", () => {
     const body = functionBody(read(COMMUNITIES), "ChainDropdown");
-    const tags = [...openTags(body, "select"), ...openTags(body, "button"), ...openTags(body, "Link")];
-    expect(tags.length).toBeGreaterThanOrEqual(3);
+    // APPLY (now only inside <noscript>) and CLEAR.
+    const tags = [...openTags(body, "button"), ...openTags(body, "Link")];
+    expect(tags.length).toBeGreaterThanOrEqual(2);
     expect(short(tags, body)).toEqual([]);
+    // The select applies on change (AutoSubmitSelect, vibe audit #9) and
+    // takes the filter kit's class, which is a real 44px box.
+    expect(body).toMatch(/<AutoSubmitSelect[\s\S]*?className=\{FILTER_SELECT_CLASS\}/);
+    expect(FILTER_SELECT_CLASS).toMatch(MECHANISM);
   });
 
   it("Communities ▸ Halls chain pills", () => {
@@ -92,10 +98,10 @@ describe("F-317 — the discovery filters have a 44px target", () => {
   });
 
   it("the chain picker's text is 16px, so iOS Safari doesn't zoom into it", () => {
-    const body = functionBody(read(COMMUNITIES), "ChainDropdown");
-    const [select] = openTags(body, "select");
-    expect(select).toMatch(/\btext-base\b/);
-    expect(select).not.toMatch(/\btext-\[(?:[0-9]|1[0-5])px\]|\btext-(?:xs|sm)\b/);
+    // Every filter select takes the kit's class (vibe audit #9), so the
+    // 16px rule is pinned there, for /communities and Explore alike.
+    expect(FILTER_SELECT_CLASS).toMatch(/\btext-base\b/);
+    expect(FILTER_SELECT_CLASS).not.toMatch(/\btext-\[(?:[0-9]|1[0-5])px\]|\btext-(?:xs|sm)\b/);
   });
 
   it("pill rows that wrap leave room for the hit areas between rows", () => {

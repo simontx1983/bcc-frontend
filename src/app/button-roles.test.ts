@@ -90,13 +90,13 @@ describe("2. phase 1a's surfaces use the roles", () => {
 
 /** Files under src with fixed ink-slab lines today (bg-ink with text-cardstock on one line), and how many. */
 const INK_SLABS: Record<string, number> = {
-  "src/app/(main)/(app)/communities/page.tsx": 3,
+  // Vibe audit #9 retired two: the selected scope pill and APPLY now take the filter kit.
+  "src/app/(main)/(app)/communities/page.tsx": 1,
   "src/components/admin/ModerationQueue.tsx": 1,
   "src/components/admin/UndoToast.tsx": 1,
   "src/components/auth/EligibleCommunitiesModal.tsx": 1,
   "src/components/blog/BlogComposer.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
-  "src/components/communities/HallsTabPanel.tsx": 1,
   "src/components/composer/Composer.tsx": 3,
   "src/components/composer/PhotoPicker.tsx": 1,
   "src/components/creator/CreatorGallery.tsx": 1,
