@@ -15,6 +15,8 @@
  * mapping.
  */
 
+import { scoreIsUnscored } from "@/components/cards/card-face-stats";
+import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 import { deriveInitials } from "@/lib/format/initials";
 import { presentationTitle } from "@/lib/format";
 import { entityFileStatus, fileLine } from "@/lib/format/file-rail";
@@ -63,7 +65,15 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
   // on-chain signals (validators) — kept simple, no extra fetch.
   const chips: OgCardData["chips"] = [];
   if (tierLabel !== "") chips.push({ text: tierLabel, accent: true });
-  chips.push({ text: `REP ${reputation}`, accent: false });
+  // While nothing has moved the score (`score_state: "unscored"`), the share
+  // card says what the page says: "No score yet", not the baseline 50.
+  // Same helper as the card face and the page (card-face-stats.ts), so a
+  // link preview can't disagree with the page it opens. null and absent
+  // keep the number.
+  chips.push({
+    text: scoreIsUnscored(card) ? CARD_NO_SCORE_YET : `REP ${reputation}`,
+    accent: false,
+  });
 
   if (
     card.onchain_signals !== null &&

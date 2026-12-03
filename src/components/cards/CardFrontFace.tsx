@@ -28,7 +28,14 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar";
-import { cardHeaderWord, chainSlug, splitStats, STATS_ROW_MAX } from "@/components/cards/card-face-stats";
+import {
+  cardHeaderWord,
+  chainSlug,
+  scoreIsUnscored,
+  splitStats,
+  STATS_ROW_MAX,
+  TRUST_STAT_KEY,
+} from "@/components/cards/card-face-stats";
 import { OnchainSignalsStrip } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
 import { showsZeroDash } from "@/components/cards/community-zero-stat";
@@ -129,7 +136,7 @@ export function CardFrontFace({
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} kind={card.card_kind} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreIsUnscored(card)} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -545,9 +552,29 @@ function StatValue({ stat, kind }: { stat: CardStat; kind: CardKind }) {
   );
 }
 
-function StatsPanel({ stats, kind }: { stats: CardStat[]; kind: CardKind }) {
+/**
+ * The trust slot while nothing has moved the score (`score_state:
+ * "unscored"`): the words splitStats put in `value`, in mono, so they fit
+ * a third of the card where the 20px stencil number would wrap. The box
+ * keeps the number's 22px line, so every card's stats row is the same
+ * height.
+ */
+function NoScoreYetValue({ text }: { text: string }) {
+  return (
+    <span
+      className="bcc-mono block whitespace-nowrap"
+      style={{ fontSize: 11, lineHeight: "22px", letterSpacing: "0.04em", color: "var(--bcc-text)" }}
+    >
+      {text}
+    </span>
+  );
+}
+
+function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKind; unscored: boolean }) {
   // The server may return more than three; we slice for layout and
-  // never re-derive the values (§A2 — `value` is used verbatim).
+  // never re-derive the values (§A2 — `value` is used verbatim). The one
+  // exception is Trust while nothing has moved it: splitStats swaps in the
+  // words, and they're set smaller here.
   const visible = stats.slice(0, STATS_ROW_MAX);
   if (visible.length === 0) return null;
   const cols = STATS_COLS[visible.length] ?? "grid-cols-3";
@@ -573,12 +600,16 @@ function StatsPanel({ stats, kind }: { stats: CardStat[]; kind: CardKind }) {
           >
             {stat.label}
           </span>
-          <span
-            className="bcc-stencil"
-            style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
-          >
-            <StatValue stat={stat} kind={kind} />
-          </span>
+          {unscored && stat.key === TRUST_STAT_KEY ? (
+            <NoScoreYetValue text={stat.value} />
+          ) : (
+            <span
+              className="bcc-stencil"
+              style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
+            >
+              <StatValue stat={stat} kind={kind} />
+            </span>
+          )}
         </div>
       ))}
     </div>

@@ -370,6 +370,10 @@ export function EntityProfile({
                 underReview={card.negative_signals?.under_review}
                 reputationVolatile={card.negative_signals?.volatile}
                 unresolvedClaimsCount={card.negative_signals?.unresolved_claims_count}
+                // Same answer as the header's Trust stat (cardFaceStats), so
+                // the page never shows a number in one place and "No score
+                // yet" in the other.
+                scoreState={card.score_state}
               />
               {/* Social proof headline — server pre-renders the line. */}
               {card.social_proof?.headline != null && card.social_proof.headline !== "" && (
