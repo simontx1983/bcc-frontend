@@ -10,6 +10,7 @@ import { PRELOADER_GATE_SCRIPT, PRELOADER_HIDE_CSS } from "@/components/preloade
 import { NavigationProgress } from "@/components/preloader/NavigationProgress";
 import { authOptions } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
+import { SITE_NAME } from "@/lib/seo/page-metadata";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
 import "./globals.css";
 
@@ -52,10 +53,18 @@ const script = localFont({
   display: "swap",
 });
 
+const SITE_DESCRIPTION = "The Floor — trust, identity, and reputation for crypto operators.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(appOrigin()),
-  title: "Blue Collar Crypto",
-  description: "The Floor — trust, identity, and reputation for crypto operators.",
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  // Share-preview defaults for a page that sets none of its own (vibe audit
+  // #3): a pasted link shows a title, a line and the branded card from
+  // src/app/opengraph-image.tsx instead of a bare URL. Fixed pages set their
+  // own through staticPageMetadata; subject pages through their builders.
+  openGraph: { title: SITE_NAME, description: SITE_DESCRIPTION, siteName: SITE_NAME, type: "website" },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },
   // Site-wide de-indexing for every deployment that is not the real
   // production host: staging, previews, *.vercel.app project URLs, local,
   // and anything with a missing or unresolvable origin.

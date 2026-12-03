@@ -46,6 +46,7 @@ import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { fileNumber, GROUP_FILE_STATUS } from "@/lib/format/file-rail";
 import { kindTextColor } from "@/components/cards/kind-text-color";
 
 const KIND_RAIL_LABEL: Record<GroupDetailResponse["type"], string> = {
@@ -54,12 +55,6 @@ const KIND_RAIL_LABEL: Record<GroupDetailResponse["type"], string> = {
   hall:   "HALL",
   system: "SYSTEM",
   user:   "COMMUNITY",
-};
-
-const STATUS_BY_PRIVACY: Record<GroupDetailResponse["privacy"], string> = {
-  open:   "OPEN",
-  closed: "CLOSED",
-  secret: "SECRET",
 };
 
 /** A URL the server actually sent (null, undefined and "" all mean none). */
@@ -158,8 +153,8 @@ export function GroupDetailShell({
       <FileRail
         kind={KIND_RAIL_LABEL[group.type]}
         subject={`@${group.slug.toUpperCase()}`}
-        fileNumber={String(group.id).padStart(4, "0")}
-        status={STATUS_BY_PRIVACY[group.privacy]}
+        fileNumber={fileNumber(group.id)}
+        status={GROUP_FILE_STATUS[group.privacy]}
       />
 
       <DetailHeader

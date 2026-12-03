@@ -111,6 +111,9 @@ export default async function OpengraphImage({ params }: OgImageProps) {
       initials,
       chips,
       tagline,
+      // The member page's rail shows FileRail's default "0001" for every
+      // member, so the card prints no file line rather than repeat it.
+      fileLine: null,
     },
     fonts,
   );

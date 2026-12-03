@@ -39,6 +39,7 @@ import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { humanizeCode } from "@/lib/api/errors";
 import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
@@ -70,6 +71,12 @@ const COMMUNITIES_SECTION = {
   title: "Communities",
   lede: "Places you join: chain Halls, holder and delegator groups, and member-made rooms.",
 } as const;
+
+export const metadata = staticPageMetadata({
+  title: "Communities · Blue Collar Crypto",
+  description: COMMUNITIES_SECTION.lede,
+  path: "/communities",
+});
 
 const COMMUNITIES_TABS: readonly SectionTab[] = [
   { label: "All", href: ALL_TAB_HREF },

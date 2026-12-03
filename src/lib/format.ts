@@ -115,22 +115,6 @@ export function formatJoinDate(iso: string | null | undefined): string {
 }
 
 /**
- * Pick the cleanest available label for a page-title rendering of an
- * operator's identity. Centralizes the rule that an email-shaped
- * `display_name` is not page-title-grade input — falls through to the
- * handle, then a generic "OPERATOR · @{handle}" label.
- *
- * This is presentation only (§A2-compliant): same class as
- * `formatJoinDate` — derives nothing from the trust model, just picks
- * which presentation field to render.
- *
- * Priority:
- *   1. `display_name` if non-empty AND not email-shaped (no `@`)
- *      AND ≤ 32 chars.
- *   2. Otherwise the handle uppercased (the operator's chosen identity).
- *   3. Otherwise a defensive `OPERATOR` fallback for missing data.
- */
-/**
  * Client-side mirror of the server's display-name hygiene gate
  * (AuthSupport::sanitizePublicDisplayName, owner-directed 2026-08-06).
  * Returns "" for values that must never render publicly — email-shaped
@@ -147,12 +131,56 @@ export function publicDisplayNameOrEmpty(name: string | null | undefined): strin
   return trimmed;
 }
 
+/** The longest name shown whole; a longer one is shortened, never replaced. */
+export const PRESENTATION_NAME_MAX = 32;
+
+/** Characters as a reader counts them, so a cut never splits an emoji or a flag. */
+function graphemes(text: string): string[] {
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+/**
+ * `name` cut to at most `max` characters, ending in "…": at the last space
+ * when that keeps at least half the room, and without a trailing separator
+ * ("Red Lion | Daily autocompound via Restake" → "Red Lion | Daily
+ * autocompound…").
+ */
+export function shortenName(name: string, max: number = PRESENTATION_NAME_MAX): string {
+  const chars = graphemes(name);
+  if (chars.length <= max) return name;
+  let cut = chars.slice(0, max - 1).join("");
+  const space = cut.lastIndexOf(" ");
+  if (space >= Math.floor(max / 2)) cut = cut.slice(0, space);
+  cut = cut.replace(/[\s|·•,;:/\-–—(]+$/u, "");
+  return `${cut}…`;
+}
+
+/**
+ * Pick the cleanest available label for a page-title rendering of an
+ * identity: page titles, share titles and share cards. Centralizes the
+ * rule that an email-shaped `display_name` is not title-grade input.
+ *
+ * This is presentation only (§A2-compliant): same class as
+ * `formatJoinDate` — derives nothing from the trust model, just picks
+ * which presentation field to render.
+ *
+ * Priority:
+ *   1. `display_name` if non-empty and not email-shaped (no `@`),
+ *      shortened past PRESENTATION_NAME_MAX characters. A long name used
+ *      to fall back to the handle, so a validator's share card showed its
+ *      machine slug instead of its name (vibe audit #3, 2026-12-03).
+ *   2. Otherwise the handle uppercased, as displayHandle shows it.
+ *   3. Otherwise a defensive `MEMBER` fallback for missing data.
+ */
 export function presentationName(
   identity: { display_name: string; handle: string },
 ): string {
   const dn = identity.display_name.trim();
-  if (dn !== "" && !dn.includes("@") && dn.length <= 32) {
-    return dn;
+  if (dn !== "" && !dn.includes("@")) {
+    return shortenName(dn);
   }
   const handle = identity.handle.trim();
   if (handle !== "" && !handle.includes("@")) {

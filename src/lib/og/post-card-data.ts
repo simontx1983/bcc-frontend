@@ -42,5 +42,7 @@ export function postCardData(item: FeedItem): OgCardData {
     initials,
     chips,
     tagline: `${kindLabel} · ON THE FLOOR`,
+    // A post has no file of its own.
+    fileLine: null,
   };
 }
