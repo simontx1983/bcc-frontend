@@ -63,6 +63,25 @@ describe("AnalyticsConsentBanner", () => {
     expect(screen.queryByRole("region", { name: "Analytics" })).toBeNull();
   });
 
+  // UI audit A16 made the card compact. It is a privacy surface: its words,
+  // its link and the two answers' equal weight must not move with the layout.
+  it("keeps its exact wording, and the two answers carry the same weight", () => {
+    render(<AnalyticsConsentBanner />);
+    const region = screen.getByRole("region", { name: "Analytics" });
+    expect(region.querySelector("p")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "May we record which pages you open and a few actions, such as publishing a post, to see how the " +
+        "site is used? This uses PostHog. Page addresses are sent without query strings, and nothing is " +
+        "recorded unless you allow it. You can change this later on the Privacy page.",
+    );
+    expect(screen.getByRole("link", { name: "Privacy page" })).toHaveAttribute("href", "/privacy");
+    const allow = screen.getByRole("button", { name: "Allow" });
+    const decline = screen.getByRole("button", { name: "Decline" });
+    expect(allow.className).toBe(decline.className);
+    expect(allow.className).toMatch(/min-h-\[44px\]/);
+    // Question first, then the answers, for reading and Tab order.
+    expect(region.querySelector("p")!.compareDocumentPosition(allow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("stays hidden once a choice exists", () => {
     window.localStorage.setItem("bcc-analytics-consent", "denied");
     render(<AnalyticsConsentBanner />);
