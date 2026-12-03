@@ -221,6 +221,10 @@ function CardHeader({ card }: { card: Card }) {
           tierLabel={card.reputation_tier_label ?? ""}
           rankLabel={card.rank_label ?? ""}
           size="card"
+          // No tier dot while nothing has moved the score: the tier is
+          // only the starting tier then (Phillip, 2026-12-03). The rank
+          // word still shows: the ruling is about the tier.
+          showTier={!scoreIsUnscored(card)}
           // Above the z-5 nav overlay so the chip receives hover and its
           // title tooltip actually shows (interactive/hover affordances
           // live at 10+ per the globals.css z-order comment).
