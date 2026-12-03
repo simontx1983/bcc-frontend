@@ -16,7 +16,7 @@
  */
 
 import { deriveInitials } from "@/lib/format/initials";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
 import { entityFileStatus, fileLine } from "@/lib/format/file-rail";
 import type { Card, ValidatorOnchainStatus } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
@@ -43,7 +43,7 @@ function statusLabel(status: ValidatorOnchainStatus): string {
  *                  ("VALIDATOR" / "PROJECT" / "CREATOR")
  */
 export function entityCardData(card: Card, railLabel: string): OgCardData {
-  const name = presentationName({
+  const name = presentationTitle({
     display_name: card.name,
     handle: card.handle,
   });

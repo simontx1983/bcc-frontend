@@ -23,7 +23,7 @@ import { tokenFromSession } from "@/lib/api/client";
 import { isProfilePrivate } from "@/lib/api/errors";
 import { getUser } from "@/lib/api/user-endpoints";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
 import { canonicalProfilePath } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 
@@ -105,7 +105,7 @@ export async function memberSubpageMetadata(
     };
   }
 
-  const name = presentationName(profile);
+  const name = presentationTitle(profile);
   const title = `${titlePrefix} ${name}`;
   const bio = profile.bio.trim();
   const description =

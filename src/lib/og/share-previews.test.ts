@@ -23,7 +23,7 @@ const getCardEntity = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/card-endpoints", () => ({ getCardEntity: (...a: unknown[]) => getCardEntity(...a) }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
-const { presentationName, shortenName, PRESENTATION_NAME_MAX } = await import("@/lib/format");
+const { presentationName, presentationTitle, shortenName, PRESENTATION_NAME_MAX } = await import("@/lib/format");
 const { fileLine, fileNumber, entityFileStatus, GROUP_FILE_STATUS } = await import("@/lib/format/file-rail");
 const { entityCardData } = await import("@/lib/og/entity-card-data");
 const { groupCardData } = await import("@/lib/og/group-card-data");
@@ -40,9 +40,35 @@ const RED_LION = "Red Lion | Daily autocompound via Restake";
 
 // ── Names ─────────────────────────────────────────────────────────────
 
-describe("presentationName: a long name is shortened, never replaced by the handle", () => {
-  it("cuts at a word and drops the trailing separator", () => {
-    expect(presentationName({ display_name: RED_LION, handle: "red-lion-cosmos-yjsle0" })).toBe("Red Lion | Daily autocompound…");
+describe("names: full on the page, shortened in titles and cards, never replaced by the handle", () => {
+  it("presentationTitle cuts at a word and drops the trailing separator", () => {
+    expect(presentationTitle({ display_name: RED_LION, handle: "red-lion-cosmos-yjsle0" })).toBe("Red Lion | Daily autocompound…");
+  });
+
+  it("presentationName keeps the whole name, for the page's headers (they wrap)", () => {
+    expect(presentationName({ display_name: RED_LION, handle: "red-lion-cosmos-yjsle0" })).toBe(RED_LION);
+  });
+
+  it("on-page headers use the full name; titles, metadata and cards the shortened one", () => {
+    for (const f of ["src/components/profile/TrustHeader.tsx", "src/app/(main)/(app)/u/[handle]/about/page.tsx", "src/app/(main)/(app)/u/[handle]/blogs/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
+      expect(read(f), f).toMatch(/const name = presentationName\(profile\);/);
+    }
+    for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/og/post-metadata.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
+      const src = read(f);
+      expect(src, f).toContain("presentationTitle(");
+      expect(src, f).not.toContain("presentationName(");
+    }
+  });
+
+  it("the display name gets the invisible-character strip too (F-620)", () => {
+    // Code points built from hex: no invisible character in this file.
+    const zwsp = String.fromCodePoint(0x200b);
+    const bom = String.fromCodePoint(0xfeff);
+    const filler = String.fromCodePoint(0x3164);
+    expect(presentationName({ display_name: `An${zwsp}vil${bom}`, handle: "anvil" })).toBe("Anvil");
+    // A name that is only invisible characters falls back to the handle.
+    expect(presentationName({ display_name: `${filler}${zwsp}`, handle: "anvil" })).toBe("ANVIL");
+    expect(presentationTitle({ display_name: `${zwsp}${RED_LION}`, handle: "x" })).toBe("Red Lion | Daily autocompound…");
   });
 
   it("a cut that ends on a separator drops it before the ellipsis", () => {
@@ -55,8 +81,8 @@ describe("presentationName: a long name is shortened, never replaced by the hand
   it("leaves a name of up to 32 characters whole", () => {
     const at32 = "Anvil Validator Services Group 1";
     expect(at32).toHaveLength(32);
-    expect(presentationName({ display_name: at32, handle: "anvil" })).toBe(at32);
-    expect(presentationName({ display_name: "Anvil", handle: "anvil" })).toBe("Anvil");
+    expect(presentationTitle({ display_name: at32, handle: "anvil" })).toBe(at32);
+    expect(presentationTitle({ display_name: "Anvil", handle: "anvil" })).toBe("Anvil");
   });
 
   it("a long name with no space in reach is cut hard, still within 32 characters", () => {
@@ -192,8 +218,9 @@ describe("fixed pages carry share tags", () => {
     // Guests and link previews get /welcome at "/" (middleware rewrite).
     ["src/app/(main)/(marketing)/welcome/page.tsx", "Blue Collar Crypto — Reputation you can't buy", "/"],
     ["src/app/(main)/(app)/page.tsx", "The Floor · Blue Collar Crypto", "/"],
-    ["src/app/(main)/(app)/communities/page.tsx", "Communities · Blue Collar Crypto", "/communities"],
     ["src/app/(main)/(app)/members/layout.tsx", "Members · Blue Collar Crypto", "/members"],
+    // A nested route under a metadata layout needs its own, or it inherits the parent's canonical.
+    ["src/app/(main)/(app)/members/mentors/layout.tsx", "Mentors · Blue Collar Crypto", "/members/mentors"],
     ["src/app/(auth)/login/page.tsx", "Sign in · Blue Collar Crypto", "/login"],
     ["src/app/(auth)/signup/page.tsx", "Create an account · Blue Collar Crypto", "/signup"],
     ["src/app/(main)/(app)/explore/layout.tsx", "Validators · Blue Collar Crypto", "/explore"],
@@ -208,6 +235,21 @@ describe("fixed pages carry share tags", () => {
       expect(src).toContain(`path: "${path}",`);
     });
   }
+
+  it("/communities: the All tab and the Halls tab each get their own title and canonical", () => {
+    const src = read("src/app/(main)/(app)/communities/page.tsx");
+    expect(src).toMatch(/export async function generateMetadata\(\{ searchParams \}: PageProps\): Promise<Metadata>/);
+    expect(src).toMatch(/if \(params\.tab === "halls"\) \{\s+return staticPageMetadata\(\{\s+title: "Halls · Blue Collar Crypto",/);
+    expect(src).toContain("path: HALLS_TAB_HREF,");
+    expect(src).toMatch(/title: "Communities · Blue Collar Crypto",\s+description: COMMUNITIES_SECTION\.lede,\s+path: "\/communities",/);
+  });
+
+  it("/members/mentors has its own metadata, not /members'", async () => {
+    const { metadata } = await import("@/app/(main)/(app)/members/mentors/layout");
+    expect(metadata.alternates?.canonical).toBe("/members/mentors");
+    expect(metadata.openGraph?.url).toBe("/members/mentors");
+    expect(metadata.title).toBe("Mentors · Blue Collar Crypto");
+  });
 
   it("the members metadata is the members page's own lede", async () => {
     const { metadata } = await import("@/app/(main)/(app)/members/layout");

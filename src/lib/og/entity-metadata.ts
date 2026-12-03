@@ -20,7 +20,7 @@ import type { Metadata } from "next";
 
 import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { displayHandle, presentationName } from "@/lib/format";
+import { displayHandle, presentationTitle } from "@/lib/format";
 import type { CardKind } from "@/lib/api/types";
 
 interface EntityMetadataInput {
@@ -48,7 +48,7 @@ export async function buildEntityMetadata({
     return { title: `${kindLabel} not found · Blue Collar Crypto` };
   }
 
-  const name = presentationName({
+  const name = presentationTitle({
     display_name: card.name,
     handle: card.handle,
   });
