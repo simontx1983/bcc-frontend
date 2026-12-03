@@ -86,8 +86,12 @@ const HelpfulButtonView = memo(function HelpfulButtonView({
     onToggle();
   };
 
+  // Marked: the info tint carries the hue (with the filled icon); the label
+  // is --bcc-text. --bcc-info as text on its own tint read 3.96:1 over
+  // --bcc-surface and 3.69:1 over --bcc-surface-raised, and it has no
+  // text-safe value (b03-text-safe-tokens.test.ts pins this pair).
   const style: CSSProperties = {
-    color: marked ? "var(--bcc-info)" : "var(--bcc-text-secondary)",
+    color: marked ? "var(--bcc-text)" : "var(--bcc-text-secondary)",
     ...(marked
       ? { backgroundColor: "color-mix(in srgb, var(--bcc-info) 14%, transparent)" }
       : {}),
@@ -100,7 +104,7 @@ const HelpfulButtonView = memo(function HelpfulButtonView({
   };
 
   const pillClass =
-    "bcc-mono inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-info)] " +
+    "bcc-mono inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)] " +
     minH;
   const body = (
     <>

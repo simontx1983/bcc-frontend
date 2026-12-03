@@ -195,7 +195,10 @@ describe("the stoked Stoke label on its hover surface", () => {
  * secondary text getting lighter: the surface shows on hover and press and
  * in two small chips, while secondary text is every muted line on the site.
  * The same pair, beyond the Stoke pills: a hovered /members refine chip, and
- * at rest the NEW MEMBER chip and the composer's FLOOR chip.
+ * at rest the NEW MEMBER chip, the composer's FLOOR chip and the feed's kind
+ * chip (FeedItemCard's "WATCHED", "REVIEWED"…). The post rail's buttons
+ * (ActionRailButton) hover onto the same fill, their label then --bcc-text
+ * (pinned below).
  */
 describe("the resting Stoke label on its hover surface", () => {
   for (const [file, rest] of [
@@ -267,5 +270,158 @@ describe("the card pills", () => {
     const css = read("src/app/globals.css");
     expect(css).toContain("color: var(--pill-text, var(--pill-color, var(--bcc-accent-text)));");
     expect(css).toContain("color: var(--pill-on, var(--bcc-text-inverse));");
+  });
+});
+
+/**
+ * Hover and marked labels on the post rail, and two search affordances.
+ * Neither --bcc-info nor --bcc-success has a text-safe value, so where they
+ * were label colours the label is --bcc-text now (the coordinator's call,
+ * 2026-12-03): the hue stays in the pill's fill or icon, not its text.
+ */
+describe("the post rail's hover labels read on their hover fill", () => {
+  const RAIL_CALLERS = [
+    "src/components/feed/CommentDrawer.tsx",
+    "src/components/feed/PostActionBar.tsx",
+    "src/components/feed/ShareButton.tsx",
+    "src/components/onboarding/reputation-demo/DemoPostCard.tsx",
+  ];
+
+  it("ActionRailButton's label goes to --bcc-text on its hover fill; no caller passes a hue", () => {
+    const src = read("src/components/feed/ActionRailButton.tsx");
+    expect(src).toContain("hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]");
+    expect(src).not.toMatch(/hoverClassName/);
+    for (const file of RAIL_CALLERS) {
+      expect(read(file), file).not.toMatch(/hover:text-\[var\(--bcc-(info|success)\)\]/);
+    }
+  });
+
+  for (const theme of THEMES) {
+    it(`${theme}: --bcc-text clears 4.5:1 on --bcc-surface-active`, () => {
+      expect(tokenContrast("var(--bcc-text)", "var(--bcc-surface-active)", theme)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it("the old hues fell short there, so the pin above is not free", () => {
+    expect(tokenContrast("var(--bcc-info)", "var(--bcc-surface-active)", "light")).toBeLessThan(4.5);
+    expect(tokenContrast("var(--bcc-info)", "var(--bcc-surface-active)", "dark")).toBeLessThan(4.5);
+    expect(tokenContrast("var(--bcc-success)", "var(--bcc-surface-active)", "light")).toBeLessThan(4.5);
+  });
+});
+
+describe("a marked Helpful pill: --bcc-text on its own info tint", () => {
+  // HelpfulButton sets the marked colour AND background inline, so its hover
+  // classes never reach a marked pill: the pair is the label on the tint,
+  // over the card it sits on.
+  const tint = (theme: Theme) => {
+    const { r, g, b } = resolveColor("var(--bcc-info)", theme);
+    return `rgba(${r}, ${g}, ${b}, 0.14)`;
+  };
+
+  it("the marked label is --bcc-text on the 14% info tint; no inert hover hue", () => {
+    const src = read("src/components/feed/HelpfulButton.tsx");
+    expect(src).toContain('color: marked ? "var(--bcc-text)" : "var(--bcc-text-secondary)"');
+    expect(src).toContain('backgroundColor: "color-mix(in srgb, var(--bcc-info) 14%, transparent)"');
+    expect(src).not.toContain("hover:text-[var(--bcc-info)]");
+  });
+
+  for (const theme of THEMES) {
+    for (const ground of ["var(--bcc-surface)", "var(--bcc-surface-raised)"]) {
+      it(`${theme}: clears 4.5:1 over ${ground}`, () => {
+        expect(tokenContrast("var(--bcc-text)", tint(theme), theme, ground)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+
+  it("--bcc-info on that tint did not (3.96 over the panel, 3.69 over raised, in dark)", () => {
+    expect(tokenContrast("var(--bcc-info)", tint("dark"), "dark", "var(--bcc-surface)")).toBeLessThan(4.5);
+    expect(tokenContrast("var(--bcc-info)", tint("dark"), "dark", "var(--bcc-surface-raised)")).toBeLessThan(4.5);
+  });
+});
+
+describe("search: a readable initial, and a marked keyboard-active option", () => {
+  it("the result's letter avatar is secondary text on --bcc-surface-active, not --blueprint", () => {
+    const src = read("src/components/search/SearchResultsTab.tsx");
+    expect(src).toContain("bg-bcc-surface-active text-sm font-bold text-bcc-text-secondary");
+    expect(src).not.toMatch(/\btext-blueprint\b/);
+    for (const theme of THEMES) {
+      expect(tokenContrast("var(--bcc-text-secondary)", "var(--bcc-surface-active)", theme)).toBeGreaterThanOrEqual(4.5);
+    }
+    // --blueprint there was all but invisible in dark.
+    expect(tokenContrast("var(--blueprint)", "var(--bcc-surface-active)", "dark")).toBeLessThan(1.5);
+  });
+
+  it("GlobalSearch's and AdminUserPicker's active option carries the indicator bar", () => {
+    for (const file of ["src/components/search/GlobalSearch.tsx", "src/components/admin/validators/AdminUserPicker.tsx"]) {
+      expect(read(file), file).toContain('"bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"');
+    }
+  });
+
+  it("the bar clears 3:1 on the active fill in both themes and both accents; the fill alone did not", () => {
+    for (const theme of THEMES) {
+      // Both accents' indicator values (primary, secondary), as chrome-contrast pins them.
+      for (const indicator of ["#1081a3", "#b95e05"]) {
+        expect(tokenContrast(indicator, "var(--bcc-surface-active)", theme)).toBeGreaterThanOrEqual(3);
+      }
+      expect(tokenContrast("var(--bcc-surface-active)", "var(--bcc-surface-raised)", theme)).toBeLessThan(3);
+    }
+  });
+});
+
+/**
+ * WalletsSection's two labels on its --bcc-surface-hover cards (support
+ * agent 7 on #528): verified as text read 4.44:1 there in dark. The PRIMARY
+ * chip keeps the hue in its border, the link-success line in a ✓ glyph (a
+ * non-text mark, 3:1 rule); both labels are --bcc-text.
+ */
+describe("WalletsSection: the labels on its surface-hover cards read", () => {
+  it("PRIMARY and the success line are --bcc-text; the hue is in the border and the ✓", () => {
+    const src = read("src/components/settings/WalletsSection.tsx");
+    expect(src).toContain('border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">');
+    expect(src).toContain('<p className="bcc-mono text-[11px] text-bcc-text">');
+    expect(src).toMatch(/<span aria-hidden style=\{\{ color: "var\(--verified\)" \}\}>\s*✓/);
+  });
+
+  for (const theme of THEMES) {
+    it(`${theme}: --bcc-text >= 4.5 and the verified ✓ >= 3 on --bcc-surface-hover`, () => {
+      expect(tokenContrast("var(--bcc-text)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(4.5);
+      expect(tokenContrast("var(--verified)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it("verified as text fell short there in dark, so the pin is not free", () => {
+    expect(tokenContrast("var(--verified)", "var(--bcc-surface-hover)", "dark")).toBeLessThan(4.5);
+  });
+});
+
+/**
+ * Input focus rings (support agent 4 on #528): GlobalSearch's input and
+ * scope select used --blueprint (1.02:1 in dark) and the admin inputs the
+ * accent (2.17:1 in light). Both are --bcc-focus-ring now, the keyboard
+ * focus token, which clears 3:1 on their grounds in both themes and accents.
+ */
+describe("input focus rings are --bcc-focus-ring", () => {
+  it("GlobalSearch's input and scope select; the admin input and textarea", () => {
+    const search = read("src/components/search/GlobalSearch.tsx");
+    expect(search.match(/focus:ring-\[var\(--bcc-focus-ring\)\]/g)).toHaveLength(2);
+    expect(search).not.toMatch(/focus:ring-blueprint\b/);
+    const admin = read("src/components/admin/validators/form-classes.ts");
+    expect(admin.match(/focus:ring-\[var\(--bcc-focus-ring\)\]/g)).toHaveLength(2);
+    expect(admin).not.toMatch(/focus:ring-bcc-accent\b/);
+  });
+
+  for (const theme of THEMES) {
+    it(`${theme}: >= 3:1 on the input grounds, for both accents' ring values`, () => {
+      for (const ring of ["#1081a3", "#b95e05"]) {
+        for (const ground of ["var(--bcc-surface-raised)", "var(--bcc-input-bg)"]) {
+          expect(tokenContrast(ring, ground, theme), `${ring} on ${ground}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  }
+
+  it("the old rings did not", () => {
+    expect(tokenContrast("var(--blueprint)", "var(--bcc-surface-raised)", "dark")).toBeLessThan(3);
+    expect(tokenContrast("var(--bcc-accent)", "var(--bcc-input-bg)", "light")).toBeLessThan(3);
   });
 });

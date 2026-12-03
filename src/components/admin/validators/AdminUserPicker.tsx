@@ -189,7 +189,10 @@ export function AdminUserPicker({
                   onClick={() => pick(user)}
                   className={
                     "flex min-h-[44px] items-center px-3 py-2 text-left " +
-                    (isActive ? "bg-bcc-surface-active" : "hover:bg-bcc-surface-hover")
+                    (isActive
+                      ? // Marked by a bar, not the fill alone (as GlobalSearch's options).
+                        "bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"
+                      : "hover:bg-bcc-surface-hover")
                   }
                 >
                   <AdminUserChip user={user} size="xs" />
