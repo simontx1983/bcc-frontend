@@ -24,10 +24,12 @@
  *   720–900 ms  the overlay fades out and stays hidden (`forwards`)
  * The T_* constants name those marks; a test checks the CSS against them.
  *
- * This component only takes the finished overlay out of the DOM, T_GONE ms
- * after its effect runs. The effect runs after hydration, by which time the
- * overlay has been styled and its clock started, so the CSS run is always
- * over by then and is never cut short.
+ * This component only takes the overlay out of the DOM, T_GONE ms after its
+ * effect runs. In a visible tab the effect runs after hydration, by which
+ * time the overlay has been styled and its clock started, so the CSS run is
+ * normally over by then. In a tab opened in the background the browser may
+ * not start the run until the tab is shown, and the overlay can be removed
+ * first. That's harmless: nobody was looking, and the page is simply there.
  */
 
 import { useEffect, useState } from "react";

@@ -78,13 +78,24 @@ function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null;
 }
 
+/** A placeholder origin, used only to resolve a path and compare. */
+const PATH_BASE = "https://h.invalid";
+
 /**
- * A site path from the server, never another origin or a script URL. A
- * backslash is refused anywhere: browsers read "/\host" as "//host", another
- * origin.
+ * A site path from the server, never another origin or a script URL.
+ *
+ * Judged by where the browser would actually go, not by its spelling: the URL
+ * parser turns "/\host" into "//host" and strips TAB, LF and CR, so "/" + TAB
+ * + "/host" is another origin too. A string check misses that class, so the
+ * path is resolved against a placeholder origin and must stay on it.
  */
 function isSitePath(x: unknown): x is string {
-  return typeof x === "string" && x.startsWith("/") && !x.startsWith("//") && !x.includes("\\");
+  if (typeof x !== "string" || !x.startsWith("/")) return false;
+  try {
+    return new URL(x, PATH_BASE).origin === PATH_BASE;
+  } catch {
+    return false;
+  }
 }
 
 /**
