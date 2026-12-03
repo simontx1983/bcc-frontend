@@ -5,7 +5,8 @@ const TITLE = "For validators · Blue Collar Crypto";
 const DESCRIPTION =
   "Your validator already has a page on Blue Collar Crypto. What it is, what the Trust Score means, and how to claim it with one free signature.";
 
-export const metadata = staticPageMetadata({ title: TITLE, description: DESCRIPTION, path: "/for-validators" });
+// Its own opengraph-image / twitter-image files supply the card.
+export const metadata = staticPageMetadata({ title: TITLE, description: DESCRIPTION, path: "/for-validators", ownShareImage: true });
 
 export default function ForValidatorsPage() {
   return <ForValidators />;

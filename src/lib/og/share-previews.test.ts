@@ -164,9 +164,28 @@ describe("fixed pages carry share tags", () => {
       title: "Members · Blue Collar Crypto",
       description: "People.",
       alternates: { canonical: "/members" },
-      openGraph: { title: "Members · Blue Collar Crypto", description: "People.", url: "/members", siteName: "Blue Collar Crypto", type: "website" },
-      twitter: { card: "summary_large_image", title: "Members · Blue Collar Crypto", description: "People." },
+      openGraph: {
+        title: "Members · Blue Collar Crypto",
+        description: "People.",
+        url: "/members",
+        siteName: "Blue Collar Crypto",
+        type: "website",
+        // A page's openGraph replaces the root's whole, so the root image is named.
+        images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Blue Collar Crypto: the Floor" }],
+      },
+      twitter: { card: "summary_large_image", title: "Members · Blue Collar Crypto", description: "People.", images: ["/twitter-image"] },
     });
+  });
+
+  it("a route with its own image file names none, so its file's card shows", () => {
+    const m = staticPageMetadata({ title: "T", description: "D", path: "/for-validators", ownShareImage: true });
+    expect(m.openGraph).not.toHaveProperty("images");
+    expect(m.twitter).not.toHaveProperty("images");
+    expect(read("src/app/(main)/(marketing)/for-validators/page.tsx")).toContain('path: "/for-validators", ownShareImage: true');
+  });
+
+  it("the named image is the root share card, with the same alt", () => {
+    expect(read("src/app/opengraph-image.tsx")).toContain('export const alt = "Blue Collar Crypto: the Floor";');
   });
 
   const PAGES: ReadonlyArray<[string, string, string]> = [
