@@ -155,6 +155,7 @@ describe("2b. phase 1b's surfaces use the roles", () => {
   it("/communities: Create (both states) and the empty state's SIGN IN are primary; invitations use the roles", () => {
     const page = read("src/app/(main)/(app)/communities/page.tsx");
     expect(page.match(/className=\{BUTTON_ROLE\.primary\}/g)).toHaveLength(3);
+    expect(page.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // the Delegators empty state's BROWSE VALIDATORS
     // Where each goes (A9 phase 2, from #519's review): signed out, Create
     // and ?mine=1's SIGN IN go to /login; signed in, Create opens the form.
     expect(page).toMatch(
@@ -165,6 +166,11 @@ describe("2b. phase 1b's surfaces use the roles", () => {
     );
     expect(page).toMatch(
       /\{mineOnly && isAnon && \([\s\S]{0,400}?<Link href=\{"\/login" as Route\} className=\{BUTTON_ROLE\.primary\}>\s*SIGN IN →\s*<\/Link>/,
+    );
+    // The Delegators tab's empty state points at the validators, where a
+    // delegator group starts.
+    expect(page).toMatch(
+      /\{scope === "delegators" && chain === null && \([\s\S]{0,400}?<Link href=\{"\/explore" as Route\} className=\{BUTTON_ROLE\.secondary\}>\s*BROWSE VALIDATORS →\s*<\/Link>/,
     );
     expect(page).not.toMatch(/\bbg-safety\b|\bborder-2\b/);
     const invites = read("src/components/communities/MyGroupInvitations.tsx");
