@@ -7,10 +7,14 @@
  * Full-bleed marketing surface on the page-chrome token system — replaces
  * the old workshop-palette (cardstock/safety/weld) FloorIntro entirely.
  * Server component shell; small "use client" islands carry the animated
- * pieces (embers canvas, scroll-reveal, count-up, magnetic CTAs) so the
- * RSC surface stays large. The live ledger and marquee are pure CSS
- * (`@keyframes` loops over server-rendered doubled lists) — no client JS
- * needed for either.
+ * pieces (embers canvas, scroll-reveal, magnetic CTAs) so the RSC surface
+ * stays large. The ledger (real events from /floor/ledger, server-fetched)
+ * and the marquee are pure CSS (`@keyframes` loops over server-rendered
+ * doubled lists) — no client JS needed for either.
+ *
+ * The hero had a "0 boosted accounts · 0 sponsored grades · 100% earned"
+ * stat row. It was removed on 2026-12-03 (credibility audit #7): at a
+ * glance "0 … 0" read as "no users", and nothing backed the 100%.
  *
  * The demo trading-card section is deliberately NOT here — deferred until
  * the card redesign lands (see the handover appendix for the reference
@@ -19,8 +23,8 @@
 
 import { X } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
-import { LandingCountUp } from "@/components/landing/LandingCountUp";
 import { LandingEmbers } from "@/components/landing/LandingEmbers";
 import { LandingFloorPeek } from "@/components/landing/LandingFloorPeek";
 import { LandingLedger } from "@/components/landing/LandingLedger";
@@ -134,25 +138,12 @@ function Hero() {
             Sign In
           </Link>
         </div>
-        <div className="bcc-ldg-stats">
-          <div>
-            <div className="n">0</div>
-            <div className="k">Boosted accounts</div>
-          </div>
-          <div>
-            <div className="n">0</div>
-            <div className="k">Sponsored grades</div>
-          </div>
-          <div>
-            <div className="n">
-              <LandingCountUp target={100} suffix="%" />
-            </div>
-            <div className="k">Earned on-chain</div>
-          </div>
-        </div>
       </div>
 
-      <LandingLedger />
+      {/* Real events or nothing (§4.36); the hero renders without waiting. */}
+      <Suspense fallback={null}>
+        <LandingLedger />
+      </Suspense>
     </section>
   );
 }
