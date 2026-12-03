@@ -336,7 +336,10 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
               type="button"
               onClick={onDisconnect}
               disabled={isDisconnecting}
-              className={BUTTON_ROLE.quiet}
+              // Quiet, with a safety-orange hover that warns before the
+              // click (the owner's call, 2026-12-03): the text-safe safety
+              // token, AA on the quiet hover fill in both themes.
+              className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}
             >
               {isDisconnecting ? "Disconnecting…" : "Disconnect"}
             </button>

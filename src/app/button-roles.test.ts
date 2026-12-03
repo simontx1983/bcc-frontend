@@ -35,6 +35,7 @@ import { stripComments } from "@/app/source-comments.testing";
 import { SRC_ROOT, sourceFiles } from "@/app/source-tree.testing";
 import { classBranches, classesOf, MECHANISM, onEveryBranch, openTagAt } from "@/app/tap-target-scan.testing";
 import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/components/ui/button-roles";
+import { tokenContrast } from "@/test-support/token-contrast";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(resolve(ROOT, p), "utf-8");
@@ -274,6 +275,29 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
     expect(read("src/components/settings/BlocksList.tsx")).toContain(
       'className={buttonRoleClass("quiet", pendingIds.has(entry.user_id))}',
     );
+  });
+
+  // The owner's call (2026-12-03): Disconnect and Unlink stay quiet, but
+  // keep a safety-orange hover that warns before the click. Those two only.
+  it("Disconnect and Unlink keep a safety-orange hover, AA in both themes", () => {
+    const WARN = "className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}";
+    const warns = (f: string) => read(`src/components/settings/${f}`).split(WARN).length - 1;
+    expect(warns("ConnectionsSection.tsx")).toBe(1);
+    expect(warns("WalletsSection.tsx")).toBe(1);
+    expect(read("src/components/settings/ConnectionsSection.tsx")).toMatch(
+      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
+    );
+    expect(read("src/components/settings/WalletsSection.tsx")).toMatch(
+      /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety`\}\s*>\s*Unlink/,
+    );
+    // Its ground is the quiet role's hover fill, and the label and edge read on it.
+    expect(read("src/app/globals.css")).toMatch(/\.bcc-btn-ghost:hover \{[^}]*background: var\(--bcc-surface-hover\)/);
+    for (const theme of ["light", "dark"] as const) {
+      expect(tokenContrast("var(--bcc-text-safety)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(4.5);
+      expect(tokenContrast("var(--safety)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(3);
+    }
+    // The raw hue as text would not have been AA in light (the reason for the text-safe token).
+    expect(tokenContrast("var(--safety)", "var(--bcc-surface-hover)", "light")).toBeLessThan(4.5);
   });
 });
 
