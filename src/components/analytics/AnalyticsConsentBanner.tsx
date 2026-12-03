@@ -10,8 +10,8 @@
  * (`AnalyticsConsentControl`).
  *
  * Static — no entrance animation, so there is nothing for reduced motion
- * to flatten. Compact: a run-in heading, and one row from md up (UI audit
- * A16). It sits above the mobile
+ * to flatten. Compact: a run-in heading, and one row from xl up, at most
+ * 720px so it stays clear of the sidebars (UI audit A16). It sits above the mobile
  * bottom nav instead of over it, in the shared BottomSlot (F-514), so it
  * stacks with the other bottom-centre notices instead of covering them.
  */
@@ -36,16 +36,18 @@ export function AnalyticsConsentBanner() {
     <BottomSlot>
       {/* Compact (UI audit A16): a phone's first screen lost over a quarter
           of its height to this card, and on the landing it covered the hero.
-          The heading runs in to the text, the padding is tighter, and from
-          md up it's one row with the two answers beside the text. The words,
-          the two answers and their equal weight are unchanged. */}
+          The heading runs in to the text and the padding is tighter. From xl
+          up it's one row, the two answers beside the text, capped at 720px:
+          BottomSlot centres on the page, not the app shell's centre column,
+          so anything wider (or the row below xl) covered the sidebars. The
+          words, the two answers and their equal weight are unchanged. */}
       <section
         aria-labelledby={headingId}
-        className="bcc-panel pointer-events-auto flex w-[min(460px,calc(100vw-2rem))] flex-col gap-2 p-3 shadow-2xl md:w-[min(960px,calc(100vw-3rem))] md:flex-row md:items-center md:gap-6 md:px-5"
+        className="bcc-panel pointer-events-auto flex w-[min(460px,calc(100vw-2rem))] flex-col gap-2 p-3 shadow-2xl xl:w-[min(720px,calc(100vw-3rem))] xl:flex-row xl:items-center xl:gap-6 xl:px-5"
       >
         {/* The type is set here, not on the inline <p>: an inline element
             can't shrink its lines below the block's own line height. */}
-        <div className="min-w-0 font-serif text-[13px] leading-snug text-bcc-text-secondary md:flex-1 md:text-sm">
+        <div className="min-w-0 font-serif text-[13px] leading-snug text-bcc-text-secondary md:text-sm xl:flex-1">
           <h2
             id={headingId}
             className="bcc-mono mr-2 inline text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary"
@@ -63,7 +65,7 @@ export function AnalyticsConsentBanner() {
             .
           </p>
         </div>
-        <div className="flex gap-2 md:w-60 md:shrink-0">
+        <div className="flex gap-2 xl:w-60 xl:shrink-0">
           <button
             type="button"
             onClick={() => setAnalyticsConsent("granted")}
