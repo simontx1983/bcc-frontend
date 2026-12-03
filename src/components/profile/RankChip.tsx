@@ -198,11 +198,13 @@ export function RankChip({
         them by form — dot = tier, word = rank — which is invisible to a
         reader; without this it announced only "<tier> reputation tier"
         followed by a bare word, leaving the rank unlabelled. The dot is
-        aria-hidden because this text carries it.
+        aria-hidden because this text carries it. It ends with a full stop,
+        a pause before the visible word: a trailing em dash was read aloud
+        as "dash".
       */}
       <span className="sr-only">
         {rankLabel} rank
-        {dot !== undefined ? `, ${tierLabel} reputation tier` : ""} —{" "}
+        {dot !== undefined ? `, ${tierLabel} reputation tier` : ""}.{" "}
       </span>
       {dot !== undefined && (
         <span
@@ -360,8 +362,9 @@ export function TrustChip({
 
   const inner = (
     <>
+      {/* Ends with a full stop, not an em dash, which was read aloud as "dash". */}
       <span className="sr-only">
-        {tierLabel} reputation tier{hasScore ? `, trust score ${score}` : ""} —{" "}
+        {tierLabel} reputation tier{hasScore ? `, trust score ${score}` : ""}.{" "}
       </span>
       {dot !== undefined && (
         <span

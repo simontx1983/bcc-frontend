@@ -6,9 +6,32 @@ import type { ReputationTier } from "@/lib/api/types";
 // RankInfoModal pulls the API client in; the chip only needs it on click.
 vi.mock("@/components/identity/RankInfoModal", () => ({ RankInfoModal: () => null }));
 
-import { TrustChip } from "./RankChip";
+import { RankChip, TrustChip } from "./RankChip";
 
 afterEach(cleanup);
+
+// The screen-reader text names the chip, then pauses before the visible
+// word. It ended with " — ", which a screen reader reads aloud as "dash"
+// (SA5, 2026-12-03).
+describe("the chips' screen-reader text ends with a full stop, never a dash", () => {
+  const srText = (container: HTMLElement) => container.querySelector(".sr-only")?.textContent ?? "";
+
+  it("TrustChip", () => {
+    const { container } = render(<TrustChip reputationTier="trusted" tierLabel="Trusted" score={72} />);
+    expect(srText(container)).toBe("Trusted reputation tier, trust score 72. ");
+  });
+
+  it("RankChip, with and without a tier", () => {
+    const { container, unmount } = render(
+      <RankChip reputationTier="trusted" tierLabel="Trusted" rankLabel="Journeyman" />,
+    );
+    expect(srText(container)).toBe("Journeyman rank, Trusted reputation tier. ");
+    unmount();
+    const plain = render(<RankChip reputationTier="trusted" tierLabel="Trusted" rankLabel="Journeyman" showTier={false} />);
+    expect(srText(plain.container)).not.toContain("—");
+    expect(srText(plain.container).trimEnd()).toMatch(/\.$/);
+  });
+});
 
 /** The visible (non-sr-only) words of the chip, in order. */
 function visibleText(container: HTMLElement): string {
