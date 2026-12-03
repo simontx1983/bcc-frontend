@@ -91,7 +91,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
     const hallsChain = typeof params.chain === "string" && params.chain !== "" ? params.chain : null;
     const halls = await loadHalls({ chain: hallsChain, page, token });
     return (
-      <main className="bcc-page-wide min-h-screen pb-24">
+      <div className="bcc-page-wide min-h-screen pb-24">
         <CommunitiesHeader isAnon={isAnon} />
         <SectionTabs
           label="Communities sections"
@@ -99,7 +99,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
           current={HALLS_TAB_HREF}
         />
         <HallsTabPanel chain={hallsChain} load={halls} />
-      </main>
+      </div>
     );
   }
 
@@ -140,7 +140,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
     // `bcc-page-wide` opts this grid page out of the app shell's 680px
     // reading-width cap (see globals.css escape hatch) — the trading-
     // card grid needs the full viewport to go multi-column.
-    <main className="bcc-page-wide min-h-screen pb-24">
+    <div className="bcc-page-wide min-h-screen pb-24">
       <CommunitiesHeader isAnon={isAnon} />
       <SectionTabs
         label="Communities sections"
@@ -198,7 +198,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
           />
         </section>
       )}
-    </main>
+    </div>
   );
 }
 
@@ -526,7 +526,7 @@ function Pagination({
         <Link
           href={buildHref(page - 1)}
           rel="prev"
-          className="bcc-mono text-bcc-text-secondary hover:underline"
+          className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >
           ← Previous
         </Link>
@@ -542,7 +542,7 @@ function Pagination({
         <Link
           href={buildHref(page + 1)}
           rel="next"
-          className="bcc-mono text-bcc-text-secondary hover:underline"
+          className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >
           Next →
         </Link>

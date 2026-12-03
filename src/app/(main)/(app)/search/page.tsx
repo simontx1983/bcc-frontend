@@ -39,7 +39,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const query = typeof q === "string" ? q : "";
 
   return (
-    <main className="mx-auto max-w-[1200px] px-7 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-7 pb-24 pt-12">
       <div className="border-b border-dashed border-bcc-border pb-3">
         <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
           <span className="bcc-rail-dot" aria-hidden />
@@ -65,6 +65,6 @@ export default async function SearchPage({ searchParams }: PageProps) {
       <div className="mt-10">
         <SearchResultsPage query={query} />
       </div>
-    </main>
+    </div>
   );
 }

@@ -19,7 +19,13 @@
  * Plain module, no "use client": the server layout reads the script as a
  * string. A value exported from a client module would arrive on the server
  * as a client reference, not a string.
+ *
+ * Every value interpolated into the script goes through the shared
+ * script-safe JSON encoder (`lib/script-safe-json.ts`), the same one the
+ * profile JSON-LD uses, so no value can end the script element.
  */
+
+import { toScriptSafeJson } from "@/lib/script-safe-json";
 
 export const PRELOADER_SEEN_KEY = "bcc-preloader-seen";
 export const PRELOADER_SKIP_STYLE_ID = "bcc-preloader-skip";
@@ -37,10 +43,10 @@ export const PRELOADER_HIDE_CSS = ".bcc-preloader{display:none!important}";
  */
 export const PRELOADER_OPT_OUT_ATTR = "data-bcc-no-preloader";
 
-export const PRELOADER_GATE_SCRIPT = `(function(){try{var s=window.sessionStorage,p=location.pathname,paths=${JSON.stringify(
+export const PRELOADER_GATE_SCRIPT = `(function(){try{var s=window.sessionStorage,p=location.pathname,paths=${toScriptSafeJson(
   PRELOADER_SKIP_PATHS,
-)};var skip=s.getItem(${JSON.stringify(PRELOADER_SEEN_KEY)})==="1"||window.matchMedia("(prefers-reduced-motion: reduce)").matches||paths.some(function(x){return p===x||p.indexOf(x+"/")===0;});if(skip){var st=document.createElement("style");st.id=${JSON.stringify(
+)};var skip=s.getItem(${toScriptSafeJson(PRELOADER_SEEN_KEY)})==="1"||window.matchMedia("(prefers-reduced-motion: reduce)").matches||paths.some(function(x){return p===x||p.indexOf(x+"/")===0;});if(skip){var st=document.createElement("style");st.id=${toScriptSafeJson(
   PRELOADER_SKIP_STYLE_ID,
-)};st.textContent=${JSON.stringify(PRELOADER_HIDE_CSS)};document.head.appendChild(st);}else{s.setItem(${JSON.stringify(
+)};st.textContent=${toScriptSafeJson(PRELOADER_HIDE_CSS)};document.head.appendChild(st);}else{s.setItem(${toScriptSafeJson(
   PRELOADER_SEEN_KEY,
 )},"1");}}catch(e){}})();`;

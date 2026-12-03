@@ -75,7 +75,8 @@ export function CardFrontFace({
   const { audience: audienceStats, grid: gridStats } = splitStats(card);
 
   return (
-    <div className="bcc-card-face">
+    // `inert` while the back is showing (see CardBackFace).
+    <div className="bcc-card-face" inert={flipped}>
       {/* The card's single navigation target, covering the whole face
           beneath the interactive rows. typedRoutes can't statically
           prove a server-supplied path, so the cast is required — the

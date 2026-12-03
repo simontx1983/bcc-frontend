@@ -106,12 +106,12 @@ export default async function AnnouncementDetailPage({ params }: PageProps) {
   }
 
   return (
-    <main className="mx-auto mt-10 max-w-[1440px] px-4 pb-20 sm:px-7">
+    <div className="mx-auto mt-10 max-w-[1440px] px-4 pb-20 sm:px-7">
       <AnnouncementDetailView
         announcement={announcement}
         validatorName={card.name}
         viewerAuthed={session !== null}
       />
-    </main>
+    </div>
   );
 }

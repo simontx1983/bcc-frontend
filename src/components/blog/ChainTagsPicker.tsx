@@ -16,7 +16,7 @@
  * post.
  */
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { BLOG_CHAIN_TAGS_MAX } from "@/lib/api/types";
 import { useBlogChainOptions } from "@/hooks/useBlogChainOptions";
@@ -31,6 +31,7 @@ export interface ChainTagsPickerProps {
 export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTagsPickerProps) {
   const query = useBlogChainOptions();
   const [filter, setFilter] = useState("");
+  const labelId = useId();
   const atCap = value.length >= BLOG_CHAIN_TAGS_MAX;
 
   const items = query.data?.items ?? [];
@@ -64,7 +65,7 @@ export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTags
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+      <span id={labelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
         CHAINS · {value.length}/{BLOG_CHAIN_TAGS_MAX}
       </span>
 
@@ -103,7 +104,7 @@ export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTags
 
       {/* Filter input + suggestions */}
       {!atCap && (
-        <div className="rounded-sm border border-bcc-input-border bg-bcc-input-bg">
+        <div className="bcc-field-frame rounded-sm border border-bcc-input-border bg-bcc-input-bg">
           <input
             type="text"
             value={filter}
@@ -116,7 +117,8 @@ export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTags
                   : "Search a chain (Bitcoin, Akash, …)"
             }
             disabled={disabled || query.isPending || query.isError}
-            className="bcc-mono w-full bg-transparent px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
+            aria-labelledby={labelId}
+            className="bcc-field-frame-input bcc-mono w-full bg-transparent px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
           />
           {filtered.length > 0 && (
             <ul className="max-h-48 overflow-y-auto border-t border-bcc-border">

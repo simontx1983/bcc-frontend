@@ -6,18 +6,25 @@
  *
  *   --bcc-accent-text   the accent as text (accent-scoped; light #0e7695 /
  *                       #aa5705, dark = the bright accent)
+ *   --bcc-accent-text-primary / -secondary
+ *                       the brand blue / orange as text, whatever the accent
+ *                       (the landing's fixed identity colours; same values)
  *   --kind-<kind>-text  a kind's colour as text (kindTextColor)
+ *
+ * The follow-up widened the "no bright text" scan from the accent to the
+ * brand blue and orange and their -light / -dark shades (the landing status,
+ * ticker and peek rail, the reputation demo's Stoke count).
  *
  * Measured from globals.css per theme by test-support/token-contrast.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { execSync } from "node:child_process";
 
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
+import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 import { pillStyle } from "@/components/cards/CardActionBar";
 import { kindTextColor } from "@/components/cards/kind-text-color";
 import { resolveColor, tokenContrast, type Theme } from "@/test-support/token-contrast";
@@ -29,6 +36,8 @@ const SURFACES: ReadonlyArray<readonly [string, string, string?]> = [
   ["hover", "var(--bcc-surface-hover)"],
   ["raised", "var(--bcc-surface-raised)"],
   ["accent chip", "var(--bcc-accent-subtle)", "var(--bcc-surface)"],
+  ["elevated (the landing ticker)", "var(--bcc-bg-elevated)"],
+  ["glass card (the landing peek)", "var(--bcc-glass-bg)", "var(--bcc-bg)"],
 ];
 const TEXT_TOKENS = [
   "var(--bcc-accent-text)",
@@ -66,28 +75,116 @@ describe("dark theme keeps the bright values where they already read", () => {
     }
   });
 
-  it("the bright accent itself still FAILS as text on a light page (why the token exists)", () => {
-    expect(tokenContrast("var(--bcc-accent)", "var(--bcc-bg)", "light")).toBeLessThan(4.5);
+  it("the brand blue and orange text tokens ARE the bright values in dark", () => {
+    for (const c of ["primary", "secondary"] as const) {
+      expect(hex(resolveColor(`var(--bcc-accent-text-${c})`, "dark")), c).toBe(hex(resolveColor(`var(--bcc-${c})`, "dark")));
+    }
+  });
+
+  it("the bright colours themselves still FAIL as text on a light page (why the tokens exist)", () => {
+    for (const c of ["accent", "primary", "primary-light", "primary-dark", "secondary", "secondary-light", "secondary-dark"]) {
+      expect(tokenContrast(`var(--bcc-${c})`, "var(--bcc-bg)", "light"), c).toBeLessThan(4.5);
+    }
   });
 });
 
-describe("no text is painted in the bright accent any more", () => {
-  it("components: no text-[var(--bcc-accent)], text-bcc-accent or inline accent colour", () => {
-    const hits = execSync(
-      `git grep -n -E "text-\\[var\\(--bcc-accent\\)\\]|text-bcc-accent([^-a-z]|$)|color: \\"var\\(--bcc-accent\\)\\"" -- "src/**/*.tsx" ":!src/**/*.test.*" || true`,
-      { encoding: "utf-8" },
-    ).trim();
-    expect(hits).toBe("");
+/**
+ * The bright colours: the accent, the brand blue and orange, and their
+ * -light / -dark shades. They paint fills, borders, rings, bars, dots and
+ * icons, never text.
+ */
+const BRIGHT = String.raw`var\(--bcc-(?:accent|primary|secondary)(?:-light|-dark)?\)`;
+/** A quoted bright value, in any of JS's three quotes. */
+const QUOTED_BRIGHT = String.raw`["'\x60]${BRIGHT}["'\x60]`;
+/** An optional `cond ? ` (and `"x" : `), so a bright value on either branch counts. */
+const BRANCH = String.raw`(?:[^,}"'\x60]*\?\s*(?:["'\x60][^"'\x60]*["'\x60]\s*:\s*)?)?`;
+const BRIGHT_TEXT_IN_CODE: readonly RegExp[] = [
+  // Tailwind: text-[var(--bcc-…)] and the text-bcc-… colour classes.
+  new RegExp(String.raw`text-\[${BRIGHT}\]`),
+  /\btext-bcc-(?:accent|primary|secondary)(?:-light|-dark)?(?![-\w])/,
+  // An inline style's text colour: style={{ …, color: "var(--bcc-…)" }} or
+  // color: active ? "var(--bcc-…)" : …, over lines. Limit: [^}]* stops at the
+  // first `}`, so a `${…}` template before the colour hides it.
+  new RegExp(String.raw`style=\{\{[^}]*[{\s,]color:\s*${BRANCH}${QUOTED_BRIGHT}`),
+  // A handler setting it: el.style.color = "var(--bcc-…)".
+  new RegExp(String.raw`\.style\.color\s*=\s*${QUOTED_BRIGHT}`),
+  // The accent as any `color:` value (the first B-03 scan).
+  /color: "var\(--bcc-accent\)"/,
+];
+const SOURCES = sourceFiles();
+
+describe("no text is painted in a bright colour", () => {
+  it("components and modules: no bright text class or inline text colour", () => {
+    const hits = SOURCES.filter((f) => isScript(f.rel) && !isTestFile(f.rel)).flatMap((f) =>
+      BRIGHT_TEXT_IN_CODE.filter((re) => re.test(f.code)).map((re) => `${f.rel}: ${re.source}`),
+    );
+    expect(hits).toEqual([]);
   });
 
-  it("globals.css: every `color: var(--bcc-accent)` is gone, bar the pinned flip-chip focus rule", () => {
-    const css = read("src/app/globals.css");
-    const bare = [...css.matchAll(/(^|[;{\s])color:\s*var\(--bcc-accent\);/gm)];
+  it("stylesheets: no bright `color:`, bar the pinned flip-chip focus rule", () => {
+    const hits = SOURCES.filter((f) => f.rel.endsWith(".css")).flatMap((f) =>
+      [...f.code.matchAll(new RegExp(String.raw`(?:^|[;{\s])color:\s*${BRIGHT}`, "gm"))].map(
+        (m) => `${f.rel}: ${m[0].trim()}`,
+      ),
+    );
     // .bcc-card-flip-chip:focus-visible is pinned byte-identical by
     // focus-indicator-token.test.ts and gets its own review; it is the one left.
-    expect(bare).toHaveLength(1);
-    expect(css).toContain(".bcc-card-flip-chip:focus-visible {\n    border-color: var(--bcc-accent);\n    color: var(--bcc-accent);\n  }");
+    expect(hits).toEqual(["app/globals.css: color: var(--bcc-accent)"]);
+    expect(read("src/app/globals.css")).toContain(
+      ".bcc-card-flip-chip:focus-visible {\n    border-color: var(--bcc-accent);\n    color: var(--bcc-accent);\n  }",
+    );
   });
+
+  // The scans catch a return to a bright colour; these pins also catch a
+  // swap to any other token, which nothing above has measured.
+  for (const [label, file, needle] of [
+    ["landing status line", "src/app/globals.css", ".bcc-ldg-status {\n  display: inline-flex; align-items: center; gap: 9px; color: var(--bcc-accent-text-secondary);"],
+    ["landing ticker ✕", "src/app/globals.css", ".bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-accent-text-secondary);"],
+    ["landing ticker dash", "src/app/globals.css", ".bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary);"],
+    ["landing peek Stoke count", "src/app/globals.css", ".bcc-ldg-pc-rail .stoke { color: var(--bcc-accent-text-secondary);"],
+    ["reputation demo Stoke count", "src/components/onboarding/reputation-demo/DemoPostCard.tsx", 'style={{ color: "var(--bcc-accent-text-secondary)" }}'],
+    // These three reach their colour through a variable, which the scans can't follow.
+    ["feed Stoke label", "src/components/feed/ReactionRail.tsx", 'style={{ color: hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)" }}'],
+    ["comment Stoke label", "src/components/feed/CommentDrawer.tsx", 'const labelColor = hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)";'],
+    ["password strength label", "src/components/auth/PasswordStrengthMeter.tsx", 'const LABEL_COLORS: Record<PasswordStrength, string> = { ...COLORS, 3: "var(--bcc-accent-text)" };'],
+  ] as const) {
+    it(`${label} uses the text-safe form`, () => {
+      expect(read(file)).toContain(needle);
+    });
+  }
+
+  it("the comment Stoke pill's text reads labelColor, never the flame's colour", () => {
+    const src = read("src/components/feed/CommentDrawer.tsx");
+    expect(src.match(/style=\{\{ color: labelColor \}\}/g)).toHaveLength(2);
+    expect(src).not.toContain("style={{ color }}");
+  });
+
+  it("the password strength label reads LABEL_COLORS; the bar keeps COLORS", () => {
+    const src = read("src/components/auth/PasswordStrengthMeter.tsx");
+    expect(src).toContain("style={{ color: LABEL_COLORS[score], marginTop: 3");
+    expect(src).toContain('background: i < score ? color : "var(--bcc-border)"');
+  });
+});
+
+/**
+ * Both Stoke pills hover to --bcc-surface-active, which SURFACES leaves out
+ * (two dark kind-* text colours fall short on it). The stoked label is 4.51:1
+ * there in light, so a lighter orange or a darker hover surface fails here.
+ */
+describe("the stoked Stoke label on its hover surface", () => {
+  for (const file of ["src/components/feed/ReactionRail.tsx", "src/components/feed/CommentDrawer.tsx"]) {
+    it(`${file}: the pill hovers to --bcc-surface-active`, () => {
+      expect(read(file)).toMatch(/const pillClass = `[^`]*bcc-stoke-button[^`]*hover:bg-\[var\(--bcc-surface-active\)\]/);
+    });
+  }
+
+  for (const theme of THEMES) {
+    it(`${theme}: --bcc-accent-text-secondary clears 4.5:1 on it`, () => {
+      expect(
+        tokenContrast("var(--bcc-accent-text-secondary)", "var(--bcc-surface-active)", theme),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });
 
 describe("kind words use the kind's text colour", () => {

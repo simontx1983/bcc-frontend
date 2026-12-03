@@ -1348,6 +1348,10 @@ function CommentStokeButton({
   // when stoked — not the grey-brown stoke-ash, which read as an odd
   // yellow next to the feed's flame.
   const color = hasStoked ? "var(--bcc-secondary)" : "var(--bcc-secondary-dark)";
+  // The label is text, so it doesn't take the flame's orange (1.6-3.3:1 on a
+  // light page, UI audit B-03). It follows the post rail's Stoke label:
+  // secondary text at rest, the text-safe orange once stoked.
+  const labelColor = hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)";
   // HIT_AREA_44 stays inline on each element: the F-440 source scan reads
   // a tag's own className (it resolves only a plain string constant).
   const pillClass = `bcc-stoke-button bcc-mono inline-flex min-h-[24px] items-center gap-1 rounded-full px-2 py-0.5 text-[11px] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)]`;
@@ -1369,7 +1373,7 @@ function CommentStokeButton({
 
   if (signIn) {
     return (
-      <ReactionSignInLink label={REACTION_COPY.stoke.signIn} className={`${HIT_AREA_44} ${pillClass}`} style={{ color }}>
+      <ReactionSignInLink label={REACTION_COPY.stoke.signIn} className={`${HIT_AREA_44} ${pillClass}`} style={{ color: labelColor }}>
         {body}
       </ReactionSignInLink>
     );
@@ -1392,7 +1396,7 @@ function CommentStokeButton({
       aria-label={stokeAccessibleName(count)}
       title={hasStoked ? "Remove your stoke" : "Stoke"}
       className={`${HIT_AREA_44} ${pillClass} disabled:cursor-not-allowed`}
-      style={{ color }}
+      style={{ color: labelColor }}
     >
       {body}
     </button>
@@ -1851,7 +1855,7 @@ function CommentComposer({
 
       <div
         onClick={expanded ? undefined : expand}
-        className="flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
+        className="bcc-field-frame flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
         style={{
           background: "var(--bcc-glass-bg)",
           backdropFilter: "blur(var(--bcc-glass-blur))",
@@ -1910,7 +1914,7 @@ function CommentComposer({
               maxLength={COMMENT_MAX_LENGTH * 2 /* soft over-type buffer; canSubmit gates submit */}
               placeholder={replyTarget !== null ? `Reply to @${replyTarget.handle}…` : "Write a comment…"}
               className={
-                "w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
+                "bcc-field-frame-input w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
                 (showCollapsedPreview ? " opacity-0" : "")
               }
             />

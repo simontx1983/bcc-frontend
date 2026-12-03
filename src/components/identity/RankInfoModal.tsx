@@ -176,7 +176,7 @@ export function RankInfoModal({
                       <span
                         className="bcc-mono rounded-full px-2.5 py-1 text-[10px] tracking-[0.12em]"
                         style={{
-                          color: active ? "var(--bcc-accent)" : "var(--bcc-text-secondary)",
+                          color: active ? "var(--bcc-accent-text)" : "var(--bcc-text-secondary)",
                           background: active ? "var(--bcc-accent-subtle)" : "var(--bcc-surface-active)",
                           border: active ? "1px solid var(--bcc-accent)" : "1px solid transparent",
                         }}

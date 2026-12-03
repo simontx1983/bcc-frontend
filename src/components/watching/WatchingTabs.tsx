@@ -137,7 +137,7 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
     // (globals.css). Without it the card grid is squeezed to a single 316px
     // column, since 680 minus this container's padding falls just short of
     // two. Same opt-out /members, /directory and /validators use.
-    <main className="bcc-page-wide min-h-screen pb-24">
+    <div className="bcc-page-wide min-h-screen pb-24">
       <header className="bcc-rail">
         <span>
           <span className="bcc-rail-dot" />
@@ -207,6 +207,6 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

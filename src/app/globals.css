@@ -686,6 +686,49 @@
     border-radius: var(--bcc-radius-sm);
   }
 
+  /* A field drawn by its wrapper (UI audit B-15): the composer card, the
+     comment box, and the tag inputs. The text box inside has no edge of
+     its own, so a ring on it would outline an invisible box, and in the composer
+     an overflow-hidden parent clips it. The wrapper the reader sees as
+     the field takes the same ring instead, while the text box marked
+     `bcc-field-frame-input` has keyboard focus. Inset (-2px, drawn over
+     the wrapper's own edge), so no ancestor can clip it. Only the marked
+     box lights it: another control inside keeps its own ring. */
+  .bcc-field-frame:has(.bcc-field-frame-input:focus-visible) {
+    outline: 2px solid var(--bcc-focus-ring);
+    outline-offset: -2px;
+  }
+
+  /* Skip link (UI audit B-07): off-screen until it takes focus, then the
+     first thing visible. Above the preloader overlay (z-index 9999). The
+     global :focus-visible ring above outlines it. */
+  .bcc-skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 10000;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--bcc-border);
+    border-radius: var(--bcc-radius-lg);
+    background: var(--bcc-surface);
+    color: var(--bcc-text);
+    font-weight: 700;
+    transform: translateY(-200%);
+  }
+  .bcc-skip-link:focus {
+    transform: none;
+  }
+
+  /* The skip link's target is the page's one <main id="main">. It takes
+     focus only so the next Tab starts inside it; it is not a control, so
+     it gets no ring. */
+  #main:focus {
+    outline: none;
+  }
+
   /* Links */
   a {
     color: var(--bcc-accent-text);
@@ -829,7 +872,7 @@
     padding-top: var(--bcc-header-h);
   }
   /* Wide-page escape hatch — grid pages (communities / members /
-     directory / validators) mark their <main> with .bcc-page-wide to
+     directory / validators) mark their root element with .bcc-page-wide to
      opt out of the 680px reading-width cap; the page then manages its
      own max-width. */
   .bcc-col-center > div:has(.bcc-page-wide) {
@@ -1061,6 +1104,13 @@
     border-color: var(--bcc-accent);
     box-shadow: 0 0 0 3px var(--bcc-accent-subtle);
   }
+  /* UI audit B-15: the base rule's `outline: none` beats the global ring,
+     and the 8% glow above doesn't read as focus. The global ring token,
+     as `.bcc-auth-input` does; the accent edge and glow stay as decoration. */
+  .bcc-search-input:focus-visible {
+    outline: 2px solid var(--bcc-focus-ring);
+    outline-offset: 2px;
+  }
   .bcc-search-icon {
     position: absolute;
     right: 12px;
@@ -1130,6 +1180,16 @@
     gap: 4px;
     margin-left: auto;
     flex-shrink: 0;
+  }
+  /* On a phone (B-10): 36px icons 8px apart, so each one's 44px tap area
+     (.bcc-btn-icon::before) meets its neighbour's instead of overlapping
+     it. Below 390px a signed-in header (search, messages, bell, account)
+     has no room for the extra 12px, so it keeps 4px there: each icon then
+     gets a 40×44 area. Desktop keeps 4px; a mouse doesn't need it. */
+  @media (min-width: 390px) and (max-width: 599px) {
+    .bcc-header-actions {
+      gap: 8px;
+    }
   }
 
   /* Header dropdown modals — glass style.
@@ -1480,6 +1540,37 @@
     background: var(--bcc-surface-hover);
     color: var(--bcc-text);
     opacity: 1;
+  }
+
+  /* A 44×44 tap area for small controls styled by a CSS class, without
+     changing how they look (UI audit B-10). This is the CSS twin of
+     HIT_AREA_44 (components/feed/hitArea.ts): an invisible ::before,
+     centred on the control and at least 44px each way. A pseudo-element
+     takes part in hit-testing for its element, so a tap on it lands on
+     the control. Its neighbours must leave room, or the later one in the
+     page takes the shared strip: the header cluster's gap below, and the
+     Forgot password row's margin in the auth section.
+     - .bcc-btn-icon: the 36px header and sidebar icon buttons.
+     - the auth card's theme toggle (32px) and password toggle (24px);
+     - the auth card's text links and the auth footer's links (~16px). */
+  .bcc-btn-icon::before,
+  .bcc-auth-theme-toggle::before,
+  .bcc-auth-input-icon::before,
+  .bcc-auth-forgot a::before,
+  .bcc-auth-card-footer a::before,
+  .bcc-auth-footer a::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  .bcc-auth-forgot a,
+  .bcc-auth-card-footer a,
+  .bcc-auth-footer a {
+    position: relative;
   }
 
   /* Vouch — mirrors .bcc-btn-outline's geometry (1.5px border + a hover
@@ -1924,6 +2015,19 @@
   position: relative;
   padding: 40px 16px 60px 16px;
 }
+/* MinimalShell's <main>: the shell's own centring, one level down, so the
+   page's one main landmark wraps the content without moving it. */
+.bcc-minimal-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
 .bcc-minimal-shell::before {
   content: '';
   position: absolute;
@@ -2082,12 +2186,14 @@
   border-color: var(--bcc-border-strong);
 }
 
-/* Logo */
+/* Logo. A 44px-tall link (B-10); 4px less margin keeps the card's
+   spacing as it was. */
 .bcc-auth-logo {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 20px;
+  min-height: 44px;
+  margin-bottom: 16px;
 }
 .bcc-auth-logo-img {
   width: 40px;
@@ -2161,6 +2267,7 @@
   cursor: pointer;
   transition: background 150ms ease, border-color 150ms ease, opacity 150ms ease;
   position: relative;
+  min-height: 44px; /* B-10: was 41px */
 }
 .bcc-sso-btn:hover {
   background: var(--bcc-glass-bg-frosted);
@@ -2270,6 +2377,7 @@
   cursor: pointer;
   transition: opacity 150ms ease, transform 100ms ease;
   margin-top: 4px;
+  min-height: 44px; /* B-10: was 41px */
 }
 .bcc-auth-submit:hover:not(:disabled) {
   opacity: 0.88;
@@ -2295,10 +2403,14 @@
   border: 1px solid rgba(248, 113, 113, 0.2);
 }
 
-/* Forgot password link row */
+/* Forgot password link row. The link's 44px tap area (the B-10 rule
+   beside .bcc-btn-icon) is centred on it, so the row sits 4px below the
+   field's 5px gap: the area then starts exactly at the password box's
+   bottom edge and doesn't take taps from the box or its Show password
+   toggle. Below it, the form gap and the button's margin leave room. */
 .bcc-auth-forgot {
   text-align: right;
-  margin-top: -4px;
+  margin-top: 4px;
 }
 .bcc-auth-forgot a {
   font-family: var(--font-mono), monospace;
@@ -3104,6 +3216,9 @@
      which is the flex:1 child and absorbs it. */
   .bcc-card-actions-stacked {
     flex-wrap: wrap;
+    /* 10px, so a second-row pill's tap area (below) fills the gap and
+       stops at the first row. */
+    row-gap: 10px;
   }
   .bcc-card-actions-stacked .bcc-card-pill-message {
     flex: 0 0 100%;
@@ -3138,6 +3253,20 @@
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    position: relative;
+  }
+  /* The pill is drawn 34px tall; its tap area is 44 (B-10). It grows
+     UPWARD only, into the action row's 10px top padding: below the row
+     sits the flip chip, whose own area reaches up to the row's bottom.
+     The -1.5px offsets cancel the pill's border, so the area is measured
+     from its outer edge. */
+  .bcc-card-pill::before {
+    content: "";
+    position: absolute;
+    left: -1.5px;
+    right: -1.5px;
+    bottom: -1.5px;
+    height: 44px;
   }
   .bcc-card-pill-on {
     background: var(--pill-color, var(--bcc-accent));
@@ -4000,9 +4129,12 @@
    renders as the muted default, which is why these previously showed no
    color at all despite the rule existing. Brand-fixed colors (not
    `--bcc-accent`) — the ticker is a static identity device, unlike the
-   hero strike-through (see `.bcc-ldg-strike`), which does track accent. */
-.bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-secondary); font-weight: 700; }
-.bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-primary); font-style: italic; }
+   hero strike-through (see `.bcc-ldg-strike`), which does track accent.
+   The text-safe forms (UI audit B-03): the bright orange and blue are
+   about 2.4:1 on the light page; these are the same hues at 4.5:1 or
+   better, and in dark they ARE the bright values. */
+.bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-accent-text-secondary); font-weight: 700; }
+.bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary); font-style: italic; }
 @keyframes bcc-ldg-slide { to { transform: translateX(-50%); } }
 
 /* ---- shared section frame ---- */
@@ -4046,7 +4178,7 @@
 .bcc-ldg-hero > div { position: relative; z-index: 1; }
 .bcc-ldg-hero canvas { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .bcc-ldg-status {
-  display: inline-flex; align-items: center; gap: 9px; color: var(--bcc-secondary);
+  display: inline-flex; align-items: center; gap: 9px; color: var(--bcc-accent-text-secondary);
   font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
 }
 .bcc-ldg-pulse {
@@ -4163,7 +4295,11 @@
 }
 .bcc-ldg-fh-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--bcc-trust-trusted); box-shadow: 0 0 8px var(--bcc-trust-trusted); animation: bcc-ldg-blink 1.4s infinite; }
 .bcc-ldg-fh-rule { flex: 1; height: 1px; background: var(--bcc-border-light); min-width: 40px; }
-.bcc-ldg-fh a { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bcc-accent-text); text-decoration: none; white-space: nowrap; }
+.bcc-ldg-fh a { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bcc-accent-text); text-decoration: none; white-space: nowrap; position: relative; }
+/* B-10: a 44px tap area that grows UPWARD from the link's bottom edge, over
+   the non-interactive section label; the feed preview's first card starts
+   just below it. */
+.bcc-ldg-fh a::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 44px; }
 .bcc-ldg-peek { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .bcc-ldg-pcard {
   display: flex; flex-direction: column; gap: 13px; padding: 18px; border-radius: var(--bcc-radius-lg); border: 1px solid var(--bcc-border);
@@ -4195,7 +4331,7 @@
   display: flex; align-items: center; gap: 18px; border-top: 1px solid var(--bcc-border-light); padding-top: 12px; margin-top: auto;
   font-family: var(--font-mono), monospace; font-size: 11px; color: var(--bcc-text-secondary);
 }
-.bcc-ldg-pc-rail .stoke { color: var(--bcc-secondary); display: inline-flex; align-items: center; gap: 6px; }
+.bcc-ldg-pc-rail .stoke { color: var(--bcc-accent-text-secondary); display: inline-flex; align-items: center; gap: 6px; }
 .bcc-ldg-pc-rail span { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 860px) { .bcc-ldg-peek { grid-template-columns: 1fr; } }
 
@@ -4372,6 +4508,11 @@
   font-family: var(--font-serif), Georgia, serif; font-size: 1rem; line-height: 1.5;
 }
 .bcc-onb-textarea:focus { outline: none; border-color: var(--bcc-input-border-focus); box-shadow: 0 0 0 3px var(--bcc-accent-subtle); }
+/* UI audit B-15: the same 8% glow as the search field; the ring shows focus. */
+.bcc-onb-textarea:focus-visible {
+  outline: 2px solid var(--bcc-focus-ring);
+  outline-offset: 2px;
+}
 .bcc-onb-textarea::placeholder { color: var(--bcc-text-placeholder); opacity: 1; }
 .bcc-onb-err { font-family: var(--font-mono), monospace; font-size: 11px; color: var(--bcc-danger); }
 .bcc-onb-mini-btn { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px 14px; border-radius: var(--bcc-radius-full); border: 1px solid var(--bcc-border); background: var(--bcc-surface); color: var(--bcc-text-secondary); cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; transition: border-color 0.18s, color 0.18s; }

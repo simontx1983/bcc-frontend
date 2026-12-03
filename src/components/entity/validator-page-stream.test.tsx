@@ -230,6 +230,13 @@ function openActivity() {
 
 const composer = () => screen.queryByRole("region", { name: "Compose a status post" });
 
+/** The detail layout's wrapper (the page's <main> is AppShell's). */
+const detailPage = (): HTMLElement => {
+  const el = document.querySelector<HTMLElement>("[data-detail-page]");
+  if (el === null) throw new Error("detail layout not rendered");
+  return el;
+};
+
 describe("the page composer", () => {
   it("is mounted when the server says can_post", async () => {
     mount(makeCard({ page_stream: { can_post: true } }));
@@ -429,7 +436,7 @@ describe("announcements at the very top", () => {
 
     const bar = await screen.findByTestId("announcement-bar");
     const button = screen.getByTestId("announcement-compose-top");
-    const main = screen.getByRole("main");
+    const main = detailPage();
 
     expect(main.firstElementChild).toBe(button.parentElement);
     expect(button.parentElement?.nextElementSibling).toBe(bar);
@@ -448,7 +455,7 @@ describe("announcements at the very top", () => {
     mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES } }));
 
     const bar = await screen.findByTestId("announcement-bar");
-    expect(screen.getByRole("main").firstElementChild).toBe(bar);
+    expect(detailPage().firstElementChild).toBe(bar);
     expect(screen.queryByTestId("announcement-compose-top")).toBeNull();
   });
 
@@ -469,7 +476,7 @@ describe("announcements at the very top", () => {
     getAnnouncementRotator.mockReturnValue(new Promise(() => {}));
     mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES } }));
     expect(
-      within(screen.getByRole("main")).queryByRole("region", { name: "Announcements" }),
+      within(detailPage()).queryByRole("region", { name: "Announcements" }),
     ).toBeNull();
   });
 

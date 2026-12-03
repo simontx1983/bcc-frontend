@@ -51,7 +51,9 @@ export function NotFoundContent() {
   }, []);
 
   return (
-    <div
+    <main
+      id="main"
+      tabIndex={-1}
       // No opening logo animation on a 404 (UI audit B-02; see preloader-gate.ts).
       data-bcc-no-preloader=""
       className="relative flex flex-col overflow-hidden"
@@ -146,6 +148,6 @@ export function NotFoundContent() {
           <Link href={LEGAL_ROUTES.cookies}>Cookies</Link>
         </nav>
       </footer>
-    </div>
+    </main>
   );
 }

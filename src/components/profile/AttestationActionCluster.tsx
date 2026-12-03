@@ -623,7 +623,8 @@ const BASE_BUTTON_CLASS =
  *  column of the 2fr/1fr grid. */
 const SIZE_CLASS: Record<ActionSize, string> = {
   primary:   "px-4 py-3 text-sm",
-  secondary: "px-3 py-2 text-[11px]",
+  // min-h-[44px]: these are actions, not chips (B-10; was 36px).
+  secondary: "min-h-[44px] px-3 py-2 text-[11px]",
 };
 
 function buttonClassFor(

@@ -174,7 +174,7 @@ export default function CreateCommunityPage() {
   const isSubmitting = mutation.isPending;
 
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-2xl px-6 pt-12 sm:px-8">
         <Link
           href="/communities"
@@ -410,7 +410,7 @@ export default function CreateCommunityPage() {
           </div>
         </form>
       </section>
-    </main>
+    </div>
   );
 }
 

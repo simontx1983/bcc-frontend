@@ -305,7 +305,7 @@ function Pagination({
         <Link
           href={hallsTabHref({ chain, page: page - 1 })}
           rel="prev"
-          className="bcc-mono text-bcc-text-secondary hover:underline"
+          className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >
           ← Previous
         </Link>
@@ -321,7 +321,7 @@ function Pagination({
         <Link
           href={hallsTabHref({ chain, page: page + 1 })}
           rel="next"
-          className="bcc-mono text-bcc-text-secondary hover:underline"
+          className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >
           Next →
         </Link>

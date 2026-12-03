@@ -36,7 +36,8 @@ contracts, copy or terminology in the name of visual consistency.
 
 Flat, bordered, dense and micro-typographic. Separation comes from 1px and dashed
 lines, not elevation — there are ~16 `shadow-*` utilities in the entire app.
-Corners are tight (`rounded-sm` / `rounded-full`). Type does the heavy lifting:
+Corners follow the rounded `--bcc-radius-*` scale (10px controls, 16px surfaces;
+doctrine §5.5). Type does the heavy lifting:
 uppercase wide-tracked mono labels, stencil headings and controls, serif prose.
 
 ### Typography — three faces, three jobs
@@ -121,8 +122,11 @@ sitting on the app rather than as part of it.
 - 1px borders are the primary divider; `border-dashed` is a real motif, as a
   rule on a `-t` / `-b` edge (see
   [`CaseFileChrome`](src/components/disputes/CaseFileChrome.tsx)).
-- Radii: `rounded-sm` (2px) and `rounded-full` are the working scale. Larger radii
-  appear only on a few deliberately soft objects. Don't round things to "modernize".
+- Radii come from the `--bcc-radius-*` scale through the shared classes: 10px
+  controls (`.bcc-btn`), 16px surfaces (`.bcc-panel`, `.bcc-widget`), 24px the auth
+  card and sign-out modal (doctrine §5.5; the project owner kept the rounded
+  corners, 2026-12-02). Don't invent an off-scale radius or square a surface on
+  your own.
 - **Shadows are close to absent.** If you're reaching for one to separate two
   elements, use a border. `.bcc-paper` and the trading card carry their own
   because they're physical objects.
@@ -295,8 +299,8 @@ surface families, same vocabulary, not a separate mobile style.
 - For multi-step features, write a plan and confirm before implementing
 - Never commit, push, or open a PR unless explicitly told to that turn — make the change and stop
 - **Attempt backend work too.** A change in `bcc-trust` / `bcc-core` is in scope, not
-  automatically Phillip's. Stop and raise it only when the blast radius is genuinely wide
+  automatically the project owner's. Stop and raise it only when the blast radius is genuinely wide
   or the change is behaviour-critical (live capability/permission data, vote weighting,
-  rate limiting, migrations over existing user rows) — then present the call and let Tia
+  rate limiting, migrations over existing user rows) — then present the call and let the second engineer
   decide whether to proceed or hand it over. `php -l` every file touched; local PHPStan
   and PHPUnit can't run here (`composer install` doesn't resolve), so CI is the real gate
