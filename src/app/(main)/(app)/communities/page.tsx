@@ -66,6 +66,7 @@ import { SectionHeader } from "@/components/layout/SectionHeader";
 import { AutoSubmitSelect } from "@/components/ui/AutoSubmitSelect";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
+import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
 import type { GroupsDiscoveryPagination } from "@/lib/api/types";
@@ -116,8 +117,8 @@ const KIND_TAB_COPY: Record<
     emptyLabel: "NO DELEGATOR GROUPS",
     emptyTitle: "No validator has opened a delegator group.",
     emptyBody:
-      "A validator's operator can open one from the validator's page, for the people who delegate to it, " +
-      "and set the minimum delegation. When one opens, it shows up here.",
+      "A validator's operator can create one from the validator's page and set the minimum delegation. " +
+      "When one opens, it shows up here.",
     emptyChainTitle: (chainLabel) => `No delegator groups on ${chainLabel}.`,
   },
 };
@@ -415,6 +416,10 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
  * on change (AutoSubmitSelect); APPLY is kept for visitors without
  * JavaScript only.
  *
+ * CLEAR shows only while a chain is picked, so it's gone once it has done
+ * its job. It moves focus to the select first (FocusOnClickLink); before,
+ * focus fell to <body>.
+ *
  * It's next/form's <Form>, not a native <form>: on Windows, ArrowDown on a
  * closed select fires `change` at every step, and a native submit reloaded
  * the page and dropped focus to <body>, so a keyboard user couldn't step
@@ -422,6 +427,9 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
  * focus stays on the select. Without JavaScript it's a plain GET form.
  * The filter kit's themed select and chip look (vibe audit #9).
  */
+/** The chain select's id: its label's target, and where CLEAR leaves focus. */
+const CHAIN_SELECT_ID = "communities-chain";
+
 function ChainDropdown({
   chain,
   scope,
@@ -434,14 +442,14 @@ function ChainDropdown({
       {isCommunityKindTab(scope) && <input type="hidden" name="tab" value={scope} />}
       {scope === "mine" && <input type="hidden" name="mine" value="1" />}
       <div className="flex w-full flex-col gap-2 sm:w-56">
-        <label htmlFor="communities-chain" className={FILTER_LABEL_CLASS}>
+        <label htmlFor={CHAIN_SELECT_ID} className={FILTER_LABEL_CLASS}>
           CHAIN
         </label>
         {/* 16px text: anything smaller zooms the page on focus in iOS
             Safari. A <select> draws no ::before, so it takes a real 44px
             box, and CLEAR beside it matches (F-317 M-gr3). */}
         <AutoSubmitSelect
-          id="communities-chain"
+          id={CHAIN_SELECT_ID}
           name="chain"
           defaultValue={chain ?? ""}
           className={FILTER_SELECT_CLASS}
@@ -463,12 +471,13 @@ function ChainDropdown({
         </button>
       </noscript>
       {chain !== null && (
-        <Link
+        <FocusOnClickLink
           href={buildCommunitiesHref({ scope, chain: null })}
+          focusId={CHAIN_SELECT_ID}
           className={`inline-flex min-h-[44px] items-center ${filterChipClass(false)}`}
         >
           CLEAR
-        </Link>
+        </FocusOnClickLink>
       )}
     </Form>
   );

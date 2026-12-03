@@ -171,6 +171,24 @@ describe("AutoSubmitSelect applies on change", () => {
     expect(screen.getByLabelText("Chain")).toBe(select);
     expect(document.activeElement).toBe(select);
   });
+
+  it("keeps a fresh pick while the page re-renders with the same defaultValue (before its navigation lands)", () => {
+    // The resync must follow a CHANGED defaultValue only. Run on every render,
+    // it would undo the pick on any re-render that comes first.
+    const view = (chain: string) => (
+      <form onSubmit={(e) => e.preventDefault()}>
+        <AutoSubmitSelect aria-label="Chain" name="chain" defaultValue={chain}>
+          <option value="">All</option>
+          <option value="cosmos">Cosmos</option>
+        </AutoSubmitSelect>
+      </form>
+    );
+    const { rerender } = render(view(""));
+    const select = screen.getByLabelText("Chain") as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "cosmos" } });
+    rerender(view(""));
+    expect(select.value).toBe("cosmos");
+  });
 });
 
 describe("Communities and its Halls tab take the kit", () => {

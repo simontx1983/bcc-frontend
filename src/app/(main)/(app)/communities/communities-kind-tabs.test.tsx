@@ -53,6 +53,15 @@ vi.mock("@/components/communities/HallsTabPanel", () => ({
   loadHalls: async () => ({ result: null, error: null }),
 }));
 vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
+// CLEAR's focus move is unit-tested in focus-on-click-link.test.tsx; here,
+// only where it sends focus.
+vi.mock("@/components/ui/FocusOnClickLink", () => ({
+  FocusOnClickLink: ({ href, focusId, className, children }: { href: string; focusId: string; className?: string; children: ReactNode }) => (
+    <a href={href} data-focus-id={focusId} className={className}>
+      {children}
+    </a>
+  ),
+}));
 
 const { default: CommunitiesPage, generateMetadata } = await import("./page");
 const kinds = await import("@/components/communities/community-kind-tabs");
@@ -150,6 +159,10 @@ describe("a kind tab's list", () => {
     expect(form?.querySelector('input[type="hidden"][name="tab"]')?.getAttribute("value")).toBe("gated");
     expect(form?.querySelector('input[name="mine"]')).toBeNull();
     expect(screen.getByRole("link", { name: "CLEAR" }).getAttribute("href")).toBe("/communities?tab=gated");
+    // CLEAR removes itself, so it leaves focus on the chain select.
+    const focusId = screen.getByRole("link", { name: "CLEAR" }).getAttribute("data-focus-id");
+    expect(focusId).not.toBeNull();
+    expect(document.getElementById(focusId!)).toBe(screen.getByLabelText("CHAIN"));
     expect(screen.getByRole("link", { name: "← Previous" }).getAttribute("href")).toBe("/communities?tab=gated&chain=cosmos");
     expect(screen.getByRole("link", { name: "Next →" }).getAttribute("href")).toBe("/communities?tab=gated&chain=cosmos&page=3");
   });
@@ -213,7 +226,7 @@ describe("empty states say plainly what's missing", () => {
     await show({ tab: "delegators" });
     const heading = screen.getByRole("heading", { name: "No validator has opened a delegator group." });
     const panel = heading.closest(".bcc-panel") as HTMLElement;
-    expect(within(panel).getByText(/^A validator's operator can open one from the validator's page/)).toBeTruthy();
+    expect(within(panel).getByText(/^A validator's operator can create one from the validator's page and set the minimum delegation\./)).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "BROWSE VALIDATORS →" }).getAttribute("href")).toBe("/explore");
     // The header's "Sign in to create" is outside the panel; the panel asks for no sign-in.
     expect(within(panel).queryByText(/sign in/i)).toBeNull();

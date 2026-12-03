@@ -61,8 +61,12 @@ export function openTagAt(src: string, start: number): string {
   throw new Error(`unterminated tag at ${start}`);
 }
 
-/** Every `<tag …>` opening tag in `src`, in source order. */
-export function openTags(src: string, tag: "button" | "select" | "input" | "Link"): string[] {
+/**
+ * Every `<tag …>` opening tag in `src`, in source order. `FocusOnClickLink`
+ * is a next/link that moves focus when followed (a filter's CLEAR), so it's
+ * a link to scan like `Link`.
+ */
+export function openTags(src: string, tag: "button" | "select" | "input" | "Link" | "FocusOnClickLink"): string[] {
   const out: string[] = [];
   const re = new RegExp(`<${tag}[\\s>]`, "g");
   for (let m = re.exec(src); m !== null; m = re.exec(src)) {
