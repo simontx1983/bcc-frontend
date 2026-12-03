@@ -11,6 +11,7 @@
  *      the claim CTA, /communities and /explore.
  *   2c. Phase 2's: the composer, the feed, messages, and the member header's
  *      Watch, Write a review and Block.
+ *   2d. Phase 3's: settings.
  *   3. The ink-slab ratchet. A fixed `bg-ink` fill with `text-cardstock` is
  *      legitimate on a cream paper object (`.bcc-paper`, doctrine §5.3 B),
  *      but on a theme surface it all but vanishes on the dark page (testnet
@@ -236,6 +237,46 @@ describe("2c. phase 2's surfaces use the roles", () => {
   });
 });
 
+describe("2d. phase 3's surfaces (settings) use the roles", () => {
+  // Every settings action is a role: a form's submit or save is primary, a
+  // per-row or inline save and an opening action secondary, the rest
+  // (retry, copy, unlink, disconnect, unblock, sign out others) quiet. They
+  // were ink slabs, cardstock slabs, accent fills and grey boxes on the
+  // theme panels. What stays in section 4: the pagers, the mentor switch,
+  // and the account-deletion pair.
+  const ROLES: Record<string, Partial<Record<"primary" | "secondary" | "quiet", number>>> = {
+    "AccountActivitySection.tsx": { quiet: 1 },
+    "ConnectionsSection.tsx": { quiet: 2, secondary: 1 },
+    "HandleSection.tsx": { primary: 1 },
+    "MessagesPrefsForm.tsx": { primary: 1 },
+    "RecoveryEmail.tsx": { primary: 2, secondary: 1 },
+    "SessionsRevokeSection.tsx": { quiet: 1 },
+    "WalletsSection.tsx": { primary: 1, quiet: 3 },
+    "profile/AccountSection.tsx": { primary: 2 },
+    "profile/BioEditor.tsx": { primary: 1 },
+    "profile/ProfileFieldsList.tsx": { secondary: 1 },
+    "profile/ProfileHero.tsx": { primary: 1, secondary: 1 },
+    "profile/ProfilePrefsSection.tsx": { primary: 1 },
+  };
+  for (const [file, want] of Object.entries(ROLES)) {
+    it(file, () => {
+      const src = read(`src/components/settings/${file}`);
+      const got: Record<string, number> = {};
+      for (const m of src.matchAll(/BUTTON_ROLE\.(primary|secondary|quiet)\b/g)) got[m[1] ?? ""] = (got[m[1] ?? ""] ?? 0) + 1;
+      expect(got).toEqual(want);
+    });
+  }
+
+  it("SAVE PREFERENCES dims until there's a change; UNBLOCK dims while it works", () => {
+    expect(read("src/components/settings/NotificationPrefsForm.tsx")).toContain(
+      'className={buttonRoleClass("primary", !dirty || disabled)}',
+    );
+    expect(read("src/components/settings/BlocksList.tsx")).toContain(
+      'className={buttonRoleClass("quiet", pendingIds.has(entry.user_id))}',
+    );
+  });
+});
+
 /** Files under src with fixed ink-slab lines today (bg-ink with text-cardstock on one line), and how many. */
 const INK_SLABS: Record<string, number> = {
   // Vibe audit #9 retired two on /communities (the selected scope pill and
@@ -258,13 +299,6 @@ const INK_SLABS: Record<string, number> = {
   "src/components/onchain/NftPickerModal.tsx": 1,
   "src/components/onchain/NftShowcaseSettings.tsx": 1,
   "src/components/profile/ReportMemberModal.tsx": 1,
-  "src/components/settings/ConnectionsSection.tsx": 1,
-  "src/components/settings/MessagesPrefsForm.tsx": 1,
-  "src/components/settings/NotificationPrefsForm.tsx": 1,
-  "src/components/settings/profile/AccountSection.tsx": 2,
-  "src/components/settings/profile/ProfileFieldsList.tsx": 1,
-  "src/components/settings/profile/ProfileHero.tsx": 2,
-  "src/components/settings/profile/ProfilePrefsSection.tsx": 1,
 };
 
 const INK = /(^|[\s"'`{])bg-ink(?![\w/-])/;
@@ -404,22 +438,16 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/profile/panels/PhotosPanel.tsx": 2,
   "src/components/profile/panels/WatchingPanel.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,
-  "src/components/settings/AccountActivitySection.tsx": 4,
-  "src/components/settings/BlocksList.tsx": 3,
-  "src/components/settings/ConnectionsSection.tsx": 3,
-  "src/components/settings/HandleSection.tsx": 1,
-  "src/components/settings/MessagesPrefsForm.tsx": 1,
-  "src/components/settings/NotificationPrefsForm.tsx": 1,
-  "src/components/settings/RecoveryEmail.tsx": 3,
-  "src/components/settings/SessionsRevokeSection.tsx": 1,
-  "src/components/settings/WalletsSection.tsx": 4,
-  "src/components/settings/profile/AccountSection.tsx": 2,
-  "src/components/settings/profile/BioEditor.tsx": 1,
+  // Chips: the activity list's pager (NEWER / OLDER, and NEWER in the error state).
+  "src/components/settings/AccountActivitySection.tsx": 3,
+  // Chips: the block list's pager.
+  "src/components/settings/BlocksList.tsx": 2,
+  // Destructive: DELETE ACCOUNT and its confirm keep the safety edge and
+  // fill (the roles have no destructive variant; an open question for the
+  // coordinator in A9 phase 3).
   "src/components/settings/profile/DeleteAccountCard.tsx": 2,
+  // Not an action: the mentor listing's on / off switch (role="switch").
   "src/components/settings/profile/MentorSettingsSection.tsx": 1,
-  "src/components/settings/profile/ProfileFieldsList.tsx": 1,
-  "src/components/settings/profile/ProfileHero.tsx": 2,
-  "src/components/settings/profile/ProfilePrefsSection.tsx": 1,
   "src/components/ui/ActionMenu.tsx": 1,
   // Chips: the pager's PREV / NEXT (§5.9's compact family, 36px).
   "src/components/ui/PagerNav.tsx": 2,
@@ -480,8 +508,7 @@ describe("4. the hand-rolled button ratchet", () => {
   for (const f of sourceFiles()) {
     if (!f.rel.endsWith(".tsx") || f.rel.endsWith(".test.tsx")) continue;
     const code = stripComments(f.code, f.rel);
-    const n = buttonTags(code).filter((t) => handRolledTag(t, code, f.abs)).length;
-    if (n > 0) found[`src/${f.rel}`] = n;
+    const n = buttonTags(code).filter((t) => handRolledTag(t, code, f.abs)).length;    if (n > 0) found[`src/${f.rel}`] = n;
   }
 
   it("the hand-rolled buttons are exactly the counted ones: a new one fails, a removed one updates the list", () => {

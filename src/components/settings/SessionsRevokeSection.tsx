@@ -34,6 +34,7 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useLogoutEverywhere } from "@/hooks/useAccount";
 import { BccApiError } from "@/lib/api/types";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_unauthorized: "Sign in required.",
@@ -83,7 +84,7 @@ export function SessionsRevokeSection() {
           setServerError(null);
           setConfirming(true);
         }}
-        className="bcc-mono mt-3 border-2 border-bcc-border/50 px-4 py-2 text-[11px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
+        className={`${BUTTON_ROLE.quiet} mt-3`}
       >
         Sign out everywhere…
       </button>

@@ -232,7 +232,6 @@ const APPROVED_SURVIVORS: readonly string[] = [
     "src/components/profile/StandingFileBody.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">",
     "src/components/settings/CommunitiesList.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
     "src/components/settings/CommunitiesList.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
-    "src/components/settings/NotificationPrefsForm.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
     "src/components/ui/LoadFailure.tsx :: glyph: \"text-[var(--bcc-text-muted)]\","
 ];
 
@@ -246,15 +245,16 @@ describe("closure invariant — every surviving muted use is exempt", () => {
   // 28 since A9 phase 2: the composer's three submits, the report dialog's
   // submit, and ReviewCallout's WRITE A REVIEW and REMOVING… are on the
   // button roles (a locked or busy role dims; the gated look is readable).
-  it("there are exactly 28 survivors", () => {
-    expect(HITS).toHaveLength(28);
+  // 27 since A9 phase 3: NotificationPrefsForm's SAVE PREFERENCES is too.
+  it("there are exactly 27 survivors", () => {
+    expect(HITS).toHaveLength(27);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(28);
+    expect(APPROVED_SURVIVORS).toHaveLength(27);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -285,7 +285,8 @@ describe("closure invariant — every surviving muted use is exempt", () => {
       // 19: its REMOVING… arm went with A9 phase 1b.
       // 13: A9 phase 2 (the composer's 3 submits, the report submit,
       // ReviewCallout's 2).
-      "disabled-inline": 13,
+      // 12: A9 phase 3 (NotificationPrefsForm's SAVE PREFERENCES).
+      "disabled-inline": 12,
       "disabled-branch": 4,
       // "disabled-guard": 0 since 2026-12-03. Its one member was
       // AttestationActionCluster's locked button, readable now (audit #4).
@@ -351,15 +352,16 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
   // dialog's submit are on the button roles.
   it("E4 kept its 6", () => expect(count(E4)).toBe(6));
   it("E5 kept its 4", () => expect(count(E5)).toBe(4));
-  it("14 in total, plus E6's 13 and #203's 1, is the whole set", () => {
+  it("14 in total, plus E6's 12 and #203's 1, is the whole set", () => {
     expect(count([...E3, ...E4, ...E5])).toBe(14);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
     // #203 widened it. 16 from E6 since 2026-12-03: EndorseButton's locked
     // VOUCH is readable now (credibility audit #4). 15 since A9 phase 1b:
     // its REMOVING… arm is on the button system. 13 since A9 phase 2:
-    // ReviewCallout's two are on the roles.
-    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(14);
+    // ReviewCallout's two are on the roles. 12 since A9 phase 3:
+    // NotificationPrefsForm's SAVE PREFERENCES is on the roles.
+    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(13);
   });
 });
 
