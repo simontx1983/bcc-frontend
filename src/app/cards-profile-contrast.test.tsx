@@ -323,21 +323,29 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     const branch = src.slice(i, src.indexOf("`;", src.indexOf("return", i)));
     expect(branch).toContain("border-dashed border-bcc-border-strong text-bcc-text-secondary");
     expect(branch).not.toContain("text-bcc-text-muted");
+    // The hint is the shared visible reason (F-321), tied to the button,
+    // not a hand-styled safety-orange line.
+    expect(src).toContain("<DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>");
+    expect(src).toContain("aria-describedby={showUnlockHint ? reasonId : undefined}");
     const hint = src.slice(src.indexOf("{showUnlockHint && ("), src.indexOf("{permission.unlock_hint}"));
-    expect(hint).toContain("text-bcc-text-secondary");
     expect(hint).not.toContain("text-bcc-text-safety");
+    expect(read("src/components/ui/DisabledReason.tsx")).toContain('"text-bcc-text-secondary"');
   });
 
   it("EndorseButton's locked VOUCH (a page's \"Act on this page\") is the same readable locked button", () => {
     const src = read("src/components/endorse/EndorseButton.tsx");
     expect(src).toContain(': "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary")');
     expect(src).not.toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
+    // Pending ("VOUCHING…") is busy, not locked: its own arm, a wait cursor.
+    expect(src).toContain('? "cursor-wait bg-cardstock text-ink ring-1 ring-cardstock-edge"');
   });
 
-  // The cluster renders on the trust card and the entity "Act on this page"
-  // panel: the page surface and the raised one, in both themes.
+  // Where the locked buttons actually sit: the `.bcc-panel` of the trust card
+  // and of a page's "Act on this page" block (--bcc-surface), and the page
+  // background (a member's header with Back and Report, and an entity's
+  // DetailHeader have none). Both themes.
   for (const theme of ["light", "dark"] as const) {
-    for (const surface of ["var(--bcc-surface)", "var(--bcc-surface-raised)"]) {
+    for (const surface of ["var(--bcc-surface)", "var(--bcc-bg)"]) {
       it(`the locked label and hint clear 4.5:1 on ${surface} in ${theme}`, () => {
         expect(tokenContrast("var(--bcc-text-secondary)", surface, theme)).toBeGreaterThanOrEqual(4.5);
       });

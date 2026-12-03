@@ -34,8 +34,15 @@ export type ButtonRole = keyof typeof BUTTON_ROLE;
  * A locked button keeps its role and dims as `.bcc-btn:disabled` does. For
  * buttons locked with `aria-disabled` (they keep keyboard focus, F-317
  * M-gr2), which the `:disabled` rule can't see.
+ *
+ * Keyed on the attribute (`aria-disabled:`), the repo's pattern from
+ * EntityWatchButton and MemberFollowButton. A plain `opacity-[0.45]` is
+ * (0,1,0) and lost to the roles' `:hover { opacity: 1 }` at (0,2,0), so a
+ * locked button ("Saving…") flashed back to full strength under the
+ * pointer. The variant compiles to `[aria-disabled="true"]` at (0,2,0) and
+ * is emitted after the role hovers, so it holds on hover too.
  */
-export const BUTTON_LOCKED = "cursor-not-allowed opacity-[0.45]";
+export const BUTTON_LOCKED = "aria-disabled:cursor-not-allowed aria-disabled:opacity-[0.45]";
 
 /** The role's classes, plus the locked dimming when `locked`. */
 export function buttonRoleClass(role: ButtonRole, locked = false): string {

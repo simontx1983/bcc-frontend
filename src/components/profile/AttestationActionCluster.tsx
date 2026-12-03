@@ -51,9 +51,10 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
 // so its chunk stays out of the profile bundle until then.
@@ -527,6 +528,8 @@ function ActionButton({
   // Hooks run before the §N7 structural-deny early return so React's
   // rules-of-hooks ordering invariant holds across renders.
   const prevIsCast = useRef(isCast);
+  // Ties the locked button to its visible reason for assistive tech.
+  const reasonId = useId();
   const [flashing, setFlashing] = useState(false);
   useEffect(() => {
     if (!prevIsCast.current && isCast) {
@@ -577,6 +580,7 @@ function ActionButton({
         disabled={!isEnabled}
         aria-disabled={!isEnabled}
         aria-busy={isPending}
+        aria-describedby={showUnlockHint ? reasonId : undefined}
         onClick={onClick}
         className={`${className} ${flashClass}`}
       >
@@ -598,14 +602,10 @@ function ActionButton({
         </p>
       )}
       {showUnlockHint && (
-        // Guidance, not a warning: secondary text, not safety orange, which
-        // read as an error under each locked button (audit 2026-12-03, #4).
-        <p
-          className="bcc-mono pl-1 leading-snug text-bcc-text-secondary"
-          style={{ fontSize: "11px", letterSpacing: "0.12em" }}
-        >
-          {permission.unlock_hint}
-        </p>
+        // Guidance, not a warning: the shared visible reason (F-321), linked
+        // to the button by aria-describedby. Was a hand-styled safety-orange
+        // line that read as an error (credibility audit 2026-12-03, #4).
+        <DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>
       )}
     </div>
   );

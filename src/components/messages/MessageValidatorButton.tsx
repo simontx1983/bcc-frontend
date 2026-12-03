@@ -52,6 +52,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import type { CardMessaging, CardPermissions } from "@/lib/api/types";
 import { reasonCode } from "@/lib/permissions";
 import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
@@ -110,20 +111,24 @@ export function MessageValidatorButton({
           </Link>
         );
       }
+      // The shared visible reason (F-321), linked by aria-describedby, as on
+      // the attestation cluster and a page's VOUCH. It was a 10px
+      // safety-orange line that read as a warning (audit 2026-12-03, #4).
+      // A server component, so the id comes from the page, not useId.
+      const reasonId = `message-validator-${pageId}-reason`;
       return (
         <div className="flex w-fit flex-col gap-1">
           <button
             type="button"
             disabled
             aria-disabled
+            aria-describedby={reasonId}
             title={action.hint}
             className={BUTTON_CLASS}
           >
             {action.label}
           </button>
-          <p className="bcc-mono pl-1 text-[10px] leading-snug tracking-[0.14em] text-bcc-text-safety">
-            {action.hint}
-          </p>
+          <DisabledReason id={reasonId}>{action.hint}</DisabledReason>
         </div>
       );
     }

@@ -17,11 +17,12 @@
  * A class can't be measured in jsdom, so this reads the source, as the
  * repo's other token guards do.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { sourceFiles } from "@/app/source-tree.testing";
 import { classesOf, MECHANISM } from "@/app/tap-target-scan.testing";
 import { BUTTON_LOCKED, BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 
@@ -41,8 +42,17 @@ describe("1. the roles stay on the button system", () => {
   it("a locked button keeps its role and dims like .bcc-btn:disabled", () => {
     expect(buttonRoleClass("primary", true)).toBe(`${BUTTON_ROLE.primary} ${BUTTON_LOCKED}`);
     expect(buttonRoleClass("quiet")).toBe(BUTTON_ROLE.quiet);
-    expect(BUTTON_LOCKED.split(" ")).toEqual(["cursor-not-allowed", "opacity-[0.45]"]);
+    expect(BUTTON_LOCKED.split(" ")).toEqual(["aria-disabled:cursor-not-allowed", "aria-disabled:opacity-[0.45]"]);
     expect(read("src/app/globals.css")).toMatch(/\.bcc-btn:disabled \{\s*opacity: 0\.45;/);
+  });
+
+  it("the dimming holds on hover: keyed on aria-disabled, never a plain utility the role's :hover beats", () => {
+    // A plain `opacity-[0.45]` is (0,1,0); `.bcc-btn-primary:hover { opacity: 1 }`
+    // and its siblings are (0,2,0) and won, so a locked button un-dimmed under
+    // the pointer. The `aria-disabled:` variant is (0,2,0) and Tailwind emits
+    // variants after the custom CSS, so it wins on order.
+    for (const cls of BUTTON_LOCKED.split(" ")) expect(cls).toMatch(/^aria-disabled:/);
+    expect(read("src/app/globals.css")).toMatch(/\.bcc-btn-(primary|outline|ghost):hover \{[^}]*opacity: 1/);
   });
 
   it("the tap-target scanner (F-317, F-440) resolves a role to its real classes, never by name", () => {
@@ -112,18 +122,13 @@ const INK_SLABS: Record<string, number> = {
 const INK = /(^|[\s"'`{])bg-ink(?![\w/-])/;
 const ON_INK = /(^|[\s"'`{:])text-cardstock(?![\w/-])/;
 
-function walk(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
-  );
-}
-
 describe("3. the ink-slab ratchet", () => {
   const found: Record<string, number> = {};
-  for (const abs of walk(resolve(ROOT, "src"))) {
-    if (!abs.endsWith(".tsx") || abs.endsWith(".test.tsx")) continue;
-    const n = readFileSync(abs, "utf-8").split(/\r?\n/).filter((l) => INK.test(l) && ON_INK.test(l)).length;
-    if (n > 0) found[abs.slice(ROOT.length + 1).split(sep).join("/")] = n;
+  // The shared walk (source-tree.testing), as the repo's other source scans use.
+  for (const f of sourceFiles()) {
+    if (!f.rel.endsWith(".tsx") || f.rel.endsWith(".test.tsx")) continue;
+    const n = f.code.split(/\r?\n/).filter((l) => INK.test(l) && ON_INK.test(l)).length;
+    if (n > 0) found[`src/${f.rel}`] = n;
   }
 
   it("the slabs are exactly the counted ones: a new one fails, a removed one updates the list", () => {
