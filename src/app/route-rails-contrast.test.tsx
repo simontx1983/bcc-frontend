@@ -56,6 +56,7 @@ import { resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { RouteRail } from "@/components/layout/RouteRail";
 
 const APP = "src/app/(main)/(app)";
@@ -136,7 +137,8 @@ function escaped(s: string): string {
  * documentation that exists precisely to prevent the confusion.
  */
 function code(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  // Every file read here is a .tsx component.
+  return stripComments(src, "component.tsx");
 }
 
 // ─────────────────────────────────────────────────────────────────────────

@@ -59,6 +59,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { counterToneClass } from "@/lib/counter-tone";
 
 const CSS = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8");
@@ -194,9 +195,7 @@ describe("counterToneClass — the shared ladder", () => {
   it("the top rung is the error-text token, never safety or muted (#205)", () => {
     // Comments stripped: the header explains WHICH token this replaced, so
     // asserting on raw text would fail on the documentation itself.
-    const body = read("src/lib/counter-tone.ts")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/^\s*\/\/.*$/gm, "");
+    const body = stripComments(read("src/lib/counter-tone.ts"), "src/lib/counter-tone.ts");
     expect(body).toContain("text-bcc-text-error");
     expect(body).not.toContain("text-safety");
     expect(body).not.toContain("bcc-text-muted");
