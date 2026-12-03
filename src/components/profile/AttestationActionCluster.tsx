@@ -366,50 +366,57 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
           path is the quiet right channel." Mobile collapses to a single
           column with reading order: VOUCH → BACK → REPORT — the
           trust buttons stack above the moderation action so the hierarchy
-          survives the reflow. */}
-      {props.canVouch !== undefined && (
-        <ActionButton
-          label={
-            isVouchPending
-              ? hasVouched
-                ? "REVOKING…"
-                : "VOUCHING…"
-              : hasVouched
-                ? "VOUCHED"
-                : "VOUCH"
-          }
-          description="Trust signal. Not a like."
-          permission={props.canVouch}
-          isCast={hasVouched}
-          tone="positive"
-          size="primary"
-          onClick={canMutate ? handleVouchClick : undefined}
-          isPending={isVouchPending}
-        />
-      )}
+          survives the reflow.
+          VOUCH and BACK share one wrapper in the left column: placed by DOM
+          order alone, BACK fell into the narrow right column and REPORT
+          wrapped under VOUCH (member header review, 2026-12-03). */}
+      {(props.canVouch !== undefined || props.canStandBehind !== undefined) && (
+        <div className="flex w-full flex-col gap-2">
+          {props.canVouch !== undefined && (
+            <ActionButton
+              label={
+                isVouchPending
+                  ? hasVouched
+                    ? "REVOKING…"
+                    : "VOUCHING…"
+                  : hasVouched
+                    ? "VOUCHED"
+                    : "VOUCH"
+              }
+              description="Trust signal. Not a like."
+              permission={props.canVouch}
+              isCast={hasVouched}
+              tone="positive"
+              size="primary"
+              onClick={canMutate ? handleVouchClick : undefined}
+              isPending={isVouchPending}
+            />
+          )}
 
-      {props.canStandBehind !== undefined && (
-        <ActionButton
-          label={
-            isStandBehindPending
-              ? isStandingBehind
-                ? "REVOKING…"
-                : ATTESTATION_COPY.backing_pending
-              : isStandingBehind
-                ? ATTESTATION_COPY.backing_active
-                : formatBackLabel(
-                    props.standBehindSlotsUsed,
-                    props.standBehindSlotsTotal,
-                  )
-          }
-          description="Strongest conviction. Not a follow."
-          permission={props.canStandBehind}
-          isCast={isStandingBehind}
-          tone="conviction"
-          size="primary"
-          onClick={canMutate ? handleStandBehindClick : undefined}
-          isPending={isStandBehindPending}
-        />
+          {props.canStandBehind !== undefined && (
+            <ActionButton
+              label={
+                isStandBehindPending
+                  ? isStandingBehind
+                    ? "REVOKING…"
+                    : ATTESTATION_COPY.backing_pending
+                  : isStandingBehind
+                    ? ATTESTATION_COPY.backing_active
+                    : formatBackLabel(
+                        props.standBehindSlotsUsed,
+                        props.standBehindSlotsTotal,
+                      )
+              }
+              description="Strongest conviction. Not a follow."
+              permission={props.canStandBehind}
+              isCast={isStandingBehind}
+              tone="conviction"
+              size="primary"
+              onClick={canMutate ? handleStandBehindClick : undefined}
+              isPending={isStandBehindPending}
+            />
+          )}
+        </div>
       )}
 
       {props.canReport !== undefined && (

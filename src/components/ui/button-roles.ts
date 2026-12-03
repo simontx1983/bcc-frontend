@@ -21,12 +21,18 @@
  * A plain module (no "use client", no hooks): server components use it too.
  */
 
-const SIZE = "bcc-btn min-h-[44px] w-fit px-5 tracking-[0.2em]";
+/**
+ * The roles' shared base: `.bcc-btn` at the roles' size. BUTTON_GATED goes
+ * on this (the size the button has when it unlocks), not on a role class:
+ * a role's `:hover` still answers the pointer on a locked button
+ * (`.bcc-btn-outline:hover` fills it with the accent tint).
+ */
+export const BUTTON_SIZE = "bcc-btn min-h-[44px] w-fit px-5 tracking-[0.2em]";
 
 export const BUTTON_ROLE = {
-  primary: `${SIZE} bcc-btn-primary`,
-  secondary: `${SIZE} bcc-btn-outline`,
-  quiet: `${SIZE} bcc-btn-ghost`,
+  primary: `${BUTTON_SIZE} bcc-btn-primary`,
+  secondary: `${BUTTON_SIZE} bcc-btn-outline`,
+  quiet: `${BUTTON_SIZE} bcc-btn-ghost`,
 } as const;
 
 export type ButtonRole = keyof typeof BUTTON_ROLE;

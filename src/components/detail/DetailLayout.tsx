@@ -258,8 +258,8 @@ export function DetailHeader({
 
 /**
  * A fact chip for the header's `chips` row: mono, uppercase, a strong
- * border on no fill, secondary text. Shared by the detail pages (entity,
- * member) so their chips read alike.
+ * border on no fill, secondary text, and no dot (a dot means trust).
+ * Shared by the detail pages (entity, member) so their chips read alike.
  */
 export function DetailChip({ children }: { children: ReactNode }) {
   return (

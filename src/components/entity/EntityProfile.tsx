@@ -469,7 +469,6 @@ function WarningChip({ warning }: { warning: StandingWarning }) {
   );
 }
 
-/** A plain fact chip in the header (no dot: a dot means trust). */
 /**
  * The Facts block: a validator's status, commission, voting rank and
  * delegator count, formatted exactly as the On-chain tab formats them

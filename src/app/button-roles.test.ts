@@ -29,7 +29,7 @@ import { describe, expect, it } from "vitest";
 
 import { sourceFiles } from "@/app/source-tree.testing";
 import { classesOf, MECHANISM, openTags } from "@/app/tap-target-scan.testing";
-import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
+import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/components/ui/button-roles";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(resolve(ROOT, p), "utf-8");
@@ -41,6 +41,8 @@ describe("1. the roles stay on the button system", () => {
       const classes = cls.split(" ");
       expect(classes).toEqual(expect.arrayContaining(["bcc-btn", roleClass[role as keyof typeof roleClass], "min-h-[44px]"]));
       expect(cls).not.toMatch(/\bbg-ink\b|\btext-cardstock\b/);
+      // One shared base, which a gated button takes without the role class.
+      expect(cls.startsWith(`${BUTTON_SIZE} `)).toBe(true);
     });
   }
 

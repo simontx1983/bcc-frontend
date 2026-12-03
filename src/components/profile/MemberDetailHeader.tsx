@@ -239,7 +239,8 @@ function VerificationChips({ profile }: { profile: MemberProfile }) {
   if (items.length === 0) return null;
 
   return (
-    <ul className="contents" data-testid="member-header-verifications">
+    // role="list": `display: contents` drops list semantics in older Safari.
+    <ul role="list" className="contents" data-testid="member-header-verifications">
       {items.map((item) => (
         <li key={item.key} className="inline-flex">
           <DetailChip>

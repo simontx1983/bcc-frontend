@@ -156,6 +156,8 @@ describe("MemberDetailHeader: what it shows", () => {
     expect(screen.getByText("JOURNEYMAN")).toBeInTheDocument();
     expect(screen.getByText("GOOD STANDING")).toBeInTheDocument();
     const line = screen.getByTestId("member-header-verifications");
+    // `display: contents` drops list semantics in older Safari; the role keeps them.
+    expect(line).toHaveAttribute("role", "list");
     expect(line.textContent).toContain("3 VOUCH");
     expect(line.textContent).toContain("1 BACKS");
     expect(line.textContent).toContain("X");
@@ -250,6 +252,8 @@ describe("MemberDetailHeader: actions", () => {
     for (const name of ["Watch", "Message", "Write a review"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
+    // Block self-hides via can_block; signed out it still mounts.
+    expect(screen.getByRole("button", { name: "Block" })).toBeInTheDocument();
   });
 
   it("the owner: Edit profile and the recovery-email nudge, both on their own handle; no visitor actions", () => {
