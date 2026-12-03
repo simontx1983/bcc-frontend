@@ -158,9 +158,13 @@ function section(rule: CssRule): number {
  * selector wins; on a tie, the one that lands later.
  */
 export function overrides(a: CssRule, selA: string, b: CssRule, selB: string): boolean {
-  const d = compare(specificity(selA), specificity(selB));
-  if (d !== 0) return d > 0;
+  // Sections first, so a layer Tailwind doesn't move throws whatever the
+  // specificities. Tailwind passes such a layer through as a native one, and
+  // then an unlayered rule beats it at any specificity: comparing
+  // specificity first could pass a pair the browser resolves the other way.
   const sa = section(a);
   const sb = section(b);
+  const d = compare(specificity(selA), specificity(selB));
+  if (d !== 0) return d > 0;
   return sa !== sb ? sa > sb : a.index > b.index;
 }
