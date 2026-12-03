@@ -44,6 +44,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { CardFrontFace } from "@/components/cards/CardFrontFace";
+import { zeroStatDashName } from "@/components/cards/community-zero-stat";
 import type { Card, CardPermissionEntry } from "@/lib/api/types";
 
 const denied = (): CardPermissionEntry => ({
@@ -146,5 +147,56 @@ describe("CardFrontFace handle line (A6)", () => {
     expect(screen.getByText("@perseverance-🇩🇪-juno-9dgnc2")).toBeInTheDocument();
     expect(screen.queryByText(`@${raw}`)).toBeNull();
     expect(screen.getByRole("link", { name: "Open Anvil Validator" }).getAttribute("href")).toBe(`/v/${raw}`);
+  });
+});
+
+describe("CardFrontFace stats row: a community's zero is a named dash (A12 follow-up)", () => {
+  afterEach(cleanup);
+
+  const stat = (key: string, label: string, raw: number) => ({ key, label, value: String(raw), raw, format: "count" as const });
+
+  it("a community card shows '—' for a count of 0, named for what it means; other values as sent", () => {
+    const card = {
+      ...makeCard(),
+      card_kind: "community" as const,
+      stats: [stat("posts_7d", "Posts (7d)", 0), stat("active", "Active", 3), { key: "access", label: "Access", value: "Public", format: "text" as const }],
+    };
+    render(<CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} />);
+    const dash = screen.getByRole("img", { name: "No posts in the last 7 days" });
+    expect(dash.textContent).toBe("—");
+    // Same slot, same type: the dash sits in the value's own span.
+    expect(dash.parentElement?.className).toBe("bcc-stencil");
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("Public")).toBeInTheDocument();
+    expect(screen.queryByText("0")).toBeNull();
+  });
+
+  it("a trading or project card keeps its zeros", () => {
+    const card = { ...makeCard(), stats: [stat("trust", "Trust", 50), stat("reviews", "Reviews", 0)] };
+    render(<CardFrontFace card={card} kindColor="var(--kind-validator)" flipped={false} onFlip={() => {}} isPulled={false} />);
+    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^No / })).toBeNull();
+  });
+});
+
+describe("zeroStatDashName", () => {
+  const stat = (key: string, label: string, raw: number, format: "count" | "score" = "count") => ({ key, label, value: String(raw), raw, format });
+
+  it("names each community count by its contract meaning", () => {
+    expect(zeroStatDashName("community", stat("posts_7d", "Posts (7d)", 0))).toBe("No posts in the last 7 days");
+    expect(zeroStatDashName("community", stat("active", "Active", 0))).toBe("No one posted in the last 7 days");
+    expect(zeroStatDashName("community", stat("members", "Members", 0))).toBe("No members");
+    expect(zeroStatDashName("community", stat("validators", "Validators", 0))).toBe("No validators indexed for this chain");
+    expect(zeroStatDashName("community", stat("threads", "Threads", 0))).toBe("Threads: none");
+  });
+
+  it("only a community's count of exactly 0", () => {
+    expect(zeroStatDashName("community", stat("posts_7d", "Posts (7d)", 1))).toBeNull();
+    expect(zeroStatDashName("community", stat("trust", "Trust", 0, "score"))).toBeNull();
+    for (const kind of ["validator", "project", "creator", "member"] as const) {
+      expect(zeroStatDashName(kind, stat("reviews", "Reviews", 0))).toBeNull();
+    }
+    // A key named like an Object.prototype member is not a name.
+    expect(zeroStatDashName("community", stat("constructor", "Constructor", 0))).toBe("Constructor: none");
   });
 });
