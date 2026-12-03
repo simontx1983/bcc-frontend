@@ -34,7 +34,7 @@ export function standingWarning(card: AlarmFields): StandingWarning | null {
 
   if (flags.includes("suspended")) return standing("Suspended");
   // A jailed validator is live financial risk. The on-chain strip does
-  // state it, but in 9px grey as a fact among facts; this announces it.
+  // state it, but in small grey type as a fact among facts; this announces it.
   if (card.onchain_signals?.status === "jailed") return { text: "Jailed on-chain", source: "onchain" };
   if (negative?.under_review === true || flags.includes("under_review")) return standing("Under review");
   if (flags.includes("shadow_limited")) return standing("Limited");

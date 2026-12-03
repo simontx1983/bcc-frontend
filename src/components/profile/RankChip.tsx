@@ -59,7 +59,7 @@ interface RankChipProps {
    * "compact" — directory rows / member cards (10px text, 6px dot).
    * "micro" — composer identity header, sized to sit beside a name
    * line without exceeding the avatar's height (9px text, 5px dot).
-   * "card" — the trading card's header right slot (9.5px text, 7px dot,
+   * "card" — the trading card's header right slot (10px text, 7px dot,
    * wider tracking). Sized against the kind word it sits opposite.
    * All sizes keep the dot proportionally smaller than the rank word.
    */

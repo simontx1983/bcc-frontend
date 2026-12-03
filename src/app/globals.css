@@ -3323,7 +3323,7 @@
     padding: 0 9px;
     border-radius: 9999px;
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 9px;
+    font-size: 10px; /* the micro-label floor (A14) */
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -3376,7 +3376,7 @@
     background: transparent;
     color: var(--bcc-text-secondary);
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 9px;
+    font-size: 10px; /* the micro-label floor (A14) */
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;

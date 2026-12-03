@@ -233,7 +233,7 @@ function CardHeader({ card }: { card: Card }) {
  * dots would make users learn five trust dots plus an open-ended set of
  * chain dots.
  *
- * Weight 600 because mono at 9.5px with 0.17em tracking reads thin at
+ * Weight 600 because mono at 10px with 0.17em tracking reads thin at
  * the default weight.
  */
 function ChainPill({ slug }: { slug: string }) {
