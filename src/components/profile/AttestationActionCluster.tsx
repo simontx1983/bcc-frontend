@@ -666,8 +666,10 @@ function buttonClassFor(
     // No verified fill behind that label. A verified tint under verified text
     // lifts the background toward the text and costs ~0.9 of contrast — on a
     // dark card it lands at 4.16:1. The hover feedback is a neutral surface
-    // wash, which changes the background without closing that gap.
-    return `${base} border border-verified/60 text-verified hover:bg-bcc-surface-hover`;
+    // wash, which changes the background without closing that gap: the
+    // RAISED surface (4.72:1 in dark), as `.bcc-btn-vouch-on:hover` uses.
+    // `--bcc-surface-hover` measured 4.44:1 under verified text.
+    return `${base} border border-verified/60 text-verified hover:bg-bcc-surface-raised`;
   }
   switch (tone) {
     case "conviction":

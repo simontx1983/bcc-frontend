@@ -427,7 +427,7 @@ export function GlobalSearch({
           setScope(v === "all" ? undefined : (v as SuggestionKind));
           setOpen(true);
         }}
-        className="bcc-mono shrink-0 rounded-sm border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-blueprint"
+        className="bcc-mono shrink-0 rounded-sm border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)]"
       >
         {SCOPE_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -463,7 +463,7 @@ export function GlobalSearch({
         placeholder={placeholder}
         className={
           inputClassName ??
-          "bcc-mono w-36 bg-bcc-surface-raised px-3 py-1.5 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-blueprint sm:w-48 md:w-64"
+          "bcc-mono w-36 bg-bcc-surface-raised px-3 py-1.5 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-[var(--bcc-focus-ring)] sm:w-48 md:w-64"
         }
       />
 
@@ -719,7 +719,12 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
       onMouseEnter={onHover}
       className={
         "flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left motion-safe:transition motion-safe:duration-bcc-fast " +
-        (active ? "bg-bcc-surface-active" : "bg-bcc-surface-raised hover:bg-bcc-surface-hover")
+        // The keyboard-active option: the fill alone was 1.15:1 against the
+        // other rows, so a 3px --bcc-accent-indicator bar marks it (>= 3:1 on
+        // the fill in both themes and accents, as the nav's active bar).
+        (active
+          ? "bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"
+          : "bg-bcc-surface-raised hover:bg-bcc-surface-hover")
       }
     >
       <span className="flex flex-col gap-0.5 overflow-hidden">

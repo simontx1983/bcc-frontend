@@ -44,6 +44,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { CardFrontFace } from "@/components/cards/CardFrontFace";
+import { showsZeroDash } from "@/components/cards/community-zero-stat";
 import type { Card, CardPermissionEntry } from "@/lib/api/types";
 
 const denied = (): CardPermissionEntry => ({
@@ -146,5 +147,67 @@ describe("CardFrontFace handle line (A6)", () => {
     expect(screen.getByText("@perseverance-🇩🇪-juno-9dgnc2")).toBeInTheDocument();
     expect(screen.queryByText(`@${raw}`)).toBeNull();
     expect(screen.getByRole("link", { name: "Open Anvil Validator" }).getAttribute("href")).toBe(`/v/${raw}`);
+  });
+});
+
+describe("CardFrontFace stats row: a community's zero shows as a dash (A12 follow-up)", () => {
+  afterEach(cleanup);
+
+  const stat = (key: string, label: string, raw: number) => ({ key, label, value: String(raw), raw, format: "count" as const });
+
+  it("a community card shows '—' for a count of 0, read as 'none' after its label; other values as sent", () => {
+    const card = {
+      ...makeCard(),
+      card_kind: "community" as const,
+      stats: [stat("posts_7d", "Posts (7d)", 0), stat("active", "Active", 3), { key: "access", label: "Access", value: "Public", format: "text" as const }],
+    };
+    render(<CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} />);
+    const dash = screen.getByText("—");
+    expect(dash).toHaveAttribute("aria-hidden", "true");
+    expect(dash.nextElementSibling?.className).toBe("sr-only");
+    expect(dash.nextElementSibling?.textContent).toBe("none");
+    // Same slot, same type: the dash sits in the value's own span.
+    expect(dash.parentElement?.className).toBe("bcc-stencil");
+    // The cell reads label then "none", as one run; no role="img" "graphic".
+    expect(dash.closest("div")?.textContent?.replace("—", "")).toBe("Posts (7d)none");
+    expect(document.querySelector('[role="img"]')).toBeNull();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("Public")).toBeInTheDocument();
+    expect(screen.queryByText("0")).toBeNull();
+  });
+
+  it("a count with no raw number shows its value verbatim, never a dash", () => {
+    // `raw` is optional on the wire: a dash needs the server's own 0.
+    const card = {
+      ...makeCard(),
+      card_kind: "community" as const,
+      stats: [{ key: "posts_7d", label: "Posts (7d)", value: "0", format: "count" as const }],
+    };
+    render(<CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} />);
+    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(screen.queryByText("—")).toBeNull();
+  });
+
+  it("a trading or project card keeps its zeros", () => {
+    const card = { ...makeCard(), stats: [stat("trust", "Trust", 50), stat("reviews", "Reviews", 0)] };
+    render(<CardFrontFace card={card} kindColor="var(--kind-validator)" flipped={false} onFlip={() => {}} isPulled={false} />);
+    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(screen.queryByText("—")).toBeNull();
+  });
+});
+
+describe("showsZeroDash", () => {
+  const stat = (key: string, raw: number, format: "count" | "score" = "count") => ({ key, label: key, value: String(raw), raw, format });
+
+  it("only a community card's count of exactly 0", () => {
+    expect(showsZeroDash("community", stat("posts_7d", 0))).toBe(true);
+    expect(showsZeroDash("community", stat("threads", 0))).toBe(true);
+    expect(showsZeroDash("community", stat("posts_7d", 1))).toBe(false);
+    expect(showsZeroDash("community", stat("trust", 0, "score"))).toBe(false);
+    // No raw number: not a known 0.
+    expect(showsZeroDash("community", { key: "posts_7d", label: "Posts (7d)", value: "0", format: "count" })).toBe(false);
+    for (const kind of ["validator", "project", "creator", "member"] as const) {
+      expect(showsZeroDash(kind, stat("reviews", 0))).toBe(false);
+    }
   });
 });
