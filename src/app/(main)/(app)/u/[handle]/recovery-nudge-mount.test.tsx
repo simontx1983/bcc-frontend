@@ -12,6 +12,8 @@
  * covered in components/settings/recovery-email-nudge.test.tsx.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { isValidElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -109,6 +111,26 @@ describe("profile page: recovery-email nudge mount", () => {
     const headers = findAll(await renderTree(), MemberDetailHeader);
     expect(headers).toHaveLength(1);
     expect(headers[0]?.props["isOwner"]).toBe(false);
+  });
+});
+
+describe("the profile tour's first step points at the member header", () => {
+  it("the header sits in the element the tour targets, exactly once", async () => {
+    signedInAs("alice");
+    const tree = await renderTree();
+    const target = new RegExp(String.raw`\[data-bcc-tour="profile\.header"\]`);
+    expect(readFileSync(resolve(process.cwd(), "src/lib/tour/registry.ts"), "utf-8")).toMatch(target);
+    const anchors: Array<{ props: Record<string, unknown> }> = [];
+    const walk = (n: unknown): void => {
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (!isValidElement(n)) return;
+      const props = n.props as Record<string, unknown>;
+      if (props["data-bcc-tour"] === "profile.header") anchors.push({ props });
+      walk(props["children"]);
+    };
+    walk(tree);
+    expect(anchors).toHaveLength(1);
+    expect(findAll(anchors[0]?.props["children"] as ReactNode, MemberDetailHeader)).toHaveLength(1);
   });
 });
 
