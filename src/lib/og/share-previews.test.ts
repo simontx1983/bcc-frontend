@@ -45,6 +45,13 @@ describe("presentationName: a long name is shortened, never replaced by the hand
     expect(presentationName({ display_name: RED_LION, handle: "red-lion-cosmos-yjsle0" })).toBe("Red Lion | Daily autocompound…");
   });
 
+  it("a cut that ends on a separator drops it before the ellipsis", () => {
+    // The word cut lands right after " |".
+    expect(shortenName("Alpha Beta Gamma Delta | Epsilon Zeta Eta")).toBe("Alpha Beta Gamma Delta…");
+    // A hard cut that ends on a hyphen.
+    expect(shortenName(`${"a".repeat(30)}-${"b".repeat(10)}`)).toBe(`${"a".repeat(30)}…`);
+  });
+
   it("leaves a name of up to 32 characters whole", () => {
     const at32 = "Anvil Validator Services Group 1";
     expect(at32).toHaveLength(32);
