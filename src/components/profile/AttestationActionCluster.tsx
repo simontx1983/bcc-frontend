@@ -54,6 +54,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
+import { BUTTON_GATED } from "@/components/ui/button-roles";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
@@ -587,7 +588,7 @@ function ActionButton({
         {showPrimaryNudge && (
           <span
             aria-hidden
-            className="bcc-rail-dot mr-2"
+            className="bcc-rail-dot"
             style={{ background: "var(--safety)" }}
           />
         )}
@@ -611,23 +612,25 @@ function ActionButton({
   );
 }
 
-// Brutalist hover treatment — a sharp 2px safety-orange shadow offset
-// 3px down-right (no blur, no soft fade) plus a letter-spacing pop
-// from 0.18em → 0.22em over 80ms. Reads as "the button just hardened
-// under your cursor." Disabled buttons skip the pop. Motion-safe gate
-// keeps reduced-motion users at neutral.
-const BASE_BUTTON_CLASS =
-  "bcc-mono inline-flex w-full items-center justify-center tracking-[0.18em] transition motion-safe:hover:tracking-[0.22em] motion-safe:hover:shadow-[3px_3px_0_0_var(--safety)] disabled:cursor-not-allowed disabled:motion-safe:hover:tracking-[0.18em] disabled:motion-safe:hover:shadow-none";
+// The shared button (UI audit A9 phase 1b): `.bcc-btn`'s corners, stencil
+// label and motion, like the Hall controls, Message and the claim CTA
+// beside it, filling its grid column. It was a square mono box with its own
+// hover (a safety-orange offset shadow and a letter-spacing pop), so the
+// cluster read as a different system from every other button on the page.
+// Every size is a 44px box (B-10).
+const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";
 
 /** Size drives padding + label-size weight per the §J trust-not-adversarial
- *  hierarchy: "primary" tones (vouch / back) ship the larger box;
- *  "secondary" tones (dispute / report) stay quieter and sit in the right
- *  column of the 2fr/1fr grid. */
+ *  hierarchy: "primary" tones (vouch / back) take `.bcc-btn`'s 13px label,
+ *  as the roles do; "secondary" tones (report) stay quieter at 11px and sit
+ *  in the right column of the 2fr/1fr grid. */
 const SIZE_CLASS: Record<ActionSize, string> = {
-  primary:   "px-4 py-3 text-sm",
-  // min-h-[44px]: these are actions, not chips (B-10; was 36px).
-  secondary: "min-h-[44px] px-3 py-2 text-[11px]",
+  primary: "px-5",
+  secondary: "px-4 text-[11px]",
 };
+
+/** `.bcc-btn` sets `border: none`; the tones' 1px edge needs its style set too. */
+const SOLID_EDGE = "border-solid";
 
 function buttonClassFor(
   tone: ActionTone,
@@ -638,14 +641,16 @@ function buttonClassFor(
   const sizeClass = SIZE_CLASS[size];
   if (isDisabled) {
     // Locked: visible but disabled (§N7), with the unlock_hint below
-    // carrying the path forward. The label stays readable (secondary
-    // text) and a dashed edge says "locked", not "empty". It was muted
+    // carrying the path forward. The shared gated look (button-roles):
+    // readable secondary text and a dashed edge that says "locked", not
+    // "empty", at the size the button has when it unlocks. It was muted
     // text on the faint app border, which a signed-out visitor read as
     // three empty grey boxes (credibility audit 2026-12-03, #4). The
     // coordinator's call on 2026-12-03 lifts this control out of E3's
     // "disabled controls stay muted".
-    return `${BASE_BUTTON_CLASS} ${sizeClass} cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary`;
+    return `${BASE_BUTTON_CLASS} ${sizeClass} ${BUTTON_GATED}`;
   }
+  const base = `${BASE_BUTTON_CLASS} ${sizeClass} ${SOLID_EDGE}`;
   if (isCast) {
     // Already cast — action remains enabled (the click revokes).
     // Verified border + verified label signal completion: the attestation
@@ -655,7 +660,7 @@ function buttonClassFor(
     // lifts the background toward the text and costs ~0.9 of contrast — on a
     // dark card it lands at 4.16:1. The hover feedback is a neutral surface
     // wash, which changes the background without closing that gap.
-    return `${BASE_BUTTON_CLASS} ${sizeClass} border border-verified/60 text-verified hover:bg-bcc-surface-hover`;
+    return `${base} border border-verified/60 text-verified hover:bg-bcc-surface-hover`;
   }
   switch (tone) {
     case "conviction":
@@ -676,16 +681,16 @@ function buttonClassFor(
       //
       // This stays distinct from the cast state above, which is verified
       // border + verified tint + verified text.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-text bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-text bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
     case "utility":
       // Report — least prominent. Functional moderation surface,
       // not a primary trust signal.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-secondary hover:bg-bcc-surface-hover`;
+      return `${base} border border-bcc-border text-bcc-text-secondary hover:bg-bcc-surface-hover`;
     case "positive":
     default:
       // Vouch — primary positive action. Always available to
       // eligible viewers.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
   }
 }
 
