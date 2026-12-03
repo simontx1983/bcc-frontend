@@ -40,6 +40,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
@@ -51,9 +52,7 @@ const FILES = sourceFiles()
   .filter((f) => !isTestFile(f.rel))
   .map((f) => ({
     path: f.rel,
-    code: f.code
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(?<!:)\/\/.*$/gm, ""),
+    code: stripComments(f.code, f.rel),
   }));
 
 const decls = (n: string) =>

@@ -20,14 +20,15 @@ import { resolve } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { MECHANISM, classesOf, openTags } from "@/app/tap-target-scan.testing";
+import { MECHANISM, onEveryBranch, openTags } from "@/app/tap-target-scan.testing";
 // Imported at collection, outside every test's 5s timer (large module graphs).
 import { headerStatsCellSpan, headerStatsColumns } from "@/components/detail/DetailLayout";
 
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_BCC_API_URL: "http://x" }, clientEnv: { BCC_API_URL: "http://x" } }));
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
-const short = (tags: string[], src: string) => tags.filter((t) => !MECHANISM.test(classesOf(t, src)));
+/** Tags with a className branch that carries no 44px mechanism. */
+const short = (tags: string[], src: string) => tags.filter((t) => !onEveryBranch(t, src, MECHANISM));
 
 describe("S2 — the detail header's counts strip", () => {
   it("up to three counts in one row; four or more two across below sm, one row of up to six from sm up", () => {
@@ -60,7 +61,8 @@ describe("S5 — 44px tap targets on the tester journeys", () => {
     { name: "header Sign Up", path: "src/components/layout/SiteHeader.tsx", tag: "Link", pick: /href="\/signup"/, floor: 1 },
     { name: "marketing header CTA (Link)", path: "src/components/landing/MarketingHeaderCta.tsx", tag: "Link", pick: /bcc-btn/, floor: 1 },
     { name: "card Flip chip", path: "src/components/cards/CardStandingStrip.tsx", tag: "button", pick: /bcc-card-flip-chip/, floor: 1 },
-    { name: "WRITE A REVIEW / REMOVE", path: "src/components/review/ReviewCallout.tsx", tag: "button", pick: /bcc-stencil mt-4/, floor: 2 },
+    // On the button roles since A9 phase 2: secondary / gated, and quiet.
+    { name: "WRITE A REVIEW / REMOVE", path: "src/components/review/ReviewCallout.tsx", tag: "button", pick: /\} mt-4`\}/, floor: 2 },
     { name: "VOUCH / REMOVE", path: "src/components/endorse/EndorseButton.tsx", tag: "button", pick: /"bcc-btn (?:bcc-btn-vouch-on )?mt-4/, floor: 2 },
     { name: "phone menu legal links", path: "src/components/layout/offcanvas/MainOffcanvas.tsx", tag: "Link", pick: /bcc-legal-link/, floor: 1 },
     { name: "marketing footer legal links", path: "src/app/(main)/(marketing)/layout.tsx", tag: "Link", pick: /bcc-legal-link/, floor: 3 },

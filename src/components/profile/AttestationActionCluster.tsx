@@ -54,7 +54,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
-import { BUTTON_GATED } from "@/components/ui/button-roles";
+import { BUTTON_GATED, BUTTON_LOCKED } from "@/components/ui/button-roles";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
@@ -366,50 +366,57 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
           path is the quiet right channel." Mobile collapses to a single
           column with reading order: VOUCH → BACK → REPORT — the
           trust buttons stack above the moderation action so the hierarchy
-          survives the reflow. */}
-      {props.canVouch !== undefined && (
-        <ActionButton
-          label={
-            isVouchPending
-              ? hasVouched
-                ? "REVOKING…"
-                : "VOUCHING…"
-              : hasVouched
-                ? "VOUCHED"
-                : "VOUCH"
-          }
-          description="Trust signal. Not a like."
-          permission={props.canVouch}
-          isCast={hasVouched}
-          tone="positive"
-          size="primary"
-          onClick={canMutate ? handleVouchClick : undefined}
-          isPending={isVouchPending}
-        />
-      )}
+          survives the reflow.
+          VOUCH and BACK share one wrapper in the left column: placed by DOM
+          order alone, BACK fell into the narrow right column and REPORT
+          wrapped under VOUCH (member header review, 2026-12-03). */}
+      {(props.canVouch !== undefined || props.canStandBehind !== undefined) && (
+        <div className="flex w-full flex-col gap-2">
+          {props.canVouch !== undefined && (
+            <ActionButton
+              label={
+                isVouchPending
+                  ? hasVouched
+                    ? "REVOKING…"
+                    : "VOUCHING…"
+                  : hasVouched
+                    ? "VOUCHED"
+                    : "VOUCH"
+              }
+              description="Trust signal. Not a like."
+              permission={props.canVouch}
+              isCast={hasVouched}
+              tone="positive"
+              size="primary"
+              onClick={canMutate ? handleVouchClick : undefined}
+              isPending={isVouchPending}
+            />
+          )}
 
-      {props.canStandBehind !== undefined && (
-        <ActionButton
-          label={
-            isStandBehindPending
-              ? isStandingBehind
-                ? "REVOKING…"
-                : ATTESTATION_COPY.backing_pending
-              : isStandingBehind
-                ? ATTESTATION_COPY.backing_active
-                : formatBackLabel(
-                    props.standBehindSlotsUsed,
-                    props.standBehindSlotsTotal,
-                  )
-          }
-          description="Strongest conviction. Not a follow."
-          permission={props.canStandBehind}
-          isCast={isStandingBehind}
-          tone="conviction"
-          size="primary"
-          onClick={canMutate ? handleStandBehindClick : undefined}
-          isPending={isStandBehindPending}
-        />
+          {props.canStandBehind !== undefined && (
+            <ActionButton
+              label={
+                isStandBehindPending
+                  ? isStandingBehind
+                    ? "REVOKING…"
+                    : ATTESTATION_COPY.backing_pending
+                  : isStandingBehind
+                    ? ATTESTATION_COPY.backing_active
+                    : formatBackLabel(
+                        props.standBehindSlotsUsed,
+                        props.standBehindSlotsTotal,
+                      )
+              }
+              description="Strongest conviction. Not a follow."
+              permission={props.canStandBehind}
+              isCast={isStandingBehind}
+              tone="conviction"
+              size="primary"
+              onClick={canMutate ? handleStandBehindClick : undefined}
+              isPending={isStandBehindPending}
+            />
+          )}
+        </div>
       )}
 
       {props.canReport !== undefined && (
@@ -552,7 +559,12 @@ function ActionButton({
   }
 
   const isEnabled = permission.allowed && onClick !== undefined && !isPending;
-  const className = buttonClassFor(tone, isCast, !isEnabled, size);
+  // Locked (not allowed, or nothing to do) takes the gated look. Busy (a
+  // request in flight) keeps its tone and dims with BUTTON_LOCKED, as
+  // BUTTON_GATED's docblock says: a gated look there flashed "locked" at a
+  // viewer who had just pressed it.
+  const isLocked = !permission.allowed || onClick === undefined;
+  const className = `${buttonClassFor(tone, isCast, isLocked, size)}${isPending && !isLocked ? ` ${BUTTON_LOCKED}` : ""}`;
 
   // Description renders ONLY when the button is enabled — on disabled
   // states the unlock_hint is the operator-actionable copy, and stacking
@@ -586,9 +598,11 @@ function ActionButton({
         className={`${className} ${flashClass}`}
       >
         {showPrimaryNudge && (
+          // mr-0: `.bcc-btn`'s 8px gap already spaces it from the label;
+          // the dot's own 8px margin doubled it.
           <span
             aria-hidden
-            className="bcc-rail-dot"
+            className="bcc-rail-dot mr-0"
             style={{ background: "var(--safety)" }}
           />
         )}
@@ -659,8 +673,10 @@ function buttonClassFor(
     // No verified fill behind that label. A verified tint under verified text
     // lifts the background toward the text and costs ~0.9 of contrast — on a
     // dark card it lands at 4.16:1. The hover feedback is a neutral surface
-    // wash, which changes the background without closing that gap.
-    return `${base} border border-verified/60 text-verified hover:bg-bcc-surface-hover`;
+    // wash, which changes the background without closing that gap: the
+    // RAISED surface (4.72:1 in dark), as `.bcc-btn-vouch-on:hover` uses.
+    // `--bcc-surface-hover` measured 4.44:1 under verified text.
+    return `${base} border border-verified/60 text-verified hover:bg-bcc-surface-raised`;
   }
   switch (tone) {
     case "conviction":

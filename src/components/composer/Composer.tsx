@@ -68,6 +68,7 @@ import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
+import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
 import {
@@ -1021,12 +1022,7 @@ function InlineStatusComposer({
                 type="submit"
                 disabled={!canSubmit}
                 aria-disabled={!canSubmit}
-                className={
-                  "bcc-stencil inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] tracking-[0.18em] transition sm:px-4 " +
-                  (canSubmit
-                    ? "bg-[var(--bcc-accent)] text-[var(--bcc-text-inverse)] hover:opacity-90"
-                    : "cursor-not-allowed bg-[var(--bcc-surface-active)] text-[var(--bcc-text-muted)]")
-                }
+                className={`${buttonRoleClass("primary", !canSubmit)} shrink-0`}
               >
                 {isPending ? "POSTING…" : "POST"}
                 {!isPending && (
@@ -1346,12 +1342,7 @@ function StatusForm({
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
-          className={
-            "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
-            (canSubmit
-              ? "bg-ink text-cardstock hover:bg-blueprint"
-              : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-          }
+          className={buttonRoleClass("primary", !canSubmit)}
         >
           {mutation.isPending ? "Posting…" : "POST TO THE FLOOR"}
         </button>
@@ -1560,12 +1551,7 @@ function ReviewForm({
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
-          className={
-            "bcc-stencil rounded-sm px-5 py-2.5 text-[12px] tracking-[0.2em] transition " +
-            (canSubmit
-              ? "bg-ink text-cardstock hover:bg-blueprint"
-              : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-          }
+          className={buttonRoleClass("primary", !canSubmit)}
         >
           {pending ? "POSTING REVIEW…" : "POST REVIEW"}
         </button>

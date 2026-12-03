@@ -25,6 +25,7 @@ import { resolve } from "node:path";
 import postcss, { type AtRule, type Container, type Declaration, type Document, type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const CSS_PATH = resolve(process.cwd(), "src/app/globals.css");
@@ -133,9 +134,7 @@ const ALLOWED_STILL_MATCHING = new Set<string>();
 for (const file of sourceFiles().filter((f) => isScript(f.rel) && !isTestFile(f.rel))) {
   const path = file.rel;
   // Comments stripped: prose that names the pattern is not a call.
-  const code = file.code
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(?<!:)\/\/.*$/gm, "");
+  const code = stripComments(file.code, file.rel);
   code.split(/\r?\n/).forEach((line, i) => {
     if (!UNCONDITIONAL_SMOOTH.some((re) => re.test(line))) return;
     if (path in ALLOWED) {

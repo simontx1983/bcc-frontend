@@ -79,7 +79,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
           <span
             className="bcc-mono rounded-full border px-1.5 py-[2px]"
             style={{
-              fontSize: "9px",
+              fontSize: "10px",
               letterSpacing: "0.16em",
               borderColor: "var(--bcc-glass-border)",
               color: "var(--bcc-text-secondary)",

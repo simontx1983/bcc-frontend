@@ -257,6 +257,28 @@ export function DetailHeader({
 }
 
 /**
+ * A fact chip for the header's `chips` row: mono, uppercase, a strong
+ * border on no fill, secondary text, and no dot (a dot means trust).
+ * Shared by the detail pages (entity, member) so their chips read alike.
+ */
+export function DetailChip({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className="bcc-mono rounded-full border px-2.5 py-1"
+      style={{
+        fontSize: "10px",
+        letterSpacing: "0.14em",
+        textTransform: "uppercase",
+        borderColor: "var(--bcc-border-strong)",
+        color: "var(--bcc-text-secondary)",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
  * The detail body: the main column (the tab strip and its panel) beside a
  * 300px side column of facts; on a phone the side blocks follow the main
  * column, so the tabs and first content come first.

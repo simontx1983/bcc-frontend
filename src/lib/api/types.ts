@@ -584,6 +584,51 @@ export interface Card {
   id: number;
   name: string;
   handle: string;
+  /**
+   * Contract §3.2: did a PERSON choose that `handle`, or did the indexer
+   * generate it when it minted the page? `true` means generated.
+   *
+   * A minted validator page's slug is
+   * `{moniker-slug}-{chain-slug}-{addr-tail-6}` (or
+   * `{chain-slug}-validator-{addr-tail-6}` when the chain reports no
+   * moniker). Nobody picked it.
+   *
+   * ⭐ SO: `name` IS THE IDENTITY, A MACHINE-MADE `handle` IS A URL. Where
+   * both appear, do not present a `true` handle as a chosen name or an
+   * `@`-style identity - `name` resyncs to the operator's current on-chain
+   * moniker, while the handle is frozen at mint. Nothing in trust, ranking
+   * or eligibility reads this.
+   *
+   * ⚠ It NEVER FLIPS, claiming included: the slug is frozen so an
+   * already-shared `/v/{slug}` link survives a rebrand, and nothing on the
+   * server renames a page. A `true` is permanent and safe to cache with the
+   * rest of the card.
+   *
+   * ⚠⚠ TWO STATES, where `score_state` below has three - there is no
+   * `null` here, and do not add one. The server reads this from the same
+   * page record the card's kind, name and handle come from, so there is no
+   * separate read that could fail on its own: if it could not be read,
+   * there is no card.
+   *
+   * ⚠⚠ THE `?` IS PERMANENT, as `score_state`'s is. `member` and
+   * `community` cards NEVER carry this key - they have no mint concept and
+   * their handles are always chosen - and a backend predating the plugin
+   * release omits it too. So do NOT make the field required after the
+   * rollout: the type would then claim member and community cards carry a
+   * key they never will.
+   *
+   * ⭐ But unlike `score_state`, `?? false` IS SAFE here. Absent means "not
+   * machine-made" in every one of those cases, which is the same answer as
+   * `false` - whereas `?? "unscored"` next door would invent a state the
+   * server never sent. That is the whole difference between the two `?`s.
+   *
+   * ℹ Present on EVERY entity card, not only minted ones: the server does
+   * not kind-gate it, so a project or creator card carries `false`. Gating
+   * would have made "absent" mean two different things on an entity card.
+   *
+   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   */
+  handle_is_machine_made?: boolean;
   card_kind: CardKind;
   /**
    * Structure A row 17: the card's cover photo, an absolute URL; null when
@@ -601,6 +646,63 @@ export interface Card {
    */
   bio: string;
   trust_score: number;
+  /**
+   * Has anything ever MOVED `trust_score`? (contract v1.NEXT, §3.2)
+   *
+   * `"unscored"` — the server read ran and nothing has moved it yet.
+   * `"scored"`   — something has.
+   * `null`       — the read behind it could not be trusted.
+   *
+   * ⚠⚠ DO NOT DERIVE THIS FROM `trust_score === 50`. Fifty is the
+   * neutral baseline and means at least three different things on the
+   * server: nothing projected yet (the normal state of an indexer-created
+   * page, which is seeded with no score row on purpose), a real score that
+   * genuinely computed to the baseline, or a real score clamped to 50 for
+   * an entity's first 60 days. Only the server knows which, so it answers
+   * from whether a signal exists and the client renders the answer — the
+   * same rule this file already states for the score and the tier:
+   * "Frontend renders, never derives".
+   *
+   * ⚠ `null` is "we could not tell", NOT "no signals". Rendering
+   * "Untested" for `null` would publish a fact nobody established; show
+   * the score alone.
+   *
+   * ⚠ NOT the same word as `divergence_state`'s `"untested"`, which means
+   * "≤ 2 active attestations" and is independent of this — a card can be
+   * `well_regarded` there and `unscored` here at once. That is why the
+   * value is `unscored` while the label a human reads is "Untested".
+   *
+   * ⚠⚠ THE `?` IS PERMANENT, NOT A ROLLOUT ARTEFACT. Two different
+   * reasons make the key absent, and only one of them goes away:
+   *
+   *   - **`community` cards never send it, by design.** They carry no
+   *     trust system — they emit `trust_score: 0` and no `score_state`
+   *     key at all, exactly as they already emit a `null`
+   *     `reputation_tier_label`. That does not change when the plugin
+   *     release ships.
+   *   - and, temporarily, a `member` or entity card built before the
+   *     plugin release carrying the server half omits it too, like
+   *     `reputation_score` below.
+   *
+   * ⚠ So do NOT tighten this to a required field in a later tidy-up: it
+   * would type every community card wrongly.
+   *
+   * ⚠⚠ And in contract §3.2's own words: "a client must handle 'not
+   * present' and not read its absence as `unscored`". That is the one a
+   * `?? "unscored"` gets wrong — on a community card it would invent a
+   * state the server never sent. Absent, `null` and `"unscored"` are THREE
+   * different answers: no such state, could not tell, and nothing has moved
+   * the score.
+   *
+   * ℹ TYPES ONLY in this change — nothing renders it yet. The "Untested"
+   * rendering lands in a follow-up once the plugin release is out, so the
+   * type can be relied on before any component reads it.
+   *
+   * ℹ Card only. `MemberProfile` and `MemberSummary` also carry
+   * `trust_score`, and the server does NOT yet emit `score_state` on
+   * either — the profile hero is deliberately out of item 2's scope.
+   */
+  score_state?: "unscored" | "scored" | null;
   /**
    * §4.20 cosmetic rename of `trust_score`. Backend dual-emits during
    * the Phase 1 release cycle per §J.11. FE prefers `reputation_score`

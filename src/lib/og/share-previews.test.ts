@@ -50,7 +50,7 @@ describe("names: full on the page, shortened in titles and cards, never replaced
   });
 
   it("on-page headers use the full name; titles, metadata and cards the shortened one", () => {
-    for (const f of ["src/components/profile/TrustHeader.tsx", "src/app/(main)/(app)/u/[handle]/about/page.tsx", "src/app/(main)/(app)/u/[handle]/blogs/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
+    for (const f of ["src/components/profile/MemberDetailHeader.tsx", "src/app/(main)/(app)/u/[handle]/about/page.tsx", "src/app/(main)/(app)/u/[handle]/blogs/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
       expect(read(f), f).toMatch(/const name = presentationName\(profile\);/);
     }
     for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/og/post-metadata.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
@@ -147,6 +147,29 @@ describe("the file line comes from the record, as the page's FileRail shows it",
     expect(data.fileLine).toBe("FILE 7357 // UNCLAIMED");
     expect(data.name).toBe("Red Lion | Daily autocompound…");
     expect(entityCardData(card({ id: 42, is_claimed: true }), "VALIDATOR").fileLine).toBe("FILE 0042 // OPEN");
+  });
+
+  // score_state (credibility audit item 2): the share card agrees with the
+  // page. One builder serves /v, /p and /c, so this covers all three.
+  const chipTexts = (c: Card) => entityCardData(c, "VALIDATOR").chips.map((chip) => chip.text);
+
+  it("an unscored entity's share card says No score yet, with no REP 50", () => {
+    const texts = chipTexts(card({ score_state: "unscored" }));
+    expect(texts).toContain("No score yet");
+    expect(texts.some((t) => t.startsWith("REP"))).toBe(false);
+  });
+
+  it.each([
+    ["scored", "scored"],
+    ["null (could not tell)", null],
+  ] as const)("%s: the share card keeps REP and the number", (_label, state) => {
+    const texts = chipTexts(card({ score_state: state }));
+    expect(texts).toContain("REP 50");
+    expect(texts).not.toContain("No score yet");
+  });
+
+  it("absent (an older build): REP and the number", () => {
+    expect(chipTexts(card({}))).toContain("REP 50");
   });
 
   it("a community's share card: its number and privacy", () => {

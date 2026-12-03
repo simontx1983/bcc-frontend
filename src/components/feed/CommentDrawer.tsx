@@ -1238,7 +1238,6 @@ function CommentActionRail({
           <ActionRailButton
             icon={<ReplyIcon size={15} />}
             label="Reply"
-            hoverClassName="hover:text-[var(--bcc-info)]"
             onClick={() => onReply(comment)}
             ariaLabel={`Reply to ${comment.author.display_name}`}
           />
@@ -1246,7 +1245,6 @@ function CommentActionRail({
           <ActionRailButton
             icon={<ReplyIcon size={15} />}
             label="Reply"
-            hoverClassName="hover:text-[var(--bcc-info)]"
             soon
             title="Replies — coming soon"
             ariaLabel="Reply — coming soon"
@@ -1258,7 +1256,6 @@ function CommentActionRail({
         <ActionRailButton
           icon={<ShareIcon size={15} />}
           label="Share"
-          hoverClassName="hover:text-[var(--bcc-success)]"
           soon
           title="Share — coming soon"
           ariaLabel="Share — coming soon"

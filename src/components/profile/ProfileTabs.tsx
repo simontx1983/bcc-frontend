@@ -628,8 +628,9 @@ export function ProfileTabs({
 
   // Every viewer — owner and visitor alike — lands on "activity"
   // (Figma Handoff v1 dev note 31, user-approved design). The trust
-  // headline now lives in the TrustHeader above the tabs, so the tab
-  // strip no longer has to carry it by opening on Supporters.
+  // headline lives in the member's header above the tabs
+  // (MemberDetailHeader), so the tab strip no longer has to carry it by
+  // opening on Supporters.
   const fallbackTab: TabKey = "activity";
   const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
   const [active, setActive] = useState<TabKey>(initialTab);

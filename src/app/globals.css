@@ -435,8 +435,9 @@
     --bcc-surface-hover:   #21262d;
     /* Two steps darker than #282e37 (UI audit, Stoke label): secondary text
        sits on this (a hovered Stoke pill or /members refine chip, the NEW
-       MEMBER and composer FLOOR chips) and read 4.44:1; it is 4.57:1 now,
-       one visible step above hover. */
+       MEMBER, composer FLOOR and feed kind chips) and read 4.44:1; it is
+       4.57:1 now, one visible step above hover. The post rail's buttons
+       hover onto it too, their label then --bcc-text. */
     --bcc-surface-active:  #262c35;
 
     --bcc-border:          #30363d;
@@ -3327,7 +3328,7 @@
     padding: 0 9px;
     border-radius: 9999px;
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 9px;
+    font-size: 10px; /* the micro-label floor (A14) */
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -3380,7 +3381,7 @@
     background: transparent;
     color: var(--bcc-text-secondary);
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 9px;
+    font-size: 10px; /* the micro-label floor (A14) */
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;

@@ -33,7 +33,7 @@ import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
-import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
+import { DetailBody, DetailChip, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
 import { AnnouncementsPanel } from "@/components/announcements/AnnouncementsPanel";
@@ -201,7 +201,7 @@ export function EntityProfile({
           warning !== null || card.is_claimed === false ? (
             <>
               {warning !== null && <WarningChip warning={warning} />}
-              {card.is_claimed === false && <Chip>Unclaimed</Chip>}
+              {card.is_claimed === false && <DetailChip>Unclaimed</DetailChip>}
             </>
           ) : undefined
         }
@@ -370,6 +370,10 @@ export function EntityProfile({
                 underReview={card.negative_signals?.under_review}
                 reputationVolatile={card.negative_signals?.volatile}
                 unresolvedClaimsCount={card.negative_signals?.unresolved_claims_count}
+                // Same answer as the header's Trust stat (cardFaceStats), so
+                // the page never shows a number in one place and "No score
+                // yet" in the other.
+                scoreState={card.score_state}
               />
               {/* Social proof headline — server pre-renders the line. */}
               {card.social_proof?.headline != null && card.social_proof.headline !== "" && (
@@ -462,24 +466,6 @@ function WarningChip({ warning }: { warning: StandingWarning }) {
     >
       {text}
     </a>
-  );
-}
-
-/** A plain fact chip in the header (no dot: a dot means trust). */
-function Chip({ children }: { children: ReactNode }) {
-  return (
-    <span
-      className="bcc-mono rounded-full border px-2.5 py-1"
-      style={{
-        fontSize: "10px",
-        letterSpacing: "0.14em",
-        textTransform: "uppercase",
-        borderColor: "var(--bcc-border-strong)",
-        color: "var(--bcc-text-secondary)",
-      }}
-    >
-      {children}
-    </span>
   );
 }
 

@@ -17,7 +17,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { classesOf, MECHANISM, openTags } from "@/app/tap-target-scan.testing";
+import { MECHANISM, onEveryBranch, openTags } from "@/app/tap-target-scan.testing";
 import { FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
@@ -32,7 +32,8 @@ function functionBody(src: string, name: string): string {
   return src.slice(start, ends.length > 0 ? Math.min(...ends) : src.length);
 }
 
-const short = (tags: string[], src: string) => tags.filter((t) => !MECHANISM.test(classesOf(t, src)));
+/** Tags with a className branch that carries no 44px mechanism. */
+const short = (tags: string[], src: string) => tags.filter((t) => !onEveryBranch(t, src, MECHANISM));
 
 /** Whole files: every <button> and <select> in them. */
 const FILES: ReadonlyArray<{ path: string; buttons: number }> = [

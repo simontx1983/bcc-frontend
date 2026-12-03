@@ -59,7 +59,7 @@ interface RankChipProps {
    * "compact" — directory rows / member cards (10px text, 6px dot).
    * "micro" — composer identity header, sized to sit beside a name
    * line without exceeding the avatar's height (9px text, 5px dot).
-   * "card" — the trading card's header right slot (9.5px text, 7px dot,
+   * "card" — the trading card's header right slot (10px text, 7px dot,
    * wider tracking). Sized against the kind word it sits opposite.
    * All sizes keep the dot proportionally smaller than the rank word.
    */
@@ -85,6 +85,15 @@ interface RankChipProps {
    * unchanged from before.
    */
   onOpenRankInfo?: () => void;
+  /**
+   * False → the chip shows the rank only: no tier dot or tint, and the
+   * tooltip and screen-reader text name no tier, the same output as an
+   * unknown band. A member card passes `!scoreIsUnscored(card)`. While
+   * nothing has moved the score, the tier is only the starting tier, and
+   * it reads like a verdict next to "No score yet" (Phillip, 2026-12-03).
+   * The caller decides; the chip has no rule of its own. Default true.
+   */
+  showTier?: boolean;
 }
 
 // Tier DOT — overrides the Sprint-4 "no per-tier color" decision (read
@@ -119,7 +128,7 @@ const SIZE_STYLES: Record<
   default: { dot: 7, gap: "gap-1.5", pad: "py-[3px] pl-1.5 pr-2.5", font: "text-[11px]",   tracking: "tracking-[0.18em]" },
   compact: { dot: 6, gap: "gap-1.5", pad: "py-[2px] pl-1.5 pr-2",   font: "text-[10px]",   tracking: "tracking-[0.18em]" },
   micro:   { dot: 5, gap: "gap-1",   pad: "py-0 pl-1 pr-1.5",       font: "text-[9px]",    tracking: "tracking-[0.18em]" },
-  card:    { dot: 7, gap: "gap-1.5", pad: "py-[2px] pl-1.5 pr-2",   font: "text-[9.5px]",  tracking: "tracking-[0.17em]" },
+  card:    { dot: 7, gap: "gap-1.5", pad: "py-[2px] pl-1.5 pr-2",   font: "text-[10px]",   tracking: "tracking-[0.17em]" },
 };
 
 export function RankChip({
@@ -130,6 +139,7 @@ export function RankChip({
   className,
   handle,
   onOpenRankInfo,
+  showTier = true,
 }: RankChipProps) {
   const [open, setOpen] = useState(false);
 
@@ -150,9 +160,10 @@ export function RankChip({
   // the chip. On an unknown band we render the rank word with NO dot:
   // showing no tier is honest, and defaulting to neutral grey is exactly
   // the v1.57 defect (a risky member reading as safe). Never reintroduce a
-  // colored fallback here.
-  const dot: { color: string; glow: boolean } | undefined =
-    DOT_BY_REPUTATION_TIER[reputationTier];
+  // colored fallback here. `showTier` false takes the same no-tier path.
+  const dot: { color: string; glow: boolean } | undefined = showTier
+    ? DOT_BY_REPUTATION_TIER[reputationTier]
+    : undefined;
 
   // Both axes, same order as the chip reads. The `!== null` guards these
   // replaced were dead — tierLabel is typed `string`, never null.
@@ -187,11 +198,13 @@ export function RankChip({
         them by form — dot = tier, word = rank — which is invisible to a
         reader; without this it announced only "<tier> reputation tier"
         followed by a bare word, leaving the rank unlabelled. The dot is
-        aria-hidden because this text carries it.
+        aria-hidden because this text carries it. It ends with a full stop,
+        a pause before the visible word: a trailing em dash was read aloud
+        as "dash".
       */}
       <span className="sr-only">
         {rankLabel} rank
-        {dot !== undefined ? `, ${tierLabel} reputation tier` : ""} —{" "}
+        {dot !== undefined ? `, ${tierLabel} reputation tier` : ""}.{" "}
       </span>
       {dot !== undefined && (
         <span
@@ -254,7 +267,7 @@ export function RankChip({
         <RankInfoModal
           handle={handle}
           reputationTier={reputationTier}
-          tierLabel={tierLabel}
+          tierLabel={showTier ? tierLabel : null}
           rankLabel={rankLabel}
           onClose={() => setOpen(false)}
         />
@@ -349,8 +362,9 @@ export function TrustChip({
 
   const inner = (
     <>
+      {/* Ends with a full stop, not an em dash, which was read aloud as "dash". */}
       <span className="sr-only">
-        {tierLabel} reputation tier{hasScore ? `, trust score ${score}` : ""} —{" "}
+        {tierLabel} reputation tier{hasScore ? `, trust score ${score}` : ""}.{" "}
       </span>
       {dot !== undefined && (
         <span
