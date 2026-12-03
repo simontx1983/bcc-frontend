@@ -44,6 +44,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { cssRules, overrides } from "@/app/css-rules.testing";
+import { stripComments } from "@/app/source-comments.testing";
 
 const ROOT = process.cwd();
 const SRC = resolve(ROOT, "src");
@@ -355,7 +356,7 @@ describe("every outline: none in CSS has a visible replacement", () => {
   });
 
   it("globals.css opens with the three @tailwind directives, which that order assumes", () => {
-    const head = read("src/app/globals.css").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    const head = stripComments(read("src/app/globals.css").replace(/\r\n/g, "\n"), "src/app/globals.css").trim();
     expect(head.startsWith("@tailwind base;\n@tailwind components;\n@tailwind utilities;")).toBe(true);
   });
 
