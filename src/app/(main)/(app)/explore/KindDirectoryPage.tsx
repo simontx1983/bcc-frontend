@@ -28,8 +28,8 @@
  * URL and the React Query cache. Chip / sort changes apply immediately.
  *
  * Layout: top FileRail + safety-orange-kicker hero + active-filter
- * strip (what's currently applied + CLEAR ALL) above the 2-column
- * filter-sidebar / card-grid layout. Same "FILE NN //" rhythm as
+ * strip (what's currently applied + CLEAR ALL) above the filter bar
+ * and the full-width card grid. Same "FILE NN //" rhythm as
  * /u/[handle] so the directory and profile feel like the same product.
  *
  * Currently a fully client component — the directory is interactive
@@ -163,10 +163,10 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
       <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
 
-      <div className="mx-auto mt-8 grid max-w-[1560px] grid-cols-1 gap-8 px-7 lg:grid-cols-[300px_1fr]">
-        <aside className="lg:sticky lg:top-6 lg:self-start">
-          <DirectoryFilters value={filters} onChange={handleChange} />
-        </aside>
+      {/* Filters in a bar above the grid, as on Explore ▸ Validators and
+          Members (vibe audit #8). */}
+      <div className="mx-auto mt-8 flex max-w-[1560px] flex-col gap-8 px-4 sm:px-7">
+        <DirectoryFilters value={filters} onChange={handleChange} />
 
         <section>
           <DirectoryResults filters={filtersFromUrl} />
@@ -186,7 +186,7 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 // ActiveFiltersStrip — surfaces what's currently applied above the
 // grid. When nothing is filtered shows "SHOWING ALL"; otherwise renders
 // removable chips per axis + a CLEAR ALL action. Saves the user a trip
-// to the sidebar to figure out why their results look limited.
+// back to the filter bar to figure out why their results look limited.
 // ──────────────────────────────────────────────────────────────────────
 
 function ActiveFiltersStrip({

@@ -22,6 +22,11 @@
  *
  * Stateless like DirectoryFilters: the parent owns the filter values +
  * URL state, this component just renders controls and fires onChange.
+ *
+ * Laid out as a bar ABOVE the grid, as Members has it (vibe audit #8,
+ * 2026-12-03): a 300px side panel left the grid one 316px card wide at
+ * 1440. Fields in one row (search, chain, sort), chip rows in the next;
+ * both wrap on narrow screens.
  */
 
 import type { ChangeEvent } from "react";
@@ -65,82 +70,88 @@ export function ValidatorFilters({ value, onChange }: Props) {
   return (
     <section
       aria-label="Validator filters"
-      className="bcc-panel flex flex-col gap-5 p-5"
+      className="bcc-panel flex flex-col gap-5 p-4 sm:p-5"
     >
-      {/* Search row: scoped to validators (Structure A §9). GET /cards caps q at 100. */}
-      <ScopedSearchField
-        tone="cardstock"
-        label="SEARCH"
-        placeholder="Search validators by moniker or @handle…"
-        value={value.q}
-        onChange={(q) => update({ q })}
-        onClear={() => update({ q: "" })}
-        maxLength={100}
-      />
+      <div className="flex flex-wrap items-end gap-4">
+        {/* Search: scoped to validators (Structure A §9). GET /cards caps q at 100. */}
+        <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
+          <ScopedSearchField
+            tone="cardstock"
+            label="SEARCH"
+            placeholder="Search validators by moniker or @handle…"
+            value={value.q}
+            onChange={(q) => update({ q })}
+            onClear={() => update({ q: "" })}
+            maxLength={100}
+          />
+        </div>
 
-      {/* Chain dropdown — always shown; every row here is a validator. */}
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="validators-chain"
-          className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
-        >
-          CHAIN
-        </label>
-        <select
-          id="validators-chain"
-          value={value.chain ?? ""}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            update({ chain: e.target.value === "" ? null : e.target.value })
-          }
-          className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
-        >
-          <option value="">All chains</option>
-          {VALIDATOR_CHAIN_CATALOG.map((opt) => (
-            <option key={opt.slug} value={opt.slug}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        {/* Chain dropdown — always shown; every row here is a validator. */}
+        <div className="flex w-full flex-col gap-2 sm:w-52">
+          <label
+            htmlFor="validators-chain"
+            className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
+          >
+            CHAIN
+          </label>
+          <select
+            id="validators-chain"
+            value={value.chain ?? ""}
+            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+              update({ chain: e.target.value === "" ? null : e.target.value })
+            }
+            className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
+          >
+            <option value="">All chains</option>
+            {VALIDATOR_CHAIN_CATALOG.map((opt) => (
+              <option key={opt.slug} value={opt.slug}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Sort */}
+        <div className="flex w-full flex-col gap-2 sm:w-44">
+          <label
+            htmlFor="validators-sort"
+            className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
+          >
+            SORT BY
+          </label>
+          <select
+            id="validators-sort"
+            value={value.sort}
+            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+              update({ sort: e.target.value as DirectorySort })
+            }
+            className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {/* Status chips (validator-only) */}
-      <FilterChipRow
-        label="STATUS"
-        options={STATUS_OPTIONS}
-        selected={value.status ?? null}
-        onSelect={(next) => update({ status: next })}
-      />
+      <div className="flex flex-wrap gap-x-10 gap-y-4">
+        {/* Status chips (validator-only) */}
+        <FilterChipRow
+          label="STATUS"
+          options={STATUS_OPTIONS}
+          selected={value.status ?? null}
+          onSelect={(next) => update({ status: next })}
+        />
 
-      {/* Tier chips — shared with the other Explore tabs */}
-      <FilterChipRow
-        label="TIER"
-        options={TIER_OPTIONS}
-        selected={value.tier}
-        onSelect={(next) => update({ tier: next })}
-      />
-
-      {/* Sort */}
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="validators-sort"
-          className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
-        >
-          SORT BY
-        </label>
-        <select
-          id="validators-sort"
-          value={value.sort}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            update({ sort: e.target.value as DirectorySort })
-          }
-          className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
-        >
-          {SORT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        {/* Tier chips — shared with the other Explore tabs */}
+        <FilterChipRow
+          label="TIER"
+          options={TIER_OPTIONS}
+          selected={value.tier}
+          onSelect={(next) => update({ tier: next })}
+        />
       </div>
     </section>
   );
