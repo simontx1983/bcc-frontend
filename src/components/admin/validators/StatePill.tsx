@@ -50,7 +50,9 @@ export function LockedMarker() {
     <span className={CHIP_CLASS + " text-bcc-text-secondary"} title={LOCKED_FOR_STAFF_COPY}>
       <Lock aria-hidden className="h-2.5 w-2.5 shrink-0" />
       LOCKED
-      <span className="sr-only"> — {LOCKED_FOR_STAFF_COPY}</span>
+      {/* "LOCKED. Owned by proof…": a full stop, not a leading em dash,
+          which a screen reader read aloud as "dash". */}
+      <span className="sr-only">{`. ${LOCKED_FOR_STAFF_COPY}`}</span>
     </span>
   );
 }
