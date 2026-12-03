@@ -51,9 +51,10 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
 // so its chunk stays out of the profile bundle until then.
@@ -527,6 +528,8 @@ function ActionButton({
   // Hooks run before the §N7 structural-deny early return so React's
   // rules-of-hooks ordering invariant holds across renders.
   const prevIsCast = useRef(isCast);
+  // Ties the locked button to its visible reason for assistive tech.
+  const reasonId = useId();
   const [flashing, setFlashing] = useState(false);
   useEffect(() => {
     if (!prevIsCast.current && isCast) {
@@ -577,6 +580,7 @@ function ActionButton({
         disabled={!isEnabled}
         aria-disabled={!isEnabled}
         aria-busy={isPending}
+        aria-describedby={showUnlockHint ? reasonId : undefined}
         onClick={onClick}
         className={`${className} ${flashClass}`}
       >
@@ -598,12 +602,10 @@ function ActionButton({
         </p>
       )}
       {showUnlockHint && (
-        <p
-          className="bcc-mono pl-1 leading-snug text-bcc-text-safety"
-          style={{ fontSize: "10px", letterSpacing: "0.14em" }}
-        >
-          {permission.unlock_hint}
-        </p>
+        // Guidance, not a warning: the shared visible reason (F-321), linked
+        // to the button by aria-describedby. Was a hand-styled safety-orange
+        // line that read as an error (credibility audit 2026-12-03, #4).
+        <DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>
       )}
     </div>
   );
@@ -635,9 +637,14 @@ function buttonClassFor(
 ): string {
   const sizeClass = SIZE_CLASS[size];
   if (isDisabled) {
-    // Disabled state reads as quiet, not exclusionary. The
-    // unlock_hint below the button carries the path forward.
-    return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-muted`;
+    // Locked: visible but disabled (§N7), with the unlock_hint below
+    // carrying the path forward. The label stays readable (secondary
+    // text) and a dashed edge says "locked", not "empty". It was muted
+    // text on the faint app border, which a signed-out visitor read as
+    // three empty grey boxes (credibility audit 2026-12-03, #4). The
+    // coordinator's call on 2026-12-03 lifts this control out of E3's
+    // "disabled controls stay muted".
+    return `${BASE_BUTTON_CLASS} ${sizeClass} cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary`;
   }
   if (isCast) {
     // Already cast — action remains enabled (the click revokes).

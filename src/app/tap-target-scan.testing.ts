@@ -12,6 +12,8 @@
  * reuses it instead of keeping a second copy (§11).
  */
 
+import { BUTTON_ROLE, type ButtonRole } from "@/components/ui/button-roles";
+
 /**
  * The opening tag starting at `start` ("<button …>"), up to the first `>`
  * outside any `{…}`, string, template literal or comment. A plain regex
@@ -74,8 +76,24 @@ export function openTags(src: string, tag: "button" | "select" | "input" | "Link
  */
 export const MECHANISM = /min-h-\[44px\]|\bmin-h-11\b|\bh-11\b|\bHIT_AREA_44\b/;
 
-/** The tag's own classes, with `className={someConst}` resolved. */
+/**
+ * The tag's own classes, with `className={someConst}` resolved, and the
+ * shared button roles (`BUTTON_ROLE.x`, `buttonRoleClass("x", …)`, UI audit
+ * A9) resolved to their real classes, imported from the module rather than
+ * trusted by name. Every role carries its own 44px box; button-roles.test.ts
+ * pins that.
+ */
 export function classesOf(tag: string, src: string): string {
+  const roleExpr = /className=\{(BUTTON_ROLE\.\w+|buttonRoleClass\([^)]*\))\}/.exec(tag)?.[1];
+  if (roleExpr !== undefined) {
+    const names = [...roleExpr.matchAll(/BUTTON_ROLE\.(\w+)|"(\w+)"/g)]
+      .map((m) => m[1] ?? m[2])
+      .filter((n): n is ButtonRole => n !== undefined && Object.hasOwn(BUTTON_ROLE, n));
+    if (names.length === 0) throw new Error(`no button role in ${roleExpr}`);
+    // The classes of every role the expression can pick. That each one
+    // carries the 44px box is pinned per role in button-roles.test.ts.
+    return [tag, ...names.map((n) => BUTTON_ROLE[n])].join(" ");
+  }
   const ident = /className=\{(\w+)\}/.exec(tag)?.[1];
   if (ident === undefined) return tag;
   const def = new RegExp(`const ${ident} =\\s*"([^"]*)"`).exec(src);

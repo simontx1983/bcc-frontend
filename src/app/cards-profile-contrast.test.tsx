@@ -49,6 +49,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { StatusTick } from "@/components/profile/StatusTick";
+import { tokenContrast } from "@/test-support/token-contrast";
 
 const C = "src/components/cards";
 const P = "src/components/profile";
@@ -311,12 +312,45 @@ describe("E3 — separators classified by meaning, not by being punctuation", ()
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
-  it("AttestationActionCluster's disabled button", () => {
+  // Lifted out of E3 on 2026-12-03 (credibility audit #4, the coordinator's
+  // call): signed out, the three locked Vouch / Back / Report buttons read as
+  // empty grey boxes. Their label is readable now, with a dashed edge for
+  // "locked", and the unlock hint is guidance in secondary text, not orange.
+  it("AttestationActionCluster's locked button is readable, not muted", () => {
     const src = read(CLUSTER);
     const i = src.indexOf("if (isDisabled)");
     expect(i).toBeGreaterThan(-1);
-    expect(src.slice(i, i + 400)).toContain("text-bcc-text-muted");
+    const branch = src.slice(i, src.indexOf("`;", src.indexOf("return", i)));
+    expect(branch).toContain("border-dashed border-bcc-border-strong text-bcc-text-secondary");
+    expect(branch).not.toContain("text-bcc-text-muted");
+    // The hint is the shared visible reason (F-321), tied to the button,
+    // not a hand-styled safety-orange line.
+    expect(src).toContain("<DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>");
+    expect(src).toContain("aria-describedby={showUnlockHint ? reasonId : undefined}");
+    const hint = src.slice(src.indexOf("{showUnlockHint && ("), src.indexOf("{permission.unlock_hint}"));
+    expect(hint).not.toContain("text-bcc-text-safety");
+    expect(read("src/components/ui/DisabledReason.tsx")).toContain('"text-bcc-text-secondary"');
   });
+
+  it("EndorseButton's locked VOUCH (a page's \"Act on this page\") is the same readable locked button", () => {
+    const src = read("src/components/endorse/EndorseButton.tsx");
+    expect(src).toContain(': "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary")');
+    expect(src).not.toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
+    // Pending ("VOUCHING…") is busy, not locked: its own arm, a wait cursor.
+    expect(src).toContain('? "cursor-wait bg-cardstock text-ink ring-1 ring-cardstock-edge"');
+  });
+
+  // Where the locked buttons actually sit: the `.bcc-panel` of the trust card
+  // and of a page's "Act on this page" block (--bcc-surface), and the page
+  // background (a member's header with Back and Report, and an entity's
+  // DetailHeader have none). Both themes.
+  for (const theme of ["light", "dark"] as const) {
+    for (const surface of ["var(--bcc-surface)", "var(--bcc-bg)"]) {
+      it(`the locked label and hint clear 4.5:1 on ${surface} in ${theme}`, () => {
+        expect(tokenContrast("var(--bcc-text-secondary)", surface, theme)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
 
   it("ReportMemberModal's submit while incomplete", () => {
     expect(read(REPORT)).toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
@@ -332,8 +366,8 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
 // 7. Set equality across the scope
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("E3 — exactly five muted occurrences survive in scope", () => {
-  it("three disabled controls plus two decorative marks, and nothing else", () => {
+describe("E3 — exactly four muted occurrences survive in scope", () => {
+  it("two disabled controls plus two decorative marks, and nothing else", () => {
     const found: string[] = [];
     for (const f of SCOPE) {
       read(f)
@@ -342,10 +376,9 @@ describe("E3 — exactly five muted occurrences survive in scope", () => {
           if (MUTED.test(l)) found.push(`${f.split("/").slice(-1)[0]} :: ${l.trim().slice(0, 60)}`);
         });
     }
-    expect(found).toHaveLength(5);
+    expect(found).toHaveLength(4);
     const names = found.map((f) => f.split(" :: ")[0]).sort();
     expect(names).toEqual([
-      "AttestationActionCluster.tsx",
       "FindingsSection.tsx",
       "ReportMemberModal.tsx",
       "StandingFileBody.tsx",

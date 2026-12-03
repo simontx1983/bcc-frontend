@@ -224,14 +224,12 @@ const APPROVED_SURVIVORS: readonly string[] = [
     "src/components/creator/CreatorGallery.tsx :: ? \"cursor-wait bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/disputes/DisputeDetail.tsx :: ? \"cursor-not-allowed border-bcc-border text-bcc-text-muted\"",
     "src/components/disputes/OpenDisputeModal.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
-    "src/components/endorse/EndorseButton.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
     "src/components/endorse/EndorseButton.tsx :: ? \"cursor-wait bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
     "src/components/feed/ReportButton.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
     "src/components/messages/ConversationsPanel.tsx :: <div style={{ display: \"flex\", justifyContent: \"center\", marginBottom: 10, color: \"var(-",
     "src/components/notifications/NotificationsPanel.tsx :: className=\"bcc-mono -my-2.5 inline-flex min-h-[44px] items-center px-2 text-[10px] track",
-    "src/components/profile/AttestationActionCluster.tsx :: return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-muted`;",
     // #205: text-safety became the safety-text token on this line; same exemption.
     "src/components/profile/FindingsSection.tsx :: className=\"bcc-mono text-bcc-text-safety hover:underline underline-offset-4 disabled:cur",
     "src/components/profile/ReportMemberModal.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
@@ -248,15 +246,18 @@ const APPROVED_SURVIVORS: readonly string[] = [
 const identity = (h: Hit) => `${h.file} :: ${h.text.slice(0, 88)}`;
 
 describe("closure invariant — every surviving muted use is exempt", () => {
-  it("there are exactly 37 survivors", () => {
-    expect(HITS).toHaveLength(37);
+  // 35 since 2026-12-03: the locked Vouch buttons left the set (credibility
+  // audit #4), AttestationActionCluster's and EndorseButton's; their labels
+  // are readable secondary text now.
+  it("there are exactly 35 survivors", () => {
+    expect(HITS).toHaveLength(35);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(37);
+    expect(APPROVED_SURVIVORS).toHaveLength(35);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -283,9 +284,11 @@ describe("closure invariant — every surviving muted use is exempt", () => {
     }, {});
     expect(counts).toEqual({
       // 21: #196 removed ClaimCallout's disabled button (was 22).
-      "disabled-inline": 21,
+      // 20: EndorseButton's locked VOUCH is readable (2026-12-03).
+      "disabled-inline": 20,
       "disabled-branch": 4,
-      "disabled-guard": 1,
+      // "disabled-guard": 0 since 2026-12-03. Its one member was
+      // AttestationActionCluster's locked button, readable now (audit #4).
       "decorative-inline": 9,
       "decorative-element": 1,
       "decorative-typed": 1,
@@ -332,7 +335,7 @@ describe("closure — E2's six exclusions survive", () => {
   }
 });
 
-describe("closure — the 19 exclusions from E3, E4 and E5 survive", () => {
+describe("closure — the 18 exclusions from E3, E4 and E5 survive", () => {
   const E3 = ["src/components/profile/AttestationActionCluster.tsx", "src/components/profile/FindingsSection.tsx",
     "src/components/profile/ReportMemberModal.tsx", "src/components/profile/StandingFileBody.tsx"];
   const E4 = ["src/components/composer/Composer.tsx", "src/components/feed/CommentDrawer.tsx",
@@ -342,15 +345,17 @@ describe("closure — the 19 exclusions from E3, E4 and E5 survive", () => {
     "src/components/disputes/DisputeDetail.tsx", "src/components/disputes/OpenDisputeModal.tsx"];
   const count = (files: readonly string[]) => HITS.filter((h) => files.includes(h.file)).length;
 
-  it("E3 kept its 5", () => expect(count(E3)).toBe(5));
+  // 4 since 2026-12-03: AttestationActionCluster's locked button is readable now.
+  it("E3 kept its 4", () => expect(count(E3)).toBe(4));
   it("E4 kept its 10", () => expect(count(E4)).toBe(10));
   it("E5 kept its 4", () => expect(count(E5)).toBe(4));
-  it("19 in total, plus E6's 17 and #203's 1, is the whole set", () => {
-    expect(count([...E3, ...E4, ...E5])).toBe(19);
+  it("18 in total, plus E6's 16 and #203's 1, is the whole set", () => {
+    expect(count([...E3, ...E4, ...E5])).toBe(18);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
-    // #203 widened it.
-    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(18);
+    // #203 widened it. 16 from E6 since 2026-12-03: EndorseButton's locked
+    // VOUCH is readable now (credibility audit #4).
+    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(17);
   });
 });
 
