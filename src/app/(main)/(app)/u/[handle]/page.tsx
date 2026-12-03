@@ -47,14 +47,10 @@ import { notFound, permanentRedirect } from "next/navigation";
 
 import { ProfileUnavailable } from "@/components/errors/ProfileUnavailable";
 
+import { DETAIL_CONTAINER } from "@/components/detail/DetailLayout";
 import { FileRail } from "@/components/layout/FileRail";
-import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
-import { BlockToggle } from "@/components/profile/BlockToggle";
-import { ProfileMessageButton } from "@/components/profile/ProfileMessageButton";
+import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
 import { ProfileTabs } from "@/components/profile/ProfileTabs";
-import { TrustHeader } from "@/components/profile/TrustHeader";
-import { ReviewCallout } from "@/components/review/ReviewCallout";
-import { RecoveryEmailNudge } from "@/components/settings/RecoveryEmailNudge";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -72,7 +68,6 @@ import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
-import { isAllowed, unlockHint } from "@/lib/permissions";
 import {
   BccApiError,
   type MemberProfile,
@@ -236,10 +231,8 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   const isOwner =
     session !== null && session.user.handle === profile.handle;
 
-  // Owner "edit" affordances open the profile-editor TAB on this same
-  // page. Built from the viewed handle rather than /u/me so the owner
-  // doesn't take a redirect hop back to the profile they're already on.
-  const profileEditHref = `/u/${encodeURIComponent(profile.handle)}?tab=profile` as Route;
+  // The member's About page, from the viewed handle. (The owner's Edit
+  // profile link is built the same way, in MemberDetailHeader.)
   const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
 
   // PR-11b — Setup tab RELIABILITY sub-tab embeds the §J.5 self-mirror.
@@ -352,25 +345,18 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
 
       {/* First-visit tour of your own profile (owner only). */}
       {isOwner && <TourAutoStart tourId="profile" />}
-      {/* Figma Handoff v1 (dev notes 22–35): the trust header replaces the
-          old stencil title + trading-card hero. It is trust-only — no
-          follower counts (note 22), so CountsStrip and CardFactory are gone
-          from this page. A viewer who already watches this member gets the
-          compact variant (note 28); the server says so, it is never derived. */}
-      <header
-        className="mx-auto mt-8 max-w-[640px] px-4 sm:px-7"
-        data-bcc-tour="profile.header"
-      >
-        <TrustHeader
-          profile={profile}
-          isOwner={isOwner}
-          viewerAuthed={session !== null}
-          variant={profile.viewer_is_watching === true ? "compact" : "full"}
-          nameAs="h1"
-        />
+      {/* UI audit A18 (Phillip, 2026-12-03: "member page match the other
+          pages"): the detail-page header the validator, project, community
+          and Hall pages use, in place of the boxed trust summary. Still
+          trust-only (dev note 22); the watcher view drops the verification
+          chips (note 28). The profile tour's first step points at it. */}
+      <div data-bcc-tour="profile.header">
+        <MemberDetailHeader profile={profile} isOwner={isOwner} viewerAuthed={session !== null} />
+      </div>
+      <div className={`${DETAIL_CONTAINER} mt-3`}>
         {titleFallbackUsed && profile.display_name.trim() !== "" && (
           <p
-            className="bcc-mono mt-2 text-bcc-text-secondary"
+            className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
             LISTED AS {profile.display_name}
@@ -380,70 +366,11 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
             bio lives on the About page. */}
         <Link
           href={aboutHref}
-          className="bcc-mono mt-3 inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
+          className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
         >
           More about {title} →
         </Link>
-        {/* Note 23's vouched-by line is TrustHeader's concern and waits on
-            the F-340 fields. */}
-        {isOwner ? (
-          <div className="mt-2">
-            <Link
-              href={profileEditHref}
-              className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
-            >
-              Edit profile
-            </Link>
-            {/* F-332 (D): owner only. Renders nothing unless GET /wallets
-                says this account has no recovery email. */}
-            <RecoveryEmailNudge
-              href={`/u/${encodeURIComponent(profile.handle)}?tab=account` as Route}
-              className="mt-2"
-            />
-          </div>
-        ) : (
-          // Secondary actions the trust header does not cover. TrustHeader
-          // already renders Watch + Vouch, so the cluster gets only the
-          // stand-behind and report permissions here.
-          <div className="mt-3 flex flex-col gap-3 border-t border-dashed border-bcc-border pt-3">
-            <AttestationActionCluster
-              targetKind="user_profile"
-              targetId={profile.user_id}
-              canStandBehind={profile.permissions.can_stand_behind}
-              canReport={profile.permissions.can_report}
-              viewerAttestation={profile.viewer_attestation}
-            />
-            {/* v1.49 — direct person-review via the shared ReviewCallout,
-                fed from the member card's server-resolved gates. */}
-            {session !== null && (
-              <ReviewCallout
-                target={{
-                  kind: "member",
-                  userId: profile.user_id,
-                  removePageId: profile.card.review_target_id,
-                }}
-                pageName={title}
-                canReview={isAllowed(profile.card.permissions, "can_review")}
-                unlockHint={unlockHint(profile.card.permissions, "can_review")}
-                hasReviewed={profile.card.viewer_has_reviewed}
-                viewerAuthed
-              />
-            )}
-            {/* Message — moved off the retired member card. Signed-in
-                visitors only (as before); server can_message gates it. */}
-            {session !== null && !isOwner && (
-              <ProfileMessageButton
-                permissions={profile.permissions}
-                // card.id, exactly what the card's MessagePill received.
-                recipientId={profile.card.id}
-                recipientName={title}
-              />
-            )}
-            {/* §K1 block control — self-hides via permissions.can_block. */}
-            <BlockToggle profile={profile} />
-          </div>
-        )}
-      </header>
+      </div>
 
       {/* Sections previously sitting above the tab strip have moved
           INSIDE tabs per the 2026-05-14 reorganization:

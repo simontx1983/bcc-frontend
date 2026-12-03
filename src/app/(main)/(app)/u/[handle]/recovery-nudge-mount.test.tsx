@@ -4,9 +4,12 @@
  * redirect hop). A visitor's profile view never carries it.
  *
  * The page is a server component, so this walks the element tree it
- * returns rather than rendering every child; the nudge itself (what it
- * shows, and when it shows nothing) is covered in
- * components/settings/recovery-email-nudge.test.tsx.
+ * returns rather than rendering every child. Since UI audit A18 the header
+ * is MemberDetailHeader, which mounts the nudge in its owner branch: this
+ * pins that the page passes the right owner flag, and
+ * components/profile/member-detail-header.test.tsx pins the nudge and its
+ * link. The nudge itself (what it shows, and when it shows nothing) is
+ * covered in components/settings/recovery-email-nudge.test.tsx.
  */
 
 import { isValidElement, type ReactNode } from "react";
@@ -35,15 +38,7 @@ vi.mock("next/navigation", () => ({
   },
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock("@/components/settings/RecoveryEmailNudge", () => ({
-  RecoveryEmailNudge: function RecoveryEmailNudgeMarker() {
-    return null;
-  },
-}));
-
-import { RecoveryEmailNudge } from "@/components/settings/RecoveryEmailNudge";
-
-import { TrustHeader } from "@/components/profile/TrustHeader";
+import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
 
 import MemberProfilePage from "./page";
 
@@ -101,24 +96,27 @@ async function renderTree(): Promise<ReactNode> {
 }
 
 describe("profile page: recovery-email nudge mount", () => {
-  it("the owner gets it, linked to their own Account tab", async () => {
+  it("the owner's header is the owner's (its owner branch mounts the nudge)", async () => {
     signedInAs("alice");
-    const nudges = findAll(await renderTree(), RecoveryEmailNudge);
-    expect(nudges).toHaveLength(1);
-    expect(nudges[0]?.props["href"]).toBe("/u/alice?tab=account");
+    const headers = findAll(await renderTree(), MemberDetailHeader);
+    expect(headers).toHaveLength(1);
+    expect(headers[0]?.props["isOwner"]).toBe(true);
+    expect(headers[0]?.props["viewerAuthed"]).toBe(true);
   });
 
-  it("a signed-in visitor does not", async () => {
+  it("a signed-in visitor's is not", async () => {
     signedInAs("bob");
-    expect(findAll(await renderTree(), RecoveryEmailNudge)).toHaveLength(0);
+    const headers = findAll(await renderTree(), MemberDetailHeader);
+    expect(headers).toHaveLength(1);
+    expect(headers[0]?.props["isOwner"]).toBe(false);
   });
 });
 
 describe("F-565 — the profile page has a top-level heading", () => {
-  it("the trust header renders the member's name as the page's <h1>", async () => {
+  it("one member header, whose DetailHeader renders the name as the page's <h1>", async () => {
     signedInAs("bob");
-    const headers = findAll(await renderTree(), TrustHeader);
-    expect(headers).toHaveLength(1);
-    expect(headers[0]?.props["nameAs"]).toBe("h1");
+    // The <h1> itself is pinned by rendering the header, in
+    // components/profile/member-detail-header.test.tsx.
+    expect(findAll(await renderTree(), MemberDetailHeader)).toHaveLength(1);
   });
 });

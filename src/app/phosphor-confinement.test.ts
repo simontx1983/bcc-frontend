@@ -296,9 +296,10 @@ const VERIFIED_TEXT_CHIPS: readonly string[] = [
   "src/components/identity/AuthorBadge.tsx",
   "src/components/identity/AuthorVouchButton.tsx",
   "src/components/profile/AttestationActionCluster.tsx",
-  // The profile page's GOOD STANDING chip moved here with the Figma
-  // Handoff v1 trust header (replaces u/[handle]/page.tsx in this list).
-  "src/components/profile/TrustHeader.tsx",
+  // The member's GOOD STANDING chip and verified checks: the Figma Handoff
+  // v1 trust header had them, and since UI audit A18 the member's detail
+  // header does (TrustHeader was deleted, 2026-12-03).
+  "src/components/profile/MemberDetailHeader.tsx",
   "src/components/reliability/ReliabilityStandingBadge.tsx",
   "src/components/settings/ConnectionsSection.tsx",
 ];
