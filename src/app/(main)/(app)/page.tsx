@@ -35,9 +35,12 @@ interface PageProps {
   searchParams: Promise<{ compose?: string }>;
 }
 
-/** The landing's own headline names the page in a tab and a share preview. */
+/**
+ * The signed-in home is the Floor's feed. Guests (and link previews) get
+ * /welcome at this address instead, which carries the landing's title.
+ */
 export const metadata = staticPageMetadata({
-  title: "Blue Collar Crypto · Reputation you can't buy",
+  title: "The Floor · Blue Collar Crypto",
   description: "The Floor — trust, identity, and reputation for crypto operators.",
   path: "/",
 });

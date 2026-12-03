@@ -170,7 +170,9 @@ describe("fixed pages carry share tags", () => {
   });
 
   const PAGES: ReadonlyArray<[string, string, string]> = [
-    ["src/app/(main)/(app)/page.tsx", "Blue Collar Crypto · Reputation you can't buy", "/"],
+    // Guests and link previews get /welcome at "/" (middleware rewrite).
+    ["src/app/(main)/(marketing)/welcome/page.tsx", "Blue Collar Crypto — Reputation you can't buy", "/"],
+    ["src/app/(main)/(app)/page.tsx", "The Floor · Blue Collar Crypto", "/"],
     ["src/app/(main)/(app)/communities/page.tsx", "Communities · Blue Collar Crypto", "/communities"],
     ["src/app/(main)/(app)/members/layout.tsx", "Members · Blue Collar Crypto", "/members"],
     ["src/app/(auth)/login/page.tsx", "Sign in · Blue Collar Crypto", "/login"],
