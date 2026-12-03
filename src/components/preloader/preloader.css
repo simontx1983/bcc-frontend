@@ -1,12 +1,15 @@
 /* ==========================================================================
-   BCC PRELOADER — animation styles
+   BCC PRELOADER — the first-visit logo reveal, all CSS
 
-   Phase lifecycle (managed by Preloader.tsx React state):
-     init     → component mounted, JS measuring path lengths (invisible)
-     drawing  → stroke-dashoffset animates to 0 (logo draws in)
-     filling  → fill colors transition in
-     exiting  → whole overlay fades out
-     gone     → component unmounts (return null)
+   The server HTML carries the overlay and this file plays it from the FIRST
+   PAINT, without waiting for React (credibility audit 2026-12-03, #10).
+   Before, the logo stayed invisible until hydration added phase classes, so
+   a slow phone showed a blank screen first. Marks, in ms from first paint,
+   match T_FILL / T_EXIT / T_GONE in Preloader.tsx:
+     0–440    strokes draw in (each path has pathLength="1")
+     480–720  fills fade in, strokes thin
+     720–900  the overlay fades out and stays hidden (forwards)
+   Preloader.tsx only removes the finished overlay from the DOM.
 
    Validator Ring (PageSpinner) lives here too — used for inter-page
    navigation via NavigationProgress.tsx.
@@ -21,13 +24,15 @@
   align-items: center;
   justify-content: center;
   background-color: var(--bcc-bg);
-  /* 180ms = T_GONE - T_EXIT in Preloader.tsx */
-  transition: opacity 180ms ease, visibility 180ms ease;
-  opacity: 1;
-  visibility: visible;
+  /* Fades out from T_EXIT (720ms) over T_GONE - T_EXIT (180ms). */
+  animation: bcc-preloader-out 180ms ease 720ms forwards;
   /* Decorative and aria-hidden, so it never blocks the pointer: mouse and
      touch reach the page just as keyboard focus does (UI audit B-02). */
   pointer-events: none;
+}
+
+@keyframes bcc-preloader-out {
+  to { opacity: 0; visibility: hidden; }
 }
 
 /* A 404 or error page opts out (preloader-gate.ts, PRELOADER_OPT_OUT_ATTR). */
@@ -35,20 +40,20 @@ body:has([data-bcc-no-preloader]) .bcc-preloader {
   display: none !important;
 }
 
-.bcc-preloader--exiting {
-  opacity: 0;
-  visibility: hidden;
-}
-
-/* ── Logo container — subtle scale-up on fill phase ── */
+/* ── Logo container — the glow comes in once the fills are mostly in ── */
 .bcc-preloader__logo {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: bcc-preloader-glow 160ms ease 600ms forwards;
 }
 
-/* ── SVG base — all paths start invisible ── */
+@keyframes bcc-preloader-glow {
+  to { filter: drop-shadow(0 0 12px rgb(var(--bcc-primary-rgb) / 0.35)); }
+}
+
+/* ── SVG ── */
 .bcc-logo-svg {
   overflow: visible;
   /* Responsive size — controlled here, not via HTML attributes */
@@ -70,115 +75,53 @@ body:has([data-bcc-no-preloader]) .bcc-preloader {
   }
 }
 
-/* ── Path base styles ── */
+/* ── Paths: one dash the length of the path (pathLength="1"), hidden by an
+   equal offset; the fill is there from the start at zero opacity. ── */
 .bcc-path {
-  fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 3;
-  /* stroke-dasharray and stroke-dashoffset are set by JS (getTotalLength) */
-  transition:
-    fill 400ms ease 100ms,
-    opacity 400ms ease;
-  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  fill-opacity: 0;
 }
 
-.bcc-path--blue  { stroke: var(--bcc-primary); }
-.bcc-path--orange { stroke: var(--bcc-secondary); }
+.bcc-path--blue   { stroke: var(--bcc-primary);   fill: rgb(var(--sky-bright-rgb) / 0.94); }
+.bcc-path--orange { stroke: var(--bcc-secondary); fill: rgb(var(--amber-deep-rgb) / 0.98); }
 
-/* ── Drawing phase — strokes animate in ── */
-.bcc-preloader--drawing .bcc-path {
-  opacity: 1;
+/* All three strokes are drawn by ~440ms, inside T_FILL (480ms); the fills
+   fade in, bottom layers first, inside T_FILL → T_EXIT (480–720ms). */
+.bcc-preloader #bcc-p0 {
+  animation:
+    bcc-draw 380ms cubic-bezier(0.4, 0, 0.2, 1) 0ms forwards,
+    bcc-fill 220ms ease-out 480ms forwards;
 }
-
-/* All three strokes are drawn by ~0.44s, inside T_FILL (480ms). */
-.bcc-preloader--drawing #bcc-p0 {
-  animation: bcc-draw 0.38s cubic-bezier(0.4, 0, 0.2, 1) 0.02s forwards;
+.bcc-preloader #bcc-p1 {
+  animation:
+    bcc-draw 240ms cubic-bezier(0.4, 0, 0.2, 1) 200ms forwards,
+    bcc-fill 190ms ease-out 510ms forwards;
 }
-.bcc-preloader--drawing #bcc-p1 {
-  animation: bcc-draw 0.24s cubic-bezier(0.4, 0, 0.2, 1) 0.2s forwards;
-}
-.bcc-preloader--drawing #bcc-p2 {
-  animation: bcc-draw 0.12s cubic-bezier(0.4, 0, 0.2, 1) 0.32s forwards;
+.bcc-preloader #bcc-p2 {
+  animation:
+    bcc-draw 120ms cubic-bezier(0.4, 0, 0.2, 1) 320ms forwards,
+    bcc-fill 160ms ease-out 540ms forwards;
 }
 
 @keyframes bcc-draw {
   to { stroke-dashoffset: 0; }
 }
 
-/* ── Filling / exiting phase base — drawing complete, strokes locked ── */
-.bcc-preloader--filling .bcc-path,
-.bcc-preloader--exiting .bcc-path {
-  opacity: 1;
-  stroke-dashoffset: 0;
-  animation: none; /* stop draw animation; ID-specific rules below override this */
+@keyframes bcc-fill {
+  to { fill-opacity: 1; stroke-width: 1; }
 }
 
-/* Fill colour applied in both phases (exiting inherits the visible state) */
-.bcc-preloader--filling #bcc-p0,
-.bcc-preloader--exiting #bcc-p0 {
-  fill: rgb(var(--sky-bright-rgb) / 0.94);
-  stroke: var(--bcc-primary);
-  stroke-width: 1;
-}
-.bcc-preloader--filling #bcc-p1,
-.bcc-preloader--exiting #bcc-p1 {
-  fill: rgb(var(--amber-deep-rgb) / 0.98);
-  stroke: var(--bcc-secondary);
-  stroke-width: 1;
-}
-.bcc-preloader--filling #bcc-p2,
-.bcc-preloader--exiting #bcc-p2 {
-  fill: rgb(var(--sky-bright-rgb) / 0.94);
-  stroke: var(--bcc-primary);
-  stroke-width: 1;
-}
-
-/* Fill-fade — ID selectors beat the class `animation:none` above.
-   Each path fades in sequentially, bottom layers first, all inside the
-   240ms filling window (T_EXIT - T_FILL). */
-.bcc-preloader--filling #bcc-p0 {
-  animation: bcc-fill-fade 220ms ease-out 0ms  forwards;
-}
-.bcc-preloader--filling #bcc-p1 {
-  animation: bcc-fill-fade 190ms ease-out 30ms forwards;
-}
-.bcc-preloader--filling #bcc-p2 {
-  animation: bcc-fill-fade 160ms ease-out 60ms forwards;
-}
-
-@keyframes bcc-fill-fade {
-  from { fill-opacity: 0; }
-  to   { fill-opacity: 1; }
-}
-
-/* Ensure full opacity is locked once exiting (animation gone, CSS takes over) */
-.bcc-preloader--exiting #bcc-p0,
-.bcc-preloader--exiting #bcc-p1,
-.bcc-preloader--exiting #bcc-p2 {
-  fill-opacity: 1;
-}
-
-/* Glow — delayed so it fires after the fill is mostly visible */
-.bcc-preloader__logo {
-  transition: filter 160ms ease;
-}
-.bcc-preloader--filling .bcc-preloader__logo,
-.bcc-preloader--exiting .bcc-preloader__logo {
-  filter: drop-shadow(0 0 12px rgb(var(--bcc-primary-rgb) / 0.35));
-  transition: filter 160ms ease 120ms; /* 120ms delay — fills are mostly in */
-}
-
-/* ── Reduce motion — the gate script skips the overlay entirely for these
-   users (preloader-gate.ts); this is the fallback if it couldn't run. ── */
+/* ── Reduced motion: never shown. The gate script already skips these
+   users (preloader-gate.ts); this covers a load where it couldn't run. The
+   global reduced-motion rule shortens durations but keeps delays, which
+   would leave a still logo on screen until 720ms. ── */
 @media (prefers-reduced-motion: reduce) {
-  .bcc-path {
-    animation: none !important;
-    stroke-dashoffset: 0 !important;
-    transition: fill 200ms ease, opacity 200ms ease;
-  }
-  .bcc-preloader--drawing .bcc-path {
-    opacity: 1;
+  .bcc-preloader {
+    display: none !important;
   }
 }
 
