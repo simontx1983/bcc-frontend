@@ -85,6 +85,15 @@ interface RankChipProps {
    * unchanged from before.
    */
   onOpenRankInfo?: () => void;
+  /**
+   * False → the chip shows the rank only: no tier dot or tint, and the
+   * tooltip and screen-reader text name no tier, the same output as an
+   * unknown band. A member card passes `!scoreIsUnscored(card)`. While
+   * nothing has moved the score, the tier is only the starting tier, and
+   * it reads like a verdict next to "No score yet" (Phillip, 2026-12-03).
+   * The caller decides; the chip has no rule of its own. Default true.
+   */
+  showTier?: boolean;
 }
 
 // Tier DOT — overrides the Sprint-4 "no per-tier color" decision (read
@@ -130,6 +139,7 @@ export function RankChip({
   className,
   handle,
   onOpenRankInfo,
+  showTier = true,
 }: RankChipProps) {
   const [open, setOpen] = useState(false);
 
@@ -150,9 +160,10 @@ export function RankChip({
   // the chip. On an unknown band we render the rank word with NO dot:
   // showing no tier is honest, and defaulting to neutral grey is exactly
   // the v1.57 defect (a risky member reading as safe). Never reintroduce a
-  // colored fallback here.
-  const dot: { color: string; glow: boolean } | undefined =
-    DOT_BY_REPUTATION_TIER[reputationTier];
+  // colored fallback here. `showTier` false takes the same no-tier path.
+  const dot: { color: string; glow: boolean } | undefined = showTier
+    ? DOT_BY_REPUTATION_TIER[reputationTier]
+    : undefined;
 
   // Both axes, same order as the chip reads. The `!== null` guards these
   // replaced were dead — tierLabel is typed `string`, never null.
@@ -254,7 +265,7 @@ export function RankChip({
         <RankInfoModal
           handle={handle}
           reputationTier={reputationTier}
-          tierLabel={tierLabel}
+          tierLabel={showTier ? tierLabel : null}
           rankLabel={rankLabel}
           onClose={() => setOpen(false)}
         />
