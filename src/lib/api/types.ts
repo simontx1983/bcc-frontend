@@ -602,6 +602,45 @@ export interface Card {
   bio: string;
   trust_score: number;
   /**
+   * Has anything ever MOVED `trust_score`? (contract v1.NEXT, §3.2)
+   *
+   * `"unscored"` — the server read ran and nothing has moved it yet.
+   * `"scored"`   — something has.
+   * `null`       — the read behind it could not be trusted.
+   *
+   * ⚠⚠ DO NOT DERIVE THIS FROM `trust_score === 50`. Fifty is the
+   * neutral baseline and means at least three different things on the
+   * server: nothing projected yet (the normal state of an indexer-created
+   * page, which is seeded with no score row on purpose), a real score that
+   * genuinely computed to the baseline, or a real score clamped to 50 for
+   * an entity's first 60 days. Only the server knows which, so it answers
+   * from whether a signal exists and the client renders the answer — the
+   * same rule this file already states for the score and the tier:
+   * "Frontend renders, never derives".
+   *
+   * ⚠ `null` is "we could not tell", NOT "no signals". Rendering
+   * "Untested" for `null` would publish a fact nobody established; show
+   * the score alone.
+   *
+   * ⚠ NOT the same word as `divergence_state`'s `"untested"`, which means
+   * "≤ 2 active attestations" and is independent of this — a card can be
+   * `well_regarded` there and `unscored` here at once. That is why the
+   * value is `unscored` while the label a human reads is "Untested".
+   *
+   * ⚠ Optional while the plugin release carrying the server half rolls
+   * out, like `reputation_score` below: a card built before it ships
+   * simply omits the field.
+   *
+   * ℹ TYPES ONLY in this change — nothing renders it yet. The "Untested"
+   * rendering lands in a follow-up once the plugin release is out, so the
+   * type can be relied on before any component reads it.
+   *
+   * ℹ Card only. `MemberProfile` and `MemberSummary` also carry
+   * `trust_score`, and the server does NOT yet emit `score_state` on
+   * either — the profile hero is deliberately out of item 2's scope.
+   */
+  score_state?: "unscored" | "scored" | null;
+  /**
    * §4.20 cosmetic rename of `trust_score`. Backend dual-emits during
    * the Phase 1 release cycle per §J.11. FE prefers `reputation_score`
    * when present; falls back to `trust_score`. Optional during the
