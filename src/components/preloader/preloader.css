@@ -1,11 +1,13 @@
 /* ==========================================================================
    BCC PRELOADER — the first-visit logo reveal, all CSS
 
-   The server HTML carries the overlay and this file plays it from the FIRST
-   PAINT, without waiting for React (credibility audit 2026-12-03, #10).
-   Before, the logo stayed invisible until hydration added phase classes, so
-   a slow phone showed a blank screen first. Marks, in ms from first paint,
-   match T_FILL / T_EXIT / T_GONE in Preloader.tsx:
+   The server HTML carries the overlay and this file plays it without
+   waiting for React (credibility audit 2026-12-03, #10). The clock is the
+   browser's animation clock: it starts when the overlay is first styled,
+   normally the first paint, a little later on a busy main thread. Before,
+   the logo stayed invisible until hydration added phase classes, so a slow
+   phone showed a blank screen first. Marks, in ms on that clock, match
+   T_FILL / T_EXIT / T_GONE in Preloader.tsx:
      0–440    strokes draw in (each path has pathLength="1")
      480–720  fills fade in, strokes thin
      720–900  the overlay fades out and stays hidden (forwards)

@@ -78,9 +78,13 @@ function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null;
 }
 
-/** A site path from the server, never another origin or a script URL. */
+/**
+ * A site path from the server, never another origin or a script URL. A
+ * backslash is refused anywhere: browsers read "/\host" as "//host", another
+ * origin.
+ */
 function isSitePath(x: unknown): x is string {
-  return typeof x === "string" && x.startsWith("/") && !x.startsWith("//");
+  return typeof x === "string" && x.startsWith("/") && !x.startsWith("//") && !x.includes("\\");
 }
 
 /**

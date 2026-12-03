@@ -10,8 +10,11 @@
  * this component unmounts at once. It also doesn't show on client-side
  * navigation: the root layout is stable and this never remounts.
  *
- * The whole run is CSS, timed from the FIRST PAINT (credibility audit
- * 2026-12-03, #10). It used to wait for hydration: the overlay painted at
+ * The whole run is CSS, on the browser's animation clock, which starts
+ * when the overlay is first styled: normally the first paint, a little
+ * later on a busy main thread, and never at hydration (credibility audit
+ * 2026-12-03, #10). So "gone by 900 ms" is 900 ms on that clock. It used to
+ * wait for hydration: the overlay painted at
  * once, but its logo stayed invisible until React mounted, measured the
  * paths and added phase classes. A newcomer on a slow phone saw a blank
  * screen for one to two seconds before the 0.9 s animation even began.
@@ -22,15 +25,16 @@
  * The T_* constants name those marks; a test checks the CSS against them.
  *
  * This component only takes the finished overlay out of the DOM, T_GONE ms
- * after it mounts. Mounting follows the first paint, so the CSS run is
- * always over by then and is never cut short.
+ * after its effect runs. The effect runs after hydration, by which time the
+ * overlay has been styled and its clock started, so the CSS run is always
+ * over by then and is never cut short.
  */
 
 import { useEffect, useState } from "react";
 import { PRELOADER_OPT_OUT_ATTR, PRELOADER_SKIP_STYLE_ID } from "./preloader-gate";
 import "./preloader.css";
 
-// The run's marks (ms from the first paint); preloader.css uses the same.
+// The run's marks (ms on the animation clock); preloader.css uses the same.
 // Whole run under a second (Phillip, 2026-12-02).
 export const T_FILL = 480; // strokes drawn → fills start
 export const T_EXIT = 720; // fills in → overlay starts fading

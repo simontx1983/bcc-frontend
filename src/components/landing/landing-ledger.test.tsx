@@ -148,6 +148,9 @@ describe("isUsableRow — only rows the panel can draw", () => {
       { ...VOUCH, actor: { ...VOUCH.actor, links: {} } },
       { ...VOUCH, target: { ...VOUCH.target, links: { self: "//elsewhere.example/u/x" } } },
       { ...VOUCH, target: { ...VOUCH.target, links: { self: "javascript:alert(1)" } } },
+      // Browsers read "/\host" as "//host": another origin.
+      { ...VOUCH, target: { ...VOUCH.target, links: { self: String.raw`/\elsewhere.example/u/x` } } },
+      { ...VOUCH, actor: { ...VOUCH.actor, links: { self: String.raw`/u/x\y` } } },
       reviewNoGrade,
     ];
     for (const row of bad) expect(isUsableRow(row), JSON.stringify(row)).toBe(false);
@@ -243,6 +246,10 @@ describe("globals.css — the ledger's focus, label and empty-hero rules", () =>
   it("keyboard focus stops the loop at the top and hides the copy, so focused links scroll into view", () => {
     expect(css).toContain(".bcc-ldg-ledger:has(a:focus-visible) .bcc-ldg-ledger-col { animation: none; }");
     expect(css).toContain(".bcc-ldg-ledger:has(a:focus-visible) ul[aria-hidden] { display: none; }");
+    // No fade over a focused row 0 at the window's top edge.
+    expect(css).toContain(
+      ".bcc-ldg-ledger:has(a:focus-visible) .bcc-ldg-ledger-feed { mask-image: none; -webkit-mask-image: none; }",
+    );
     // Not keyed on :focus-within, which a mouse click also matches (the
     // column would snap on mousedown and swallow the click).
     expect(css).not.toMatch(/\.bcc-ldg-ledger:focus-within[^{]*\{[^}]*animation:\s*none/);
