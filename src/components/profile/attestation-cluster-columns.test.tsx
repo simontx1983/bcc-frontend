@@ -51,6 +51,18 @@ describe("AttestationActionCluster columns", () => {
     expect(cells.indexOf(report)).toBe(1);
   });
 
+  it("BACK without VOUCH: BACK still takes the left cell, REPORT the right", () => {
+    render(
+      <AttestationActionCluster targetKind="user_profile" targetId={7} canStandBehind={allow} canReport={allow} />,
+    );
+    const grid = screen.getByRole("region", { name: "Vouch, back and report" });
+    expect(screen.queryByRole("button", { name: /^vouch$/i })).toBeNull();
+    const cells = [...grid.children];
+    expect(cells).toHaveLength(2);
+    expect(cells[0]?.contains(screen.getByRole("button", { name: /^back/i }))).toBe(true);
+    expect(cells[1]?.contains(screen.getByRole("button", { name: /^report$/i }))).toBe(true);
+  });
+
   it("REPORT alone (no vouch or back offered): no empty left cell", () => {
     render(<AttestationActionCluster targetKind="user_profile" targetId={7} canReport={allow} />);
     const grid = screen.getByRole("region", { name: "Vouch, back and report" });

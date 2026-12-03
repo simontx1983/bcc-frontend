@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://x" } }));
 
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
 
 import { ProfileMessageButton } from "./ProfileMessageButton";
 
@@ -35,8 +35,9 @@ describe("ProfileMessageButton (Message entry on the redesigned profile)", () =>
 
   // The member header's Message is the secondary button role, like a
   // validator page's Message: the card pill's `flex: 1` squashed it to
-  // 79x19 beside the 44px Watch (member header review, 2026-12-03).
-  it("renders as the secondary button role, allowed or locked, never the card pill", () => {
+  // 79x19 beside the 44px Watch (member header review, 2026-12-03). Locked,
+  // it takes the gated look of the Vouch / Back / Report cluster beside it.
+  it("allowed: the secondary role; locked: the gated look; never the card pill", () => {
     const { unmount } = render(
       <ProfileMessageButton permissions={{ can_message: { allowed: true } }} recipientId={42} recipientName="Alice" />,
     );
@@ -53,6 +54,16 @@ describe("ProfileMessageButton (Message entry on the redesigned profile)", () =>
     );
     const locked = screen.getByRole("button", { name: /message/i });
     expect(locked).toHaveAttribute("aria-disabled", "true");
-    expect(locked.className).toBe(BUTTON_ROLE.secondary);
+    expect(locked.className).toBe(`${BUTTON_SIZE} ${BUTTON_GATED}`);
+    expect(locked.className).toContain("border-dashed");
+    // Not on top of the outline role: its `:hover` accent fill would still
+    // answer the pointer on a locked button.
+    expect(locked.className).not.toContain("bcc-btn-outline");
+    expect(locked.className).not.toContain("bcc-card-pill");
+    // The reason is still reachable: focusable, and described by the hint.
+    expect(locked).not.toHaveAttribute("disabled");
+    expect(document.getElementById(locked.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Sign in to send a message.",
+    );
   });
 });

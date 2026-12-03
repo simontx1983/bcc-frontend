@@ -55,7 +55,7 @@ import type {
   CardCommunityDossier,
   CardKind,
 } from "@/lib/api/types";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
@@ -334,9 +334,16 @@ const VISIBLE_DENIAL_CODES: ReadonlySet<string> = new Set([
  */
 export type MessageLook = "pill" | "button";
 
-const MESSAGE_LOOK: Record<MessageLook, { className: string; style?: CSSProperties }> = {
-  pill: { className: "bcc-card-pill bcc-card-pill-message", style: pillStyle(PILL_ACCENT) },
-  button: { className: BUTTON_ROLE.secondary },
+const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: string; style?: CSSProperties }> = {
+  pill: {
+    className: "bcc-card-pill bcc-card-pill-message",
+    lockedClassName: "bcc-card-pill bcc-card-pill-message",
+    style: pillStyle(PILL_ACCENT),
+  },
+  // Locked, the shared gated look (readable text, a dashed edge), as on the
+  // Vouch / Back / Report cluster beside it in the header. It was the
+  // allowed button's accent outline, which read as live.
+  button: { className: BUTTON_ROLE.secondary, lockedClassName: `${BUTTON_SIZE} ${BUTTON_GATED}` },
 };
 
 export function MessagePill({
@@ -498,7 +505,7 @@ function DisabledMessagePill({
           e.stopPropagation();
           onLocked(hint);
         }}
-        className={MESSAGE_LOOK[look].className}
+        className={MESSAGE_LOOK[look].lockedClassName}
         style={MESSAGE_LOOK[look].style}
       >
         <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
