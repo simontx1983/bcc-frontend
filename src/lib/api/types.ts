@@ -610,12 +610,21 @@ export interface Card {
    * separate read that could fail on its own: if it could not be read,
    * there is no card.
    *
-   * ⚠ The `?` is a ROLLOUT artefact only, unlike `score_state`'s, which is
-   * permanent because community cards never send that key. Here the key is
-   * absent for two reasons that both have an answer: a backend predating
-   * the plugin release omits it, and `member` / `community` cards never
-   * carry it because they have no mint concept and their handles are always
-   * chosen. Treat absent as "not machine-made" - which is correct for both.
+   * ⚠⚠ THE `?` IS PERMANENT, as `score_state`'s is. `member` and
+   * `community` cards NEVER carry this key - they have no mint concept and
+   * their handles are always chosen - and a backend predating the plugin
+   * release omits it too. So do NOT make the field required after the
+   * rollout: the type would then claim member and community cards carry a
+   * key they never will.
+   *
+   * ⭐ But unlike `score_state`, `?? false` IS SAFE here. Absent means "not
+   * machine-made" in every one of those cases, which is the same answer as
+   * `false` - whereas `?? "unscored"` next door would invent a state the
+   * server never sent. That is the whole difference between the two `?`s.
+   *
+   * ℹ Present on EVERY entity card, not only minted ones: the server does
+   * not kind-gate it, so a project or creator card carries `false`. Gating
+   * would have made "absent" mean two different things on an entity card.
    *
    * ℹ TYPES ONLY in this change; nothing renders it yet.
    */
