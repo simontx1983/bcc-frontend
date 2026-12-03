@@ -27,7 +27,7 @@
 
 "use client";
 
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useId, useState } from "react";
 
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { RankInfoModal } from "@/components/identity/RankInfoModal";
@@ -131,6 +131,9 @@ const SIZE_STYLES: Record<
   card:    { dot: 7, gap: "gap-1.5", pad: "py-[2px] pl-1.5 pr-2",   font: "text-[10px]",   tracking: "tracking-[0.17em]" },
 };
 
+/** What a chip that opens the Rank & Trust explainer says about itself. */
+const CHIP_HELP = "What does this mean?";
+
 export function RankChip({
   reputationTier,
   tierLabel,
@@ -142,6 +145,7 @@ export function RankChip({
   showTier = true,
 }: RankChipProps) {
   const [open, setOpen] = useState(false);
+  const helpId = useId();
 
   if (rankLabel === "") {
     return null;
@@ -198,9 +202,9 @@ export function RankChip({
         them by form — dot = tier, word = rank — which is invisible to a
         reader; without this it announced only "<tier> reputation tier"
         followed by a bare word, leaving the rank unlabelled. The dot is
-        aria-hidden because this text carries it. It ends with a full stop,
-        a pause before the visible word: a trailing em dash was read aloud
-        as "dash".
+        aria-hidden because this text carries it, and so is the visible
+        word: this sentence is all a screen reader hears. It ends with a
+        full stop, never an em dash, which was read aloud as "dash".
       */}
       <span className="sr-only">
         {rankLabel} rank
@@ -250,7 +254,12 @@ export function RankChip({
         }}
         aria-haspopup="dialog"
         data-bcc-tour="rankchip.trigger"
-        title={`${tooltip} — what does this mean?`}
+        // The tooltip for sighted users names the chip; for a screen reader
+        // the description is just the question (aria-describedby, a hidden
+        // span). A `title` is the description only when nothing else is, so
+        // the name isn't read twice, and neither has a dash ("dash" aloud).
+        title={`${tooltip}. ${CHIP_HELP}`}
+        aria-describedby={helpId}
         style={tierStyle}
         // Hover/focus styling lives in .bcc-rank-chip (globals.css) so it can
         // intensify the TIER tint instead of swapping to accent — the inline
@@ -261,6 +270,9 @@ export function RankChip({
       >
         {inner}
       </button>
+      <span id={helpId} hidden>
+        {CHIP_HELP}
+      </span>
       {/* Only self-manages the modal when the caller hasn't taken ownership
           of it (see onOpenRankInfo doc). */}
       {onOpenRankInfo === undefined && open && (
@@ -329,6 +341,7 @@ export function TrustChip({
   className,
 }: TrustChipProps) {
   const [open, setOpen] = useState(false);
+  const helpId = useId();
 
   if (tierLabel === "") {
     return null;
@@ -362,7 +375,8 @@ export function TrustChip({
 
   const inner = (
     <>
-      {/* Ends with a full stop, not an em dash, which was read aloud as "dash". */}
+      {/* All a screen reader hears (the visible words are aria-hidden). It
+          ends with a full stop, not an em dash, which was read aloud as "dash". */}
       <span className="sr-only">
         {tierLabel} reputation tier{hasScore ? `, trust score ${score}` : ""}.{" "}
       </span>
@@ -407,13 +421,19 @@ export function TrustChip({
           }
         }}
         aria-haspopup="dialog"
-        title={`${tooltip} — what does this mean?`}
+        // As RankChip's: the name in the tooltip, only the question in
+        // the description, no dash.
+        title={`${tooltip}. ${CHIP_HELP}`}
+        aria-describedby={helpId}
         style={tierStyle}
         // Drawn 20–24px tall; HIT_AREA_44 makes the tap area 44 (B-10).
         className={`${HIT_AREA_44} ${baseClass} cursor-pointer transition-colors motion-reduce:transition-none`}
       >
         {inner}
       </button>
+      <span id={helpId} hidden>
+        {CHIP_HELP}
+      </span>
       {onOpenRankInfo === undefined && open && (
         <RankInfoModal
           handle={handle}

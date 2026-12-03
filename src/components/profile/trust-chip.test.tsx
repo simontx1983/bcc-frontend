@@ -10,15 +10,19 @@ import { RankChip, TrustChip } from "./RankChip";
 
 afterEach(cleanup);
 
-// The screen-reader text names the chip, then pauses before the visible
-// word. It ended with " — ", which a screen reader reads aloud as "dash"
-// (SA5, 2026-12-03).
+// The screen-reader text is all a reader hears: the visible words are
+// aria-hidden. It ended with " — ", which a screen reader reads aloud as
+// "dash" (SA5, 2026-12-03).
 describe("the chips' screen-reader text ends with a full stop, never a dash", () => {
   const srText = (container: HTMLElement) => container.querySelector(".sr-only")?.textContent ?? "";
 
-  it("TrustChip", () => {
-    const { container } = render(<TrustChip reputationTier="trusted" tierLabel="Trusted" score={72} />);
+  it("TrustChip, with and without a score", () => {
+    const { container, unmount } = render(<TrustChip reputationTier="trusted" tierLabel="Trusted" score={72} />);
     expect(srText(container)).toBe("Trusted reputation tier, trust score 72. ");
+    unmount();
+    // The full stop sits outside the score's branch; this keeps it there.
+    const bare = render(<TrustChip reputationTier="trusted" tierLabel="Trusted" />);
+    expect(srText(bare.container)).toBe("Trusted reputation tier. ");
   });
 
   it("RankChip, with and without a tier", () => {
@@ -30,6 +34,25 @@ describe("the chips' screen-reader text ends with a full stop, never a dash", ()
     const plain = render(<RankChip reputationTier="trusted" tierLabel="Trusted" rankLabel="Journeyman" showTier={false} />);
     expect(srText(plain.container)).not.toContain("—");
     expect(srText(plain.container).trimEnd()).toMatch(/\.$/);
+  });
+
+  // An interactive chip (it opens the explainer) is named by that sentence.
+  // Its description is only the question: a `title` that repeated the name
+  // with an em dash was announced as a second, dashed copy (SA2, SA5).
+  it("an interactive chip describes itself with the question only, and its tooltip has no dash", () => {
+    const { unmount } = render(
+      <RankChip reputationTier="trusted" tierLabel="Trusted" rankLabel="Journeyman" handle="sample-member" />,
+    );
+    const rank = screen.getByRole("button");
+    expect(rank).toHaveAccessibleName("Journeyman rank, Trusted reputation tier.");
+    expect(rank).toHaveAccessibleDescription("What does this mean?");
+    expect(rank).toHaveAttribute("title", "Journeyman rank · Trusted reputation tier. What does this mean?");
+    unmount();
+    render(<TrustChip reputationTier="trusted" tierLabel="Trusted" score={72} handle="sample-member" />);
+    const trust = screen.getByRole("button");
+    expect(trust).toHaveAccessibleName("Trusted reputation tier, trust score 72.");
+    expect(trust).toHaveAccessibleDescription("What does this mean?");
+    expect(trust).toHaveAttribute("title", "Trusted reputation tier · trust score 72. What does this mean?");
   });
 });
 
