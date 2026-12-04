@@ -4,7 +4,7 @@
  *   1. REGRESSION GUARD: the page-image edit moved from the hero card to the
  *      header crest. A claimer (`can_edit_image` allowed) gets upload and
  *      remove on it; anyone else gets a read-only crest;
- *   2. the header: kind word, Unclaimed, Watch, Share and the card's counts
+ *   2. the header: kind word, Watch, Share and the card's counts
  *      (four or more go two across on a phone). No chain chip: page cards
  *      carry no single-chain field yet;
  *   3. the claim callout sits under the header, above the tabs;
@@ -274,16 +274,17 @@ describe("2. the header", () => {
     expect(within(screen.getByRole("banner")).queryByRole("link", { name: /: see / })).toBeNull();
   });
 
-  it("an unclaimed page with no warning: the Unclaimed chip alone, no warning chip", () => {
+  it("an unclaimed page with no warning does not repeat its ownership status in a header chip", () => {
     renderPage(card({ is_claimed: false, negative_signals: { under_review: false, divergence_state: null, volatile: false, unresolved_claims_count: 0 }, flags: [] }));
     const header = within(screen.getByRole("banner"));
-    expect(header.getByText("Unclaimed")).toBeInTheDocument();
+    expect(header.queryByText("Unclaimed")).toBeNull();
     expect(header.queryByRole("link", { name: /: see / })).toBeNull();
   });
 
-  it("an unclaimed page says so in the header", () => {
-    renderPage(card({ is_claimed: false }));
-    expect(within(screen.getByRole("banner")).getByText("Unclaimed")).toBeInTheDocument();
+  it("an unclaimed page keeps its claim callout and next action", () => {
+    renderPage(card({ is_claimed: false, claim_target: { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" } }));
+    expect(screen.getByTestId("claim")).toBeInTheDocument();
+    expect(within(screen.getByRole("banner")).queryByText("Unclaimed")).toBeNull();
   });
 });
 

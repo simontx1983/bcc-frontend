@@ -551,7 +551,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
         {/* Cover banner */}
         <div
           data-bcc-hero="cover"
-          className="relative h-40 w-full overflow-hidden bg-cardstock-deep md:h-56"
+          className="relative h-28 w-full overflow-hidden bg-cardstock-deep md:h-36"
           style={{ aspectRatio: "3 / 1" }}
         >
           {hasCover && isWpMediaUrl(confirmed.cover_photo_url ?? "") ? (

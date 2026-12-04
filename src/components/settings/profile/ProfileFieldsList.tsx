@@ -304,7 +304,7 @@ function FieldInput({ field, value, onChange, disabled }: FieldInputProps) {
     ...(field.required ? { "aria-required": true } : {}),
   } as const;
   const inputClass =
-    "min-h-[44px] w-full border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
+    "min-h-[44px] w-full border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
 
   switch (field.type) {
     case "textarea":

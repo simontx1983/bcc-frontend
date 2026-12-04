@@ -50,7 +50,7 @@ describe("the Explore pages stack the filters over a full-width grid", () => {
       expect(src).not.toMatch(/grid-cols-\[300px_1fr\]/);
       expect(src).not.toMatch(/<aside/);
       // One column: the filter bar, then the results.
-      expect(src).toMatch(/<div className="mx-auto mt-8 flex max-w-\[1560px\] flex-col gap-8 px-4 sm:px-7">\n\s+<(?:Validator|Directory)Filters value=\{filters\} onChange=\{handleChange\} \/>\n\n\s+<section>\n\s+<DirectoryResults/);
+      expect(src).toMatch(/<div className="mx-auto mt-5 flex max-w-\[1560px\] flex-col gap-5 px-4 sm:px-7">\n\s+<(?:Validator|Directory)Filters value=\{filters\} onChange=\{handleChange\} \/>\n\n\s+<section>\n\s+<DirectoryResults/);
     });
   }
 });

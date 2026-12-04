@@ -73,7 +73,7 @@ export function SectionTabs({
   }, [activeHref]);
 
   return (
-    <nav aria-label={label} className="mx-auto mt-8 max-w-[1560px] px-4 sm:px-7">
+    <nav aria-label={label} className="mx-auto mt-5 max-w-[1560px] px-4 sm:px-7">
       <div ref={stripRef} className="flex gap-1 overflow-x-auto border-b border-dashed border-bcc-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((tab) => {
           const active = activeHref === tab.href;

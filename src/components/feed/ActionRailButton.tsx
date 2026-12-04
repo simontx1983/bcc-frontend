@@ -25,6 +25,7 @@ export function ActionRailButton({
   count,
   onClick,
   ariaLabel,
+  ariaDescribedBy,
   title,
   disabled = false,
   soon = false,
@@ -41,6 +42,7 @@ export function ActionRailButton({
   count?: number | undefined;
   onClick?: () => void;
   ariaLabel: string;
+  ariaDescribedBy?: string;
   title?: string;
   disabled?: boolean;
   /** "Coming soon" stub — same look/hover, but non-interactive. */
@@ -60,7 +62,7 @@ export function ActionRailButton({
 
   if (soon) {
     return (
-      <span title={title} aria-disabled="true" className={classes}>
+      <span role="button" title={title} aria-label={ariaLabel} aria-describedby={ariaDescribedBy} aria-disabled="true" className={classes}>
         {content}
       </span>
     );
@@ -72,6 +74,7 @@ export function ActionRailButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       title={title ?? ariaLabel}
       className={classes}
     >

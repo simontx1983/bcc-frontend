@@ -80,10 +80,10 @@ export function MobileNav({ onMenuOpen, menuOpen = false, menuButtonRef }: Mobil
 
   const labelStyle: React.CSSProperties = {
     fontFamily: "var(--font-mono), monospace",
-    fontSize: 9,
-    letterSpacing: "0.08em",
+    fontSize: 10,
+    letterSpacing: "0.02em",
     textTransform: "uppercase",
-    lineHeight: 1,
+    lineHeight: 1.2,
   };
 
   return (
