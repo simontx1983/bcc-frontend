@@ -279,7 +279,8 @@ function MembersPageContent() {
         <RankTrustNote />
       </section>
 
-      <section className="mx-auto mt-8 max-w-[1560px] px-4 sm:px-7">
+      <section aria-labelledby="members-results-heading" className="mx-auto mt-8 max-w-[1560px] px-4 sm:px-7">
+        <h2 id="members-results-heading" className="sr-only">Member results</h2>
         {/* ALWAYS mounted and empty when idle: a live region inserted
             already holding its text is often not read (see
             DirectoryThrottleNotice). The dimmed rows say "updating" to

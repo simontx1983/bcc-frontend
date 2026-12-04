@@ -271,7 +271,8 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
         </section>
       )}
 
-      <section className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+      <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+        <h2 id="community-results-heading" className="sr-only">Community results</h2>
         {fetchError !== null ? (
           <p role="alert" className="bcc-mono text-bcc-text-error">
             {fetchError}

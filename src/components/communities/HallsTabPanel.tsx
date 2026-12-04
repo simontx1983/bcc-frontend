@@ -107,7 +107,8 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
         <ChainFilterStrip activeChain={chain} />
       </section>
 
-      <section className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+      <section aria-labelledby="hall-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+        <h2 id="hall-results-heading" className="sr-only">Hall results</h2>
         {fetchError !== null ? (
           <p role="alert" className="bcc-mono text-bcc-text-error">
             {fetchError}
