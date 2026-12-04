@@ -165,7 +165,7 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
       {/* Filters in a bar above the grid, as on Explore ▸ Validators and
           Members (vibe audit #8). */}
-      <div className="mx-auto mt-8 flex max-w-[1560px] flex-col gap-8 px-4 sm:px-7">
+      <div className="mx-auto mt-5 flex max-w-[1560px] flex-col gap-5 px-4 sm:px-7">
         <DirectoryFilters value={filters} onChange={handleChange} />
 
         <section>
@@ -184,8 +184,8 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
 // ──────────────────────────────────────────────────────────────────────
 // ActiveFiltersStrip — surfaces what's currently applied above the
-// grid. When nothing is filtered shows "SHOWING ALL"; otherwise renders
-// removable chips per axis + a CLEAR ALL action. Saves the user a trip
+// grid. Renders removable chips per axis + a CLEAR ALL action only when
+// a filter is applied. Saves the user a trip
 // back to the filter bar to figure out why their results look limited.
 // ──────────────────────────────────────────────────────────────────────
 
@@ -205,14 +205,12 @@ function ActiveFiltersStrip({
     filters.sort !== "trust" ||
     filters.goodStandingOnly;
 
-  return (
-    <div className="mt-10 border-y border-dashed border-bcc-border">
-      <div className="mx-auto flex max-w-[1560px] flex-wrap items-center gap-3 px-7 py-3">
-        <span className="bcc-mono text-bcc-text-secondary">FILTER //</span>
+  if (!hasAny) return null;
 
-        {!hasAny && (
-          <span className="bcc-mono text-bcc-text-secondary">SHOWING ALL</span>
-        )}
+  return (
+    <div className="mt-5 border-y border-dashed border-bcc-border">
+      <div className="mx-auto flex max-w-[1560px] flex-wrap items-center gap-3 px-4 py-2 sm:px-7">
+        <span className="bcc-mono text-bcc-text-secondary">FILTER //</span>
 
         {filters.tier !== null && (
           <FilterChip
@@ -243,7 +241,7 @@ function ActiveFiltersStrip({
           <button
             type="button"
             onClick={onClearAll}
-            className="bcc-mono ml-auto text-bcc-text-safety hover:underline"
+            className="bcc-mono ml-auto min-h-[44px] text-bcc-text-safety hover:underline"
           >
             CLEAR ALL
           </button>
@@ -259,7 +257,7 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
       type="button"
       onClick={onClear}
       aria-label={`Clear filter ${label}`}
-      className="bcc-mono inline-flex items-center gap-2 border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
+      className="bcc-mono inline-flex min-h-[36px] items-center gap-2 border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
     >
       <span>{label}</span>
       <span aria-hidden className="text-bcc-text-muted">✕</span>

@@ -33,7 +33,7 @@ import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
-import { DetailBody, DetailChip, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
+import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
 import { AnnouncementsPanel } from "@/components/announcements/AnnouncementsPanel";
@@ -197,14 +197,7 @@ export function EntityProfile({
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
-        chips={
-          warning !== null || card.is_claimed === false ? (
-            <>
-              {warning !== null && <WarningChip warning={warning} />}
-              {card.is_claimed === false && <DetailChip>Unclaimed</DetailChip>}
-            </>
-          ) : undefined
-        }
+        chips={warning !== null ? <WarningChip warning={warning} /> : undefined}
         actions={
           <>
             <EntityWatchButton card={card} />
@@ -359,6 +352,7 @@ export function EntityProfile({
               {/* §J.6 reputation-first panel — same component /u/[handle]
                   uses, sourced from card data. */}
               <ReputationSummaryPanel
+                showHeadline={false}
                 reputationScore={card.reputation_score ?? card.trust_score}
                 reliabilityStanding={card.reliability_standing}
                 reputationTier={card.reputation_tier}
@@ -370,9 +364,6 @@ export function EntityProfile({
                 underReview={card.negative_signals?.under_review}
                 reputationVolatile={card.negative_signals?.volatile}
                 unresolvedClaimsCount={card.negative_signals?.unresolved_claims_count}
-                // Same answer as the header's Trust stat (cardFaceStats), so
-                // the page never shows a number in one place and "No score
-                // yet" in the other.
                 scoreState={card.score_state}
               />
               {/* Social proof headline — server pre-renders the line. */}

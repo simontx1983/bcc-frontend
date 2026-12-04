@@ -926,13 +926,19 @@
     border-top: 1px solid var(--bcc-border-light);
   }
 
-  /* Mobile nav — hidden on tablet and desktop */
+  /* Keep the phone bar wherever the responsive shell hides its sidebar. */
   .bcc-mobile-nav {
     display: flex;
   }
-  @media (min-width: 768px) {
+  .bcc-bottom-slot {
+    bottom: calc(var(--bcc-mobile-nav-total-h) + 16px);
+  }
+  @media (min-width: 901px), (min-width: 768px) and (orientation: portrait) {
     .bcc-mobile-nav {
       display: none !important;
+    }
+    .bcc-bottom-slot {
+      bottom: 24px;
     }
   }
 
@@ -3996,8 +4002,7 @@
 /* ========================================================================
    "Resume setup?" floating prompt (task 7) — home feed only, for a
    visitor whose onboarding was interrupted mid-wizard. Sits above the
-   mobile bottom nav (same 768px split .bcc-mobile-nav itself uses) so it
-   never overlaps it.
+   phone bar, including its landscape layout, so it never overlaps it.
    ======================================================================== */
 
 .bcc-resume-fab {
@@ -4019,7 +4024,7 @@
   transition: transform var(--bcc-transition-base), box-shadow var(--bcc-transition-base);
 }
 .bcc-resume-fab:hover { transform: translateY(-2px); box-shadow: 0 10px 28px var(--bcc-accent-glow); }
-@media (min-width: 768px) {
+@media (min-width: 901px), (min-width: 768px) and (orientation: portrait) {
   .bcc-resume-fab { bottom: 24px; }
 }
 
@@ -4040,7 +4045,7 @@
   line-height: var(--bcc-line-height-normal);
   animation: bcc-fade-in 0.2s ease forwards;
 }
-@media (min-width: 768px) {
+@media (min-width: 901px), (min-width: 768px) and (orientation: portrait) {
   .bcc-resume-fab-tooltip { bottom: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {

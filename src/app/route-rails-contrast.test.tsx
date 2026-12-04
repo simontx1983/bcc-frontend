@@ -337,8 +337,6 @@ describe("FileRail — the other rail, fixed but not merged", () => {
 
 const METADATA: ReadonlyArray<readonly [string, string, string]> = [
   ["/members VERIFICATIONS column head", MEMBERS, "VERIFICATIONS"],
-  ["/explore/projects SHOWING ALL", EXPLORE_KIND, ">SHOWING ALL<"],
-  ["/explore SHOWING ALL", EXPLORE, ">SHOWING ALL<"],
   ["/messages queued explainer", MESSAGES, "Messages you&apos;ve sent to validators"],
   ["/messages/new recipient @handle", MESSAGES_NEW, "@{recipient.handle}"],
   ["/messages/new result @handle", MESSAGES_NEW, "@{m.handle}"],
