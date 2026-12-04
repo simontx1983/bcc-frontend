@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -31,4 +34,24 @@ it("groups the three pillars and five process steps beneath their existing secti
   expect(within(loop).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
     "Discover", "Signal", "Record", "Compound", "Access →",
   ]);
+});
+
+it("preserves landing typography under the base heading rules", () => {
+  const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+  const rules = css.match(/(?:^|\n)\s*(?:h1,\s*h2,\s*h3|\.bcc-ldg-root|\.bcc-ldg-eyebrow|\.bcc-ldg-step h3)\s*\{[^}]*\}/g) ?? [];
+  expect(rules).toHaveLength(4);
+  const style = document.createElement("style");
+  style.textContent = rules.join("\n");
+  document.head.appendChild(style);
+  try {
+    render(<FloorIntro />);
+    const eyebrow = getComputedStyle(screen.getByRole("heading", { name: "What the floor stands for" }));
+    expect(eyebrow.fontWeight).toBe("400");
+    expect(eyebrow.lineHeight).toBe("1.55");
+    const step = getComputedStyle(screen.getByRole("heading", { name: "Discover" }));
+    expect(step.fontWeight).toBe("500");
+    expect(step.letterSpacing).toBe("normal");
+  } finally {
+    style.remove();
+  }
 });
