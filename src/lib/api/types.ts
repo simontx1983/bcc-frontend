@@ -4291,8 +4291,23 @@ export interface WatchingMonthlyActivity {
 
 export interface WatchingSummaryResponse {
   total: number;
+  /** Legacy rarity distribution retained for older clients. */
   tier_distribution: WatchingTierDistribution;
+  /** v1.NEXT: recorded reputation tiers across both watch sources. */
+  reputation_distribution?: WatchingReputationDistribution;
   monthly_activity: WatchingMonthlyActivity;
+}
+
+export interface WatchingReputationDistribution {
+  total: number;
+  buckets: Array<{
+    /** null means no usable reputation-tier snapshot, never an inferred tier. */
+    tier: ReputationTier | null;
+    label: string;
+    count: number;
+    /** Integer-rounded; a positive count can round to zero percent. */
+    percent: number;
+  }>;
 }
 
 // ─────────────────────────────────────────────────────────────────────
