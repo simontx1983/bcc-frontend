@@ -17,6 +17,8 @@ import { bccFetch } from "@/lib/api/client";
 import type { GroupKind, GroupsDiscoveryResponse } from "@/lib/api/types";
 
 export interface GroupsDiscoveryQueryParams {
+  /** Name search, at most 100 characters (contract §4.7.4, v1.239). */
+  q?: string;
   /**
    * Only groups of one kind (contract §4.7.4, v1.239), by the items' `type`:
    * `nft` (holder groups), `validator` (delegator groups), `hall`, `user`
@@ -31,11 +33,8 @@ export interface GroupsDiscoveryQueryParams {
    */
   mine?: boolean;
   /**
-   * V1.6 — chain slug restricting to NFT-holder communities on that
-   * chain (`cosmos`, `solana`, …). Filters via the group's
-   * `_bcc_gate_chain_id` post_meta, so user/system groups and Halls
-   * (no chain binding) drop out of chain-scoped results. Unknown
-   * slugs return an empty list rather than 400.
+   * Chain slug for Halls and chain-tagged or on-chain-gated groups.
+   * Unbound groups drop out; unknown slugs return an empty list.
    */
   chain?: string;
   /** 1-based page index. Defaults server-side to 1. */
@@ -50,6 +49,9 @@ export function getGroupsDiscovery(
   signal?: AbortSignal
 ): Promise<GroupsDiscoveryResponse> {
   const search = new URLSearchParams();
+  if (params.q !== undefined && params.q !== "") {
+    search.set("q", params.q);
+  }
   if (params.kind !== undefined) {
     search.set("kind", params.kind);
   }

@@ -113,7 +113,7 @@ describe("Explore: the /directory filter panel", () => {
     [null, "Search pages…"],
     ["validator", "Search validators…"],
     ["project", "Search projects…"],
-    ["creator", "Search creators…"],
+    ["creator", "Search NFT collections…"],
   ] as const)("kind %s → %s, capped at /cards' 100", (kind, placeholder) => {
     render(<DirectoryFilters value={{ ...FILTERS, kind }} onChange={vi.fn()} />);
     const input = screen.getByRole("searchbox", { name: "SEARCH" });

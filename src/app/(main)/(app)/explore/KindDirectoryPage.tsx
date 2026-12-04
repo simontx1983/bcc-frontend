@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Explore ▸ Projects (/explore/projects) and Explore ▸ Creators
+ * Explore ▸ Projects (/explore/projects) and Explore ▸ NFT Collections
  * (/explore/creators) — the §G1/§G2 browse surface, one kind per route.
  *
  * This is the former /directory page, moved (Site Structure A). The kind
@@ -72,8 +72,8 @@ const KIND_PAGE: Record<ExploreKind, { path: string; label: string; resultsHeadi
   },
   creator: {
     path: "/explore/creators",
-    label: "FILE INDEX \u00a0//\u00a0 ALL CREATORS",
-    resultsHeading: "Creator results",
+    label: "FILE INDEX \u00a0//\u00a0 ALL NFT COLLECTIONS",
+    resultsHeading: "NFT collection results",
   },
 };
 

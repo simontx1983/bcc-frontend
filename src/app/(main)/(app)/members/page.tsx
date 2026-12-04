@@ -22,6 +22,7 @@ import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { RankTrustNote } from "@/components/members/RankTrustNote";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { PagerNav } from "@/components/ui/PagerNav";
@@ -254,28 +255,30 @@ function MembersPageContent() {
       />
 
       <section className="mx-auto mt-10 flex max-w-[1560px] flex-col gap-6 px-4 sm:px-7">
-        {/* Scoped to members (Structure A §9). GET /members caps q at 64. */}
-        <div className="w-full max-w-md">
-          <ScopedSearchField
-            label="SEARCH"
-            placeholder="Search members by name or @handle…"
-            value={localQ}
-            onChange={setLocalQ}
-            onClear={() => setLocalQ("")}
-            maxLength={64}
+        <DirectoryFilterPanel label="Member filters">
+          {/* Scoped to members (Structure A §9). GET /members caps q at 64. */}
+          <div className="w-full">
+            <ScopedSearchField
+              label="SEARCH"
+              placeholder="Search members by name or @handle…"
+              value={localQ}
+              onChange={setLocalQ}
+              onClear={() => setLocalQ("")}
+              maxLength={64}
+            />
+          </div>
+          <TypeFilterRow
+            active={urlType}
+            counts={query.isSuccess ? query.data.type_counts : ZERO_TYPE_COUNTS}
+            onSelect={setTypeFilter}
           />
-        </div>
-        <TypeFilterRow
-          active={urlType}
-          counts={query.isSuccess ? query.data.type_counts : ZERO_TYPE_COUNTS}
-          onSelect={setTypeFilter}
-        />
-        <RefineRow
-          activeVerified={urlVerified}
-          hasRefinement={hasRefinement}
-          onToggleVerified={toggleVerifiedAxis}
-          onClear={clearRefinement}
-        />
+          <RefineRow
+            activeVerified={urlVerified}
+            hasRefinement={hasRefinement}
+            onToggleVerified={toggleVerifiedAxis}
+            onClear={clearRefinement}
+          />
+        </DirectoryFilterPanel>
         <RankTrustNote />
       </section>
 

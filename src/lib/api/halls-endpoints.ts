@@ -22,6 +22,8 @@ import type {
 } from "@/lib/api/types";
 
 export interface HallsQueryParams {
+  /** Name search, at most 100 characters (contract §4.7, v1.239). */
+  q?: string;
   /** 1-based page index. Defaults server-side to 1. */
   page?: number;
   /** Items per page. Server caps at 50; default 20. */
@@ -36,6 +38,9 @@ export function getHalls(
   signal?: AbortSignal
 ): Promise<HallsResponse> {
   const search = new URLSearchParams();
+  if (params.q !== undefined && params.q !== "") {
+    search.set("q", params.q);
+  }
   if (params.page !== undefined) {
     search.set("page", String(params.page));
   }

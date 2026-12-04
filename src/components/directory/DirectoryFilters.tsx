@@ -2,7 +2,7 @@
 
 /**
  * DirectoryFilters — tier / sort / search controls atop the §G1/§G2
- * directory grid on Explore ▸ Projects and Explore ▸ Creators.
+ * directory grid on Explore ▸ Projects and Explore ▸ NFT Collections.
  *
  * The kind is fixed by the route (Site Structure A), so there are no
  * kind chips, and no chain dropdown either: the server's chain filter is
@@ -15,7 +15,7 @@
  * inputs and fires onChange.
  *
  * V1 controls (per §G2 launch checklist):
- *   - Tier chips (elite / trusted / neutral / caution / risky)
+ *   - Trust dropdown (elite / trusted / neutral / caution / risky)
  *   - Good-Standing-Only toggle (§G2) — restricts to tier ≥ neutral
  *   - Sort dropdown (trust / newest / vouches / followers)
  *   - Search box (debounced upstream)
@@ -27,7 +27,7 @@
 
 import type { ChangeEvent } from "react";
 
-import { FilterChipRow } from "@/components/ui/FilterChipRow";
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_TOGGLE_CLASS } from "@/components/ui/filter-kit";
 import type {
   DirectorySort,
@@ -83,7 +83,7 @@ const DIRECTORY_SEARCH_PLACEHOLDER: Record<NonNullable<Filters["kind"]> | "all",
   all: "Search pages…",
   validator: "Search validators…",
   project: "Search projects…",
-  creator: "Search creators…",
+  creator: "Search NFT collections…",
 };
 
 export function DirectoryFilters({ value, onChange }: Props) {
@@ -92,77 +92,81 @@ export function DirectoryFilters({ value, onChange }: Props) {
   };
 
   return (
-    // A bar above the grid, as Members has it (vibe audit #8): fields in
-    // one row (search, standing, sort), the tier chips in the next.
-    <section
-      aria-label="Directory filters"
-      className="bcc-panel flex flex-col gap-5 p-4 sm:p-5"
-    >
-      <div className="flex flex-wrap items-end gap-4">
-        {/* Search: scoped to the kind on screen (Structure A §9). */}
-        <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
-          <ScopedSearchField
-            label="SEARCH"
-            placeholder={DIRECTORY_SEARCH_PLACEHOLDER[value.kind ?? "all"]}
-            value={value.q}
-            onChange={(q) => update({ q })}
-            onClear={() => update({ q: "" })}
-            maxLength={CARDS_QUERY_MAX}
-          />
-        </div>
-
-        {/* Standing and sort flex as one group, so when the row wraps they move together (#516 review). */}
-        <div className="flex w-full gap-4 sm:min-w-[20rem] sm:flex-1">
-          {/* Good-Standing-Only toggle (§G2) */}
-          <div className="flex flex-col gap-2">
-            <span className={FILTER_LABEL_CLASS}>
-              STANDING
-            </span>
-            <label className={FILTER_TOGGLE_CLASS}>
-              <input
-                type="checkbox"
-                checked={value.goodStandingOnly}
-                onChange={(e) => update({ goodStandingOnly: e.target.checked })}
-                className="h-3 w-3 accent-[var(--bcc-on-accent)]"
-              />
-              <span>GOOD STANDING ONLY</span>
-            </label>
-          </div>
-
-          {/* Sort */}
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <label
-              htmlFor="directory-sort"
-              className={FILTER_LABEL_CLASS}
-            >
-              SORT BY
-            </label>
-            <select
-              id="directory-sort"
-              value={value.sort}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                update({ sort: e.target.value as DirectorySort })
-              }
-              className={FILTER_SELECT_CLASS}
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+    <DirectoryFilterPanel>
+      {/* Search: scoped to the kind on screen (Structure A §9). */}
+      <div className="w-full">
+        <ScopedSearchField
+          label="SEARCH"
+          placeholder={DIRECTORY_SEARCH_PLACEHOLDER[value.kind ?? "all"]}
+          value={value.q}
+          onChange={(q) => update({ q })}
+          onClear={() => update({ q: "" })}
+          maxLength={CARDS_QUERY_MAX}
+        />
       </div>
 
-      {/* Tier chips */}
-      <FilterChipRow
-        label="TIER"
-        options={TIER_OPTIONS}
-        selected={value.tier}
-        onSelect={(next) => update({ tier: next })}
-      />
-    </section>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {/* Good-Standing-Only toggle (§G2) */}
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={FILTER_LABEL_CLASS}>
+            STANDING
+          </span>
+          <label className={FILTER_TOGGLE_CLASS}>
+            <input
+              type="checkbox"
+              checked={value.goodStandingOnly}
+              onChange={(e) => update({ goodStandingOnly: e.target.checked })}
+              className="h-3 w-3 accent-[var(--bcc-on-accent)]"
+            />
+            <span>GOOD STANDING ONLY</span>
+          </label>
+        </div>
+
+        {/* Sort */}
+        <div className="flex min-w-0 flex-col gap-2">
+          <label
+            htmlFor="directory-sort"
+            className={FILTER_LABEL_CLASS}
+          >
+            SORT BY
+          </label>
+          <select
+            id="directory-sort"
+            value={value.sort}
+            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+              update({ sort: e.target.value as DirectorySort })
+            }
+            className={FILTER_SELECT_CLASS}
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2">
+          <label htmlFor="directory-trust" className={FILTER_LABEL_CLASS}>
+            TRUST
+          </label>
+          <select
+            id="directory-trust"
+            value={value.tier ?? ""}
+            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+              update({ tier: e.target.value === "" ? null : e.target.value as DirectoryTier })
+            }
+            className={FILTER_SELECT_CLASS}
+          >
+            {TIER_OPTIONS.map((opt) => (
+              <option key={opt.value ?? "all"} value={opt.value ?? ""}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </DirectoryFilterPanel>
   );
 }
 

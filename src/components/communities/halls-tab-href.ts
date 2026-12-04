@@ -9,9 +9,10 @@ import type { Route } from "next";
 export const HALLS_TAB_HREF = "/communities?tab=halls" as Route;
 
 /** Communities ▸ Halls, with an optional chain and page. */
-export function hallsTabHref({ chain, page }: { chain: string | null; page?: number }): Route {
+export function hallsTabHref({ chain, page, q }: { chain: string | null; page?: number; q?: string }): Route {
   const parts = ["tab=halls"];
   if (chain !== null) parts.push(`chain=${encodeURIComponent(chain)}`);
+  if (q !== undefined && q !== "") parts.push(`q=${encodeURIComponent(q)}`);
   if (page !== undefined) parts.push(`page=${page}`);
   return `/communities?${parts.join("&")}` as Route;
 }

@@ -28,6 +28,7 @@ import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { PagerNav } from "@/components/ui/PagerNav";
@@ -146,15 +147,17 @@ function MentorsPageContent() {
           Veteran members in Trusted standing who&apos;ve raised their hand
           to help newer members. Click anyone to read their file.
         </p>
-        <div className="mb-6 w-full max-w-md">
-          <ScopedSearchField
-            label="SEARCH"
-            placeholder="Search mentors by name or @handle…"
-            value={localQ}
-            onChange={setLocalQ}
-            onClear={() => setLocalQ("")}
-            maxLength={64}
-          />
+        <div className="mb-6">
+          <DirectoryFilterPanel label="Mentor filters">
+            <ScopedSearchField
+              label="SEARCH"
+              placeholder="Search mentors by name or @handle…"
+              value={localQ}
+              onChange={setLocalQ}
+              onClear={() => setLocalQ("")}
+              maxLength={64}
+            />
+          </DirectoryFilterPanel>
         </div>
 
         {query.isPending && (
