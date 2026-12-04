@@ -140,7 +140,7 @@ function TierDistribution({
             style={{
               width: `${bucket.percent}%`,
               minWidth: 2,
-              background: bucket.tier === null ? "var(--bcc-text-muted)" : TIER_COLORS[bucket.tier],
+              background: bucket.tier === null ? "var(--bcc-text-secondary)" : TIER_COLORS[bucket.tier],
             }}
             title={`${bucket.label}: ${bucket.count}`}
           />
@@ -152,7 +152,7 @@ function TierDistribution({
           <li key={bucket.tier ?? "unknown"} className="flex items-center gap-1.5">
             <span
               className="inline-block h-2 w-2 rounded-sm"
-              style={{ background: bucket.tier === null ? "var(--bcc-text-muted)" : TIER_COLORS[bucket.tier] }}
+              style={{ background: bucket.tier === null ? "var(--bcc-text-secondary)" : TIER_COLORS[bucket.tier] }}
               aria-hidden
             />
             {bucket.label} {bucket.count}
