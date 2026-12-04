@@ -54,10 +54,12 @@ export async function loadHalls({
   chain,
   page,
   token,
+  q = "",
 }: {
   chain: string | null;
   page: number;
   token: string | null;
+  q?: string;
 }): Promise<HallsLoad> {
   // Failure non-fatal: render an empty grid + a small error note. The
   // directory shouldn't 500 the whole page on a transient backend
@@ -66,7 +68,7 @@ export async function loadHalls({
   let fetchError: string | null = null;
   try {
     result = await getHalls(
-      { ...(chain !== null ? { chain } : {}), page, page_size: 24 },
+      { ...(chain !== null ? { chain } : {}), ...(q !== "" ? { q } : {}), page, page_size: 24 },
       token
     );
   } catch (err) {
@@ -84,13 +86,14 @@ export async function loadHalls({
   return { result, fetchError };
 }
 
-export function HallsTabPanel({ chain, load }: { chain: string | null; load: HallsLoad }) {
+export function HallsTabPanel({ chain, load, showFilters = true, q = "" }: { chain: string | null; load: HallsLoad; showFilters?: boolean; q?: string }) {
   const { result, fetchError } = load;
   const items = result?.items ?? [];
   const pagination = result?.pagination ?? null;
 
   return (
     <>
+      {showFilters && <>
       <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
         {/*
           Set a primary Hall from that Hall's own page, next to Join; there
@@ -106,6 +109,7 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
       <section className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
         <ChainFilterStrip activeChain={chain} />
       </section>
+      </>}
 
       <section aria-labelledby="hall-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
         <h2 id="hall-results-heading" className="sr-only">Hall results</h2>
@@ -114,7 +118,12 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
             {fetchError}
           </p>
         ) : items.length === 0 ? (
-          <EmptyState chain={chain} />
+          q !== "" ? (
+            <div className="bcc-panel p-8 text-center">
+              <h2 className="bcc-stencil text-2xl">No matching Halls.</h2>
+              <p className="mt-3 text-bcc-text-secondary">Try a different name or clear the filters.</p>
+            </div>
+          ) : <EmptyState chain={chain} />
         ) : (
           <HallsList items={items} />
         )}
@@ -122,7 +131,7 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
 
       {pagination !== null && pagination.total_pages > 1 && (
         <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-          <Pagination chain={chain} pagination={pagination} />
+          <Pagination chain={chain} pagination={pagination} q={q} />
         </section>
       )}
     </>
@@ -287,9 +296,11 @@ function EmptyState({ chain }: { chain: string | null }) {
 function Pagination({
   chain,
   pagination,
+  q = "",
 }: {
   chain: string | null;
   pagination: { page: number; total_pages: number };
+  q?: string;
 }) {
   const { page, total_pages } = pagination;
 
@@ -300,7 +311,7 @@ function Pagination({
     <nav className="flex items-center justify-between" aria-label="Pagination">
       {hasPrev ? (
         <Link
-          href={hallsTabHref({ chain, page: page - 1 })}
+          href={hallsTabHref({ chain, page: page - 1, q })}
           rel="prev"
           className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >
@@ -316,7 +327,7 @@ function Pagination({
 
       {hasNext ? (
         <Link
-          href={hallsTabHref({ chain, page: page + 1 })}
+          href={hallsTabHref({ chain, page: page + 1, q })}
           rel="next"
           className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >

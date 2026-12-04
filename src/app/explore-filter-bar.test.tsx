@@ -9,14 +9,14 @@
  * 1440; the browser check is in the PR).
  *
  * jsdom does no layout, so this pins the structure: the pages stack the
- * filters over the results with no side column, and each filter bar keeps
- * its fields in one row and its chip rows in the next.
+ * filters over the results with no side column. The shared panel puts
+ * search above the relevant controls and keeps each filter functional.
  */
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -65,9 +65,6 @@ const FILTERS = {
   minSelfStake: null,
 } as unknown as Filters;
 
-/** The element's parent: the row it sits in. */
-const rowOf = (el: HTMLElement) => el.closest("section > div") as HTMLElement;
-
 describe("the Explore pages stack the filters over a full-width grid", () => {
   for (const file of ["src/app/(main)/(app)/explore/page.tsx", "src/app/(main)/(app)/explore/KindDirectoryPage.tsx"]) {
     it(file, () => {
@@ -84,7 +81,7 @@ describe("Explore results have a section level between the page and card heading
   it.each([
     ["/explore", null, "Validator results"],
     ["/explore/projects", "project", "Project results"],
-    ["/explore/creators", "creator", "Creator results"],
+    ["/explore/creators", "creator", "NFT collection results"],
   ] as const)("%s keeps a named section in every result state", (path, kind, label) => {
     explore.pathname = path;
     const page = () => kind === null ? <ValidatorsPage /> : <KindDirectoryPage kind={kind} />;
@@ -107,31 +104,42 @@ describe("Explore results have a section level between the page and card heading
   });
 });
 
-describe("Validators' filter bar: fields in one row, chips in the next", () => {
-  it("search, chain and sort share the first row; status and tier the second", () => {
+describe("Validators' filter panel", () => {
+  it("places search before the chain, status, sort and trust controls", () => {
     render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
-    const bar = screen.getByRole("region", { name: "Validator filters" });
-    const fields = rowOf(screen.getByLabelText("SEARCH"));
-    expect(rowOf(screen.getByLabelText("CHAIN"))).toBe(fields);
-    expect(rowOf(screen.getByLabelText("SORT BY"))).toBe(fields);
-    expect(fields.className).toContain("flex-wrap");
+    const search = screen.getByLabelText("SEARCH");
+    const controls = screen.getByLabelText("CHAIN").closest("div.grid");
+    expect(controls).not.toBeNull();
+    for (const label of ["CHAIN", "STATUS", "SORT BY", "TRUST"]) {
+      const control = screen.getByRole("combobox", { name: label });
+      expect(controls?.contains(control)).toBe(true);
+      expect(search.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
 
-    const chips = within(bar).getByText("STATUS").closest("section > div") as HTMLElement;
-    expect(chips).not.toBe(fields);
-    expect(within(chips).getByText("TIER")).toBeTruthy();
-    // Fields first, then chips, in reading and Tab order.
-    expect(fields.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it("status and trust changes keep the other filters, and Any clears the tier", () => {
+    const onChange = vi.fn();
+    render(<ValidatorFilters value={{ ...FILTERS, q: "node", chain: "cosmos", tier: "elite" }} onChange={onChange} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "STATUS" }), { target: { value: "jailed" } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: "elite", status: "jailed" });
+    fireEvent.change(screen.getByRole("combobox", { name: "TRUST" }), { target: { value: "" } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: null });
   });
 });
 
-describe("Projects' and Creators' filter bar: the same shape", () => {
-  it("search, standing and sort share the first row; tier is below", () => {
+describe("Projects' and NFT Collections' filter panel", () => {
+  it("places the standing, sort and trust controls after search", () => {
     render(<DirectoryFilters value={{ ...FILTERS, kind: "project" } as Filters} onChange={() => {}} />);
-    const fields = rowOf(screen.getByLabelText("SEARCH"));
-    expect(rowOf(screen.getByLabelText("SORT BY"))).toBe(fields);
-    expect(rowOf(screen.getByText("GOOD STANDING ONLY"))).toBe(fields);
-    const tier = screen.getByText("TIER");
-    expect(fields.contains(tier)).toBe(false);
-    expect(fields.compareDocumentPosition(tier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const search = screen.getByLabelText("SEARCH");
+    for (const control of [screen.getByRole("checkbox", { name: "GOOD STANDING ONLY" }), screen.getByLabelText("SORT BY"), screen.getByLabelText("TRUST")]) {
+      expect(search.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("a trust selection preserves the collection kind and current search", () => {
+    const onChange = vi.fn();
+    render(<DirectoryFilters value={{ ...FILTERS, kind: "creator", q: "collection" }} onChange={onChange} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "TRUST" }), { target: { value: "trusted" } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, kind: "creator", q: "collection", tier: "trusted" });
   });
 });

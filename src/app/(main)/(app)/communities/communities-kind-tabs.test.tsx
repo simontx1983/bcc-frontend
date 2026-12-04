@@ -1,15 +1,13 @@
 /**
- * Communities' kind tabs (owner request, 2026-12-03): All · Halls ·
- * Gated NFTs · Delegators.
+ * Communities keeps membership scope separate from the group-type filter.
  *
  * - Gated NFTs is the discovery list with `kind=nft` (holder groups) and
  *   Delegators with `kind=validator` (delegator groups). Not `verified=1`:
  *   that set is holder AND delegator groups.
- * - Each kind tab has the chain dropdown, pagination and the active count,
- *   its own title and canonical, and plain empty-state copy.
- * - The Verified chip is gone (it became Gated NFTs); an old ?verified=1
- *   link redirects there with its chain and page. The All tab keeps All /
- *   My communities, drawn only signed in (a lone ALL chip is no choice).
+ * - Name, group type, chain and membership combine at the server.
+ * - Existing type URLs and legacy verified links keep working.
+ * - All communities / My communities are the two scope tabs. Search and
+ *   type controls share a panel, with Create community in its footer.
  *
  * The page is a server component: it's awaited with its searchParams and
  * the tree rendered, with the session, the API and the heavy children
@@ -23,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn() }));
 const discovery = vi.hoisted(() => ({ fn: vi.fn() }));
+const halls = vi.hoisted(() => ({ fn: vi.fn() }));
 
 vi.mock("next-auth", () => ({ getServerSession: async () => session.value }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
@@ -49,8 +48,8 @@ vi.mock("@/components/communities/CommunityCardGrid", () => ({
 }));
 vi.mock("@/components/communities/MyGroupInvitations", () => ({ MyGroupInvitations: () => null }));
 vi.mock("@/components/communities/HallsTabPanel", () => ({
-  HallsTabPanel: () => null,
-  loadHalls: async () => ({ result: null, error: null }),
+  HallsTabPanel: ({ showFilters }: { showFilters?: boolean }) => <section data-testid="hall-results" data-show-filters={String(showFilters)}>Hall results</section>,
+  loadHalls: (...args: unknown[]) => halls.fn(...args),
 }));
 vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
 // CLEAR's focus move is unit-tested in focus-on-click-link.test.tsx; here,
@@ -78,6 +77,8 @@ beforeEach(() => {
   nav.redirect.mockReset();
   discovery.fn.mockReset();
   discovery.fn.mockResolvedValue(listPage(1, 0));
+  halls.fn.mockReset();
+  halls.fn.mockResolvedValue({ result: null, error: null });
 });
 afterEach(cleanup);
 
@@ -87,7 +88,7 @@ async function show(params: Record<string, string>) {
 
 const tabsNav = () => screen.getByRole("navigation", { name: "Communities sections" });
 const sentQuery = () => discovery.fn.mock.calls[0]?.[0] as Record<string, unknown>;
-const CHIP = /^(ALL|VERIFIED|MY COMMUNITIES)$/;
+const hrefParams = (link: HTMLElement) => new URL(link.getAttribute("href") ?? "", "https://example.test").searchParams;
 
 it.each([{}, { tab: "gated" }, { tab: "delegators" }])("keeps a named results section through populated, empty and failed discovery: %j", async (params) => {
   discovery.fn.mockResolvedValue(listPage(1, 1, 1, 1));
@@ -103,113 +104,184 @@ it.each([{}, { tab: "gated" }, { tab: "delegators" }])("keeps a named results se
   }
 });
 
-describe("the kind-tab helper (community-kind-tabs.ts)", () => {
-  it("spells each tab's URL once, with an optional chain and page", () => {
+describe("the group-type URL helper (community-kind-tabs.ts)", () => {
+  it("keeps existing type URLs, with optional chain, query, membership and page", () => {
     expect(kinds.GATED_TAB_HREF).toBe("/communities?tab=gated");
     expect(kinds.DELEGATORS_TAB_HREF).toBe("/communities?tab=delegators");
     expect(kinds.kindTabHref("gated", { chain: "cosmos", page: 2 })).toBe("/communities?tab=gated&chain=cosmos&page=2");
     expect(kinds.kindTabHref("delegators", { chain: null, page: 1 })).toBe("/communities?tab=delegators");
+    expect(kinds.kindTabHref("gated", { chain: "cosmos", q: "forge & friends", mine: true, page: 2 })).toBe("/communities?tab=gated&chain=cosmos&q=forge%20%26%20friends&mine=1&page=2");
   });
 
-  it("maps Gated NFTs to holder groups and Delegators to delegator groups", () => {
-    expect(kinds.COMMUNITY_KIND_TABS.gated).toEqual({ kind: "nft", label: "Gated NFTs" });
-    expect(kinds.COMMUNITY_KIND_TABS.delegators).toEqual({ kind: "validator", label: "Delegators" });
+  it("maps each user-facing group type to the existing wire kind", () => {
+    expect(kinds.COMMUNITY_KIND_TABS).toEqual({
+      halls: { kind: "hall", label: "Halls" },
+      member: { kind: "user", label: "Member-created groups" },
+      gated: { kind: "nft", label: "NFT holder groups" },
+      delegators: { kind: "validator", label: "Delegator groups" },
+    });
   });
 
   it("knows only its own tabs", () => {
     expect(kinds.isCommunityKindTab("gated")).toBe(true);
     expect(kinds.isCommunityKindTab("delegators")).toBe(true);
-    for (const other of ["halls", "all", "toString", "", undefined]) {
+    expect(kinds.isCommunityKindTab("halls")).toBe(true);
+    expect(kinds.isCommunityKindTab("member")).toBe(true);
+    for (const other of ["all", "toString", "", undefined]) {
       expect(kinds.isCommunityKindTab(other)).toBe(false);
     }
   });
 });
 
 describe("the tabs", () => {
-  it("reads All · Halls · Gated NFTs · Delegators, in that order", async () => {
+  it("offers All communities and My communities, with 44px targets", async () => {
     await show({});
     const links = within(tabsNav()).getAllByRole("link");
-    expect(links.map((a) => a.textContent?.replace(/\d/g, ""))).toEqual(["All", "Halls", "Gated NFTs", "Delegators"]);
+    expect(links.map((a) => a.textContent?.replace(/\d/g, ""))).toEqual(["All communities", "My communities"]);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/communities",
-      "/communities?tab=halls",
-      "/communities?tab=gated",
-      "/communities?tab=delegators",
+      "/communities?mine=1",
     ]);
+    for (const link of links) expect(link.className).toContain("min-h-[44px]");
   });
 
   it.each([
-    ["gated", "Gated NFTs"],
-    ["delegators", "Delegators"],
-  ])("?tab=%s marks %s current, with its list's count", async (tab, label) => {
+    ["gated", "NFT holder groups"],
+    ["delegators", "Delegator groups"],
+  ])("?tab=%s selects %s as the type and counts the All scope", async (tab) => {
     discovery.fn.mockResolvedValue(listPage(1, 33, 2, 24));
     await show({ tab });
     const current = within(tabsNav()).getByRole("link", { current: "page" });
-    expect(current.textContent).toBe(`${label}33`);
+    expect(current.textContent).toBe("All communities33");
+    expect(screen.getByRole("combobox", { name: "TYPE" })).toHaveValue(tab);
+  });
+
+  it("scope switching keeps type, chain and search, and resets the page", async () => {
+    await show({ tab: "gated", chain: "cosmos", q: "forge & friends", page: "3" });
+    const mine = hrefParams(within(tabsNav()).getByRole("link", { name: "My communities" }));
+    expect(Object.fromEntries(mine)).toEqual({ tab: "gated", chain: "cosmos", q: "forge & friends", mine: "1" });
+    cleanup();
+    await show({ mine: "1", tab: "gated", chain: "cosmos", q: "forge", page: "2" });
+    const all = hrefParams(within(tabsNav()).getByRole("link", { name: "All communities" }));
+    expect(Object.fromEntries(all)).toEqual({ tab: "gated", chain: "cosmos", q: "forge" });
   });
 });
 
-describe("a kind tab's list", () => {
-  it("asks for holder groups on Gated NFTs, and delegator groups on Delegators (never verified=1)", async () => {
+describe("the group-type filter", () => {
+  it("asks for holder groups or delegator groups using kind, never verified=1", async () => {
     await show({ tab: "gated" });
-    expect(sentQuery()).toEqual({ kind: "nft", page: 1, page_size: 24 });
+    expect(sentQuery()).toEqual({ kind: "nft", mine: false, page: 1, page_size: 24 });
     discovery.fn.mockClear();
     cleanup();
     await show({ tab: "delegators", chain: "cosmos", page: "2" });
-    expect(sentQuery()).toEqual({ kind: "validator", chain: "cosmos", page: 2, page_size: 24 });
+    expect(sentQuery()).toEqual({ kind: "validator", mine: false, chain: "cosmos", page: 2, page_size: 24 });
   });
 
-  it("opens with its lede and has no scope chips, even signed in", async () => {
+  it("shows a type explanation and keeps both membership scopes available", async () => {
     session.value = { bccToken: "t" };
     await show({ tab: "gated" });
     expect(screen.getByText(/^Holder groups for NFT collections\./)).toBeTruthy();
-    expect(screen.queryAllByRole("link", { name: CHIP })).toHaveLength(0);
+    expect(within(tabsNav()).getByRole("link", { name: /^All communities/ })).toBeInTheDocument();
+    expect(within(tabsNav()).getByRole("link", { name: "My communities" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "VERIFIED" })).toBeNull();
   });
 
-  it("keeps the tab through the chain form, CLEAR and the pager", async () => {
+  it("combines type, mine, chain and search, keeps them in pagination, and clears only filters", async () => {
+    session.value = { bccToken: "t" };
     discovery.fn.mockResolvedValue(listPage(2, 60, 3, 24));
-    const { container } = await show({ tab: "gated", chain: "cosmos", page: "2" });
+    const { container } = await show({ tab: "gated", mine: "1", chain: "cosmos", q: "forge & friends", page: "2" });
+    expect(sentQuery()).toEqual({ kind: "nft", mine: true, chain: "cosmos", q: "forge & friends", page: 2, page_size: 24 });
     const form = container.querySelector('form[action="/communities"]');
-    expect(form?.querySelector('input[type="hidden"][name="tab"]')?.getAttribute("value")).toBe("gated");
-    expect(form?.querySelector('input[name="mine"]')).toBeNull();
-    expect(screen.getByRole("link", { name: "CLEAR" }).getAttribute("href")).toBe("/communities?tab=gated");
-    // CLEAR removes itself, so it leaves focus on the chain select.
-    const focusId = screen.getByRole("link", { name: "CLEAR" }).getAttribute("data-focus-id");
+    expect(form?.querySelector('input[type="hidden"][name="mine"]')?.getAttribute("value")).toBe("1");
+    expect(screen.getByRole("combobox", { name: "TYPE" })).toHaveValue("gated");
+    expect(screen.getByRole("combobox", { name: "CHAIN" })).toHaveValue("cosmos");
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue("forge & friends");
+    expect(form?.querySelector('input[name="page"]')).toBeNull();
+    const clear = screen.getByRole("link", { name: "CLEAR FILTERS" });
+    expect(clear.getAttribute("href")).toBe("/communities?mine=1");
+    const focusId = clear.getAttribute("data-focus-id");
     expect(focusId).not.toBeNull();
-    expect(document.getElementById(focusId!)).toBe(screen.getByLabelText("CHAIN"));
-    expect(screen.getByRole("link", { name: "← Previous" }).getAttribute("href")).toBe("/communities?tab=gated&chain=cosmos");
-    expect(screen.getByRole("link", { name: "Next →" }).getAttribute("href")).toBe("/communities?tab=gated&chain=cosmos&page=3");
+    expect(document.getElementById(focusId!)).toBe(screen.getByLabelText("TYPE"));
+    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "← Previous" })))).toEqual({ tab: "gated", chain: "cosmos", q: "forge & friends", mine: "1" });
+    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "Next →" })))).toEqual({ tab: "gated", chain: "cosmos", q: "forge & friends", mine: "1", page: "3" });
+  });
+
+  it("supports member-created groups and sends trimmed server-side name search", async () => {
+    await show({ tab: "member", q: "  workshop  " });
+    expect(sentQuery()).toEqual({ kind: "user", mine: false, q: "workshop", page: 1, page_size: 24 });
+    const search = screen.getByRole("searchbox", { name: "SEARCH" });
+    expect(search).toHaveAttribute("maxLength", "100");
+    expect(search).toHaveValue("workshop");
+    expect(search.closest("form")).toContainElement(screen.getByRole("button", { name: "Search" }));
+  });
+
+  it("uses the existing Hall listing for All, and the membership-aware listing for My Halls", async () => {
+    await show({ tab: "halls", q: "chain", chain: "cosmos", page: "2" });
+    expect(halls.fn).toHaveBeenCalledWith({ chain: "cosmos", q: "chain", page: 2, token: null });
+    expect(discovery.fn).not.toHaveBeenCalled();
+    expect(screen.getByRole("combobox", { name: "TYPE" })).toHaveValue("halls");
+    expect(screen.getByTestId("hall-results")).toHaveAttribute("data-show-filters", "false");
+    cleanup();
+    session.value = { bccToken: "t" };
+    await show({ tab: "halls", mine: "1", q: "chain" });
+    expect(sentQuery()).toEqual({ kind: "hall", mine: true, q: "chain", page: 1, page_size: 24 });
+  });
+
+  it("keeps the focused Type select mounted when moving between All and Halls", async () => {
+    const view = await show({});
+    const type = screen.getByRole("combobox", { name: "TYPE" });
+    type.focus();
+    view.rerender(await CommunitiesPage({ searchParams: Promise.resolve({ tab: "halls" }) }));
+    expect(screen.getByRole("combobox", { name: "TYPE" })).toBe(type);
+    expect(type).toHaveValue("halls");
+    expect(document.activeElement).toBe(type);
+    view.rerender(await CommunitiesPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByRole("combobox", { name: "TYPE" })).toBe(type);
+    expect(type).toHaveValue("");
+    expect(document.activeElement).toBe(type);
+  });
+
+  it("shows an unknown Hall chain as the selected filter instead of silently showing All chains", async () => {
+    await show({ tab: "halls", chain: "unknown-chain" });
+    expect(halls.fn).toHaveBeenCalledWith({ chain: "unknown-chain", q: "", page: 1, token: null });
+    expect(screen.getByRole("combobox", { name: "CHAIN" })).toHaveValue("unknown-chain");
+    expect(screen.getByRole("option", { name: /Unknown chain/ })).toHaveAttribute("value", "unknown-chain");
   });
 });
 
-describe("the All tab", () => {
-  it("signed in: All / My communities, and no Verified chip", async () => {
+describe("membership scope", () => {
+  it("signed in: two scope tabs and no Verified chip", async () => {
     session.value = { bccToken: "t" };
     await show({});
-    expect(screen.getAllByRole("link", { name: CHIP }).map((a) => a.textContent)).toEqual(["ALL", "MY COMMUNITIES"]);
+    expect(within(tabsNav()).getAllByRole("link").map((a) => a.textContent?.replace(/\d/g, ""))).toEqual(["All communities", "My communities"]);
+    expect(screen.queryByRole("link", { name: "VERIFIED" })).toBeNull();
     expect(sentQuery()).toEqual({ mine: false, page: 1, page_size: 24 });
   });
 
-  it("signed out: no chip strip (ALL would be its only chip)", async () => {
+  it("signed out: My communities remains discoverable and explains sign-in", async () => {
     await show({});
-    expect(screen.queryAllByRole("link", { name: CHIP })).toHaveLength(0);
+    expect(within(tabsNav()).getByRole("link", { name: "My communities" })).toBeInTheDocument();
     expect(sentQuery()).toEqual({ mine: false, page: 1, page_size: 24 });
+    cleanup();
+    await show({ mine: "1" });
+    expect(screen.getByRole("heading", { name: "Sign in to see your communities." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "SIGN IN →" })).toHaveAttribute("href", "/login");
   });
 
   it("My communities still works signed in, and keeps `mine` through the chain form", async () => {
     session.value = { bccToken: "t" };
     const { container } = await show({ mine: "1" });
-    expect(screen.getByRole("link", { name: "MY COMMUNITIES" }).getAttribute("aria-current")).toBe("page");
+    expect(within(tabsNav()).getByRole("link", { name: /^My communities/ }).getAttribute("aria-current")).toBe("page");
     expect(sentQuery()).toEqual({ mine: true, page: 1, page_size: 24 });
     expect(container.querySelector('form input[name="mine"]')?.getAttribute("value")).toBe("1");
-    expect(container.querySelector('form input[name="tab"]')).toBeNull();
+    expect(screen.getByRole("combobox", { name: "TYPE" })).toHaveValue("");
   });
 });
 
 describe("old ?verified=1 links", () => {
-  it("redirect to Gated NFTs, keeping the chain and page", async () => {
-    await expect(show({ verified: "1", chain: "cosmos", page: "2" })).rejects.toThrow("NEXT_REDIRECT");
-    expect(nav.redirect).toHaveBeenCalledWith("/communities?tab=gated&chain=cosmos&page=2");
+  it("redirect to NFT holder groups, keeping membership, name, chain and page", async () => {
+    await expect(show({ verified: "1", mine: "1", q: "forge", chain: "cosmos", page: "2" })).rejects.toThrow("NEXT_REDIRECT");
+    expect(nav.redirect).toHaveBeenCalledWith("/communities?tab=gated&chain=cosmos&q=forge&mine=1&page=2");
     expect(discovery.fn).not.toHaveBeenCalled();
   });
 
@@ -222,11 +294,19 @@ describe("old ?verified=1 links", () => {
     await show({ tab: "halls", verified: "1" });
     await show({ tab: "delegators", verified: "1" });
     expect(nav.redirect).not.toHaveBeenCalled();
-    expect(sentQuery()).toEqual({ kind: "validator", page: 1, page_size: 24 });
+    expect(sentQuery()).toEqual({ kind: "validator", mine: false, page: 1, page_size: 24 });
   });
 });
 
 describe("empty states say plainly what's missing", () => {
+  it("an empty My holder-group filter describes the member's selection, without claiming no holder groups exist", async () => {
+    session.value = { bccToken: "t" };
+    await show({ mine: "1", tab: "gated" });
+    expect(screen.getByRole("heading", { name: "None of your communities match these filters." })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No NFT-gated groups." })).toBeNull();
+    expect(sentQuery()).toEqual({ kind: "nft", mine: true, page: 1, page_size: 24 });
+  });
+
   it("Gated NFTs, with and without a chain", async () => {
     await show({ tab: "gated" });
     expect(screen.getByRole("heading", { name: "No NFT-gated groups." })).toBeTruthy();
@@ -242,7 +322,7 @@ describe("empty states say plainly what's missing", () => {
     const panel = heading.closest(".bcc-panel") as HTMLElement;
     expect(within(panel).getByText(/^A validator's operator can create one from the validator's page and set the minimum delegation\./)).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "BROWSE VALIDATORS →" }).getAttribute("href")).toBe("/explore");
-    // The header's "Sign in to create" is outside the panel; the panel asks for no sign-in.
+    // The filter panel's creation action is separate from this empty state.
     expect(within(panel).queryByText(/sign in/i)).toBeNull();
   });
 
@@ -253,10 +333,30 @@ describe("empty states say plainly what's missing", () => {
   });
 });
 
-describe("each kind tab has its own title and canonical", () => {
+describe("creation stays in the filter panel footer", () => {
   it.each([
-    ["gated", "Gated NFTs · Blue Collar Crypto", "/communities?tab=gated"],
-    ["delegators", "Delegators · Blue Collar Crypto", "/communities?tab=delegators"],
+    [false, "Sign in to create", "/login"],
+    [true, "Create community", "/communities/new"],
+  ] as const)("signed in %s", async (signedIn, label, href) => {
+    session.value = signedIn ? { bccToken: "t" } : null;
+    const { container } = await show({});
+    const panel = screen.getByRole("region", { name: "Community filters" });
+    const create = within(panel).getByRole("link", { name: label });
+    expect(create).toHaveAttribute("href", href);
+    expect(container.querySelector("header")?.contains(create)).toBe(false);
+    const clear = within(panel).getByRole("link", { name: "CLEAR FILTERS" });
+    expect(clear.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(create.closest(".border-t.border-dashed")).not.toBeNull();
+    expect(within(panel).queryByRole("combobox", { name: "TRUST" })).toBeNull();
+  });
+});
+
+describe("each group type keeps its own title and canonical", () => {
+  it.each([
+    ["gated", "NFT holder groups · Blue Collar Crypto", "/communities?tab=gated"],
+    ["delegators", "Delegator groups · Blue Collar Crypto", "/communities?tab=delegators"],
+    ["member", "Member-created groups · Blue Collar Crypto", "/communities?tab=member"],
+    ["halls", "Halls · Blue Collar Crypto", "/communities?tab=halls"],
   ])("?tab=%s", async (tab, title, canonical) => {
     const meta = await generateMetadata({ searchParams: Promise.resolve({ tab }) });
     expect(meta.title).toBe(title);

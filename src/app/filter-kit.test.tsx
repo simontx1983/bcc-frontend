@@ -87,28 +87,31 @@ describe("the kit", () => {
 });
 
 describe("Explore's filters take the kit", () => {
-  it("Validators: the search, both selects and every label are themed", () => {
+  it("Validators: the search, selects and every label are themed", () => {
     render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
-    for (const name of ["CHAIN", "SORT BY"]) {
+    for (const name of ["CHAIN", "STATUS", "SORT BY", "TRUST"]) {
       expect(screen.getByLabelText(name).className).toBe(kit.FILTER_SELECT_CLASS);
     }
     const bar = screen.getByRole("region", { name: "Validator filters" });
     expect(bar.innerHTML).not.toMatch(CREAM);
   });
 
-  it("Projects and Creators: the standing toggle and the sort select are themed", () => {
+  it("Projects and NFT Collections: the standing toggle, sort and trust selects are themed", () => {
     render(<DirectoryFilters value={{ ...FILTERS, kind: "project" } as Filters} onChange={() => {}} />);
     expect(screen.getByLabelText("SORT BY").className).toBe(kit.FILTER_SELECT_CLASS);
+    expect(screen.getByLabelText("TRUST").className).toBe(kit.FILTER_SELECT_CLASS);
     expect(screen.getByText("GOOD STANDING ONLY").closest("label")?.className).toBe(kit.FILTER_TOGGLE_CLASS);
     const bar = screen.getByRole("region", { name: "Directory filters" });
     expect(bar.innerHTML).not.toMatch(CREAM);
   });
 
-  it("chain (or standing) and sort sit in one group, so they wrap together", () => {
+  it("the dropdowns share a responsive group below search", () => {
     render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
-    const group = screen.getByLabelText("CHAIN").closest("div.flex.w-full.gap-4");
+    const group = screen.getByLabelText("CHAIN").closest("div.grid");
     expect(group).not.toBeNull();
     expect(group?.contains(screen.getByLabelText("SORT BY"))).toBe(true);
+    expect(group?.contains(screen.getByLabelText("STATUS"))).toBe(true);
+    expect(group?.contains(screen.getByLabelText("TRUST"))).toBe(true);
     expect(group?.contains(screen.getByLabelText("SEARCH"))).toBe(false);
   });
 });
@@ -198,26 +201,29 @@ describe("Communities and its Halls tab take the kit", () => {
     return page.slice(at, page.indexOf("\nfunction ", at + 1));
   };
 
-  it("scope chips use filterChipClass; the Halls chain chips too", () => {
-    expect(fn("FilterStrip")).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(filter.isActive)}`}");
+  it("the footer clear control and fallback Hall chain chips use the shared chip look", () => {
+    expect(fn("CommunityFilters")).toContain("className={`inline-flex min-h-[44px] items-center ${filterChipClass(false)}`}");
     expect(read("src/components/communities/HallsTabPanel.tsx")).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}");
-    expect(fn("FilterStrip")).not.toMatch(CREAM);
+    expect(fn("CommunityFilters")).not.toMatch(CREAM);
   });
 
-  it("'My communities' is only offered when signed in", () => {
-    // Since the Gated NFTs tab took the Verified chip, the strip is All / My
-    // communities, so signed out it isn't drawn at all (a lone ALL chip is
-    // no choice). Rendered: communities/communities-kind-tabs.test.tsx.
-    expect(page).toMatch(/\{kindTab === null && !isAnon && \(\s*<section[^>]*>\s*<FilterStrip /);
-    expect(fn("FilterStrip")).not.toMatch(/key: "verified"/);
+  it("uses the shared panel, labeled type/chain selects, and the common search input", () => {
+    const picker = fn("CommunityFilters");
+    expect(picker).toContain('<DirectoryFilterPanel label="Community filters" footer={');
+    expect(picker.match(/className=\{FILTER_SELECT_CLASS\}/g)).toHaveLength(2);
+    expect(picker).toContain("className={FILTER_SEARCH_INPUT_CLASS}");
+    expect(picker).toContain('htmlFor={TYPE_SELECT_ID}');
+    expect(picker).toContain('htmlFor={CHAIN_SELECT_ID}');
+    expect(picker).not.toContain('name="trust"');
   });
 
-  it("the chain select applies on change; APPLY is only for no-JavaScript visitors", () => {
-    const picker = fn("ChainDropdown");
+  it("the type and chain apply on change; explicit Search also works without JavaScript", () => {
+    const picker = fn("CommunityFilters");
     expect(picker).toMatch(/<AutoSubmitSelect[\s\S]*?className=\{FILTER_SELECT_CLASS\}/);
     // No plain <select> element (its comment may still say "<select>").
     expect(picker).not.toMatch(/<select\s+(?:id|name|className|defaultValue)=/);
-    expect(picker).toMatch(/<noscript>\s*<button[\s\S]*?APPLY[\s\S]*?<\/noscript>/);
+    expect(picker.match(/<AutoSubmitSelect\b/g)).toHaveLength(2);
+    expect(picker).toMatch(/<button type="submit" className=\{BUTTON_ROLE\.secondary\}>Search<\/button>/);
     expect(picker).not.toMatch(CREAM);
   });
 
@@ -226,7 +232,7 @@ describe("Communities and its Halls tab take the kit", () => {
     // A native GET form reloaded the page and dropped focus to <body>; next/form
     // navigates on the client (and is a plain GET form without JavaScript).
     expect(page).toMatch(/^import Form from "next\/form";$/m);
-    const picker = fn("ChainDropdown");
+    const picker = fn("CommunityFilters");
     expect(picker).toMatch(/<Form\s+action="\/communities"/);
     expect(picker).not.toMatch(/<form\b/);
   });

@@ -106,24 +106,22 @@ function expectGroupsWithRule(nav: HTMLElement) {
   expect(rule.nextElementSibling?.getAttribute("href")).toBe("/messages");
 }
 
-function expectSubLabels(nav: HTMLElement) {
-  expect(subLabel(nav, "Home")).toBeNull();
-  expect(subLabel(nav, "Explore")).toBe("pages");
-  expect(subLabel(nav, "Members")).toBe("people");
-  expect(subLabel(nav, "Communities")).toBe("groups");
-  // The sub-label is part of the name, separated by a space.
-  expect(within(nav).getByRole("link", { name: "Explore pages" })).toHaveAttribute("href", "/explore");
+function expectPlainLabels(nav: HTMLElement) {
+  for (const [name, href] of [["Home", "/"], ["Explore", "/explore"], ["Members", "/members"], ["Communities", "/communities"]] as const) {
+    expect(subLabel(nav, name)).toBeNull();
+    expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", href);
+  }
 }
 
 describe("1. desktop sidebar", () => {
-  it("member: two groups split by a dashed rule, with mono sub-labels", () => {
+  it("member: plain destination names in two groups split by a dashed rule", () => {
     render(<LeftSidebar collapsed={false} onToggle={() => {}} />);
     const nav = primaryNav();
     expectGroupsWithRule(nav);
-    expectSubLabels(nav);
+    expectPlainLabels(nav);
     expect(subLabel(nav, "Messages")).toBeNull();
-    expect(subLabel(nav, "Watching")).toBe("your list");
-    expect(nav.querySelector(":scope a .bcc-mono")?.className).toContain("text-[10px]");
+    expect(subLabel(nav, "Watching")).toBeNull();
+    expect(nav.querySelectorAll(":scope a .bcc-mono")).toHaveLength(0);
     // A member posts from here, and has no sign-up buttons.
     expect(screen.getByRole("button", { name: /New Post/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Join the Floor" })).toBeNull();
@@ -135,7 +133,7 @@ describe("1. desktop sidebar", () => {
     const nav = primaryNav();
     expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities"]);
     expect(nav.querySelector("hr")).toBeNull();
-    expectSubLabels(nav);
+    expectPlainLabels(nav);
     expect(screen.queryByRole("link", { name: /Messages|Watching/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Join the Floor" })).toHaveAttribute("href", "/signup");
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
@@ -175,7 +173,7 @@ describe("1. desktop sidebar", () => {
     const expected = render(<Compass />).container.querySelector("svg")?.getAttribute("class");
     cleanup();
     render(<LeftSidebar collapsed={false} onToggle={() => {}} />);
-    const svg = within(primaryNav()).getByRole("link", { name: "Explore pages" }).querySelector("svg");
+    const svg = within(primaryNav()).getByRole("link", { name: "Explore" }).querySelector("svg");
     expect(expected).toBeTruthy();
     expect(svg?.getAttribute("class")).toBe(expected);
   });
@@ -231,7 +229,7 @@ describe("2. phone bar", () => {
 });
 
 describe("3. phone Menu", () => {
-  it("member: who block, both groups with sub-labels, the You group, legal at the foot", () => {
+  it("member: who block, plain destination names, the You group, legal at the foot", () => {
     state.path = "/me/progression";
     render(<MainOffcanvas open onClose={() => {}} />);
 
@@ -240,8 +238,8 @@ describe("3. phone Menu", () => {
 
     const nav = primaryNav();
     expectGroupsWithRule(nav);
-    expectSubLabels(nav);
-    expect(subLabel(nav, "Watching")).toBe("your list");
+    expectPlainLabels(nav);
+    expect(subLabel(nav, "Watching")).toBeNull();
     expect(document.querySelector('[data-bcc-tour="nav.watching"]')?.closest("a")).toHaveAttribute("href", "/watching");
 
     const you = screen.getByRole("navigation", { name: "You" });

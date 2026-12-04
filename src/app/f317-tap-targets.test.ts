@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import { MECHANISM, onEveryBranch, openTags } from "@/app/tap-target-scan.testing";
 import { FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
@@ -72,20 +73,24 @@ describe("F-317 — the discovery filters have a 44px target", () => {
   const COMMUNITIES = "src/app/(main)/(app)/communities/page.tsx";
   const HALLS = "src/components/communities/HallsTabPanel.tsx";
 
-  it("/communities scope pills", () => {
-    const body = functionBody(read(COMMUNITIES), "FilterStrip");
+  it("/communities scope tabs use the shared 44px tab target", () => {
+    expect(read(COMMUNITIES).match(/<SectionTabs\b/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+    const body = read("src/components/ui/SectionTabs.tsx");
     const pills = openTags(body, "Link");
     expect(pills.length).toBeGreaterThanOrEqual(1);
     expect(short(pills, body)).toEqual([]);
   });
 
-  it("/communities chain picker, APPLY and CLEAR", () => {
-    const body = functionBody(read(COMMUNITIES), "ChainDropdown");
-    // APPLY (now only inside <noscript>) and CLEAR (a FocusOnClickLink, which
-    // leaves focus on the select once it has removed itself).
-    const tags = [...openTags(body, "button"), ...openTags(body, "Link"), ...openTags(body, "FocusOnClickLink")];
-    expect(tags.length).toBeGreaterThanOrEqual(2);
-    expect(short(tags, body)).toEqual([]);
+  it("/communities type/chain picker, Search and Clear filters", () => {
+    const body = functionBody(read(COMMUNITIES), "CommunityFilters");
+    const clear = openTags(body, "FocusOnClickLink");
+    expect(clear).toHaveLength(1);
+    expect(short(clear, body)).toEqual([]);
+    const search = openTags(body, "button");
+    expect(search).toHaveLength(1);
+    expect(search[0]).toContain("className={BUTTON_ROLE.secondary}");
+    expect(BUTTON_ROLE.secondary).toMatch(MECHANISM);
+    expect(body.match(/<AutoSubmitSelect\b/g)).toHaveLength(2);
     // The select applies on change (AutoSubmitSelect, vibe audit #9) and
     // takes the filter kit's class, which is a real 44px box.
     expect(body).toMatch(/<AutoSubmitSelect[\s\S]*?className=\{FILTER_SELECT_CLASS\}/);
@@ -109,10 +114,7 @@ describe("F-317 — the discovery filters have a 44px target", () => {
   it("pill rows that wrap leave room for the hit areas between rows", () => {
     // HIT_AREA_44 reaches 7px past a ~30px pill, above and below; a wrapped
     // row 8px away would put two areas over each other. gap-y-4 is 16px.
-    for (const [path, name] of [
-      [COMMUNITIES, "FilterStrip"],
-      [HALLS, "ChainFilterStrip"],
-    ] as const) {
+    for (const [path, name] of [[HALLS, "ChainFilterStrip"]] as const) {
       expect(functionBody(read(path), name), `${path} ${name}`).toMatch(
         /<div className="flex flex-wrap items-center gap-x-2 gap-y-4">/,
       );
