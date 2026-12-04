@@ -219,10 +219,11 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   // A retired handle (or member-{id}) resolved to this member: 308 to the
   // current handle, query kept. Outside the try — permanentRedirect throws
   // by design, and that throw must not be read as a fetch failure.
+  const requested = searchParams !== undefined ? await searchParams : {};
   const canonicalPath = canonicalProfilePath(
     handle,
     profile.handle,
-    searchParams !== undefined ? await searchParams : {},
+    requested,
   );
   if (canonicalPath !== null) {
     permanentRedirect(canonicalPath as Route);
@@ -235,13 +236,11 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   // profile link is built the same way, in MemberDetailHeader.)
   const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
 
-  // PR-11b — Setup tab RELIABILITY sub-tab embeds the §J.5 self-mirror.
-  // Fetch is owner-only (the endpoint is Bearer-authed and refuses
-  // third-party reads). Fire-and-forget on failure: a partial outage
-  // shouldn't break the profile page — the sub-tab falls back to a
-  // soft "unavailable" state with a link to the standalone route.
+  // Preserve direct Reliability links' server render. Other profile visits
+  // do not wait for an inactive tab: it reads through the session client
+  // only if the owner opens it later.
   let reliability: MeReliabilityResponse | undefined;
-  if (isOwner && session !== null) {
+  if (isOwner && session !== null && requested["tab"] === "reliability") {
     try {
       reliability = await getMeReliability(session.bccToken);
     } catch {
@@ -249,11 +248,8 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
     }
   }
 
-  // Crawlable default public tab.
-  //
-  // Visitors used to land on Supporters; since dev note 31 every viewer
-  // lands on Activity, but `?tab=backing` deep links still open it, so the
-  // first page is read here and seeds React Query.
+  // A direct Backing link remains crawlable. Activity is the default, so
+  // other profile visits leave this read to the tab's existing query.
   //
   // ANONYMOUS ONLY, two reasons. The read itself is token-less so the shared
   // 60s Data-Cache entry can be served to everyone without leaking one
@@ -265,7 +261,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   // subject is the operator. A roster outage must not 500 the profile, so the
   // seed simply stays undefined and the panel fetches as it always did.
   let rosterSeed: RosterSeed | undefined;
-  if (session === null) {
+  if (session === null && requested["tab"] === "backing") {
     try {
       const fetchedAt = Date.now();
       const data = await getAttestationRosterAnon(

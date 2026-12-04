@@ -68,14 +68,14 @@ export function AnalyticsConsentBanner() {
         <div className="flex gap-2 xl:w-60 xl:shrink-0">
           <button
             type="button"
-            onClick={() => setAnalyticsConsent("granted")}
+            onClick={() => void setAnalyticsConsent("granted")}
             className="bcc-btn bcc-btn-outline bcc-btn-sm min-h-[44px] flex-1 justify-center text-bcc-text"
           >
             Allow
           </button>
           <button
             type="button"
-            onClick={() => setAnalyticsConsent("denied")}
+            onClick={() => void setAnalyticsConsent("denied")}
             className="bcc-btn bcc-btn-outline bcc-btn-sm min-h-[44px] flex-1 justify-center text-bcc-text"
           >
             Decline

@@ -136,8 +136,13 @@ describe("(main)/(detail)/error.tsx on a phone", () => {
   const desktopWidth = window.innerWidth;
   beforeEach(() => {
     Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 599px)" && window.innerWidth <= 599,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
   });
   afterEach(() => {
+    vi.unstubAllGlobals();
     Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: desktopWidth });
   });
 

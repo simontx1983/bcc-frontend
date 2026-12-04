@@ -568,7 +568,7 @@ export interface ProfileTabsProps {
   /**
    * Self-mirror payload for the owner. PR-11b: drives the Setup tab
    * RELIABILITY sub-tab. Fetched server-side in /u/[handle]/page.tsx
-   * via getMeReliability when isOwner, undefined otherwise. The
+   * via getMeReliability on an owner's direct Reliability link, undefined otherwise. The
    * sub-tab falls back to a soft "unavailable" state when missing.
    */
   reliability?: MeReliabilityResponse | undefined;

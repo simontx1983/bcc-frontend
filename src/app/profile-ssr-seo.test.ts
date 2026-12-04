@@ -35,12 +35,12 @@ const ROSTER = read("src/components/profile/AttestationRoster.tsx");
 const LAYOUT = read("src/app/layout.tsx");
 const ME = read("src/app/(main)/(app)/u/me/page.tsx");
 
-describe("server-rendered default tab — seed correctness", () => {
+describe("server-rendered Backing deep links — seed correctness", () => {
   it("seeds ONLY anonymous viewers", () => {
     // The read is token-less and shares a Data-Cache entry across everyone.
     // Handing it to an authed viewer would show them a cache-shared payload
     // in place of their own.
-    expect(PAGE).toContain("if (session === null) {");
+    expect(PAGE).toContain('if (session === null && requested["tab"] === "backing") {');
     expect(PAGE).toContain("getAttestationRosterAnon(");
   });
 
