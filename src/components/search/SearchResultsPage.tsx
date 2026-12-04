@@ -416,6 +416,7 @@ function AllTab({
       {anyFailed && (
         <div className="mb-4">
           <SearchLoadFailure
+            compact
             message={`Couldn't load ${joinNouns(failedNouns)}, so these results are incomplete.`}
             onRetry={onRetry}
           />

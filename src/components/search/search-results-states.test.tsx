@@ -46,6 +46,7 @@ vi.mock("@/lib/api/cards-search-endpoints", () => api);
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
 
 import { SearchResultsPage } from "@/components/search/SearchResultsPage";
+import { ProjectRow } from "@/components/search/SearchResultsTab";
 
 const projects = (names: string[]): ProjectSearchResponse => ({
   results: names.map((name, i) => ({
@@ -270,6 +271,22 @@ describe("/search failures (F-260 M11)", () => {
 });
 
 describe("search tabs and page identity", () => {
+  it.each([
+    "https://images.example.org/node.png",
+    "https://cms.bluecollarcrypto.io/wp-content/uploads/node.png",
+  ])("falls back after an avatar load error and tries a replacement URL: %s", (avatarUrl) => {
+    const row = { ...projects(["Node"]).results[0]!, avatar_url: avatarUrl };
+    const { container, rerender } = render(<ProjectRow row={row} />);
+    const image = container.querySelector("img");
+    expect(image).not.toBeNull();
+    fireEvent.error(image!);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText("N")).toBeInTheDocument();
+    rerender(<ProjectRow row={{ ...row, avatar_url: avatarUrl.replace("node.png", "replacement.png") }} />);
+    expect(container.querySelector("img")).not.toBeNull();
+    expect(screen.queryByText("N")).not.toBeInTheDocument();
+  });
+
   it("supports manual keyboard activation and links only the active tab to its panel", async () => {
     api.getSearchProjects.mockResolvedValue(projects([]));
     api.getSearchUsers.mockResolvedValue(users([]));
