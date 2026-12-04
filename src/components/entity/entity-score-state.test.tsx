@@ -1,11 +1,8 @@
 /**
- * The entity page shows reputation twice: the header's stat row
- * (cardFaceStats) and the Standing panel (ReputationSummaryPanel). Phillip,
- * 2026-12-03: when nothing has moved the score (`score_state: "unscored"`)
- * BOTH say "No score yet", so the page never shows a number in one place
- * and the words in the other. The Standing panel keeps its divergence
- * word beside it ("Untested" there means two or fewer active attestations,
- * a different rule, and the two can disagree).
+ * Entity reputation appears once, in the header's stat row (cardFaceStats).
+ * Standing retains the server's divergence word and badges without repeating
+ * the score. `score_state: "unscored"` still displays "No score yet" rather
+ * than the baseline number; divergence describes a different server answer.
  *
  * The four cases from the review of the word, pinned on the page itself:
  *   1. unscored + divergence untested
@@ -109,34 +106,34 @@ function renderPage(c: never) {
 }
 
 describe("the entity page agrees with itself about the score", () => {
-  it("1. unscored + untested: No score yet in the header and the panel; the panel keeps Untested", () => {
+  it("1. unscored + untested: No score yet appears once, and Standing keeps Untested", () => {
     const { headerTrust, standing } = renderPage(card("unscored", "untested"));
     expect(headerTrust).toBe(CARD_NO_SCORE_YET);
-    expect(within(standing).getByText(CARD_NO_SCORE_YET)).toBeInTheDocument();
+    expect(within(standing).queryByText(CARD_NO_SCORE_YET)).toBeNull();
     expect(within(standing).getByText("Untested")).toBeInTheDocument();
     expect(standing.textContent).not.toMatch(/\b50\b/);
   });
 
-  it("2. unscored + well_regarded: No score yet in both, with Well Regarded beside it in the panel", () => {
+  it("2. unscored + well_regarded: one score label, with Well Regarded in Standing", () => {
     const { headerTrust, standing } = renderPage(card("unscored", "well_regarded"));
     expect(headerTrust).toBe(CARD_NO_SCORE_YET);
-    expect(within(standing).getByText(CARD_NO_SCORE_YET)).toBeInTheDocument();
+    expect(within(standing).queryByText(CARD_NO_SCORE_YET)).toBeNull();
     expect(within(standing).getByText("Well Regarded")).toBeInTheDocument();
     expect(standing.textContent).not.toMatch(/\b50\b/);
   });
 
-  it("3. scored + untested: the number in both, and Untested stays the panel's word", () => {
+  it("3. scored + untested: the number stays in the header, and Standing keeps Untested", () => {
     const { headerTrust, standing } = renderPage(card("scored", "untested", 62));
     expect(headerTrust).toBe("62");
-    expect(within(standing).getByText("62")).toBeInTheDocument();
+    expect(within(standing).queryByText("62")).toBeNull();
     expect(within(standing).getByText("Untested")).toBeInTheDocument();
     expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
   });
 
-  it("4. null (could not tell): the number in both, never No score yet", () => {
+  it("4. null (could not tell): the header retains the number, never No score yet", () => {
     const { headerTrust, standing } = renderPage(card(null, "untested"));
     expect(headerTrust).toBe("50");
-    expect(within(standing).getByText("50")).toBeInTheDocument();
+    expect(within(standing).queryByText("50")).toBeNull();
     expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
   });
 });

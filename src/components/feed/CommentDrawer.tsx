@@ -37,6 +37,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -76,6 +77,7 @@ import { StokeFlame } from "@/components/feed/StokeFlame";
 import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
@@ -378,6 +380,7 @@ function CommentThread({
   onDenied,
 }: CommentThreadProps) {
   const query = useComments(feedId, { enabled: isOpen, sort });
+  const sharingReasonId = useId();
 
   // A denied re-read of a thread already on screen is reported UP to the
   // gate, which unmounts this component and only then removes the cache
@@ -583,6 +586,11 @@ function CommentThread({
             by the empty list itself; the loading branch above still
             renders its skeleton so a load-in-flight isn't confused for
             "no comments yet." */}
+        {items.length > 0 && (
+          <DisabledReason id={sharingReasonId}>
+            Comment sharing is not available yet.
+          </DisabledReason>
+        )}
         <div className="flex flex-col gap-3">
           {rootNodes.map((node) => (
             <CommentBranch
@@ -592,6 +600,7 @@ function CommentThread({
               feedId={feedId}
               canStoke={canStoke}
               signInToReact={signInToReact}
+              sharingReasonId={sharingReasonId}
               onReply={startReply}
               onDelete={requestDelete}
               onContinue={drillInto}
@@ -696,6 +705,7 @@ function CommentBranch({
   feedId,
   canStoke,
   signInToReact,
+  sharingReasonId,
   onReply,
   onDelete,
   onContinue,
@@ -708,6 +718,7 @@ function CommentBranch({
   canStoke: boolean;
   /** Signed out where they could react: Stoke and Helpful are sign-in links. */
   signInToReact: boolean;
+  sharingReasonId: string;
   onReply: (comment: Comment) => void;
   /** Opens the thread-level delete confirmation. */
   onDelete: (comment: Comment) => void;
@@ -765,6 +776,7 @@ function CommentBranch({
         comment={node.comment}
         canStoke={canStoke}
         signInToReact={signInToReact}
+        sharingReasonId={sharingReasonId}
         canReply={canStoke}
         onReply={onReply}
         onDelete={onDelete}
@@ -821,6 +833,7 @@ function CommentBranch({
                   feedId={feedId}
                   canStoke={canStoke}
                   signInToReact={signInToReact}
+                  sharingReasonId={sharingReasonId}
                   onReply={onReply}
                   onDelete={onDelete}
                   onContinue={onContinue}
@@ -1070,6 +1083,7 @@ function CommentRow({
   comment,
   canStoke,
   signInToReact,
+  sharingReasonId,
   canReply,
   onReply,
   onDelete,
@@ -1083,6 +1097,7 @@ function CommentRow({
   canStoke: boolean;
   /** Signed out where they could react: Stoke and Helpful are sign-in links. */
   signInToReact: boolean;
+  sharingReasonId: string;
   /** Same gate as canStoke — drives the live Reply affordance. */
   canReply: boolean;
   onReply: (comment: Comment) => void;
@@ -1170,6 +1185,7 @@ function CommentRow({
           comment={comment}
           canStoke={canStoke}
           signInToReact={signInToReact}
+          sharingReasonId={sharingReasonId}
           canReply={canReply}
           onReply={onReply}
           timestamp={comment.posted_at}
@@ -1193,6 +1209,7 @@ function CommentActionRail({
   comment,
   canStoke,
   signInToReact,
+  sharingReasonId,
   canReply,
   onReply,
   timestamp,
@@ -1204,6 +1221,7 @@ function CommentActionRail({
   comment: Comment;
   canStoke: boolean;
   signInToReact: boolean;
+  sharingReasonId: string;
   canReply: boolean;
   onReply: (comment: Comment) => void;
   timestamp: string;
@@ -1215,6 +1233,7 @@ function CommentActionRail({
   // F-258 (M5): one failure line for the row's Stoke and Helpful, under
   // the rail (ReactionFailureNotice).
   const feedback = useReactionFailure();
+  const unavailableReasonId = useId();
   return (
     <>
       {/* gap-3: every control in this row carries HIT_AREA_44, and its
@@ -1248,6 +1267,7 @@ function CommentActionRail({
             soon
             title="Replies — coming soon"
             ariaLabel="Reply — coming soon"
+            ariaDescribedBy={unavailableReasonId}
           />
         )}
         {/* No comment permalink on the view-model yet — kept a visually
@@ -1259,6 +1279,7 @@ function CommentActionRail({
           soon
           title="Share — coming soon"
           ariaLabel="Share — coming soon"
+          ariaDescribedBy={sharingReasonId}
         />
         {/* "Mark helpful" — a distinct endorsement, set apart from the
             cosmetic Stoke/Reply/Share cluster by a thin divider (same
@@ -1302,6 +1323,13 @@ function CommentActionRail({
           </button>
         )}
       </div>
+      {(!canReply || comment.id.startsWith("comment_optimistic_")) && (
+        <DisabledReason id={unavailableReasonId}>
+          {!canReply
+            ? signInToReact ? "Sign in to reply." : "Replies are unavailable here."
+            : "Reply after this comment is saved."}
+        </DisabledReason>
+      )}
       <ReactionFailureNotice failure={feedback.failure} className="mt-1 block" />
     </>
   );
@@ -1507,6 +1535,7 @@ function CommentOverflowMenu({
   // focusable disabled item). Reporting them disabled to the hook would
   // leave a non-author's menu with nothing to open.
   const menu = useMenuButton({ itemCount: canDelete ? 3 : 2 });
+  const unavailableReasonId = useId();
 
   return (
     <div className="relative shrink-0">
@@ -1543,6 +1572,7 @@ function CommentOverflowMenu({
             tabIndex={menu.activeIndex === 0 ? 0 : -1}
             onMouseEnter={() => menu.hover(0)}
             title="Report — coming soon"
+            aria-describedby={unavailableReasonId}
             className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
           >
             Report
@@ -1554,10 +1584,14 @@ function CommentOverflowMenu({
             tabIndex={menu.activeIndex === 1 ? 0 : -1}
             onMouseEnter={() => menu.hover(1)}
             title="Copy link — coming soon"
+            aria-describedby={unavailableReasonId}
             className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
           >
             Copy link
           </span>
+          <DisabledReason id={unavailableReasonId}>
+            Comment reports and copied links are not available yet.
+          </DisabledReason>
           {canDelete && (
             <button
               type="button"

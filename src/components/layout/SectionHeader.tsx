@@ -33,7 +33,7 @@ export function SectionHeader({
   containerClassName?: string;
 }) {
   return (
-    <header className={`mx-auto pt-12 ${containerClassName}`}>
+    <header className={`mx-auto pt-6 ${containerClassName}`}>
       <div className="flex flex-wrap items-end justify-between gap-6">
         {/* basis-[20rem]: below ~20rem of free row the action wraps under
             the intro instead of squeezing it to one or two words per line
@@ -41,12 +41,12 @@ export function SectionHeader({
         <div className="min-w-0 flex-1 basis-[20rem]">
           <p className="bcc-mono text-bcc-text-safety">{eyebrow}</p>
           <h1
-            className="bcc-stencil mt-3 text-bcc-text leading-[0.95]"
-            style={{ fontSize: "clamp(2.5rem, 6.5vw, 5.5rem)" }}
+            className="bcc-stencil mt-2 text-bcc-text leading-[0.95]"
+            style={{ fontSize: "clamp(2rem, 4.5vw, 3.25rem)" }}
           >
             {title}
           </h1>
-          <p className="mt-4 max-w-2xl font-serif text-lg leading-relaxed text-bcc-text-secondary">
+          <p className="mt-3 max-w-2xl font-serif text-base leading-relaxed text-bcc-text-secondary">
             {lede}
           </p>
         </div>

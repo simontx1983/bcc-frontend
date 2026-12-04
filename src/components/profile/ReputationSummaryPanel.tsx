@@ -56,6 +56,8 @@ import type {
 import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 
 interface ReputationSummaryPanelProps {
+  /** Omit the repeated score when the detail header already presents it. */
+  showHeadline?: boolean;
   /**
    * §J.6 composite headline. Absent in Phase 1 increments before the
    * synthesis layer ships; component renders empty-state copy.
@@ -127,11 +129,17 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
 
   return (
     <section aria-label="Reputation summary" className="flex flex-col gap-4">
-      <ReputationHeadline
-        score={props.reputationScore}
-        divergenceState={props.divergenceState ?? null}
-        unscored={props.scoreState === "unscored"}
-      />
+      {props.showHeadline !== false ? (
+        <ReputationHeadline
+          score={props.reputationScore}
+          divergenceState={props.divergenceState ?? null}
+          unscored={props.scoreState === "unscored"}
+        />
+      ) : props.divergenceState != null ? (
+        <p className="bcc-mono text-bcc-text-secondary">
+          {DIVERGENCE_LABEL[props.divergenceState]}
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <StandingChip isInGoodStanding={props.isInGoodStanding} />

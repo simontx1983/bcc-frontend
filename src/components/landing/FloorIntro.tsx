@@ -162,17 +162,17 @@ const PILLARS: readonly Pillar[] = [
   {
     no: "01",
     title: "Earned, not bought",
-    copy: "No paid placement. No sponsored grades. No buying your way to legendary. Every mark came from a real person who worked with you.",
+    copy: "No paid placement. No sponsored grades. Elite is earned through reputation, not purchased. Reviews and vouches build the record.",
   },
   {
     no: "02",
-    title: "Verified human",
-    copy: "Wallet on-chain. History on file. Community vouching baked in. Bot farms can't fake their way into a real reputation here.",
+    title: "Backed by members",
+    copy: "Members can verify a wallet, review their experience and vouch for people they know. Each signal adds context to a reputation.",
   },
   {
     no: "03",
     title: "Built in public",
-    copy: "Every review, every dispute, every attestation — on the record. No back-room moderation. No silent shadowbans.",
+    copy: "Explore the reviews, disputes and attestations available on each page. Read the record before deciding who to work with.",
   },
 ] as const;
 
@@ -204,12 +204,12 @@ interface LoopStep {
 const LOOP: readonly LoopStep[] = [
   { n: "Step 01", verb: "Discover", line: "Find real operators doing real work." },
   { n: "Step 02", verb: "Signal", line: "Vote, attest, or dispute." },
-  { n: "Step 03", verb: "Record", line: "Everything is tracked. Nothing disappears." },
-  { n: "Step 04", verb: "Compound", line: "Your accuracy builds your weight." },
+  { n: "Step 03", verb: "Record", line: "Reviews and attestations build a reputation record." },
+  { n: "Step 04", verb: "Compound", line: "Your participation builds a record over time." },
   {
     n: "Step 05",
     verb: "Access →",
-    line: "Higher trust unlocks reviews, disputes & attestations.",
+    line: "Your standing determines which actions are available.",
   },
 ] as const;
 
@@ -221,7 +221,7 @@ function Loop() {
           <LandingReveal as="p" className="bcc-ldg-eyebrow" style={{ marginBottom: 0 }}>
             The trust engine
           </LandingReveal>
-          <LandingReveal as="h2">Five moves. The chain remembers everything.</LandingReveal>
+          <LandingReveal as="h2">Five moves. Build a record of trust.</LandingReveal>
         </div>
         <LandingReveal as="p">
           Your signal earns its weight. Discover real operators, act on what you see, and compound the record over time.
