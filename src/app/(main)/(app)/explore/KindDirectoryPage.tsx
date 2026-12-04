@@ -64,14 +64,16 @@ import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
 /** The kinds this page serves; validators have their own page (/explore). */
 export type ExploreKind = Extract<DirectoryKind, "project" | "creator">;
 
-const KIND_PAGE: Record<ExploreKind, { path: string; label: string }> = {
+const KIND_PAGE: Record<ExploreKind, { path: string; label: string; resultsHeading: string }> = {
   project: {
     path: "/explore/projects",
     label: "FILE INDEX \u00a0//\u00a0 ALL PROJECTS",
+    resultsHeading: "Project results",
   },
   creator: {
     path: "/explore/creators",
     label: "FILE INDEX \u00a0//\u00a0 ALL CREATORS",
+    resultsHeading: "Creator results",
   },
 };
 
@@ -168,7 +170,8 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
       <div className="mx-auto mt-5 flex max-w-[1560px] flex-col gap-5 px-4 sm:px-7">
         <DirectoryFilters value={filters} onChange={handleChange} />
 
-        <section>
+        <section aria-labelledby="explore-results-heading">
+          <h2 id="explore-results-heading" className="sr-only">{page.resultsHeading}</h2>
           <DirectoryResults filters={filtersFromUrl} />
         </section>
       </div>

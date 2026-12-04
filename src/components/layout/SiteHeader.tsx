@@ -697,7 +697,7 @@ export function SiteHeader() {
       <div className="bcc-header-blur-layer" aria-hidden />
 
       {/* ── Logo ── */}
-      <Link href="/" className="bcc-brand" aria-label="BCC Home">
+      <Link href="/" className="bcc-brand" aria-label="Blue Collar Crypto home">
         <Image
           src="/images/Blue_Collar_Crypto_Logo.png"
           alt="Blue Collar Crypto"

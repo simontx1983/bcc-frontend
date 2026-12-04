@@ -200,6 +200,7 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
           aria-labelledby={`tab-${tab}`}
           aria-live="polite"
         >
+          <h2 className="sr-only">{tab === "watching" ? FOLLOW_COPY.state : FOLLOW_COPY.noun}</h2>
           {tab === "watching" ? (
             <WatchingCardsPanel page={page} onPageChange={setPage} />
           ) : (

@@ -45,7 +45,7 @@ vi.mock("@/lib/api/groups-discovery-endpoints", () => ({
   getGroupsDiscovery: (...args: unknown[]) => discovery.fn(...args),
 }));
 vi.mock("@/components/communities/CommunityCardGrid", () => ({
-  CommunityCardGrid: ({ cards }: { cards: unknown[] }) => <p>{cards.length} cards</p>,
+  CommunityCardGrid: ({ cards }: { cards: unknown[] }) => <div><p>{cards.length} cards</p><h3>Example community</h3></div>,
 }));
 vi.mock("@/components/communities/MyGroupInvitations", () => ({ MyGroupInvitations: () => null }));
 vi.mock("@/components/communities/HallsTabPanel", () => ({
@@ -88,6 +88,20 @@ async function show(params: Record<string, string>) {
 const tabsNav = () => screen.getByRole("navigation", { name: "Communities sections" });
 const sentQuery = () => discovery.fn.mock.calls[0]?.[0] as Record<string, unknown>;
 const CHIP = /^(ALL|VERIFIED|MY COMMUNITIES)$/;
+
+it.each([{}, { tab: "gated" }, { tab: "delegators" }])("keeps a named results section through populated, empty and failed discovery: %j", async (params) => {
+  discovery.fn.mockResolvedValue(listPage(1, 1, 1, 1));
+  await show(params);
+  const region = screen.getByRole("region", { name: "Community results" });
+  expect(within(region).getAllByRole("heading").map((element) => element.tagName)).toEqual(["H2", "H3"]);
+  for (const failed of [false, true]) {
+    cleanup();
+    if (failed) discovery.fn.mockRejectedValue(new Error("unavailable"));
+    else discovery.fn.mockResolvedValue(listPage(1, 0));
+    await show(params);
+    expect(within(screen.getByRole("region", { name: "Community results" })).getByRole("heading", { level: 2, name: "Community results" })).toBeInTheDocument();
+  }
+});
 
 describe("the kind-tab helper (community-kind-tabs.ts)", () => {
   it("spells each tab's URL once, with an optional chain and page", () => {
