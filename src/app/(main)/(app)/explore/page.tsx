@@ -130,7 +130,8 @@ function ValidatorsPageContent() {
       <div className="mx-auto mt-5 flex max-w-[1560px] flex-col gap-5 px-4 sm:px-7">
         <ValidatorFilters value={filters} onChange={handleChange} />
 
-        <section>
+        <section aria-labelledby="explore-results-heading">
+          <h2 id="explore-results-heading" className="sr-only">Validator results</h2>
           <DirectoryResults filters={filtersFromUrl} />
         </section>
       </div>

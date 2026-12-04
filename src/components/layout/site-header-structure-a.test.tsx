@@ -90,6 +90,14 @@ describe("1. a guest's header", () => {
     state.session = null;
     state.mobile = mobile;
     render(<SiteHeader />);
+    const brand = screen.getByRole("link", {
+      name: (name, element) => {
+        const visibleName = (element.textContent ?? "").replace(/\s+/g, "").toLowerCase();
+        return element.classList.contains("bcc-brand") && visibleName !== ""
+          && name.replace(/\s+/g, "").toLowerCase().includes(visibleName);
+      },
+    });
+    expect(brand).toHaveAttribute("href", "/");
     const signIn = screen.getByRole("link", { name: "Sign In" });
     const signUp = screen.getByRole("link", { name: "Sign Up" });
     expect(signIn).toHaveAttribute("href", "/login");
