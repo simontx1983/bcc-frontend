@@ -51,6 +51,8 @@ const script = localFont({
   src: [{ path: "./fonts/HomemadeApple-latin.woff2", weight: "400", style: "normal" }],
   variable: "--font-script",
   display: "swap",
+  // A rare display accent: never compete with the three interface faces.
+  preload: false,
 });
 
 const SITE_DESCRIPTION = "The Floor — trust, identity, and reputation for crypto operators.";
