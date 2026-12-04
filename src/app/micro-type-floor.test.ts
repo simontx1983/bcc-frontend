@@ -247,8 +247,6 @@ const SUB_FLOOR: Record<string, number> = {
   "src/components/profile/panels/ReviewsPanel.tsx": 3,
   "src/components/profile/panels/WatchingPanel.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 3,
-  "src/components/search/SearchResultsPage.tsx": 1,
-  "src/components/search/SearchResultsTab.tsx": 2,
   "src/components/settings/WalletsSection.tsx": 2,
   "src/components/settings/profile/ProfileFieldsList.tsx": 1,
   "src/components/ui/ActionMenu.tsx": 1,

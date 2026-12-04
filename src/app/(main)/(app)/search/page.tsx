@@ -39,7 +39,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const query = typeof q === "string" ? q : "";
 
   return (
-    <div className="mx-auto max-w-[1200px] px-7 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-4 pb-24 pt-6 sm:px-7">
       <div className="border-b border-dashed border-bcc-border pb-3">
         <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
           <span className="bcc-rail-dot" aria-hidden />
@@ -47,22 +47,19 @@ export default async function SearchPage({ searchParams }: PageProps) {
         </span>
       </div>
 
-      <header className="mt-10">
-        <p className="bcc-mono text-bcc-text-safety">SEARCH</p>
+      <header className="mt-6">
         <h1
           className="bcc-stencil mt-2 text-bcc-text leading-[0.95]"
-          style={{ fontSize: "clamp(2.25rem, 5.5vw, 4.5rem)" }}
+          style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
         >
-          {query.trim() !== "" ? "What you came for." : "Pick a thread."}
+          Search
         </h1>
         <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
-          Three verticals from one box — <strong>pages</strong> to explore,{" "}
-          <strong>members</strong>, and <strong>communities</strong>. Type into
-          the bar up top, or jump in via a trending thread below.
+          Find pages, members and communities using the search bar.
         </p>
       </header>
 
-      <div className="mt-10">
+      <div className="mt-6">
         <SearchResultsPage query={query} />
       </div>
     </div>

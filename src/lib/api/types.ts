@@ -1862,6 +1862,8 @@ export interface SearchSuggestionsResponse {
 export interface ProjectSearchResult {
   page_id: number;
   page_name: string;
+  /** Public page handle. Optional while older search responses remain cached. */
+  handle?: string;
   page_url: string;
   /** Non-nullable per SearchController::buildResults — falls back to an
    *  empty string when no avatar resolves, not null. */
