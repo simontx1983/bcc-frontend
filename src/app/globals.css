@@ -4151,8 +4151,8 @@
 .bcc-ldg-section { max-width: 1180px; margin: 0 auto; padding: clamp(56px, 9vw, 120px) clamp(20px, 5vw, 40px); }
 .bcc-ldg-eyebrow {
   display: inline-flex; align-items: center; gap: 10px; color: var(--bcc-accent-text);
-  font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.22em;
-  text-transform: uppercase; margin: 0 0 18px;
+  font-family: var(--font-mono), monospace; font-size: 11px; font-weight: 400; letter-spacing: 0.22em;
+  text-transform: uppercase; margin: 0 0 18px; line-height: inherit;
 }
 .bcc-ldg-eyebrow::before { content: ""; width: 26px; height: 1px; background: currentColor; opacity: 0.7; }
 
@@ -4311,7 +4311,7 @@
 }
 .bcc-ldg-step:hover::before { transform: scaleY(1); }
 .bcc-ldg-step .s { font-family: var(--font-mono), monospace; font-size: 9.5px; letter-spacing: 0.16em; color: var(--bcc-text-secondary); text-transform: uppercase; }
-.bcc-ldg-step h4 { font-family: var(--font-stencil), Impact, sans-serif; font-size: 1.5rem; text-transform: uppercase; margin: 8px 0 8px; line-height: 1; }
+.bcc-ldg-step h3 { font-family: var(--font-stencil), Impact, sans-serif; font-size: 1.5rem; font-weight: 500; letter-spacing: normal; text-transform: uppercase; margin: 8px 0 8px; line-height: 1; }
 .bcc-ldg-step p { font-size: 0.86rem; color: var(--bcc-text-secondary); margin: 0; line-height: 1.45; }
 .bcc-ldg-step .arrow { color: var(--bcc-accent-text); }
 @media (max-width: 900px) { .bcc-ldg-loop { grid-template-columns: 1fr 1fr; } }

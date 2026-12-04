@@ -45,7 +45,7 @@ export function FloorIntro() {
         <Hero />
 
         <section className="bcc-ldg-section">
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">
+          <LandingReveal as="h2" className="bcc-ldg-eyebrow">
             What the floor stands for
           </LandingReveal>
           <Pillars />
@@ -231,7 +231,7 @@ function Loop() {
         {LOOP.map((step, i) => (
           <LandingReveal key={step.n} delayMs={i * 60} className="bcc-ldg-step" as="div">
             <div className="s">{step.n}</div>
-            <h4>{step.verb}</h4>
+            <h3>{step.verb}</h3>
             <p>{step.line}</p>
           </LandingReveal>
         ))}
