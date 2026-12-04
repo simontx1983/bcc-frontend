@@ -19,8 +19,8 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
   GroupSearchResponse,
@@ -35,10 +35,10 @@ const api = vi.hoisted(() => ({
   getSearchGroups: vi.fn(),
   getTrendingSearches: vi.fn(),
 }));
-const state = vi.hoisted(() => ({ searchParams: new URLSearchParams() }));
+const state = vi.hoisted(() => ({ searchParams: new URLSearchParams(), replace: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ replace: state.replace, push: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => state.searchParams,
 }));
 vi.mock("@/lib/api/cards-search-endpoints", () => api);
@@ -88,9 +88,19 @@ const groups = (names: string[]): GroupSearchResponse => ({
 const failure = () => new BccApiError("bcc_unavailable", "raw", 503, null);
 const never = () => new Promise<never>(() => {});
 
+beforeAll(() => {
+  window.matchMedia = ((media: string) => ({
+    matches: false, media, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {},
+    addListener: () => {}, removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+});
+
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   state.searchParams = new URLSearchParams();
+  state.replace.mockReset();
 });
 afterEach(cleanup);
 
@@ -212,6 +222,12 @@ describe("/search failures (F-260 M11)", () => {
     expect(screen.getByText("Cosmos Hub")).toBeInTheDocument();
     expect(screen.getByText("Validators")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Members results unavailable/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /All results unavailable/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Explore 1/ })).toBeInTheDocument();
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByRole("alert").compareDocumentPosition(within(panel).getByRole("list"))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("'Nothing found' only when every vertical answered empty", async () => {
@@ -222,6 +238,7 @@ describe("/search failures (F-260 M11)", () => {
 
     expect(await screen.findByText("NO MATCHES")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Members 0/ })).toBeInTheDocument();
   });
 
   it("a single vertical's tab offers Retry for that vertical", async () => {
@@ -249,6 +266,41 @@ describe("/search failures (F-260 M11)", () => {
     api.getTrendingSearches.mockImplementation(never);
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     await waitFor(() => expect(api.getTrendingSearches.mock.calls.length).toBe(before + 1));
+  });
+});
+
+describe("search tabs and page identity", () => {
+  it("supports manual keyboard activation and links only the active tab to its panel", async () => {
+    api.getSearchProjects.mockResolvedValue(projects([]));
+    api.getSearchUsers.mockResolvedValue(users([]));
+    api.getSearchGroups.mockResolvedValue(groups([]));
+    renderPage("cosmos");
+    await screen.findByText("NO MATCHES");
+    Element.prototype.scrollIntoView = vi.fn();
+    const tabs = screen.getAllByRole("tab");
+    tabs[0]?.focus();
+    fireEvent.keyDown(tabs[0]!, { key: "ArrowRight" });
+    expect(tabs[1]).toHaveFocus();
+    expect(tabs[1]).toHaveAttribute("aria-selected", "false");
+    expect(state.replace).not.toHaveBeenCalled();
+    fireEvent.keyDown(tabs[1]!, { key: "Enter" });
+    expect(state.replace).toHaveBeenCalledWith("/search?tab=projects", { scroll: false });
+    const active = screen.getByRole("tab", { selected: true });
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("id", active.getAttribute("aria-controls"));
+    expect(tabs.filter((tab) => tab.hasAttribute("aria-controls"))).toHaveLength(1);
+  });
+
+  it("distinguishes same-name pages by server-provided handles without duplicating the tier", async () => {
+    const response = projects(["Node", "Node"]);
+    response.results[0] = { ...response.results[0]!, handle: "node-cosmos", tier: "trusted" };
+    response.results[1] = { ...response.results[1]!, handle: "node-osmosis", tier: "trusted" };
+    api.getSearchProjects.mockResolvedValue(response);
+    api.getSearchUsers.mockResolvedValue(users([]));
+    api.getSearchGroups.mockResolvedValue(groups([]));
+    renderPage("node");
+    expect(await screen.findByText("@node-cosmos")).toBeInTheDocument();
+    expect(screen.getByText("@node-osmosis")).toBeInTheDocument();
+    expect(screen.queryByText(/TIER ·/)).not.toBeInTheDocument();
   });
 });
 

@@ -231,12 +231,16 @@ export const ProjectRow = memo(function ProjectRow({ row }: { row: ProjectSearch
               boolean, distinct from email verification. */}
           {row.is_claim_verified && <VerifiedBadge />}
         </span>
-        <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
-          {[row.category, row.tier !== null ? `TIER · ${row.tier}` : null]
-            .filter((s): s is string => s !== null && s !== "")
-            .join(" · ")
-            .toUpperCase()}
-        </span>
+        {row.handle !== undefined && row.handle !== "" && (
+          <span className="bcc-mono truncate text-xs text-bcc-text-secondary" title={`@${row.handle}`}>
+            @{row.handle}
+          </span>
+        )}
+        {row.category !== null && row.category !== "" && (
+          <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
+            {row.category}
+          </span>
+        )}
       </div>
       {row.tier !== null && row.tier !== "" && <TierBadge tier={row.tier} />}
     </Link>
