@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ImgHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -37,7 +38,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/dynamic", () => ({
   default: () => () => <div role="dialog" aria-label="Sign out" />,
 }));
-vi.mock("next/image", () => ({ default: () => null }));
+vi.mock("next/image", () => ({
+  default: ({ alt, className, height, src, width }: ImgHTMLAttributes<HTMLImageElement>) => (
+    // eslint-disable-next-line @next/next/no-img-element -- preserve native image naming semantics without Next-only props
+    <img alt={alt} className={className} height={height} src={src} width={width} />
+  ),
+}));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { unread_count: 0 } }) }));
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
@@ -92,12 +98,14 @@ describe("1. a guest's header", () => {
     render(<SiteHeader />);
     const brand = screen.getByRole("link", {
       name: (name, element) => {
-        const visibleName = (element.textContent ?? "").replace(/\s+/g, "").toLowerCase();
+        const visibleName = (element.textContent ?? "").replace(/\s+/g, " ").trim().toLowerCase();
         return element.classList.contains("bcc-brand") && visibleName !== ""
-          && name.replace(/\s+/g, "").toLowerCase().includes(visibleName);
+          && name.replace(/\s+/g, " ").trim().toLowerCase().includes(visibleName);
       },
     });
     expect(brand).toHaveAttribute("href", "/");
+    expect(brand.textContent?.replace(/\s+/g, " ").trim()).toBe("Blue Collar Crypto");
+    expect(brand.querySelector("img")).toHaveAttribute("alt", "");
     const signIn = screen.getByRole("link", { name: "Sign In" });
     const signUp = screen.getByRole("link", { name: "Sign Up" });
     expect(signIn).toHaveAttribute("href", "/login");

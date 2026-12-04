@@ -377,7 +377,7 @@ function TierBadge({ tier }: { tier: string }) {
     <span
       className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[10px] tracking-[0.18em]"
       style={{
-        color: `var(--tier-${tier})`,
+        color: "var(--bcc-text-secondary)",
         background: "var(--bcc-surface-hover)",
         border: "1px solid var(--bcc-border)",
       }}

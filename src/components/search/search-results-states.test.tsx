@@ -28,6 +28,7 @@ import type {
   UserSearchResponse,
 } from "@/lib/api/types";
 import { BccApiError } from "@/lib/api/types";
+import { tokenContrast } from "@/test-support/token-contrast";
 
 const api = vi.hoisted(() => ({
   getSearchProjects: vi.fn(),
@@ -271,6 +272,20 @@ describe("/search failures (F-260 M11)", () => {
 });
 
 describe("search tabs and page identity", () => {
+  it.each(["risky", "caution", "neutral", "trusted", "elite", "proven"])(
+    "keeps %s tier text readable in both themes without changing its surface or border",
+    (tier) => {
+      render(<ProjectRow row={{ ...projects(["Node"]).results[0]!, tier }} />);
+      const badge = screen.getByText(tier.toUpperCase());
+      for (const theme of ["light", "dark"] as const) {
+        expect(tokenContrast(badge.style.color, badge.style.background, theme), theme)
+          .toBeGreaterThanOrEqual(4.5);
+      }
+      expect(badge.style.background).toBe("var(--bcc-surface-hover)");
+      expect(badge.style.border).toBe("1px solid var(--bcc-border)");
+    },
+  );
+
   it.each([
     "https://images.example.org/node.png",
     "https://cms.bluecollarcrypto.io/wp-content/uploads/node.png",

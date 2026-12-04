@@ -700,14 +700,14 @@ export function SiteHeader() {
       <Link href="/" className="bcc-brand" aria-label="Blue Collar Crypto home">
         <Image
           src="/images/Blue_Collar_Crypto_Logo.png"
-          alt="Blue Collar Crypto"
+          alt=""
           width={36}
           height={36}
           className="bcc-brand-logo"
           priority
         />
         <span className="bcc-brand-wordmark">
-          <span className="bcc-brand-top">Blue Collar</span>
+          <span className="bcc-brand-top">Blue Collar</span>{" "}
           <span className="bcc-brand-bottom">Crypto</span>
         </span>
       </Link>
