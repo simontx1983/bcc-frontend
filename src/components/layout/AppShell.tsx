@@ -1,11 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { LeftSidebar } from "./LeftSidebar";
-import { RightRailOutlet } from "./RightRailOutlet";
 import { RightRailProvider } from "./RightRailContext";
 import { TourProvider } from "@/components/tour/TourProvider";
 import { useScrollRestoration } from "@/hooks/useScrollRestoration";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { Skeleton } from "@/components/ui/Skeleton";
+
+function RightRailSkeleton() {
+  return <div className="bcc-sidebar-inner"><Skeleton className="mb-3 h-40" count={3} /></div>;
+}
+
+const RightRailOutlet = dynamic(
+  () => import("./RightRailOutlet").then((module) => module.RightRailOutlet),
+  { ssr: false, loading: RightRailSkeleton },
+);
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -21,6 +33,8 @@ export function AppShell({
   const centerRef = useRef<HTMLElement>(null);
   const glowRef   = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const desktop = useMediaQuery("(min-width: 1280px)");
+  const reducedMotion = usePrefersReducedMotion();
 
   // The feed scrolls inside this center column, not the window, so Next's
   // scroll restoration can't reach it — remember + restore per route so
@@ -55,26 +69,42 @@ export function AppShell({
 
   // Cursor glow
   useEffect(() => {
+    if (reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const center = centerRef.current;
     const glow   = glowRef.current;
     if (!center || !glow) return;
 
+    let frame = 0;
+    let pointerX = 0;
+    let pointerY = 0;
     function onMouseMove(e: MouseEvent) {
-      const rect = center!.getBoundingClientRect();
-      glow!.style.transform = `translate(${e.clientX - rect.left}px, ${e.clientY - rect.top}px)`;
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const rect = center!.getBoundingClientRect();
+        glow!.style.transform = `translate(${pointerX - rect.left}px, ${pointerY - rect.top}px)`;
+      });
     }
     function onMouseEnter() { glow!.style.opacity = "1"; }
-    function onMouseLeave() { glow!.style.opacity = "0"; }
+    function onMouseLeave() {
+      glow!.style.opacity = "0";
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
 
     center.addEventListener("mousemove",  onMouseMove,  { passive: true });
     center.addEventListener("mouseenter", onMouseEnter, { passive: true });
     center.addEventListener("mouseleave", onMouseLeave, { passive: true });
     return () => {
+      cancelAnimationFrame(frame);
+      glow.style.opacity = "0";
       center.removeEventListener("mousemove",  onMouseMove);
       center.removeEventListener("mouseenter", onMouseEnter);
       center.removeEventListener("mouseleave", onMouseLeave);
     };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <TourProvider>
@@ -117,7 +147,7 @@ export function AppShell({
 
         {!hideRightSidebar && (
           <aside className="bcc-col bcc-col-right">
-            <RightRailOutlet />
+            {desktop ? <RightRailOutlet /> : <RightRailSkeleton />}
           </aside>
         )}
 

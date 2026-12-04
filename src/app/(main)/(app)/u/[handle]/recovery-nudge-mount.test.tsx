@@ -16,17 +16,21 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isValidElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as AttestationEndpoints from "@/lib/api/attestations-endpoints";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 const getUser = vi.hoisted(() => vi.fn());
+const secondary = vi.hoisted(() => ({ reliability: vi.fn(), roster: vi.fn() }));
 
 vi.mock("next-auth", () => ({ getServerSession: async () => session.current }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/api/user-endpoints", () => ({ getUser }));
 vi.mock("@/lib/api/me-reliability-endpoints", () => ({
-  getMeReliability: async () => {
-    throw new Error("not needed here");
-  },
+  getMeReliability: secondary.reliability,
+}));
+vi.mock("@/lib/api/attestations-endpoints", async (importOriginal) => ({
+  ...await importOriginal<typeof AttestationEndpoints>(),
+  getAttestationRosterAnon: secondary.roster,
 }));
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
@@ -41,11 +45,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
+import { ProfileTabs } from "@/components/profile/ProfileTabs";
 
 import MemberProfilePage from "./page";
 
 afterEach(() => {
   getUser.mockReset();
+  secondary.reliability.mockReset();
+  secondary.roster.mockReset();
   session.current = null;
 });
 
@@ -89,13 +96,49 @@ function findAll(node: ReactNode, type: unknown): Array<{ props: Record<string, 
   return out;
 }
 
-async function renderTree(): Promise<ReactNode> {
+async function renderTree(query: Record<string, string> = {}): Promise<ReactNode> {
   getUser.mockResolvedValue(profile);
   return MemberProfilePage({
     params: Promise.resolve({ handle: "alice" }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(query),
   });
 }
+
+describe("inactive profile sections do not hold up Activity", () => {
+  it.each([null, "alice"])("does not fetch secondary tabs for viewer %s", async (viewer) => {
+    if (viewer !== null) signedInAs(viewer);
+    await renderTree();
+    expect(secondary.reliability).not.toHaveBeenCalled();
+    expect(secondary.roster).not.toHaveBeenCalled();
+  });
+
+  it("keeps the owner's direct Reliability link server-rendered", async () => {
+    signedInAs("alice");
+    const reliability = { marker: "owner-only" };
+    secondary.reliability.mockResolvedValue(reliability);
+    const tabs = findAll(await renderTree({ tab: "reliability" }), ProfileTabs);
+    expect(secondary.reliability).toHaveBeenCalledWith("t");
+    expect(tabs[0]?.props["reliability"]).toBe(reliability);
+  });
+
+  it("does not read reliability under another member's profile", async () => {
+    signedInAs("bob");
+    await renderTree({ tab: "reliability" });
+    expect(secondary.reliability).not.toHaveBeenCalled();
+  });
+
+  it("seeds anonymous direct Backing links, keeping the public cache out of authenticated views", async () => {
+    const roster = { items: [] };
+    secondary.roster.mockResolvedValue(roster);
+    const tabs = findAll(await renderTree({ tab: "backing" }), ProfileTabs);
+    expect(secondary.roster).toHaveBeenCalledTimes(1);
+    expect(tabs[0]?.props["rosterSeed"]).toEqual({ data: roster, updatedAt: expect.any(Number) });
+    secondary.roster.mockClear();
+    signedInAs("bob");
+    await renderTree({ tab: "backing" });
+    expect(secondary.roster).not.toHaveBeenCalled();
+  });
+});
 
 describe("profile page: recovery-email nudge mount", () => {
   it("the owner's header is the owner's (its owner branch mounts the nudge)", async () => {
