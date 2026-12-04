@@ -4311,7 +4311,7 @@
 }
 .bcc-ldg-step:hover::before { transform: scaleY(1); }
 .bcc-ldg-step .s { font-family: var(--font-mono), monospace; font-size: 9.5px; letter-spacing: 0.16em; color: var(--bcc-text-secondary); text-transform: uppercase; }
-.bcc-ldg-step h4 { font-family: var(--font-stencil), Impact, sans-serif; font-size: 1.5rem; text-transform: uppercase; margin: 8px 0 8px; line-height: 1; }
+.bcc-ldg-step h3 { font-family: var(--font-stencil), Impact, sans-serif; font-size: 1.5rem; text-transform: uppercase; margin: 8px 0 8px; line-height: 1; }
 .bcc-ldg-step p { font-size: 0.86rem; color: var(--bcc-text-secondary); margin: 0; line-height: 1.45; }
 .bcc-ldg-step .arrow { color: var(--bcc-accent-text); }
 @media (max-width: 900px) { .bcc-ldg-loop { grid-template-columns: 1fr 1fr; } }
