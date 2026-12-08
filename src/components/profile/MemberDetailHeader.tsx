@@ -20,8 +20,11 @@
  *     face stats the entity pages show;
  *   - actions: Watch (signed in), Message (signed in), the Vouch / Back /
  *     Report cluster on its own row as on entity pages, Review (signed
- *     in) and Block (self-hiding). The owner gets Edit profile and the
- *     recovery-email nudge instead.
+ *     in) and Block (self-hiding). Signed out, one SIGN IN TO VOUCH link
+ *     stands in for the cluster (SignedOutProfileActions): three locked
+ *     buttons each saying "Sign in to…" read as broken (credibility audit
+ *     2026-12-03, #4). The owner gets Edit profile and the recovery-email
+ *     nudge instead.
  *
  * Never shown: wallet addresses or usernames (only the non-identifying
  * `wallets_verified` count is read), follower or watcher counts.
@@ -42,6 +45,7 @@ import { AttestationActionCluster } from "@/components/profile/AttestationAction
 import { BlockToggle } from "@/components/profile/BlockToggle";
 import { ProfileMessageButton } from "@/components/profile/ProfileMessageButton";
 import { RankChip, TrustChip } from "@/components/profile/RankChip";
+import { SignedOutProfileActions } from "@/components/profile/SignedOutProfileActions";
 import { ReviewCallout } from "@/components/review/ReviewCallout";
 import { RecoveryEmailNudge } from "@/components/settings/RecoveryEmailNudge";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -172,16 +176,23 @@ function VisitorActions({
         />
       )}
       {/* Vouch, Back and Report on their own full-width row, as on the
-          entity pages: a two-column grid with a hint under each button. */}
+          entity pages: three equal columns with a hint under each button.
+          Signed out, all three would be locked for the one same reason, so
+          the row is one sign-in link instead (the F-321 / M-gr4 shape the
+          Hall and community controls use). */}
       <div className="basis-full">
-        <AttestationActionCluster
-          targetKind="user_profile"
-          targetId={profile.user_id}
-          canVouch={profile.permissions.can_vouch}
-          canStandBehind={profile.permissions.can_stand_behind}
-          canReport={profile.permissions.can_report}
-          viewerAttestation={profile.viewer_attestation}
-        />
+        {viewerAuthed ? (
+          <AttestationActionCluster
+            targetKind="user_profile"
+            targetId={profile.user_id}
+            canVouch={profile.permissions.can_vouch}
+            canStandBehind={profile.permissions.can_stand_behind}
+            canReport={profile.permissions.can_report}
+            viewerAttestation={profile.viewer_attestation}
+          />
+        ) : (
+          <SignedOutProfileActions handle={profile.handle} />
+        )}
       </div>
       {/* v1.49: a direct person-review, fed from the member card's
           server-resolved gates. */}
