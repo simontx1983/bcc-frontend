@@ -34,6 +34,7 @@
 import {
   type CSSProperties,
   type MouseEvent,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -93,13 +94,6 @@ export interface CardFactoryProps {
    */
   surface?: "opaque" | "glass";
   /**
-   * When true, the avatar inside the crest renders with an upload
-   * overlay (hover hint "UPDATE AVATAR" + click opens file picker).
-   * Only the profile owner should pass true. Default off so feed
-   * cards, directory cards, etc. don't accidentally surface the
-   * upload affordance. */
-  canEditAvatar?: boolean | undefined;
-  /**
    * Community cards only (same convention as onPull/isPulled) — fires
    * the kind-appropriate join mutation. The caller owns the dispatch
    * (holder / local / plain) because hooks can't be conditional inside
@@ -142,7 +136,6 @@ export function CardFactory({
   onPull,
   isPulled = false,
   surface = "opaque",
-  canEditAvatar = false,
   onJoin,
   isJoined = false,
   joinPending = false,
@@ -173,7 +166,21 @@ export function CardFactory({
     cardRef.current.style.setProperty("--bcc-ry", "0deg");
   };
 
-  const handleFlip = () => setFlipped((prev) => !prev);
+  // The face turning away becomes `inert`, so a flip chip that had focus
+  // would drop it to <body>. When the flip started inside the card, focus
+  // moves to the flip chip on the face now showing.
+  const flipFromInside = useRef(false);
+  const handleFlip = () => {
+    const card = cardRef.current;
+    flipFromInside.current = card !== null && card.contains(document.activeElement);
+    setFlipped((prev) => !prev);
+  };
+  useEffect(() => {
+    if (!flipFromInside.current) return;
+    flipFromInside.current = false;
+    const showing = flipped ? ".bcc-card-back" : ".bcc-card-face:not(.bcc-card-back)";
+    cardRef.current?.querySelector<HTMLElement>(`${showing} .bcc-card-flip-chip`)?.focus();
+  }, [flipped]);
 
   const kindColor = KIND_TO_COLOR_VAR[card.card_kind];
   const kindStyle = useMemo<CSSProperties>(
@@ -207,7 +214,6 @@ export function CardFactory({
           onFlip={handleFlip}
           onPull={onPull}
           isPulled={isPulled}
-          canEditAvatar={canEditAvatar}
           onJoin={onJoin}
           isJoined={isJoined}
           joinPending={joinPending}

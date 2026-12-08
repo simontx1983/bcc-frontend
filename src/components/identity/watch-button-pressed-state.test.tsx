@@ -49,7 +49,6 @@ vi.mock("@/hooks/useSuggestedMembers", () => ({
 }));
 vi.mock("@/hooks/useMembers", () => ({ useMembers: () => ({ data: undefined, isLoading: false, isError: true }) }));
 vi.mock("@/hooks/useTrendingHashtags", () => ({ useTrendingHashtags: () => ({ data: undefined, isLoading: false, isError: true }) }));
-vi.mock("@/components/layout/AdCarousel", () => ({ AdCarousel: () => null }));
 vi.mock("@/components/identity/AvatarHovercard", () => ({ AvatarHovercard: () => null }));
 
 const { MemberFollowButton } = await import("@/components/identity/MemberFollowButton");

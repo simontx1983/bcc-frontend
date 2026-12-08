@@ -42,6 +42,7 @@ import { useSearchProjects } from "@/hooks/useSearchProjects";
 import { SEARCH_MIN_LENGTH } from "@/hooks/useSearchTerm";
 import { useSearchUsers } from "@/hooks/useSearchUsers";
 import { useTrendingSearches } from "@/hooks/useTrendingSearches";
+import { useRovingTabs } from "@/hooks/useRovingTabs";
 import { TabRail } from "@/components/ui/TabRail";
 import type {
   GroupSearchResult,
@@ -141,15 +142,6 @@ function ResultsView({ query }: { query: string }) {
       ? rawType
       : null;
 
-  const counts = {
-    all:
-      (projects.data?.results?.length ?? 0) +
-      (users.data?.results?.length ?? 0) +
-      (groups.data?.results?.length ?? 0),
-    projects: projects.data?.results?.length ?? 0,
-    users: users.data?.results?.length ?? 0,
-    groups: groups.data?.results?.length ?? 0,
-  };
   const anyLoading = projects.isLoading || users.isLoading || groups.isLoading;
 
   // The verticals that failed, for the All tab: a failure must never read
@@ -162,6 +154,15 @@ function ResultsView({ query }: { query: string }) {
   ].filter((v) => v.isError);
   const retryFailed = (): void => {
     for (const v of failed) void v.refetch();
+  };
+  const counts = {
+    all: failed.length > 0 ? null :
+      (projects.data?.results.length ?? 0) +
+      (users.data?.results.length ?? 0) +
+      (groups.data?.results.length ?? 0),
+    projects: projects.isError ? null : projects.data?.results.length ?? 0,
+    users: users.isError ? null : users.data?.results.length ?? 0,
+    groups: groups.isError ? null : groups.data?.results.length ?? 0,
   };
 
   return (
@@ -195,7 +196,13 @@ function ResultsView({ query }: { query: string }) {
         </div>
       )}
 
-      <div className="mt-6">
+      <div
+        role="tabpanel"
+        id={`search-panel-${tab}`}
+        aria-labelledby={`search-tab-${tab}`}
+        tabIndex={0}
+        className="mt-6"
+      >
         {tab === "all" && (
           <AllTab
             query={query}
@@ -252,7 +259,7 @@ function ResultsView({ query }: { query: string }) {
 interface TabBarProps {
   tab: TabKey;
   setTab: (next: TabKey) => void;
-  counts: Record<TabKey, number>;
+  counts: Record<TabKey, number | null>;
   loading: boolean;
 }
 
@@ -271,6 +278,7 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
 ];
 
 function TabBar({ tab, setTab, counts, loading }: TabBarProps) {
+  const { setRef, onKeyDown } = useRovingTabs(VALID_TABS, setTab);
   return (
     <TabRail activeKey={tab}>
     <nav
@@ -280,26 +288,33 @@ function TabBar({ tab, setTab, counts, loading }: TabBarProps) {
       // visible without a horizontal scroll. Matches the other tab strips.
       className="mt-6 flex items-center gap-1 overflow-x-auto border-b border-bcc-border sm:flex-wrap"
     >
-      {TABS.map(({ key, label }) => {
+      {TABS.map(({ key, label }, index) => {
         const isActive = key === tab;
         const count = counts[key];
         return (
           <button
             key={key}
+            ref={setRef(key)}
             role="tab"
+            id={`search-tab-${key}`}
             aria-selected={isActive}
+            {...(isActive ? { "aria-controls": `search-panel-${key}` } : {})}
+            tabIndex={isActive ? 0 : -1}
             type="button"
             onClick={() => setTab(key)}
+            onKeyDown={(event) => onKeyDown(event, index)}
             className={
               isActive
-                ? "bcc-stencil whitespace-nowrap border-b-2 border-safety px-2 py-2.5 text-[11px] text-bcc-text sm:px-4 sm:text-sm motion-safe:transition-colors motion-safe:duration-bcc-fast"
-                : "bcc-stencil whitespace-nowrap border-b-2 border-transparent px-2 py-2.5 text-[11px] text-bcc-text-secondary hover:text-bcc-text sm:px-4 sm:text-sm motion-safe:transition-colors motion-safe:duration-bcc-fast"
+                ? "bcc-stencil min-h-[44px] whitespace-nowrap border-b-2 border-bcc-accent px-2 py-2.5 text-sm text-bcc-text sm:px-4 motion-safe:transition-colors motion-safe:duration-bcc-fast"
+                : "bcc-stencil min-h-[44px] whitespace-nowrap border-b-2 border-transparent px-2 py-2.5 text-sm text-bcc-text-secondary hover:text-bcc-text sm:px-4 motion-safe:transition-colors motion-safe:duration-bcc-fast"
             }
           >
-            <span>{label}</span>
+            <span>{label}</span>{" "}
             {!loading && (
-              <span className="bcc-mono ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-sm bg-bcc-surface-hover px-1 text-[9px] text-bcc-text-secondary">
-                {count}
+              <span
+                className="bcc-mono ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-sm bg-bcc-surface-hover px-1 text-[10px] text-bcc-text-secondary"
+              >
+                {count === null ? <><span aria-hidden>—</span><span className="sr-only">results unavailable</span></> : count}
               </span>
             )}
           </button>
@@ -398,6 +413,15 @@ function AllTab({
 
   return (
     <>
+      {anyFailed && (
+        <div className="mb-4">
+          <SearchLoadFailure
+            compact
+            message={`Couldn't load ${joinNouns(failedNouns)}, so these results are incomplete.`}
+            onRetry={onRetry}
+          />
+        </div>
+      )}
       <ul className="flex flex-col gap-2">
         {interleaved.map((item) => {
           if (item.kind === "project") {
@@ -421,14 +445,6 @@ function AllTab({
           );
         })}
       </ul>
-      {anyFailed && (
-        <div className="mt-4">
-          <SearchLoadFailure
-            message={`Couldn't load ${joinNouns(failedNouns)}, so these results are incomplete.`}
-            onRetry={onRetry}
-          />
-        </div>
-      )}
     </>
   );
 }

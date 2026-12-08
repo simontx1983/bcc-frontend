@@ -7,9 +7,10 @@
  *
  * Two registers, dispatched on `collection_stats`:
  *   - NFT holder groups → "COLLECTION" header + token-standard chip,
- *     dl rows over the server's `*_display` strings (§A2 — rendered
- *     verbatim, no client-side number formatting), a "Requires N NFT"
- *     footer, and an external marketplace link.
+ *     holders and supply rows over the server's `*_display` strings (§A2,
+ *     verbatim), a "Requires N NFT" footer, and an external marketplace
+ *     link. Never price or market data: no floor, volume, listings or
+ *     royalty (collection-facts.ts; BCC never puts price forward).
  *   - Halls / plain groups → "THE FLOOR" header with Members /
  *     Access / Chain rows. (The dossier carries no activity block on
  *     the wire today — the Activity row appears if the backend ever
@@ -24,9 +25,11 @@
 
 import type { MouseEvent } from "react";
 
+import { collectionFacts } from "@/components/cards/collection-facts";
 import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
 import { DossierSection, Row } from "@/components/cards/MemberDossier";
-import { COMMUNITY_CHAIN_CATALOG } from "@/lib/communities/chain-catalog";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import type { CardCommunityDossier } from "@/lib/api/types";
 
 export function CommunityDossierBack({
@@ -52,7 +55,7 @@ export function CommunityDossierBack({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// NFT register — collection market data.
+// NFT register — the collection: who holds it, how many exist. No price.
 // ─────────────────────────────────────────────────────────────────────
 
 function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
@@ -62,33 +65,21 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
   const stop = (event: MouseEvent) => event.stopPropagation();
   const requirement = holdingRequirement(stats);
 
-  // Row order is fixed; rows with a null display string are dropped
-  // (the server emits "—" for present-but-empty, null for absent).
-  const rows: Array<{ key: string; label: string; value: string }> = [];
-  if (stats.floor_display !== null)
-    rows.push({ key: "floor", label: "FLOOR", value: stats.floor_display });
-  if (stats.volume_display !== null)
-    rows.push({ key: "volume", label: "VOLUME", value: stats.volume_display });
-  if (stats.holders_display !== null)
-    rows.push({ key: "holders", label: "HOLDERS", value: stats.holders_display });
-  if (stats.supply_display !== null)
-    rows.push({ key: "supply", label: "SUPPLY", value: stats.supply_display });
-  if (stats.listed_display !== null)
-    rows.push({ key: "listed", label: "LISTED", value: stats.listed_display });
-  if (stats.royalty_display !== null)
-    rows.push({ key: "royalty", label: "ROYALTY", value: stats.royalty_display });
+  // Holders and supply only, the same rule as the community page's
+  // Collection block; a null display string is left out.
+  const rows = collectionFacts(stats).map((fact) => ({ ...fact, label: fact.label.toUpperCase() }));
 
   return (
     <>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-accent)]">
+        <p className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-accent-text)]">
           COLLECTION
         </p>
         {stats.token_standard !== null && (
           <span
             className="bcc-mono rounded-full border px-1.5 py-[2px]"
             style={{
-              fontSize: "9px",
+              fontSize: "10px",
               letterSpacing: "0.16em",
               borderColor: "var(--bcc-glass-border)",
               color: "var(--bcc-text-secondary)",
@@ -126,7 +117,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={stop}
-            className="bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent)] underline-offset-2 hover:underline"
+            className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline`}
           >
             View on {stats.marketplace.label} ↗
           </a>
@@ -143,8 +134,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
 function FloorBlock({ dossier }: { dossier: CardCommunityDossier }) {
   const chainLabel =
     dossier.chain_tag !== null
-      ? COMMUNITY_CHAIN_CATALOG.find((o) => o.slug === dossier.chain_tag)
-          ?.label ?? dossier.chain_tag.toUpperCase()
+      ? (communityChainLabel(dossier.chain_tag) ?? dossier.chain_tag.toUpperCase())
       : null;
 
   return (

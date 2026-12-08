@@ -36,6 +36,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
+import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   useClearPrimaryHallMutation,
@@ -145,7 +146,7 @@ export function HallMembershipControls({
         <Link
           href={signIn.href}
           onClick={signIn.onClick}
-          className="bcc-stencil inline-flex min-h-[44px] items-center rounded-sm bg-ink px-5 text-[12px] tracking-[0.2em] text-cardstock transition hover:bg-blueprint"
+          className={BUTTON_ROLE.primary}
         >
           SIGN IN TO JOIN
         </Link>
@@ -340,10 +341,10 @@ function PrimaryButton({
   variant?: "primary" | "primary-active";
   buttonRef?: React.Ref<HTMLButtonElement>;
 }) {
-  const enabledClass =
-    variant === "primary-active"
-      ? "bg-cardstock text-ink ring-1 ring-cardstock-edge hover:bg-cardstock-deep"
-      : "bg-ink text-cardstock hover:bg-blueprint";
+  // The shared button roles (UI audit A9), not fixed ink/cardstock fills:
+  // these controls sit on theme surfaces (the detail header and a panel),
+  // where an ink slab all but vanishes on the dark page. Already primary
+  // reads as the outlined secondary: the click clears it.
   return (
     <button
       ref={buttonRef}
@@ -355,12 +356,7 @@ function PrimaryButton({
       title={tooltip}
       aria-disabled={disabled}
       aria-busy={pending}
-      className={
-        "bcc-stencil inline-flex min-h-[44px] items-center rounded-sm px-5 text-[12px] tracking-[0.2em] transition " +
-        (disabled
-          ? "cursor-not-allowed bg-cardstock-deep/40 text-ink-soft/60"
-          : enabledClass)
-      }
+      className={buttonRoleClass(variant === "primary-active" ? "secondary" : "primary", disabled)}
     >
       {pending ? "Saving…" : children}
     </button>
@@ -384,12 +380,7 @@ function SecondaryButton({
       title={tooltip}
       aria-disabled={disabled}
       aria-busy={pending}
-      className={
-        "bcc-mono inline-flex min-h-[44px] items-center rounded-sm px-4 text-[10px] tracking-[0.18em] transition " +
-        (disabled
-          ? "cursor-not-allowed text-ink-soft/40"
-          : "text-cardstock-deep hover:text-ink")
-      }
+      className={buttonRoleClass("quiet", disabled)}
     >
       {pending ? "Saving…" : children}
     </button>

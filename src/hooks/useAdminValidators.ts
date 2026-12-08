@@ -79,7 +79,8 @@ const PAGE_SIZE = 25;
 
 export const ADMIN_VALIDATORS_QUERY_KEY_ROOT = ["admin", "validators"] as const;
 
-function retryAdminRead(failureCount: number, err: unknown): boolean {
+/** Shared with the other admin read hooks (useAdminHalls). */
+export function retryAdminRead(failureCount: number, err: unknown): boolean {
   if (isAdminDenial(err) || isAdminToolUnavailable(err) || isAdminIdNotFound(err)) return false;
   return retryRateLimitedRead(failureCount, err);
 }
@@ -246,8 +247,12 @@ const USER_SEARCH_DEBOUNCE_MS = 300;
 
 /**
  * Debounced like useMentionSearch: an empty query sends nothing. The
- * server caps results at 10. A rate limit is a retryable 429, distinct
- * from a successful search with no matching members.
+ * server caps results at 10. Over its per-administrator limit it answers
+ * 429 `bcc_rate_limited` for a 60-second window. That 429 carries
+ * `data.retry_after`, not the `data.retry_after_seconds` the shared retry
+ * helpers read, so the hook retries after the short fixed pauses
+ * (RATE_LIMIT_RETRY_DELAYS_MS), all inside that window, and the picker
+ * then shows its error line.
  */
 export function useAdminUserSearch(query: string) {
   const [debounced, setDebounced] = useState(query);

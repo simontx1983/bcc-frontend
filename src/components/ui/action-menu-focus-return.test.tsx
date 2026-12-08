@@ -137,10 +137,62 @@ describe("ActionMenu Escape stays with the menu", () => {
       menu();
       fireEvent.click(screen.getByRole("button", { name: /EDIT/ }));
       fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "b" });
       fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-      expect(seen).toEqual(["ArrowDown"]);
+      expect(seen).toEqual(["ArrowDown", "b"]);
     } finally {
       window.removeEventListener("keydown", onKey);
     }
+  });
+});
+
+describe("ActionMenu typeahead", () => {
+  // ProfileHero's cover-photo group, as it renders with a cover set.
+  function cover(removeDisabled = false) {
+    render(
+      <ActionMenu
+        triggerLabel="Edit photos"
+        groups={[
+          {
+            id: "cover",
+            label: "COVER PHOTO",
+            items: [
+              { id: "change", label: "Change cover photo", onSelect: vi.fn() },
+              { id: "reposition", label: "Reposition cover photo", onSelect: vi.fn() },
+              { id: "remove", label: "Remove cover photo", onSelect: vi.fn(), disabled: removeDisabled, destructive: true },
+            ],
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Edit photos/ }));
+    return screen.getByRole("menu");
+  }
+
+  it("a letter focuses the next item starting with it; the same letter again cycles", () => {
+    const m = cover();
+    expect(screen.getByRole("menuitem", { name: "Change cover photo" })).toHaveFocus();
+    fireEvent.keyDown(m, { key: "r" });
+    expect(screen.getByRole("menuitem", { name: "Reposition cover photo" })).toHaveFocus();
+    fireEvent.keyDown(m, { key: "r" });
+    expect(screen.getByRole("menuitem", { name: "Remove cover photo" })).toHaveFocus();
+    // The roving tab stop moves with it.
+    expect(screen.getByRole("menuitem", { name: "Remove cover photo" })).toHaveAttribute("tabindex", "0");
+  });
+
+  it("a prefix goes straight to its item; the group's label is never a target", () => {
+    const m = cover();
+    for (const key of ["r", "e", "m"]) fireEvent.keyDown(m, { key });
+    expect(screen.getByRole("menuitem", { name: "Remove cover photo" })).toHaveFocus();
+    expect(screen.getByText("COVER PHOTO")).not.toHaveFocus();
+  });
+
+  it("a disabled item is skipped: R cycles between the enabled R items only", () => {
+    const m = cover(true);
+    fireEvent.keyDown(m, { key: "r" });
+    expect(screen.getByRole("menuitem", { name: "Reposition cover photo" })).toHaveFocus();
+    fireEvent.keyDown(m, { key: "r" });
+    expect(screen.getByRole("menuitem", { name: "Reposition cover photo" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Remove cover photo" })).not.toHaveFocus();
   });
 });

@@ -35,6 +35,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isTestFile, sourceFiles } from "@/app/source-tree.testing";
 import { counterToneClass } from "@/lib/counter-tone";
 
@@ -50,9 +51,7 @@ const FILES = sourceFiles()
   .filter((f) => !isTestFile(f.rel))
   .map((f) => ({
     path: f.rel,
-    code: f.code
-      .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""))
-      .replace(/(?<!:)\/\/.*$/gm, ""),
+    code: stripComments(f.code, f.rel),
   }));
 
 /**

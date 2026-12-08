@@ -32,7 +32,7 @@ export default async function ReliabilityPage() {
   const handle = session.user.handle;
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <FileRail handle={handle} />
 
       <header className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-12">
@@ -54,7 +54,7 @@ export default async function ReliabilityPage() {
       <div className="px-7">
         <ReliabilityMirrorBody reliability={reliability} />
       </div>
-    </main>
+    </div>
   );
 }
 

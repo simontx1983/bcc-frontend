@@ -10,7 +10,7 @@
  */
 
 import { deriveInitials } from "@/lib/format/initials";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
 import { POST_KIND_LABELS } from "@/components/feed/postBody";
 import type { FeedItem } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
@@ -18,7 +18,7 @@ import type { OgCardData } from "@/lib/og/card-image";
 const POST_ACCENT = "#f98a1c";
 
 export function postCardData(item: FeedItem): OgCardData {
-  const name = presentationName({
+  const name = presentationTitle({
     display_name: item.author.display_name ?? "",
     handle: item.author.handle,
   });
@@ -42,5 +42,7 @@ export function postCardData(item: FeedItem): OgCardData {
     initials,
     chips,
     tagline: `${kindLabel} · ON THE FLOOR`,
+    // A post has no file of its own.
+    fileLine: null,
   };
 }

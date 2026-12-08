@@ -28,7 +28,7 @@
  * the local `Pagination` are left unmocked so their presence is real.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BccApiError } from "@/lib/api/types";
@@ -64,7 +64,7 @@ vi.mock("@/hooks/useQueuedMessages", () => ({
 // Card and row rendering is irrelevant here and pulls the API client.
 vi.mock("@/components/cards/CardGrid", () => ({
   CardGrid: ({ cards }: { cards: unknown[] }) => (
-    <div data-testid="card-grid">{cards.length}</div>
+    <div data-testid="card-grid">{cards.length}<h3>Example member</h3></div>
   ),
 }));
 vi.mock("@/components/messages/ConversationList", () => ({
@@ -131,6 +131,7 @@ const TYPE_COUNTS = { validator: 1, project: 0, nft: 0, dao: 0 };
 const ROUTES = [
   {
     name: "/members",
+    heading: "Member results",
     ui: () => <MembersPage />,
     key: "members" as const,
     okData: () => ok([{ id: 1, is_mentor: true }], "members", { type_counts: TYPE_COUNTS }),
@@ -140,6 +141,7 @@ const ROUTES = [
   },
   {
     name: "/members/mentors",
+    heading: "Mentor results",
     ui: () => <MentorsPage />,
     key: "members" as const,
     // /members/mentors filters on `is_mentor === true`.
@@ -156,6 +158,10 @@ for (const r of ROUTES) {
       state.members = r.okData();
       render(r.ui());
       expect(screen.getByTestId("card-grid")).toBeInTheDocument();
+      const region = screen.getByRole("region", { name: r.heading });
+      const heading = within(region).getByRole("heading", { level: 2, name: r.heading });
+      const card = within(region).getByRole("heading", { level: 3, name: "Example member" });
+      expect(heading.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
@@ -168,6 +174,7 @@ for (const r of ROUTES) {
       rerender(r.ui());
 
       const alert = screen.getByRole("alert");
+      expect(within(screen.getByRole("region", { name: r.heading })).getByRole("heading", { level: 2, name: r.heading })).toBeInTheDocument();
       expect(alert).toHaveTextContent(r.message);
       expect(alert.className).toContain("text-ink-soft");
       expect(alert.className).not.toContain("--bcc-text");

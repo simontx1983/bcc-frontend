@@ -24,7 +24,7 @@
  *      opacity suffix) and zero inline `color:` uses of the safety colour;
  *   4. every `role="alert"` element painted with a status utility uses the
  *      error-text token — not safety, not danger;
- *   5. the error-line inventory (75 lines), and `text-bcc-danger` confined
+ *   5. the error-line inventory (74 lines), and `text-bcc-danger` confined
  *      to the destructive headings and buttons it still owns.
  * A control proves the scanners find planted offenders.
  *
@@ -37,6 +37,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
@@ -76,7 +77,7 @@ const TOKEN_NAME = { error: "bcc-text-error", safety: "bcc-text-safety" } as con
 
 const GROUNDS = {
   light: { bg: "#ffffff", surface: "#ffffff", raised: "#f9f9f9", hover: "#f3f4f6", active: "#eef0f3" },
-  dark: { bg: "#0d1117", surface: "#161b22", raised: "#1c2128", hover: "#21262d", active: "#282e37" },
+  dark: { bg: "#0d1117", surface: "#161b22", raised: "#1c2128", hover: "#21262d", active: "#262c35" },
 } as const;
 const GROUND_NAME = {
   bg: "bcc-bg",
@@ -172,7 +173,7 @@ describe("#205 — both tokens clear 4.5:1 on every ground", () => {
 
 /** Selectors of every rule whose body pins both tokens to the given values. */
 function selectorsPinning(error: string, safety: string): Set<string> {
-  const css = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = stripComments(CSS, "src/app/globals.css");
   const out = new Set<string>();
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const body = m[2] ?? "";
@@ -213,7 +214,7 @@ describe("#205 — fixed grounds pin the tokens", () => {
       ? CSS.indexOf(".bcc-paper,\r\n.bg-paper,")
       : CSS.indexOf(".bcc-paper,\n.bg-paper,");
     expect(at).toBeGreaterThan(-1);
-    const before = CSS.slice(0, at).replace(/\/\*[\s\S]*?\*\//g, "");
+    const before = stripComments(CSS.slice(0, at), "src/app/globals.css");
     const depth = [...before].reduce((d, ch) => d + (ch === "{" ? 1 : ch === "}" ? -1 : 0), 0);
     expect(depth).toBe(0);
   });
@@ -241,21 +242,32 @@ describe("#205 — fixed grounds pin the tokens", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 
-/** Comments blanked, newlines kept so line numbers stay true. */
-const stripComments = (src: string) =>
-  src
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""))
-    .replace(/(?<![:"'`])\/\/.*$/gm, "");
-
 /** `text-safety` with any variant prefix or opacity suffix, or its arbitrary-value twin. */
 const SAFETY_UTILITY = /(?<![\w-])text-safety(?![\w-])|text-\[var\(--(?:bcc-)?safety\)\]/g;
 /** An inline text colour of the bare safety colour. */
 const SAFETY_INLINE = /\bcolor:\s*["'`]var\(--(?:bcc-)?safety\)["'`]/g;
 
+/**
+ * Comments blanked, newlines kept so line numbers stay true. Cached by
+ * content: each file of the tree is stripped once, at load (a TypeScript
+ * parse per file, which inside a test could outlast vitest's 5s timeout),
+ * while a planted or mutated source is a different string and strips fresh.
+ */
+const STRIPPED = new Map<string, string>();
+function uncommented(src: string, file: string): string {
+  const key = `${file}\n${src}`;
+  let out = STRIPPED.get(key);
+  if (out === undefined) {
+    out = stripComments(src, file);
+    STRIPPED.set(key, out);
+  }
+  return out;
+}
+
 function scan(re: RegExp, sources: ReadonlyArray<readonly [string, string]>): string[] {
   const hits: string[] = [];
   for (const [path, src] of sources) {
-    stripComments(src)
+    uncommented(src, path)
       .split(/\r?\n/)
       .forEach((l, i) => {
         for (const m of l.matchAll(re)) hits.push(`${path}:${i + 1} ${m[0]}`);
@@ -266,7 +278,7 @@ function scan(re: RegExp, sources: ReadonlyArray<readonly [string, string]>): st
 
 /** Every opening tag that carries role="alert" (static or conditional). */
 function alertTags(path: string, src: string): Array<{ at: string; tag: string }> {
-  const code = stripComments(src);
+  const code = uncommented(src, path);
   const out: Array<{ at: string; tag: string }> = [];
   for (const m of code.matchAll(/\brole=(?:"alert"|\{[^}]*"alert"[^}]*\})/g)) {
     const idx = m.index ?? 0;
@@ -304,6 +316,8 @@ function alertOffenders(sources: ReadonlyArray<readonly [string, string]>): stri
 const SOURCES: ReadonlyArray<readonly [string, string]> = sourceFiles()
   .filter((f) => isScript(f.rel) && !isTestFile(f.rel))
   .map((f) => [`src/${f.rel}`, f.code] as const);
+// Strip the tree now, outside every test's timer.
+for (const [path, src] of SOURCES) uncommented(src, path);
 
 describe("#205 — closure: no orange text survives", () => {
   it("the scan saw a real tree", () => {
@@ -375,7 +389,7 @@ describe("#205 — control: the scanners find planted offenders", () => {
 
 /**
  * Files whose error / validation lines read `text-bcc-text-error` → count.
- * 75 lines: the 42 PR #208 moved to danger, 5 older role=alert lines that
+ * 74 lines: the 42 PR #208 moved to danger, 5 older role=alert lines that
  * were already on danger, the 15 error lines #208 deferred on orange,
  * 9 over-limit / invalid-input states (the counter-tone top rung, the
  * mention cap and seven inline over-cap counters), the email-change
@@ -385,12 +399,14 @@ describe("#205 — control: the scanners find planted offenders", () => {
  * thread's load failure moved to the shared LoadFailure (retryable 503).
  * 74 since F-294: the leaked-password line on Settings' new-password field.
  * 75 since F-319: the ?to_user pin's failure line on /messages/new.
+ * 74 since #501: the moderation queue's load failure moved to the shared
+ * LoadFailure (retryable).
  */
 const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/app/(main)/(app)/communities/new/page.tsx": 1,
   "src/app/(main)/(app)/communities/page.tsx": 1,
   "src/app/(main)/(app)/messages/new/page.tsx": 4,
-  "src/components/admin/ModerationQueue.tsx": 2,
+  "src/components/admin/ModerationQueue.tsx": 1,
   "src/components/communities/HallsTabPanel.tsx": 1,
   "src/components/admin/UndoToast.tsx": 1,
   "src/components/announcements/AnnouncementComments.tsx": 1,
@@ -449,24 +465,24 @@ const DANGER_KEPT: Readonly<Record<string, number>> = {
   "src/components/ui/ConfirmDialog.tsx": 1, // the destructive confirm button
 };
 
-const countIn = (re: RegExp, src: string) =>
-  stripComments(src).split(/\r?\n/).filter((l) => re.test(l)).length;
+const countIn = (re: RegExp, src: string, file: string) =>
+  uncommented(src, file).split(/\r?\n/).filter((l) => re.test(l)).length;
 
 describe("#205 — error-line inventory", () => {
-  it("75 error lines in total", () => {
-    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(75);
+  it("74 error lines in total", () => {
+    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(74);
   });
 
   for (const [file, n] of Object.entries(ERROR_LINES)) {
     it(`${file.split("/").pop()} has ${n} error-text line(s)`, () => {
-      expect(countIn(/\btext-bcc-text-error\b/, read(file))).toBe(n);
+      expect(countIn(/\btext-bcc-text-error\b/, read(file), file)).toBe(n);
     });
   }
 
   it("text-bcc-danger survives only on destructive headings and buttons", () => {
     const counts: Record<string, number> = {};
     for (const [f, src] of SOURCES) {
-      const n = countIn(/(?<![\w-])text-bcc-danger(?![\w-])/, src);
+      const n = countIn(/(?<![\w-])text-bcc-danger(?![\w-])/, src, f);
       if (n > 0) counts[f] = n;
     }
     expect(counts).toEqual(DANGER_KEPT);

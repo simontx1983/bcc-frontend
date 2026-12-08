@@ -37,6 +37,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -76,6 +77,7 @@ import { StokeFlame } from "@/components/feed/StokeFlame";
 import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
@@ -378,6 +380,7 @@ function CommentThread({
   onDenied,
 }: CommentThreadProps) {
   const query = useComments(feedId, { enabled: isOpen, sort });
+  const sharingReasonId = useId();
 
   // A denied re-read of a thread already on screen is reported UP to the
   // gate, which unmounts this component and only then removes the cache
@@ -583,6 +586,11 @@ function CommentThread({
             by the empty list itself; the loading branch above still
             renders its skeleton so a load-in-flight isn't confused for
             "no comments yet." */}
+        {items.length > 0 && (
+          <DisabledReason id={sharingReasonId}>
+            Comment sharing is not available yet.
+          </DisabledReason>
+        )}
         <div className="flex flex-col gap-3">
           {rootNodes.map((node) => (
             <CommentBranch
@@ -592,6 +600,7 @@ function CommentThread({
               feedId={feedId}
               canStoke={canStoke}
               signInToReact={signInToReact}
+              sharingReasonId={sharingReasonId}
               onReply={startReply}
               onDelete={requestDelete}
               onContinue={drillInto}
@@ -621,7 +630,7 @@ function CommentThread({
           hasMore &&
           !denied &&
           (query.isFetchingNextPage ? (
-            <div className="mt-3 flex py-1 text-[var(--bcc-accent)]">
+            <div className="mt-3 flex py-1 text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </div>
           ) : (
@@ -696,6 +705,7 @@ function CommentBranch({
   feedId,
   canStoke,
   signInToReact,
+  sharingReasonId,
   onReply,
   onDelete,
   onContinue,
@@ -708,6 +718,7 @@ function CommentBranch({
   canStoke: boolean;
   /** Signed out where they could react: Stoke and Helpful are sign-in links. */
   signInToReact: boolean;
+  sharingReasonId: string;
   onReply: (comment: Comment) => void;
   /** Opens the thread-level delete confirmation. */
   onDelete: (comment: Comment) => void;
@@ -765,6 +776,7 @@ function CommentBranch({
         comment={node.comment}
         canStoke={canStoke}
         signInToReact={signInToReact}
+        sharingReasonId={sharingReasonId}
         canReply={canStoke}
         onReply={onReply}
         onDelete={onDelete}
@@ -821,6 +833,7 @@ function CommentBranch({
                   feedId={feedId}
                   canStoke={canStoke}
                   signInToReact={signInToReact}
+                  sharingReasonId={sharingReasonId}
                   onReply={onReply}
                   onDelete={onDelete}
                   onContinue={onContinue}
@@ -891,7 +904,7 @@ function ContinueControl({
     >
       {/* Several stacked strokes = "more replies are threaded below". */}
       <HiddenThreadLines />
-      <span className="bcc-mono text-[11px] tracking-[0.08em] text-[var(--bcc-accent)] group-hover:underline">
+      <span className="bcc-mono text-[11px] tracking-[0.08em] text-[var(--bcc-accent-text)] group-hover:underline">
         {CONTINUE_LABEL}
         {count > 0 ? ` (${count})` : ""} →
       </span>
@@ -1046,7 +1059,7 @@ function CommentFilterRow({
                 className={
                   "bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] tracking-[0.12em] transition-colors " +
                   (isActive
-                    ? "text-[var(--bcc-accent)]"
+                    ? "text-[var(--bcc-accent-text)]"
                     : "text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]")
                 }
                 style={isActive ? { background: "var(--bcc-accent-subtle)" } : undefined}
@@ -1070,6 +1083,7 @@ function CommentRow({
   comment,
   canStoke,
   signInToReact,
+  sharingReasonId,
   canReply,
   onReply,
   onDelete,
@@ -1083,6 +1097,7 @@ function CommentRow({
   canStoke: boolean;
   /** Signed out where they could react: Stoke and Helpful are sign-in links. */
   signInToReact: boolean;
+  sharingReasonId: string;
   /** Same gate as canStoke — drives the live Reply affordance. */
   canReply: boolean;
   onReply: (comment: Comment) => void;
@@ -1170,6 +1185,7 @@ function CommentRow({
           comment={comment}
           canStoke={canStoke}
           signInToReact={signInToReact}
+          sharingReasonId={sharingReasonId}
           canReply={canReply}
           onReply={onReply}
           timestamp={comment.posted_at}
@@ -1193,6 +1209,7 @@ function CommentActionRail({
   comment,
   canStoke,
   signInToReact,
+  sharingReasonId,
   canReply,
   onReply,
   timestamp,
@@ -1204,6 +1221,7 @@ function CommentActionRail({
   comment: Comment;
   canStoke: boolean;
   signInToReact: boolean;
+  sharingReasonId: string;
   canReply: boolean;
   onReply: (comment: Comment) => void;
   timestamp: string;
@@ -1215,6 +1233,7 @@ function CommentActionRail({
   // F-258 (M5): one failure line for the row's Stoke and Helpful, under
   // the rail (ReactionFailureNotice).
   const feedback = useReactionFailure();
+  const unavailableReasonId = useId();
   return (
     <>
       {/* gap-3: every control in this row carries HIT_AREA_44, and its
@@ -1238,7 +1257,6 @@ function CommentActionRail({
           <ActionRailButton
             icon={<ReplyIcon size={15} />}
             label="Reply"
-            hoverClassName="hover:text-[var(--bcc-info)]"
             onClick={() => onReply(comment)}
             ariaLabel={`Reply to ${comment.author.display_name}`}
           />
@@ -1246,10 +1264,10 @@ function CommentActionRail({
           <ActionRailButton
             icon={<ReplyIcon size={15} />}
             label="Reply"
-            hoverClassName="hover:text-[var(--bcc-info)]"
             soon
             title="Replies — coming soon"
             ariaLabel="Reply — coming soon"
+            ariaDescribedBy={unavailableReasonId}
           />
         )}
         {/* No comment permalink on the view-model yet — kept a visually
@@ -1258,10 +1276,10 @@ function CommentActionRail({
         <ActionRailButton
           icon={<ShareIcon size={15} />}
           label="Share"
-          hoverClassName="hover:text-[var(--bcc-success)]"
           soon
           title="Share — coming soon"
           ariaLabel="Share — coming soon"
+          ariaDescribedBy={sharingReasonId}
         />
         {/* "Mark helpful" — a distinct endorsement, set apart from the
             cosmetic Stoke/Reply/Share cluster by a thin divider (same
@@ -1305,6 +1323,13 @@ function CommentActionRail({
           </button>
         )}
       </div>
+      {(!canReply || comment.id.startsWith("comment_optimistic_")) && (
+        <DisabledReason id={unavailableReasonId}>
+          {!canReply
+            ? signInToReact ? "Sign in to reply." : "Replies are unavailable here."
+            : "Reply after this comment is saved."}
+        </DisabledReason>
+      )}
       <ReactionFailureNotice failure={feedback.failure} className="mt-1 block" />
     </>
   );
@@ -1348,6 +1373,10 @@ function CommentStokeButton({
   // when stoked — not the grey-brown stoke-ash, which read as an odd
   // yellow next to the feed's flame.
   const color = hasStoked ? "var(--bcc-secondary)" : "var(--bcc-secondary-dark)";
+  // The label is text, so it doesn't take the flame's orange (1.6-3.3:1 on a
+  // light page, UI audit B-03). It follows the post rail's Stoke label:
+  // secondary text at rest, the text-safe orange once stoked.
+  const labelColor = hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)";
   // HIT_AREA_44 stays inline on each element: the F-440 source scan reads
   // a tag's own className (it resolves only a plain string constant).
   const pillClass = `bcc-stoke-button bcc-mono inline-flex min-h-[24px] items-center gap-1 rounded-full px-2 py-0.5 text-[11px] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)]`;
@@ -1369,7 +1398,7 @@ function CommentStokeButton({
 
   if (signIn) {
     return (
-      <ReactionSignInLink label={REACTION_COPY.stoke.signIn} className={`${HIT_AREA_44} ${pillClass}`} style={{ color }}>
+      <ReactionSignInLink label={REACTION_COPY.stoke.signIn} className={`${HIT_AREA_44} ${pillClass}`} style={{ color: labelColor }}>
         {body}
       </ReactionSignInLink>
     );
@@ -1392,7 +1421,7 @@ function CommentStokeButton({
       aria-label={stokeAccessibleName(count)}
       title={hasStoked ? "Remove your stoke" : "Stoke"}
       className={`${HIT_AREA_44} ${pillClass} disabled:cursor-not-allowed`}
-      style={{ color }}
+      style={{ color: labelColor }}
     >
       {body}
     </button>
@@ -1506,6 +1535,7 @@ function CommentOverflowMenu({
   // focusable disabled item). Reporting them disabled to the hook would
   // leave a non-author's menu with nothing to open.
   const menu = useMenuButton({ itemCount: canDelete ? 3 : 2 });
+  const unavailableReasonId = useId();
 
   return (
     <div className="relative shrink-0">
@@ -1542,6 +1572,7 @@ function CommentOverflowMenu({
             tabIndex={menu.activeIndex === 0 ? 0 : -1}
             onMouseEnter={() => menu.hover(0)}
             title="Report — coming soon"
+            aria-describedby={unavailableReasonId}
             className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
           >
             Report
@@ -1553,10 +1584,14 @@ function CommentOverflowMenu({
             tabIndex={menu.activeIndex === 1 ? 0 : -1}
             onMouseEnter={() => menu.hover(1)}
             title="Copy link — coming soon"
+            aria-describedby={unavailableReasonId}
             className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
           >
             Copy link
           </span>
+          <DisabledReason id={unavailableReasonId}>
+            Comment reports and copied links are not available yet.
+          </DisabledReason>
           {canDelete && (
             <button
               type="button"
@@ -1851,7 +1886,7 @@ function CommentComposer({
 
       <div
         onClick={expanded ? undefined : expand}
-        className="flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
+        className="bcc-field-frame flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
         style={{
           background: "var(--bcc-glass-bg)",
           backdropFilter: "blur(var(--bcc-glass-blur))",
@@ -1865,7 +1900,7 @@ function CommentComposer({
           <div className="flex items-center gap-1.5">
             <span className="bcc-mono min-w-0 truncate text-[11px] text-[var(--bcc-text-secondary)]">
               Replying to{" "}
-              <span className="text-[var(--bcc-accent)]">@{replyTarget.handle}</span>
+              <span className="text-[var(--bcc-accent-text)]">@{replyTarget.handle}</span>
             </span>
             <button
               type="button"
@@ -1910,7 +1945,7 @@ function CommentComposer({
               maxLength={COMMENT_MAX_LENGTH * 2 /* soft over-type buffer; canSubmit gates submit */}
               placeholder={replyTarget !== null ? `Reply to @${replyTarget.handle}…` : "Write a comment…"}
               className={
-                "w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
+                "bcc-field-frame-input w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
                 (showCollapsedPreview ? " opacity-0" : "")
               }
             />
@@ -1957,7 +1992,7 @@ function CommentComposer({
           <div className="flex items-center gap-2">
             <div className="relative inline-flex">
               {uploading ? (
-                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-[var(--bcc-border)] text-[var(--bcc-accent)]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
                   <Spinner size={18} />
                 </div>
               ) : (
@@ -2162,9 +2197,9 @@ function MediaIconButton({
       title={label}
       className={
         `${HIT_AREA_44} inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 transition-colors hover:bg-[var(--bcc-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 ` +
-        (active ? "" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-accent)]")
+        (active ? "" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-accent-text)]")
       }
-      style={active ? { color: "var(--bcc-accent)" } : undefined}
+      style={active ? { color: "var(--bcc-accent-text)" } : undefined}
     >
       {children}
     </button>

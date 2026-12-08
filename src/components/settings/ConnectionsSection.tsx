@@ -40,6 +40,7 @@ import type {
   GitHubStatusResponse,
   XStatusResponse,
 } from "@/lib/api/types";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 interface CallbackBanner {
   provider: "x" | "github";
@@ -325,7 +326,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
               <button
                 type="button"
                 onClick={onRetryStatus}
-                className="bcc-mono border border-bcc-border px-2 py-1 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface"
+                className={BUTTON_ROLE.quiet}
               >
                 Try again
               </button>
@@ -335,7 +336,10 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
               type="button"
               onClick={onDisconnect}
               disabled={isDisconnecting}
-              className="bcc-mono border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-safety hover:text-bcc-text-safety disabled:opacity-50"
+              // Quiet, with a safety-orange hover that warns before the
+              // click (the owner's call, 2026-12-03): the text-safe safety
+              // token, AA on the quiet hover fill in both themes.
+              className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}
             >
               {isDisconnecting ? "Disconnecting…" : "Disconnect"}
             </button>
@@ -344,7 +348,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
               type="button"
               onClick={onConnect}
               disabled={isConnecting}
-              className="bcc-stencil bg-ink px-4 py-2 text-[12px] tracking-[0.18em] text-cardstock transition hover:bg-blueprint disabled:opacity-50"
+              className={BUTTON_ROLE.secondary}
             >
               {isConnecting ? connectingLabel : connectLabel}
             </button>

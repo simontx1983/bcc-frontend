@@ -141,7 +141,8 @@ export function getAdminValidatorPageHistory(
 
 /**
  * Route 8: at most 10 users by handle, display name, or an exact email or
- * login. The query travels in the POST body, with cancellation preserved.
+ * login. The route is POST-only and reads `q` from the JSON body, never
+ * from the query string, so nothing is added to the path.
  */
 export function searchAdminUsers(q: string, signal?: AbortSignal): Promise<AdminUserSearchResponse> {
   return bccFetchAsClient<AdminUserSearchResponse>("admin/users/search", {

@@ -47,7 +47,7 @@
  * FeedRankingService hydration. No optimistic insert.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { counterToneClass } from "@/lib/counter-tone";
@@ -68,6 +68,8 @@ import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
+import { DisabledReason } from "@/components/ui/DisabledReason";
+import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
 import {
@@ -466,6 +468,7 @@ function InlineStatusComposer({
   onDraftChange,
   onPosted,
 }: InlineStatusComposerProps) {
+  const attachmentReasonId = useId();
   // Phase 3.3 split — the entire form state machine (expand/collapse,
   // prompt rotation, body + validation, photo/GIF attachment slots,
   // §3.3.12 mention detection, and the submit dispatch) lives in
@@ -568,7 +571,7 @@ function InlineStatusComposer({
       */}
       <div
         className={
-          "bcc-panel flex flex-col rounded-2xl p-2 shadow-[var(--bcc-shadow-md)] transition-colors sm:p-3 " +
+          "bcc-panel bcc-field-frame flex flex-col rounded-2xl p-2 shadow-[var(--bcc-shadow-md)] transition-colors sm:p-3 " +
           (expanded ? "gap-2" : "gap-0 sm:gap-2") + " " +
           (hasAttachment ? "border-blueprint/40" : "")
         }
@@ -789,7 +792,7 @@ function InlineStatusComposer({
               // overflowing content), which left a permanent sliver at
               // the card's bottom edge when collapsed. A child's margin
               // is ordinary overflowing content and collapses cleanly.
-              className="mt-2 w-full resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60"
+              className="bcc-field-frame-input mt-2 w-full resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60"
             />
 
             {/*
@@ -932,7 +935,7 @@ function InlineStatusComposer({
                   className={
                     "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
                     (hasPhoto
-                      ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent)]"
+                      ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                       : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
                   }
                 >
@@ -953,7 +956,7 @@ function InlineStatusComposer({
                     className={
                       "bcc-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[9px] transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
                       (hasGif || gifPickerOpen
-                        ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent)]"
+                        ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                         : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
                     }
                   >
@@ -967,6 +970,7 @@ function InlineStatusComposer({
                   type="button"
                   disabled
                   aria-label="Poll — coming soon"
+                  aria-describedby={attachmentReasonId}
                   title="Poll — coming soon"
                   className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
                 >
@@ -980,6 +984,7 @@ function InlineStatusComposer({
                   type="button"
                   disabled
                   aria-label="Location — coming soon"
+                  aria-describedby={attachmentReasonId}
                   title="Location — coming soon"
                   className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
                 >
@@ -1021,12 +1026,7 @@ function InlineStatusComposer({
                 type="submit"
                 disabled={!canSubmit}
                 aria-disabled={!canSubmit}
-                className={
-                  "bcc-stencil inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] tracking-[0.18em] transition sm:px-4 " +
-                  (canSubmit
-                    ? "bg-[var(--bcc-accent)] text-[var(--bcc-text-inverse)] hover:opacity-90"
-                    : "cursor-not-allowed bg-[var(--bcc-surface-active)] text-[var(--bcc-text-muted)]")
-                }
+                className={`${buttonRoleClass("primary", !canSubmit)} shrink-0`}
               >
                 {isPending ? "POSTING…" : "POST"}
                 {!isPending && (
@@ -1042,6 +1042,12 @@ function InlineStatusComposer({
                 )}
               </button>
             </footer>
+
+            {!isPageScoped && (
+              <DisabledReason id={attachmentReasonId}>
+                Polls and location attachments are not available yet.
+              </DisabledReason>
+            )}
 
             <LongFormOffer
               length={length}
@@ -1346,12 +1352,7 @@ function StatusForm({
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
-          className={
-            "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
-            (canSubmit
-              ? "bg-ink text-cardstock hover:bg-blueprint"
-              : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-          }
+          className={buttonRoleClass("primary", !canSubmit)}
         >
           {mutation.isPending ? "Posting…" : "POST TO THE FLOOR"}
         </button>
@@ -1373,15 +1374,23 @@ function StatusForm({
 // reviewer can never mis-target their post.
 // ─────────────────────────────────────────────────────────────────────
 
-const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
+/*
+ * Each grade's hue colours its MARK (the dot and the selected bar), never
+ * its label: the label stays in the theme text colour (doctrine §5.4,
+ * "colour the mark, not the word"). Every mark clears 3:1 on the card in
+ * both themes. NEUTRAL was `--blueprint`, a theme-blind dark blue at
+ * 1.09:1 on the dark card, so its label and bar all but vanished in dark
+ * mode (UI audit B-03).
+ */
+export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   key: ReviewGrade;
   label: string;
   description: string;
-  accent: string;
+  mark: string;
 }> = [
-  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", accent: "var(--verified)" },
-  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", accent: "var(--blueprint)" },
-  { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  accent: "var(--bcc-text-safety)" },
+  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", mark: "var(--verified)" },
+  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", mark: "var(--bcc-text-secondary)" },
+  { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  mark: "var(--bcc-text-safety)" },
 ];
 
 /**
@@ -1493,15 +1502,17 @@ function ReviewForm({
                 className={
                   "rounded-sm border px-3 py-3 text-left transition " +
                   (active
-                    ? "border-bcc-accent bg-bcc-surface-hover"
+                    ? "border-[var(--bcc-accent-indicator)] bg-bcc-surface-hover"
                     : "border-bcc-border bg-bcc-surface-hover hover:border-bcc-border-strong")
                 }
-                style={active ? { boxShadow: `inset 0 -3px 0 ${opt.accent}` } : {}}
+                style={active ? { boxShadow: `inset 0 -3px 0 ${opt.mark}` } : {}}
               >
-                <span
-                  className="bcc-stencil block text-[12px] tracking-[0.2em]"
-                  style={{ color: opt.accent }}
-                >
+                <span className="bcc-stencil flex items-center gap-2 text-[12px] tracking-[0.2em] text-bcc-text">
+                  <span
+                    aria-hidden
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: opt.mark }}
+                  />
                   {opt.label}
                 </span>
                 <span className="mt-1 block font-serif text-[13px] text-bcc-text-secondary">
@@ -1531,7 +1542,7 @@ function ReviewForm({
           rows={6}
           maxLength={REVIEW_BODY_MAX_LENGTH + 200}
           disabled={pending}
-          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60 sm:min-h-[140px]"
+          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
         />
         <p className={`bcc-mono mt-1 text-[11px] ${counterTone}`}>
           {length} / {REVIEW_BODY_MAX_LENGTH}
@@ -1550,12 +1561,7 @@ function ReviewForm({
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
-          className={
-            "bcc-stencil rounded-sm px-5 py-2.5 text-[12px] tracking-[0.2em] transition " +
-            (canSubmit
-              ? "bg-ink text-cardstock hover:bg-blueprint"
-              : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-          }
+          className={buttonRoleClass("primary", !canSubmit)}
         >
           {pending ? "POSTING REVIEW…" : "POST REVIEW"}
         </button>

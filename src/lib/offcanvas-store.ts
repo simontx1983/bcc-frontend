@@ -11,18 +11,35 @@
  * on-screen position while the panel is open on mobile.
  */
 
+/** The mobile menu panel's id, for its trigger's `aria-controls`. */
+export const MAIN_OFFCANVAS_ID = "bcc-main-offcanvas";
+
 type Listener = () => void;
 
 let open = false;
+/**
+ * Whether the open menu behaves as a modal (focus moved in, Tab kept
+ * inside, Escape and outside click close it). True when the viewer opened
+ * it. False when the tour opened it to point at something inside: the
+ * tour's own card is the modal then, and a second focus trap would fight
+ * it. Resets to true whenever the menu closes.
+ */
+let modal = true;
 const listeners = new Set<Listener>();
 
 export function getOffcanvasOpen(): boolean {
   return open;
 }
 
-export function setOffcanvasOpen(next: boolean): void {
-  if (open === next) return;
+export function getOffcanvasModal(): boolean {
+  return modal;
+}
+
+export function setOffcanvasOpen(next: boolean, opts: { modal?: boolean } = {}): void {
+  const nextModal = next ? opts.modal !== false : true;
+  if (open === next && modal === nextModal) return;
   open = next;
+  modal = nextModal;
   listeners.forEach((listener) => listener());
 }
 

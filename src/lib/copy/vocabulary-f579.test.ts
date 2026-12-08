@@ -17,13 +17,14 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { presentationName } from "@/lib/format";
 import { YOU_ITEMS } from "@/components/layout/nav-items";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 /** Code only: comments may still explain history. */
-const code = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const code = (p: string) => stripComments(read(p), p);
 
 // [file, the new wording, the old wording that must be gone]
 const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
@@ -66,10 +67,10 @@ const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   ["src/lib/tour/registry.ts", "that member's reputation", "that operator's reputation"],
   ["src/components/disputes/OpenDisputeModal.tsx", "Our team has been notified.", "An operator has been notified."],
   ["src/components/entity/ChainTabs.tsx", "Chains this validator runs on", "Chains this operator runs on"],
-  ["src/app/(main)/(app)/explore/explore-tabs.ts", "the pages members vouch for and review", "the pages operators vouch for"],
+  ["src/app/(main)/(app)/explore/explore-tabs.ts", "Research validators, projects and NFT collections", "the pages operators vouch for"],
   // The follow-up: the Explore rails, and a member's meta description.
   ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL PROJECTS", "ALL OPERATORS"],
-  ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL CREATORS", "ALL OPERATORS"],
+  ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL NFT COLLECTIONS", "ALL OPERATORS"],
   ["src/app/(main)/(app)/explore/page.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL VALIDATORS", "STAKING OPERATORS"],
   ["src/app/(main)/(app)/members/members-tabs.ts", "The people on BCC: find them by trust, rank and what they run.", "Every operator on the floor."],
   ["src/app/(main)/(app)/u/[handle]/page.tsx", "a member on the Floor: trust, identity, and reputation in crypto.", "reputation for crypto operators"],

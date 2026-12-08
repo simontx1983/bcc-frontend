@@ -28,10 +28,12 @@ import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { PagerNav } from "@/components/ui/PagerNav";
-import { SectionTabs, withActiveCount } from "@/components/ui/SectionTabs";
+import { SectionTabs } from "@/components/ui/SectionTabs";
+import { withActiveCount } from "@/components/ui/section-tab-counts";
 import { useMembers } from "@/hooks/useMembers";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -119,7 +121,7 @@ function MentorsPageContent() {
     : [];
 
   return (
-    <main className="bcc-page-wide pb-24">
+    <div className="bcc-page-wide pb-24">
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 LISTED MENTORS"} />
 
       <SectionHeader
@@ -139,20 +141,23 @@ function MentorsPageContent() {
         )}
       />
 
-      <section className="mx-auto mt-10 max-w-[1560px] px-4 sm:px-7">
+      <section aria-labelledby="mentors-results-heading" className="mx-auto mt-10 max-w-[1560px] px-4 sm:px-7">
+        <h2 id="mentors-results-heading" className="sr-only">Mentor results</h2>
         <p className="mb-6 max-w-2xl font-serif text-bcc-text-secondary">
           Veteran members in Trusted standing who&apos;ve raised their hand
           to help newer members. Click anyone to read their file.
         </p>
-        <div className="mb-6 w-full max-w-md">
-          <ScopedSearchField
-            label="SEARCH"
-            placeholder="Search mentors by name or @handle…"
-            value={localQ}
-            onChange={setLocalQ}
-            onClear={() => setLocalQ("")}
-            maxLength={64}
-          />
+        <div className="mb-6">
+          <DirectoryFilterPanel label="Mentor filters">
+            <ScopedSearchField
+              label="SEARCH"
+              placeholder="Search mentors by name or @handle…"
+              value={localQ}
+              onChange={setLocalQ}
+              onClear={() => setLocalQ("")}
+              maxLength={64}
+            />
+          </DirectoryFilterPanel>
         </div>
 
         {query.isPending && (
@@ -211,7 +216,7 @@ function MentorsPageContent() {
           </>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 

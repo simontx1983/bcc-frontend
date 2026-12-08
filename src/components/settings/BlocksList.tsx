@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useMyBlocks, useUnblockUser } from "@/hooks/useBlocks";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { MyBlockEntry } from "@/lib/api/types";
+import { buttonRoleClass } from "@/components/ui/button-roles";
 
 /** A blocked id with no member behind it (see the module docblock). */
 export const UNKNOWN_ACCOUNT_COPY = "Unknown account";
@@ -234,7 +235,7 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
                 aria-describedby={
                   failures.has(entry.user_id) ? `bcc-unblock-error-${entry.user_id}` : undefined
                 }
-                className="bcc-mono inline-flex items-center border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-bcc-border-strong hover:text-bcc-text aria-disabled:cursor-wait aria-disabled:opacity-60"
+                className={buttonRoleClass("quiet", pendingIds.has(entry.user_id))}
               >
                 {pendingIds.has(entry.user_id) ? "WORKING…" : "UNBLOCK"}
               </button>

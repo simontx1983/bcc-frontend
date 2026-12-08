@@ -176,7 +176,7 @@ function HallStatusPanel({ hall }: { hall: HallDetailResponse }) {
  */
 function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-3xl px-2 pt-12 sm:px-3">
         <Link
           href={HALLS_TAB_HREF}
@@ -251,6 +251,6 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
           The feed is briefly unavailable. Refresh in a moment.
         </p>
       </section>
-    </main>
+    </div>
   );
 }

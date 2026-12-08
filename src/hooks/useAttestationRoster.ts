@@ -62,6 +62,8 @@ export function useAttestationRoster(
   data: AttestationRosterResponse | undefined;
   isLoading: boolean;
   error: BccApiError | null;
+  /** Read again: the Retry of a failed read. */
+  retry: () => void;
 } {
   const enabled =
     targetKind !== undefined && targetId !== undefined && targetId > 0;
@@ -90,5 +92,6 @@ export function useAttestationRoster(
     data: query.data,
     isLoading: query.isLoading,
     error: query.error ?? null,
+    retry: () => void query.refetch(),
   };
 }

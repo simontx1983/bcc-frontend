@@ -13,7 +13,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 afterEach(cleanup);
 
 describe("AdminNav", () => {
-  it("is labelled BCC Administration and links the three admin routes", () => {
+  it("is labelled BCC Administration and links the four admin routes", () => {
     render(<AdminNav />);
     const region = screen.getByRole("navigation", { name: /bcc administration/i });
     const links = Array.from(region.querySelectorAll("a")).map((a) => [
@@ -24,6 +24,7 @@ describe("AdminNav", () => {
       ["Moderation", "/admin/moderation"],
       ["Validator Directory", "/admin/validators"],
       ["Validator Audit History", "/admin/validators/history"],
+      ["Halls", "/admin/halls"],
     ]);
   });
 
@@ -32,6 +33,7 @@ describe("AdminNav", () => {
     ["/admin/validators/123", "Validator Directory"],
     ["/admin/validators/123/", "Validator Directory"],
     ["/admin/validators/history", "Validator Audit History"],
+    ["/admin/halls", "Halls"],
   ])("on %s, only %s is the current page", (pathname, current) => {
     nav.pathname = pathname;
     render(<AdminNav />);

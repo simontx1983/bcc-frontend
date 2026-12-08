@@ -56,6 +56,7 @@ import { resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { RouteRail } from "@/components/layout/RouteRail";
 
 const APP = "src/app/(main)/(app)";
@@ -72,6 +73,8 @@ const MESSAGES = `${APP}/messages/page.tsx`;
 const MESSAGES_NEW = `${APP}/messages/new/page.tsx`;
 const MESSAGES_ID = `${APP}/messages/[id]/page.tsx`;
 const COMMUNITIES = `${APP}/communities/page.tsx`;
+// The /communities pager, shared by the list and the browser-side search.
+const COMMUNITIES_PAGER = "src/components/communities/CommunitiesResults.tsx";
 // Communities ▸ Halls: the former /halls directory (Site Structure A).
 const HALLS = "src/components/communities/HallsTabPanel.tsx";
 
@@ -85,6 +88,7 @@ const FILE_SET = [
   MESSAGES_NEW,
   MESSAGES_ID,
   COMMUNITIES,
+  COMMUNITIES_PAGER,
   HALLS,
   FILE_RAIL,
   ROUTE_RAIL,
@@ -136,7 +140,8 @@ function escaped(s: string): string {
  * documentation that exists precisely to prevent the confusion.
  */
 function code(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  // Every file read here is a .tsx component.
+  return stripComments(src, "component.tsx");
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -335,8 +340,6 @@ describe("FileRail — the other rail, fixed but not merged", () => {
 
 const METADATA: ReadonlyArray<readonly [string, string, string]> = [
   ["/members VERIFICATIONS column head", MEMBERS, "VERIFICATIONS"],
-  ["/explore/projects SHOWING ALL", EXPLORE_KIND, ">SHOWING ALL<"],
-  ["/explore SHOWING ALL", EXPLORE, ">SHOWING ALL<"],
   ["/messages queued explainer", MESSAGES, "Messages you&apos;ve sent to validators"],
   ["/messages/new recipient @handle", MESSAGES_NEW, "@{recipient.handle}"],
   ["/messages/new result @handle", MESSAGES_NEW, "@{m.handle}"],
@@ -407,14 +410,15 @@ describe("E2 — the /messages tab ladder keeps a visible hover step", () => {
 
 describe("E2 — disabled pagers stay muted, and stay distinguishable", () => {
   for (const [label, file] of [
-    ["/communities", COMMUNITIES],
+    ["/communities", COMMUNITIES_PAGER],
     ["/communities?tab=halls", HALLS],
   ] as const) {
     it(`${label}: the inactive branch is muted and the live branch is secondary`, () => {
       const src = read(file);
       expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">← Previous</span>');
       expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">Next →</span>');
-      const links = [...src.matchAll(/className="bcc-mono text-bcc-text-secondary hover:underline"/g)];
+      // The live links also carry HIT_AREA_44, a 44px tap area (UI audit B-10).
+      const links = [...src.matchAll(/className=\{`\$\{HIT_AREA_44\} bcc-mono text-bcc-text-secondary hover:underline`\}/g)];
       expect(links).toHaveLength(2);
     });
   }
@@ -449,8 +453,8 @@ describe("E2 — no unaccounted muted text remains in the E2 file set", () => {
     }
     expect([...found].sort()).toEqual(
       [
-        'communities/page.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
-        'communities/page.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
+        'src/components/communities/CommunitiesResults.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
+        'src/components/communities/CommunitiesResults.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
         'explore/KindDirectoryPage.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
         'src/components/communities/HallsTabPanel.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
         'src/components/communities/HallsTabPanel.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',

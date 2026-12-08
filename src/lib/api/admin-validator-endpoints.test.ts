@@ -97,12 +97,11 @@ describe("one page (PR B)", () => {
     expect(pathOf()).toBe("admin/validator-pages/40/history?cursor=h%2F2&limit=25");
   });
 
-  it("POSTs admin user search in the body and preserves cancellation", async () => {
+  it("POSTs the admin user search with q in the JSON body and nothing in the path", async () => {
     const signal = new AbortController().signal;
     await searchAdminUsers("ada@example.com", signal);
     expect(pathOf()).toBe("admin/users/search");
     expect(pathOf()).not.toContain("?");
-    expect(pathOf()).not.toContain("ada");
     expect(optionsOf()).toEqual({ method: "POST", body: { q: "ada@example.com" }, signal });
   });
 });

@@ -211,7 +211,18 @@ export function WatchingCardsPanel({
       {/* Header and pager render from `pagination`, which survives a page
           change — only the grid area swaps to the skeleton, and PagerNav's
           `isBusy` lock finally has chips to lock. */}
-      <WatchingHeader total={pagination.total} summary={summary.data} />
+      <WatchingHeader
+        total={pagination.total}
+        summary={summary.data}
+        summaryPending={summary.isPending}
+        summaryError={summary.isError
+          ? humanizeCode(summary.error, {
+              bcc_unauthorized: "Sign in again to see your watchlist summary.",
+              bcc_rate_limited: "Too many requests. Wait a moment, then try again.",
+            }, "Your watchlist summary is temporarily unavailable.")
+          : null}
+        {...(!isPermissionDenial(summary.error) ? { onRetrySummary: () => void summary.refetch() } : {})}
+      />
 
       <div className="mt-10">
         {watching.isError ? (
