@@ -26,6 +26,7 @@ import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/useWallets";
 import { linkWallet } from "@/lib/api/auth-endpoints";
@@ -44,6 +45,7 @@ import {
 // Recovery-email banner + form moved to their own module (F-332) so
 // onboarding can reuse the form.
 import { RecoveryEmailPanel } from "@/components/settings/RecoveryEmail";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
   const wallets = useMyWallets();
@@ -93,12 +95,14 @@ export function WalletsSection() {
 
   // The recovery banner's "or link another wallet" secondary action focuses
   // the existing link form's chain <select> so the user lands on the right
-  // control without a separate page or duplicate form.
+  // control without a separate page or duplicate form. Under reduced
+  // motion the scroll jumps instead of gliding (F-426).
   const linkChainSelectRef = useRef<HTMLSelectElement | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
   function focusLinkForm() {
     const el = linkChainSelectRef.current;
     if (el !== null) {
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
       el.focus();
     }
   }
@@ -186,7 +190,7 @@ export function WalletsSection() {
               <button
                 type="button"
                 onClick={() => void wallets.refetch()}
-                className="bcc-mono border border-bcc-border px-2 py-1 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface"
+                className={BUTTON_ROLE.quiet}
               >
                 Try again
               </button>
@@ -367,7 +371,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
             void run();
           }}
           disabled={pending}
-          className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
+          className={BUTTON_ROLE.primary}
         >
           {pending ? "Waiting for wallet…" : "Link wallet"}
         </button>
@@ -388,7 +392,13 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
         </p>
       )}
       {success !== null && (
-        <p className="bcc-mono text-[11px]" style={{ color: "var(--verified)" }}>
+        // --bcc-text on this --bcc-surface-hover card: verified as text read
+        // 4.44:1 there in dark. The verified hue stays in the check mark, a
+        // non-text glyph (3:1 rule).
+        <p className="bcc-mono text-[11px] text-bcc-text">
+          <span aria-hidden style={{ color: "var(--verified)" }}>
+            ✓{" "}
+          </span>
           {success}
         </p>
       )}
@@ -435,10 +445,9 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
             {wallet.chain_name || wallet.chain_slug}
           </span>
           {wallet.is_primary && (
-            <span
-              className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em]"
-              style={{ color: "var(--verified)" }}
-            >
+            // --bcc-text with the verified hue in the border: verified as
+            // text read 4.44:1 on this --bcc-surface-hover row in dark.
+            <span className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">
               PRIMARY
             </span>
           )}
@@ -480,7 +489,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           type="button"
           onClick={onCopy}
           aria-label={`Copy ${chainLabel} wallet address`}
-          className="bcc-mono border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-bcc-border-strong hover:text-bcc-text"
+          className={BUTTON_ROLE.quiet}
         >
           Copy
         </button>
@@ -488,7 +497,10 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           type="button"
           ref={registerTrigger}
           onClick={onAskConfirm}
-          className="bcc-mono border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
+          // Quiet, with a safety-orange hover that warns before the click
+          // (the owner's call, 2026-12-03): the text-safe safety token, AA
+          // on the quiet hover fill in both themes.
+          className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}
         >
           Unlink
         </button>

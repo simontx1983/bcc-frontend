@@ -75,10 +75,10 @@ export function DemoPostCard({
         </span>
         <div className="flex min-w-0 flex-col">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="bcc-stencil truncate text-[16px] font-bold uppercase tracking-[0.03em] text-[var(--bcc-text)]">Demo Operator</span>
+            <span className="bcc-stencil truncate text-[16px] font-bold uppercase tracking-[0.03em] text-[var(--bcc-text)]">Demo Member</span>
           </div>
           <span className="bcc-mono truncate text-[11px] leading-tight text-[var(--bcc-text-secondary)]">
-            @demo-operator
+            @demo-member
           </span>
         </div>
         <span
@@ -129,7 +129,7 @@ export function DemoPostCard({
             burstKey={burstKey}
             particleRadius={18}
           />
-          <span className="bcc-mono text-[11px]" style={{ color: "var(--bcc-secondary)" }}>
+          <span className="bcc-mono text-[11px]" style={{ color: "var(--bcc-accent-text-secondary)" }}>
             <span className="hidden sm:inline">Stoke</span> {combo.stokeCount}
           </span>
         </span>
@@ -137,7 +137,6 @@ export function DemoPostCard({
           icon={<ReplyIcon />}
           label="Comment"
           count={combo.commentCount}
-          hoverClassName="hover:text-[var(--bcc-info)]"
           ariaLabel="Comment (demo, view-only)"
           soon
         />
@@ -145,7 +144,6 @@ export function DemoPostCard({
           icon={<ShareIcon />}
           label="Share"
           count={combo.shareCount}
-          hoverClassName="hover:text-[var(--bcc-success)]"
           ariaLabel="Share (demo, view-only)"
           soon
         />

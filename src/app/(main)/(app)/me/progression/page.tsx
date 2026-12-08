@@ -31,7 +31,7 @@ export default async function ProgressionPage() {
   const profile = await getUser(session.user.handle, session.bccToken);
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <FileRail handle={profile.handle} />
 
       <header className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-12">
@@ -51,7 +51,7 @@ export default async function ProgressionPage() {
       <div className="px-7">
         <StandingFileBody profile={profile} />
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -61,7 +61,7 @@ function FileRail({ handle }: { handle: string }) {
       <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-7 py-3">
         <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
           <span className="bcc-rail-dot" aria-hidden />
-          <span>OPERATOR &nbsp;//&nbsp; STANDING</span>
+          <span>MEMBER &nbsp;//&nbsp; STANDING</span>
           <span className="text-bcc-text">@{handle.toUpperCase()}</span>
         </span>
         <span className="bcc-mono text-bcc-text-secondary">

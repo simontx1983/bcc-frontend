@@ -48,12 +48,16 @@
 import { RankChip } from "@/components/profile/RankChip";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
 import type {
+  Card,
   ReputationTier,
   DivergenceState,
   ReliabilityStandingPublic,
 } from "@/lib/api/types";
+import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 
 interface ReputationSummaryPanelProps {
+  /** Omit the repeated score when the detail header already presents it. */
+  showHeadline?: boolean;
   /**
    * §J.6 composite headline. Absent in Phase 1 increments before the
    * synthesis layer ships; component renders empty-state copy.
@@ -85,6 +89,15 @@ interface ReputationSummaryPanelProps {
   reputationVolatile: boolean | undefined;
   /** §J.6 derived signal — open dispute + content-report total. */
   unresolvedClaimsCount: number | undefined;
+  /**
+   * The card's `score_state` (contract §3.2). `"unscored"` puts the words
+   * "No score yet" where the number goes, so the page never shows a 50 in
+   * one place and "No score yet" in its header (Phillip, 2026-12-03). The
+   * divergence phrase still sits beside it: it answers a different question
+   * (how many attestations), and the two can disagree. Absent and `null`
+   * render the number, as before.
+   */
+  scoreState?: Card["score_state"];
 }
 
 const DIVERGENCE_LABEL: Record<DivergenceState, string> = {
@@ -116,10 +129,17 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
 
   return (
     <section aria-label="Reputation summary" className="flex flex-col gap-4">
-      <ReputationHeadline
-        score={props.reputationScore}
-        divergenceState={props.divergenceState ?? null}
-      />
+      {props.showHeadline !== false ? (
+        <ReputationHeadline
+          score={props.reputationScore}
+          divergenceState={props.divergenceState ?? null}
+          unscored={props.scoreState === "unscored"}
+        />
+      ) : props.divergenceState != null ? (
+        <p className="bcc-mono text-bcc-text-secondary">
+          {DIVERGENCE_LABEL[props.divergenceState]}
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <StandingChip isInGoodStanding={props.isInGoodStanding} />
@@ -167,9 +187,12 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
 function ReputationHeadline({
   score,
   divergenceState,
+  unscored,
 }: {
   score: number | undefined;
   divergenceState: DivergenceState | null;
+  /** Nothing has moved the score yet: the words replace the number. */
+  unscored: boolean;
 }) {
   if (score === undefined) {
     return (
@@ -192,13 +215,23 @@ function ReputationHeadline({
       <span className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary">
         REPUTATION
       </span>
-      <div className="flex items-baseline gap-3">
-        <span
-          className="bcc-stencil text-bcc-text leading-none"
-          style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
-        >
-          {score}
-        </span>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {unscored ? (
+          // Smaller than the number: three words in the side column's width.
+          <span
+            className="bcc-stencil text-bcc-text leading-none"
+            style={{ fontSize: "clamp(1.25rem, 2.2vw, 1.75rem)" }}
+          >
+            {CARD_NO_SCORE_YET}
+          </span>
+        ) : (
+          <span
+            className="bcc-stencil text-bcc-text leading-none"
+            style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
+          >
+            {score}
+          </span>
+        )}
         {phrase !== null && (
           <span className="bcc-mono text-bcc-text-secondary">{phrase}</span>
         )}

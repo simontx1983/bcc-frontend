@@ -13,7 +13,7 @@ import { MyDisputesList } from "@/components/disputes/MyDisputesList";
 
 export function DisputesRoom() {
   return (
-    <main className="mx-auto max-w-[1200px] px-7 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-7 pb-24 pt-12">
       <div className="border-b border-dashed border-bcc-border pb-3">
         <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
           <span className="bcc-rail-dot" aria-hidden />
@@ -39,6 +39,6 @@ export function DisputesRoom() {
       <div className="mt-10">
         <MyDisputesList />
       </div>
-    </main>
+    </div>
   );
 }

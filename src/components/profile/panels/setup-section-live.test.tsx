@@ -25,6 +25,9 @@ vi.mock("@/components/profile/ReliabilityMirrorBody", () => ({
     <div data-testid="reliability-body" data-marker={reliability.marker} />
   ),
 }));
+vi.mock("@/hooks/useMeReliability", () => ({
+  useMeReliability: () => ({ data: undefined, isPending: false, isError: true, error: null, refetch: vi.fn() }),
+}));
 
 const { SetupPanel } = await import("@/components/profile/panels/SetupPanel");
 

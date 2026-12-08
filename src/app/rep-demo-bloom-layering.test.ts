@@ -37,12 +37,11 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 const CSS = read("src/app/globals.css");
 const DEMO = read("src/components/onboarding/reputation-demo/DemoAuthorCard.tsx");
-
-const stripComments = (s: string) =>
-  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(?<!:)\/\/.*$/gm, "");
 
 // ─────────────────────────────────────────────────────────────────────────
 // Extractors + detectors
@@ -55,7 +54,7 @@ const stripComments = (s: string) =>
  */
 function ruleBodies(css: string, selector: string): string[] {
   const re = new RegExp(`\\${selector}\\s*\\{[^}]*\\}`, "g");
-  return [...css.matchAll(re)].map((m) => stripComments(m[0]));
+  return [...css.matchAll(re)].map((m) => stripComments(m[0], "globals.css"));
 }
 
 /** The first (base) rule body for a selector. */

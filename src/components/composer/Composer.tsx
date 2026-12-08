@@ -47,7 +47,7 @@
  * FeedRankingService hydration. No optimistic insert.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { counterToneClass } from "@/lib/counter-tone";
@@ -63,11 +63,14 @@ import {
   MENTION_LISTBOX_ID,
   useComposerState,
 } from "@/components/composer/useComposerState";
+import { PostedNotice } from "@/components/composer/PostedNotice";
 import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
-import { humanizeCode } from "@/lib/api/errors";
+import { DisabledReason } from "@/components/ui/DisabledReason";
+import { buttonRoleClass } from "@/components/ui/button-roles";
+import { humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
 import {
   MENTIONS_PER_POST_MAX,
@@ -131,6 +134,16 @@ export interface ComposerProps {
    * to ask before throwing the draft away (H3).
    */
   onDraftChange?: (hasDraft: boolean) => void;
+  /**
+   * Called with the new post's activity id (null when the server sent
+   * no usable one) on a successful post, just before `onClose`; it links
+   * as `/post/{actId}`. Inline variant only: the modal is the review
+   * dialog (F-561: review-only), and a review is not a post with a
+   * permalink of its own here.
+   * A host that closes on success (NewPostTrigger's Dialog) unmounts the
+   * composer's own "Posted" line, so it shows its own from this.
+   */
+  onPosted?: (actId: number | null) => void;
   /**
    * Inline-variant props for the collapsed-row identity treatment.
    * All optional — when missing, the composer falls back to a quiet
@@ -215,6 +228,7 @@ export function Composer({
   startExpanded,
   hosted,
   onDraftChange,
+  onPosted,
   viewerAvatarUrl,
   viewerHandle,
   viewerDisplayName,
@@ -268,6 +282,7 @@ export function Composer({
         hosted={hosted}
         onClose={onClose}
         onDraftChange={onDraftChange}
+        onPosted={onPosted}
       />
     );
   }
@@ -386,6 +401,8 @@ interface InlineStatusComposerProps {
   onClose?: (() => void) | undefined;
   /** See ComposerProps.onDraftChange. */
   onDraftChange?: ((hasDraft: boolean) => void) | undefined;
+  /** See ComposerProps.onPosted. */
+  onPosted?: ((actId: number | null) => void) | undefined;
 }
 
 // Sprint 2 civic prompts + the §3.3.12 mention listbox id moved to
@@ -421,7 +438,10 @@ const VISIBILITY_OPTIONS: ReadonlyArray<{
   {
     key: "public_group",
     label: "PUBLIC GROUP",
-    description: "Anyone can see it on the group page.",
+    // F-317 M-gr5: true in every group. Non-members read open and closed
+    // groups' pages, but a secret group's page is members-only (§4.7.6),
+    // so "anyone can see it" was false there.
+    description: "Anyone who can open the group page can see it.",
   },
   {
     key: "public_all",
@@ -446,7 +466,9 @@ function InlineStatusComposer({
   hosted,
   onClose,
   onDraftChange,
+  onPosted,
 }: InlineStatusComposerProps) {
+  const attachmentReasonId = useId();
   // Phase 3.3 split — the entire form state machine (expand/collapse,
   // prompt rotation, body + validation, photo/GIF attachment slots,
   // §3.3.12 mention detection, and the submit dispatch) lives in
@@ -454,6 +476,8 @@ function InlineStatusComposer({
   const {
     expanded,
     setExpanded,
+    posted,
+    triggerRef,
     promptIndex,
     setPromptPaused,
     content,
@@ -499,7 +523,7 @@ function InlineStatusComposer({
     hasGif,
     hasAttachment,
     placeholder,
-  } = useComposerState({ groupId, hallFeed, pageId, initialExpanded: startExpanded, onClose });
+  } = useComposerState({ groupId, hallFeed, pageId, initialExpanded: startExpanded, onClose, onPosted });
 
   // H3: report "is there a draft?" to a host that can dismiss us itself.
   const hasDraft = content.trim() !== "" || hasAttachment;
@@ -547,7 +571,7 @@ function InlineStatusComposer({
       */}
       <div
         className={
-          "bcc-panel flex flex-col rounded-2xl p-2 shadow-[var(--bcc-shadow-md)] transition-colors sm:p-3 " +
+          "bcc-panel bcc-field-frame flex flex-col rounded-2xl p-2 shadow-[var(--bcc-shadow-md)] transition-colors sm:p-3 " +
           (expanded ? "gap-2" : "gap-0 sm:gap-2") + " " +
           (hasAttachment ? "border-blueprint/40" : "")
         }
@@ -610,29 +634,18 @@ function InlineStatusComposer({
                       />
                     </span>
                   )}
-                  {expanded && !isPageScoped && (
-                    // Design-only stub — where this post will be published.
-                    // Not wired to any destination/visibility logic yet;
-                    // revisit once the backend has a "post destinations"
-                    // contract (see [[project-homepage-redesign]] deferred
-                    // follow-up on the composer post-type/destination switcher).
-                    <button
-                      type="button"
-                      aria-label="Post destination: the Floor"
-                      title="Post destination (coming soon)"
-                      className="bcc-mono inline-flex w-fit items-center gap-1 self-start rounded-full bg-[var(--bcc-surface-active)] px-2 py-[3px] text-[9px] tracking-[0.18em] text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]"
-                    >
+                  {expanded && !isPageScoped && groupId === undefined && (
+                    // Where this post goes: the Floor. A plain label, not a
+                    // control (F-258 M7). It was a focusable button with a
+                    // dropdown chevron that did nothing, and it also showed in
+                    // GROUP composers, where a post does not go to the Floor
+                    // (those already say "Post to this group…"). A destination
+                    // switcher waits on a backend "post destinations" contract
+                    // ([[project-homepage-redesign]]).
+                    <span className="bcc-mono inline-flex w-fit items-center self-start rounded-full bg-[var(--bcc-surface-active)] px-2 py-[3px] text-[9px] tracking-[0.18em] text-[var(--bcc-text-secondary)]">
+                      <span className="sr-only">Posting to the </span>
                       FLOOR
-                      <svg width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden>
-                        <path
-                          d="M1.5 3L4 5.5L6.5 3"
-                          stroke="currentColor"
-                          strokeWidth="1.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </button>
+                    </span>
                   )}
                 </div>
               )}
@@ -669,6 +682,7 @@ function InlineStatusComposer({
             <div className="min-h-0 overflow-hidden">
               <button
                 type="button"
+                ref={triggerRef}
                 onClick={() => setExpanded(true)}
                 onMouseEnter={() => setPromptPaused(true)}
                 onMouseLeave={() => setPromptPaused(false)}
@@ -778,7 +792,7 @@ function InlineStatusComposer({
               // overflowing content), which left a permanent sliver at
               // the card's bottom edge when collapsed. A child's margin
               // is ordinary overflowing content and collapses cleanly.
-              className="mt-2 w-full resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60"
+              className="bcc-field-frame-input mt-2 w-full resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60"
             />
 
             {/*
@@ -921,7 +935,7 @@ function InlineStatusComposer({
                   className={
                     "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
                     (hasPhoto
-                      ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent)]"
+                      ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                       : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
                   }
                 >
@@ -942,7 +956,7 @@ function InlineStatusComposer({
                     className={
                       "bcc-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[9px] transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
                       (hasGif || gifPickerOpen
-                        ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent)]"
+                        ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                         : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
                     }
                   >
@@ -956,6 +970,7 @@ function InlineStatusComposer({
                   type="button"
                   disabled
                   aria-label="Poll — coming soon"
+                  aria-describedby={attachmentReasonId}
                   title="Poll — coming soon"
                   className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
                 >
@@ -969,6 +984,7 @@ function InlineStatusComposer({
                   type="button"
                   disabled
                   aria-label="Location — coming soon"
+                  aria-describedby={attachmentReasonId}
                   title="Location — coming soon"
                   className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
                 >
@@ -1010,12 +1026,7 @@ function InlineStatusComposer({
                 type="submit"
                 disabled={!canSubmit}
                 aria-disabled={!canSubmit}
-                className={
-                  "bcc-stencil inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] tracking-[0.18em] transition sm:px-4 " +
-                  (canSubmit
-                    ? "bg-[var(--bcc-accent)] text-[var(--bcc-text-inverse)] hover:opacity-90"
-                    : "cursor-not-allowed bg-[var(--bcc-surface-active)] text-[var(--bcc-text-muted)]")
-                }
+                className={`${buttonRoleClass("primary", !canSubmit)} shrink-0`}
               >
                 {isPending ? "POSTING…" : "POST"}
                 {!isPending && (
@@ -1031,6 +1042,12 @@ function InlineStatusComposer({
                 )}
               </button>
             </footer>
+
+            {!isPageScoped && (
+              <DisabledReason id={attachmentReasonId}>
+                Polls and location attachments are not available yet.
+              </DisabledReason>
+            )}
 
             <LongFormOffer
               length={length}
@@ -1063,6 +1080,11 @@ function InlineStatusComposer({
         </form>
         </div>
       </div>
+
+      {/* F-258 M6: "Posted — View post" after a successful submit. Outside
+          the card (whose click expands the composer) and outside its flex
+          gap. Cleared when a new draft opens. */}
+      <PostedNotice posted={posted} className="px-2" />
     </section>
   );
 }
@@ -1136,13 +1158,21 @@ function ModalCore({
         ? { kind: "entity", pageId: reviewTargetId }
         : null;
 
+  // F-561 (testnet audit): opened from WRITE A REVIEW, the dialog showed an
+  // UPDATE / REVIEW switcher, inviting a status post from a review button.
+  // A composer opened FOR a review target is a review dialog: no switcher.
+  // Every other modal composer keeps both tabs.
+  const reviewOnly = initialMode === "review" && reviewTarget !== null;
+
   return (
     <>
-      <ComposerTabs
-        mode={mode}
-        onChange={requestMode}
-        reviewAvailable={reviewAvailable}
-      />
+      {!reviewOnly && (
+        <ComposerTabs
+          mode={mode}
+          onChange={requestMode}
+          reviewAvailable={reviewAvailable}
+        />
+      )}
       {mode === "status" && (
         <StatusForm onSubmitSuccess={onSubmitSuccess} onDraftChange={reportDraft} />
       )}
@@ -1322,12 +1352,7 @@ function StatusForm({
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
-          className={
-            "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
-            (canSubmit
-              ? "bg-ink text-cardstock hover:bg-blueprint"
-              : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-          }
+          className={buttonRoleClass("primary", !canSubmit)}
         >
           {mutation.isPending ? "Posting…" : "POST TO THE FLOOR"}
         </button>
@@ -1349,46 +1374,23 @@ function StatusForm({
 // reviewer can never mis-target their post.
 // ─────────────────────────────────────────────────────────────────────
 
-/**
- * Review-surface error copy (§γ: each call site owns its copy map;
- * never render err.message).
- *
- * `bcc_forbidden` here is the VOTE-pipeline denial, not the
- * write_review gate: PostsService::createReview surfaces every
- * VoteEligibilityException as bcc_forbidden — the downvote tier gate
- * ("trusted or elite only"), the identity-verification gate, the daily
- * downvote cap, and the fraud/coordination gates
- * (bcc-trust app/Domain/Core/Services/Vote/VoteEligibilityChecker.php).
- * The composer-wide humanizeError copy ("keep watching cards…")
- * describes the write_review unlock, which can't fire from this form —
- * ReviewCallout only opens the modal when `can_review` is already true.
- * So the copy leads with the gates that CAN fire. If the backend ever
- * grows distinct codes per gate (it should), split this entry.
+/*
+ * Each grade's hue colours its MARK (the dot and the selected bar), never
+ * its label: the label stays in the theme text colour (doctrine §5.4,
+ * "colour the mark, not the word"). Every mark clears 3:1 on the card in
+ * both themes. NEUTRAL was `--blueprint`, a theme-blind dark blue at
+ * 1.09:1 on the dark card, so its label and bar all but vanished in dark
+ * mode (UI audit B-03).
  */
-function humanizeReviewError(err: unknown): string {
-  return humanizeCode(
-    err,
-    {
-      bcc_unauthorized: "Sign in to post a review.",
-      bcc_invalid_request: "That review can't be sent — check the grade and body.",
-      bcc_forbidden:
-        "This review was blocked by a trust-safety gate. Caution reviews require trusted or elite standing and a verified identity (linked wallet or GitHub), and downvotes are capped daily.",
-      bcc_rate_limited: "Slow down — wait a moment before posting again.",
-      bcc_unavailable: "Reviews are temporarily unavailable. Try again shortly.",
-    },
-    "Couldn't post your review. Try again.",
-  );
-}
-
-const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
+export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   key: ReviewGrade;
   label: string;
   description: string;
-  accent: string;
+  mark: string;
 }> = [
-  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", accent: "var(--verified)" },
-  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", accent: "var(--blueprint)" },
-  { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  accent: "var(--bcc-text-safety)" },
+  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", mark: "var(--verified)" },
+  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", mark: "var(--bcc-text-secondary)" },
+  { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  mark: "var(--bcc-text-safety)" },
 ];
 
 /**
@@ -1500,15 +1502,17 @@ function ReviewForm({
                 className={
                   "rounded-sm border px-3 py-3 text-left transition " +
                   (active
-                    ? "border-bcc-accent bg-bcc-surface-hover"
+                    ? "border-[var(--bcc-accent-indicator)] bg-bcc-surface-hover"
                     : "border-bcc-border bg-bcc-surface-hover hover:border-bcc-border-strong")
                 }
-                style={active ? { boxShadow: `inset 0 -3px 0 ${opt.accent}` } : {}}
+                style={active ? { boxShadow: `inset 0 -3px 0 ${opt.mark}` } : {}}
               >
-                <span
-                  className="bcc-stencil block text-[12px] tracking-[0.2em]"
-                  style={{ color: opt.accent }}
-                >
+                <span className="bcc-stencil flex items-center gap-2 text-[12px] tracking-[0.2em] text-bcc-text">
+                  <span
+                    aria-hidden
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: opt.mark }}
+                  />
                   {opt.label}
                 </span>
                 <span className="mt-1 block font-serif text-[13px] text-bcc-text-secondary">
@@ -1538,7 +1542,7 @@ function ReviewForm({
           rows={6}
           maxLength={REVIEW_BODY_MAX_LENGTH + 200}
           disabled={pending}
-          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60 sm:min-h-[140px]"
+          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
         />
         <p className={`bcc-mono mt-1 text-[11px] ${counterTone}`}>
           {length} / {REVIEW_BODY_MAX_LENGTH}
@@ -1557,12 +1561,7 @@ function ReviewForm({
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
-          className={
-            "bcc-stencil rounded-sm px-5 py-2.5 text-[12px] tracking-[0.2em] transition " +
-            (canSubmit
-              ? "bg-ink text-cardstock hover:bg-blueprint"
-              : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-          }
+          className={buttonRoleClass("primary", !canSubmit)}
         >
           {pending ? "POSTING REVIEW…" : "POST REVIEW"}
         </button>

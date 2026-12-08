@@ -27,6 +27,7 @@ import { type ComponentType, useEffect, useLayoutEffect, useRef, useState } from
 import { BoltIcon, SparklesIcon } from "@/components/feed/actionIcons";
 import { WatchIcon } from "@/components/icons/registry";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useRovingTabs } from "@/hooks/useRovingTabs";
 import { FOLLOW_COPY } from "@/lib/copy";
 import type { FeedScope } from "@/lib/api/types";
 
@@ -45,6 +46,7 @@ const TABS: ReadonlyArray<{ scope: FeedScope; label: string; Icon: TabIcon }> = 
   { scope: "following", label: FOLLOW_COPY.state,  Icon: WatchIcon },
   { scope: "signals",   label: "Signals",          Icon: BoltIcon },
 ];
+const TAB_KEYS = TABS.map(({ scope }) => scope);
 
 /**
  * Fresh scroll delta (px) required to flip state — NOT an absolute
@@ -61,6 +63,7 @@ const COLLAPSE_THRESHOLD = 96;
 
 export function FeedTabs({ active, onChange }: FeedTabsProps) {
   const reducedMotion = usePrefersReducedMotion();
+  const { setRef, onKeyDown } = useRovingTabs(TAB_KEYS, onChange);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -201,7 +204,7 @@ export function FeedTabs({ active, onChange }: FeedTabsProps) {
           onClick={handleExpandTap}
           aria-label={`Change feed (${activeTab?.label ?? "For You"}) — tap to open`}
           className={
-            "flex h-[42px] w-[42px] items-center justify-center rounded-full text-[var(--bcc-accent)] " +
+            "flex h-11 w-11 items-center justify-center rounded-full text-[var(--bcc-accent-text)] " +
             (reducedMotion ? "" : "motion-safe:transition-opacity motion-safe:duration-200")
           }
           style={{
@@ -255,13 +258,16 @@ export function FeedTabs({ active, onChange }: FeedTabsProps) {
                 key={scope}
                 ref={(el) => {
                   tabRefs.current[i] = el;
+                  setRef(scope)(el);
                 }}
                 role="tab"
                 aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
                 type="button"
                 onClick={() => onChange(scope)}
+                onKeyDown={(event) => onKeyDown(event, i)}
                 className={
-                  "bcc-stencil relative z-10 flex flex-1 items-center justify-center gap-1.5 px-2 py-2 text-center text-[11px] transition-colors duration-150 sm:text-[12px] " +
+                  "bcc-stencil relative z-10 flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-2 py-2 text-center text-[11px] transition-colors duration-150 sm:text-[12px] " +
                   (isActive ? "text-[var(--bcc-text-inverse)]" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]")
                 }
               >

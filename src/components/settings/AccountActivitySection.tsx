@@ -25,6 +25,7 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useAccountActivity } from "@/hooks/useAccount";
 import type { AccountActivityItem } from "@/lib/api/types";
 import { formatRelativeTime } from "@/lib/format";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 /**
  * The load-failure line is deliberately explicit that a failure is not
@@ -141,7 +142,7 @@ export function AccountActivitySection() {
           <button
             type="button"
             onClick={() => void refetch()}
-            className="bcc-mono border border-bcc-border px-2 py-1 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface"
+            className={BUTTON_ROLE.quiet}
           >
             Try again
           </button>

@@ -20,6 +20,9 @@ export const LEGAL = {
   /** Registered legal entity that operates the service. */
   entity: "Blue Collar Labs LLC",
 
+  /** Registered trade name (DBA) the entity does business as. */
+  dba: "Blue Collar Crypto",
+
   /** Governing law + venue for disputes. Materially affects enforceability. */
   jurisdiction: "Texas, USA",
 
@@ -33,7 +36,7 @@ export const LEGAL = {
   privacyEmail: "privacy@bluecollarcrypto.io",
 
   /** Effective + last-updated date shown on every document. */
-  effectiveDate: "1 July 2026",
+  effectiveDate: "2 December 2026",
 
   /** Public site origin, used in copy. */
   siteUrl: "https://bluecollarcrypto.io",

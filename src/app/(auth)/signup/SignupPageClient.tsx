@@ -5,7 +5,8 @@
  *
  * On success: POST /auth/signup returns {ok, email}. No JWT is minted —
  * the user must verify their email before they can log in. We redirect
- * them to /verify-email?email=<email> to complete the flow.
+ * them to /verify-email to complete the flow, with the address in
+ * sessionStorage, never the URL (lib/auth/pending-verification-email).
  *
  * Handle validation: client-side regex gives instant feedback.
  * Server is authoritative — catches "already taken" via bcc_conflict.
@@ -22,11 +23,13 @@ import { type FormEvent, useState } from "react";
 import { AuthCard, AuthDivider, SSOButton } from "@/components/auth/AuthCard";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { captureAnalyticsEvent, noteSignupCompleted } from "@/lib/analytics/posthog";
 import { signup } from "@/lib/api/auth-endpoints";
-import { BccApiError } from "@/lib/api/types";
+import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
 import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
+import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Email, password, and handle are all required.",
@@ -36,7 +39,15 @@ const ERROR_COPY: Record<string, string> = {
   bcc_rate_limited:    "Too many signups from this network. Wait a minute.",
   bcc_internal_error:  "Server error. Try again.",
   bcc_unknown:         "Sign-up failed. Try again, or contact support if the issue persists.",
+  // UI audit B-09: the request never reached the server.
+  [NETWORK_ERROR_CODE]: NETWORK_ERROR_COPY,
 };
+
+/** Refusals about the handle alone: shown on the handle field, not in the form-level message. */
+const HANDLE_CODES = new Set(["bcc_invalid_handle", "bcc_handle_reserved"]);
+
+/** The form-level error message's id. */
+const ERROR_ID = "signup-error";
 
 export function SignupPageClient() {
   const router = useRouter();
@@ -49,16 +60,43 @@ export function SignupPageClient() {
   const [error, setError]             = useState<string | null>(null);
   /** A refusal of the password alone (F-294), shown on its field. */
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  /** The server's refusal of the handle alone, shown on its field (B-09). */
+  const [handleError, setHandleError] = useState<string | null>(null);
+  /**
+   * "That handle or email is already taken": the server doesn't say which,
+   * so both fields are marked invalid and described by the message (B-09).
+   */
+  const [conflict, setConflict] = useState(false);
+  /**
+   * The handle rule, read out once when the visitor leaves the field with a
+   * handle that breaks it. The visible hint under the field still updates
+   * as they type, but it is no longer a live region, which made a screen
+   * reader repeat it on every keystroke (B-09).
+   */
+  const [handleAnnouncement, setHandleAnnouncement] = useState("");
   const [submitting, setSubmitting]   = useState(false);
+  const focusAfterRender = useFocusRequest();
 
   const handleErrorKind = checkHandleLocal(handle);
   const handleValid     = handleErrorKind === null;
   const handleHint      = formatHandleHint(handle, handleErrorKind);
+  /** The local rule is broken (as the visitor types), or the server refused the handle. */
+  const handleInvalid   = (!handleValid && handle.length > 0) || handleError !== null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setPasswordError(null);
+    setHandleError(null);
+    setConflict(false);
+    // The button stays enabled (B-09): a disabled one couldn't say why. A
+    // handle the browser's own checks let through (required, 3–20) but the
+    // local rule refuses is caught here, before the request and its event.
+    if (!handleValid) {
+      setHandleAnnouncement("");
+      focusAfterRender("handle");
+      return;
+    }
     setSubmitting(true);
     captureAnalyticsEvent("signup_started", { method: "password" });
 
@@ -73,19 +111,29 @@ export function SignupPageClient() {
       });
     } catch (err) {
       setSubmitting(false);
-      if (err instanceof BccApiError && err.code === PASSWORD_BREACHED_CODE) {
+      const code = authErrorCode(err);
+      if (code === PASSWORD_BREACHED_CODE) {
         setPasswordError(PASSWORD_BREACHED_COPY);
-      } else if (err instanceof BccApiError) {
-        // §γ — unmapped codes fall back to generic copy, never err.message.
-        setError(ERROR_COPY[err.code] ?? "Sign-up failed. Try again.");
+        focusAfterRender("password");
+      } else if (HANDLE_CODES.has(code)) {
+        setHandleError(ERROR_COPY[code] ?? null);
+        focusAfterRender("handle");
       } else {
-        setError("Sign-up failed. Try again.");
+        // §γ — unmapped codes fall back to generic copy, never err.message.
+        setError(ERROR_COPY[code] ?? "Sign-up failed. Try again.");
+        if (code === "bcc_conflict") {
+          setConflict(true);
+          focusAfterRender("email");
+        } else {
+          focusAfterRender(ERROR_ID);
+        }
       }
       return;
     }
 
     setSubmitting(false);
-    router.replace(`/verify-email?email=${encodeURIComponent(trimmedEmail)}`);
+    stashPendingVerificationEmail(trimmedEmail);
+    router.replace("/verify-email");
   }
 
   return (
@@ -127,7 +175,12 @@ export function SignupPageClient() {
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setConflict(false);
+            }}
+            aria-invalid={conflict || undefined}
+            aria-describedby={conflict ? ERROR_ID : undefined}
             className="bcc-auth-input"
           />
         </div>
@@ -147,8 +200,11 @@ export function SignupPageClient() {
                 setPassword(e.target.value);
                 setPasswordError(null);
               }}
-              aria-invalid={passwordError !== null}
-              aria-describedby={passwordError !== null ? "password-error" : undefined}
+              // `|| undefined`, not `false`: an explicit aria-invalid="false"
+              // overrode the browser's own invalid state for a too-short
+              // password (B-09).
+              aria-invalid={passwordError !== null || undefined}
+              aria-describedby={passwordError !== null ? "password-error password-rule" : "password-rule"}
               className="bcc-auth-input bcc-auth-input--has-icon"
             />
             <button
@@ -164,7 +220,7 @@ export function SignupPageClient() {
               )}
             </button>
           </div>
-          <span className="bcc-auth-hint">8+ characters</span>
+          <span id="password-rule" className="bcc-auth-hint">8+ characters</span>
           <PasswordStrengthMeter password={password} />
           {passwordError !== null && (
             <span id="password-error" role="alert" className="bcc-auth-hint bcc-auth-hint--error">
@@ -186,17 +242,37 @@ export function SignupPageClient() {
               autoComplete="username"
               placeholder="your-handle"
               value={handle}
-              onChange={(e) => setHandle(e.target.value.toLowerCase())}
+              onChange={(e) => {
+                setHandle(e.target.value.toLowerCase());
+                setHandleError(null);
+                setConflict(false);
+                setHandleAnnouncement("");
+              }}
+              onBlur={() => {
+                setHandleAnnouncement(!handleValid && handle.length > 0 ? handleHint : "");
+              }}
+              aria-invalid={handleInvalid || conflict || undefined}
+              aria-describedby={
+                handleError !== null ? "handle-error handle-hint" : conflict ? `${ERROR_ID} handle-hint` : "handle-hint"
+              }
               className="bcc-auth-input bcc-auth-handle-input"
             />
           </div>
+          {/* The rule, or what breaks it. A description of the field, not a
+              live region (B-09): the sr-only status below says it once, on
+              leaving the field. */}
           <span
+            id="handle-hint"
             className={`bcc-auth-hint ${!handleValid && handle.length > 0 ? "bcc-auth-hint--error" : ""}`}
-            role={!handleValid && handle.length > 0 ? "alert" : undefined}
-            aria-live="polite"
           >
             {handleHint}
           </span>
+          {handleError !== null && (
+            <span id="handle-error" className="bcc-auth-hint bcc-auth-hint--error">
+              {handleError}
+            </span>
+          )}
+          <span role="status" className="sr-only">{handleAnnouncement}</span>
         </div>
 
         <div className="bcc-auth-field">
@@ -216,12 +292,12 @@ export function SignupPageClient() {
         </div>
 
         {error !== null && (
-          <p role="alert" className="bcc-auth-error">{error}</p>
+          <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">{error}</p>
         )}
 
         <button
           type="submit"
-          disabled={submitting || !handleValid}
+          disabled={submitting}
           className="bcc-auth-submit"
         >
           {submitting ? "Creating account…" : "Create account"}

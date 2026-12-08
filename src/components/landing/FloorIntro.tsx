@@ -7,10 +7,14 @@
  * Full-bleed marketing surface on the page-chrome token system — replaces
  * the old workshop-palette (cardstock/safety/weld) FloorIntro entirely.
  * Server component shell; small "use client" islands carry the animated
- * pieces (embers canvas, scroll-reveal, count-up, magnetic CTAs) so the
- * RSC surface stays large. The live ledger and marquee are pure CSS
- * (`@keyframes` loops over server-rendered doubled lists) — no client JS
- * needed for either.
+ * pieces (embers canvas, scroll-reveal, magnetic CTAs) so the RSC surface
+ * stays large. The ledger (real events from /floor/ledger, server-fetched)
+ * and the marquee are pure CSS (`@keyframes` loops over server-rendered
+ * doubled lists) — no client JS needed for either.
+ *
+ * The hero had a "0 boosted accounts · 0 sponsored grades · 100% earned"
+ * stat row. It was removed on 2026-12-03 (credibility audit #7): at a
+ * glance "0 … 0" read as "no users", and nothing backed the 100%.
  *
  * The demo trading-card section is deliberately NOT here — deferred until
  * the card redesign lands (see the handover appendix for the reference
@@ -19,8 +23,8 @@
 
 import { X } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
-import { LandingCountUp } from "@/components/landing/LandingCountUp";
 import { LandingEmbers } from "@/components/landing/LandingEmbers";
 import { LandingFloorPeek } from "@/components/landing/LandingFloorPeek";
 import { LandingLedger } from "@/components/landing/LandingLedger";
@@ -41,7 +45,7 @@ export function FloorIntro() {
         <Hero />
 
         <section className="bcc-ldg-section">
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">
+          <LandingReveal as="h2" className="bcc-ldg-eyebrow">
             What the floor stands for
           </LandingReveal>
           <Pillars />
@@ -134,25 +138,12 @@ function Hero() {
             Sign In
           </Link>
         </div>
-        <div className="bcc-ldg-stats">
-          <div>
-            <div className="n">0</div>
-            <div className="k">Boosted accounts</div>
-          </div>
-          <div>
-            <div className="n">0</div>
-            <div className="k">Sponsored grades</div>
-          </div>
-          <div>
-            <div className="n">
-              <LandingCountUp target={100} suffix="%" />
-            </div>
-            <div className="k">Earned on-chain</div>
-          </div>
-        </div>
       </div>
 
-      <LandingLedger />
+      {/* Real events or nothing (§4.36); the hero renders without waiting. */}
+      <Suspense fallback={null}>
+        <LandingLedger />
+      </Suspense>
     </section>
   );
 }
@@ -171,17 +162,17 @@ const PILLARS: readonly Pillar[] = [
   {
     no: "01",
     title: "Earned, not bought",
-    copy: "No paid placement. No sponsored grades. No buying your way to legendary. Every mark came from a real person who worked with you.",
+    copy: "No paid placement. No sponsored grades. Elite is earned through reputation, not purchased. Reviews and vouches build the record.",
   },
   {
     no: "02",
-    title: "Verified human",
-    copy: "Wallet on-chain. History on file. Community vouching baked in. Bot farms can't fake their way into a real reputation here.",
+    title: "Backed by members",
+    copy: "Members can verify a wallet, review their experience and vouch for people they know. Each signal adds context to a reputation.",
   },
   {
     no: "03",
     title: "Built in public",
-    copy: "Every review, every dispute, every attestation — on the record. No back-room moderation. No silent shadowbans.",
+    copy: "Explore the reviews, disputes and attestations available on each page. Read the record before deciding who to work with.",
   },
 ] as const;
 
@@ -213,12 +204,12 @@ interface LoopStep {
 const LOOP: readonly LoopStep[] = [
   { n: "Step 01", verb: "Discover", line: "Find real operators doing real work." },
   { n: "Step 02", verb: "Signal", line: "Vote, attest, or dispute." },
-  { n: "Step 03", verb: "Record", line: "Everything is tracked. Nothing disappears." },
-  { n: "Step 04", verb: "Compound", line: "Your accuracy builds your weight." },
+  { n: "Step 03", verb: "Record", line: "Reviews and attestations build a reputation record." },
+  { n: "Step 04", verb: "Compound", line: "Your participation builds a record over time." },
   {
     n: "Step 05",
     verb: "Access →",
-    line: "Higher trust unlocks reviews, disputes & attestations.",
+    line: "Your standing determines which actions are available.",
   },
 ] as const;
 
@@ -230,7 +221,7 @@ function Loop() {
           <LandingReveal as="p" className="bcc-ldg-eyebrow" style={{ marginBottom: 0 }}>
             The trust engine
           </LandingReveal>
-          <LandingReveal as="h2">Five moves. The chain remembers everything.</LandingReveal>
+          <LandingReveal as="h2">Five moves. Build a record of trust.</LandingReveal>
         </div>
         <LandingReveal as="p">
           Your signal earns its weight. Discover real operators, act on what you see, and compound the record over time.
@@ -240,7 +231,7 @@ function Loop() {
         {LOOP.map((step, i) => (
           <LandingReveal key={step.n} delayMs={i * 60} className="bcc-ldg-step" as="div">
             <div className="s">{step.n}</div>
-            <h4>{step.verb}</h4>
+            <h3>{step.verb}</h3>
             <p>{step.line}</p>
           </LandingReveal>
         ))}
@@ -262,7 +253,10 @@ function FloorNow() {
           On the floor right now
         </span>
         <span className="bcc-ldg-fh-rule" aria-hidden />
-        <Link href="/directory">See the whole floor →</Link>
+        {/* The peek shows posts, so this leads to the feed, which is
+            members-only: guests (the only visitors here; signed-in "/"
+            renders the feed) sign up for it. */}
+        <Link href="/signup">Join to see the whole floor →</Link>
       </LandingReveal>
       <LandingFloorPeek />
     </div>

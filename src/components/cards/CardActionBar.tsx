@@ -38,8 +38,8 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import type { MouseEvent, ReactNode } from "react";
-import { useEffect, useId, useState } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   WatchIcon,
@@ -55,11 +55,12 @@ import type {
   CardCommunityDossier,
   CardKind,
 } from "@/lib/api/types";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
-import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
+import { SIGN_IN_REASON_CODES, isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import {
   isNeverClaimedValidator,
   resolveValidatorMessageAction,
@@ -81,6 +82,25 @@ function vouchTargetKind(kind: CardKind): AttestationTargetKind | undefined {
     case "creator":   return "creator_card";
     default:          return undefined;
   }
+}
+
+/** The pills' accent (border and fill). */
+const PILL_ACCENT = "var(--bcc-accent)";
+
+/**
+ * A pill's colours: `--pill-color` paints its border and fill; `--pill-text`
+ * its label. The accent is too light to read as text on a light card, so an
+ * accent pill's label takes the accent's text value (UI audit B-03); any
+ * other colour (verified) already reads as text and is used as is.
+ */
+export function pillStyle(color: string): CSSProperties {
+  return {
+    ["--pill-color" as string]: color,
+    ["--pill-text" as string]: color === PILL_ACCENT ? "var(--bcc-accent-text)" : color,
+    // The active pill's label on its own fill: dark on the light accent
+    // (--bcc-on-accent), the theme inverse on verified, which reads either way.
+    ["--pill-on" as string]: color === PILL_ACCENT ? "var(--bcc-on-accent)" : "var(--bcc-text-inverse)",
+  };
 }
 
 /**
@@ -141,7 +161,7 @@ function ActionPill({
         onClick();
       }}
       className={`bcc-card-pill${active ? " bcc-card-pill-on" : ""}`}
-      style={{ ["--pill-color" as string]: color }}
+      style={pillStyle(color)}
     >
       {icon}
       {active ? (
@@ -180,12 +200,28 @@ function ActionPill({
  * pill is unavailable, or why an action failed. The LATEST event wins: a
  * locked-pill tap replaces an earlier error and vice versa. An explanation
  * fades after a few seconds; a failure stays until the next event.
+ *
+ * #276 follow-ups:
+ *  - Each notice records which pill raised it (`source`), and only THAT
+ *    pill is described by the line. Before, a Vouch failure also became
+ *    Watch's description, and a screen reader read it on the wrong pill.
+ *  - Every event gets a new `seq`; its text is a fresh `<span key={seq}>`
+ *    inside a region that stays mounted (PillNoticeLine), so the same
+ *    failure twice in a row is announced again. Before, identical text
+ *    never re-announced.
  */
-type PillNotice = { text: string; tone: "status" | "alert"; at: number };
+type PillNoticeSource = "watch" | "vouch" | "message" | "join";
+type PillNotice = {
+  text: string;
+  tone: "status" | "alert";
+  source: PillNoticeSource;
+  seq: number;
+};
 
 function usePillNotice() {
   const id = useId();
   const [notice, setNotice] = useState<PillNotice | null>(null);
+  const seq = useRef(0);
   useEffect(() => {
     if (notice === null || notice.tone !== "status") return;
     const timer = setTimeout(() => setNotice(null), 4000);
@@ -194,30 +230,67 @@ function usePillNotice() {
   return {
     id,
     notice,
-    show: (text: string, tone: "status" | "alert" = "status") =>
-      setNotice({ text, tone, at: Date.now() }),
+    show: (text: string, source: PillNoticeSource, tone: "status" | "alert" = "status") => {
+      seq.current += 1;
+      setNotice({ text, tone, source, seq: seq.current });
+    },
+    /** The line's id for the pill that raised the notice; undefined for any other. */
+    describes: (source: PillNoticeSource): string | undefined =>
+      notice !== null && notice.source === source ? id : undefined,
     clear: () => setNotice(null),
   };
 }
 
+/** How long a freshly mounted notice region stays empty before its text. */
+export const NOTICE_FILL_DELAY_MS = 50;
+
+/**
+ * The notice line. A live region inserted already holding its text is
+ * often not read (NVDA/Chrome, VoiceOver), so this one mounts EMPTY and the
+ * first text arrives a beat later. Call sites key it by TONE, so a status
+ * and an alert are never one element changing role. Within a tone the
+ * region stays mounted and each event's text is a fresh `<span key={seq}>`,
+ * so a repeat is an insertion into a region that already exists.
+ */
 function PillNoticeLine({ id, notice }: { id: string; notice: PillNotice }) {
+  const [shown, setShown] = useState<PillNotice | null>(null);
+  const filled = useRef(false);
+  useEffect(() => {
+    if (!filled.current) {
+      filled.current = true;
+      let fired = false;
+      const timer = setTimeout(() => {
+        fired = true;
+        setShown(notice);
+      }, NOTICE_FILL_DELAY_MS);
+      return () => {
+        clearTimeout(timer);
+        // StrictMode (dev) runs this cleanup before the timer fires and then
+        // the effect again: reset, so the re-run waits too instead of filling
+        // a just-mounted region at once.
+        if (!fired) filled.current = false;
+      };
+    }
+    setShown(notice);
+    return undefined;
+  }, [notice]);
   return (
     <p
       id={id}
       role={notice.tone}
       className="bcc-mono basis-full text-center text-[10px] leading-snug tracking-[0.06em] text-bcc-text-secondary"
     >
-      {notice.text}
+      {shown !== null && <span key={shown.seq}>{shown.text}</span>}
     </p>
   );
 }
 
 /**
- * Denial codes that mean "you're signed out". F-321: a signed-out viewer's
- * Watch / Vouch pill is a link to sign in (and back), not a dead control.
- * Page cards send `signin_required`; other surfaces use `auth_required`.
+ * Denial codes that mean "you're signed out" (lib/permissions). F-321: a
+ * signed-out viewer's Watch / Vouch / Join pill is a link to sign in (and
+ * back), not a dead control.
  */
-const SIGN_IN_CODES: ReadonlySet<string> = new Set(["signin_required", "auth_required"]);
+const SIGN_IN_CODES = SIGN_IN_REASON_CODES;
 
 function SignInPill({
   color,
@@ -240,7 +313,7 @@ function SignInPill({
       aria-label={ariaLabel}
       onClick={onClick}
       className="bcc-card-pill"
-      style={{ ["--pill-color" as string]: color }}
+      style={pillStyle(color)}
     >
       {icon}
       <span>{label}</span>
@@ -254,16 +327,37 @@ const VISIBLE_DENIAL_CODES: ReadonlySet<string> = new Set([
   "sender_chat_disabled",
 ]);
 
+/**
+ * How the Message control looks: "pill" on a card's action row, "button"
+ * (the secondary button role, like a validator page's Message) in a detail
+ * header, where a pill's `flex: 1` collapsed it beside the 44px Watch.
+ */
+export type MessageLook = "pill" | "button";
+
+const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: string; style?: CSSProperties }> = {
+  pill: {
+    className: "bcc-card-pill bcc-card-pill-message",
+    lockedClassName: "bcc-card-pill bcc-card-pill-message",
+    style: pillStyle(PILL_ACCENT),
+  },
+  // Locked, the shared gated look (readable text, a dashed edge), as on the
+  // Vouch / Back / Report cluster beside it in the header. It was the
+  // allowed button's accent outline, which read as live.
+  button: { className: BUTTON_ROLE.secondary, lockedClassName: `${BUTTON_SIZE} ${BUTTON_GATED}` },
+};
+
 export function MessagePill({
   permissions,
   recipientId,
   recipientName,
   onLocked,
+  look = "pill",
 }: {
   permissions: unknown;
   recipientId: number;
   recipientName: string;
   onLocked: (reason: string) => void;
+  look?: MessageLook;
 }) {
   const allowed = isAllowed(permissions, "can_message");
   const hint = unlockHint(permissions, "can_message");
@@ -291,13 +385,14 @@ export function MessagePill({
   if (!allowed) {
     // Narrowing doesn't carry across the two guards above; the early
     // return already proved this is a non-empty string.
-    return <DisabledMessagePill hint={hint ?? ""} hintId={hintId} onLocked={onLocked} />;
+    return <DisabledMessagePill hint={hint ?? ""} hintId={hintId} onLocked={onLocked} look={look} />;
   }
 
   return (
     <MessageLinkPill
       href={`/messages/new?to_user=${recipientId}`}
       ariaLabel={`Message ${recipientName}`}
+      look={look}
     />
   );
 }
@@ -356,10 +451,12 @@ function MessageLinkPill({
   href,
   ariaLabel,
   title,
+  look = "pill",
 }: {
   href: string;
   ariaLabel: string;
   title?: string | undefined;
+  look?: MessageLook;
 }) {
   return (
     <Link
@@ -369,8 +466,8 @@ function MessageLinkPill({
       // The card body is a link on grid surfaces; an action must never
       // navigate it. Harmless where suppressBodyLink is set.
       onClick={(e: MouseEvent) => e.stopPropagation()}
-      className="bcc-card-pill bcc-card-pill-message"
-      style={{ ["--pill-color" as string]: "var(--bcc-accent)" }}
+      className={MESSAGE_LOOK[look].className}
+      style={MESSAGE_LOOK[look].style}
     >
       <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
       <span>Message</span>
@@ -383,12 +480,14 @@ function DisabledMessagePill({
   hintId,
   ariaLabel,
   onLocked,
+  look = "pill",
 }: {
   hint: string;
   hintId: string;
   ariaLabel?: string | undefined;
   /** F-321: a tap shows the reason under the pills (no hover on a phone). */
   onLocked: (reason: string) => void;
+  look?: MessageLook;
 }) {
   return (
     <>
@@ -406,8 +505,8 @@ function DisabledMessagePill({
           e.stopPropagation();
           onLocked(hint);
         }}
-        className="bcc-card-pill bcc-card-pill-message"
-        style={{ ["--pill-color" as string]: "var(--bcc-accent)" }}
+        className={MESSAGE_LOOK[look].lockedClassName}
+        style={MESSAGE_LOOK[look].style}
       >
         <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
         <span>Message</span>
@@ -451,11 +550,13 @@ export function ActionBar({
   // room for a line. Keyed on the error code, never err.message.
   const watchError = hostOwnsWatch ? null : viewerWatch.error;
 
+  const [watchAttempt, setWatchAttempt] = useState(0);
   const handleWatchClick = () => {
     if (onPull !== undefined) {
       onPull(card);
       return;
     }
+    setWatchAttempt((n) => n + 1);
     viewerWatch.toggle();
   };
 
@@ -552,20 +653,24 @@ export function ActionBar({
   const { show: showNotice } = pillNotice;
   // A failure is the latest event when it happens: it replaces whatever
   // the line was saying.
+  // `watchAttempt` re-fires it when a retry fails with the SAME copy in
+  // the same render (useViewerWatch's no-handle case clears and re-sets
+  // the error synchronously, so the value never changes).
   useEffect(() => {
-    if (watchError !== null) showNotice(watchError, "alert");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on a new error only
-  }, [watchError]);
+    if (watchError !== null) showNotice(watchError, "watch", "alert");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on a new error or attempt only
+  }, [watchError, watchAttempt]);
   useEffect(() => {
-    if (vouchError !== null) showNotice(vouchError, "alert");
+    if (vouchError !== null) showNotice(vouchError, "vouch", "alert");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on a new error only
   }, [vouchError]);
   /** A locked pill was tapped: its reason replaces any earlier failure. */
-  const explain = (reason: string) => {
+  const explain = (reason: string, source: PillNoticeSource) => {
     viewerWatch.clearError();
     setVouchError(null);
-    showNotice(reason);
+    showNotice(reason, source);
   };
+  const explainMessage = (reason: string) => explain(reason, "message");
   const shownNotice = pillNotice.notice;
 
   // A member card's `id` IS the user id (CardViewService emits
@@ -588,7 +693,7 @@ export function ActionBar({
     >
       {watchNeedsSignIn ? (
         <SignInPill
-          color="var(--bcc-accent)"
+          color={PILL_ACCENT}
           icon={<WatchIcon size={14} strokeWidth={1.9} aria-hidden />}
           label="Watch"
           ariaLabel={`Sign in to watch ${card.name}`}
@@ -597,12 +702,12 @@ export function ActionBar({
         />
       ) : (
       <ActionPill
-        color="var(--bcc-accent)"
+        color={PILL_ACCENT}
         active={effectivePulled}
         disabled={false}
         locked={!watchAllowed}
-        describedBy={shownNotice !== null ? pillNotice.id : undefined}
-        onLocked={() => explain(watchLockedReason)}
+        describedBy={pillNotice.describes("watch")}
+        onLocked={() => explain(watchLockedReason, "watch")}
         title={
           watchError ??
           (watchAllowed
@@ -624,7 +729,7 @@ export function ActionBar({
 
       {/* Vouch is absent on community cards entirely — the community bar
           below renders Join in this slot instead. */}
-      {neverClaimedValidator && <ValidatorMessagePill card={card} onLocked={explain} />}
+      {neverClaimedValidator && <ValidatorMessagePill card={card} onLocked={explainMessage} />}
 
       {targetKind !== undefined && !neverClaimedValidator && vouchNeedsSignIn && (
         <SignInPill
@@ -643,14 +748,14 @@ export function ActionBar({
           active={hasVouched}
           disabled={vouchPending}
           locked={!canVouch && !hasVouched}
-          describedBy={shownNotice !== null ? pillNotice.id : undefined}
-          onLocked={() => explain(vouchLockedReason)}
+          describedBy={pillNotice.describes("vouch")}
+          onLocked={() => explain(vouchLockedReason, "vouch")}
           title={
             vouchError ??
             (canVouch || hasVouched
               ? hasVouched
                 ? `You vouch for ${card.name}. Click to withdraw.`
-                : `Vouch for ${card.name} — back this operator.`
+                : `Vouch for ${card.name} — ${targetKind === "user_profile" ? "back this member." : "back this page."}`
               : vouchLockedReason)
           }
           icon={<VouchIcon size={14} strokeWidth={1.9} aria-hidden />}
@@ -672,7 +777,9 @@ export function ActionBar({
       {/* F-321: the reason a tapped pill is unavailable, or why an action
           failed — readable on touch. Sits under the pills; the portrait
           (flex: 1) absorbs the height, as for the Message row below. */}
-      {shownNotice !== null && <PillNoticeLine id={pillNotice.id} notice={shownNotice} />}
+      {shownNotice !== null && (
+        <PillNoticeLine key={shownNotice.tone} id={pillNotice.id} notice={shownNotice} />
+      )}
 
       {/* Second row. NOT a third pill across: CardActionBar's own history
           records that a three-across layout stacked to 132px under 640px
@@ -684,7 +791,7 @@ export function ActionBar({
           permissions={messagePermissions}
           recipientId={card.id}
           recipientName={card.name}
-          onLocked={explain}
+          onLocked={explainMessage}
         />
       )}
     </div>
@@ -746,6 +853,9 @@ const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
   invite_only: "Members join by invitation.",
   trust_threshold: "Your standing is below what this community requires.",
   not_eligible: "You can't join this community.",
+  // bcc-trust #908: every join door refuses a suspended account. The pill
+  // keeps its "Join" label (locked); the reason is the server's hint.
+  suspended: "Your account is suspended.",
   unavailable: JOIN_UNKNOWN_COPY,
 };
 
@@ -875,8 +985,8 @@ export function CommunityActionBar({
         active={isMember}
         disabled={joinDisabled}
         locked={locked}
-        describedBy={pillNotice.notice !== null ? pillNotice.id : undefined}
-        onLocked={() => pillNotice.show(joinTitle)}
+        describedBy={pillNotice.describes("join")}
+        onLocked={() => pillNotice.show(joinTitle, "join")}
         title={joinTitle}
         icon={<JoinIcon size={14} strokeWidth={1.9} aria-hidden />}
         idleLabel={joinLabel}
@@ -898,7 +1008,9 @@ export function CommunityActionBar({
           if (onJoin !== undefined) onJoin(card);
         }}
       />
-      {pillNotice.notice !== null && <PillNoticeLine id={pillNotice.id} notice={pillNotice.notice} />}
+      {pillNotice.notice !== null && (
+        <PillNoticeLine key={pillNotice.notice.tone} id={pillNotice.id} notice={pillNotice.notice} />
+      )}
     </div>
   );
 }

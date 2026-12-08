@@ -31,6 +31,10 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 
+import {
+  MEMBERSHIP_REQUESTS_ANCHOR,
+  canManageMembership,
+} from "@/components/groups/membership-gate";
 import { Avatar } from "@/components/identity/Avatar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
@@ -52,17 +56,6 @@ import {
   type GroupOutstandingInviteItem,
 } from "@/lib/api/types";
 import { formatRelativeTime } from "@/lib/format";
-
-/**
- * Whether the viewer decides who gets into this group. The server's
- * `can_manage_membership` (closed and secret groups) when present; on a
- * backend without it, `pending_request_count` is non-null for exactly the
- * same viewers, but only on closed groups.
- */
-export function canManageMembership(group: GroupDetailResponse): boolean {
-  if (typeof group.can_manage_membership === "boolean") return group.can_manage_membership;
-  return group.pending_request_count !== null && group.pending_request_count !== undefined;
-}
 
 type DecisionAction = "approve" | "deny" | "invite" | "revoke";
 
@@ -116,7 +109,11 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
     group.pending_request_count !== null && group.pending_request_count !== undefined;
 
   return (
-    <section aria-labelledby={`membership-admin-${group.id}`} className="bcc-panel flex flex-col gap-8 p-5 sm:p-6">
+    <section
+      id={MEMBERSHIP_REQUESTS_ANCHOR}
+      aria-labelledby={`membership-admin-${group.id}`}
+      className="bcc-panel flex scroll-mt-24 flex-col gap-8 p-5 sm:p-6"
+    >
       <header>
         <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">OWNERS &amp; MANAGERS</span>
         <h2 id={`membership-admin-${group.id}`} className="bcc-stencil mt-1 text-2xl text-bcc-text">
@@ -179,9 +176,24 @@ function JoinRequestRow({
 }) {
   const router = useRouter();
   const name = displayName(item.display_name, item.handle);
-  const approve = useApproveJoinRequestMutation();
-  const deny = useDenyJoinRequestMutation();
   const [confirmingDeny, setConfirmingDeny] = useState(false);
+  // Success callbacks live on the hooks, not on mutate(): TanStack skips a
+  // mutate() callback when the observer has no listener yet, which happens
+  // if the tap lands before this row's subscription effect runs.
+  const approve = useApproveJoinRequestMutation({
+    onSuccess: () => {
+      onDone(`${name} is now a member.`);
+      // The page's request count and roster are server-rendered.
+      router.refresh();
+    },
+  });
+  const deny = useDenyJoinRequestMutation({
+    onSuccess: () => {
+      setConfirmingDeny(false);
+      onDone(`Request from ${name} denied.`);
+      router.refresh();
+    },
+  });
   const busy = approve.isPending || deny.isPending;
 
   return (
@@ -194,16 +206,7 @@ function JoinRequestRow({
           onClick={() => {
             approve.reset();
             deny.reset();
-            approve.mutate(
-              { groupId, userId: item.id },
-              {
-                onSuccess: () => {
-                  onDone(`${name} is now a member.`);
-                  // The page's request count and roster are server-rendered.
-                  router.refresh();
-                },
-              },
-            );
+            approve.mutate({ groupId, userId: item.id });
           }}
           aria-label={`Approve ${name}`}
           className={PRIMARY_BUTTON}
@@ -240,16 +243,7 @@ function JoinRequestRow({
           pending={deny.isPending}
           onConfirm={() => {
             deny.reset();
-            deny.mutate(
-              { groupId, userId: item.id },
-              {
-                onSuccess: () => {
-                  setConfirmingDeny(false);
-                  onDone(`Request from ${name} denied.`);
-                  router.refresh();
-                },
-              },
-            );
+            deny.mutate({ groupId, userId: item.id });
           }}
           onCancel={() => {
             deny.reset();
@@ -331,7 +325,7 @@ function InvitePicker({ groupId }: { groupId: number }) {
           onChange={(e) => setInput(e.target.value)}
           aria-describedby={hintId}
           autoComplete="off"
-          className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text outline-none focus:border-bcc-accent"
+          className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text focus:border-bcc-accent"
         />
       </label>
       <p id={hintId} className="bcc-mono text-[10px] leading-snug text-bcc-text-secondary">
@@ -387,7 +381,8 @@ function InviteCandidateRow({
   invited: boolean;
   onInvited: (name: string) => void;
 }) {
-  const invite = useInviteToGroupMutation();
+  // On the hook, not on mutate() (see JoinRequestRow).
+  const invite = useInviteToGroupMutation({ onSuccess: () => onInvited(name) });
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
       <PersonCell handle={handle} name={name} avatarUrl={avatarUrl} meta={`@${handle}`} />
@@ -396,7 +391,7 @@ function InviteCandidateRow({
         disabled={invite.isPending || invited}
         onClick={() => {
           invite.reset();
-          invite.mutate({ groupId, userId }, { onSuccess: () => onInvited(name) });
+          invite.mutate({ groupId, userId });
         }}
         aria-label={invited ? `Invited ${name}` : `Invite ${name}`}
         className={PRIMARY_BUTTON}

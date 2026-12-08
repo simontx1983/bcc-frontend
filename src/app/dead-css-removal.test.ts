@@ -38,6 +38,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const CSS = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8");
 
 /**
@@ -45,7 +47,7 @@ const CSS = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8")
  * these selectors. `globals.css` carries a historical note that mentions
  * `.bcc-card-interactive` in prose, and prose is not a style rule.
  */
-const RULES = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+const RULES = stripComments(CSS, "src/app/globals.css");
 
 /** The exact removal set. Machine-readable on purpose. */
 const DELETED: readonly string[] = [
@@ -123,14 +125,31 @@ const DELETED: readonly string[] = [
   "bcc-tier-trusted",
 ];
 
-/** Token-exact so a longer name that merely starts the same cannot match. */
-const present = (cls: string) =>
-  new RegExp(`(?<![-\w])\.${cls}(?![-\w])`).test(RULES);
+/**
+ * A class selector for `cls`: a literal dot, the name, and no further name
+ * characters, so a longer name that merely starts the same cannot match.
+ * `String.raw` keeps `\.` and `\w` as regex escapes; a plain template
+ * literal drops the backslashes. There's no lookbehind: the dot already
+ * starts the class token, and a word character before it is a compound
+ * selector (`a.bcc-x`), which must still count as present.
+ */
+const classSelector = (cls: string) => new RegExp(String.raw`\.${cls}(?![-\w])`);
+const present = (cls: string) => classSelector(cls).test(RULES);
 
 describe("dead-CSS removal — the scan is honest before it concludes", () => {
   it("read a real stylesheet", () => {
     expect(CSS.length).toBeGreaterThan(100_000);
     expect(CSS).toContain("@tailwind");
+  });
+
+  it("the matcher needs a real dot and the whole name", () => {
+    const m = classSelector("bcc-x");
+    expect(m.test(".bcc-x { color: red; }")).toBe(true);
+    expect(m.test("a.bcc-x:hover { color: red; }")).toBe(true); // compound selector
+    expect(m.test(".bcc-x-y { color: red; }")).toBe(false); // longer name
+    expect(m.test(".bcc-xa { color: red; }")).toBe(false); // longer name
+    expect(m.test("#bcc-x { color: red; }")).toBe(false); // an id, not a class
+    expect(m.test("--bcc-x: red;")).toBe(false); // a custom property
   });
 
   it("the removal set is exactly 72 unique selectors", () => {
@@ -142,6 +161,9 @@ describe("dead-CSS removal — the scan is honest before it concludes", () => {
     // Guards against a broken regex reporting universal absence.
     expect(present("bcc-text-muted")).toBe(true);
     expect(present("bcc-panel")).toBe(true);
+    // ...and only the whole name: a prefix of a present class is absent.
+    expect(present("bcc-text-mute")).toBe(false);
+    expect(present("bcc-pane")).toBe(false);
   });
 });
 
