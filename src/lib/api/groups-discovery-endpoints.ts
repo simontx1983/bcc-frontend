@@ -4,7 +4,8 @@
  * Server-safe (uses `bccFetch` directly) so the /communities server
  * component can fetch during SSR. Anonymous reads are explicitly
  * supported by the backend — pass `null` for the token when no
- * session is present.
+ * session is present. A name search goes through the browser variant,
+ * getGroupsDiscoveryAsClient.
  *
  * Pagination is offset-based (page / page_size). The candidate pool
  * is server-capped at 500 before sort+pagination — deep pagination
@@ -13,7 +14,7 @@
  * and the client doesn't change.
  */
 
-import { bccFetch } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import type { GroupKind, GroupsDiscoveryResponse } from "@/lib/api/types";
 
 export interface GroupsDiscoveryQueryParams {
@@ -48,6 +49,30 @@ export function getGroupsDiscovery(
   token: string | null,
   signal?: AbortSignal
 ): Promise<GroupsDiscoveryResponse> {
+  return bccFetch<GroupsDiscoveryResponse>(groupsDiscoveryPath(params), {
+    method: "GET",
+    token,
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
+/**
+ * The same read from the browser, with the viewer's own session. The
+ * Communities name search uses it (useGroupsDiscoverySearch): a search is
+ * rate-limited per viewer, and the server's requests all come from the
+ * frontend's host, so signed-out searches made there would share one limit.
+ */
+export function getGroupsDiscoveryAsClient(
+  params: GroupsDiscoveryQueryParams = {},
+  signal?: AbortSignal
+): Promise<GroupsDiscoveryResponse> {
+  return bccFetchAsClient<GroupsDiscoveryResponse>(groupsDiscoveryPath(params), {
+    method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
+function groupsDiscoveryPath(params: GroupsDiscoveryQueryParams): string {
   const search = new URLSearchParams();
   if (params.q !== undefined && params.q !== "") {
     search.set("q", params.q);
@@ -68,11 +93,5 @@ export function getGroupsDiscovery(
     search.set("page_size", String(params.page_size));
   }
   const qs = search.toString();
-  const path = qs === "" ? "groups" : `groups?${qs}`;
-
-  return bccFetch<GroupsDiscoveryResponse>(path, {
-    method: "GET",
-    token,
-    ...(signal !== undefined ? { signal } : {}),
-  });
+  return qs === "" ? "groups" : `groups?${qs}`;
 }

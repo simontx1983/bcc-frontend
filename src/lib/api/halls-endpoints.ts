@@ -37,6 +37,30 @@ export function getHalls(
   token: string | null,
   signal?: AbortSignal
 ): Promise<HallsResponse> {
+  return bccFetch<HallsResponse>(hallsListPath(params), {
+    method: "GET",
+    token,
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
+/**
+ * The same list from the browser, with the viewer's own session: the
+ * Communities name search (useHallsSearch). A search is rate-limited per
+ * viewer, and the server's requests all come from the frontend's host,
+ * so signed-out searches made there would share one limit.
+ */
+export function getHallsAsClient(
+  params: HallsQueryParams = {},
+  signal?: AbortSignal
+): Promise<HallsResponse> {
+  return bccFetchAsClient<HallsResponse>(hallsListPath(params), {
+    method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
+function hallsListPath(params: HallsQueryParams): string {
   const search = new URLSearchParams();
   if (params.q !== undefined && params.q !== "") {
     search.set("q", params.q);
@@ -51,13 +75,7 @@ export function getHalls(
     search.set("chain", params.chain);
   }
   const qs = search.toString();
-  const path = qs === "" ? "halls" : `halls?${qs}`;
-
-  return bccFetch<HallsResponse>(path, {
-    method: "GET",
-    token,
-    ...(signal !== undefined ? { signal } : {}),
-  });
+  return qs === "" ? "halls" : `halls?${qs}`;
 }
 
 /**
