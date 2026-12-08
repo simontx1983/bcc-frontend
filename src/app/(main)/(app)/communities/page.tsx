@@ -96,6 +96,8 @@ const KIND_TAB_COPY: Record<
   {
     title: string;
     lede: string;
+    /** On the page after the lede, not in the share description. */
+    note?: string;
     emptyLabel: string;
     emptyTitle: string;
     emptyBody: string;
@@ -105,6 +107,9 @@ const KIND_TAB_COPY: Record<
   halls: {
     title: "Halls · Blue Collar Crypto",
     lede: "Official communities for a chain or a shared subject.",
+    // Setting a primary Hall lives only on the Hall's own page, next to
+    // Join; there is no settings surface for it.
+    note: "Open a Hall to join it, and set one as your primary from that Hall’s page; you can hold membership in many.",
     emptyLabel: "NO HALLS",
     emptyTitle: "No Halls match these filters.",
     emptyBody: "Clear the filters to browse all communities.",
@@ -152,7 +157,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   if (params.tab === "halls") {
     return staticPageMetadata({
       title: "Halls · Blue Collar Crypto",
-      description: "Per-chain rooms where members organize, hang, and bias their feeds.",
+      description: KIND_TAB_COPY.halls.lede,
       path: HALLS_TAB_HREF,
     });
   }
@@ -264,10 +269,15 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
       {(kindTab !== null || (total !== undefined && total > 0)) && (
         <section className="mx-auto mt-6 flex max-w-[1440px] flex-col gap-2 px-6 sm:px-8">
           {kindTab !== null && (
-            <p className="max-w-2xl font-serif text-bcc-text-secondary">{KIND_TAB_COPY[kindTab].lede}</p>
+            <p className="max-w-2xl font-serif text-bcc-text-secondary">
+              {KIND_TAB_COPY[kindTab].lede}
+              {KIND_TAB_COPY[kindTab].note !== undefined && ` ${KIND_TAB_COPY[kindTab].note}`}
+            </p>
           )}
           {total !== undefined && total > 0 && (
-            <p className="bcc-mono text-bcc-text-secondary">
+            // break-words: a long query with no spaces, from a pasted link,
+            // wraps instead of running off a phone's screen.
+            <p className="bcc-mono break-words text-bcc-text-secondary">
               {total.toLocaleString()} {total === 1 ? "COMMUNITY" : "COMMUNITIES"}
               {q !== "" && ` MATCHING "${q.toUpperCase()}"`}
             </p>

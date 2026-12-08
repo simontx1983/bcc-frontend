@@ -19,6 +19,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { BccApiError } from "@/lib/api/types";
+
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn() }));
 const discovery = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -234,6 +236,29 @@ describe("the group-type filter", () => {
     expect(search).toHaveAttribute("maxLength", "100");
     expect(search).toHaveValue("workshop");
     expect(search.closest("form")).toContainElement(screen.getByRole("button", { name: "Search" }));
+  });
+
+  it("a rate-limited search keeps the filters and says to try again, inline", async () => {
+    discovery.fn.mockRejectedValue(new BccApiError("bcc_rate_limited", "x", 429, null));
+    await show({ q: "forge" });
+    const region = screen.getByRole("region", { name: "Community results" });
+    expect(within(region).getByRole("alert")).toHaveTextContent("Loading too fast — give it a moment and try again.");
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue("forge");
+    expect(typeGroup()).toBeInTheDocument();
+  });
+
+  it("a long query wraps in the results line instead of running off a phone", async () => {
+    discovery.fn.mockResolvedValue(listPage(1, 3, 1, 3));
+    const q = "x".repeat(100);
+    await show({ q });
+    expect(screen.getByText(`3 COMMUNITIES MATCHING "${q.toUpperCase()}"`).className.split(" ")).toContain("break-words");
+  });
+
+  it("Halls keeps the primary-Hall hint on the page, not in its share description", async () => {
+    await show({ tab: "halls" });
+    expect(screen.getByText(/^Official communities for a chain or a shared subject\. Open a Hall to join it, and set one as your primary from that Hall.s page; you can hold membership in many\.$/)).toBeInTheDocument();
+    const meta = await generateMetadata({ searchParams: Promise.resolve({ tab: "halls" }) });
+    expect(meta.description).toBe("Official communities for a chain or a shared subject.");
   });
 
   it("uses the existing Hall listing for All, and the membership-aware listing for My Halls", async () => {
