@@ -58,16 +58,25 @@ import type {
  * members. Shown only on the member's OWN file and only when the server
  * says exactly `true` (it sends null to anyone else, and null is "no
  * answer", never false).
+ *
+ * The copy below states the limit's real shape, from contract 3.1
+ * `standing.reach_limited`: it is wider than "feeds" (the author's own wall
+ * and the permalink too, which answers not-found), it has exactly one
+ * documented exception (an NFT holder room lifts it for that room's ACTIVE
+ * members), and the member is never excluded from their own view, which is
+ * why the limit is invisible without this field. Comments and reviews are
+ * untouched: the caution/risky exclusion list has four consumers server-side
+ * and all of them are feed readers.
  */
 export function reachLimitedForSelf(profile: MemberProfile): boolean {
   return profile.is_self === true && profile.standing?.reach_limited === true;
 }
 
 export const REACH_LIMITED_NOTE =
-  "While your trust tier is Caution or Risky, other members don't see your posts: not in feeds, on your file, or by link. You still see them here. Your comments and reviews aren't affected. Your tier follows your trust score, and this lifts on its own when your tier rises above Caution.";
+  "While your trust tier is Caution or Risky, other members don't see your posts: not in feeds, on your file, or by link. The one exception is an NFT holder room you're an active member of, where the room still sees what you post there. You still see your posts everywhere, which is why this is easy to miss. Your comments and reviews aren't affected. Your tier follows your trust score, and this lifts on its own when your tier rises above Caution.";
 
 export const REACH_LIMITED_ACTIVITY =
-  "Posts you write are visible only to you while your reach is limited; your comments and reviews still reach other members.";
+  "While your reach is limited, other members don't see the posts you write, apart from an NFT holder room you're an active member of; your comments and reviews still reach them.";
 
 function ReachLimitedNote() {
   return (

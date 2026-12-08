@@ -84,6 +84,23 @@ describe("the reach-limited note", () => {
     expect(screen.queryByText(REACH_LIMITED_ACTIVITY, { exact: false })).toBeNull();
   });
 
+  // Contract 3.1 `standing.reach_limited` documents ONE exception: an NFT
+  // holder room lifts the limit for that room's ACTIVE members. Copy that
+  // says flatly "nobody sees your posts" would tell a member their posts are
+  // hidden where they are not, which is the worse way to be wrong.
+  it("both strings carry the room exception, so neither promises more privacy than there is", () => {
+    for (const copy of [REACH_LIMITED_NOTE, REACH_LIMITED_ACTIVITY]) {
+      expect(copy).toContain("NFT holder room");
+      expect(copy).toContain("active member");
+    }
+  });
+
+  // The asymmetry this field exists for: the member keeps seeing their own
+  // posts, so the limit is invisible to them unless they are told.
+  it("the note says the member still sees their own posts", () => {
+    expect(REACH_LIMITED_NOTE).toContain("You still see your posts");
+  });
+
   it("the copy carries no dates or counts", () => {
     for (const copy of [REACH_LIMITED_NOTE, REACH_LIMITED_ACTIVITY]) {
       expect(copy).not.toMatch(/\d|until|days?\b|week|month/i);
