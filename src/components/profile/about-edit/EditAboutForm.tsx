@@ -43,6 +43,7 @@ import { AboutSeeAll } from "@/components/profile/about/AboutCard";
 import { MembershipRows } from "@/components/profile/about/AboutSections";
 import { SettingsSaveStatus, saveStatusFrom } from "@/components/settings/SettingsSaveStatus";
 import { humanizeBioError } from "@/components/settings/profile/BioEditor";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { MY_PRIVACY_QUERY_KEY } from "@/hooks/useMyPrivacy";
 import { useProfilePrefs, useUpdateProfilePrefs } from "@/hooks/useProfilePrefs";
@@ -304,7 +305,7 @@ export function EditAboutForm({
               SLOT — "+ ADD A NODE" → the nodes search page, once one exists. */}
           <ul className="flex flex-col divide-y divide-bcc-border">
             <li>
-              <Link href={`/validators?${claimQuery}` as Route} className={ACTION_LINK_CLASS}>
+              <Link href={`/explore?${claimQuery}` as Route} className={ACTION_LINK_CLASS}>
                 + Add a validator
               </Link>
             </li>
@@ -372,7 +373,9 @@ export function EditAboutForm({
               type="button"
               onClick={handleCancel}
               disabled={!dirty || saving}
-              className="bcc-stencil inline-flex min-h-[44px] items-center rounded-sm border border-bcc-border-strong px-4 text-[13px] uppercase tracking-[0.08em] text-bcc-text hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+              // The shared roles (UI audit A9): Cancel quiet, Save primary,
+              // each dimmed by `.bcc-btn:disabled` until there's a change.
+              className={BUTTON_ROLE.quiet}
             >
               Cancel
             </button>
@@ -380,12 +383,7 @@ export function EditAboutForm({
               type="button"
               onClick={() => void handleSave()}
               disabled={!dirty || saving}
-              className={
-                "bcc-stencil inline-flex min-h-[44px] items-center rounded-sm px-4 text-[13px] uppercase tracking-[0.08em] disabled:cursor-not-allowed " +
-                (dirty && !saving
-                  ? "bg-bcc-accent text-bcc-on-accent hover:bg-bcc-accent-light"
-                  : "bg-bcc-surface-hover text-bcc-text-secondary")
-              }
+              className={BUTTON_ROLE.primary}
             >
               {saving ? "Saving…" : "Save changes"}
             </button>

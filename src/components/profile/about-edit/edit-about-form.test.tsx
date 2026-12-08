@@ -231,7 +231,8 @@ describe("EditAboutForm", () => {
     const ret = encodeURIComponent("/u/alice/about/edit");
     expect(within(operator).getByRole("link", { name: "+ Add a validator" })).toHaveAttribute(
       "href",
-      `/validators?claim=1&return=${ret}`,
+      // The validators directory is /explore (Structure A; /validators only forwards there).
+      `/explore?claim=1&return=${ret}`,
     );
     const halls = within(container).getByTestId("edit-card-halls");
     expect(within(halls).getByTestId("membership-role").textContent).toBe("Moderator");
