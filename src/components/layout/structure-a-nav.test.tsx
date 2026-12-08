@@ -82,10 +82,10 @@ afterEach(() => {
 });
 
 const primaryNav = () => screen.getByRole("navigation", { name: "Primary navigation" });
-/** Each row's label: the row's first span (a sub-label follows it). */
+/** Each row's label: the row's first span. */
 const rowLabels = (nav: HTMLElement) =>
   within(nav).getAllByRole("link").map((a) => a.firstElementChild?.textContent?.trim() ?? "");
-/** The sub-label of the row whose label is `label`, or null. */
+/** A second word drawn after the row's label (the retired sub-label), or null: no row has one. */
 function subLabel(nav: HTMLElement, label: string): string | null {
   const row = within(nav)
     .getAllByRole("link")
