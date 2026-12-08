@@ -266,6 +266,22 @@ describe("the group-type filter", () => {
     expect(document.activeElement).toBe(all);
   });
 
+  it("keeps the focused search field mounted across a search and CLEAR FILTERS", async () => {
+    // A field re-keyed by q is replaced on every search: Enter, and CLEAR's
+    // focus move onto it, would both end on <body>.
+    const view = await show({ q: "forge" });
+    const search = screen.getByRole("searchbox", { name: "SEARCH" });
+    search.focus();
+    view.rerender(await CommunitiesPage({ searchParams: Promise.resolve({ q: "workshop" }) }));
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toBe(search);
+    expect(document.activeElement).toBe(search);
+    expect(search).toHaveValue("workshop");
+    view.rerender(await CommunitiesPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toBe(search);
+    expect(document.activeElement).toBe(search);
+    expect(search).toHaveValue("");
+  });
+
   it("offers every type as a chip link, in view at once", async () => {
     await show({});
     expect(within(typeGroup()).getAllByRole("link").map((a) => a.textContent)).toEqual([

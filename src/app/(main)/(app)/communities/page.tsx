@@ -64,6 +64,7 @@ import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_SEARCH_INPUT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
+import { SyncedInput } from "@/components/ui/SyncedInput";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
 import type { GroupsDiscoveryPagination } from "@/lib/api/types";
 
@@ -405,7 +406,9 @@ function CommunityFilters({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label htmlFor={SEARCH_INPUT_ID} className={FILTER_LABEL_CLASS}>SEARCH</label>
           <div className="relative">
-            <input key={q} id={SEARCH_INPUT_ID} name="q" type="search" defaultValue={q}
+            {/* Not re-keyed by q: replacing the field would drop the focus a
+                search (Enter) or CLEAR FILTERS leaves on it. */}
+            <SyncedInput id={SEARCH_INPUT_ID} name="q" type="search" defaultValue={q}
               maxLength={100} placeholder="By name…" autoComplete="off"
               className={FILTER_SEARCH_INPUT_CLASS} />
             {/* The field's right 44px is kept clear for this (pr-11). */}
