@@ -1,8 +1,8 @@
 /**
  * ToggleSwitch — the accessible button-as-switch (`role="switch"` +
  * `aria-checked`), lifted from the byte-identical local copies in
- * settings/CommunitiesList and settings/PrivacySettingsForm (the latter
- * still carries its copy; repointing it is a follow-up).
+ * settings/CommunitiesList and settings/PrivacySettingsForm, which both
+ * use this one now.
  *
  * Two looks, one behavior:
  *   - `switch` (default) — the 48×28 track-and-knob the settings panels use.

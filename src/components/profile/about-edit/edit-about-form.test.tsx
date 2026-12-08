@@ -97,7 +97,7 @@ afterEach(() => {
   client.clear();
 });
 
-function renderForm(prefs: Record<string, unknown> = BASE_PREFS) {
+function renderForm(prefs: Record<string, unknown> = BASE_PREFS, groupsTyped = true) {
   api.getProfilePrefs.mockResolvedValue(prefs);
   return render(
     <QueryClientProvider client={client}>
@@ -107,6 +107,7 @@ function renderForm(prefs: Record<string, unknown> = BASE_PREFS) {
         verifications={VERIFICATIONS}
         halls={HALLS}
         groups={GROUPS}
+        groupsTyped={groupsTyped}
         blogTotal={3}
         reviewTotal={4}
       />
@@ -119,7 +120,7 @@ function pill(container: HTMLElement, section: string) {
 }
 
 async function loaded(container: HTMLElement) {
-  await waitFor(() => expect(pill(container, "Groups")).not.toBeDisabled());
+  await waitFor(() => expect(pill(container, "Your bio")).not.toBeDisabled());
 }
 
 const saveButton = (c: HTMLElement) => within(c).getByRole("button", { name: "Save changes" });
@@ -129,7 +130,7 @@ describe("EditAboutForm", () => {
   it("absent prefs read as shown; a stored false reads as hidden", async () => {
     const { container } = renderForm({ ...BASE_PREFS, show_blogs_on_profile: false });
     await loaded(container);
-    for (const section of ["Your bio", "Verifications", "Groups", "Operator / Projects", "reviews you wrote"]) {
+    for (const section of ["Your bio", "Verifications", "Operator / Projects", "Pages you run", "reviews you wrote"]) {
       expect(pill(container, section)).toHaveAttribute("aria-checked", "true");
     }
     expect(pill(container, "Blogs")).toHaveAttribute("aria-checked", "false");
@@ -140,10 +141,10 @@ describe("EditAboutForm", () => {
     await loaded(container);
     expect(saveButton(container)).toBeDisabled();
 
-    fireEvent.click(pill(container, "Groups"));
+    fireEvent.click(pill(container, "Operator / Projects"));
     expect(saveButton(container)).toBeEnabled();
 
-    fireEvent.click(pill(container, "Groups"));
+    fireEvent.click(pill(container, "Operator / Projects"));
     expect(saveButton(container)).toBeDisabled();
   });
 
@@ -151,7 +152,7 @@ describe("EditAboutForm", () => {
     const { container } = renderForm();
     await loaded(container);
 
-    fireEvent.click(pill(container, "Groups"));
+    fireEvent.click(pill(container, "Operator / Projects"));
     fireEvent.click(pill(container, "Your bio"));
     fireEvent.click(pill(container, "reviews you wrote"));
     fireEvent.click(saveButton(container));
@@ -167,7 +168,7 @@ describe("EditAboutForm", () => {
     expect(api.patchProfile).not.toHaveBeenCalled();
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     await waitFor(() => expect(saveButton(container)).toBeDisabled());
-    expect(pill(container, "Groups")).toHaveAttribute("aria-checked", "false");
+    expect(pill(container, "Operator / Projects")).toHaveAttribute("aria-checked", "false");
   });
 
   it("a bio-only edit PATCHes the bio and never the prefs", async () => {
@@ -212,12 +213,13 @@ describe("EditAboutForm", () => {
           verifications={VERIFICATIONS}
           halls={[]}
           groups={[]}
+          groupsTyped
           blogTotal={0}
           reviewTotal={undefined}
         />
       </QueryClientProvider>,
     );
-    expect(pill(container, "Groups")).toBeDisabled();
+    expect(pill(container, "Operator / Projects")).toBeDisabled();
   });
 
   it("never shows a wallet address; reconnect links go to account settings", async () => {
@@ -231,16 +233,15 @@ describe("EditAboutForm", () => {
     for (const link of links) expect(link).toHaveAttribute("href", "/u/me?tab=account");
   });
 
-  it("Operator add-links carry the claim return path; Halls show role labels verbatim", async () => {
+  // No claim or return parameters: nothing reads them (the review agent on #295).
+  it("the add links are plain navigation; Halls show role labels verbatim", async () => {
     const { container } = renderForm();
     await loaded(container);
     const operator = within(container).getByTestId("edit-card-operator");
-    const ret = encodeURIComponent("/u/alice/about/edit");
-    expect(within(operator).getByRole("link", { name: "+ Add a validator" })).toHaveAttribute(
-      "href",
-      // The validators directory is /explore (Structure A; /validators only forwards there).
-      `/explore?claim=1&return=${ret}`,
-    );
+    // The validators directory is /explore (Structure A; /validators only forwards there).
+    expect(within(operator).getByRole("link", { name: "+ Add a validator" })).toHaveAttribute("href", "/explore");
+    const groupsCard = within(container).getByTestId("edit-card-groups");
+    expect(within(groupsCard).getByRole("link", { name: "+ Add a group" })).toHaveAttribute("href", "/communities");
     const halls = within(container).getByTestId("edit-card-halls");
     expect(within(halls).getByTestId("membership-role").textContent).toBe("Moderator");
     expect(halls.textContent).toContain("Roles are set by each Hall.");
@@ -248,16 +249,38 @@ describe("EditAboutForm", () => {
 
   // show_groups_on_profile keeps every Hall on the profile (contract v1.127),
   // so Halls get no pill, and the switch's card says Halls stay.
-  it("Halls have no switch and say they always show; the Groups switch says Halls stay", async () => {
+  it("Halls have no switch and say they always show; the groups switch says Halls stay", async () => {
     const { container } = renderForm();
     await loaded(container);
     const halls = within(container).getByTestId("edit-card-halls");
     expect(within(halls).queryByRole("switch")).toBeNull();
     expect(halls.textContent).toContain("Your Halls always show on your profile.");
     const groups = within(container).getByTestId("edit-card-groups");
-    expect(within(groups).getByRole("switch", { name: "Show on profile: Groups" })).toBeInTheDocument();
+    expect(within(groups).getByRole("switch", { name: "Show on profile: Operator / Projects" })).toBeInTheDocument();
     expect(groups.textContent).toContain("Holders");
     expect(groups.textContent).toContain("Your Halls stay on your profile either way.");
+  });
+
+  // The groups card carries the About groups card's title: "Operator /
+  // Projects" with a "Groups · N" line on a typed backend, "Groups" on an
+  // untyped one (AboutGroupsCard). The operator switch hides no About card,
+  // so its card is named for what it hides (the review agent on #295).
+  it("the groups card takes the About card's title; the operator card says what it hides", async () => {
+    const typed = renderForm();
+    await loaded(typed.container);
+    const groups = within(typed.container).getByTestId("edit-card-groups");
+    expect(within(groups).getByRole("heading", { level: 2 }).textContent).toBe("Operator / Projects");
+    expect(within(groups).getByRole("heading", { level: 3 }).textContent).toBe("Groups · 1");
+    const operator = within(typed.container).getByTestId("edit-card-operator");
+    expect(within(operator).getByRole("heading", { level: 2 }).textContent).toBe("Pages you run");
+    expect(operator.textContent).toContain("the badges on your member card that count the pages you run");
+    typed.unmount();
+
+    const untyped = renderForm(BASE_PREFS, false);
+    await loaded(untyped.container);
+    const plain = within(untyped.container).getByTestId("edit-card-groups");
+    expect(within(plain).getByRole("heading", { level: 2 }).textContent).toBe("Groups · 1");
+    expect(within(plain).getByRole("switch", { name: "Show on profile: Groups" })).toBeInTheDocument();
   });
 
   // The count we have is reviews RECEIVED; the card's switch covers reviews

@@ -3,15 +3,20 @@
 /**
  * EditAboutForm — the Edit About cards (Figma "Handoff v1", dev notes
  * 39–41), in the About page's order: YOUR BIO, VERIFICATIONS, HALLS,
- * GROUPS, OPERATOR / PROJECTS, BLOGS, REVIEWS. Each card but HALLS carries
- * a SHOW ON PROFILE pill bound to one `/me/profile-prefs` field (absent on
- * the wire = shown).
+ * OPERATOR / PROJECTS (the groups; GROUPS on an untyped backend), PAGES YOU
+ * RUN, BLOGS, REVIEWS. Each card but HALLS carries a SHOW ON PROFILE pill
+ * bound to one `/me/profile-prefs` field (absent on the wire = shown). A
+ * card that gates an About card has that card's title, so a switch is
+ * always next to the name of what it hides.
  *
  * HALLS has no pill, because no switch hides them. `show_groups_on_profile`
  * hides the member's OTHER groups and keeps every Hall on the profile, so
  * the home-Hall chip survives it (contract v1.127, F-270). Its pill is on
- * the GROUPS card, and its copy says Halls stay. Hiding one Hall at a time
+ * the groups card, and its copy says Halls stay. Hiding one Hall at a time
  * is `hidden_hall_ids` (v1.181, F-341 PR 3), a follow-up.
+ *
+ * PAGES YOU RUN is `show_operator_on_profile`, which hides no About card:
+ * it zeroes the member card's counts of the pages the member runs.
  *
  * ## Staging
  *
@@ -86,8 +91,10 @@ export interface EditAboutFormProps {
   verifications: MemberProfile["verifications"];
   /** The member's Halls (splitMemberHalls `halls`), server order. */
   halls: MemberHall[];
-  /** Every other group (splitMemberHalls `groups`): what the GROUPS switch hides. */
+  /** Every other group (splitMemberHalls `groups`): what the groups switch hides. */
   groups: MemberHall[];
+  /** splitMemberHalls `typed`: picks the groups card's title, as the About card does. */
+  groupsTyped: boolean;
   blogTotal: number;
   /** `counts.reviews_received` — optional during the v1.49 rollout. */
   reviewTotal: number | undefined;
@@ -99,6 +106,7 @@ export function EditAboutForm({
   verifications,
   halls,
   groups,
+  groupsTyped,
   blogTotal,
   reviewTotal,
 }: EditAboutFormProps) {
@@ -207,8 +215,6 @@ export function EditAboutForm({
 
   const verifiedRows = verificationRows(verifications);
   const encodedHandle = encodeURIComponent(handle);
-  const returnTo = encodeURIComponent(`/u/${encodedHandle}/about/edit`);
-  const claimQuery = `claim=1&return=${returnTo}`;
 
   return (
     <div>
@@ -307,45 +313,54 @@ export function EditAboutForm({
         {/* show_groups_on_profile (v1.127, F-270): off hides every group
             that isn't a Hall from everyone but you; Halls stay. Secret
             groups and holder / delegator groups have their own rules on
-            top, whatever this switch says. */}
+            top, whatever this switch says. Titled as the About card this
+            switch gates (AboutGroupsCard): "Operator / Projects" with a
+            "Groups · N" line on a typed backend, "Groups" on an untyped
+            one (the review agent on #295). */}
         <EditSectionCard
-          label="Groups"
-          count={groups.length}
+          label={groupsTyped ? "Operator / Projects" : "Groups"}
+          count={groupsTyped ? undefined : groups.length}
           testId="edit-card-groups"
           toggle={toggleFor("show_groups_on_profile")}
         >
-          {groups.length > 0 ? (
-            <MembershipRows rows={groups} layout="stacked" />
-          ) : (
-            <p className={NOTE_CLASS}>No other groups to show.</p>
-          )}
+          {groupsTyped && <h3 className={KEY_CLASS}>Groups · {groups.length}</h3>}
+          <div className={groupsTyped ? "mt-2" : undefined}>
+            {groups.length > 0 ? (
+              <MembershipRows rows={groups} layout="stacked" />
+            ) : (
+              <p className={NOTE_CLASS}>No other groups to show.</p>
+            )}
+          </div>
           <p className={`${NOTE_CLASS} mt-3`}>
             This switch covers your groups that aren&apos;t Halls. Your Halls stay on your
             profile either way.
           </p>
+          <Link href={"/communities" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
+            + Add a group
+          </Link>
         </EditSectionCard>
 
+        {/* show_operator_on_profile (v1.151, F-341): off zeroes
+            owned_pages_count / owned_pages_by_type, the badges on the
+            member card that count the pages the member runs. It hides no
+            About card, so the card is named for what it hides, never
+            "Operator / Projects" (the About groups card's title). */}
         <EditSectionCard
-          label="Operator / Projects"
+          label="Pages you run"
           testId="edit-card-operator"
           toggle={toggleFor("show_operator_on_profile")}
         >
-          {/* SLOT — claimed validators / nodes / groups, each "Pending" until
-              checked then "✓ Claimed", with a confirm-before-REMOVE. Not on
-              the backend yet (claims on profile + claim return/pending).
+          {/* SLOT — claimed validators / nodes, each "Pending" until checked
+              then "✓ Claimed", with a confirm-before-REMOVE. Not on the
+              backend yet (claims on profile + claim return/pending).
               SLOT — "+ ADD A NODE" → the nodes search page, once one exists. */}
-          <ul className="flex flex-col divide-y divide-bcc-border">
-            <li>
-              <Link href={`/explore?${claimQuery}` as Route} className={ACTION_LINK_CLASS}>
-                + Add a validator
-              </Link>
-            </li>
-            <li>
-              <Link href={`/communities?${claimQuery}` as Route} className={ACTION_LINK_CLASS}>
-                + Add a group
-              </Link>
-            </li>
-          </ul>
+          <p className={NOTE_CLASS}>
+            This switch covers the badges on your member card that count the pages you run:
+            validators, projects, NFT collections and DAOs.
+          </p>
+          <Link href={"/explore" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
+            + Add a validator
+          </Link>
         </EditSectionCard>
 
         <EditSectionCard
