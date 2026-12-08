@@ -19,7 +19,6 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BccApiError } from "@/lib/api/types";
 
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn() }));
@@ -55,6 +54,22 @@ vi.mock("@/components/communities/HallsTabPanel", () => ({
   loadHalls: (...args: unknown[]) => halls.fn(...args),
 }));
 vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
+// A name search is read in the browser (community-search-results.test.tsx
+// covers it); here, only what the page hands it.
+vi.mock("@/components/communities/CommunitySearchResults", () => ({
+  CommunitySearchResults: (p: {
+    q: string; scope: string; chain: string | null; mineOnly: boolean; page: number;
+    kind: string | null; hallsListing: boolean; lede: ReactNode; empty: ReactNode;
+  }) => (
+    <section
+      data-testid="search-results"
+      data-props={JSON.stringify({ q: p.q, scope: p.scope, chain: p.chain, mineOnly: p.mineOnly, page: p.page, kind: p.kind, hallsListing: p.hallsListing })}
+    >
+      {p.lede}
+      <div data-testid="search-empty">{p.empty}</div>
+    </section>
+  ),
+}));
 // CLEAR's focus move is unit-tested in focus-on-click-link.test.tsx; here,
 // only where it sends focus.
 vi.mock("@/components/ui/FocusOnClickLink", () => ({
@@ -91,6 +106,7 @@ async function show(params: Record<string, string>) {
 
 const tabsNav = () => screen.getByRole("navigation", { name: "Communities sections" });
 const sentQuery = () => discovery.fn.mock.calls[0]?.[0] as Record<string, unknown>;
+const searchProps = () => JSON.parse(screen.getByTestId("search-results").getAttribute("data-props") ?? "{}") as Record<string, unknown>;
 const typeGroup = () => screen.getByRole("group", { name: "TYPE" });
 const typeChip = (name: string) => within(typeGroup()).getByRole("link", { name });
 const selectedType = () => within(typeGroup()).getByRole("link", { current: "page" });
@@ -202,11 +218,13 @@ describe("the group-type filter", () => {
     expect(screen.queryByRole("link", { name: "VERIFIED" })).toBeNull();
   });
 
-  it("combines type, mine, chain and search, keeps them in pagination, and clears only filters", async () => {
+  it("combines type, mine, chain and search for the browser-side search, and clears only filters", async () => {
     session.value = { bccToken: "t" };
-    discovery.fn.mockResolvedValue(listPage(2, 60, 3, 24));
     const { container } = await show({ tab: "gated", mine: "1", chain: "cosmos", q: "forge & friends", page: "2" });
-    expect(sentQuery()).toEqual({ kind: "nft", mine: true, chain: "cosmos", q: "forge & friends", page: 2, page_size: 24 });
+    // The server never runs the search; it hands every filter to the browser.
+    expect(discovery.fn).not.toHaveBeenCalled();
+    expect(searchProps()).toEqual({ q: "forge & friends", scope: "gated", chain: "cosmos", mineOnly: true, page: 2, kind: "nft", hallsListing: false });
+    expect(within(screen.getByTestId("search-empty")).getByText("No communities match your search.")).toBeInTheDocument();
     const form = container.querySelector('form[action="/communities"]');
     expect(form?.querySelector('input[type="hidden"][name="mine"]')?.getAttribute("value")).toBe("1");
     // Search and chain keep the type through the form.
@@ -218,40 +236,52 @@ describe("the group-type filter", () => {
     // Each type chip keeps search, chain and scope, and starts at page 1.
     expect(Object.fromEntries(hrefParams(typeChip("HALLS")))).toEqual({ tab: "halls", chain: "cosmos", q: "forge & friends", mine: "1" });
     expect(Object.fromEntries(hrefParams(typeChip("ALL")))).toEqual({ chain: "cosmos", q: "forge & friends", mine: "1" });
-    expect(screen.getByText('60 COMMUNITIES MATCHING "FORGE & FRIENDS"')).toBeInTheDocument();
     const clear = screen.getByRole("link", { name: "CLEAR FILTERS" });
     expect(clear.getAttribute("href")).toBe("/communities?mine=1");
     // CLEAR removes itself, so it leaves focus on the search field.
     const focusId = clear.getAttribute("data-focus-id");
     expect(focusId).not.toBeNull();
     expect(document.getElementById(focusId!)).toBe(screen.getByRole("searchbox", { name: "SEARCH" }));
-    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "← Previous" })))).toEqual({ tab: "gated", chain: "cosmos", q: "forge & friends", mine: "1" });
-    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "Next →" })))).toEqual({ tab: "gated", chain: "cosmos", q: "forge & friends", mine: "1", page: "3" });
   });
 
-  it("supports member-created groups and sends trimmed server-side name search", async () => {
+  it("keeps the filters in the server-rendered list's pagination", async () => {
+    session.value = { bccToken: "t" };
+    discovery.fn.mockResolvedValue(listPage(2, 60, 3, 24));
+    await show({ tab: "gated", mine: "1", chain: "cosmos", page: "2" });
+    expect(sentQuery()).toEqual({ kind: "nft", mine: true, chain: "cosmos", page: 2, page_size: 24 });
+    expect(screen.getByText("60 COMMUNITIES")).toBeInTheDocument();
+    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "← Previous" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1" });
+    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "Next →" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1", page: "3" });
+  });
+
+  it("supports member-created groups and hands a trimmed name search to the browser", async () => {
     await show({ tab: "member", q: "  workshop  " });
-    expect(sentQuery()).toEqual({ kind: "user", mine: false, q: "workshop", page: 1, page_size: 24 });
+    expect(discovery.fn).not.toHaveBeenCalled();
+    expect(searchProps()).toMatchObject({ q: "workshop", kind: "user", mineOnly: false, hallsListing: false });
     const search = screen.getByRole("searchbox", { name: "SEARCH" });
     expect(search).toHaveAttribute("maxLength", "100");
     expect(search).toHaveValue("workshop");
     expect(search.closest("form")).toContainElement(screen.getByRole("button", { name: "Search" }));
   });
 
-  it("a rate-limited search keeps the filters and says to try again, inline", async () => {
-    discovery.fn.mockRejectedValue(new BccApiError("bcc_rate_limited", "x", 429, null));
-    await show({ q: "forge" });
-    const region = screen.getByRole("region", { name: "Community results" });
-    expect(within(region).getByRole("alert")).toHaveTextContent("Loading too fast — give it a moment and try again.");
-    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue("forge");
-    expect(typeGroup()).toBeInTheDocument();
-  });
-
-  it("a long query wraps in the results line instead of running off a phone", async () => {
-    discovery.fn.mockResolvedValue(listPage(1, 3, 1, 3));
-    const q = "x".repeat(100);
-    await show({ q });
-    expect(screen.getByText(`3 COMMUNITIES MATCHING "${q.toUpperCase()}"`).className.split(" ")).toContain("break-words");
+  it("never searches on the server, signed out or in, on either list", async () => {
+    // Every server request comes from the frontend's host, so a signed-out
+    // search there would share one rate limit with every other visitor.
+    for (const [signedIn, params] of [
+      [false, { q: "forge" }],
+      [true, { q: "forge", mine: "1" }],
+      [false, { tab: "halls", q: "osmo" }],
+      [true, { tab: "halls", mine: "1", q: "osmo" }],
+    ] as const) {
+      cleanup();
+      session.value = signedIn ? { bccToken: "t" } : null;
+      await show(params);
+      expect(discovery.fn, JSON.stringify(params)).not.toHaveBeenCalled();
+      expect(halls.fn, JSON.stringify(params)).not.toHaveBeenCalled();
+      expect(screen.getByTestId("search-results")).toBeInTheDocument();
+      // The filters stay server-rendered above the results.
+      expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue(params.q);
+    }
   });
 
   it("Halls keeps the primary-Hall hint on the page, not in its share description", async () => {
@@ -262,15 +292,26 @@ describe("the group-type filter", () => {
   });
 
   it("uses the existing Hall listing for All, and the membership-aware listing for My Halls", async () => {
-    await show({ tab: "halls", q: "chain", chain: "cosmos", page: "2" });
-    expect(halls.fn).toHaveBeenCalledWith({ chain: "cosmos", q: "chain", page: 2, token: null });
+    await show({ tab: "halls", chain: "cosmos", page: "2" });
+    expect(halls.fn).toHaveBeenCalledWith({ chain: "cosmos", page: 2, token: null });
     expect(discovery.fn).not.toHaveBeenCalled();
     expect(selectedType().textContent).toBe("HALLS");
     expect(screen.getByTestId("hall-results")).toHaveAttribute("data-show-filters", "false");
     cleanup();
     session.value = { bccToken: "t" };
+    await show({ tab: "halls", mine: "1" });
+    expect(sentQuery()).toEqual({ kind: "hall", mine: true, page: 1, page_size: 24 });
+  });
+
+  it("hands a Hall search to the browser: GET /halls for All, the membership listing for Mine", async () => {
+    await show({ tab: "halls", q: "chain", chain: "cosmos", page: "2" });
+    expect(searchProps()).toEqual({ q: "chain", scope: "halls", chain: "cosmos", mineOnly: false, page: 2, kind: "hall", hallsListing: true });
+    // The type's description travels with it, above the results.
+    expect(within(screen.getByTestId("search-results")).getByText(/^Official communities for a chain/)).toBeInTheDocument();
+    cleanup();
+    session.value = { bccToken: "t" };
     await show({ tab: "halls", mine: "1", q: "chain" });
-    expect(sentQuery()).toEqual({ kind: "hall", mine: true, q: "chain", page: 1, page_size: 24 });
+    expect(searchProps()).toMatchObject({ kind: "hall", mineOnly: true, hallsListing: false });
   });
 
   it("keeps the focused type chip mounted when moving between All and Halls", async () => {
@@ -341,7 +382,7 @@ describe("the group-type filter", () => {
 
   it("shows an unknown Hall chain as the selected filter instead of silently showing All chains", async () => {
     await show({ tab: "halls", chain: "unknown-chain" });
-    expect(halls.fn).toHaveBeenCalledWith({ chain: "unknown-chain", q: "", page: 1, token: null });
+    expect(halls.fn).toHaveBeenCalledWith({ chain: "unknown-chain", page: 1, token: null });
     expect(screen.getByRole("combobox", { name: "CHAIN" })).toHaveValue("unknown-chain");
     expect(screen.getByRole("option", { name: /Unknown chain/ })).toHaveAttribute("value", "unknown-chain");
   });

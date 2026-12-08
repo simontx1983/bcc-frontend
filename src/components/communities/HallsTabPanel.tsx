@@ -50,16 +50,19 @@ export interface HallsLoad {
   fetchError: string | null;
 }
 
+/**
+ * The server-rendered Halls list. A name search isn't read here: it runs
+ * in the browser (CommunitySearchResults, useHallsSearch), so each
+ * visitor's search is rate-limited on its own.
+ */
 export async function loadHalls({
   chain,
   page,
   token,
-  q = "",
 }: {
   chain: string | null;
   page: number;
   token: string | null;
-  q?: string;
 }): Promise<HallsLoad> {
   // Failure non-fatal: render an empty grid + a small error note. The
   // directory shouldn't 500 the whole page on a transient backend
@@ -68,22 +71,26 @@ export async function loadHalls({
   let fetchError: string | null = null;
   try {
     result = await getHalls(
-      { ...(chain !== null ? { chain } : {}), ...(q !== "" ? { q } : {}), page, page_size: 24 },
+      { ...(chain !== null ? { chain } : {}), page, page_size: 24 },
       token
     );
   } catch (err) {
     result = null;
-    // §γ — copy is keyed on err.code; never render err.message.
-    fetchError = humanizeCode(
-      err,
-      {
-        bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-        bcc_unavailable: "Halls are temporarily unavailable. Try again shortly.",
-      },
-      "Couldn't load Halls. Try again in a moment.",
-    );
+    fetchError = hallsFailureCopy(err);
   }
   return { result, fetchError };
+}
+
+/** What a failed Halls read says; copy is keyed on the code (§γ), never the message. */
+export function hallsFailureCopy(err: unknown): string {
+  return humanizeCode(
+    err,
+    {
+      bcc_rate_limited: "Loading too fast — give it a moment and try again.",
+      bcc_unavailable: "Halls are temporarily unavailable. Try again shortly.",
+    },
+    "Couldn't load Halls. Try again in a moment.",
+  );
 }
 
 export function HallsTabPanel({ chain, load, showFilters = true, q = "" }: { chain: string | null; load: HallsLoad; showFilters?: boolean; q?: string }) {

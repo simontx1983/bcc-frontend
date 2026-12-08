@@ -5,12 +5,19 @@
  * and the chain in one row, the Type chips below (Halls, member-created,
  * NFT holder and delegator groups). The Type chips keep the existing
  * ?tab=halls/gated/delegators links working. Name, type, chain and
- * membership are combined on the server; a search never filters just one
+ * membership are combined by the API; a search never filters just one
  * loaded page. Creating a community is the header's action.
  *
  * Server component. URL is the source of truth for tab + filter + page
  * index so Back/Forward + share-link "just work" without bolting on
  * client router state.
+ *
+ * A name search (`q`) is the exception: its results are read in the
+ * browser (CommunitySearchResults), with the viewer's own session. A
+ * search is rate-limited per viewer, and this page's server requests all
+ * come from the frontend's host, so a signed-out search made here would
+ * share one limit with every other visitor. The header, tabs and filters
+ * stay server-rendered either way.
  *
  * An old ?verified=1 link still redirects to NFT holder groups.
  *
@@ -40,11 +47,17 @@ import { Search } from "lucide-react";
 
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
-import { humanizeCode } from "@/lib/api/errors";
 import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
+import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
+import {
+  CommunitiesPager,
+  CommunitiesResultSummary,
+  communitiesFailureCopy,
+} from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
+import { CommunitySearchResults } from "@/components/communities/CommunitySearchResults";
 import {
   COMMUNITY_KIND_TABS,
   isCommunityKindTab,
@@ -66,7 +79,6 @@ import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 import { SyncedInput } from "@/components/ui/SyncedInput";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
-import type { GroupsDiscoveryPagination } from "@/lib/api/types";
 
 interface PageProps {
   // Next 15 App Router: searchParams is async per the routes contract.
@@ -144,7 +156,7 @@ const KIND_TAB_COPY: Record<
 };
 
 /** The list the page shows: All (or its My communities scope), or a kind tab. */
-type Scope = "all" | "mine" | CommunityKindTab;
+type Scope = CommunitiesScope;
 
 /**
  * Each tab is a different listing at one route, so each has its own title
@@ -205,16 +217,20 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
     ? params.chain : normalizeChainSlug(params.chain);
   const scopeTabs = communityScopeTabs(scope, chain, q);
   const currentTab = buildCommunitiesHref({ scope, chain, q, mineOnly });
-  const halls = kindTab === "halls" && !mineOnly ? await loadHalls({ chain, page, token, q }) : null;
+  // A name search is read in the browser (CommunitySearchResults): it's
+  // rate-limited per viewer, and the server's requests all come from the
+  // frontend's host. The server reads only the list without a query.
+  const searching = q !== "";
+  const hallsListing = kindTab === "halls" && !mineOnly;
+  const halls = hallsListing && !searching ? await loadHalls({ chain, page, token }) : null;
 
   let result;
   let fetchError: string | null = null;
-  if (halls === null) try {
+  if (!hallsListing && !searching) try {
     result = await getGroupsDiscovery(
       {
         ...(kindTab !== null ? { kind: COMMUNITY_KIND_TABS[kindTab].kind } : {}),
         mine: mineOnly,
-        ...(q !== "" ? { q } : {}),
         ...(chain !== null ? { chain } : {}),
         page,
         page_size: 24,
@@ -223,16 +239,15 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
     );
   } catch (err) {
     result = null;
-    // §γ — copy is keyed on err.code; never render err.message.
-    fetchError = humanizeCode(
-      err,
-      {
-        bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-        bcc_unavailable: "Communities are temporarily unavailable. Try again shortly.",
-      },
-      "Couldn't load communities. Try again in a moment.",
-    );
+    fetchError = communitiesFailureCopy(err);
   }
+
+  const lede = kindTab !== null ? (
+    <p className="max-w-2xl font-serif text-bcc-text-secondary">
+      {KIND_TAB_COPY[kindTab].lede}
+      {KIND_TAB_COPY[kindTab].note !== undefined && ` ${KIND_TAB_COPY[kindTab].note}`}
+    </p>
+  ) : null;
 
   const items = result?.items ?? [];
   const pagination = halls?.result?.pagination ?? result?.pagination ?? null;
@@ -264,46 +279,46 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
         <CommunityFilters scope={scope} mineOnly={mineOnly} chain={chain} q={q} />
       </section>
 
-      {/* Below the filters, so picking a type never moves the chips: what
-          the type is, then how many match. */}
-      {(kindTab !== null || (total !== undefined && total > 0)) && (
-        <section className="mx-auto mt-6 flex max-w-[1440px] flex-col gap-2 px-6 sm:px-8">
-          {kindTab !== null && (
-            <p className="max-w-2xl font-serif text-bcc-text-secondary">
-              {KIND_TAB_COPY[kindTab].lede}
-              {KIND_TAB_COPY[kindTab].note !== undefined && ` ${KIND_TAB_COPY[kindTab].note}`}
-            </p>
-          )}
-          {total !== undefined && total > 0 && (
-            // break-words: a long query with no spaces, from a pasted link,
-            // wraps instead of running off a phone's screen.
-            <p className="bcc-mono break-words text-bcc-text-secondary">
-              {total.toLocaleString()} {total === 1 ? "COMMUNITY" : "COMMUNITIES"}
-              {q !== "" && ` MATCHING "${q.toUpperCase()}"`}
-            </p>
-          )}
-        </section>
-      )}
+      {searching ? (
+        <CommunitySearchResults
+          q={q}
+          scope={scope}
+          chain={chain}
+          mineOnly={mineOnly}
+          page={page}
+          kind={kindTab !== null ? COMMUNITY_KIND_TABS[kindTab].kind : null}
+          hallsListing={hallsListing}
+          lede={lede}
+          empty={<EmptyState scope={scope} chain={chain} isAnon={isAnon} mineOnly={mineOnly} q={q} />}
+        />
+      ) : (
+        <>
+          <CommunitiesResultSummary lede={lede} total={total} q={q} />
 
-      {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} showFilters={false} /> : (
-        <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
-        <h2 id="community-results-heading" className="sr-only">Community results</h2>
-        {fetchError !== null ? (
-          <p role="alert" className="bcc-mono text-bcc-text-error">
-            {fetchError}
-          </p>
-        ) : items.length === 0 ? (
-          <EmptyState scope={scope} chain={chain} isAnon={isAnon} mineOnly={mineOnly} q={q} />
-        ) : (
-          <CommunityCardGrid cards={items.map((item) => item.card)} />
-        )}
-        </section>
-      )}
+          {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} showFilters={false} /> : (
+            <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+            <h2 id="community-results-heading" className="sr-only">Community results</h2>
+            {fetchError !== null ? (
+              <p role="alert" className="bcc-mono text-bcc-text-error">
+                {fetchError}
+              </p>
+            ) : items.length === 0 ? (
+              <EmptyState scope={scope} chain={chain} isAnon={isAnon} mineOnly={mineOnly} q={q} />
+            ) : (
+              <CommunityCardGrid cards={items.map((item) => item.card)} />
+            )}
+            </section>
+          )}
 
-      {halls === null && pagination !== null && pagination.total_pages > 1 && (
-        <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-          <Pagination scope={scope} chain={chain} pagination={pagination} mineOnly={mineOnly} q={q} />
-        </section>
+          {halls === null && pagination !== null && pagination.total_pages > 1 && (
+            <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
+              <CommunitiesPager
+                pagination={pagination}
+                pageHref={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
+              />
+            </section>
+          )}
+        </>
       )}
     </div>
   );
@@ -486,30 +501,6 @@ function CommunityFilters({
   );
 }
 
-function buildCommunitiesHref({
-  scope,
-  chain,
-  page,
-  q = "",
-  mineOnly = scope === "mine",
-}: {
-  scope: Scope;
-  chain: string | null;
-  page?: number;
-  q?: string;
-  mineOnly?: boolean;
-}): Route {
-  if (isCommunityKindTab(scope)) return kindTabHref(scope, { chain, page, q, mine: mineOnly });
-  const parts: string[] = [];
-  if (mineOnly) parts.push("mine=1");
-  if (chain !== null && chain !== "") parts.push(`chain=${encodeURIComponent(chain)}`);
-  if (q !== "") parts.push(`q=${encodeURIComponent(q)}`);
-  if (page !== undefined && page > 1) parts.push(`page=${page}`);
-  return (parts.length === 0
-    ? "/communities"
-    : `/communities?${parts.join("&")}`) as Route;
-}
-
 function communityScopeTabs(scope: Scope, chain: string | null, q: string): readonly SectionTab[] {
   return COMMUNITIES_TABS.map((tab) => ({
     ...tab,
@@ -606,60 +597,6 @@ function EmptyState({
         </p>
       )}
     </div>
-  );
-}
-
-function Pagination({
-  scope,
-  chain,
-  pagination,
-  mineOnly,
-  q,
-}: {
-  scope: Scope;
-  chain: string | null;
-  pagination: GroupsDiscoveryPagination;
-  mineOnly: boolean;
-  q: string;
-}) {
-  const { page, total_pages } = pagination;
-
-  const buildHref = (target: number): Route =>
-    buildCommunitiesHref({ scope, chain, page: target, mineOnly, q });
-
-  const hasPrev = page > 1;
-  const hasNext = page < total_pages;
-
-  return (
-    <nav className="flex items-center justify-between" aria-label="Pagination">
-      {hasPrev ? (
-        <Link
-          href={buildHref(page - 1)}
-          rel="prev"
-          className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
-        >
-          ← Previous
-        </Link>
-      ) : (
-        <span className="bcc-mono text-bcc-text-muted">← Previous</span>
-      )}
-
-      <span className="bcc-mono text-[10px] text-bcc-text-secondary">
-        PAGE {page} / {total_pages}
-      </span>
-
-      {hasNext ? (
-        <Link
-          href={buildHref(page + 1)}
-          rel="next"
-          className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
-        >
-          Next →
-        </Link>
-      ) : (
-        <span className="bcc-mono text-bcc-text-muted">Next →</span>
-      )}
-    </nav>
   );
 }
 
