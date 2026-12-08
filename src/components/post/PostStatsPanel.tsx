@@ -32,7 +32,8 @@ import type {
   PostAnalyticsEngagement,
   PostAnalyticsReach,
   PostEngagementCount,
-  PostReachFigures,
+  PostReachFigureName,
+  PostReachSourceRow,
   PostViewSource,
 } from "@/lib/api/types";
 
@@ -47,6 +48,10 @@ export const POST_STATS_COPY = {
   colViews: "VIEWS",
   colDaily: "DAILY UNIQUE",
   colVisits: "PROFILE VISITS",
+  /** A source figure under 5 (contract §4): shown as this, never as the number. */
+  belowFloor: "<5",
+  belowFloorSpoken: "fewer than 5",
+  figureUnreadSpoken: "couldn't read",
   reachFootnote:
     "Daily unique viewers counts each reader once a day, so someone who comes back another day counts again. Treat these as a sense of reach, not an exact count.",
   engagement: "ENGAGEMENT",
@@ -187,9 +192,12 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
       </Section>
     );
   }
-  const sources = (Object.entries(reach.by_source) as [PostViewSource, PostReachFigures | undefined][])
-    .filter((e): e is [PostViewSource, PostReachFigures] => e[1] !== undefined)
-    .sort((a, b) => b[1].views - a[1].views);
+  // ⚠ No sort here. The server sends the rows in display order (contract
+  // §4): shown views first, then the floored rows by name. Re-sorting by
+  // views would rank two "<5" rows against each other.
+  const sources = (Object.entries(reach.by_source) as [PostViewSource, PostReachSourceRow | undefined][]).filter(
+    (e): e is [PostViewSource, PostReachSourceRow] => e[1] !== undefined,
+  );
   return (
     <Section title={POST_STATS_COPY.reach}>
       <dl className="grid grid-cols-2 gap-px border border-bcc-border bg-bcc-border sm:grid-cols-3">
@@ -223,9 +231,15 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
                   <th scope="row" className="py-1.5 text-left font-serif text-[14px] font-normal text-bcc-text">
                     {POST_VIEW_SOURCE_LABELS[source]}
                   </th>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatCount(f.views)}</td>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatCount(f.daily_unique_viewers)}</td>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatCount(f.profile_visits)}</td>
+                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">
+                    <SourceFigure row={f} figure="views" />
+                  </td>
+                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">
+                    <SourceFigure row={f} figure="daily_unique_viewers" />
+                  </td>
+                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">
+                    <SourceFigure row={f} figure="profile_visits" />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -239,8 +253,8 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
                 <div key={source} className="flex flex-wrap items-baseline gap-x-2">
                   <dt className="font-serif text-[14px] text-bcc-text">{POST_VIEW_SOURCE_LABELS[source]}</dt>
                   <dd className="bcc-mono text-[12px] tabular-nums text-bcc-text">
-                    {formatCount(f.views)} views · {formatCount(f.daily_unique_viewers)} daily ·{" "}
-                    {formatCount(f.profile_visits)} profile visits
+                    <SourceFigure row={f} figure="views" /> views · <SourceFigure row={f} figure="daily_unique_viewers" />{" "}
+                    daily · <SourceFigure row={f} figure="profile_visits" /> profile visits
                   </dd>
                 </div>
               ))}
@@ -251,6 +265,23 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
 
       <p className={EXPLAIN}>{POST_STATS_COPY.reachFootnote}</p>
     </Section>
+  );
+}
+
+/**
+ * One figure of a source row. A figure the server floored (null and named
+ * in `below_floor`) reads "<5"; a null it did not name could not be read,
+ * so it reads "—", never "<5" and never 0.
+ */
+function SourceFigure({ row, figure }: { row: PostReachSourceRow; figure: PostReachFigureName }) {
+  const value = row[figure];
+  if (value !== null) return <>{formatCount(value)}</>;
+  const floored = row.below_floor.includes(figure);
+  return (
+    <>
+      <span aria-hidden>{floored ? POST_STATS_COPY.belowFloor : "—"}</span>
+      <span className="sr-only">{floored ? POST_STATS_COPY.belowFloorSpoken : POST_STATS_COPY.figureUnreadSpoken}</span>
+    </>
   );
 }
 

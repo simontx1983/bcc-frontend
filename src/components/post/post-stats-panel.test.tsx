@@ -49,9 +49,23 @@ function analytics(over: Partial<PostAnalytics> = {}): PostAnalytics {
       views: 312,
       daily_unique_viewers: 184,
       profile_visits: 9,
+      // As the server sends it (contract §4, v1.NEXT): display order, each
+      // figure under 5 null and named in `below_floor`.
       by_source: {
-        tag: { views: 72, daily_unique_viewers: 34, profile_visits: 2 },
-        feed: { views: 240, daily_unique_viewers: 150, profile_visits: 7 },
+        feed: { views: 240, daily_unique_viewers: 150, profile_visits: 7, below_floor: [] },
+        tag: { views: 65, daily_unique_viewers: 29, profile_visits: null, below_floor: ["profile_visits"] },
+        direct: {
+          views: null,
+          daily_unique_viewers: null,
+          profile_visits: null,
+          below_floor: ["views", "daily_unique_viewers", "profile_visits"],
+        },
+        profile: {
+          views: null,
+          daily_unique_viewers: null,
+          profile_visits: null,
+          below_floor: ["views", "daily_unique_viewers", "profile_visits"],
+        },
       },
     },
     engagement: {
@@ -183,11 +197,33 @@ describe("three separate sections", () => {
     expect(STANDING_HREF).toBe("/me/progression");
   });
 
-  it("by source: highest views first, the spec's names, only the sources sent", async () => {
+  it("by source: the server's order, the spec's names, only the sources sent", async () => {
     await openWith(analytics());
     const rows = within(section(POST_STATS_COPY.reach)).getAllByRole("rowheader").map((r) => r.textContent);
-    expect(rows).toEqual(["Feeds", "Tags"]);
+    expect(rows).toEqual(["Feeds", "Tags", "Direct links", "Your profile"]);
     expect(screen.queryByText("Hot")).toBeNull();
+  });
+
+  it("the client never re-sorts the sources, even by views", async () => {
+    // Not an order the server would send: it proves the panel keeps
+    // whatever order arrives rather than ranking rows itself, which would
+    // rank two "<5" rows against each other.
+    await openWith(
+      analytics({
+        reach: {
+          available: true,
+          views: 305,
+          daily_unique_viewers: 179,
+          profile_visits: 9,
+          by_source: {
+            tag: { views: 65, daily_unique_viewers: 29, profile_visits: null, below_floor: ["profile_visits"] },
+            feed: { views: 240, daily_unique_viewers: 150, profile_visits: 7, below_floor: [] },
+          },
+        },
+      }),
+    );
+    const rows = within(section(POST_STATS_COPY.reach)).getAllByRole("rowheader").map((r) => r.textContent);
+    expect(rows).toEqual(["Tags", "Feeds"]);
   });
 
   it("the rate is per DAILY unique viewer and says it is a minimum", async () => {
@@ -195,6 +231,70 @@ describe("three separate sections", () => {
     const engagement = section(POST_STATS_COPY.engagement);
     expect(within(engagement).getByText(POST_STATS_COPY.rateUnit)).toBeInTheDocument();
     expect(within(engagement).getByText(POST_STATS_COPY.rateFootnote)).toBeInTheDocument();
+  });
+});
+
+describe("the author's per-source floor (contract §4, v1.NEXT)", () => {
+  /** The three figure cells of one source's table row, by its spec name. */
+  const cellsOf = (name: string): [HTMLElement, HTMLElement, HTMLElement] => {
+    const row = within(section(POST_STATS_COPY.reach)).getByRole("rowheader", { name }).closest("tr");
+    if (row === null) throw new Error(`no row for ${name}`);
+    const [views, daily, visits, ...rest] = within(row).getAllByRole("cell");
+    if (views === undefined || daily === undefined || visits === undefined || rest.length > 0) {
+      throw new Error(`expected three figure cells for ${name}`);
+    }
+    return [views, daily, visits];
+  };
+
+  it("a figure named in below_floor reads <5, and 'fewer than 5' to a screen reader", async () => {
+    await openWith(analytics());
+    const [views, daily, visits] = cellsOf("Tags");
+    // Each figure on its own: the row's other figures are shown.
+    expect(views).toHaveTextContent(/^65$/);
+    expect(daily).toHaveTextContent(/^29$/);
+    expect(within(visits).getByText(POST_STATS_COPY.belowFloor)).toHaveAttribute("aria-hidden");
+    expect(within(visits).getByText(POST_STATS_COPY.belowFloorSpoken)).toHaveClass("sr-only");
+    expect(POST_STATS_COPY.belowFloor).toBe("<5");
+  });
+
+  it("a fully floored row reads <5 three times, in the table and on the narrow line", async () => {
+    await openWith(analytics());
+    for (const cell of cellsOf("Direct links")) {
+      expect(cell).toHaveTextContent(`${POST_STATS_COPY.belowFloor}${POST_STATS_COPY.belowFloorSpoken}`);
+    }
+    const narrow = screen.getAllByText("Direct links").find((el) => el.tagName === "DT");
+    const line = narrow?.nextElementSibling;
+    expect(line?.textContent).toBe(
+      `<5fewer than 5 views · <5fewer than 5 daily · <5fewer than 5 profile visits`,
+    );
+  });
+
+  it("a null NOT named in below_floor could not be read: —, never <5 and never 0", async () => {
+    await openWith(
+      analytics({
+        reach: {
+          available: true,
+          views: 312,
+          daily_unique_viewers: 184,
+          profile_visits: 9,
+          by_source: {
+            feed: { views: 240, daily_unique_viewers: null, profile_visits: 7, below_floor: [] },
+          },
+        },
+      }),
+    );
+    const [, daily] = cellsOf("Feeds");
+    expect(within(daily).getByText("—")).toHaveAttribute("aria-hidden");
+    expect(within(daily).getByText(POST_STATS_COPY.figureUnreadSpoken)).toHaveClass("sr-only");
+    expect(daily).not.toHaveTextContent(POST_STATS_COPY.belowFloor);
+    expect(daily).not.toHaveTextContent(/0/);
+  });
+
+  it("the totals stay exact beside floored rows", async () => {
+    await openWith(analytics());
+    const reach = section(POST_STATS_COPY.reach);
+    expect(within(reach).getByText("312")).toBeInTheDocument();
+    expect(within(reach).getByText("9")).toBeInTheDocument();
   });
 });
 
