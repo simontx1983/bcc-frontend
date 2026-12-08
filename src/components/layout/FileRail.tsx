@@ -10,7 +10,10 @@
  * Visual rhythm (left → right):
  *
  *   ● FLOOR // {KIND}  {@subject}  · YOU (owner-only)
- *                                       JOINED {date}   FILE 0001 // OPEN
+ *                                       JOINED {date}   FILE 0042 // OPEN
+ *
+ * The FILE segment prints only when the page has a file number to give
+ * (entities and groups); member profiles carry JOINED alone.
  *
  *  Server component, no state.
  */
@@ -44,16 +47,21 @@ export interface FileRailProps {
    */
   joinedLabel?: string | null;
   /**
-   * The file number rendered on the right. Defaults to `"0001"` to
-   * match /u/[handle]'s canonical "FILE 0001 // OPEN" — pages can
-   * override (e.g. /v could use a zero-padded card id, /communities
-   * could use a stable group number).
+   * The file number rendered on the right, zero-padded by the caller
+   * (`fileNumber()` in `@/lib/format/file-rail`: the card id on /v and
+   * /p, the group id on /c). Omit it and the rail prints no FILE segment
+   * at all: it used to default to `"0001"`, so every member profile read
+   * "FILE 0001 // OPEN", which a visitor could only take as a placeholder
+   * (credibility audit 2026-12-03, #4; second pass 2026-12-08, #7). A
+   * member's user id is not a file number either: padded, it publishes
+   * how many accounts there are.
    */
   fileNumber?: string;
   /**
-   * Status word after the file number. Defaults to `"OPEN"`. Other
-   * canonical values: `"CLOSED"`, `"PENDING"`, `"SECRET"` (per the
-   * group-privacy taxonomy).
+   * Status word after the file number; read only when `fileNumber` is
+   * given. Defaults to `"OPEN"`. Other canonical values: `"CLOSED"`,
+   * `"PENDING"`, `"SECRET"` (per the group-privacy taxonomy),
+   * `"UNCLAIMED"` (an entity nobody has claimed).
    */
   status?: string;
   /**
@@ -69,7 +77,7 @@ export function FileRail({
   subject,
   isOwner = false,
   joinedLabel,
-  fileNumber = "0001",
+  fileNumber,
   status = "OPEN",
   extraMeta,
 }: FileRailProps) {
@@ -89,7 +97,9 @@ export function FileRail({
             <span>JOINED&nbsp;{joinedLabel}</span>
           )}
           {extraMeta !== undefined && extraMeta !== null && extraMeta}
-          <span>FILE {fileNumber}&nbsp;//&nbsp;{status.toUpperCase()}</span>
+          {fileNumber !== undefined && fileNumber !== "" && (
+            <span>FILE {fileNumber}&nbsp;//&nbsp;{status.toUpperCase()}</span>
+          )}
         </span>
       </div>
     </div>
