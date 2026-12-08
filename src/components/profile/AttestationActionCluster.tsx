@@ -357,66 +357,65 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   return (
     <section
       aria-label="Vouch, back and report"
-      className="grid grid-cols-1 justify-items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      className="grid grid-cols-1 justify-items-start gap-2 sm:grid-cols-3"
     >
       {/* §J trust-not-adversarial weighting (per 2026-05-13 UX review):
-          VOUCH + BACK occupy the 2fr left column at peer prominence;
-          REPORT occupies the 1fr right column at quieter weight. The visual
-          hierarchy reads "trust signals are the headline, the moderation
-          path is the quiet right channel." Mobile collapses to a single
-          column with reading order: VOUCH → BACK → REPORT — the
-          trust buttons stack above the moderation action so the hierarchy
-          survives the reflow.
-          VOUCH and BACK share one wrapper in the left column: placed by DOM
-          order alone, BACK fell into the narrow right column and REPORT
-          wrapped under VOUCH (member header review, 2026-12-03). */}
-      {(props.canVouch !== undefined || props.canStandBehind !== undefined) && (
-        <div className="flex w-full flex-col gap-2">
-          {props.canVouch !== undefined && (
-            <ActionButton
-              label={
-                isVouchPending
-                  ? hasVouched
-                    ? "REVOKING…"
-                    : "VOUCHING…"
-                  : hasVouched
-                    ? "VOUCHED"
-                    : "VOUCH"
-              }
-              description="Trust signal. Not a like."
-              permission={props.canVouch}
-              isCast={hasVouched}
-              tone="positive"
-              size="primary"
-              onClick={canMutate ? handleVouchClick : undefined}
-              isPending={isVouchPending}
-            />
-          )}
+          VOUCH and BACK read as the headline, REPORT as the quieter
+          moderation path — carried by tone and size (`size="secondary"`
+          keeps REPORT at the smaller label), not by column width. Three
+          equal columns, one button each, in reading order VOUCH → BACK →
+          REPORT; a phone collapses to one column in the same order.
 
-          {props.canStandBehind !== undefined && (
-            <ActionButton
-              label={
-                isStandBehindPending
-                  ? isStandingBehind
-                    ? "REVOKING…"
-                    : ATTESTATION_COPY.backing_pending
-                  : isStandingBehind
-                    ? ATTESTATION_COPY.backing_active
-                    : formatBackLabel(
-                        props.standBehindSlotsUsed,
-                        props.standBehindSlotsTotal,
-                      )
-              }
-              description="Strongest conviction. Not a follow."
-              permission={props.canStandBehind}
-              isCast={isStandingBehind}
-              tone="conviction"
-              size="primary"
-              onClick={canMutate ? handleStandBehindClick : undefined}
-              isPending={isStandBehindPending}
-            />
-          )}
-        </div>
+          It was a 2fr/1fr grid with VOUCH and BACK stacked in the wide
+          column and REPORT in the narrow one: at desktop widths that put
+          BACK alone on a second row with an empty cell beside it (second
+          pass, 2026-12-08). The earlier wrapper that stacked VOUCH over
+          BACK fixed REPORT wrapping under VOUCH (member header review,
+          2026-12-03) by creating that orphan; equal columns need no
+          wrapper, so neither can happen. */}
+      {props.canVouch !== undefined && (
+        <ActionButton
+          label={
+            isVouchPending
+              ? hasVouched
+                ? "REVOKING…"
+                : "VOUCHING…"
+              : hasVouched
+                ? "VOUCHED"
+                : "VOUCH"
+          }
+          description="Trust signal. Not a like."
+          permission={props.canVouch}
+          isCast={hasVouched}
+          tone="positive"
+          size="primary"
+          onClick={canMutate ? handleVouchClick : undefined}
+          isPending={isVouchPending}
+        />
+      )}
+
+      {props.canStandBehind !== undefined && (
+        <ActionButton
+          label={
+            isStandBehindPending
+              ? isStandingBehind
+                ? "REVOKING…"
+                : ATTESTATION_COPY.backing_pending
+              : isStandingBehind
+                ? ATTESTATION_COPY.backing_active
+                : formatBackLabel(
+                    props.standBehindSlotsUsed,
+                    props.standBehindSlotsTotal,
+                  )
+          }
+          description="Strongest conviction. Not a follow."
+          permission={props.canStandBehind}
+          isCast={isStandingBehind}
+          tone="conviction"
+          size="primary"
+          onClick={canMutate ? handleStandBehindClick : undefined}
+          isPending={isStandBehindPending}
+        />
       )}
 
       {props.canReport !== undefined && (
