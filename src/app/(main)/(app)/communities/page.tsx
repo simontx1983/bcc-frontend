@@ -194,7 +194,10 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
   const page = clampPage(params.page);
   const kindTab = isCommunityKindTab(params.tab) ? params.tab : null;
   const mineOnly = params.mine === "1";
-  const q = typeof params.q === "string" ? params.q.trim().slice(0, SEARCH_MAX_LENGTH) : "";
+  // ⚠ Cut in characters (code points), never UTF-16 units: the API counts
+  // characters, and a cut through an emoji leaves half of it, which
+  // encodeURIComponent refuses (URIError) when the page builds its links.
+  const q = typeof params.q === "string" ? Array.from(params.q.trim()).slice(0, SEARCH_MAX_LENGTH).join("") : "";
 
   // The Verified chip became the Gated NFTs tab: an old ?verified=1 link
   // lands there, keeping its chain and page. Not a route move
@@ -386,9 +389,10 @@ const SEARCH_INPUT_ID = "communities-search";
 const TYPE_LABEL_ID = "communities-type";
 
 /**
- * The API's limit for a name search (contract §4.7.4 / §4.7: longer is a
- * 400). The field stops typing at it, and the page cuts a longer `q` from
- * an edited link down to it, so the search runs on what the field shows.
+ * The API's limit for a name search, in characters (contract §4.7.4 /
+ * §4.7: longer is a 400). The field stops typing at it, and the page cuts a
+ * longer `q` from an edited link down to it, so the search runs on what the
+ * field shows.
  */
 const SEARCH_MAX_LENGTH = 100;
 

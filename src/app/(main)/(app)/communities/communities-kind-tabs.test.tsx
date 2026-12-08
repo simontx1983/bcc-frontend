@@ -266,6 +266,20 @@ describe("the group-type filter", () => {
     expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue(long);
   });
 
+  it("cuts in characters: an emoji on the 100th character stays whole and the page still renders", async () => {
+    // 99 letters, then an emoji (two UTF-16 units). A cut in UTF-16 units
+    // would keep half of it, and encodeURIComponent throws on that while
+    // the page builds its links. The API counts characters, so 100 of
+    // them is within its limit.
+    const kept = `${"w".repeat(99)}😀`;
+    await show({ q: `${kept}😀xyz` });
+    expect(Array.from(kept)).toHaveLength(100);
+    expect(searchProps()).toMatchObject({ q: kept });
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue(kept);
+    const all = hrefParams(within(tabsNav()).getByRole("link", { name: "All communities" }));
+    expect(all.get("q")).toBe(kept);
+  });
+
   it("supports member-created groups and hands a trimmed name search to the browser", async () => {
     await show({ tab: "member", q: "  workshop  " });
     expect(discovery.fn).not.toHaveBeenCalled();
