@@ -366,6 +366,13 @@ describe("the Activity feed", () => {
     expect(await screen.findByText("STREAM LOCKED")).toBeInTheDocument();
     expect(screen.queryByText("No posts yet")).toBeNull();
     expect(composer()).not.toBeInTheDocument();
+    // ClaimCallout above the tabs is the single claim entry point: the
+    // locked stream no longer points at it, in our jargon or otherwise
+    // (blind review 2026-12-08).
+    const panel = screen.getByRole("tabpanel");
+    expect(panel.textContent).not.toMatch(/\bCTA\b|Operators:/);
+    expect(within(panel).queryByRole("link", { name: /claim/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /claim/i })).toBeNull();
   });
 
   it("keeps earlier posts, label included, on a page whose claim lapsed", async () => {

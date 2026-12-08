@@ -7,7 +7,8 @@
  *   - Reputation Score (large headline) + verbal phrase from
  *     divergence_state. Heuristic #1: no naked numbers — the phrase
  *     always pairs with the number when divergence_state is known.
- *   - Chip row: standing chip (GOOD STANDING / UNDER REVIEW) +
+ *   - Chip row: standing chip (GOOD STANDING / UNDER REVIEW, the tier's
+ *     verdict; neither while the score is unscored) +
  *     Trust Tier chip (via existing RankChip — rank flavored by tier) +
  *     Reliability Standing badge (positive-only per §J.3.2) +
  *     moderation flags.
@@ -96,6 +97,15 @@ interface ReputationSummaryPanelProps {
    * divergence phrase still sits beside it: it answers a different question
    * (how many attestations), and the two can disagree. Absent and `null`
    * render the number, as before.
+   *
+   * `"unscored"` also drops the standing chip and the rank chip's tier.
+   * The chip is the tier's verdict: `is_in_good_standing` is the
+   * reputation tier alone, GOOD STANDING when it's true and UNDER REVIEW
+   * when it's false. While nothing has moved the score the tier is only
+   * the starting tier, so either verdict beside "No score yet" says
+   * something nobody established (Phillip, 2026-12-03, the same rule as
+   * the cards' tier). A real review still shows: `underReview` drives the
+   * strap below, not this chip.
    */
   scoreState?: Card["score_state"];
 }
@@ -120,6 +130,7 @@ function isLoudDivergence(state: DivergenceState | null | undefined): boolean {
 }
 
 export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
+  const unscored = props.scoreState === "unscored";
   const loudNegative =
     (props.underReview ?? false) || isLoudDivergence(props.divergenceState);
 
@@ -133,7 +144,7 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
         <ReputationHeadline
           score={props.reputationScore}
           divergenceState={props.divergenceState ?? null}
-          unscored={props.scoreState === "unscored"}
+          unscored={unscored}
         />
       ) : props.divergenceState != null ? (
         <p className="bcc-mono text-bcc-text-secondary">
@@ -141,12 +152,16 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <StandingChip isInGoodStanding={props.isInGoodStanding} />
+      {/* `empty:hidden`: unscored, with no rank, badge or flag, every chip
+          renders nothing, and an empty row would still take the section's
+          gap. */}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        <StandingChip isInGoodStanding={props.isInGoodStanding} unscored={unscored} />
         <RankChip
           reputationTier={props.reputationTier}
           tierLabel={props.tierLabel}
           rankLabel={props.rankLabel}
+          showTier={!unscored}
         />
         {props.reliabilityStanding !== undefined &&
           props.reliabilityStanding !== null && (
@@ -241,13 +256,17 @@ function ReputationHeadline({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Standing chip — GOOD STANDING / UNDER REVIEW. Order matters per the
+// Standing chip — GOOD STANDING / UNDER REVIEW, the reputation tier's
+// verdict (`is_in_good_standing`). The review warning is the strap's
+// `underReview`, not this chip. Order matters per the
 // existing /u/[handle] note: standing-first lets the rank chip's
 // tier-tinted rail render without the green-on-green collision that
 // happens for uncommon-tier operators.
 // ─────────────────────────────────────────────────────────────────────
 
-function StandingChip({ isInGoodStanding }: { isInGoodStanding: boolean }) {
+function StandingChip({ isInGoodStanding, unscored }: { isInGoodStanding: boolean; unscored: boolean }) {
+  // Unscored: either verdict would come from the starting tier alone.
+  if (unscored) return null;
   if (isInGoodStanding) {
     // text-inverse, not a fixed white: the chip's green is theme-scoped, so
     // the foreground must flip with it or one theme loses the contrast.

@@ -12,9 +12,13 @@
  *      arrive here from a cold message, where "WANTED" reads as a threat.
  *
  *   2. CLAIM THIS PAGE button — the entry point. Click opens the
- *      §N8 four-step modal. Anonymous viewers get working sign-in and
- *      sign-up links instead, and chains that can't be claimed get the
- *      reason up front, so nobody makes an account to hit a dead end.
+ *      §N8 four-step modal. Anonymous viewers get SIGN IN TO CLAIM
+ *      instead, back to this page, and chains that can't be claimed get
+ *      the reason up front, so nobody makes an account to hit a dead end.
+ *      One control per state: the line for newcomers under SIGN IN TO
+ *      CLAIM is text, not a second link (a sign-up link there read as a
+ *      second claim button, blind review 2026-12-08). The sign-in page
+ *      has its own "Create an account".
  *
  * Auth state crosses the RSC boundary as a boolean — the IdentityBlock
  * doesn't know about sessions, so we pass `viewerAuthed` from the
@@ -113,12 +117,12 @@ export function ClaimCallout({
                 >
                   SIGN IN TO CLAIM →
                 </Link>
+                {/* Sign-up can't bring a new member back here (it runs
+                    through email verification), so the line still says to
+                    come back. */}
                 <p className="font-serif text-sm text-bcc-text-secondary">
-                  New here?{" "}
-                  <Link href="/signup" className="underline">
-                    Create a free account
-                  </Link>
-                  , then come back to this page to claim it.
+                  New here? Create a free account from the sign-in page,
+                  then come back to this page to claim it.
                 </p>
               </div>
             )}

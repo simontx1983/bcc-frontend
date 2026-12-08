@@ -203,3 +203,80 @@ describe("ReputationSummaryPanel headline", () => {
     expect(within(panel).queryByText(CARD_NO_SCORE_YET)).toBeNull();
   });
 });
+
+/**
+ * Blind review 2026-12-08: a signed-out validator page showed a green
+ * GOOD STANDING beside "No score yet" and "Untested". `is_in_good_standing`
+ * is the reputation tier alone, and an unscored card's tier is only the
+ * starting tier, so the verdict follows the same rule as the tier itself
+ * (Phillip, 2026-12-03): not shown while nothing has moved the score.
+ */
+describe("ReputationSummaryPanel standing chip", () => {
+  function renderStanding(
+    scoreState: Card["score_state"],
+    isInGoodStanding: boolean,
+    rankLabel = "",
+    underReview = false,
+  ) {
+    return render(
+      <ReputationSummaryPanel
+        showHeadline={false}
+        reputationScore={50}
+        reliabilityStanding={null}
+        reputationTier="neutral"
+        tierLabel="Neutral"
+        rankLabel={rankLabel}
+        isInGoodStanding={isInGoodStanding}
+        flags={[]}
+        divergenceState="untested"
+        underReview={underReview}
+        reputationVolatile={false}
+        unresolvedClaimsCount={0}
+        scoreState={scoreState}
+      />,
+    );
+  }
+
+  // The chip is the tier's verdict either way (`is_in_good_standing` is the
+  // tier alone), so while unscored neither GOOD STANDING nor UNDER REVIEW
+  // shows, and the chip row empties and hides itself.
+  it.each([true, false])("unscored, is_in_good_standing %s: no standing chip, and no empty chip row left behind", (good) => {
+    renderStanding("unscored", good);
+    const panel = screen.getByLabelText("Reputation summary");
+    expect(within(panel).queryByText(/GOOD STANDING/)).toBeNull();
+    expect(within(panel).queryByText(/UNDER REVIEW/)).toBeNull();
+    expect(within(panel).getByText("Untested")).toBeInTheDocument();
+    // Every chip rendered nothing: the row is empty and hides itself.
+    const row = panel.querySelector("div.flex-wrap");
+    expect(row).not.toBeNull();
+    expect(row?.childElementCount).toBe(0);
+    expect(row?.className.split(" ")).toContain("empty:hidden");
+  });
+
+  it("unscored with a real review: the strap still says UNDER REVIEW", () => {
+    renderStanding("unscored", true, "", true);
+    expect(screen.getByRole("status")).toHaveTextContent("⚠ UNDER REVIEW");
+  });
+
+  it.each(["scored", null, undefined] as const)("%s and in good standing: GOOD STANDING, as before", (state) => {
+    renderStanding(state, true);
+    expect(screen.getByText("✓ GOOD STANDING")).toBeInTheDocument();
+  });
+
+  it.each(["scored", null, undefined] as const)("%s and not in good standing: UNDER REVIEW, as before", (state) => {
+    renderStanding(state, false);
+    expect(screen.getByText("UNDER REVIEW")).toBeInTheDocument();
+  });
+
+  it("unscored: a rank chip shows the rank without the starting tier", () => {
+    renderStanding("unscored", true, "Apprentice");
+    const panel = screen.getByLabelText("Reputation summary");
+    expect(within(panel).getByText("Apprentice rank.", { exact: false })).toBeInTheDocument();
+    expect(panel.textContent).not.toContain("Neutral reputation tier");
+  });
+
+  it("scored: the rank chip keeps its tier", () => {
+    renderStanding("scored", true, "Apprentice");
+    expect(screen.getByLabelText("Reputation summary").textContent).toContain("Neutral reputation tier");
+  });
+});

@@ -35,7 +35,15 @@ describe("the claim journey", () => {
 
   it("gives anonymous viewers a working way in, back to this page", () => {
     expect(callout).toContain("/login?callbackUrl=${encodeURIComponent(pathname)}");
-    expect(callout).toContain('href="/signup"');
+  });
+
+  it("one way in for anonymous viewers: no second, sign-up link beside SIGN IN TO CLAIM", () => {
+    // Blind review 2026-12-08: the sign-up link under the button read as a
+    // second claim control. Newcomers get a line of text; the sign-in page
+    // has its own "Create an account".
+    const code = uncommented(callout);
+    expect(code).not.toContain("/signup");
+    expect(code).toContain("Create a free account from the sign-in page");
   });
 
   it("does not use threatening wording on an unclaimed page", () => {

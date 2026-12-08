@@ -117,10 +117,14 @@ describe("2. phase 1a's surfaces use the roles", () => {
     expect(src).not.toMatch(/\bbg-(ink|cardstock|cardstock-deep)\b|\btext-(cardstock|cardstock-deep|ink-soft)\b/);
   });
 
-  it("the validator page's Message button: the secondary role in every state", () => {
+  it("the validator page's Message button: the secondary role, gated when locked", () => {
     const src = read("src/components/messages/MessageValidatorButton.tsx");
     expect(src).toContain("const BUTTON_CLASS = `${BUTTON_ROLE.secondary} mt-4`;");
-    expect(src.match(/className=\{BUTTON_CLASS\}/g)).toHaveLength(3); // sign in, locked, link
+    expect(src.match(/className=\{BUTTON_CLASS\}/g)).toHaveLength(1); // the link
+    // Locked (signed out, or DMs off) as WRITE A REVIEW and VOUCH lock:
+    // the gated look at the roles' size, the reason under it.
+    expect(src).toContain("const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED} mt-4`;");
+    expect(src.match(/className=\{LOCKED_CLASS\}/g)).toHaveLength(1);
     expect(src).not.toMatch(/\bborder-2\b/);
   });
 });
