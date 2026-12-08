@@ -9,8 +9,10 @@
  * 1440; the browser check is in the PR).
  *
  * jsdom does no layout, so this pins the structure: the pages stack the
- * filters over the results with no side column. The shared panel puts
- * search above the relevant controls and keeps each filter functional.
+ * filters over the results with no side column, and each filter panel
+ * keeps its fields in one row and its chip rows in the next. Short choice
+ * sets (status, trust) are chips, so every option is in view; on a phone
+ * each chip row is one line that scrolls sideways.
  */
 
 import { readFileSync } from "node:fs";
@@ -104,42 +106,63 @@ describe("Explore results have a section level between the page and card heading
   });
 });
 
-describe("Validators' filter panel", () => {
-  it("places search before the chain, status, sort and trust controls", () => {
+/** The element's row: the panel's direct child it sits in. */
+const rowOf = (el: HTMLElement) => el.closest("section > div") as HTMLElement;
+
+describe("Validators' filter panel: fields in one row, chips in the next", () => {
+  it("search, chain and sort share the first row; status and trust chips the second", () => {
     render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
-    const search = screen.getByLabelText("SEARCH");
-    const controls = screen.getByLabelText("CHAIN").closest("div.grid");
-    expect(controls).not.toBeNull();
-    for (const label of ["CHAIN", "STATUS", "SORT BY", "TRUST"]) {
-      const control = screen.getByRole("combobox", { name: label });
-      expect(controls?.contains(control)).toBe(true);
-      expect(search.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    const panel = screen.getByRole("region", { name: "Validator filters" });
+    const fields = rowOf(screen.getByLabelText("SEARCH"));
+    expect(rowOf(screen.getByLabelText("CHAIN"))).toBe(fields);
+    expect(rowOf(screen.getByLabelText("SORT BY"))).toBe(fields);
+    expect(fields.className).toContain("flex-wrap");
+
+    const status = within(panel).getByRole("group", { name: "STATUS" });
+    const trust = within(panel).getByRole("group", { name: "TRUST" });
+    expect(fields.contains(status)).toBe(false);
+    expect(rowOf(status)).toBe(rowOf(trust));
+    // Fields first, then chips, in reading and Tab order.
+    expect(fields.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(panel).queryByRole("combobox", { name: "STATUS" })).toBeNull();
+    expect(within(panel).queryByRole("combobox", { name: "TRUST" })).toBeNull();
   });
 
-  it("status and trust changes keep the other filters, and Any clears the tier", () => {
+  it("status and trust chips keep the other filters, and Any clears the tier", () => {
     const onChange = vi.fn();
     render(<ValidatorFilters value={{ ...FILTERS, q: "node", chain: "cosmos", tier: "elite" }} onChange={onChange} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "STATUS" }), { target: { value: "jailed" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "STATUS" })).getByRole("button", { name: "JAILED" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: "elite", status: "jailed" });
-    fireEvent.change(screen.getByRole("combobox", { name: "TRUST" }), { target: { value: "" } });
+    const trust = screen.getByRole("group", { name: "TRUST" });
+    expect(within(trust).getByRole("button", { name: "ELITE" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(trust).getByRole("button", { name: "ANY" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: null });
+  });
+
+  it("each chip row is one sideways line on a phone, wrapping from sm", () => {
+    render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
+    for (const name of ["STATUS", "TRUST"]) {
+      const row = screen.getByRole("group", { name });
+      expect(row.className.split(" ")).toEqual(expect.arrayContaining(["overflow-x-auto", "sm:flex-wrap", "max-sm:-mx-4"]));
+    }
   });
 });
 
-describe("Projects' and NFT Collections' filter panel", () => {
-  it("places the standing, sort and trust controls after search", () => {
+describe("Projects' and NFT Collections' filter panel: the same shape", () => {
+  it("search, standing and sort share the first row; trust is below", () => {
     render(<DirectoryFilters value={{ ...FILTERS, kind: "project" } as Filters} onChange={() => {}} />);
-    const search = screen.getByLabelText("SEARCH");
-    for (const control of [screen.getByRole("checkbox", { name: "GOOD STANDING ONLY" }), screen.getByLabelText("SORT BY"), screen.getByLabelText("TRUST")]) {
-      expect(search.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    const fields = rowOf(screen.getByLabelText("SEARCH"));
+    expect(rowOf(screen.getByLabelText("SORT BY"))).toBe(fields);
+    expect(rowOf(screen.getByText("GOOD STANDING ONLY"))).toBe(fields);
+    const trust = screen.getByRole("group", { name: "TRUST" });
+    expect(fields.contains(trust)).toBe(false);
+    expect(fields.compareDocumentPosition(trust) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("a trust selection preserves the collection kind and current search", () => {
+  it("a trust chip preserves the collection kind and current search", () => {
     const onChange = vi.fn();
     render(<DirectoryFilters value={{ ...FILTERS, kind: "creator", q: "collection" }} onChange={onChange} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "TRUST" }), { target: { value: "trusted" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "TRUSTED" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, kind: "creator", q: "collection", tier: "trusted" });
   });
 });

@@ -31,7 +31,9 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
+
+import { useScrollActiveIntoView } from "@/hooks/useScrollActiveIntoView";
 
 export interface SectionTab {
   label: string;
@@ -59,18 +61,8 @@ export function SectionTabs({
   const activeHref = current ?? pathname;
   const stripRef = useRef<HTMLDivElement>(null);
 
-  // Before paint, so a phone that loads with the last tab active never shows
-  // it cut off and then jumps. (React 19 doesn't warn about a layout effect
-  // during server rendering; it simply runs on the client.)
-  useLayoutEffect(() => {
-    const strip = stripRef.current;
-    const tab = strip?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (strip == null || tab == null) return;
-    const s = strip.getBoundingClientRect();
-    const t = tab.getBoundingClientRect();
-    if (t.right > s.right) strip.scrollLeft += t.right - s.right;
-    else if (t.left < s.left) strip.scrollLeft -= s.left - t.left;
-  }, [activeHref]);
+  // Only the strip scrolls, before paint (see the hook).
+  useScrollActiveIntoView(stripRef, activeHref);
 
   return (
     <nav aria-label={label} className="mx-auto mt-5 max-w-[1560px] px-4 sm:px-7">

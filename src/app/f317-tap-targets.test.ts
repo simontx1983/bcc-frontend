@@ -19,7 +19,6 @@ import { describe, expect, it } from "vitest";
 
 import { MECHANISM, onEveryBranch, openTags } from "@/app/tap-target-scan.testing";
 import { FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
@@ -81,20 +80,30 @@ describe("F-317 — the discovery filters have a 44px target", () => {
     expect(short(pills, body)).toEqual([]);
   });
 
-  it("/communities type/chain picker, Search and Clear filters", () => {
+  it("/communities type chips, chain picker, Search and Clear filters", () => {
     const body = functionBody(read(COMMUNITIES), "CommunityFilters");
-    const clear = openTags(body, "FocusOnClickLink");
-    expect(clear).toHaveLength(1);
-    expect(short(clear, body)).toEqual([]);
+    // The type chips (links) and CLEAR FILTERS (a FocusOnClickLink, which
+    // leaves focus on the search field once it has removed itself).
+    const links = [...openTags(body, "Link"), ...openTags(body, "FocusOnClickLink")];
+    expect(links).toHaveLength(2);
+    expect(short(links, body)).toEqual([]);
+    // The magnifier inside the search field.
     const search = openTags(body, "button");
     expect(search).toHaveLength(1);
-    expect(search[0]).toContain("className={BUTTON_ROLE.secondary}");
-    expect(BUTTON_ROLE.secondary).toMatch(MECHANISM);
-    expect(body.match(/<AutoSubmitSelect\b/g)).toHaveLength(2);
+    expect(short(search, body)).toEqual([]);
+    expect(body.match(/<AutoSubmitSelect\b/g)).toHaveLength(1);
     // The select applies on change (AutoSubmitSelect, vibe audit #9) and
     // takes the filter kit's class, which is a real 44px box.
     expect(body).toMatch(/<AutoSubmitSelect[\s\S]*?className=\{FILTER_SELECT_CLASS\}/);
     expect(FILTER_SELECT_CLASS).toMatch(MECHANISM);
+  });
+
+  it("a phone's one-line chip row leaves room for the chips' 44px hit areas", () => {
+    // A scrolling box clips what's outside it: 4px above and below a 36px
+    // chip makes 44. From sm up the row wraps, 16px apart (gap-y-4).
+    const row = read("src/components/ui/ChipScrollRow.tsx");
+    expect(row).toMatch(/max-sm:py-1/);
+    expect(row).toMatch(/gap-y-4/);
   });
 
   it("Communities ▸ Halls chain pills", () => {

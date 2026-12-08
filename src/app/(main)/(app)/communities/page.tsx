@@ -1,10 +1,12 @@
 /**
  * /communities — cross-kind community discovery (§4.7.4).
  *
- * All communities / My communities share one filter panel. The Type
- * dropdown keeps the existing ?tab=halls/gated/delegators links working
- * and adds member-created groups. Name, type, chain and membership are
- * combined on the server; a search never filters just one loaded page.
+ * All communities / My communities share one filter panel: a name search
+ * and the chain in one row, the Type chips below (Halls, member-created,
+ * NFT holder and delegator groups). The Type chips keep the existing
+ * ?tab=halls/gated/delegators links working. Name, type, chain and
+ * membership are combined on the server; a search never filters just one
+ * loaded page. Creating a community is the header's action.
  *
  * Server component. URL is the source of truth for tab + filter + page
  * index so Back/Forward + share-link "just work" without bolting on
@@ -34,6 +36,7 @@ import { getServerSession } from "next-auth";
 import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Search } from "lucide-react";
 
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -57,6 +60,7 @@ import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { AutoSubmitSelect } from "@/components/ui/AutoSubmitSelect";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_SEARCH_INPUT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
@@ -226,16 +230,22 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 
   const items = result?.items ?? [];
   const pagination = halls?.result?.pagination ?? result?.pagination ?? null;
+  // The scope tab's count is its whole list's; once a filter narrows it,
+  // the count moves to the results line, which says what it counts.
+  const filtered = q !== "" || kindTab !== null || chain !== null;
+  const total = fetchError === null && halls?.result?.pagination !== undefined
+    ? halls.result.pagination.total
+    : (fetchError === null ? result?.pagination.total : undefined);
 
   return (
     // `bcc-page-wide` opts this grid page out of the app shell's 680px
     // reading-width cap (see globals.css escape hatch) — the trading-
     // card grid needs the full viewport to go multi-column.
     <div className="bcc-page-wide min-h-screen pb-24">
-      <CommunitiesHeader />
+      <CommunitiesHeader isAnon={isAnon} />
       <SectionTabs
         label="Communities sections"
-        tabs={withActiveCount(scopeTabs, currentTab, pagination?.total)}
+        tabs={withActiveCount(scopeTabs, currentTab, filtered ? undefined : pagination?.total)}
         current={currentTab}
       />
 
@@ -244,15 +254,25 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
           when there are none. */}
       {!isAnon && <MyGroupInvitations />}
 
-      {kindTab !== null && (
-        <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-          <p className="max-w-2xl font-serif text-bcc-text-secondary">{KIND_TAB_COPY[kindTab].lede}</p>
+      <section key="community-filters" className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
+        <CommunityFilters scope={scope} mineOnly={mineOnly} chain={chain} q={q} />
+      </section>
+
+      {/* Below the filters, so picking a type never moves the chips: what
+          the type is, then how many match. */}
+      {(kindTab !== null || (total !== undefined && total > 0)) && (
+        <section className="mx-auto mt-6 flex max-w-[1440px] flex-col gap-2 px-6 sm:px-8">
+          {kindTab !== null && (
+            <p className="max-w-2xl font-serif text-bcc-text-secondary">{KIND_TAB_COPY[kindTab].lede}</p>
+          )}
+          {total !== undefined && total > 0 && (
+            <p className="bcc-mono text-bcc-text-secondary">
+              {total.toLocaleString()} {total === 1 ? "COMMUNITY" : "COMMUNITIES"}
+              {q !== "" && ` MATCHING "${q.toUpperCase()}"`}
+            </p>
+          )}
         </section>
       )}
-
-      <section key="community-filters" className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-        <CommunityFilters scope={scope} mineOnly={mineOnly} chain={chain} q={q} isAnon={isAnon} />
-      </section>
 
       {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} showFilters={false} /> : (
         <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
@@ -282,8 +302,8 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 // Sub-components
 // ─────────────────────────────────────────────────────────────────────
 
-/** Both membership scopes share one section header. */
-function CommunitiesHeader() {
+/** Both membership scopes share one section header; creating a community is its action. */
+function CommunitiesHeader({ isAnon }: { isAnon: boolean }) {
   return (
     <>
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 COMMUNITIES"} label={"FILE INDEX \u00a0//\u00a0 ALL COMMUNITIES"} />
@@ -291,6 +311,7 @@ function CommunitiesHeader() {
         eyebrow={COMMUNITIES_SECTION.eyebrow}
         title={COMMUNITIES_SECTION.title}
         lede={COMMUNITIES_SECTION.lede}
+        action={<CreateCommunityCta isAnon={isAnon} />}
         // The communities grid runs at 1440px; the header lines up with it.
         containerClassName="max-w-[1440px] px-6 sm:px-8"
       />
@@ -298,7 +319,12 @@ function CommunitiesHeader() {
   );
 }
 
-/** The filter footer links to the existing, server-gated creation flow. */
+/**
+ * The header's one action: the in-app create flow, or sign-in first when
+ * signed out, instead of a create page that can't be submitted. Both take
+ * the primary role (UI audit A9 phase 1b), like a Hall's SIGN IN TO JOIN
+ * and a validator's CLAIM THIS PAGE.
+ */
 function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
   if (isAnon) {
     return (
@@ -330,77 +356,119 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
   );
 }
 
-/** The chain select's id: its label's target, and where CLEAR leaves focus. */
+/** The chain select's id, the search field's id (where CLEAR FILTERS leaves focus), and the Type label's. */
 const CHAIN_SELECT_ID = "communities-chain";
-const TYPE_SELECT_ID = "communities-type";
 const SEARCH_INPUT_ID = "communities-search";
+const TYPE_LABEL_ID = "communities-type";
 
-/** next/form preserves select focus; the Search button also works without JS. */
+/**
+ * The filter panel. Search and chain share a row, on a phone too (the
+ * chain select narrows to 10rem there), so the results start on the first
+ * screen. They're a GET form (next/form, which
+ * navigates on the client, so focus stays put; without JavaScript it's a
+ * plain GET form) with hidden inputs that keep the type and scope:
+ * - the search submits on Enter or the magnifier inside the field;
+ * - the chain applies on change (AutoSubmitSelect: ArrowDown through the
+ *   chains doesn't reload the page, WCAG 3.2.2).
+ *
+ * Type is a row of chips, each a link to its full URL (search, chain and
+ * scope kept), so every type is in view and one tap applies it; on a
+ * phone the row is one line that scrolls sideways (ChipScrollRow).
+ *
+ * CLEAR FILTERS shows only while a filter is set. Following it removes it,
+ * so it moves focus to the search field first (FocusOnClickLink); otherwise
+ * focus fell to <body>.
+ */
 function CommunityFilters({
   chain,
   scope,
   mineOnly,
   q,
-  isAnon,
 }: {
   chain: string | null;
   scope: Scope;
   mineOnly: boolean;
   q: string;
-  isAnon: boolean;
 }) {
+  const type = isCommunityKindTab(scope) ? scope : null;
+  const filtered = q !== "" || type !== null || chain !== null;
+  const typeChips: ReadonlyArray<{ key: CommunityKindTab | null; label: string }> = [
+    { key: null, label: "All" },
+    ...Object.entries(COMMUNITY_KIND_TABS).map(([key, kind]) => ({ key: key as CommunityKindTab, label: kind.label })),
+  ];
+
   return (
-    <DirectoryFilterPanel label="Community filters" footer={
-      <>
-        <FocusOnClickLink
-          href={mineOnly ? MINE_TAB_HREF : ALL_TAB_HREF}
-          focusId={TYPE_SELECT_ID}
-          className={`inline-flex min-h-[44px] items-center ${filterChipClass(false)}`}
-        >
-          CLEAR FILTERS
-        </FocusOnClickLink>
-        <div className="ml-auto w-full sm:w-auto [&>a]:w-full sm:[&>a]:w-auto">
-          <CreateCommunityCta isAnon={isAnon} />
-        </div>
-      </>
-    }>
-      <Form action="/communities" className="flex flex-col gap-5">
+    <DirectoryFilterPanel label="Community filters">
+      <Form action="/communities" className="flex items-end gap-2 sm:gap-4">
+        {type !== null && <input type="hidden" name="tab" value={type} />}
         {mineOnly && <input type="hidden" name="mine" value="1" />}
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <label htmlFor={SEARCH_INPUT_ID} className={FILTER_LABEL_CLASS}>SEARCH</label>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <label htmlFor={SEARCH_INPUT_ID} className={FILTER_LABEL_CLASS}>SEARCH</label>
+          <div className="relative">
             <input key={q} id={SEARCH_INPUT_ID} name="q" type="search" defaultValue={q}
-              maxLength={100} placeholder="Search communities…" autoComplete="off"
+              maxLength={100} placeholder="By name…" autoComplete="off"
               className={FILTER_SEARCH_INPUT_CLASS} />
+            {/* The field's right 44px is kept clear for this (pr-11). */}
+            <button
+              type="submit"
+              aria-label="Search"
+              className="absolute inset-y-0 right-0 inline-flex h-11 w-11 items-center justify-center text-bcc-text-secondary hover:text-bcc-text"
+            >
+              <Search size={18} aria-hidden strokeWidth={1.8} />
+            </button>
           </div>
-          <button type="submit" className={BUTTON_ROLE.secondary}>Search</button>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={TYPE_SELECT_ID} className={FILTER_LABEL_CLASS}>TYPE</label>
-            <AutoSubmitSelect id={TYPE_SELECT_ID} name="tab"
-              defaultValue={isCommunityKindTab(scope) ? scope : ""} className={FILTER_SELECT_CLASS}>
-              <option value="">All types</option>
-              {Object.entries(COMMUNITY_KIND_TABS).map(([key, kind]) => (
-                <option key={key} value={key}>{kind.label}</option>
-              ))}
-            </AutoSubmitSelect>
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={CHAIN_SELECT_ID} className={FILTER_LABEL_CLASS}>CHAIN</label>
-            <AutoSubmitSelect id={CHAIN_SELECT_ID} name="chain" defaultValue={chain ?? ""}
-              className={FILTER_SELECT_CLASS}>
-              <option value="">All chains</option>
-              {chain !== null && !COMMUNITY_CHAIN_CATALOG.some((option) => option.slug === chain) && (
-                <option value={chain}>Unknown chain</option>
-              )}
-              {COMMUNITY_CHAIN_CATALOG.map((opt) => (
-                <option key={opt.slug} value={opt.slug}>{opt.label}</option>
-              ))}
-            </AutoSubmitSelect>
-          </div>
+        <div className="flex w-40 shrink-0 flex-col gap-2 sm:w-56">
+          {/* 16px text: anything smaller zooms the page on focus in iOS
+              Safari. A <select> draws no ::before, so it takes a real 44px
+              box (F-317 M-gr3). */}
+          <label htmlFor={CHAIN_SELECT_ID} className={FILTER_LABEL_CLASS}>CHAIN</label>
+          <AutoSubmitSelect id={CHAIN_SELECT_ID} name="chain" defaultValue={chain ?? ""}
+            className={FILTER_SELECT_CLASS}>
+            <option value="">All chains</option>
+            {chain !== null && !COMMUNITY_CHAIN_CATALOG.some((option) => option.slug === chain) && (
+              <option value={chain}>Unknown chain</option>
+            )}
+            {COMMUNITY_CHAIN_CATALOG.map((opt) => (
+              <option key={opt.slug} value={opt.slug}>{opt.label}</option>
+            ))}
+          </AutoSubmitSelect>
         </div>
       </Form>
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
+          <span id={TYPE_LABEL_ID} className={FILTER_LABEL_CLASS}>TYPE</span>
+          {/* The chips are drawn 36px tall (the compact chip size); HIT_AREA_44
+              makes each tap target 44px (F-317 M-gr3). */}
+          <ChipScrollRow selected={type ?? "all"} labelledBy={TYPE_LABEL_ID}>
+            {typeChips.map((chip) => {
+              const isActive = chip.key === type;
+              return (
+                <Link
+                  key={chip.key ?? "all"}
+                  href={buildCommunitiesHref({ scope: chip.key ?? (mineOnly ? "mine" : "all"), chain, q, mineOnly })}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}
+                >
+                  {chip.label.toUpperCase()}
+                </Link>
+              );
+            })}
+          </ChipScrollRow>
+        </div>
+        {filtered && (
+          <FocusOnClickLink
+            href={mineOnly ? MINE_TAB_HREF : ALL_TAB_HREF}
+            focusId={SEARCH_INPUT_ID}
+            // A quiet text link, not a chip: it isn't one of the choices.
+            // 36px tall like the chips, with a 44px tap area.
+            className={`${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] shrink-0 items-center self-start text-[10px] tracking-[0.18em] text-bcc-text-secondary underline underline-offset-4 hover:text-bcc-text sm:self-auto`}
+          >
+            CLEAR FILTERS
+          </FocusOnClickLink>
+        )}
+      </div>
     </DirectoryFilterPanel>
   );
 }

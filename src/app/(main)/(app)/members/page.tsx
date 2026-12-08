@@ -25,6 +25,7 @@ import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
+import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
@@ -395,10 +396,11 @@ function TypeFilterRow({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+      <span id="members-role-label" className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
         FILTER BY ROLE
       </span>
-      <div className="flex flex-wrap gap-2">
+      {/* One sideways line on a phone, as in the other directories. */}
+      <ChipScrollRow selected={active ?? "all"} labelledBy="members-role-label">
         <FilterChip
           isActive={active === null}
           onClick={() => onSelect(null)}
@@ -426,7 +428,7 @@ function TypeFilterRow({
             />
           );
         })}
-      </div>
+      </ChipScrollRow>
     </div>
   );
 }
@@ -488,10 +490,10 @@ function RefineRow({
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="bcc-mono text-[9px] tracking-[0.20em] text-bcc-text-secondary">
+        <span id="members-verified-label" className="bcc-mono text-[9px] tracking-[0.20em] text-bcc-text-secondary">
           VERIFICATIONS
         </span>
-        <div className="flex flex-wrap gap-2">
+        <ChipScrollRow selected={activeVerified.join(",")} labelledBy="members-verified-label">
           {VALID_VERIFIED_AXES.map((axis) => {
             const isActive = activeVerified.includes(axis);
             return (
@@ -504,7 +506,7 @@ function RefineRow({
               />
             );
           })}
-        </div>
+        </ChipScrollRow>
       </div>
     </div>
   );

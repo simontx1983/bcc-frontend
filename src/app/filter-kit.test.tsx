@@ -21,7 +21,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -87,31 +87,34 @@ describe("the kit", () => {
 });
 
 describe("Explore's filters take the kit", () => {
-  it("Validators: the search, selects and every label are themed", () => {
+  it("Validators: the search, both selects, the chips and every label are themed", () => {
     render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
-    for (const name of ["CHAIN", "STATUS", "SORT BY", "TRUST"]) {
+    for (const name of ["CHAIN", "SORT BY"]) {
       expect(screen.getByLabelText(name).className).toBe(kit.FILTER_SELECT_CLASS);
     }
+    // The selected chip is the accent fill (filterChipClass), the others not.
+    const any = within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "ANY" });
+    expect(any.className).toContain(kit.filterChipClass(true));
+    const elite = within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "ELITE" });
+    expect(elite.className).toContain(kit.filterChipClass(false));
     const bar = screen.getByRole("region", { name: "Validator filters" });
     expect(bar.innerHTML).not.toMatch(CREAM);
   });
 
-  it("Projects and NFT Collections: the standing toggle, sort and trust selects are themed", () => {
+  it("Projects and NFT Collections: the standing toggle, the sort select and the trust chips are themed", () => {
     render(<DirectoryFilters value={{ ...FILTERS, kind: "project" } as Filters} onChange={() => {}} />);
     expect(screen.getByLabelText("SORT BY").className).toBe(kit.FILTER_SELECT_CLASS);
-    expect(screen.getByLabelText("TRUST").className).toBe(kit.FILTER_SELECT_CLASS);
+    expect(within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "ANY" }).className).toContain(kit.filterChipClass(true));
     expect(screen.getByText("GOOD STANDING ONLY").closest("label")?.className).toBe(kit.FILTER_TOGGLE_CLASS);
     const bar = screen.getByRole("region", { name: "Directory filters" });
     expect(bar.innerHTML).not.toMatch(CREAM);
   });
 
-  it("the dropdowns share a responsive group below search", () => {
+  it("chain (or standing) and sort sit in one group, so they wrap together", () => {
     render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
-    const group = screen.getByLabelText("CHAIN").closest("div.grid");
+    const group = screen.getByLabelText("CHAIN").closest("div.flex.w-full.gap-4");
     expect(group).not.toBeNull();
     expect(group?.contains(screen.getByLabelText("SORT BY"))).toBe(true);
-    expect(group?.contains(screen.getByLabelText("STATUS"))).toBe(true);
-    expect(group?.contains(screen.getByLabelText("TRUST"))).toBe(true);
     expect(group?.contains(screen.getByLabelText("SEARCH"))).toBe(false);
   });
 });
@@ -201,29 +204,29 @@ describe("Communities and its Halls tab take the kit", () => {
     return page.slice(at, page.indexOf("\nfunction ", at + 1));
   };
 
-  it("the footer clear control and fallback Hall chain chips use the shared chip look", () => {
-    expect(fn("CommunityFilters")).toContain("className={`inline-flex min-h-[44px] items-center ${filterChipClass(false)}`}");
+  it("the type chips and the fallback Hall chain chips use the shared chip look", () => {
+    expect(fn("CommunityFilters")).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}");
     expect(read("src/components/communities/HallsTabPanel.tsx")).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}");
     expect(fn("CommunityFilters")).not.toMatch(CREAM);
   });
 
-  it("uses the shared panel, labeled type/chain selects, and the common search input", () => {
+  it("uses the shared panel, a labelled chain select, the chip row and the common search input", () => {
     const picker = fn("CommunityFilters");
-    expect(picker).toContain('<DirectoryFilterPanel label="Community filters" footer={');
-    expect(picker.match(/className=\{FILTER_SELECT_CLASS\}/g)).toHaveLength(2);
+    expect(picker).toContain('<DirectoryFilterPanel label="Community filters">');
+    expect(picker.match(/className=\{FILTER_SELECT_CLASS\}/g)).toHaveLength(1);
     expect(picker).toContain("className={FILTER_SEARCH_INPUT_CLASS}");
-    expect(picker).toContain('htmlFor={TYPE_SELECT_ID}');
     expect(picker).toContain('htmlFor={CHAIN_SELECT_ID}');
+    expect(picker).toContain("<ChipScrollRow selected={type ?? \"all\"} labelledBy={TYPE_LABEL_ID}>");
     expect(picker).not.toContain('name="trust"');
   });
 
-  it("the type and chain apply on change; explicit Search also works without JavaScript", () => {
+  it("the chain applies on change; the search submits on Enter or the magnifier, without JavaScript too", () => {
     const picker = fn("CommunityFilters");
     expect(picker).toMatch(/<AutoSubmitSelect[\s\S]*?className=\{FILTER_SELECT_CLASS\}/);
     // No plain <select> element (its comment may still say "<select>").
     expect(picker).not.toMatch(/<select\s+(?:id|name|className|defaultValue)=/);
-    expect(picker.match(/<AutoSubmitSelect\b/g)).toHaveLength(2);
-    expect(picker).toMatch(/<button type="submit" className=\{BUTTON_ROLE\.secondary\}>Search<\/button>/);
+    expect(picker.match(/<AutoSubmitSelect\b/g)).toHaveLength(1);
+    expect(picker).toMatch(/<button\s+type="submit"\s+aria-label="Search"/);
     expect(picker).not.toMatch(CREAM);
   });
 

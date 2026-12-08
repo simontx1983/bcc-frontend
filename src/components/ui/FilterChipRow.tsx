@@ -17,6 +17,9 @@
  * pages can use them too.
  */
 
+import { useId } from "react";
+
+import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 
 /** Re-exported for the callers that import it from here. */
@@ -32,6 +35,12 @@ interface FilterChipRowProps<T extends string | null> {
   options: FilterChipOption<T>[];
   selected: T;
   onSelect: (value: T) => void;
+  /**
+   * One sideways-scrolling line on a phone instead of wrapping (ChipScrollRow),
+   * for a directory's filter panel. Off by default: the admin and search
+   * rows keep wrapping.
+   */
+  scrollOnPhone?: boolean;
 }
 
 export function FilterChipRow<T extends string | null>({
@@ -39,28 +48,35 @@ export function FilterChipRow<T extends string | null>({
   options,
   selected,
   onSelect,
+  scrollOnPhone = false,
 }: FilterChipRowProps<T>) {
+  const labelId = useId();
+  const chips = options.map((opt) => {
+    const isActive = opt.value === selected;
+    return (
+      <button
+        key={String(opt.value)}
+        type="button"
+        onClick={() => onSelect(opt.value)}
+        aria-pressed={isActive}
+        className={`min-h-[36px] ${filterChipClass(isActive)}`}
+      >
+        {opt.label.toUpperCase()}
+      </button>
+    );
+  });
   return (
-    <div className="flex flex-col gap-2">
-      <span className={FILTER_LABEL_CLASS}>
+    <div className="flex min-w-0 flex-col gap-2">
+      <span id={labelId} className={FILTER_LABEL_CLASS}>
         {label}
       </span>
-      <div className="flex flex-wrap gap-2">
-        {options.map((opt) => {
-          const isActive = opt.value === selected;
-          return (
-            <button
-              key={String(opt.value)}
-              type="button"
-              onClick={() => onSelect(opt.value)}
-              aria-pressed={isActive}
-              className={`min-h-[36px] ${filterChipClass(isActive)}`}
-            >
-              {opt.label.toUpperCase()}
-            </button>
-          );
-        })}
-      </div>
+      {scrollOnPhone ? (
+        <ChipScrollRow selected={String(selected)} labelledBy={labelId}>
+          {chips}
+        </ChipScrollRow>
+      ) : (
+        <div className="flex flex-wrap gap-2">{chips}</div>
+      )}
     </div>
   );
 }
