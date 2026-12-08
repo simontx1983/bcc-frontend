@@ -11,8 +11,10 @@
  * On a phone the row bleeds 16px past its container on both sides, into
  * the page's side gutter (DirectoryFilterPanel drops its box there), so
  * chips scroll out to the screen's edge instead of stopping short of it.
- * Its 4px vertical padding leaves room for a 36px chip's 44px hit area
- * (HIT_AREA_44): a scrolling box clips anything outside it.
+ * Its chips are 36px with a 44px tap area (HIT_AREA_44): FilterChipRow's,
+ * the Communities type chips and Members' chips all are. The row's 4px
+ * vertical padding leaves room for that area, since a scrolling box clips
+ * anything outside it. A chip shorter than 36px would need more.
  */
 
 import { useRef, type ReactNode } from "react";

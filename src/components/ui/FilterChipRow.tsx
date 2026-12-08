@@ -15,10 +15,15 @@
  * times — this is the canonical home. Its classes live in the plain
  * `filter-kit` module (with the kit's select, label and toggle), so server
  * pages can use them too.
+ *
+ * Each chip is 36px, the house compact size, with a 44px tap area
+ * (HIT_AREA_44). Wrapped rows are 8px apart, so two rows' areas meet but
+ * never overlap; ChipScrollRow's padding leaves room for them on a phone.
  */
 
 import { useId } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 
@@ -59,7 +64,7 @@ export function FilterChipRow<T extends string | null>({
         type="button"
         onClick={() => onSelect(opt.value)}
         aria-pressed={isActive}
-        className={`min-h-[36px] ${filterChipClass(isActive)}`}
+        className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}
       >
         {opt.label.toUpperCase()}
       </button>

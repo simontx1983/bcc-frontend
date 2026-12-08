@@ -106,6 +106,22 @@ describe("F-317 — the discovery filters have a 44px target", () => {
     expect(row).toMatch(/gap-y-4/);
   });
 
+  it("FilterChipRow's chips and Members' chips: 36px, with a 44px tap area", () => {
+    // Explore's and Validators' status and trust rows (FilterChipRow) and
+    // Members' role and verification rows sit in ChipScrollRow on a phone,
+    // whose 4px padding is room for a 36px chip's area, not a shorter one's.
+    const scans = [
+      ["src/components/ui/FilterChipRow.tsx", read("src/components/ui/FilterChipRow.tsx")],
+      ["members FilterChip", functionBody(read("src/app/(main)/(app)/members/page.tsx"), "FilterChip")],
+    ] as const;
+    for (const [name, src] of scans) {
+      const chips = openTags(src, "button");
+      expect(chips, name).toHaveLength(1);
+      expect(short(chips, src), name).toEqual([]);
+      expect(chips[0], name).toMatch(/\binline-flex min-h-\[36px\] items-center\b/);
+    }
+  });
+
   it("Communities ▸ Halls chain pills", () => {
     const body = functionBody(read(HALLS), "ChainFilterStrip");
     const pills = openTags(body, "Link");

@@ -25,6 +25,7 @@ import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
@@ -619,8 +620,10 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={isActive}
+      // 36px, as every directory's chips, with a 44px tap area; the row
+      // (ChipScrollRow) leaves room for it.
       className={
-        "bcc-mono px-3 py-1.5 text-[10px] tracking-[0.18em] transition " +
+        `${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] items-center px-3 py-1.5 text-[10px] tracking-[0.18em] transition ` +
         (isActive
           ? ""
           : "border border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:bg-bcc-surface-active")

@@ -97,6 +97,13 @@ describe("FilterChipRow", () => {
     expect(row.scrollLeft).toBe(54);
   });
 
+  it("draws every chip at 36px with a 44px tap area", () => {
+    render(<FilterChipRow label="TRUST" options={OPTIONS} selected={null} onSelect={() => {}} scrollOnPhone />);
+    for (const chip of within(screen.getByRole("group", { name: "TRUST" })).getAllByRole("button")) {
+      expect(chip.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[36px]", "inline-flex", "items-center", "before:h-11"]));
+    }
+  });
+
   it("without it, wraps as before (the admin and search rows)", () => {
     render(<FilterChipRow label="REASON" options={OPTIONS} selected={null} onSelect={() => {}} />);
     expect(screen.queryByRole("group")).toBeNull();
