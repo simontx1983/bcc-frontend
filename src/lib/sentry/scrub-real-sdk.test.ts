@@ -104,7 +104,7 @@ describe("scrubSentryEvent on real SDK events", () => {
     expect(got).toBeDefined();
     if (got === undefined) return;
     const s = JSON.stringify(envelopes);
-    expect(s.includes("https://app.example/reset-password")).toBe(true);
+    expect(s).toContain("https://app.example/reset-password");
     expect(s.includes(logMarker)).toBe(false);
     for (const leak of [session, bearer, password, resetKey, login]) {
       expect(s.includes(leak ?? "")).toBe(false);
