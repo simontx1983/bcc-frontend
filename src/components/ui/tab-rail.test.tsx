@@ -358,6 +358,60 @@ describe("edge fades track the real scroll boundaries", () => {
   });
 });
 
+// ─────────────────────────────────────────────────────────────────────
+// The fades sit on the strip's own edges
+// ─────────────────────────────────────────────────────────────────────
+
+describe("the fades sit on the strip's own edges, not the wrapper's", () => {
+  /**
+   * The phone layout of EntityTabs, GroupTabs, ProfileTabs, WatchingTabs:
+   * the strip is `-mx-4 … px-4`, so it runs 16px past the wrapper on both
+   * sides. Blind review 2026-12-08: with the fades at the wrapper's edges,
+   * "ACTIVIT…" showed unfaded in the last 16px and read as clipped.
+   */
+  function bleed(rail: HTMLElement, by: number) {
+    const wrap = rail.parentElement as HTMLElement;
+    // Wrapper 16..359 inside a 375px screen; the strip 0..375.
+    wrap.getBoundingClientRect = () =>
+      ({ left: by, right: 375 - by, width: 375 - 2 * by, top: 0, bottom: 40, height: 40, x: by, y: 0, toJSON: () => ({}) }) as DOMRect;
+  }
+
+  it("a strip that bleeds 16px past the wrapper: each fade moves out to the strip's edge", async () => {
+    const { rail } = mountWith(PHONE, "profile");
+    bleed(rail, 16);
+    await act(async () => { fireEvent.scroll(rail); });
+    expect(fadeStart().style.left).toBe("-16px");
+    expect(fadeEnd().style.right).toBe("-16px");
+    expect(visible(fadeEnd())).toBe(true);
+  });
+
+  it("a strip flush with the wrapper: the fades stay at its edges", async () => {
+    const { rail } = mountWith(PHONE, "profile");
+    bleed(rail, 0);
+    await act(async () => { fireEvent.scroll(rail); });
+    expect(fadeStart().style.left).toBe("0px");
+    expect(fadeEnd().style.right).toBe("0px");
+  });
+
+  it("follows a resize that changes the bleed (the sm flip drops the -mx-4)", async () => {
+    const { rail } = mountWith(PHONE, "profile");
+    bleed(rail, 16);
+    await act(async () => { fireEvent.scroll(rail); });
+    expect(fadeEnd().style.right).toBe("-16px");
+    bleed(rail, 0);
+    await act(async () => {
+      for (const ro of ROs) ro.fire();
+    });
+    expect(fadeEnd().style.right).toBe("0px");
+  });
+
+  it("no positioning class competes with the measured offset", () => {
+    mountWith(PHONE, "profile");
+    expect(fadeStart().className.split(" ")).not.toContain("left-0");
+    expect(fadeEnd().className.split(" ")).not.toContain("right-0");
+  });
+});
+
 describe("boundaries survive fractional pixels", () => {
   /**
    * Real layouts produce sub-pixel scroll extents — a 0.5px difference at the
