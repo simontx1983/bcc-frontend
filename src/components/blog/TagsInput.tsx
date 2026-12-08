@@ -13,7 +13,7 @@
  * once the cap is reached so the writer can't even type a 6th.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { BLOG_TAG_LEN_MAX, BLOG_TAGS_MAX } from "@/lib/api/types";
 
@@ -33,6 +33,7 @@ function normalizeTag(raw: string): string {
 
 export function TagsInput({ value, onChange, disabled = false }: TagsInputProps) {
   const [draft, setDraft] = useState("");
+  const labelId = useId();
   const atCap = value.length >= BLOG_TAGS_MAX;
 
   const commit = (candidate: string) => {
@@ -53,10 +54,10 @@ export function TagsInput({ value, onChange, disabled = false }: TagsInputProps)
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+      <span id={labelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
         TAGS · {value.length}/{BLOG_TAGS_MAX}
       </span>
-      <div className="flex flex-wrap items-center gap-2 rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
+      <div className="bcc-field-frame flex flex-wrap items-center gap-2 rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
         {value.map((tag) => (
           <span
             key={tag}
@@ -96,7 +97,8 @@ export function TagsInput({ value, onChange, disabled = false }: TagsInputProps)
           onBlur={() => commit(draft)}
           placeholder={atCap ? "Tag limit reached" : "Add a tag, then comma"}
           disabled={disabled || atCap}
-          className="bcc-mono min-w-[8ch] flex-1 bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
+          aria-labelledby={labelId}
+          className="bcc-field-frame-input bcc-mono min-w-[8ch] flex-1 bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
         />
       </div>
     </div>

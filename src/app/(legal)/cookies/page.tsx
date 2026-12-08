@@ -23,6 +23,7 @@ const STORAGE: StorageRow[] = [
   { name: "Theme preference", type: "Local storage", purpose: "Remembers your light/dark theme choice.", category: "Functional" },
   { name: "Sidebar state", type: "Local storage", purpose: "Remembers whether you collapsed the navigation sidebar.", category: "Functional" },
   { name: "Fraud-check flag", type: "Session storage", purpose: "Records that this session already ran the once-per-session fraud-prevention device check, so it is not repeated.", category: "Functional" },
+  { name: "Intro animation flag", type: "Session storage", purpose: "Records that this browser tab already showed the opening logo animation, so it isn't shown again.", category: "Functional" },
   { name: "Draft autosave", type: "Local storage", purpose: "Temporarily saves long-form drafts you are writing so you don't lose them.", category: "Functional" },
   { name: "Analytics choice", type: "Local storage", purpose: "Remembers whether you allowed or declined product analytics on this browser.", category: "Functional" },
   { name: "Sign-up analytics marker", type: "Session storage", purpose: "Set only if you allow product analytics, when you create an account: holds which sign-up method you used (password, Google, X or wallet) until the next page, which reports it and deletes it. Also deleted when you sign out.", category: "Analytics (opt-in)" },
@@ -115,7 +116,7 @@ export default function CookiesPage() {
         <LegalP>
           We may update this Cookie Policy as the Service evolves. We will update
           the effective date when we do. Questions? Contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
         </LegalP>
       </LegalSection>
     </LegalDoc>

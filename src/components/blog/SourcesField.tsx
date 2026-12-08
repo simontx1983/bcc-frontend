@@ -112,7 +112,7 @@ export function SourcesField({ value, onChange, disabled = false }: SourcesField
                     maxLength={BLOG_SOURCE_LEN_MAX + 20}
                     disabled={disabled}
                     aria-label={`Source ${idx + 1}`}
-                    className="bcc-mono w-full bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
+                    className="bcc-mono w-full bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder disabled:opacity-50"
                   />
                   <span
                     className={

@@ -64,7 +64,7 @@ export default async function ValidatorPagesDashboard() {
   const groups = groupByChain(rows);
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <div className="border-b border-dashed border-bcc-border">
         <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-7 py-3">
           <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
@@ -111,7 +111,7 @@ export default async function ValidatorPagesDashboard() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -212,7 +212,7 @@ function EmptyState() {
         you claiming others — each validator is proved separately.
       </p>
       <Link
-        href={"/directory?kind=validator" as Route}
+        href={"/explore" as Route}
         className="bcc-mono mt-5 inline-block border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
       >
         BROWSE VALIDATORS

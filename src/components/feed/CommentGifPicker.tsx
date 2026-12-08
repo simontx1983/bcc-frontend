@@ -46,7 +46,7 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search GIFs…"
           aria-label="Search GIFs"
-          className="bcc-mono flex-1 rounded-lg border border-[var(--bcc-border)] bg-transparent px-3 py-1.5 text-[12px] text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:border-[var(--bcc-accent)] focus:outline-none"
+          className="bcc-mono flex-1 rounded-lg border border-[var(--bcc-border)] bg-transparent px-3 py-1.5 text-[12px] text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:border-[var(--bcc-accent)]"
         />
         <button
           type="button"
@@ -84,7 +84,9 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
                 <button
                   type="button"
                   onClick={() => onSelect(gif)}
-                  className="block w-full overflow-hidden rounded-lg border border-[var(--bcc-border)] transition hover:border-[var(--bcc-accent)] focus:border-[var(--bcc-accent)] focus:outline-none"
+                  // Inset focus ring (UI audit B-15): the grid scrolls,
+                  // so the global ring's offset is clipped at its edges.
+                  className="block w-full overflow-hidden rounded-lg border border-[var(--bcc-border)] transition hover:border-[var(--bcc-accent)] focus:border-[var(--bcc-accent)] focus-visible:outline-offset-[-2px]"
                   aria-label={gif.title !== "" ? gif.title : "Select GIF"}
                   title={gif.title}
                 >

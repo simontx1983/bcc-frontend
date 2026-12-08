@@ -13,8 +13,11 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
-const uncommented = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\r\n]*/g, "");
+/** Both files read here are .tsx components. */
+const uncommented = (src: string) => stripComments(src, "component.tsx");
 
 describe("the claim journey", () => {
   const flow = read("src/components/claim/ClaimFlow.tsx");

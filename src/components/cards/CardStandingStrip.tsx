@@ -35,6 +35,9 @@
  * broken in the meantime.
  */
 
+import { scoreIsUnscored } from "@/components/cards/card-face-stats";
+import { holdingRequirement } from "@/components/cards/community-access";
+import { standingAlarm } from "@/components/cards/standing-alarm";
 import type { Card, ReputationTier } from "@/lib/api/types";
 import { FlipIcon } from "@/components/icons/registry";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
@@ -48,35 +51,13 @@ interface StandingRow {
   dotColor?: string;
 }
 
-/** T1 — anything actively wrong. Server-resolved flags + negative signals. */
+/**
+ * T1 — anything actively wrong. The rule is standingAlarm(), shared with the
+ * detail header's warning chip; the strip draws it as its alarm row.
+ */
 function resolveAlarm(card: Card): StandingRow | null {
-  const flags = card.flags;
-  const negative = card.negative_signals;
-
-  if (flags.includes("suspended")) {
-    return { tone: "alarm", text: "Suspended" };
-  }
-  // A jailed validator is live financial risk. The on-chain strip does
-  // state it, but in 9px grey as a fact among facts — this announces it.
-  if (card.onchain_signals?.status === "jailed") {
-    return { tone: "alarm", text: "Jailed on-chain" };
-  }
-  if (negative?.under_review === true || flags.includes("under_review")) {
-    return { tone: "alarm", text: "Under review" };
-  }
-  if (flags.includes("shadow_limited")) {
-    return { tone: "alarm", text: "Limited" };
-  }
-  if (flags.includes("hidden")) {
-    return { tone: "alarm", text: "Hidden" };
-  }
-  // "claim" already means claiming an unclaimed page in this product, so
-  // unresolved_claims_count must NEVER render as the word "claim".
-  if (negative !== undefined && negative.unresolved_claims_count > 0) {
-    const n = negative.unresolved_claims_count;
-    return { tone: "alarm", text: `${n} open ${n === 1 ? "dispute" : "disputes"}` };
-  }
-  return null;
+  const text = standingAlarm(card);
+  return text === null ? null : { tone: "alarm", text };
 }
 
 /**
@@ -108,14 +89,22 @@ const TIER_WARNS: ReadonlySet<ReputationTier> = new Set(["risky", "caution"]);
 const TIER_FACT_DOT: Partial<Record<ReputationTier, string>> = {
   neutral: "var(--bcc-trust-neutral)",
   trusted: "var(--bcc-trust-trusted)",
-  proven: "var(--bcc-trust-proven)",
-  // Legacy wire value, same band, same colour — see ReputationTier.
   elite: "var(--bcc-trust-proven)",
 };
 
-/** Shared guard: the server's tier label on a non-member card, or null. */
+/**
+ * Shared guard: the server's tier label on a non-member card, or null.
+ *
+ * Null too while nothing has moved the card's score (`score_state:
+ * "unscored"`, the same scoreIsUnscored the stats row reads). Its tier is
+ * then only the starting tier, and "NEUTRAL" under "No score yet" reads
+ * like a verdict (Phillip, 2026-12-03). Both rungs go: a tier warning
+ * can't come from a score that doesn't exist yet. Real alarms (T1) are
+ * not tier rows and still show.
+ */
 function entityTierLabel(card: Card): string | null {
   if (card.card_kind === "member") return null;
+  if (scoreIsUnscored(card)) return null;
   const label = card.reputation_tier_label;
   return label !== null && label !== "" ? label : null;
 }
@@ -152,11 +141,11 @@ function resolveBarrier(card: Card): StandingRow | null {
   if (dossier === null) return null;
   if (dossier.viewer_is_member) return null;
 
-  const requirement = dossier.collection_stats?.min_balance_display ?? null;
-  if (requirement !== null && requirement !== "") {
+  const requirement = holdingRequirement(dossier.collection_stats);
+  if (requirement !== null) {
     return {
       tone: "barrier",
-      text: `Requires ${requirement}`,
+      text: requirement,
       dotColor: "var(--bcc-safety)",
     };
   }
@@ -210,7 +199,7 @@ function resolveIdentity(card: Card, kindColor: string): StandingRow | null {
     }
     // "What kind of room is this" (the server kicker: CHAIN HALL, HOLDER
     // COMMUNITY, …) now names the card in its header slot (F-317 / F-563,
-    // CardFrontFace.cardHeaderWord). Repeating it here said the same words
+    // card-face-stats.cardHeaderWord). Repeating it here said the same words
     // twice, so an unverified community has nothing more to state: T5,
     // the row is omitted and the portrait grows.
     return null;

@@ -16,6 +16,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useMemo, useState, Suspense } from "react";
 
+import { Skeleton } from "@/components/ui/Skeleton";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { ConversationList } from "@/components/messages/ConversationList";
 import { QueuedMessagesList } from "@/components/messages/QueuedMessagesList";
@@ -150,7 +152,7 @@ function MessagesPageContent() {
   };
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label={"DIRECT \u00a0//\u00a0 INBOX"} />
 
       <header className="mx-auto max-w-3xl px-2 sm:px-3 pt-12">
@@ -168,7 +170,7 @@ function MessagesPageContent() {
         <div className="mt-5">
           <Link
             href={"/messages/new" as Route}
-            className="bcc-mono inline-flex min-h-[44px] items-center gap-2 border-2 border-bcc-border px-3 py-1.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover hover:border-bcc-border-strong"
+            className={BUTTON_ROLE.primary}
           >
             + NEW MESSAGE
           </Link>
@@ -185,7 +187,10 @@ function MessagesPageContent() {
         {isAuthed && activeTab === "messages" && (
           <div className="mt-6">
             {query.isPending && (
-              <p className="bcc-mono text-bcc-text-secondary">Loading conversations…</p>
+              <div aria-busy="true" className="flex flex-col gap-2">
+                <p className="sr-only">Loading conversations…</p>
+                <Skeleton className="h-16" count={3} />
+              </div>
             )}
 
             {query.isError && (
@@ -236,7 +241,10 @@ function MessagesPageContent() {
         {isAuthed && activeTab === "queued" && (
           <div className="mt-6">
             {queuedQuery.isPending && (
-              <p className="bcc-mono text-bcc-text-secondary">Loading queued messages…</p>
+              <div aria-busy="true" className="flex flex-col gap-2">
+                <p className="sr-only">Loading queued messages…</p>
+                <Skeleton className="h-16" count={2} />
+              </div>
             )}
 
             {queuedQuery.isError && (
@@ -278,7 +286,7 @@ function MessagesPageContent() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -322,7 +330,7 @@ function QueuedEmpty() {
         here until a verified operator claims the page — then it&apos;s delivered.
       </p>
       <Link
-        href={"/validators" as Route}
+        href={"/explore" as Route}
         className="bcc-mono mt-6 inline-flex items-center gap-2 border-2 border-ink/40 px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-ink hover:text-cardstock"
       >
         BROWSE VALIDATORS

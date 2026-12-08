@@ -42,7 +42,10 @@ export function isProductionRuntime(): boolean {
  *
  * So an environment only qualifies if it says so:
  *   - VERCEL_ENV=preview or development   (Vercel's own non-prod values)
- *   - NODE_ENV=development                (`next dev`, and vitest)
+ *   - NODE_ENV=development                (`next dev`)
+ *
+ * Vitest runs with NODE_ENV=test (vitest.config.ts pins it), so outside a
+ * stub the bypass is off in tests; runtime-env.test.ts stubs NODE_ENV.
  *
  * Anything else — VERCEL_ENV unset on a production build, a typo, a value
  * added by a future Vercel release, an empty string — is refused. Losing a

@@ -8,31 +8,57 @@ import { useSession } from "next-auth/react";
 
 import { endSession } from "@/lib/auth/session-boundary";
 import { requestTour, SHOW_ME_AROUND_HREF, SHOW_ME_AROUND_TOUR } from "@/lib/tour/replay";
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef, type RefObject } from "react";
 
 import { Avatar } from "@/components/identity/Avatar";
 import { CopyrightMark } from "@/components/layout/CopyrightMark";
-import { LEGAL_LINKS, QUICK_LINKS, primaryNavFor } from "@/components/layout/nav-items";
+import {
+  LEGAL_LINKS,
+  NavIcon,
+  OpenCasesPill,
+  YOU_ITEMS,
+  navGroupsFor,
+  youItemHref,
+} from "@/components/layout/nav-items";
+import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
+import { ModalDismiss } from "@/hooks/useModalDismiss";
 import { useUser } from "@/hooks/useUser";
+import { MAIN_OFFCANVAS_ID } from "@/lib/offcanvas-store";
 import { applyTheme, getStoredAccent, getStoredTheme, type Accent, type Theme } from "@/lib/theme";
 
 interface MainOffcanvasProps {
   open: boolean;
   onClose: () => void;
+  /** The button that opened the menu; focus goes back to it on Escape or close. */
+  anchorRef?: RefObject<HTMLElement | null>;
+  /**
+   * Whether the open menu takes focus and closes on Escape or an outside
+   * click. False when the tour opened it under its own card, which keeps
+   * focus (see offcanvas-store).
+   */
+  modal?: boolean;
 }
 
-export function MainOffcanvas({ open, onClose }: MainOffcanvasProps) {
+/** The theme drawer inside the menu, for the palette button's `aria-controls`. */
+const THEME_DRAWER_ID = "bcc-offcanvas-theme-drawer";
+
+export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOffcanvasProps) {
   const pathname = usePathname() ?? "/";
   const { data: session } = useSession();
+  const signedIn = session !== null && session !== undefined;
   const handle = session?.user?.handle ?? null;
   // The session/JWT never carries an avatar_url — fetch the viewer's own
   // profile for it, same seam AuthorCard's hover-card uses.
   const { data: viewerProfile } = useUser(handle ?? "", { enabled: handle !== null });
+  // "N open" on My cases: the same /me/badges poll as the header's dot.
+  const openCases = useOpenCaseCount();
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
   const [currentAccent, setCurrentAccent] = useState<Accent>("primary");
   const cardRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const noAnchor = useRef<HTMLElement | null>(null);
 
   // Initialise theme/accent from the saved preference on mount
   useEffect(() => {
@@ -68,8 +94,12 @@ export function MainOffcanvas({ open, onClose }: MainOffcanvasProps) {
   }
 
 
-  // The panel stays in the DOM at all times. Visibility is controlled via
-  // the .bcc-offcanvas--open modifier class and pointer-events.
+  // The panel stays in the DOM at all times, so it can slide. Visibility is
+  // controlled via the .bcc-offcanvas--open modifier class and
+  // pointer-events. While closed it is also `inert` (UI audit B-04):
+  // off-screen and aria-hidden, its links and buttons were still reachable
+  // by Tab, on desktop too. While open, `ModalDismiss` moves focus in,
+  // keeps Tab inside, and closes on Escape with focus back on the trigger.
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
@@ -85,10 +115,15 @@ export function MainOffcanvas({ open, onClose }: MainOffcanvasProps) {
       {/* Panel — translated off-screen when closed, slides in when open */}
       <div
         className={`bcc-offcanvas${open ? " bcc-offcanvas--open" : ""}`}
+        ref={panelRef}
+        id={MAIN_OFFCANVAS_ID}
         role="dialog"
         aria-label="Main menu"
-        aria-modal="true"
+        // Only a viewer-opened menu is modal. Under the tour, its card is the
+        // one modal dialog; two would leave a screen reader confined here.
+        aria-modal={modal ? "true" : undefined}
         aria-hidden={!open}
+        inert={!open}
         style={{ pointerEvents: open ? "auto" : "none" }}
       >
         {/* Identity card */}
@@ -135,6 +170,7 @@ export function MainOffcanvas({ open, onClose }: MainOffcanvasProps) {
               onClick={() => setThemeOpen(v => !v)}
               aria-label="Theme settings"
               aria-expanded={themeOpen}
+              aria-controls={THEME_DRAWER_ID}
             >
               <Palette size={15} strokeWidth={1.5} aria-hidden />
             </button>
@@ -159,7 +195,13 @@ export function MainOffcanvas({ open, onClose }: MainOffcanvasProps) {
           )}
 
           {/* Theme drawer — accordion (both authed + guest) */}
-          <div className={`bcc-offcanvas-theme-drawer${themeOpen ? " bcc-offcanvas-theme-drawer--open" : ""}`}>
+          {/* Collapsed to zero height when shut; `inert` keeps its buttons
+              out of the Tab order and the accessibility tree then. */}
+          <div
+            id={THEME_DRAWER_ID}
+            className={`bcc-offcanvas-theme-drawer${themeOpen ? " bcc-offcanvas-theme-drawer--open" : ""}`}
+            inert={!themeOpen}
+          >
             <div className="bcc-offcanvas-theme-inner">
               {/* Day / Night pill */}
               <div style={{
@@ -228,45 +270,75 @@ export function MainOffcanvas({ open, onClose }: MainOffcanvasProps) {
         {/* Scrollable content */}
         <div style={{ flex: 1, overflowY: "auto", padding: "8px 0" }}>
 
-          {/* Primary nav */}
+          {/* Primary nav — every desktop section: the public ones, then
+              (signed in) the viewer's own pages after a dashed rule. */}
           <nav aria-label="Primary navigation">
-            {primaryNavFor(session !== null && session !== undefined).map(item => (
-              <Link
-                key={item.href}
-                href={item.href as Route}
-                onClick={onClose}
-                className={`bcc-nav-item${isActive(item.href) ? " active" : ""}`}
-                aria-current={isActive(item.href) ? "page" : undefined}
-              >
-                {/* Tour target sits on this inner span, not the Link —
-                    .bcc-nav-item is a full-width row, so a selector on
-                    the Link spotlighted the whole row instead of just
-                    hugging the label text. */}
-                <span data-bcc-tour={item.href === "/watching" ? "nav.watching" : undefined}>
-                  {item.label}
-                </span>
-              </Link>
+            {navGroupsFor(signedIn).map((group, g) => (
+              <Fragment key={group[0]?.href ?? g}>
+                {g > 0 && <hr className="mx-4 my-2 border-0 border-t border-dashed border-bcc-border" />}
+                {group.map(item => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onClose}
+                    className={`bcc-nav-item min-h-[44px]${isActive(item.href) ? " active" : ""}`}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                  >
+                    {/* Tour target sits on this inner span, not the Link —
+                        .bcc-nav-item is a full-width row, so a selector on
+                        the Link spotlighted the whole row instead of just
+                        hugging the icon and label. */}
+                    <span
+                      data-bcc-tour={item.href === "/watching" ? "nav.watching" : undefined}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 12 }}
+                    >
+                      <span className="bcc-nav-item-icon"><NavIcon Icon={item.Icon} /></span>
+                      {item.label}
+                    </span>
+                    {/* The space keeps the accessible name "Explore pages",
+                        not "Explorepages"; the flex row doesn't draw it. */}
+                    {item.sub !== null && (
+                      <>
+                        {" "}
+                        <span className="bcc-mono ml-auto text-[10px] font-normal normal-case tracking-[0.08em] text-bcc-text-secondary">
+                          {item.sub}
+                        </span>
+                      </>
+                    )}
+                  </Link>
+                ))}
+              </Fragment>
             ))}
           </nav>
 
-          {/* Quick links — authed only */}
-          {handle && (
+          {/* You — the avatar menu's items, for phones. Signed in only. */}
+          {handle !== null && (
             <>
               <div className="bcc-nav-divider" />
-              <p className="bcc-nav-section">Quick links</p>
-              <nav aria-label="Quick links">
-                {QUICK_LINKS.map(item => (
-                  <Link
-                    key={item.href}
-                    href={item.href as Route}
-                    onClick={onClose}
-                    className={`bcc-nav-item${isActive(item.href) ? " active" : ""}`}
-                    aria-current={isActive(item.href) ? "page" : undefined}
-                    style={{ fontSize: 12 }}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
+              <p className="bcc-nav-section" id="bcc-offcanvas-you">You</p>
+              <nav aria-labelledby="bcc-offcanvas-you">
+                {YOU_ITEMS.map(item => {
+                  const href = youItemHref(item, handle);
+                  const active = isActive(href);
+                  return (
+                    <Link
+                      key={item.id}
+                      href={href}
+                      onClick={onClose}
+                      className={`bcc-nav-item min-h-[44px]${active ? " active" : ""}`}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <span className="bcc-nav-item-icon"><NavIcon Icon={item.Icon} /></span>
+                      {item.label}
+                      {item.id === "cases" && (
+                        <>
+                          {" "}
+                          <OpenCasesPill count={openCases} />
+                        </>
+                      )}
+                    </Link>
+                  );
+                })}
               </nav>
             </>
           )}
@@ -342,6 +414,10 @@ export function MainOffcanvas({ open, onClose }: MainOffcanvasProps) {
 
         </div>
       </div>
+
+      {open && modal && (
+        <ModalDismiss panelRef={panelRef} anchorRef={anchorRef ?? noAnchor} onClose={onClose} />
+      )}
     </>
   );
 }

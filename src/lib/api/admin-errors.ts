@@ -1,6 +1,6 @@
 /**
  * Error predicates shared by the `/admin/*` screens (moderation queue,
- * validator directory, validator audit history).
+ * validator directory, validator audit history, Halls).
  *
  * The admin routes are gated by `manage_options` on the server; the
  * frontend has no role gate of its own. These predicates decide which
@@ -66,7 +66,17 @@ export function stepUpFailureReason(err: unknown): string | null {
   return dataString(err, "bcc_step_up_failed", "reason");
 }
 
+/** A 422 `bcc_invalid_request`'s `data.reason` (e.g. `target_not_eligible`), or null. */
+export function invalidReason(err: unknown): string | null {
+  return dataString(err, "bcc_invalid_request", "reason");
+}
+
 /** The field a 422 `bcc_invalid_request` names in `data.field`, or null. */
 export function invalidField(err: unknown): string | null {
   return dataString(err, "bcc_invalid_request", "field");
+}
+
+/** The rule a `bcc_invalid_request` names in `data.rule` (admin Halls: `too_long`, `format`, …), or null. */
+export function invalidRule(err: unknown): string | null {
+  return dataString(err, "bcc_invalid_request", "rule");
 }

@@ -41,6 +41,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
@@ -66,9 +67,7 @@ const FILES: readonly SourceFile[] = sourceFiles()
   .map((f) => ({
     path: f.rel,
     isCode: isScript(f.rel),
-    code: f.code
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(?<!:)\/\/.*$/gm, ""),
+    code: stripComments(f.code, f.rel),
   }));
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -186,7 +185,7 @@ describe("the detector flags what it must and ignores what it must not", () => {
 
   for (const [label, sample] of MUST_NOT_FLAG) {
     it(`ignores: ${label}`, () => {
-      const files = fixture(sample.replace(/\/\*[\s\S]*?\*\//g, ""));
+      const files = fixture(stripComments(sample, "fixture.tsx"));
       const declared = new Set([...withDeclared, ...declaredProperties(files)]);
       expect(undeclared(files, declared)).toEqual([]);
     });

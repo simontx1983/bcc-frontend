@@ -33,6 +33,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { TabRail, TAB_RAIL_FADE } from "@/components/ui/TabRail";
 
 // ── geometry harness ──────────────────────────────────────────────────
@@ -584,7 +585,7 @@ describe("forced colors", () => {
     // it is not used, and the first version of this assertion matched its own
     // documentation rather than any code.
     const raw = readFileSync(resolve(process.cwd(), "src/components/ui/TabRail.tsx"), "utf-8");
-    const code = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const code = stripComments(raw, "src/components/ui/TabRail.tsx");
     expect(code, "forced-color-adjust would push decoration back into high contrast")
       .not.toMatch(/forced-color-adjust/);
     expect(code).not.toMatch(/forcedColorAdjust/);

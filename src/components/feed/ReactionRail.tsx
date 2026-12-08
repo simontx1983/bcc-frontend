@@ -44,6 +44,7 @@ import {
   useReactionFailure,
 } from "@/components/feed/ReactionFailureNotice";
 import { StokeFlame } from "@/components/feed/StokeFlame";
+import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import { useStokeMutation, useUnstokeMutation } from "@/hooks/useStoke";
 import type { FeedItem, HeatStage } from "@/lib/api/types";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
@@ -136,10 +137,13 @@ export function ReactionRail({
       particleRadius={PARTICLE_RADIUS}
     />
   );
+  // The flame carries the heat ramp; the label is text, so once stoked it
+  // reads in the text-safe orange. The ramp's shades are 1.6-3.3:1 as text
+  // on a light page (UI audit B-03); in dark the token IS the bright orange.
   const label = (
     <span
       className="bcc-mono text-[11px]"
-      style={{ color: hasStoked ? preset.color : "var(--bcc-text-secondary)" }}
+      style={{ color: hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)" }}
     >
       <span className="hidden sm:inline">Stoke</span>
       {count > 0 ? ` ${count}` : ""}
@@ -167,8 +171,8 @@ export function ReactionRail({
         disabled={disabled}
         aria-disabled={disabled}
         aria-pressed={hasStoked}
-        aria-label={hasStoked ? "Stoked — tap to remove" : "Stoke"}
-        title={hasStoked ? "Stoked — tap to remove" : "Stoke"}
+        aria-label={stokeAccessibleName(count)}
+        title={hasStoked ? "Remove your stoke" : "Stoke"}
         className={`${pillClass} disabled:cursor-not-allowed`}
       >
         {flame}

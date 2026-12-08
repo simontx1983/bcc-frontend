@@ -32,6 +32,7 @@ import type { UseInfiniteQueryResult, InfiniteData } from "@tanstack/react-query
 
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
 
 /** Shown while a throttled first load waits to retry (bcc-trust #716). */
@@ -68,6 +69,7 @@ export function DirectoryThrottleNotice({ throttled }: { throttled: boolean }) {
     </p>
   );
 }
+import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import type {
   BccApiError,
@@ -77,9 +79,11 @@ import type {
 
 interface Props {
   query: UseInfiniteQueryResult<InfiniteData<CardsListResponse>, BccApiError>;
+  /** The active search, if any: an empty result offers it to the global search. */
+  searchQuery?: string;
 }
 
-export function DirectoryGrid({ query }: Props) {
+export function DirectoryGrid({ query, searchQuery = "" }: Props) {
   // §γ — copy is keyed on err.code; never render err.message. This
   // component previously rendered ONE hardcoded sentence for every failure,
   // so a denial and a rate limit read identically and neither was keyed on
@@ -141,6 +145,7 @@ export function DirectoryGrid({ query }: Props) {
           Drop a tier, switch the kind, or clear the search. Plenty more
           on the floor.
         </p>
+        <SearchEverywhereLink query={searchQuery} />
       </div>
     );
   }
@@ -166,16 +171,14 @@ export function DirectoryGrid({ query }: Props) {
         query.hasNextPage &&
         !denied && (
         <div className="mt-8 flex justify-center">
+          {/* The quiet role (UI audit A9 phase 1b); while loading,
+              `.bcc-btn:disabled` dims it. It was an ink slab, which on the
+              dark page all but vanished (testnet audit B2). */}
           <button
             type="button"
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetchingNextPage}
-            className={
-              "bcc-stencil rounded-sm px-6 py-3 text-[12px] tracking-[0.2em] transition " +
-              (query.isFetchingNextPage
-                ? "cursor-wait bg-cardstock-deep/40 text-ink-soft/60"
-                : "bg-ink text-cardstock hover:bg-ink-soft")
-            }
+            className={BUTTON_ROLE.quiet}
           >
             {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
           </button>

@@ -21,7 +21,7 @@ export function CaseFileChrome({
   caseNumber?: number;
 }) {
   return (
-    <main className="mx-auto max-w-[1200px] px-7 pb-24 pt-10">
+    <div className="mx-auto max-w-[1200px] px-7 pb-24 pt-10">
       <div className="border-b border-dashed border-bcc-border pb-3">
         <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
           <span className="bcc-rail-dot" aria-hidden />
@@ -51,7 +51,7 @@ export function CaseFileChrome({
           <span>BACK TO DISPUTE ROOM</span>
         </Link>
       </div>
-    </main>
+    </div>
   );
 }
 

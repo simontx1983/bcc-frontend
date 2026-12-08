@@ -18,6 +18,7 @@ import {
   Bell,
   ChevronDown,
   Compass,
+  Globe,
   LogOut,
   MessageSquare,
   Moon,
@@ -26,8 +27,6 @@ import {
   Settings,
   ShieldCheck,
   Sun,
-  TrendingUp,
-  User,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import type { Route } from "next";
@@ -37,15 +36,19 @@ import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 
 import { Avatar } from "@/components/identity/Avatar";
+import { OpenCasesPill, YOU_ITEMS, youItemHref } from "@/components/layout/nav-items";
 import { ConversationsPanel } from "@/components/messages/ConversationsPanel";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { requestTour, SHOW_ME_AROUND_HREF, SHOW_ME_AROUND_TOUR } from "@/lib/tour/replay";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { useUnreadCount } from "@/hooks/useNotifications";
+import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
 import { useUnreadMessageCount } from "@/hooks/useUnreadMessageCount";
 import { useUser } from "@/hooks/useUser";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { sessionCanModerate } from "@/lib/auth/can-moderate";
 import { applyTheme, getStoredAccent, getStoredTheme, type Accent, type Theme } from "@/lib/theme";
 
 // Code-split — the sign-out confirm only mounts behind the SIGN OUT
@@ -62,123 +65,6 @@ const SignOutModal = dynamic(
 export type ShiftStatus = "on_duty" | "quiet" | "off";
 
 // ── Shared modal dismiss hook ─────────────────────────────────────────────────
-
-const POPOVER_FOCUSABLE =
-  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-
-/**
- * Shared behaviour for the four header pop-ups (theme, messages,
- * notifications, avatar menu).
- *
- * F-325: they used to open without moving focus, let Tab walk out of them
- * (and, because they render after the avatar button, Tab from the bell
- * reached the avatar before the bell's own panel), and Esc closed them
- * leaving focus on <body>. Now, while open:
- *   - focus moves into the panel (its first control, else the panel);
- *   - Tab / Shift+Tab cycle inside it;
- *   - Esc closes it and returns focus to its trigger button;
- *   - a click outside closes it (focus stays where the click put it);
- *   - `menu: true` (the avatar menu) adds ArrowUp / ArrowDown / Home / End
- *     between its menu items.
- */
-function useModalDismiss(
-  modalRef: React.RefObject<HTMLDivElement | null>,
-  anchorRef: React.RefObject<HTMLButtonElement | null>,
-  onClose: () => void,
-  opts: { menu?: boolean } = {},
-) {
-  const menu = opts.menu === true;
-
-  // Focus into the panel once, on open — and give it back on close.
-  //
-  // On close, a panel that held focus is gone, and the browser drops focus
-  // to <body>: keyboard users lose their place. So when the panel unmounts
-  // and focus is inside it or on <body>, focus returns to the trigger —
-  // UNLESS the close came from activating a link, which is navigating (the
-  // panel's onClose runs from the link's onClick, before the URL changes,
-  // so a route check at this point could not tell).
-  useEffect(() => {
-    const panel = modalRef.current;
-    if (panel === null) return;
-    const anchor = anchorRef.current;
-    const first = menu
-      ? panel.querySelector<HTMLElement>('[role="menuitem"]')
-      : panel.querySelector<HTMLElement>(POPOVER_FOCUSABLE);
-    (first ?? panel).focus();
-
-    let navigating = false;
-    const noteActivation = (e: Event) => {
-      const target = e.target as Element | null;
-      navigating = target?.closest?.("a[href]") != null;
-    };
-    panel.addEventListener("click", noteActivation, true);
-    return () => {
-      panel.removeEventListener("click", noteActivation, true);
-      if (navigating) return;
-      const active = document.activeElement;
-      if (active === null || active === document.body || panel.contains(active)) {
-        anchor?.focus();
-      }
-    };
-  }, [modalRef, anchorRef, menu]);
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (
-        modalRef.current && !modalRef.current.contains(e.target as Node) &&
-        anchorRef.current && !anchorRef.current.contains(e.target as Node)
-      ) onClose();
-    }
-    function handleKey(e: KeyboardEvent) {
-      const panel = modalRef.current;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-        anchorRef.current?.focus();
-        return;
-      }
-      if (panel === null) return;
-      if (e.key === "Tab") {
-        const items = Array.from(panel.querySelectorAll<HTMLElement>(POPOVER_FOCUSABLE));
-        if (items.length === 0) {
-          e.preventDefault();
-          panel.focus();
-          return;
-        }
-        const first = items[0];
-        const last = items[items.length - 1];
-        const active = document.activeElement;
-        const inside = active !== null && panel.contains(active);
-        if (e.shiftKey && (!inside || active === first || active === panel)) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && (!inside || active === last)) {
-          e.preventDefault();
-          first?.focus();
-        }
-        return;
-      }
-      if (menu && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
-        const items = Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-        if (items.length === 0) return;
-        e.preventDefault();
-        const at = items.indexOf(document.activeElement as HTMLElement);
-        const next =
-          e.key === "Home" ? 0
-          : e.key === "End" ? items.length - 1
-          : e.key === "ArrowDown" ? (at + 1) % items.length
-          : (at - 1 + items.length) % items.length;
-        items[next]?.focus();
-      }
-    }
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [modalRef, anchorRef, onClose, menu]);
-}
 
 /** Panel ids, so each trigger can name the panel it controls. */
 const POPOVER_IDS = {
@@ -405,38 +291,93 @@ function NotifModal({ onClose, anchorRef }: NotifModalProps) {
 
 // ── Avatar Dropdown ───────────────────────────────────────────────────────────
 
-const AVATAR_MENU = [
-  { id: "profile",     label: "My Profile",    href: "/u/[handle]",     icon: <User size={16} strokeWidth={1.8} /> },
-  { id: "progression", label: "Standing",      href: "/me/progression", icon: <TrendingUp size={16} strokeWidth={1.8} /> },
-  /* No capability gate by design (v1: no FE role checks — see the
-     admin-architecture decision). Non-admins who click land on the
-     page's own "Admin access required" panel; the API layer owns the
-     manage_options check. Without this entry the §K1 reports queue
-     has NO inbound link anywhere and filed reports accumulate
-     invisibly (regressed once already when this menu replaced the
-     old ViewerMenu — 2026-07-21 admin audit P1). */
-  { id: "moderation",  label: "Moderation",    href: "/admin/moderation", icon: <ShieldCheck size={16} strokeWidth={1.8} /> },
-  /* Same no-gate rule as Moderation: the validator admin routes answer a
-     non-admin with the "Admin access required" panel. */
-  { id: "validators",  label: "Validators",    href: "/admin/validators", icon: <BadgeCheck size={16} strokeWidth={1.8} /> },
-  /* F-322: the tour auto-starts once per account; this is the only way
-     back to it. Raises a request the TourProvider answers (SiteHeader
-     sits outside it), then the link lands on the tour's surface. */
-  { id: "tour",        label: "Show me around", href: SHOW_ME_AROUND_HREF, icon: <Compass size={16} strokeWidth={1.8} /> },
-  { id: "settings",    label: "Settings",      href: "/u/me?tab=profile",icon: <Settings size={16} strokeWidth={1.8} /> },
-  { id: "signout",     label: "Sign Out",      href: "/api/auth/signout",icon: <LogOut size={16} strokeWidth={1.8} /> },
+/*
+ * Order (Site Structure A): the shared "You" items (nav-items YOU_ITEMS:
+ * My profile · Standing · My Reliability · My cases · Settings), Show me
+ * around, the Admin group when allowed, a rule, then Theme and Sign out.
+ *
+ * Admin: the only inbound links to the admin screens — without them the
+ * §K1 reports queue has no way in and filed reports pile up unseen (it
+ * regressed once, 2026-07-21 admin audit P1). Shown ONLY when the session's
+ * `canModerate` is exactly true (bcc-trust #876, the admin routes' own
+ * check). DISPLAY ONLY and fail-closed: absent, false or malformed hides
+ * the group; every admin request is still checked by the server, and a
+ * non-admin who reaches the URL gets the page's "Admin access required"
+ * panel.
+ */
+const ADMIN_MENU = [
+  { id: "moderation", label: "Moderation", href: "/admin/moderation", icon: <ShieldCheck size={16} strokeWidth={1.8} aria-hidden /> },
+  { id: "validators", label: "Validators", href: "/admin/validators", icon: <BadgeCheck size={16} strokeWidth={1.8} aria-hidden /> },
+  { id: "halls", label: "Halls", href: "/admin/halls", icon: <Globe size={16} strokeWidth={1.8} aria-hidden /> },
 ] as const;
+
+const ADMIN_GROUP_LABEL_ID = "bcc-header-admin-group";
 
 interface AvatarDropdownProps {
   handle: string;
+  /** From sessionCanModerate: exactly `true` shows the Admin group. */
+  canModerate: boolean;
+  /** From useOpenCaseCount: a whole number above zero, or null. */
+  openCases: number | null;
   onClose: () => void;
+  onTheme: () => void;
   onSignOut: () => void;
   anchorRef: React.RefObject<HTMLButtonElement | null>;
 }
 
-function AvatarDropdown({ handle, onClose, onSignOut, anchorRef }: AvatarDropdownProps) {
+function menuItemStyle(color: string): React.CSSProperties {
+  return {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "8px 12px",
+    borderRadius: "var(--bcc-radius-md)",
+    textDecoration: "none",
+    color,
+    fontSize: 13,
+    fontFamily: "var(--font-serif), Georgia, serif",
+    transition: "background 120ms ease, color 120ms ease",
+    cursor: "pointer",
+    background: "transparent",
+    border: "none",
+    width: "100%",
+    boxSizing: "border-box",
+    textAlign: "left",
+  };
+}
+
+const ICON_SLOT: React.CSSProperties = { width: 16, height: 16, flexShrink: 0, opacity: 0.8 };
+
+function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSignOut, anchorRef }: AvatarDropdownProps) {
   const dropRef = useRef<HTMLDivElement>(null);
   useModalDismiss(dropRef, anchorRef, onClose, { menu: true });
+
+  const link = (key: string, href: Route, color: string, children: React.ReactNode, onPick?: () => void) => (
+    <Link
+      key={key}
+      href={href}
+      role="menuitem"
+      onClick={() => {
+        onPick?.();
+        onClose();
+      }}
+      style={menuItemStyle(color)}
+      onMouseEnter={e => {
+        const el = e.currentTarget as HTMLElement;
+        el.style.background = "var(--bcc-surface-hover)";
+        el.style.color = "var(--bcc-accent-text)";
+        el.style.fontWeight = "600";
+      }}
+      onMouseLeave={e => {
+        const el = e.currentTarget as HTMLElement;
+        el.style.background = "transparent";
+        el.style.color = color;
+        el.style.fontWeight = "normal";
+      }}
+    >
+      {children}
+    </Link>
+  );
 
   return (
     <div
@@ -463,86 +404,95 @@ function AvatarDropdown({ handle, onClose, onSignOut, anchorRef }: AvatarDropdow
         </span>
       </div>
 
-      {AVATAR_MENU.map(item => {
-        const href = item.href.replace("[handle]", handle);
-        // Keyed on the item's id, never its label, so a copy edit cannot
-        // silently turn Sign Out into a plain link (or break the tour).
-        const isDanger = item.id === "signout";
-        const sharedStyle = {
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "8px 12px",
-          borderRadius: "var(--bcc-radius-md)",
-          textDecoration: "none",
-          color: isDanger ? "var(--bcc-danger)" : "var(--bcc-text-secondary)",
-          fontSize: 13,
-          fontFamily: "var(--font-serif), Georgia, serif",
-          transition: "background 120ms ease, color 120ms ease",
-          marginTop: isDanger ? 4 : 0,
-          borderTop: isDanger ? "1px solid var(--bcc-border-light)" : "none",
-          cursor: "pointer",
-          background: "transparent",
-          border: isDanger ? "none" : undefined,
-          borderTopWidth: isDanger ? 1 : undefined,
-          borderTopStyle: isDanger ? "solid" as const : undefined,
-          borderTopColor: isDanger ? "var(--bcc-border-light)" : undefined,
-          width: "100%",
-          boxSizing: "border-box" as const,
-        };
-
-        if (isDanger) {
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              style={sharedStyle}
-              onClick={() => {
-                onClose();
-                onSignOut();
-              }}
-              onMouseEnter={e => {
-                (e.currentTarget as HTMLElement).style.background = "rgb(var(--bcc-danger-rgb) / 0.08)";
-              }}
-              onMouseLeave={e => {
-                (e.currentTarget as HTMLElement).style.background = "transparent";
-              }}
-            >
-              <span style={{ width: 16, height: 16, flexShrink: 0, opacity: 0.8 }}>{item.icon}</span>
-              {item.label}
-            </button>
-          );
-        }
-
-        return (
-          <Link
-            key={item.id}
-            href={href as Route}
-            role="menuitem"
-            onClick={() => {
-              if (item.id === "tour") requestTour(SHOW_ME_AROUND_TOUR);
-              onClose();
-            }}
-            style={sharedStyle}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.background = "var(--bcc-surface-hover)";
-              el.style.color = "var(--bcc-accent)";
-              el.style.fontWeight = "600";
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.background = "transparent";
-              el.style.color = "var(--bcc-text-secondary)";
-              el.style.fontWeight = "normal";
-            }}
-          >
-            <span style={{ width: 16, height: 16, flexShrink: 0, opacity: 0.8 }}>{item.icon}</span>
+      {/* Keyed on ids, never labels, so a copy edit cannot silently move
+          the pill, break the tour, or turn Sign Out into a plain link. */}
+      {YOU_ITEMS.map(item =>
+        link(item.id, youItemHref(item, handle), "var(--bcc-text-secondary)", (
+          <>
+            <span style={ICON_SLOT}><item.Icon size={16} strokeWidth={1.8} aria-hidden /></span>
             {item.label}
-          </Link>
-        );
-      })}
+            {item.id === "cases" && (
+              <>
+                {" "}
+                <OpenCasesPill count={openCases} />
+              </>
+            )}
+          </>
+        )),
+      )}
+
+      {/* F-322: the tour auto-starts once per account; this is the only way
+          back to it. Raises a request the TourProvider answers (SiteHeader
+          sits outside it), then the link lands on the tour's surface. */}
+      {link("tour", SHOW_ME_AROUND_HREF as Route, "var(--bcc-text-secondary)", (
+        <>
+          <span style={ICON_SLOT}><Compass size={16} strokeWidth={1.8} aria-hidden /></span>
+          Show me around
+        </>
+      ), () => requestTour(SHOW_ME_AROUND_TOUR))}
+
+      {canModerate && (
+        <div role="group" aria-labelledby={ADMIN_GROUP_LABEL_ID}>
+          <div
+            id={ADMIN_GROUP_LABEL_ID}
+            className="bcc-mono"
+            style={{ fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: "var(--bcc-text-secondary)", padding: "10px 12px 4px" }}
+          >
+            Admin
+          </div>
+          {ADMIN_MENU.map(item =>
+            link(item.id, item.href, "var(--bcc-text-safety)", (
+              <>
+                <span style={ICON_SLOT}>{item.icon}</span>
+                {item.label}
+              </>
+            )),
+          )}
+        </div>
+      )}
+
+      <div role="separator" style={{ borderTop: "1px solid var(--bcc-border-light)", margin: "6px 0" }} />
+
+      {/* Opens the Theme panel (Day / Night, accent) from here, so phones —
+          whose header has no palette button — reach it from the avatar too. */}
+      <button
+        type="button"
+        role="menuitem"
+        aria-haspopup="dialog"
+        style={menuItemStyle("var(--bcc-text-secondary)")}
+        onClick={() => {
+          onClose();
+          onTheme();
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.background = "var(--bcc-surface-hover)";
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.background = "transparent";
+        }}
+      >
+        <span style={ICON_SLOT}><Palette size={16} strokeWidth={1.8} aria-hidden /></span>
+        Theme
+      </button>
+
+      <button
+        type="button"
+        role="menuitem"
+        style={menuItemStyle("var(--bcc-danger)")}
+        onClick={() => {
+          onClose();
+          onSignOut();
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.background = "rgb(var(--bcc-danger-rgb) / 0.08)";
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.background = "transparent";
+        }}
+      >
+        <span style={ICON_SLOT}><LogOut size={16} strokeWidth={1.8} aria-hidden /></span>
+        Sign Out
+      </button>
     </div>
   );
 }
@@ -677,8 +627,18 @@ export function SiteHeader() {
   const msgUnread = useUnreadMessageCount();
   const msgUnreadCount = msgUnread.data?.count ?? 0;
 
+  // Open cases — the disputes_open slice of the same /me/badges poll.
+  // null unless it is a whole number above zero: then no dot, no pill.
+  const openCases = useOpenCaseCount();
+
+  // Admin group: display only, shown for exactly `true` (see ADMIN_MENU).
+  const canModerate = sessionCanModerate(session);
+
   // Modal open state — only one can be open at a time
   const [themeOpen,    setThemeOpen]    = useState(false);
+  // Which control opened the Theme panel (the palette, or the avatar
+  // menu's Theme item), so Esc hands focus back to that one.
+  const [themeFromAvatar, setThemeFromAvatar] = useState(false);
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [notifOpen,    setNotifOpen]    = useState(false);
   const [avatarOpen,   setAvatarOpen]   = useState(false);
@@ -719,7 +679,7 @@ export function SiteHeader() {
 
   // Mutual-exclusion helpers — opening one closes all others
   function closeAll() { setThemeOpen(false); setMessagesOpen(false); setNotifOpen(false); setAvatarOpen(false); }
-  function openTheme()    { closeAll(); setThemeOpen(true);    }
+  function openTheme(fromAvatar = false) { closeAll(); setThemeFromAvatar(fromAvatar); setThemeOpen(true); }
   function openMessages() { closeAll(); setMessagesOpen(true); }
   function openNotif()    { closeAll(); setNotifOpen(true);    }
   function openAvatar()   { closeAll(); setAvatarOpen(true);   }
@@ -739,17 +699,17 @@ export function SiteHeader() {
       <div className="bcc-header-blur-layer" aria-hidden />
 
       {/* ── Logo ── */}
-      <Link href="/" className="bcc-brand" aria-label="BCC Home">
+      <Link href="/" className="bcc-brand" aria-label="Blue Collar Crypto home">
         <Image
           src="/images/Blue_Collar_Crypto_Logo.png"
-          alt="Blue Collar Crypto"
+          alt=""
           width={36}
           height={36}
           className="bcc-brand-logo"
           priority
         />
         <span className="bcc-brand-wordmark">
-          <span className="bcc-brand-top">Blue Collar</span>
+          <span className="bcc-brand-top">Blue Collar</span>{" "}
           <span className="bcc-brand-bottom">Crypto</span>
         </span>
       </Link>
@@ -907,8 +867,15 @@ export function SiteHeader() {
         {viewerHandle ? (
           <button
             ref={avatarRef}
+            // 36px tall with its padding; HIT_AREA_44 makes the tap area 44
+            // (B-10). It's the cluster's last control, so nothing follows it.
+            className={HIT_AREA_44}
             onClick={() => avatarOpen ? setAvatarOpen(false) : openAvatar()}
-            aria-label="User menu"
+            aria-label={
+              openCases !== null
+                ? `User menu — ${openCases} open ${openCases === 1 ? "case" : "cases"}`
+                : "User menu"
+            }
             aria-haspopup="menu"
             aria-expanded={avatarOpen}
             aria-controls={avatarOpen ? POPOVER_IDS.user : undefined}
@@ -934,7 +901,7 @@ export function SiteHeader() {
                 the light-mode header (--bcc-surface-raised is nearly
                 indistinguishable from --bcc-header-bg there), matching
                 how it already reads in dark mode. */}
-            <span style={{ pointerEvents: "none" }}>
+            <span style={{ pointerEvents: "none", position: "relative", display: "inline-flex" }}>
               <Avatar
                 avatarUrl={viewerProfile?.avatar_url}
                 handle={viewerHandle}
@@ -942,19 +909,28 @@ export function SiteHeader() {
                 size="sm"
                 ringColor="var(--bcc-accent)"
               />
+              {/* Open-case dot: status, not a call to act. The count is
+                  in the button's name and on My cases in the menu. */}
+              {openCases !== null && (
+                <span
+                  aria-hidden
+                  data-testid="avatar-open-cases-dot"
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-bcc-bg bg-safety"
+                />
+              )}
             </span>
             <ChevronDownIcon open={avatarOpen} />
           </button>
         ) : (
-          <div style={{ display: "flex", gap: 8 }}>
+          // Both at every width (Structure A): phones used to get Sign Up
+          // only, with Sign In one level down in the Menu.
+          <div className="bcc-header-guest-actions">
             <Link href="/signup" className={`${HIT_AREA_44} bcc-btn bcc-btn-sm bcc-btn-primary`}>
               Sign Up
             </Link>
-            {!isMobile && (
-              <Link href="/login" className="bcc-btn bcc-btn-sm bcc-btn-ghost bcc-header-signin-btn">
-                Sign In
-              </Link>
-            )}
+            <Link href="/login" className={`${HIT_AREA_44} bcc-btn bcc-btn-sm bcc-btn-ghost bcc-header-signin-btn`}>
+              Sign In
+            </Link>
           </div>
         )}
 
@@ -967,7 +943,7 @@ export function SiteHeader() {
             onThemeChange={t => { setTheme(t); applyTheme(t, accent); }}
             onAccentChange={a => { setAccent(a); applyTheme(theme, a); }}
             onClose={() => setThemeOpen(false)}
-            anchorRef={paletteRef}
+            anchorRef={themeFromAvatar ? avatarRef : paletteRef}
           />
         )}
 
@@ -988,7 +964,10 @@ export function SiteHeader() {
         {avatarOpen && viewerHandle && (
           <AvatarDropdown
             handle={viewerHandle}
+            canModerate={canModerate}
+            openCases={openCases}
             onClose={() => setAvatarOpen(false)}
+            onTheme={() => openTheme(true)}
             onSignOut={() => setShowSignOut(true)}
             anchorRef={avatarRef}
           />

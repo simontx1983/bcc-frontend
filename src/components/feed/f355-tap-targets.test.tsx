@@ -108,7 +108,7 @@ describe("F-355 action-row hit areas", () => {
     );
     const q = within(container);
     const controls = [
-      q.getByLabelText("Stoke"),
+      q.getByLabelText("Stoke, 3"),
       q.getByLabelText("Mark this as helpful"),
       q.getByLabelText("Comments"),
       q.getByLabelText("Share post"),
@@ -163,7 +163,7 @@ describe("F-355 safe-area inset on the mobile bar", () => {
     // F-514: the bottom-centre notices clear the bar through the one
     // shared slot, and none positions itself any more.
     expect(read("src/components/ui/BottomSlot.tsx")).toContain(
-      "bottom-[calc(var(--bcc-mobile-nav-total-h)+16px)]",
+      "bcc-bottom-slot",
     );
     for (const f of [
       "src/components/analytics/AnalyticsConsentBanner.tsx",

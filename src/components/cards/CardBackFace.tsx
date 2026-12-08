@@ -17,12 +17,15 @@
  * move it.
  */
 
+import { handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
 import { CommunityDossierBack } from "@/components/cards/CommunityDossier";
 import { MemberDossierBack } from "@/components/cards/MemberDossier";
 import type { Card } from "@/lib/api/types";
+import { kindTextColor } from "@/components/cards/kind-text-color";
+import { displayHandle } from "@/lib/format";
 
 export function CardBackFace({
   card,
@@ -35,10 +38,18 @@ export function CardBackFace({
   flipped: boolean;
   onFlip: () => void;
 }) {
-  const showHandle = !card.handle.includes("@");
+  // Same rule as the front's nameplate, so a flip never shows what the front
+  // hid: a handle the indexer generated is a URL, not a name (contract
+  // §3.2), and the page's chain stands in its place, or nothing does.
+  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   return (
-    <div className="bcc-card-face bcc-card-back">
+    // `inert` while the front is showing: hidden by backface-visibility, its
+    // flip chip and links were still Tab stops and read by screen readers
+    // as a second copy of the card. CardFactory moves focus between the
+    // faces' flip chips when the card turns.
+    <div className="bcc-card-face bcc-card-back" inert={!flipped}>
       {/* Header row — mirrors the front's geometry exactly (46px, kind
           word left) so the two faces read as one object turning over. */}
       <div className="relative z-[1] flex h-[46px] shrink-0 items-center px-4">
@@ -49,7 +60,7 @@ export function CardBackFace({
             lineHeight: 1,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
-            color: kindColor,
+            color: kindTextColor(card.card_kind),
           }}
         >
           {card.card_kind}
@@ -71,9 +82,17 @@ export function CardBackFace({
             {showHandle && (
               <span
                 className="bcc-mono truncate"
-                style={{ fontSize: 9, color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
               >
-                @{card.handle}
+                @{displayHandle(card.handle)}
+              </span>
+            )}
+            {chainLine !== null && (
+              <span
+                className="bcc-mono truncate"
+                style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+              >
+                {chainLine}
               </span>
             )}
           </span>
@@ -119,7 +138,7 @@ export function CardBackFace({
               {card.social_proof?.headline != null && (
                 <p
                   className="bcc-mono mt-3"
-                  style={{ fontSize: 9.5, letterSpacing: "0.14em", color: "var(--bcc-text-secondary)" }}
+                  style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--bcc-text-secondary)" }}
                 >
                   {card.social_proof.headline}
                 </p>

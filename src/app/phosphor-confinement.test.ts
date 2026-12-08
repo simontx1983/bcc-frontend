@@ -48,6 +48,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
@@ -62,9 +63,7 @@ const FILES = sourceFiles()
   .filter((f) => !isTestFile(f.rel))
   .map((f) => ({
     path: f.rel,
-    code: f.code
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(?<!:)\/\/.*$/gm, ""),
+    code: stripComments(f.code, f.rel),
   }));
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -129,13 +128,13 @@ describe("phosphor has no readable-text consumers", () => {
   });
 
   it("no rule sets `color` to phosphor", () => {
-    const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = stripComments(CSS, "src/app/globals.css");
     expect(rules).not.toMatch(/color:\s*var\(--phosphor\)/);
     expect(rules).not.toMatch(/\.bcc-phosphor-text/);
   });
 
   it("the dead .bcc-phosphor-dot rule is gone and its comment with it", () => {
-    const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = stripComments(CSS, "src/app/globals.css");
     expect(rules).not.toMatch(/\.bcc-phosphor-dot/);
     // The comment that described it must not outlive it as a ghost.
     expect(CSS).not.toMatch(/bcc-phosphor-dot — the pulsing/);
@@ -215,7 +214,7 @@ describe("former phosphor consumers moved to owning semantics", () => {
 
   it("a completed attestation reads verified — border and label, no fill", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    expect(src).toContain("border border-verified/60 text-verified hover:bg-bcc-surface-hover");
+    expect(src).toContain("border border-verified/60 text-verified hover:bg-bcc-surface-raised");
     // The hover feedback must not re-introduce a verified fill.
     expect(src).not.toMatch(/bg-verified\/\d/);
   });
@@ -226,7 +225,7 @@ describe("former phosphor consumers moved to owning semantics", () => {
     // `bcc-text` is a bare var(): an alpha modifier would emit NO rule.
     // Comment-stripped — the note explaining that trap necessarily spells
     // the broken form out, and must not fail the assertion it documents.
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(?<!:)\/\/.*$/gm, "");
+    const code = stripComments(src, "src/components/profile/AttestationActionCluster.tsx");
     expect(code).not.toMatch(/border-bcc-text\/\d/);
   });
 
@@ -288,17 +287,18 @@ describe("former phosphor consumers moved to owning semantics", () => {
  *     pairing, already measured, untouched.
  */
 const VERIFIED_TEXT_CHIPS: readonly string[] = [
-  "src/app/(main)/(app)/halls/page.tsx",
   "src/components/cards/CardFrontFace.tsx",
+  "src/components/communities/HallsTabPanel.tsx",
   "src/components/disputes/CaseHeader.tsx",
   "src/components/disputes/MyDisputesList.tsx",
   "src/components/groups/GroupMembershipStrip.tsx",
   "src/components/identity/AuthorBadge.tsx",
   "src/components/identity/AuthorVouchButton.tsx",
   "src/components/profile/AttestationActionCluster.tsx",
-  // The profile page's GOOD STANDING chip moved here with the Figma
-  // Handoff v1 trust header (replaces u/[handle]/page.tsx in this list).
-  "src/components/profile/TrustHeader.tsx",
+  // The member's GOOD STANDING chip and verified checks: the Figma Handoff
+  // v1 trust header had them, and since UI audit A18 the member's detail
+  // header does (TrustHeader was deleted, 2026-12-03).
+  "src/components/profile/MemberDetailHeader.tsx",
   "src/components/reliability/ReliabilityStandingBadge.tsx",
   "src/components/settings/ConnectionsSection.tsx",
 ];
@@ -350,63 +350,23 @@ describe("verified text is never composited over a verified tint", () => {
   });
 
   /**
-   * The dark grounds verified TEXT can land on, each paired with the token
-   * that owns it.
+   * The dark grounds verified TEXT lands on, each paired with the token
+   * that owns it, and cross-checked against its declaration in
+   * `globals.css`: a hole in a guard's SURFACE list is invisible (every
+   * assertion still passes, on fewer grounds).
    *
-   * This list used to be three bare hexes, and it stopped covering the room
-   * the moment a later slice made `--bcc-surface-hover` (`#21262d`) a hover
-   * ground for verified labels — `.bcc-btn-vouch-on:hover` and
-   * `AttestationActionCluster`'s `hover:bg-bcc-surface-hover`. A hole in a
-   * guard's SURFACE list is invisible: every assertion still passes, on
-   * fewer grounds. So the surface is enumerated here, each entry is
-   * cross-checked against its declaration in `globals.css`, and the
-   * shortfall below is declared rather than trimmed away.
+   * `--bcc-surface-hover` is not one of them any more. Verified text there
+   * measured 4.44:1 in dark, 0.06 short of AA. The last consumer, the
+   * attestation cluster's cast state, hovers to `--bcc-surface-raised`
+   * (4.72) now, as `.bcc-btn-vouch-on:hover` already did, so the KNOWN GAP
+   * marker that tracked it is retired. The guard below keeps the pairing
+   * from coming back.
    */
   const DARK_GROUNDS: ReadonlyArray<readonly [string, string]> = [
     ["bcc-bg", "#0d1117"],
     ["bcc-surface", "#161b22"],
     ["bcc-surface-raised", "#1c2128"],
-    ["bcc-surface-hover", "#21262d"],
   ];
-
-  /**
-   * `--bcc-surface-hover` is covered but does NOT pass: verified text
-   * measures **4.44:1** on `#21262d`, 0.06 short of AA. The assertion below
-   * is the FULL 4.5 bar — no threshold is lowered anywhere, and verified is
-   * NOT re-valued — and the case is marked as currently failing.
-   *
-   * ## Why the marker is keyed to a CONSUMER, not to the ratio
-   *
-   * The first draft of this keyed the expected-failure on the token ratio and
-   * claimed the Vouch slice would flip it. That was wrong. `ratio(verified
-   * dark, #21262d)` is a property of two token values; the Vouch slice moved
-   * `.bcc-btn-vouch-on:hover` to `--bcc-surface-raised` (4.72, passing) and
-   * the ratio stayed 4.44 — so the marker would have sat green-as-expected
-   * forever, describing an immortal condition. An expected-failure test
-   * attached to something that can never change is not a test.
-   *
-   * So the gate is now the last real consumer: `AttestationActionCluster`
-   * still hovers verified text onto `--bcc-surface-hover`. While that pairing
-   * exists the shortfall is reachable and the marker is honest. Repair that
-   * consumer — move the hover ground, or stop using verified text on it — and
-   * `stillHasSurfaceHoverConsumer()` goes false, the entry drops out of
-   * `AWAITING_VOUCH_SLICE`, and the full assertion runs for real.
-   *
-   * The test below this one proves that inversion rather than asserting it.
-   */
-  const VERIFIED_ON_SURFACE_HOVER_CONSUMER =
-    "src/components/profile/AttestationActionCluster.tsx";
-
-  /** True while some component still puts verified TEXT on `--bcc-surface-hover`. */
-  function stillHasSurfaceHoverConsumer(src = read(VERIFIED_ON_SURFACE_HOVER_CONSUMER)): boolean {
-    return /text-verified[^"`']*hover:bg-bcc-surface-hover|hover:bg-bcc-surface-hover[^"`']*text-verified/.test(
-      src,
-    );
-  }
-
-  const AWAITING_VOUCH_SLICE: readonly string[] = stillHasSurfaceHoverConsumer()
-    ? ["bcc-surface-hover"]
-    : [];
 
   /**
    * Entries whose hex is NOT what `globals.css` declares for that token in
@@ -420,7 +380,7 @@ describe("verified text is never composited over a verified tint", () => {
       .map(([token, hex]) => `--${token}=${hex}`);
 
   it("the ground list carries the real token values, both dark blocks agreeing", () => {
-    expect(DARK_GROUNDS.length).toBeGreaterThanOrEqual(4);
+    expect(DARK_GROUNDS.length).toBeGreaterThanOrEqual(3);
     for (const [token] of DARK_GROUNDS) {
       expect(decls(token).length, `--${token} is not declared at all`).toBeGreaterThan(0);
     }
@@ -449,57 +409,154 @@ describe("verified text is never composited over a verified tint", () => {
     expect(ratio(vLight, "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 
-  /**
-   * The forcing function, proven both directions. If this ever passes
-   * vacuously the KNOWN GAP marker above becomes a decorative gravestone:
-   * permanently "expected to fail", attached to a condition nobody can clear.
-   */
-  it("the KNOWN GAP marker is gated on a real consumer, and flips when it is repaired", () => {
-    const real = read(VERIFIED_ON_SURFACE_HOVER_CONSUMER);
-    expect(real.length).toBeGreaterThan(2_000); // scan surface, not an empty read
-
-    // 1. The gate is currently held open by a live pairing.
-    expect(stillHasSurfaceHoverConsumer(real)).toBe(true);
-    expect(AWAITING_VOUCH_SLICE).toContain("bcc-surface-hover");
-
-    // 2. Repair that consumer — the only edit is the hover ground — and the
-    //    gate closes, which promotes the KNOWN GAP entry to a real assertion.
-    const repaired = real.replace(/hover:bg-bcc-surface-hover/g, "hover:bg-bcc-surface-raised");
-    expect(repaired).not.toBe(real); // substitution actually happened
-    expect(stillHasSurfaceHoverConsumer(repaired)).toBe(false);
-
-    // 3. And it is the CONSUMER that moves the gate, not the ratio: the token
-    //    pair is immortal at 4.44, which is exactly why keying on it failed.
-    const vDark = decls("bcc-verified")[1] ?? "";
-    expect(ratio(vDark, "#21262d")).toBeLessThan(4.5);
-    expect(ratio(vDark, "#1c2128")).toBeGreaterThanOrEqual(4.5); // where the repair lands
-
-    // 4. Must-not-flag: an unrelated hover ground does not hold the gate open.
-    expect(stillHasSurfaceHoverConsumer('className="text-verified hover:bg-bcc-surface-active"')).toBe(
-      false,
-    );
-  });
-
   for (const [token, hex] of DARK_GROUNDS) {
-    const assertAA = () => {
+    it(`verified text clears 4.5:1 on --${token} (${hex})`, () => {
       const vDark = decls("bcc-verified")[1] ?? "";
       expect(ratio(vDark, hex), `verified text on --${token} (${hex})`).toBeGreaterThanOrEqual(4.5);
-    };
-    if (AWAITING_VOUCH_SLICE.includes(token)) {
-      it.fails(`KNOWN GAP — verified text is still under 4.5:1 on --${token} (${hex})`, assertAA);
-    } else {
-      it(`verified text clears 4.5:1 on --${token} (${hex})`, assertAA);
-    }
+    });
   }
 
-  it("--bcc-surface-hover is a ground verified TEXT actually lands on", () => {
-    // If nothing pairs verified text with that background the entry above is
-    // theoretical, and a theoretical known-gap is just noise. At least one
-    // real pairing must exist for the gap to be worth carrying.
-    const pairings = FILES.filter(
-      (f) => /text-verified\b/.test(f.code) && /hover:bg-bcc-surface-hover\b/.test(f.code),
-    ).map((f) => f.path);
-    expect(pairings.length, "no verified-text-on-surface-hover pairing found").toBeGreaterThan(0);
+  /**
+   * Every spelling of verified as a TEXT colour: the utility, the arbitrary
+   * value (either token name), and an inline `color`.
+   */
+  const VERIFIED_TEXT =
+    /\btext-verified\b|text-\[var\(--(?:bcc-)?verified\)\]|(?<![\w-])color:\s*["'`]?var\(--(?:bcc-)?verified\)/;
+  /**
+   * Every spelling of --bcc-surface-hover as a background, resting or on
+   * hover: the utility (any variant), the arbitrary value, inline styles.
+   */
+  const SURFACE_HOVER_BG =
+    /\bbg-bcc-surface-hover\b|bg-\[var\(--bcc-surface-hover\)\]|background(?:-color|Color)?:\s*["'`]?var\(--bcc-surface-hover\)/;
+
+  /** A string literal (quoted or template) that holds both: verified text drawn on that ground. */
+  const pairedInOneString = (code: string): boolean =>
+    [...code.matchAll(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g)].some(
+      (m) => VERIFIED_TEXT.test(m[0]) && SURFACE_HOVER_BG.test(m[0]),
+    );
+
+  /**
+   * The per-FILE backstop. One string can't see `cn("text-verified",
+   * "hover:bg-…")`, a class constant in a template, or an inline colour beside
+   * a hover class; a file can. A file that spells both, anywhere, is listed
+   * here with the reason its verified text never sits on that ground, after
+   * review, or it fails. Two did, unreviewed, when the KNOWN GAP marker was
+   * retired (support agent 7 on #528): WalletsSection's PRIMARY chip and its
+   * link-success line, both verified text on a --bcc-surface-hover card.
+   *
+   * Each file is listed with how many verified-text and surface-hover
+   * spellings it had when reviewed (as micro-type-floor's SUB_FLOOR counts).
+   * A listed file is still read: a new label or a new ground in it changes a
+   * count, so the list fails until someone reviews it again (SA4 and SA7).
+   */
+  const REVIEWED_CO_OCCURRENCE: Readonly<Record<string, { why: string; verified: number; ground: number }>> = {
+    "app/globals.css": {
+      why: "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (.bcc-btn-vouch's un-cast plate, menus, swatches)",
+      verified: 1,
+      ground: 7,
+    },
+    "components/communities/HallsTabPanel.tsx": {
+      why: "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
+      verified: 1,
+      ground: 1,
+    },
+    "components/disputes/CaseHeader.tsx": {
+      why: "the ACCEPTED pill and the ACCEPTED verdict stamp are verified text with no fill; surface-hover fills the VOTE OPEN and TIMED OUT pills, whose text is --bcc-text / secondary",
+      verified: 2,
+      ground: 2,
+    },
+    "components/identity/AuthorVouchButton.tsx": {
+      why: "the cast pill is verified text on --bcc-surface; surface-hover fills the un-cast pill, whose text is --bcc-text",
+      verified: 1,
+      ground: 1,
+    },
+    "components/profile/AttestationActionCluster.tsx": {
+      why: "the cast state is verified text hovering to --bcc-surface-raised; surface-hover is the other tones' plate or hover, with --bcc-text / secondary labels",
+      verified: 1,
+      ground: 3,
+    },
+    "components/settings/ConnectionsSection.tsx": {
+      why: "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",
+      verified: 1,
+      ground: 1,
+    },
+    "components/settings/PrivacySettingsForm.tsx": {
+      why: "SAVED is verified text in a .bcc-panel row; surface-hover is the off switch's track, which holds no text",
+      verified: 1,
+      ground: 1,
+    },
+    "components/profile/about/AboutSections.tsx": {
+      why: "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
+      verified: 1,
+      ground: 1,
+    },
+    "components/settings/WalletsSection.tsx": {
+      why: "verified only on the link-success line's ✓ glyph (aria-hidden, a non-text mark, 3:1 rule: 4.44) and in borders; the labels on its --bcc-surface-hover cards are --bcc-text",
+      verified: 1,
+      ground: 4,
+    },
+  };
+
+  it("verified text never sits on --bcc-surface-hover, where it is 4.44:1", () => {
+    // Why the pairing is banned, and where the cast state hovers instead.
+    const vDark = decls("bcc-verified")[1] ?? "";
+    expect(ratio(vDark, decls("bcc-surface-hover")[1] ?? "")).toBeLessThan(4.5);
+    expect(ratio(vDark, decls("bcc-surface-raised")[1] ?? "")).toBeGreaterThanOrEqual(4.5);
+    // 1. No single string pairs them, in any spelling.
+    expect(FILES.filter((f) => pairedInOneString(f.code)).map((f) => f.path)).toEqual([]);
+    // 2. Every file that spells both is a reviewed one, with the count of
+    //    each it was reviewed at. Listing a file must not stop the look:
+    //    a new verified label or a new surface-hover ground in it changes
+    //    a count, and so forces a re-review (SA4 and SA7 on #528).
+    const all = (re: RegExp, code: string) => [...code.matchAll(new RegExp(re.source, "g"))].length;
+    const coOccurring = Object.fromEntries(
+      FILES.filter((f) => VERIFIED_TEXT.test(f.code) && SURFACE_HOVER_BG.test(f.code)).map((f) => [
+        f.path,
+        { verified: all(VERIFIED_TEXT, f.code), ground: all(SURFACE_HOVER_BG, f.code) },
+      ]),
+    );
+    expect(coOccurring).toEqual(
+      Object.fromEntries(
+        Object.entries(REVIEWED_CO_OCCURRENCE).map(([path, r]) => [path, { verified: r.verified, ground: r.ground }]),
+      ),
+    );
+    // The former consumers.
+    expect(read("src/components/profile/AttestationActionCluster.tsx")).toContain(
+      "border border-verified/60 text-verified hover:bg-bcc-surface-raised",
+    );
+    const wallets = read("src/components/settings/WalletsSection.tsx");
+    expect(wallets).toContain('<span className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">');
+    expect(wallets).toContain('<p className="bcc-mono text-[11px] text-bcc-text">');
+  });
+
+  it("the detector reads every spelling, in one string or across a file", () => {
+    // One string, any spelling.
+    for (const s of [
+      'className="border text-verified hover:bg-bcc-surface-hover"',
+      "`hover:bg-bcc-surface-hover ${x} text-verified`",
+      'className="text-[var(--bcc-verified)] hover:bg-[var(--bcc-surface-hover)]"',
+      'style="color: var(--verified); background: var(--bcc-surface-hover)"',
+    ]) {
+      expect(pairedInOneString(s), s).toBe(true);
+    }
+    for (const s of [
+      'className="text-verified hover:bg-bcc-surface-raised"',
+      'className="text-verified hover:bg-bcc-surface-active"',
+      'className="border-verified/50 bg-bcc-surface-hover"', // a border, not text
+    ]) {
+      expect(pairedInOneString(s), s).toBe(false);
+    }
+    // Support agent 7's dodges: a single string misses each; the file sees both.
+    const fileSees = (code: string) => VERIFIED_TEXT.test(code) && SURFACE_HOVER_BG.test(code);
+    for (const code of [
+      'cn("text-verified", "hover:bg-bcc-surface-hover")',
+      'const T = "text-verified";\nconst c = `${T} hover:bg-bcc-surface-hover`;',
+      '<p className="hover:bg-[var(--bcc-surface-hover)]" style={{ color: "var(--verified)" }} />',
+      '<p className="text-[var(--bcc-verified)]" /> <li className="bg-bcc-surface-hover" />',
+    ]) {
+      expect(fileSees(code), code).toBe(true);
+    }
+    expect(fileSees('<p className="text-verified" /> <li className="bg-bcc-surface-raised" />')).toBe(false);
   });
 });
 
@@ -780,9 +837,7 @@ describe("verified tints repo-wide — exactly two, both decorative", () => {
 describe("closing the loop on section 4b", () => {
   it("the eleven text chips are still tint-free under the hardened detector", () => {
     for (const file of VERIFIED_TEXT_CHIPS) {
-      const code = read(file)
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/(?<!:)\/\/.*$/gm, "");
+      const code = stripComments(read(file), file);
       expect(findVerifiedTints(file, code), `${file} re-grew a tint`).toEqual([]);
     }
   });

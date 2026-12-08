@@ -78,7 +78,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
   const showLiveOwnerHint = owner === null && meta.read_time;
 
   return (
-    <main className="mx-auto max-w-[1100px] px-7 pb-24 pt-12">
+    <div className="mx-auto max-w-[1100px] px-7 pb-24 pt-12">
       {/* ── Header / breadcrumb row ─────────────────────────────── */}
       <header className="mb-8">
         <Link
@@ -200,7 +200,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
         owner block, which is an aggregate and identifies nobody.
         See docs/wallet-privacy-policy.md.
       */}
-    </main>
+    </div>
   );
 }
 
@@ -403,7 +403,7 @@ function pickBackHref(routeSlug: string, collectionHandle: string | null): Route
   if (collectionHandle !== null && collectionHandle !== "") {
     return `/c/${collectionHandle}` as Route;
   }
-  return "/directory" as Route;
+  return "/explore/creators" as Route;
 }
 
 export const NftPieceDetail = memo(NftPieceDetailImpl);

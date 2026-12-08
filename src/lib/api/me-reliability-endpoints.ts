@@ -17,7 +17,7 @@
  * invalidation for the real synthesis.
  */
 
-import { bccFetch } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import type { MeReliabilityResponse } from "@/lib/api/types";
 
 /**
@@ -25,11 +25,8 @@ import type { MeReliabilityResponse } from "@/lib/api/types";
  *
  * Server-component callers pass `token` (the NextAuth session bearer);
  * the server-safe `bccFetch` (not `bccFetchAsClient`) is the right
- * primitive for server-side rendering. Client components that consume
- * this must rely on the server-rendered page; we deliberately do NOT
- * ship a React Query hook in PR-2 because the page is a server
- * component and re-fetching client-side would race the 60s server
- * cache with no UX benefit.
+ * primitive for server-side rendering. The embedded profile tab uses
+ * getMeReliabilityAsClient only when opened without a server seed.
  */
 export function getMeReliability(
   token: string | null,
@@ -40,4 +37,9 @@ export function getMeReliability(
     token,
     ...(signal !== undefined ? { signal } : {}),
   });
+}
+
+/** Owner-only profile tab read; the shared client supplies the session. */
+export function getMeReliabilityAsClient(signal?: AbortSignal): Promise<MeReliabilityResponse> {
+  return bccFetchAsClient<MeReliabilityResponse>("me/reliability", { signal });
 }
