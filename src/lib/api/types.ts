@@ -3307,8 +3307,11 @@ export interface HolderGroupPreferencesUpdateResponse {
 // ─────────────────────────────────────────────────────────────────────
 // Groups Discovery (§4.7.4) — cross-kind community browse.
 //
-// Anonymous OR Bearer. Server filters out `secret` privacy and sorts by
-// (verified DESC, heat_score DESC, member_count DESC). Closed groups
+// Anonymous OR Bearer. Server filters out `secret` privacy and ranks by
+// activity: posts in the last 7 days DESC, member_count DESC, then the
+// newest group (id DESC). Being verified is NOT a sort key (contract
+// §4.7.4 and its v1.NEXT entry; F-631). The client renders the order it
+// is given and never re-sorts. Closed groups
 // appear with name + member_count visible; their content stays private
 // at PeepSo's layer. `verification` is null for non-NFT-gated groups
 // (system/user/hall kinds); when present, render `label` verbatim.
