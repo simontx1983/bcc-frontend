@@ -25,7 +25,9 @@ import Link from "next/link";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
-export const SIGNED_OUT_PROFILE_ACTIONS_LINE = "Members can vouch for, back and report operators.";
+// "members", not "operators": an operator is only the runner of a claimed
+// page (owner ruling P10, docs/ai/DECISIONS.md); this is a member's page.
+export const SIGNED_OUT_PROFILE_ACTIONS_LINE = "Members can vouch for, back and report other members.";
 
 export function SignedOutProfileActions({ handle }: { handle: string }) {
   // The fallback is this profile: the link renders the same on the server,

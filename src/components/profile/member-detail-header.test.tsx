@@ -256,7 +256,7 @@ describe("MemberDetailHeader: actions", () => {
     expect(cluster.props).toHaveLength(0);
     const link = screen.getByRole("link", { name: "SIGN IN TO VOUCH" });
     expect(link).toHaveAttribute("href", "/login?callbackUrl=%2Fu%2Falice");
-    expect(screen.getByText("Members can vouch for, back and report operators.")).toBeInTheDocument();
+    expect(screen.getByText("Members can vouch for, back and report other members.")).toBeInTheDocument();
     for (const name of ["Watch", "Message", "Write a review"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }

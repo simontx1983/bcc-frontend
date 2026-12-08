@@ -57,8 +57,10 @@ describe("SignedOutProfileActions", () => {
     expect(screen.queryAllByText(/sign in to/i)).toHaveLength(1);
   });
 
-  it("the line names the three actions the cluster offers a member", () => {
-    expect(SIGNED_OUT_PROFILE_ACTIONS_LINE).toBe("Members can vouch for, back and report operators.");
+  it("the line names the three actions the cluster offers a member, in P10 vocabulary", () => {
+    expect(SIGNED_OUT_PROFILE_ACTIONS_LINE).toBe("Members can vouch for, back and report other members.");
+    // "Operator" is only the runner of a claimed page (owner ruling P10).
+    expect(SIGNED_OUT_PROFILE_ACTIONS_LINE).not.toMatch(/operator/i);
   });
 
   it("with no pathname to read, the fallback is this profile, handle encoded", () => {
