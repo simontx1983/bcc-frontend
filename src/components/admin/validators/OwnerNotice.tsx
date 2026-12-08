@@ -6,6 +6,10 @@
  *
  * The status region is always mounted so a screen reader hears the line
  * when it arrives.
+ *
+ * Also the Halls screen's outcome line; `children` (a link or an action
+ * beside the line) render inside whichever line is showing — phrasing
+ * content only, since the alert line is a `<p>`.
  */
 
 import { AdminUserChip } from "@/components/admin/validators/AdminUserChip";
@@ -18,7 +22,13 @@ export type OwnerPanelNotice =
 /** Shown after a cancel that put the previous owner back. */
 export const RESTORED_OWNER_COPY = "Previous owner restored:";
 
-export function OwnerNotice({ notice }: { notice: OwnerPanelNotice | null }) {
+export function OwnerNotice({
+  notice,
+  children,
+}: {
+  notice: OwnerPanelNotice | null;
+  children?: React.ReactNode;
+}) {
   return (
     <>
       <div role="status" className="empty:hidden">
@@ -31,12 +41,14 @@ export function OwnerNotice({ notice }: { notice: OwnerPanelNotice | null }) {
                 <AdminUserChip user={notice.restoredOwner} />
               </div>
             )}
+            {children}
           </div>
         )}
       </div>
       {notice?.tone === "alert" && (
         <p role="alert" className="bcc-panel p-4 font-serif text-bcc-text-error">
           {notice.text}
+          {children !== undefined && <> {children}</>}
         </p>
       )}
     </>

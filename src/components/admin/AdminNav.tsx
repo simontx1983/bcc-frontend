@@ -20,6 +20,7 @@ const ADMIN_NAV_ITEMS: ReadonlyArray<{ href: Route; label: string }> = [
   { href: "/admin/moderation" as Route, label: "Moderation" },
   { href: "/admin/validators" as Route, label: "Validator Directory" },
   { href: "/admin/validators/history" as Route, label: "Validator Audit History" },
+  { href: "/admin/halls" as Route, label: "Halls" },
 ];
 
 export function AdminNav() {
