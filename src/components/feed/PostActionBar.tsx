@@ -83,7 +83,6 @@ export function PostActionBar({
         icon={<ReplyIcon />}
         label="Comment"
         count={commentCount}
-        hoverClassName="hover:text-[var(--bcc-info)]"
         onClick={onComment}
         ariaLabel={commentTitle}
       />

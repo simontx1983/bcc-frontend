@@ -17,13 +17,14 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { presentationName } from "@/lib/format";
 import { YOU_ITEMS } from "@/components/layout/nav-items";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 /** Code only: comments may still explain history. */
-const code = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const code = (p: string) => stripComments(read(p), p);
 
 // [file, the new wording, the old wording that must be gone]
 const SURFACES: ReadonlyArray<readonly [string, string, string]> = [

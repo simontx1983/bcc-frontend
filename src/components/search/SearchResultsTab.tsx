@@ -17,9 +17,10 @@
 
 import NextImage from "next/image";
 import Link from "next/link";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 
-import { LoadFailure } from "@/components/ui/LoadFailure";
+import { LoadFailure, LOAD_FAILURE_TOKENS } from "@/components/ui/LoadFailure";
+import { FallbackImg } from "@/components/ui/FallbackImg";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import { SEARCH_MIN_LENGTH } from "@/hooks/useSearchTerm";
@@ -146,10 +147,21 @@ function SkeletonList() {
 export function SearchLoadFailure({
   message,
   onRetry,
+  compact = false,
 }: {
   message: string;
   onRetry: () => void;
+  compact?: boolean;
 }) {
+  if (compact) {
+    const tokens = LOAD_FAILURE_TOKENS.theme;
+    return (
+      <div className="bcc-panel flex flex-wrap items-center justify-between gap-3 p-4">
+        <p role="alert" className={`min-w-0 flex-1 basis-48 text-sm ${tokens.message}`}>{message}</p>
+        <button type="button" onClick={onRetry} className={`${tokens.button} min-h-[44px]`}>Retry</button>
+      </div>
+    );
+  }
   return (
     <div className="bcc-panel mx-auto max-w-md px-6">
       <LoadFailure message={message} onRetry={onRetry} />
@@ -231,12 +243,16 @@ export const ProjectRow = memo(function ProjectRow({ row }: { row: ProjectSearch
               boolean, distinct from email verification. */}
           {row.is_claim_verified && <VerifiedBadge />}
         </span>
-        <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
-          {[row.category, row.tier !== null ? `TIER · ${row.tier}` : null]
-            .filter((s): s is string => s !== null && s !== "")
-            .join(" · ")
-            .toUpperCase()}
-        </span>
+        {row.handle !== undefined && row.handle !== "" && (
+          <span className="bcc-mono truncate text-xs text-bcc-text-secondary" title={`@${row.handle}`}>
+            @{row.handle}
+          </span>
+        )}
+        {row.category !== null && row.category !== "" && (
+          <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
+            {row.category}
+          </span>
+        )}
       </div>
       {row.tier !== null && row.tier !== "" && <TierBadge tier={row.tier} />}
     </Link>
@@ -285,7 +301,7 @@ export const GroupRow = memo(function GroupRow({ row }: { row: GroupSearchResult
           tier token). Optional: absent on warm pre-v1.70 cache rows. */}
       {row.kind_label !== undefined && row.kind_label !== "" && (
         <span
-          className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-secondary"
+          className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
           style={{
             background: "var(--bcc-surface-hover)",
             border: "1px solid var(--bcc-border)",
@@ -316,25 +332,36 @@ function Avatar({
     return trimmed === "" ? "?" : trimmed.charAt(0).toUpperCase();
   }, [name]);
   const radius = shape === "circle" ? "rounded-full" : "rounded-sm";
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const placeholder = (
+    <span
+      aria-hidden
+      className={`flex h-10 w-10 shrink-0 items-center justify-center bg-bcc-surface-active text-sm font-bold text-bcc-text-secondary ${radius}`}
+    >
+      {initial}
+    </span>
+  );
   if (src !== null && src !== "") {
     // WP-hosted avatars (PeepSo uploads) ride Vercel's image CDN;
     // arbitrary external hosts (Gravatar, IPFS) keep the raw <img> —
     // they're outside the next/image allowlist (see lib/media.ts).
     if (isWpMediaUrl(src)) {
+      if (failedSrc === src) return placeholder;
       return (
         <NextImage
           src={src}
           alt=""
           width={40}
           height={40}
+          onError={() => setFailedSrc(src)}
           className={`h-10 w-10 shrink-0 object-cover ${radius}`}
         />
       );
     }
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- non-WP host (Gravatar/IPFS) — outside the next/image allowlist; see lib/media.ts
-      <img
+      <FallbackImg
         src={src}
+        placeholder={placeholder}
         alt=""
         loading="lazy"
         decoding="async"
@@ -342,22 +369,15 @@ function Avatar({
       />
     );
   }
-  return (
-    <span
-      aria-hidden
-      className={`flex h-10 w-10 shrink-0 items-center justify-center bg-bcc-surface-active text-sm font-bold text-blueprint ${radius}`}
-    >
-      {initial}
-    </span>
-  );
+  return placeholder;
 }
 
 function TierBadge({ tier }: { tier: string }) {
   return (
     <span
-      className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[9px] tracking-[0.18em]"
+      className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[10px] tracking-[0.18em]"
       style={{
-        color: `var(--tier-${tier})`,
+        color: "var(--bcc-text-secondary)",
         background: "var(--bcc-surface-hover)",
         border: "1px solid var(--bcc-border)",
       }}

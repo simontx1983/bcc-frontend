@@ -32,7 +32,11 @@ export default function DetailLayout({
   if (isMobile) {
     return (
       <div className="bcc-detail-shell" style={{ background: "var(--bcc-bg)" }}>
-        {children}
+        {/* No AppShell on this branch, so the page's one <main> is here:
+            the skip link's target (UI audit B-07/B-08). */}
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
         <CelebrationGate />
       </div>
     );

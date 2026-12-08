@@ -20,6 +20,9 @@ export const LEGAL = {
   /** Registered legal entity that operates the service. */
   entity: "Blue Collar Labs LLC",
 
+  /** Registered trade name (DBA) the entity does business as. */
+  dba: "Blue Collar Crypto",
+
   /** Governing law + venue for disputes. Materially affects enforceability. */
   jurisdiction: "Texas, USA",
 

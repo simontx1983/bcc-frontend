@@ -53,17 +53,17 @@ export default function ConversationPage() {
 
   if (!validId) {
     return (
-      <main className="pb-24">
+      <div className="pb-24">
         <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label="UNKNOWN" />
         <section className="mx-auto mt-10 max-w-3xl px-2 sm:px-3">
           <NotFound />
         </section>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label={resolveRailTitle(query)} />
 
       <header className="mx-auto max-w-3xl px-2 sm:px-3 pt-12">
@@ -150,7 +150,7 @@ export default function ConversationPage() {
           </>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 

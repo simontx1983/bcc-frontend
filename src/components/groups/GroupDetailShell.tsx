@@ -32,6 +32,7 @@ import type { Route } from "next";
 import type { ReactNode } from "react";
 
 import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
+import { collectionFacts } from "@/components/cards/collection-facts";
 import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
 import { ShareButton } from "@/components/common/ShareButton";
 import { DetailBody, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
@@ -45,6 +46,8 @@ import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { fileNumber, GROUP_FILE_STATUS } from "@/lib/format/file-rail";
+import { kindTextColor } from "@/components/cards/kind-text-color";
 
 const KIND_RAIL_LABEL: Record<GroupDetailResponse["type"], string> = {
   nft:    "HOLDERS",
@@ -54,19 +57,14 @@ const KIND_RAIL_LABEL: Record<GroupDetailResponse["type"], string> = {
   user:   "COMMUNITY",
 };
 
-const STATUS_BY_PRIVACY: Record<GroupDetailResponse["privacy"], string> = {
-  open:   "OPEN",
-  closed: "CLOSED",
-  secret: "SECRET",
-};
-
 /** A URL the server actually sent (null, undefined and "" all mean none). */
 function presentUrl(url: string | null | undefined): string | null {
   return url !== null && url !== undefined && url.trim() !== "" ? url : null;
 }
 
 /** The card family's colour for a community (CardFactory's KIND_TO_COLOR_VAR). */
-const COMMUNITY_COLOR = "var(--kind-community)";
+/** The kind word as text: the community kind's readable value (UI audit B-03). */
+const COMMUNITY_COLOR = kindTextColor("community");
 
 export interface GroupDetailShellProps {
   group: GroupDetailResponse;
@@ -155,8 +153,8 @@ export function GroupDetailShell({
       <FileRail
         kind={KIND_RAIL_LABEL[group.type]}
         subject={`@${group.slug.toUpperCase()}`}
-        fileNumber={String(group.id).padStart(4, "0")}
-        status={STATUS_BY_PRIVACY[group.privacy]}
+        fileNumber={fileNumber(group.id)}
+        status={GROUP_FILE_STATUS[group.privacy]}
       />
 
       <DetailHeader
@@ -258,9 +256,10 @@ export function GroupDetailShell({
 /**
  * A holder group's collection, from the server's display strings verbatim
  * (§A2): the standard, holders and supply, the holding requirement and the
- * marketplace link the card's back carried. Prices (floor, volume) and
- * sale data (listed, royalty) stay off the page: BCC never puts price
- * forward (Phillip). A row the server sends null for is left out.
+ * marketplace link. Prices (floor, volume) and sale data (listed, royalty)
+ * stay off the page and off the card's back alike (collection-facts.ts):
+ * BCC never puts price forward (Phillip). A row the server sends null for
+ * is left out.
  */
 function CollectionBlock({
   stats,
@@ -271,8 +270,8 @@ function CollectionBlock({
 }) {
   const rows: Array<{ label: string; value: string }> = [];
   if (stats.token_standard !== null) rows.push({ label: "Standard", value: stats.token_standard });
-  if (stats.holders_display !== null) rows.push({ label: "Holders", value: stats.holders_display });
-  if (stats.supply_display !== null) rows.push({ label: "Supply", value: stats.supply_display });
+  // Holders and supply only: the one rule the card's back shares.
+  for (const fact of collectionFacts(stats)) rows.push({ label: fact.label, value: fact.value });
   if (requirement !== null) rows.push({ label: "To join", value: requirement });
 
   if (rows.length === 0 && stats.marketplace === null) return null;

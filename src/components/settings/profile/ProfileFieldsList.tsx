@@ -34,6 +34,7 @@ import { SettingsSaveStatus } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const VISIBILITY_OPTIONS: ReadonlyArray<{
   value: ProfileFieldVisibility;
@@ -271,7 +272,7 @@ function ProfileFieldRow({ field }: { field: ProfileField }) {
           type="button"
           disabled={busy || (!valueDirty && !visibilityDirty) || !field.editable}
           onClick={handleSave}
-          className="bcc-stencil inline-flex min-h-[44px] items-center bg-ink px-4 py-1.5 text-[11px] text-cardstock transition disabled:opacity-40"
+          className={BUTTON_ROLE.secondary}
         >
           {busy ? "Saving…" : "Save"}
         </button>
@@ -303,7 +304,7 @@ function FieldInput({ field, value, onChange, disabled }: FieldInputProps) {
     ...(field.required ? { "aria-required": true } : {}),
   } as const;
   const inputClass =
-    "min-h-[44px] w-full border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
+    "min-h-[44px] w-full border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
 
   switch (field.type) {
     case "textarea":

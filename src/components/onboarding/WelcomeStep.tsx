@@ -52,7 +52,7 @@ export function WelcomeStep({
         <h1 className="bcc-onb-disp">
           You&rsquo;re in,
           <br />
-          <span style={{ color: "var(--bcc-accent)" }}>@{handle}</span>.
+          <span style={{ color: "var(--bcc-accent-text)" }}>@{handle}</span>.
         </h1>
         <p className="bcc-onb-lede">
           You just joined a place where trust is earned in the open, not purchased.{" "}

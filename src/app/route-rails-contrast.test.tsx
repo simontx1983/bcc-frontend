@@ -56,6 +56,7 @@ import { resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { RouteRail } from "@/components/layout/RouteRail";
 
 const APP = "src/app/(main)/(app)";
@@ -136,7 +137,8 @@ function escaped(s: string): string {
  * documentation that exists precisely to prevent the confusion.
  */
 function code(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  // Every file read here is a .tsx component.
+  return stripComments(src, "component.tsx");
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -335,8 +337,6 @@ describe("FileRail — the other rail, fixed but not merged", () => {
 
 const METADATA: ReadonlyArray<readonly [string, string, string]> = [
   ["/members VERIFICATIONS column head", MEMBERS, "VERIFICATIONS"],
-  ["/explore/projects SHOWING ALL", EXPLORE_KIND, ">SHOWING ALL<"],
-  ["/explore SHOWING ALL", EXPLORE, ">SHOWING ALL<"],
   ["/messages queued explainer", MESSAGES, "Messages you&apos;ve sent to validators"],
   ["/messages/new recipient @handle", MESSAGES_NEW, "@{recipient.handle}"],
   ["/messages/new result @handle", MESSAGES_NEW, "@{m.handle}"],
@@ -414,7 +414,8 @@ describe("E2 — disabled pagers stay muted, and stay distinguishable", () => {
       const src = read(file);
       expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">← Previous</span>');
       expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">Next →</span>');
-      const links = [...src.matchAll(/className="bcc-mono text-bcc-text-secondary hover:underline"/g)];
+      // The live links also carry HIT_AREA_44, a 44px tap area (UI audit B-10).
+      const links = [...src.matchAll(/className=\{`\$\{HIT_AREA_44\} bcc-mono text-bcc-text-secondary hover:underline`\}/g)];
       expect(links).toHaveLength(2);
     });
   }

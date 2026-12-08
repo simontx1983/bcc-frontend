@@ -28,6 +28,7 @@
 import type { ChangeEvent } from "react";
 
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
+import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_TOGGLE_CLASS } from "@/components/ui/filter-kit";
 import type {
   DirectorySort,
   DirectoryTier,
@@ -91,20 +92,68 @@ export function DirectoryFilters({ value, onChange }: Props) {
   };
 
   return (
+    // A bar above the grid, as Members has it (vibe audit #8): fields in
+    // one row (search, standing, sort), the tier chips in the next.
     <section
       aria-label="Directory filters"
-      className="bcc-panel flex flex-col gap-5 p-5"
+      className="bcc-panel flex flex-col gap-5 p-4 sm:p-5"
     >
-      {/* Search row: scoped to the kind on screen (Structure A §9). */}
-      <ScopedSearchField
-        tone="cardstock"
-        label="SEARCH"
-        placeholder={DIRECTORY_SEARCH_PLACEHOLDER[value.kind ?? "all"]}
-        value={value.q}
-        onChange={(q) => update({ q })}
-        onClear={() => update({ q: "" })}
-        maxLength={CARDS_QUERY_MAX}
-      />
+      <div className="flex flex-wrap items-end gap-4">
+        {/* Search: scoped to the kind on screen (Structure A §9). */}
+        <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
+          <ScopedSearchField
+            label="SEARCH"
+            placeholder={DIRECTORY_SEARCH_PLACEHOLDER[value.kind ?? "all"]}
+            value={value.q}
+            onChange={(q) => update({ q })}
+            onClear={() => update({ q: "" })}
+            maxLength={CARDS_QUERY_MAX}
+          />
+        </div>
+
+        {/* Standing and sort flex as one group, so when the row wraps they move together (#516 review). */}
+        <div className="flex w-full gap-4 sm:min-w-[20rem] sm:flex-1">
+          {/* Good-Standing-Only toggle (§G2) */}
+          <div className="flex flex-col gap-2">
+            <span className={FILTER_LABEL_CLASS}>
+              STANDING
+            </span>
+            <label className={FILTER_TOGGLE_CLASS}>
+              <input
+                type="checkbox"
+                checked={value.goodStandingOnly}
+                onChange={(e) => update({ goodStandingOnly: e.target.checked })}
+                className="h-3 w-3 accent-[var(--bcc-on-accent)]"
+              />
+              <span>GOOD STANDING ONLY</span>
+            </label>
+          </div>
+
+          {/* Sort */}
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <label
+              htmlFor="directory-sort"
+              className={FILTER_LABEL_CLASS}
+            >
+              SORT BY
+            </label>
+            <select
+              id="directory-sort"
+              value={value.sort}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                update({ sort: e.target.value as DirectorySort })
+              }
+              className={FILTER_SELECT_CLASS}
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
 
       {/* Tier chips */}
       <FilterChipRow
@@ -113,46 +162,6 @@ export function DirectoryFilters({ value, onChange }: Props) {
         selected={value.tier}
         onSelect={(next) => update({ tier: next })}
       />
-
-      {/* Good-Standing-Only toggle (§G2) */}
-      <div className="flex flex-col gap-2">
-        <span className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep">
-          STANDING
-        </span>
-        <label className="bcc-mono inline-flex cursor-pointer items-center gap-2 self-start border border-cardstock-edge bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge transition hover:border-blueprint has-[:checked]:border-blueprint has-[:checked]:bg-blueprint/10 has-[:checked]:text-blueprint">
-          <input
-            type="checkbox"
-            checked={value.goodStandingOnly}
-            onChange={(e) => update({ goodStandingOnly: e.target.checked })}
-            className="h-3 w-3 accent-blueprint"
-          />
-          <span>GOOD STANDING ONLY</span>
-        </label>
-      </div>
-
-      {/* Sort */}
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="directory-sort"
-          className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
-        >
-          SORT BY
-        </label>
-        <select
-          id="directory-sort"
-          value={value.sort}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            update({ sort: e.target.value as DirectorySort })
-          }
-          className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
-        >
-          {SORT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
     </section>
   );
 }

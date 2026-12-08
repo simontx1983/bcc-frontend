@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <LegalDoc
       docKey="privacy"
       title="Privacy Policy"
-      intro={`This policy explains what information ${LEGAL.brand} collects, why, how we use and share it, and the choices and rights you have. ${LEGAL.entity} is the controller responsible for your information.`}
+      intro={`This policy explains what information ${LEGAL.brand} collects, why, how we use and share it, and the choices and rights you have. ${LEGAL.entity}, doing business as ${LEGAL.dba}, is the controller responsible for your information.`}
     >
       <LegalSection n={1} heading="Scope">
         <LegalP>
@@ -150,7 +150,7 @@ export default function PrivacyPage() {
         </LegalP>
         <LegalP>
           To exercise your rights, contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
           We may need to verify your identity. You may also have the right to
           complain to your local data-protection authority.
         </LegalP>
@@ -205,7 +205,7 @@ export default function PrivacyPage() {
           <strong>Your choice.</strong> Turning analytics off stops collection
           from this browser straight away. To ask us to delete analytics data
           already collected, contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
         </LegalP>
         <LegalP>
           <strong>Vercel Web Analytics.</strong> Separately, our host Vercel

@@ -45,3 +45,23 @@ describe("MessageValidatorButton — reason_code 'unavailable'", () => {
     expect(screen.getByRole("button", { name: "Message Operator" })).toBeDisabled();
   });
 });
+
+// Credibility audit 2026-12-03, #4: the locked hint was a 10px safety-orange
+// line, unlinked. It is the shared DisabledReason now, tied to the button.
+describe("MessageValidatorButton — a locked button explains itself like the others", () => {
+  it("the server's hint is the button's description, in the shared secondary-text reason line", () => {
+    render(
+      <MessageValidatorButton
+        pageId={7}
+        permissions={perms({ allowed: false, unlock_hint: "Turn on your DMs.", reason_code: "sender_chat_disabled" })}
+        messaging={{ destination: "operator" } as never}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Message Operator" });
+    expect(button).toHaveAccessibleDescription("Turn on your DMs.");
+    const reason = screen.getByText("Turn on your DMs.");
+    expect(button).toHaveAttribute("aria-describedby", reason.id);
+    expect(reason).toHaveClass("text-bcc-text-secondary");
+    expect(reason).not.toHaveClass("text-bcc-text-safety");
+  });
+});

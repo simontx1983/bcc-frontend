@@ -28,16 +28,26 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar";
-import { cardHeaderWord, chainSlug, splitStats, STATS_ROW_MAX } from "@/components/cards/card-face-stats";
+import {
+  cardHeaderWord,
+  chainSlug,
+  scoreIsUnscored,
+  splitStats,
+  STATS_ROW_MAX,
+  TRUST_STAT_KEY,
+} from "@/components/cards/card-face-stats";
 import { OnchainSignalsStrip } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
+import { showsZeroDash } from "@/components/cards/community-zero-stat";
 import { Crest } from "@/components/cards/Crest";
 import { RankChip } from "@/components/profile/RankChip";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
 import { FOLLOW_COPY } from "@/lib/copy";
-import type { Card, CardStat } from "@/lib/api/types";
+import type { Card, CardKind, CardStat } from "@/lib/api/types";
 import { isWpMediaUrl } from "@/lib/media";
+import { kindTextColor } from "@/components/cards/kind-text-color";
+import { displayHandle } from "@/lib/format";
 
 export function CardFrontFace({
   card,
@@ -46,7 +56,6 @@ export function CardFrontFace({
   onFlip,
   onPull,
   isPulled,
-  canEditAvatar,
   onJoin,
   isJoined = false,
   joinPending = false,
@@ -60,7 +69,6 @@ export function CardFrontFace({
   onFlip: () => void;
   onPull?: ((card: Card) => void) | undefined;
   isPulled: boolean;
-  canEditAvatar: boolean;
   onJoin?: ((card: Card) => void) | undefined;
   isJoined?: boolean | undefined;
   joinPending?: boolean | undefined;
@@ -75,7 +83,8 @@ export function CardFrontFace({
   const { audience: audienceStats, grid: gridStats } = splitStats(card);
 
   return (
-    <div className="bcc-card-face">
+    // `inert` while the back is showing (see CardBackFace).
+    <div className="bcc-card-face" inert={flipped}>
       {/* The card's single navigation target, covering the whole face
           beneath the interactive rows. typedRoutes can't statically
           prove a server-supplied path, so the cast is required — the
@@ -90,11 +99,11 @@ export function CardFrontFace({
         />
       )}
 
-      <CardHeader card={card} kindColor={kindColor} />
+      <CardHeader card={card} />
 
-      {/* Community cards never surface the avatar-upload affordance —
-          group art is managed by the group owner surface, not here. */}
-      <Portrait card={card} canEditAvatar={isCommunity ? false : canEditAvatar} />
+      {/* The card's crest is never an editor: a page's image is edited from
+          its detail header (EntityProfile), a member's avatar in settings. */}
+      <Portrait card={card} />
 
       <Nameplate card={card} audienceStats={audienceStats} />
 
@@ -127,7 +136,7 @@ export function CardFrontFace({
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreIsUnscored(card)} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -175,7 +184,7 @@ export function CardFrontFace({
  * The kind word is a closed set of five, so it can never overflow.
  */
 
-function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
+function CardHeader({ card }: { card: Card }) {
   const slug = chainSlug(card);
   const word = cardHeaderWord(card);
   const showChainPill =
@@ -199,7 +208,8 @@ function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
           lineHeight: 1,
           letterSpacing: "0.04em",
           textTransform: "uppercase",
-          color: kindColor,
+          // The word as text: the kind's readable value, not its frame colour.
+          color: kindTextColor(card.card_kind),
         }}
       >
         {word}
@@ -211,6 +221,10 @@ function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
           tierLabel={card.reputation_tier_label ?? ""}
           rankLabel={card.rank_label ?? ""}
           size="card"
+          // No tier dot while nothing has moved the score: the tier is
+          // only the starting tier then (Phillip, 2026-12-03). The rank
+          // word still shows: the ruling is about the tier.
+          showTier={!scoreIsUnscored(card)}
           // Above the z-5 nav overlay so the chip receives hover and its
           // title tooltip actually shows (interactive/hover affordances
           // live at 10+ per the globals.css z-order comment).
@@ -231,7 +245,7 @@ function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
  * dots would make users learn five trust dots plus an open-ended set of
  * chain dots.
  *
- * Weight 600 because mono at 9.5px with 0.17em tracking reads thin at
+ * Weight 600 because mono at 10px with 0.17em tracking reads thin at
  * the default weight.
  */
 function ChainPill({ slug }: { slug: string }) {
@@ -240,7 +254,7 @@ function ChainPill({ slug }: { slug: string }) {
     <span
       className="bcc-mono"
       style={{
-        fontSize: 9.5,
+        fontSize: 10,
         fontWeight: 600,
         letterSpacing: "0.17em",
         textTransform: "uppercase",
@@ -268,26 +282,19 @@ function ChainPill({ slug }: { slug: string }) {
  * halftone, never a made-up gradient. A cover that fails to load — on
  * either image path — falls back to the halftone (CardCover).
  */
-function Portrait({
-  card,
-  canEditAvatar,
-}: {
-  card: Card;
-  canEditAvatar: boolean;
-}) {
+function Portrait({ card }: { card: Card }) {
   const showRibbon = !card.is_claimed && card.claim_target !== null;
   const cover = coverUrl(card.cover_photo_url);
 
   return (
-    // `relative` WITHOUT a z-index — a z-index here creates a stacking
-    // context that flattens the Crest's z-[10]/z-[11] upload + REMOVE
-    // buttons to this wrapper's level, trapping them (unclickable)
-    // beneath the z-5 .bcc-card-body-link nav overlay. See the z-order
-    // comment in globals.css.
+    // `relative` WITHOUT a z-index: a z-index here would create a stacking
+    // context that traps anything interactive inside it beneath the z-5
+    // .bcc-card-body-link nav overlay (see the z-order comment in
+    // globals.css). The card's crest itself is not interactive.
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
       {/* Keyed on the URL so a new cover gets a fresh load (and error) state. */}
       {cover !== null ? <CardCover key={cover} url={cover} /> : <Halftone />}
-      <Crest card={card} canEditAvatar={canEditAvatar} />
+      <Crest card={card} />
       {showRibbon && <UnclaimedRibbon />}
     </div>
   );
@@ -381,7 +388,7 @@ function UnclaimedRibbon() {
         transform: "rotate(45deg)",
         background: "var(--bcc-primary)",
         color: "var(--bcc-night)",
-        fontSize: 8.5,
+        fontSize: 10,
         fontWeight: 700,
         letterSpacing: "0.22em",
         padding: "5px 0",
@@ -445,7 +452,7 @@ function Nameplate({
           className="bcc-mono w-full truncate"
           style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
         >
-          @{card.handle}
+          @{displayHandle(card.handle)}
         </p>
       )}
 
@@ -479,7 +486,7 @@ function Nameplate({
               </span>
               <span
                 className="bcc-mono"
-                style={{ fontSize: 8.5, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
               >
                 {labelFor(stat)}
               </span>
@@ -505,7 +512,7 @@ function Nameplate({
         <span
           className="bcc-mono mt-1.5 inline-flex items-center rounded-sm px-1.5 py-[2px]"
           style={{
-            fontSize: "9px",
+            fontSize: "10px",
             letterSpacing: "0.2em",
             color: "var(--verified)",
             border: "1px solid rgb(var(--verified-rgb) / 0.32)",
@@ -532,9 +539,46 @@ const STATS_COLS: Record<number, string> = {
   3: "grid-cols-3",
 };
 
-function StatsPanel({ stats }: { stats: CardStat[] }) {
+/**
+ * A stat's value: the server's, verbatim (§A2), except a community card's
+ * count of exactly 0, which shows as "—" (community-zero-stat.ts). The dash
+ * is hidden from screen readers, which hear "none" after the label
+ * ("Posts (7d) none") as one run: a role="img" name made each one "graphic"
+ * and repeated the label. The slot and its size stay the same.
+ */
+function StatValue({ stat, kind }: { stat: CardStat; kind: CardKind }) {
+  if (!showsZeroDash(kind, stat)) return <>{stat.value}</>;
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">none</span>
+    </>
+  );
+}
+
+/**
+ * The trust slot while nothing has moved the score (`score_state:
+ * "unscored"`): the words splitStats put in `value`, in mono, so they fit
+ * a third of the card where the 20px stencil number would wrap. The box
+ * keeps the number's 22px line, so every card's stats row is the same
+ * height.
+ */
+function NoScoreYetValue({ text }: { text: string }) {
+  return (
+    <span
+      className="bcc-mono block whitespace-nowrap"
+      style={{ fontSize: 11, lineHeight: "22px", letterSpacing: "0.04em", color: "var(--bcc-text)" }}
+    >
+      {text}
+    </span>
+  );
+}
+
+function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKind; unscored: boolean }) {
   // The server may return more than three; we slice for layout and
-  // never re-derive the values (§A2 — `value` is used verbatim).
+  // never re-derive the values (§A2 — `value` is used verbatim). The one
+  // exception is Trust while nothing has moved it: splitStats swaps in the
+  // words, and they're set smaller here.
   const visible = stats.slice(0, STATS_ROW_MAX);
   if (visible.length === 0) return null;
   const cols = STATS_COLS[visible.length] ?? "grid-cols-3";
@@ -556,16 +600,20 @@ function StatsPanel({ stats }: { stats: CardStat[] }) {
         >
           <span
             className="bcc-mono"
-            style={{ fontSize: 8.5, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+            style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
           >
             {stat.label}
           </span>
-          <span
-            className="bcc-stencil"
-            style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
-          >
-            {stat.value}
-          </span>
+          {unscored && stat.key === TRUST_STAT_KEY ? (
+            <NoScoreYetValue text={stat.value} />
+          ) : (
+            <span
+              className="bcc-stencil"
+              style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
+            >
+              <StatValue stat={stat} kind={kind} />
+            </span>
+          )}
         </div>
       ))}
     </div>

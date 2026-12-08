@@ -51,7 +51,7 @@ describe("signup_completed one-shot marker", () => {
     a.noteSignupCompleted("google");
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
 
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.noteSignupCompleted("google");
     expect(window.sessionStorage.getItem(KEY)).toBe("google");
     // Nothing is sent at the creation point itself.
@@ -60,7 +60,7 @@ describe("signup_completed one-shot marker", () => {
 
   it("is consumed by the first ALLOWED pageview, after it, exactly once", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.noteSignupCompleted("password");
 
     // Still on a denied route: nothing sent, marker kept.
@@ -79,7 +79,7 @@ describe("signup_completed one-shot marker", () => {
 
   it.each(["password", "google", "x", "wallet"] as const)("sends method %s and nothing else", async (method) => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.noteSignupCompleted(method);
     a.captureAnalyticsPageview("/onboarding");
     expect(sdk.capture).toHaveBeenCalledWith("signup_completed", { method });
@@ -87,9 +87,9 @@ describe("signup_completed one-shot marker", () => {
 
   it("is deleted UNSENT when consent is not granted at the pageview, and never queued", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.noteSignupCompleted("wallet");
-    a.setAnalyticsConsent("denied");
+    await a.setAnalyticsConsent("denied");
     sdk.capture.mockClear();
 
     a.captureAnalyticsPageview("/onboarding");
@@ -97,7 +97,7 @@ describe("signup_completed one-shot marker", () => {
     expect(sdk.capture).not.toHaveBeenCalled();
 
     // Opting in later must not resurrect it.
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.captureAnalyticsPageview("/onboarding");
     expect(captured()).toEqual(["$pageview"]);
   });
@@ -112,7 +112,7 @@ describe("signup_completed one-shot marker", () => {
 
   it("validates the stored token against the union on read", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     window.sessionStorage.setItem(KEY, "alice@example.com");
     a.captureAnalyticsPageview("/onboarding");
     expect(captured()).toEqual(["$pageview"]);
@@ -138,7 +138,7 @@ describe("member_status super-property", () => {
 
   it("is 'anonymous' at opt-in and 'member' once a viewer is set", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     expect(sdk.register).toHaveBeenLastCalledWith({ member_status: "anonymous" });
 
     await a.setAnalyticsViewer("17");
@@ -148,13 +148,13 @@ describe("member_status super-property", () => {
   it("is 'member' at opt-in when the viewer was already signed in", async () => {
     const a = await load();
     await a.setAnalyticsViewer("17");
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     expect(sdk.register).toHaveBeenLastCalledWith({ member_status: "member" });
   });
 
   it("is re-applied after a viewer-switch reset, which clears super-properties", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     await a.setAnalyticsViewer("17");
     sdk.register.mockClear();
 
@@ -167,7 +167,7 @@ describe("member_status super-property", () => {
 
   it("becomes 'anonymous' on sign-out, registered after the reset", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     await a.setAnalyticsViewer("17");
     a.resetAnalyticsIdentity();
 
@@ -179,7 +179,7 @@ describe("member_status super-property", () => {
 
   it("carries only member_status", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     await a.setAnalyticsViewer("17");
     a.resetAnalyticsIdentity();
     for (const [props] of sdk.register.mock.calls) {

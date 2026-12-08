@@ -298,7 +298,7 @@ export function Dialog({
             onClick={onClose}
             aria-label="Close"
             disabled={closeDisabled}
-            className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition-colors hover:text-[var(--bcc-text)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-[var(--bcc-text-secondary)]"
+            className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition-colors hover:text-[var(--bcc-text)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-[var(--bcc-text-secondary)]"
             style={{
               background: "var(--bcc-glass-bg)",
               backdropFilter: "blur(var(--bcc-glass-blur))",

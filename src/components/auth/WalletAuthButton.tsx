@@ -34,7 +34,7 @@
 import { CheckCircle2, ChevronDown } from "lucide-react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   getPublicWalletNonce,
@@ -166,6 +166,8 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
   }, [unfinishedSeq]);
 
   const selectedChain = findWalletChain(chainSlug);
+  /** The "SIGNS WITH …" line describes the chain select (B-09). */
+  const walletHintId = useId();
   const isSignup = props.mode === "signup";
   const buttonLabel = isSignup ? "Sign up with wallet" : "Sign in with wallet";
 
@@ -291,6 +293,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
                 value={chainSlug}
                 onChange={(e) => setChainSlug(e.target.value)}
                 disabled={pending || props.disabled === true}
+                aria-describedby={selectedChain !== undefined ? walletHintId : undefined}
                 className="bcc-auth-input bcc-auth-select"
               >
                 {GROUPED_CHAINS.map((group) => (
@@ -332,11 +335,14 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
             </p>
           )}
 
+          {/* The chain select's description, read with it. It was a live
+              region, so a screen reader repeated it on every page load and
+              chain change (B-09). */}
           {selectedChain !== undefined && (
             <p
+              id={walletHintId}
               className="bcc-mono"
               style={{ textAlign: "center", fontSize: 10, letterSpacing: "0.18em", color: "var(--bcc-text-secondary)" }}
-              aria-live="polite"
             >
               {walletHintFor(selectedChain.chainType)}
             </p>

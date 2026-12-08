@@ -26,6 +26,9 @@
 import type { ReactNode } from "react";
 
 import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
+import { kindTextColor } from "@/components/cards/kind-text-color";
+import { standingWarning, type StandingWarning } from "@/components/cards/standing-alarm";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
@@ -60,6 +63,8 @@ import type {
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator } from "@/lib/validators/messaging";
+import { displayHandle } from "@/lib/format";
+import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -99,13 +104,6 @@ function cardKindToAttestationTargetKind(
       return undefined;
   }
 }
-
-/** The card family's colour per kind (CardFactory's KIND_TO_COLOR_VAR). */
-const KIND_COLOR: Partial<Record<CardKind, string>> = {
-  validator: "var(--kind-validator)",
-  project: "var(--kind-project)",
-  creator: "var(--kind-creator)",
-};
 
 export interface EntityProfileProps {
   card: Card;
@@ -159,6 +157,7 @@ export function EntityProfile({
   const targetKind     = cardKindToAttestationTargetKind(card.card_kind);
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
+  const warning        = standingWarning(card);
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
@@ -180,9 +179,9 @@ export function EntityProfile({
           unclaimed ones — the same word the card ribbon and ClaimCallout use. */}
       <FileRail
         kind={kindLabel}
-        subject={card.handle !== "" ? `@${card.handle.toUpperCase()}` : ""}
-        fileNumber={String(card.id).padStart(4, "0")}
-        status={card.is_claimed === false ? "UNCLAIMED" : "OPEN"}
+        subject={card.handle !== "" ? `@${displayHandle(card.handle).toUpperCase()}` : ""}
+        fileNumber={fileNumber(card.id)}
+        status={entityFileStatus(card.is_claimed)}
       />
 
       <DetailHeader
@@ -192,13 +191,13 @@ export function EntityProfile({
         // `can_edit_image`, so feed and directory cards stay read-only.
         avatar={<Crest card={card} canEditAvatar={isAllowed(card.permissions, "can_edit_image")} size={64} />}
         kind={cardHeaderWord(card)}
-        kindColor={KIND_COLOR[card.card_kind] ?? "var(--bcc-text-secondary)"}
+        kindColor={kindTextColor(card.card_kind)}
         name={card.name}
         handle={card.handle}
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
-        chips={card.is_claimed === false ? <Chip>Unclaimed</Chip> : undefined}
+        chips={warning !== null ? <WarningChip warning={warning} /> : undefined}
         actions={
           <>
             <EntityWatchButton card={card} />
@@ -349,10 +348,11 @@ export function EntityProfile({
         }
         side={
           <>
-            <SideBlock title="Standing">
+            <SideBlock title="Standing" id="standing">
               {/* §J.6 reputation-first panel — same component /u/[handle]
                   uses, sourced from card data. */}
               <ReputationSummaryPanel
+                showHeadline={false}
                 reputationScore={card.reputation_score ?? card.trust_score}
                 reliabilityStanding={card.reliability_standing}
                 reputationTier={card.reputation_tier}
@@ -364,6 +364,7 @@ export function EntityProfile({
                 underReview={card.negative_signals?.under_review}
                 reputationVolatile={card.negative_signals?.volatile}
                 unresolvedClaimsCount={card.negative_signals?.unresolved_claims_count}
+                scoreState={card.score_state}
               />
               {/* Social proof headline — server pre-renders the line. */}
               {card.social_proof?.headline != null && card.social_proof.headline !== "" && (
@@ -378,7 +379,7 @@ export function EntityProfile({
               </SideBlock>
             )}
             {facts.length > 0 && (
-              <SideBlock title="Facts">
+              <SideBlock title="Facts" id="facts">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
                   {facts.map((fact) => (
                     <div key={fact.label} className="contents">
@@ -416,21 +417,46 @@ export function EntityProfile({
   );
 }
 
-/** A plain fact chip in the header (no dot: a dot means trust). */
-function Chip({ children }: { children: ReactNode }) {
+/**
+ * Where each warning is stated on this page. The Standing panel shows the
+ * trust standing (flags, under review, open disputes) but no on-chain status;
+ * "Status: Jailed" is in Facts, which a jailed validator always has (its
+ * on-chain status is always a fact).
+ */
+const WARNING_BLOCK: Record<StandingWarning["source"], { href: string; title: string }> = {
+  standing: { href: "#standing", title: "Standing" },
+  onchain: { href: "#facts", title: "Facts" },
+};
+
+/**
+ * The page's active trust warning (standingWarning: "Under review", "Jailed
+ * on-chain", "2 open disputes"…), as a chip that jumps to the side block that
+ * states it: Standing, or Facts for the on-chain status. Phones and tablets
+ * only (the project owner, 2026-12-02): below `lg` the side column follows
+ * the tabs, so the warning would otherwise sit below the fold; from `lg` the
+ * side column is on screen beside the tabs. The same amber ground with night
+ * text as the card's alarm row (globals.css,
+ * `.bcc-card-standing-row[data-tone="alarm"]`), so it reads as the same
+ * warning.
+ */
+function WarningChip({ warning }: { warning: StandingWarning }) {
+  const { text } = warning;
+  const block = WARNING_BLOCK[warning.source];
   return (
-    <span
-      className="bcc-mono rounded-full border px-2.5 py-1"
+    <a
+      href={block.href}
+      aria-label={`${text}: see ${block.title}`}
+      className={`${HIT_AREA_44} bcc-mono rounded-full px-2.5 py-1 lg:hidden`}
       style={{
         fontSize: "10px",
         letterSpacing: "0.14em",
         textTransform: "uppercase",
-        borderColor: "var(--bcc-border-strong)",
-        color: "var(--bcc-text-secondary)",
+        background: "var(--bcc-trust-caution)",
+        color: "var(--bcc-night)",
       }}
     >
-      {children}
-    </span>
+      {text}
+    </a>
   );
 }
 

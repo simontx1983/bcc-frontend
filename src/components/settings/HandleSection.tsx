@@ -32,6 +32,7 @@ import { humanizeCode } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
 import { formatAbsoluteDateTime } from "@/lib/format";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 interface HandleSectionProps {
   handle: string;
@@ -159,7 +160,7 @@ export function HandleSection({ handle }: HandleSectionProps) {
           <button
             type="submit"
             disabled={!canSave}
-            className="bcc-stencil min-h-[44px] rounded-[4px] bg-bcc-accent px-4 text-[11px] text-bcc-on-accent transition disabled:cursor-not-allowed disabled:bg-bcc-surface-active disabled:text-bcc-text-secondary"
+            className={BUTTON_ROLE.primary}
           >
             {mutation.isPending ? "Saving…" : "Change handle"}
           </button>

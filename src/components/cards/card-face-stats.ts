@@ -7,6 +7,33 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
+import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
+
+/** The trust score's stat key, on member and entity cards alike. */
+export const TRUST_STAT_KEY = "trust";
+
+/**
+ * Whether nothing has ever moved the card's trust score: the server's
+ * answer (`score_state`, contract §3.2), never worked out from
+ * `trust_score === 50`. Only `"unscored"` counts. An absent key (a
+ * community card, which has no trust score, or a build from before the
+ * field) and `null` (the server could not tell) both render the number,
+ * as before.
+ */
+export function scoreIsUnscored(card: Pick<Card, "score_state">): boolean {
+  return card.score_state === "unscored";
+}
+
+/**
+ * The trust stat as a face shows it: the server's number, or the words
+ * while nothing has moved it. `raw` goes with the number, so nothing can
+ * read the baseline 50 back off the stat. The format stays `score`: a
+ * detail header leaves `text` stats out, and Trust always shows.
+ */
+function presentTrust(stat: CardStat, card: Card): CardStat {
+  if (stat.key !== TRUST_STAT_KEY || !scoreIsUnscored(card)) return stat;
+  return { key: stat.key, label: stat.label, value: CARD_NO_SCORE_YET, format: stat.format };
+}
 
 /**
  * Audience counts live in the nameplate, not the stats grid — an audience
@@ -55,7 +82,9 @@ export function splitStats(card: Card): {
     return { audience: [], grid: hallGrid(card.stats) };
   }
   const audience = card.stats.filter((s) => AUDIENCE_STAT_KEYS.has(s.key));
-  const grid = card.stats.filter((s) => !AUDIENCE_STAT_KEYS.has(s.key));
+  const grid = card.stats
+    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key))
+    .map((s) => presentTrust(s, card));
 
   const engagement = card.member_dossier?.engagement;
   if (

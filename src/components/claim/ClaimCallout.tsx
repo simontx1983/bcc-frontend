@@ -34,6 +34,7 @@ import { useState } from "react";
 
 import { ClaimFlow } from "@/components/claim/ClaimFlow";
 import { claimabilityOf, NO_WALLET_FOR_CHAIN_COPY } from "@/components/claim/claimability";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import type { CardClaimTarget, CardPermissionEntry } from "@/lib/api/types";
 import { LEGAL } from "@/lib/legal/config";
 import { findWalletChain } from "@/lib/wallet/chain-catalog";
@@ -100,7 +101,7 @@ export function ClaimCallout({
                 type="button"
                 onClick={() => setOpen(true)}
                 title="Open the four-step claim flow."
-                className="bcc-btn bcc-btn-primary min-h-[44px] w-fit px-5 tracking-[0.2em]"
+                className={BUTTON_ROLE.primary}
               >
                 CLAIM THIS PAGE →
               </button>
@@ -108,7 +109,7 @@ export function ClaimCallout({
               <div className="flex flex-col gap-2">
                 <Link
                   href={`/login?callbackUrl=${encodeURIComponent(pathname)}` as Route}
-                  className="bcc-btn bcc-btn-primary min-h-[44px] w-fit px-5 tracking-[0.2em]"
+                  className={BUTTON_ROLE.primary}
                 >
                   SIGN IN TO CLAIM →
                 </Link>

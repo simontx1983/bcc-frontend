@@ -521,7 +521,8 @@ describe("contrast is backdrop-independent, and clears 4.5:1 everywhere", () => 
       "light cast rest": 5.38,
       "light cast hover": 5.11,
       "dark un-cast rest": 12.88,
-      "dark un-cast hover": 11.57,
+      // 11.57 until the dark --bcc-surface-active darkened (Stoke label, 4.44 → 4.57).
+      "dark un-cast hover": 11.9,
       "dark cast rest": 5.04,
       "dark cast hover": 4.72,
     });

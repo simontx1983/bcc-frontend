@@ -23,10 +23,15 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
 import type { CardStat } from "@/lib/api/types";
+import { displayHandle } from "@/lib/format";
 
 /** The page-wide frame of a detail page. */
 export function DetailPage({ children }: { children: ReactNode }) {
-  return <main className="bcc-page-wide pb-24">{children}</main>;
+  return (
+    <div className="bcc-page-wide pb-24" data-detail-page="">
+      {children}
+    </div>
+  );
 }
 
 /** The 1440px container every detail section sits in. */
@@ -161,13 +166,19 @@ export function DetailHeader({
    * count (value null or empty) is left out: no number rather than a
    * made-up 0. A text stat (e.g. a community's Access) is a fact, not a
    * count; it belongs in the chips or the Facts block, so it's left out too.
+   * A count that is exactly 0 is left out as well: a row of zeros reads as
+   * an empty page (UI audit A12). Scores (Trust) always show, 0 included.
    */
   stats?: readonly CardStat[];
   backHref?: Route;
   backLabel?: string;
 }) {
   const shownStats = (stats ?? []).filter(
-    (stat) => stat.format !== "text" && stat.value !== null && stat.value !== "",
+    (stat) =>
+      stat.format !== "text" &&
+      stat.value !== null &&
+      stat.value !== "" &&
+      !(stat.format === "count" && stat.raw === 0),
   );
 
   return (
@@ -207,7 +218,7 @@ export function DetailHeader({
           </h1>
           {handle !== "" && (
             <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
-              @{handle}
+              @{displayHandle(handle)}
             </p>
           )}
           {chips !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>}
@@ -246,6 +257,28 @@ export function DetailHeader({
 }
 
 /**
+ * A fact chip for the header's `chips` row: mono, uppercase, a strong
+ * border on no fill, secondary text, and no dot (a dot means trust).
+ * Shared by the detail pages (entity, member) so their chips read alike.
+ */
+export function DetailChip({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className="bcc-mono rounded-full border px-2.5 py-1"
+      style={{
+        fontSize: "10px",
+        letterSpacing: "0.14em",
+        textTransform: "uppercase",
+        borderColor: "var(--bcc-border-strong)",
+        color: "var(--bcc-text-secondary)",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
  * The detail body: the main column (the tab strip and its panel) beside a
  * 300px side column of facts; on a phone the side blocks follow the main
  * column, so the tabs and first content come first.
@@ -260,9 +293,19 @@ export function DetailBody({ main, side }: { main: ReactNode; side?: ReactNode }
 }
 
 /** One block in the side column: a labelled panel. */
-export function SideBlock({ title, children }: { title: string; children: ReactNode }) {
+export function SideBlock({
+  title,
+  children,
+  id,
+}: {
+  title: string;
+  children: ReactNode;
+  /** An in-page anchor, e.g. the header's warning chip jumps to `#standing` or `#facts`. */
+  id?: string;
+}) {
   return (
-    <section aria-label={title} className="bcc-panel p-4">
+    // scroll-mt clears the fixed site header when a link jumps here.
+    <section id={id} aria-label={title} className="bcc-panel scroll-mt-20 p-4">
       <h2 className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "10px", letterSpacing: "0.2em" }}>
         {title.toUpperCase()}
       </h2>

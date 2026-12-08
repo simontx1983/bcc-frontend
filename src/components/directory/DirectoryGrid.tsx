@@ -32,6 +32,7 @@ import type { UseInfiniteQueryResult, InfiniteData } from "@tanstack/react-query
 
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
 
 /** Shown while a throttled first load waits to retry (bcc-trust #716). */
@@ -170,16 +171,14 @@ export function DirectoryGrid({ query, searchQuery = "" }: Props) {
         query.hasNextPage &&
         !denied && (
         <div className="mt-8 flex justify-center">
+          {/* The quiet role (UI audit A9 phase 1b); while loading,
+              `.bcc-btn:disabled` dims it. It was an ink slab, which on the
+              dark page all but vanished (testnet audit B2). */}
           <button
             type="button"
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetchingNextPage}
-            className={
-              "bcc-stencil rounded-sm px-6 py-3 text-[12px] tracking-[0.2em] transition " +
-              (query.isFetchingNextPage
-                ? "cursor-wait bg-cardstock-deep/40 text-ink-soft/60"
-                : "bg-ink text-cardstock hover:bg-ink-soft")
-            }
+            className={BUTTON_ROLE.quiet}
           >
             {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
           </button>

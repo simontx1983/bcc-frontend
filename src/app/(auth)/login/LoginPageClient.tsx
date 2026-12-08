@@ -31,10 +31,12 @@ import { AuthCard, AuthDivider, SSOButton } from "@/components/auth/AuthCard";
 import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
 import { WalletSignupPrompt } from "@/components/auth/WalletSignupPrompt";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { loginWithIdentifier, resendVerification } from "@/lib/api/auth-endpoints";
 import { BccApiError, type AuthTokenResponse } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
+import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
@@ -51,7 +53,12 @@ const ERROR_COPY: Record<string, string> = {
   bcc_email_not_verified:   "Please verify your email address before signing in.",
   // A step-up this client can't render (unknown provider, no site key).
   bcc_captcha_required:     "Sign-in needs an extra check we can't show right now. Wait a few minutes, then try again.",
+  // UI audit B-09: the request never reached the server.
+  [NETWORK_ERROR_CODE]:     NETWORK_ERROR_COPY,
 };
+
+/** The error message's id: the fields it is about point at it, and focus can land on it. */
+const ERROR_ID = "login-error";
 
 /**
  * F-378: an unverified sign-in by HANDLE can ask for a new verification
@@ -115,6 +122,18 @@ function LoginPageContent() {
   const [captcha, setCaptcha] = useState<LoginCaptchaChallenge | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
+  /**
+   * UI audit B-09: the refusal names the email/handle and password pair, so
+   * both fields are marked invalid and described by the error until the
+   * next submit. Typing in either one clears it.
+   */
+  const [credentialsRefused, setCredentialsRefused] = useState(false);
+  /**
+   * The submit button is disabled while the request runs, so the browser has
+   * moved focus to <body> by the time an error shows. After a failure, focus
+   * goes to the first field the error is about, or to the error itself.
+   */
+  const focusAfterRender = useFocusRequest();
 
   function targetAfterLogin(): Route {
     // Returning sign-in lands on the Floor, not /onboarding. The wizard is
@@ -134,8 +153,10 @@ function LoginPageContent() {
     setError(null);
     setNotVerifiedEmail(null);
     setNotVerifiedHandle(null);
+    setCredentialsRefused(false);
     if (captcha !== null && captchaToken === null) {
       setError(CAPTCHA_COPY.pending);
+      focusAfterRender(ERROR_ID);
       return;
     }
     inFlightRef.current = true;
@@ -181,6 +202,7 @@ function LoginPageContent() {
         navigating = true;
       } else {
         setError("Sign-in failed. Try again.");
+        focusAfterRender(ERROR_ID);
       }
     } catch (err) {
       // A token is single-use: whatever the answer, it is spent. Reset the
@@ -193,11 +215,18 @@ function LoginPageContent() {
       if (challenge !== null) {
         setCaptcha(challenge);
         setError(sentToken !== null ? CAPTCHA_COPY.retry : CAPTCHA_COPY.needed);
+        focusAfterRender(ERROR_ID);
         return;
       }
       // §γ — an unrenderable step-up falls to ERROR_COPY like any code.
-      const code = err instanceof BccApiError ? err.code : "bcc_unknown";
+      const code = authErrorCode(err);
       setError(ERROR_COPY[code] ?? "Sign-in failed. Try again.");
+      if (code === "bcc_invalid_credentials") {
+        setCredentialsRefused(true);
+        focusAfterRender("identifier");
+      } else {
+        focusAfterRender(ERROR_ID);
+      }
       if (code === "bcc_email_not_verified") {
         // An address has something before its "@"; "@anvil" is a handle
         // (the resend endpoint ignores one leading "@").
@@ -249,7 +278,12 @@ function LoginPageContent() {
               autoComplete="username"
               placeholder="you@example.com or handle"
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              onChange={(e) => {
+                setIdentifier(e.target.value);
+                setCredentialsRefused(false);
+              }}
+              aria-invalid={credentialsRefused || undefined}
+              aria-describedby={credentialsRefused ? ERROR_ID : undefined}
               className="bcc-auth-input"
             />
           </div>
@@ -264,7 +298,12 @@ function LoginPageContent() {
                 autoComplete="current-password"
                 placeholder="········"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setCredentialsRefused(false);
+                }}
+                aria-invalid={credentialsRefused || undefined}
+                aria-describedby={credentialsRefused ? ERROR_ID : undefined}
                 className="bcc-auth-input bcc-auth-input--has-icon"
               />
               <button
@@ -302,7 +341,7 @@ function LoginPageContent() {
           )}
 
           {error !== null && (
-            <p role="alert" className="bcc-auth-error">{error}</p>
+            <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">{error}</p>
           )}
 
           {notVerifiedEmail !== null && (

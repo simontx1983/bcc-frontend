@@ -4,7 +4,7 @@
  *   1. REGRESSION GUARD: the page-image edit moved from the hero card to the
  *      header crest. A claimer (`can_edit_image` allowed) gets upload and
  *      remove on it; anyone else gets a read-only crest;
- *   2. the header: kind word, Unclaimed, Watch, Share and the card's counts
+ *   2. the header: kind word, Watch, Share and the card's counts
  *      (four or more go two across on a phone). No chain chip: page cards
  *      carry no single-chain field yet;
  *   3. the claim callout sits under the header, above the tabs;
@@ -50,7 +50,14 @@ function stub(name: string) {
 // Everything but the layout, the real crest and the real tab strip is a marker.
 vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({ AnnouncementsTopSection: stub("atop") }));
 vi.mock("@/components/announcements/AnnouncementsPanel", () => ({ AnnouncementsPanel: stub("apanel") }));
-vi.mock("@/components/layout/FileRail", () => ({ FileRail: stub("rail") }));
+// The rail stays a marker; its last `subject` is kept for the handle checks.
+const rail = vi.hoisted(() => ({ subject: null as string | null }));
+vi.mock("@/components/layout/FileRail", () => ({
+  FileRail: (props: { subject: string }) => {
+    rail.subject = props.subject;
+    return <div data-testid="rail" />;
+  },
+}));
 vi.mock("@/components/common/ShareButton", () => ({ ShareButton: () => <button type="button">Share</button> }));
 vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: () => <button type="button">Watch</button> }));
 vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: stub("attestation-cluster") }));
@@ -196,6 +203,16 @@ describe("1. regression guard: the page-image edit moved from the hero card to t
 });
 
 describe("2. the header", () => {
+  it("A6: a percent-encoded page handle reads decoded in the header and the file rail", () => {
+    const raw = "perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno-9dgnc2";
+    const { container } = renderPage(card({ handle: raw, links: { self: `/v/${raw}` } }));
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("@perseverance-🇩🇪-juno-9dgnc2")).toBeInTheDocument();
+    expect(rail.subject).toBe("@PERSEVERANCE-🇩🇪-JUNO-9DGNC2");
+    // Display only: no percent-encoding left on screen.
+    expect(container.textContent).not.toMatch(/%[0-9a-f]{2}/i);
+  });
+
   it("kind word, Watch / Vouch / Message, Share; no chain chip on a real page card", () => {
     renderPage(card({ chains: null, claim_target: null }));
     const header = screen.getByRole("banner");
@@ -231,9 +248,43 @@ describe("2. the header", () => {
     expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-4");
   });
 
-  it("an unclaimed page says so in the header", () => {
-    renderPage(card({ is_claimed: false }));
-    expect(within(screen.getByRole("banner")).getByText("Unclaimed")).toBeInTheDocument();
+  it("an active trust warning: a chip on phones that jumps to Standing (the project owner, 2026-12-02)", () => {
+    renderPage(card({ negative_signals: { under_review: true, divergence_state: null, volatile: false, unresolved_claims_count: 0 }, flags: [] }));
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Under review: see Standing" });
+    expect(chip).toHaveAttribute("href", "#standing");
+    expect(chip.textContent).toBe("Under review");
+    // Phones and tablets only: from lg the Standing block is beside the tabs.
+    expect(chip.className.split(" ")).toContain("lg:hidden");
+    expect(document.getElementById("standing")).toBe(screen.getByRole("region", { name: "Standing" }));
+  });
+
+  it("a jailed validator's chip jumps to Facts, the block that says Jailed (Standing never does)", () => {
+    renderPage(card({ onchain_signals: { ...SIGNALS, status: "jailed" }, flags: [] }));
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Jailed on-chain: see Facts" });
+    expect(chip).toHaveAttribute("href", "#facts");
+    expect(chip.textContent).toBe("Jailed on-chain");
+    const facts = screen.getByRole("region", { name: "Facts" });
+    expect(document.getElementById("facts")).toBe(facts);
+    expect(within(facts).getByText("Jailed")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Standing" })).queryByText(/jailed/i)).toBeNull();
+  });
+
+  it("no active warning, no chip: a rating swing alone stays in the Standing panel", () => {
+    renderPage(card({ negative_signals: { under_review: false, divergence_state: "diverged", volatile: true, unresolved_claims_count: 0 }, flags: [] }));
+    expect(within(screen.getByRole("banner")).queryByRole("link", { name: /: see / })).toBeNull();
+  });
+
+  it("an unclaimed page with no warning does not repeat its ownership status in a header chip", () => {
+    renderPage(card({ is_claimed: false, negative_signals: { under_review: false, divergence_state: null, volatile: false, unresolved_claims_count: 0 }, flags: [] }));
+    const header = within(screen.getByRole("banner"));
+    expect(header.queryByText("Unclaimed")).toBeNull();
+    expect(header.queryByRole("link", { name: /: see / })).toBeNull();
+  });
+
+  it("an unclaimed page keeps its claim callout and next action", () => {
+    renderPage(card({ is_claimed: false, claim_target: { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" } }));
+    expect(screen.getByTestId("claim")).toBeInTheDocument();
+    expect(within(screen.getByRole("banner")).queryByText("Unclaimed")).toBeNull();
   });
 });
 

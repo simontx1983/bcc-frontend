@@ -17,7 +17,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { classesOf, MECHANISM, openTags } from "@/app/tap-target-scan.testing";
+import { MECHANISM, onEveryBranch, openTags } from "@/app/tap-target-scan.testing";
+import { FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
@@ -31,7 +32,8 @@ function functionBody(src: string, name: string): string {
   return src.slice(start, ends.length > 0 ? Math.min(...ends) : src.length);
 }
 
-const short = (tags: string[], src: string) => tags.filter((t) => !MECHANISM.test(classesOf(t, src)));
+/** Tags with a className branch that carries no 44px mechanism. */
+const short = (tags: string[], src: string) => tags.filter((t) => !onEveryBranch(t, src, MECHANISM));
 
 /** Whole files: every <button> and <select> in them. */
 const FILES: ReadonlyArray<{ path: string; buttons: number }> = [
@@ -79,9 +81,15 @@ describe("F-317 — the discovery filters have a 44px target", () => {
 
   it("/communities chain picker, APPLY and CLEAR", () => {
     const body = functionBody(read(COMMUNITIES), "ChainDropdown");
-    const tags = [...openTags(body, "select"), ...openTags(body, "button"), ...openTags(body, "Link")];
-    expect(tags.length).toBeGreaterThanOrEqual(3);
+    // APPLY (now only inside <noscript>) and CLEAR (a FocusOnClickLink, which
+    // leaves focus on the select once it has removed itself).
+    const tags = [...openTags(body, "button"), ...openTags(body, "Link"), ...openTags(body, "FocusOnClickLink")];
+    expect(tags.length).toBeGreaterThanOrEqual(2);
     expect(short(tags, body)).toEqual([]);
+    // The select applies on change (AutoSubmitSelect, vibe audit #9) and
+    // takes the filter kit's class, which is a real 44px box.
+    expect(body).toMatch(/<AutoSubmitSelect[\s\S]*?className=\{FILTER_SELECT_CLASS\}/);
+    expect(FILTER_SELECT_CLASS).toMatch(MECHANISM);
   });
 
   it("Communities ▸ Halls chain pills", () => {
@@ -92,10 +100,10 @@ describe("F-317 — the discovery filters have a 44px target", () => {
   });
 
   it("the chain picker's text is 16px, so iOS Safari doesn't zoom into it", () => {
-    const body = functionBody(read(COMMUNITIES), "ChainDropdown");
-    const [select] = openTags(body, "select");
-    expect(select).toMatch(/\btext-base\b/);
-    expect(select).not.toMatch(/\btext-\[(?:[0-9]|1[0-5])px\]|\btext-(?:xs|sm)\b/);
+    // Every filter select takes the kit's class (vibe audit #9), so the
+    // 16px rule is pinned there, for /communities and Explore alike.
+    expect(FILTER_SELECT_CLASS).toMatch(/\btext-base\b/);
+    expect(FILTER_SELECT_CLASS).not.toMatch(/\btext-\[(?:[0-9]|1[0-5])px\]|\btext-(?:xs|sm)\b/);
   });
 
   it("pill rows that wrap leave room for the hit areas between rows", () => {

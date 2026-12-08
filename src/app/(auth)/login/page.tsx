@@ -13,6 +13,13 @@ import { redirect } from "next/navigation";
 
 import { LoginPageClient } from "@/app/(auth)/login/LoginPageClient";
 import { authOptions } from "@/lib/auth";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
+
+export const metadata = staticPageMetadata({
+  title: "Sign in · Blue Collar Crypto",
+  description: "Sign in to Blue Collar Crypto: trust, identity, and reputation for crypto operators.",
+  path: "/login",
+});
 
 export default async function LoginPage() {
   const session = await getServerSession(authOptions);
