@@ -218,6 +218,13 @@ describe("the entity page: header and file rail", () => {
     expect(container.textContent).not.toMatch(/@red-lion/i);
   });
 
+  it("true with a long moniker: the rail shortens the name as a title does; the header keeps it whole", () => {
+    const long = "Red Lion | Daily autocompound via Restake";
+    page(makeCard(true, { name: long }));
+    expect(screen.getByTestId("rail").textContent).toBe("RED LION | DAILY AUTOCOMPOUND…");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Restake");
+  });
+
   it("true with no chain on the card: the rail still names the page; no line under the name", () => {
     const { container } = page(claimed(true));
     expect(screen.getByTestId("rail").textContent).toBe("RED LION");
