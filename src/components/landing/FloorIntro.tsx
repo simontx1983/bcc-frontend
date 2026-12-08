@@ -21,7 +21,6 @@
  * CSS/JS to build it from then).
  */
 
-import { X } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -68,38 +67,50 @@ export function FloorIntro() {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Marquee — the "not for sale" wedge, edge-to-edge above the hero.
-// Anti-pay message targets reputation, not ad inventory (BCC will run
-// external ads) — reworded copy per Tia. Pure CSS scroll, doubled list.
+// Marquee — the slogan ticker, edge-to-edge above the hero. Pure CSS
+// scroll, doubled list.
+//
+// Slogans only. It used to interleave five "<thing> — not available"
+// items (bought rank, sponsored grades, boosted accounts, bot reviews,
+// paid checkmarks), each behind a ✕: the "not for sale" wedge. A
+// first-time visitor read "NOT AVAILABLE" as features the site lacks
+// (second pass, 2026-12-08, #10), so the owner had them removed, not
+// reworded. The anti-pay stance lives in the pillars ("Earned, not
+// bought") and the welcome page's description.
 // ─────────────────────────────────────────────────────────────────────
 
-interface MarqueeItem {
-  mark: "x" | "em";
-  body: string;
-}
-
-const MARQUEE_ITEMS: readonly MarqueeItem[] = [
-  { mark: "x", body: "Bought rank — not available" },
-  { mark: "em", body: "Reputation you can't buy" },
-  { mark: "x", body: "Sponsored grades — not available" },
-  { mark: "em", body: "Built in public" },
-  { mark: "x", body: "Boosted accounts — not available" },
-  { mark: "x", body: "Bot reviews — not available" },
-  { mark: "em", body: "The chain remembers" },
-  { mark: "x", body: "Paid checkmarks — not available" },
+export const MARQUEE_ITEMS: readonly string[] = [
+  "Reputation you can't buy",
+  "Built in public",
+  "The chain remembers",
 ] as const;
 
+/**
+ * How many times the slogans repeat in each half of the track.
+ *
+ * The CSS loop slides the track by half its own width and starts over, so
+ * a half must be at least as wide as the bar or the bar runs out of text
+ * before the cycle ends. One copy of the three slogans is about 640px
+ * (measured on production at 1440: 219 + 144 + 177 plus three 34px gaps);
+ * the eight old items made a half about 2150px. One copy left about 55%
+ * of a 1440px bar and 67% of a 1920px bar blank at the end of each cycle
+ * (review of #557). Four copies make a half about 2570px, past a 2560px
+ * screen. The duration in `.bcc-ldg-marquee-track` (globals.css) is set
+ * from this width to keep the old speed, about 63px/s: change one and
+ * change the other.
+ */
+export const MARQUEE_REPEATS = 4;
+
 function Marquee() {
-  const doubled = [...MARQUEE_ITEMS, ...MARQUEE_ITEMS];
+  const half = Array.from({ length: MARQUEE_REPEATS }, () => MARQUEE_ITEMS).flat();
+  const doubled = [...half, ...half];
   return (
     <div className="bcc-ldg-marquee" aria-hidden>
       <div className="bcc-ldg-marquee-track">
-        {doubled.map((item, idx) => (
+        {doubled.map((body, idx) => (
           <span key={idx}>
-            <span className={item.mark === "x" ? "bcc-ldg-marquee-x" : "bcc-ldg-marquee-em"}>
-              {item.mark === "x" ? <X size={12} strokeWidth={2.4} aria-hidden /> : "—"}
-            </span>
-            {item.body}
+            <span className="bcc-ldg-marquee-em">—</span>
+            {body}
           </span>
         ))}
       </div>
