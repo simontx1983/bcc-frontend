@@ -51,11 +51,7 @@ import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
-import {
-  CommunitiesPager,
-  CommunitiesResultSummary,
-  communitiesFailureCopy,
-} from "@/components/communities/CommunitiesResults";
+import { CommunitiesResultSummary, communitiesFailureCopy } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { CommunitySearchResults } from "@/components/communities/CommunitySearchResults";
 import {
@@ -76,6 +72,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_SEARCH_INPUT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
+import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 import { SyncedInput } from "@/components/ui/SyncedInput";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
@@ -197,7 +194,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
   const page = clampPage(params.page);
   const kindTab = isCommunityKindTab(params.tab) ? params.tab : null;
   const mineOnly = params.mine === "1";
-  const q = typeof params.q === "string" ? params.q.trim() : "";
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, SEARCH_MAX_LENGTH) : "";
 
   // The Verified chip became the Gated NFTs tab: an old ?verified=1 link
   // lands there, keeping its chain and page. Not a route move
@@ -295,7 +292,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
         <>
           <CommunitiesResultSummary lede={lede} total={total} q={q} />
 
-          {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} showFilters={false} /> : (
+          {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} /> : (
             <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
             <h2 id="community-results-heading" className="sr-only">Community results</h2>
             {fetchError !== null ? (
@@ -311,10 +308,11 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
           )}
 
           {halls === null && pagination !== null && pagination.total_pages > 1 && (
-            <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-              <CommunitiesPager
-                pagination={pagination}
-                pageHref={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
+            <section className="mx-auto max-w-[1440px] px-6 sm:px-8">
+              <PagerNavLinks
+                page={pagination.page}
+                totalPages={pagination.total_pages}
+                hrefFor={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
               />
             </section>
           )}
@@ -388,6 +386,13 @@ const SEARCH_INPUT_ID = "communities-search";
 const TYPE_LABEL_ID = "communities-type";
 
 /**
+ * The API's limit for a name search (contract §4.7.4 / §4.7: longer is a
+ * 400). The field stops typing at it, and the page cuts a longer `q` from
+ * an edited link down to it, so the search runs on what the field shows.
+ */
+const SEARCH_MAX_LENGTH = 100;
+
+/**
  * The filter panel. Search and chain share a row, on a phone too (the
  * chain select narrows to 10rem there), so the results start on the first
  * screen. They're a GET form (next/form, which
@@ -434,7 +439,7 @@ function CommunityFilters({
             {/* Not re-keyed by q: replacing the field would drop the focus a
                 search (Enter) or CLEAR FILTERS leaves on it. */}
             <SyncedInput id={SEARCH_INPUT_ID} name="q" type="search" defaultValue={q}
-              maxLength={100} placeholder="By name…" autoComplete="off"
+              maxLength={SEARCH_MAX_LENGTH} placeholder="By name…" autoComplete="off"
               className={FILTER_SEARCH_INPUT_CLASS} />
             {/* The field's right 44px is kept clear for this (pr-11). */}
             <button

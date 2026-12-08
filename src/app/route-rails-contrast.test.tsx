@@ -38,14 +38,14 @@
  *      shared component, passes the right labels, and has not re-grown a
  *      local rail. Re-cloning an old route is the most likely way this
  *      duplication comes back.
- *   3. **The six deliberate exclusions**, pinned as hard as the migrations:
- *      - **Four disabled pager spans** (`communities`, `halls` × prev/next).
- *        These are the `: (` branch of `hasPrev ? <Link…> : <span…>` — an
- *        inactive control, exempt under WCAG 1.4.3, and muted is doing real
- *        work: it is the only thing distinguishing "no previous page" from
- *        the live link beside it.
+ *   3. **The deliberate exclusions**, pinned as hard as the migrations:
  *      - **Two `aria-hidden` ✕ glyphs** on filter chips, whose meaning is
  *        carried by the labelled button around them.
+ *      There were four more, the disabled spans of the /communities and
+ *      Halls pagers. Since the #549 follow-ups both pagers are
+ *      PagerNavLinks, whose unavailable PREV / NEXT is the pager chip dimmed
+ *      as PagerNav dims it (still an inactive control, still distinct from
+ *      the live link), so no muted text is left there.
  *
  * Source anchoring is by surrounding content, never by line number.
  */
@@ -73,10 +73,12 @@ const MESSAGES = `${APP}/messages/page.tsx`;
 const MESSAGES_NEW = `${APP}/messages/new/page.tsx`;
 const MESSAGES_ID = `${APP}/messages/[id]/page.tsx`;
 const COMMUNITIES = `${APP}/communities/page.tsx`;
-// The /communities pager, shared by the list and the browser-side search.
-const COMMUNITIES_PAGER = "src/components/communities/CommunitiesResults.tsx";
+// The /communities results' shared parts, used by the list and the browser-side search.
+const COMMUNITIES_RESULTS = "src/components/communities/CommunitiesResults.tsx";
 // Communities ▸ Halls: the former /halls directory (Site Structure A).
 const HALLS = "src/components/communities/HallsTabPanel.tsx";
+// The link pager both draw (and the server-rendered list).
+const PAGER_LINKS = "src/components/ui/PagerNavLinks.tsx";
 
 /** Every file in E2's blast radius, including the two it must not have changed. */
 const FILE_SET = [
@@ -88,8 +90,9 @@ const FILE_SET = [
   MESSAGES_NEW,
   MESSAGES_ID,
   COMMUNITIES,
-  COMMUNITIES_PAGER,
+  COMMUNITIES_RESULTS,
   HALLS,
+  PAGER_LINKS,
   FILE_RAIL,
   ROUTE_RAIL,
 ] as const;
@@ -405,23 +408,24 @@ describe("E2 — the /messages tab ladder keeps a visible hover step", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 6. The six deliberate exclusions
+// 6. The deliberate exclusions
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("E2 — disabled pagers stay muted, and stay distinguishable", () => {
-  for (const [label, file] of [
-    ["/communities", COMMUNITIES_PAGER],
-    ["/communities?tab=halls", HALLS],
-  ] as const) {
-    it(`${label}: the inactive branch is muted and the live branch is secondary`, () => {
-      const src = read(file);
-      expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">← Previous</span>');
-      expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">Next →</span>');
-      // The live links also carry HIT_AREA_44, a 44px tap area (UI audit B-10).
-      const links = [...src.matchAll(/className=\{`\$\{HIT_AREA_44\} bcc-mono text-bcc-text-secondary hover:underline`\}/g)];
-      expect(links).toHaveLength(2);
-    });
-  }
+describe("E2 — disabled pagers stay distinguishable", () => {
+  it("/communities, its search and the Halls tab page with PagerNavLinks, not a pager of their own", () => {
+    for (const file of [COMMUNITIES, HALLS, "src/components/communities/CommunitySearchResults.tsx"]) {
+      expect(read(file), file).toMatch(/<PagerNavLinks\b/);
+      expect(read(file), file).not.toMatch(/rel="(?:prev|next)"/);
+    }
+  });
+
+  it("PagerNavLinks: the inactive chip is the pager chip dimmed, the live one a link on secondary", () => {
+    const src = read(PAGER_LINKS);
+    expect(src).toContain('<span className={PAGER_CHIP_CLASS + PAGER_CHIP_UNAVAILABLE}>← PREV</span>');
+    expect(src).toContain('<span className={PAGER_CHIP_CLASS + PAGER_CHIP_UNAVAILABLE}>NEXT →</span>');
+    // The live links also carry HIT_AREA_44, a 44px tap area (UI audit B-10).
+    expect([...src.matchAll(/className=\{`\$\{HIT_AREA_44\} \$\{PAGER_CHIP_CLASS\}`\}/g)]).toHaveLength(2);
+  });
 });
 
 describe("E2 — decorative chip glyphs stay muted", () => {
@@ -440,7 +444,7 @@ describe("E2 — decorative chip glyphs stay muted", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("E2 — no unaccounted muted text remains in the E2 file set", () => {
-  it("the surviving muted sites are exactly the six exclusions", () => {
+  it("the surviving muted sites are exactly the two exclusions", () => {
     const found: string[] = [];
     for (const file of FILE_SET) {
       read(file)
@@ -453,11 +457,7 @@ describe("E2 — no unaccounted muted text remains in the E2 file set", () => {
     }
     expect([...found].sort()).toEqual(
       [
-        'src/components/communities/CommunitiesResults.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
-        'src/components/communities/CommunitiesResults.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
         'explore/KindDirectoryPage.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
-        'src/components/communities/HallsTabPanel.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
-        'src/components/communities/HallsTabPanel.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
         'explore/page.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
       ].sort(),
     );

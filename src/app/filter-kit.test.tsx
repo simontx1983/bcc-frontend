@@ -204,9 +204,10 @@ describe("Communities and its Halls tab take the kit", () => {
     return page.slice(at, page.indexOf("\nfunction ", at + 1));
   };
 
-  it("the type chips and the fallback Hall chain chips use the shared chip look", () => {
+  it("the type chips use the shared chip look", () => {
     expect(fn("CommunityFilters")).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}");
-    expect(read("src/components/communities/HallsTabPanel.tsx")).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}");
+    // The Halls tab's own chain chips are gone: its filters are these.
+    expect(read("src/components/communities/HallsTabPanel.tsx")).not.toMatch(/filterChipClass|ChainFilterStrip/);
     expect(fn("CommunityFilters")).not.toMatch(CREAM);
   });
 
