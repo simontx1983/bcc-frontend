@@ -64,19 +64,36 @@ import type {
  * and the permalink too, which answers not-found), it has exactly one
  * documented exception (an NFT holder room lifts it for that room's ACTIVE
  * members), and the member is never excluded from their own view, which is
- * why the limit is invisible without this field. Comments and reviews are
- * untouched: the caution/risky exclusion list has four consumers server-side
- * and all of them are feed readers.
+ * why the limit is invisible without this field.
+ *
+ * ⚠⚠ WHAT THE COPY MAY NOT CLAIM. An earlier revision said "your comments and
+ * reviews aren't affected", on the strength of a grep that found four
+ * consumers of the caution/risky exclusion list and called them all feed
+ * readers. Both halves were wrong (review agent, 2026-12-08). Asking the
+ * repository method instead of a guessed symbol,
+ * `ReputationRepository::getCautionAndRiskyUserIdsForExclusion()` has THREE
+ * callers on bcc-trust main, and only the first is a feed:
+ *
+ *   - FeedRankingService  — the feeds (and the permalink and hot feed through
+ *     it), which is the limit the note describes;
+ *   - FloorLedgerService  — the landing "Reputation ledger · this week",
+ *     which DROPS this member's review, vouch and stand_behind rows;
+ *   - SuggestionService   — member suggestions leave them out.
+ *
+ * So a review is not untouched: it still shows on the page it reviews (no
+ * reviews-list reader consults that list), but its ledger row is gone. The
+ * copy therefore claims only the page, and says nothing about the ledger or
+ * suggestions — whether to mention those is a product call, with Phillip.
  */
 export function reachLimitedForSelf(profile: MemberProfile): boolean {
   return profile.is_self === true && profile.standing?.reach_limited === true;
 }
 
 export const REACH_LIMITED_NOTE =
-  "While your trust tier is Caution or Risky, other members don't see your posts: not in feeds, on your file, or by link. The one exception is an NFT holder room you're an active member of, where the room still sees what you post there. You still see your posts everywhere, which is why this is easy to miss. Your comments and reviews aren't affected. Your tier follows your trust score, and this lifts on its own when your tier rises above Caution.";
+  "While your trust tier is Caution or Risky, other members don't see your posts: not in feeds, on your file, or by link. The one exception is an NFT holder room you're an active member of, where the room still sees what you post there. You still see your posts everywhere, which is why this is easy to miss. Your comments, and your reviews on the pages you review, still show as before. Your tier follows your trust score, and this lifts on its own when your tier rises above Caution.";
 
 export const REACH_LIMITED_ACTIVITY =
-  "While your reach is limited, other members don't see the posts you write, apart from an NFT holder room you're an active member of; your comments and reviews still reach them.";
+  "While your reach is limited, other members don't see the posts you write, apart from an NFT holder room you're an active member of; your comments, and your reviews on the pages you review, still show as before.";
 
 function ReachLimitedNote() {
   return (

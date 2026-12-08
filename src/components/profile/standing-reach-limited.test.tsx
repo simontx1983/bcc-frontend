@@ -101,6 +101,28 @@ describe("the reach-limited note", () => {
     expect(REACH_LIMITED_NOTE).toContain("You still see your posts");
   });
 
+  // A review is NOT untouched. getCautionAndRiskyUserIdsForExclusion() has
+  // three callers on bcc-trust main, and FloorLedgerService drops this
+  // member's review/vouch/stand_behind rows from the landing ledger
+  // (review agent, 2026-12-08). The claim is scoped to the page a review is
+  // about, which no reviews-list reader filters; it must not widen back to
+  // "your comments and reviews aren't affected".
+  it("the reviews claim is scoped to the page, never a blanket not-affected", () => {
+    for (const copy of [REACH_LIMITED_NOTE, REACH_LIMITED_ACTIVITY]) {
+      expect(copy).toContain("on the pages you review");
+      expect(copy).not.toMatch(/reviews (aren't|are not) affected/i);
+      expect(copy).not.toMatch(/still reach (other members|them)/i);
+    }
+  });
+
+  // Neither surface the copy stays silent about may be asserted into it by
+  // accident: mentioning them is a product call that has not been made.
+  it("says nothing about the landing ledger or suggestions", () => {
+    for (const copy of [REACH_LIMITED_NOTE, REACH_LIMITED_ACTIVITY]) {
+      expect(copy).not.toMatch(/ledger|suggestion/i);
+    }
+  });
+
   it("the copy carries no dates or counts", () => {
     for (const copy of [REACH_LIMITED_NOTE, REACH_LIMITED_ACTIVITY]) {
       expect(copy).not.toMatch(/\d|until|days?\b|week|month/i);
