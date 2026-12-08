@@ -23,9 +23,9 @@ import { tokenFromSession } from "@/lib/api/client";
 import { isProfilePrivate } from "@/lib/api/errors";
 import { getUser } from "@/lib/api/user-endpoints";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
 import { canonicalProfilePath } from "@/lib/seo/canonical-profile-path";
-import { isIndexableEnvironment, isIndexableProfile } from "@/lib/seo/indexing";
+import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 
 /** "about/edit" is owner-only; its page does the gating (see that page). */
 export type MemberSubpage = "about" | "about/edit" | "blogs" | "reviews";
@@ -106,16 +106,17 @@ export async function memberSubpageMetadata(
     };
   }
 
-  const name = presentationName(profile);
+  const name = presentationTitle(profile);
   const title = `${titlePrefix} ${name}`;
   const bio = profile.bio.trim();
   const description =
     bio !== ""
       ? bio
-      : `${name} on the Floor — trust, identity, and reputation for crypto operators.`;
+      : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
   const canonical = `/u/${encodeURIComponent(profile.handle)}/${subpage}`;
+  // The server's own answer (v1.228), never `flags` (empty for non-owners).
   const indexable =
-    isIndexableEnvironment() && isIndexableProfile(profile.flags);
+    isIndexableEnvironment() && profileIsIndexable(profile);
 
   return {
     title,

@@ -35,12 +35,9 @@
  * the same body components (StandingFileBody / ReliabilityMirrorBody)
  * so the two surfaces cannot drift.
  *
- * Reliability data is fetched server-side in /u/[handle]/page.tsx
- * when the viewer is the owner, then passed through ProfileTabs to
- * here. Visitors viewing someone else's profile don't see the Setup
- * tab at all (ownerOnly gate); reliability prop arrives undefined
- * on the rare race condition (cache, partial outage) and the sub-tab
- * falls back to a soft error.
+ * Direct Reliability links are seeded server-side for the owner. On later
+ * activation, the tab reads through the existing session-aware API client.
+ * Visitors never mount it (ProfileTabs' ownerOnly gate).
  *
  * §2.7 cadence-pressure note: every string here is descriptive. No
  * "haven't done X", no "you should attest", no streak language. The
@@ -54,6 +51,9 @@ import type { Route } from "next";
 
 import { ReliabilityMirrorBody } from "@/components/profile/ReliabilityMirrorBody";
 import { StandingFileBody } from "@/components/profile/StandingFileBody";
+import { LoadFailure } from "@/components/ui/LoadFailure";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useMeReliability } from "@/hooks/useMeReliability";
 import type {
   MemberProfile,
   MeReliabilityResponse,
@@ -66,9 +66,7 @@ export interface SetupPanelProps {
   /** Full operator profile — drives the STANDING body. */
   profile: MemberProfile;
   /**
-   * Self-mirror payload. Owner-only; undefined when the parent
-   * fetched failed or the viewer isn't the owner (shouldn't happen
-   * in practice since the parent tab is owner-gated).
+   * Owner-only server seed for a direct Reliability link; absent on other tabs.
    */
   reliability: MeReliabilityResponse | undefined;
   /** Which section to render. Selection lives in the URL, not here. */
@@ -82,8 +80,20 @@ export function SetupPanel({ profile, reliability, section }: SetupPanelProps) {
   return reliability !== undefined ? (
     <ReliabilityMirrorBody reliability={reliability} />
   ) : (
-    <ReliabilityUnavailable />
+    <ReliabilityPanel />
   );
+}
+
+function ReliabilityPanel() {
+  const query = useMeReliability();
+  if (query.isPending) return <Skeleton className="h-64" />;
+  if (query.data !== undefined && !query.isError) {
+    return <ReliabilityMirrorBody reliability={query.data} />;
+  }
+  const retry = query.error?.status === 401 || query.error?.status === 403
+    ? undefined
+    : () => void query.refetch();
+  return <ReliabilityUnavailable {...(retry !== undefined ? { onRetry: retry } : {})} />;
 }
 
 
@@ -91,16 +101,16 @@ export function SetupPanel({ profile, reliability, section }: SetupPanelProps) {
 // ReliabilityUnavailable — soft fallback when the parent fetch failed.
 // ──────────────────────────────────────────────────────────────────────
 
-function ReliabilityUnavailable() {
+function ReliabilityUnavailable({ onRetry }: { onRetry?: () => void }) {
   return (
     <div className="bcc-panel flex flex-col gap-3 p-6">
       <p className="bcc-mono text-bcc-text-safety" style={{ fontSize: "10px", letterSpacing: "0.24em" }}>
         UNAVAILABLE
       </p>
-      <p className="font-serif text-base text-bcc-text-secondary">
-        Your reliability surface couldn&rsquo;t load this time. Try
-        again in a moment, or open the full mirror directly.
-      </p>
+      <LoadFailure
+        message="Your reliability surface couldn’t load this time."
+        {...(onRetry !== undefined ? { onRetry } : {})}
+      />
       <Link
         href={"/me/reliability" as Route}
         className="bcc-mono text-bcc-text-safety hover:underline underline-offset-4 self-start"

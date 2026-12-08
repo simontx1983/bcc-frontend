@@ -61,14 +61,24 @@ export interface TwoFaChallengeResponse {
  *   bcc_email_not_verified   — account hasn't completed signup verification
  *   bcc_invalid_state        — account missing a handle (legacy account)
  *   bcc_rate_limited         — too many attempts from this IP
+ *   bcc_captcha_required     — 429, the captcha step-up is on (v1.161):
+ *                              render Turnstile from error.data.captcha and
+ *                              re-submit with `captchaToken`
+ *                              (lib/auth/login-captcha)
  */
 export async function loginWithIdentifier(
   identifier: string,
   password: string,
+  /** The Turnstile token, only once the server has asked for one. */
+  captchaToken?: string,
 ): Promise<TwoFaChallengeResponse | AuthTokenResponse> {
   return bccFetch<TwoFaChallengeResponse | AuthTokenResponse>("auth/login", {
     method: "POST",
-    body: { identifier, password },
+    body: {
+      identifier,
+      password,
+      ...(captchaToken !== undefined ? { captcha_token: captchaToken } : {}),
+    },
   });
 }
 
@@ -173,7 +183,8 @@ export interface SignupResponse {
  * email, then returns {ok, email}. No JWT is minted — the user must
  * complete email verification before they can log in.
  *
- * On success: redirect the user to /verify-email?email=<email>.
+ * On success: stash the address (lib/auth/pending-verification-email) and
+ * redirect the user to /verify-email. The address never goes in the URL.
  *
  * Errors (thrown as BccApiError):
  *   bcc_invalid_request    — missing or malformed fields
@@ -224,12 +235,18 @@ export async function verifyEmail(input: {
  *
  * Always resolves (backend returns ok=true regardless of whether the
  * email matches a real unverified account — anti-enumeration). Only
- * throws on network error or rate-limit (3/hour per IP).
+ * throws on network error or rate-limit.
+ *
+ * Pass the address (sent as `email`), or `{ identifier }` — an email or a
+ * handle (contract v1.175, F-294) — when only the handle is known, as after
+ * an unverified handle sign-in (F-378). After a resend by handle the
+ * emailed LINK works on its own; the 6-digit code still needs the address
+ * at /verify-email.
  */
-export async function resendVerification(email: string): Promise<void> {
+export async function resendVerification(target: string | { identifier: string }): Promise<void> {
   await bccFetch<{ ok: true }>("auth/resend-verification", {
     method: "POST",
-    body: { email },
+    body: typeof target === "string" ? { email: target } : { identifier: target.identifier },
   });
 }
 

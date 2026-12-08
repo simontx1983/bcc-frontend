@@ -1,8 +1,9 @@
 /**
  * Safety orange is a warning MARK, not a translucent container for readable
- * light text. Four sites in the tree fill a control with SOLID `bg-safety`
- * and put a label on it. This guard governs the foreground on all four, in
- * every state each of them actually has.
+ * light text. Three sites in the tree fill a control with SOLID `bg-safety`
+ * and put a label on it. This guard governs the foreground on all three, in
+ * every state each of them actually has. (There were four: see RETIRED SITE
+ * below.)
  *
  * ## The premise
  *
@@ -25,14 +26,14 @@
  *
  * ## The second ground
  *
- * Two of the four sites — the "Create community" CTA on /communities and the
- * submit button on /communities/new — flip their ground to fixed `--ink`
- * (#0f0d09) on hover. `--bcc-on-accent` is #0d1117. Both are near-black:
+ * One of the three sites — the submit button on /communities/new — flips
+ * its ground to fixed `--ink` (#0f0d09) on hover. `--bcc-on-accent` is
+ * #0d1117. Both are near-black:
  *
  *   on-accent #0d1117 on ink #0f0d09   1.03:1   invisible
  *   text-ink  #0f0d09 on ink #0f0d09   1.00:1   worse
  *
- * So on those two the foreground has to move WITH the ground. The rule this
+ * So there the foreground has to move WITH the ground. The rule this
  * file encodes, per the owner ruling:
  *
  *   solid bg-safety at rest        -> text-bcc-on-accent
@@ -57,19 +58,18 @@
  * in a separate round trip from the measurement. Two of them are not what
  * the arithmetic predicts, which is the whole reason for measuring:
  *
- *   - the /communities CTA is an <a>, and globals.css carries a global
- *     `a:hover { opacity: 0.85 }`. Its hover state is therefore the whole
- *     control faded 15% into the page ground: 10.69:1 light / 11.29:1 dark,
- *     not the 15.51:1 the raw token pair suggests. Still passes.
- *   - the same rule does NOT apply to the <button> on /communities/new,
- *     which really is 15.51:1.
+ *   - the retired /communities CTA was an <a>, and globals.css carries a
+ *     global `a:hover { opacity: 0.85 }`, so its hover measured 10.69:1
+ *     light / 11.29:1 dark, not the 15.51:1 the raw token pair suggests;
+ *   - that rule does NOT apply to the <button> on /communities/new, which
+ *     really is 15.51:1.
  *
  * The harness was then validated against ground truth: /communities/new
  * renders anonymously, so site 1 was re-measured on its REAL route inside
  * the real app shell. All ten of its numbers — rest, hover, focus, disabled,
  * disabled+hover, in both themes — came back identical to the harness, which
- * is what licenses the harness figures for the three sites that need a
- * session to reach.
+ * is what licenses the harness figures for the sites that need a session
+ * to reach.
  *
  * ## Out of scope, pinned so a blind sweep cannot swallow them
  *
@@ -110,7 +110,7 @@ const ON_ACCENT = "#0d1117";
 const INK = "#0f0d09";
 
 // ──────────────────────────────────────────────────────────────────────────
-// The four sites, described by SHAPE rather than by a frozen string, so the
+// The three sites, described by SHAPE rather than by a frozen string, so the
 // rule generalises to a fifth site instead of needing one more entry.
 // ──────────────────────────────────────────────────────────────────────────
 
@@ -147,25 +147,12 @@ const SITES: readonly Site[] = [
     hasDisabled: true,
     focusable: true,
   },
-  {
-    file: "src/app/(main)/(app)/communities/page.tsx",
-    anchor: "shrink-0 items-center gap-2 rounded-sm bg-safety",
-    keep: [
-      "bcc-stencil",
-      "inline-flex",
-      "shrink-0",
-      "items-center",
-      "gap-2",
-      "rounded-sm",
-      "px-5",
-      "py-3",
-      "text-sm",
-      "tracking-[0.12em]",
-      "transition",
-    ],
-    hasDisabled: false,
-    focusable: true,
-  },
+  // RETIRED SITE: the "Create community" CTA on /communities was the
+  // second site, painted identically to the submit above. UI audit A9
+  // phase 1b moved it onto the shared primary button (`.bcc-btn-primary`,
+  // the accent fill with its own on-accent text), so it has no safety
+  // ground; its entry, its measurements and the pairing went with it. The
+  // submit stays: it sits on a cream paper form, where the roles don't apply.
   {
     file: "src/components/messages/ConversationList.tsx",
     anchor: "rounded-full bg-safety px-1.5",
@@ -210,15 +197,13 @@ const SITES: readonly Site[] = [
  * hover-fill this list tracks. So the site is gone rather than moved, and
  * there is nothing left to pin for it.
  */
+// The chain filter's APPLY was the first entry. Vibe audit #9 (2026-12-03)
+// made the chain select apply on change and moved APPLY into <noscript> in
+// the filter kit's quiet chip look, so it no longer has a safety hover and
+// its entry went with it. The /communities empty state's SIGN IN ink pill
+// (the next entry) went with A9 phase 1b: it is the primary button role now,
+// with no safety hover. The others keep their order.
 const HOVER_ONLY: readonly (readonly [string, string])[] = [
-  [
-    "src/app/(main)/(app)/communities/page.tsx",
-    "bcc-mono rounded-full bg-ink px-3 py-1.5 text-[11px] tracking-[0.16em] text-cardstock transition hover:bg-safety",
-  ],
-  [
-    "src/app/(main)/(app)/communities/page.tsx",
-    "bcc-mono rounded-full bg-ink px-4 py-2 text-[11px] tracking-[0.16em] text-cardstock transition hover:bg-safety",
-  ],
   [
     "src/components/composer/Composer.tsx",
     "bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[10px] leading-none text-[var(--bcc-text)] hover:bg-safety",
@@ -359,7 +344,7 @@ describe("solid-safety foreground — preconditions", () => {
   });
 
   it("read every source file under scan, and none is empty", () => {
-    expect(ALL_FILES.length).toBeGreaterThanOrEqual(7);
+    expect(ALL_FILES.length).toBeGreaterThanOrEqual(6);
     for (const f of ALL_FILES) {
       expect(SRC[f]?.length ?? 0, `${f} is empty`).toBeGreaterThan(500);
     }
@@ -375,11 +360,11 @@ describe("solid-safety foreground — preconditions", () => {
       // and the anchor resolves to exactly one string
       expect(() => anchored(SRC, site.file, site.anchor)).not.toThrow();
     }
-    expect(total, "expected exactly four solid bg-safety sites in the tree").toBe(4);
+    expect(total, "expected exactly three solid bg-safety sites in the tree").toBe(3);
   });
 
   it("the pinned-unchanged surface is NON-ZERO too", () => {
-    expect(HOVER_ONLY).toHaveLength(4);
+    expect(HOVER_ONLY).toHaveLength(2);
     for (const [file, exact] of HOVER_ONLY) {
       expect(classStrings(SRC[file] ?? ""), `${file} lost its hover-only string`).toContain(exact);
     }
@@ -390,8 +375,8 @@ describe("solid-safety foreground — preconditions", () => {
     expect(classStrings(SRC[PROFILE_HERO] ?? "").length).toBeGreaterThan(10);
   });
 
-  it("the whole tree holds exactly four solid bg-safety sites and no more", () => {
-    // A fifth one added in a file this guard does not read would slip past
+  it("the whole tree holds exactly three solid bg-safety sites and no more", () => {
+    // A fourth one added in a file this guard does not read would slip past
     // the per-site loop, so count across every file that mentions safety.
     const counted = SITES.reduce(
       (n, s) => n + solidSafetyClassStrings(SRC[s.file] ?? "").length,
@@ -503,7 +488,7 @@ describe("contrast on the solid safety ground", () => {
 });
 
 // ──────────────────────────────────────────────────────────────────────────
-// 4. Four sites x four states — what a browser actually rendered
+// 4. Three sites x four states — what a browser actually rendered
 // ──────────────────────────────────────────────────────────────────────────
 
 /**
@@ -534,16 +519,6 @@ const MEASURED: Record<string, Measured> = {
     disabledHover: { light: 2.47, dark: 2.47 },
     ringVsParent: { light: 3.58, dark: 3.58 },
   },
-  "src/app/(main)/(app)/communities/page.tsx": {
-    rest: { light: 5.59, dark: 5.59 },
-    // an <a>, so the global `a:hover { opacity: .85 }` fades the whole
-    // control into the page ground — and the page ground DOES flip
-    hover: { light: 10.69, dark: 11.29 },
-    focus: { light: 5.59, dark: 5.59 },
-    disabled: null,
-    disabledHover: null,
-    ringVsParent: { light: 4.48, dark: 4.23 },
-  },
   "src/components/messages/ConversationList.tsx": {
     // a <span> badge: no hover rule, not focusable, never disabled.
     // Forcing :hover and :focus-visible on it in Chromium changed nothing,
@@ -567,7 +542,7 @@ const MEASURED: Record<string, Measured> = {
   },
 };
 
-describe("measured states — 4 sites x 4 states x 2 themes", () => {
+describe("measured states — 3 sites x 4 states x 2 themes", () => {
   it("every ACTIVE state clears 4.5:1 in both themes", () => {
     for (const [site, m] of Object.entries(MEASURED)) {
       for (const state of ["rest", "hover", "focus"] as const) {
@@ -637,10 +612,10 @@ describe("measured states — 4 sites x 4 states x 2 themes", () => {
 });
 
 // ──────────────────────────────────────────────────────────────────────────
-// 5. The four sites, in source
+// 5. The three sites, in source
 // ──────────────────────────────────────────────────────────────────────────
 
-describe("the four solid-safety sites", () => {
+describe("the three solid-safety sites", () => {
   it("are clean under the shared check", () => {
     expect(violations(SRC)).toEqual([]);
   });
@@ -690,33 +665,12 @@ describe("the four solid-safety sites", () => {
     });
   }
 
-  it("the two community CTAs are painted identically — same affordance", () => {
-    const a = anchored(SRC, SITES[0]!.file, SITES[0]!.anchor);
-    const b = anchored(SRC, SITES[1]!.file, SITES[1]!.anchor);
-    for (const cls of [
-      "bg-safety",
-      "text-bcc-on-accent",
-      "hover:bg-ink",
-      "hover:text-cardstock",
-      "rounded-sm",
-      "px-5",
-      "py-3",
-      "text-sm",
-      "tracking-[0.12em]",
-    ]) {
-      expect(a, `site 1 lost ${cls}`).toContain(cls);
-      expect(b, `site 2 lost ${cls}`).toContain(cls);
-    }
-  });
-
   it("the labels and behaviour hooks are intact", () => {
     expect(SRC[SITES[0]!.file]).toContain("Create community");
     expect(SRC[SITES[0]!.file]).toContain('type="submit"');
-    expect(SRC[SITES[1]!.file]).toContain("Create community");
-    expect(SRC[SITES[1]!.file]).toContain('href={"/communities/new" as Route}');
-    expect(SRC[SITES[2]!.file]).toContain("aria-label={`${conv.unread_count} unread`}");
-    expect(SRC[SITES[3]!.file]).toContain("Delete forever");
-    expect(SRC[SITES[3]!.file]).toContain('type="submit"');
+    expect(SRC[SITES[1]!.file]).toContain("aria-label={`${conv.unread_count} unread`}");
+    expect(SRC[SITES[2]!.file]).toContain("Delete forever");
+    expect(SRC[SITES[2]!.file]).toContain('type="submit"');
   });
 });
 
@@ -757,7 +711,7 @@ describe("mutation control", () => {
     expect(noop.changed).toBe(false);
   });
 
-  it("REST: reverting text-bcc-on-accent to cream is caught at all four sites", () => {
+  it("REST: reverting text-bcc-on-accent to cream is caught at all three sites", () => {
     const mutated = { ...SRC };
     let total = 0;
     for (const site of SITES) {
@@ -772,8 +726,8 @@ describe("mutation control", () => {
       mutated[site.file] = after;
       total += substitutions;
     }
-    // 4 rest occurrences + the 1 disabled:hover pin on site 1 = 5.
-    expect(total, "expected exactly five text-bcc-on-accent occurrences").toBe(5);
+    // 3 rest occurrences + the 1 disabled:hover pin on site 1 = 4.
+    expect(total, "expected exactly four text-bcc-on-accent occurrences").toBe(4);
     const found = violations(mutated);
     expect(found.length).toBeGreaterThan(0);
     for (const site of SITES) expect(found.join("\n")).toContain(site.file);
@@ -801,8 +755,8 @@ describe("mutation control", () => {
     });
   }
 
-  it("HOVER: dropping hover:text-cardstock is caught on both community CTAs", () => {
-    for (const site of SITES.slice(0, 2)) {
+  it("HOVER: dropping hover:text-cardstock is caught on the /communities/new submit", () => {
+    for (const site of SITES.slice(0, 1)) {
       const { after, substitutions, changed } = mutate(site, " hover:text-cardstock", "");
       expect(substitutions, `${site.file}: mutation substituted nothing`).toBe(1);
       expect(changed).toBe(true);
@@ -812,7 +766,7 @@ describe("mutation control", () => {
   });
 
   it("HOVER: putting a near-black back on the ink ground is caught", () => {
-    for (const site of SITES.slice(0, 2)) {
+    for (const site of SITES.slice(0, 1)) {
       const { after, substitutions, changed } = mutate(
         site,
         " hover:text-cardstock",
@@ -864,8 +818,8 @@ describe("mutation control", () => {
 // ──────────────────────────────────────────────────────────────────────────
 
 describe("what this slice deliberately did NOT touch", () => {
-  it("there are exactly four hover-only bg-safety sites, all frozen verbatim", () => {
-    expect(HOVER_ONLY).toHaveLength(4);
+  it("there are exactly two hover-only bg-safety sites, all frozen verbatim", () => {
+    expect(HOVER_ONLY).toHaveLength(2);
     for (const [file, exact] of HOVER_ONLY) {
       const src = SRC[file] ?? "";
       expect(classStrings(src), `${file}: hover-only string moved`).toContain(exact);
@@ -877,18 +831,19 @@ describe("what this slice deliberately did NOT touch", () => {
     }
   });
 
-  it("the four are genuinely distinct shapes, not four copies of one", () => {
+  it("the two are genuinely distinct shapes, not copies of one", () => {
     // Composer's chip is the odd one out: theme-aware surface, theme-aware
     // text. A uniform "must contain text-cardstock" pin would have been a
     // lie about it, so each is frozen as itself.
     //
     // The former shapes[4] — WalletsSection's inline CONFIRM UNLINK — was
     // dropped with the entry itself when that confirmation moved to
-    // ConfirmDialog. The first four indices are unchanged.
+    // ConfirmDialog. The APPLY entry went with vibe audit #9 and the
+    // /communities SIGN IN with A9 phase 1b, so Composer's chip is index 0.
     const shapes = HOVER_ONLY.map(([, s]) => s);
-    expect(new Set(shapes).size).toBe(4);
-    expect(shapes[2]).toContain("text-[var(--bcc-text)]");
-    expect(shapes[2]).not.toContain("text-cardstock");
+    expect(new Set(shapes).size).toBe(2);
+    expect(shapes[0]).toContain("text-[var(--bcc-text)]");
+    expect(shapes[0]).not.toContain("text-cardstock");
   });
 
   it("ProfileHero holds no safety ground for this slice to touch", () => {

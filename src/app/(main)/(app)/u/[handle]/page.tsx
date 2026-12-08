@@ -47,13 +47,10 @@ import { notFound, permanentRedirect } from "next/navigation";
 
 import { ProfileUnavailable } from "@/components/errors/ProfileUnavailable";
 
+import { DETAIL_CONTAINER } from "@/components/detail/DetailLayout";
 import { FileRail } from "@/components/layout/FileRail";
-import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
-import { BlockToggle } from "@/components/profile/BlockToggle";
-import { ProfileMessageButton } from "@/components/profile/ProfileMessageButton";
+import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
 import { ProfileTabs } from "@/components/profile/ProfileTabs";
-import { TrustHeader } from "@/components/profile/TrustHeader";
-import { ReviewCallout } from "@/components/review/ReviewCallout";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -67,11 +64,10 @@ import {
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
-import { isIndexableEnvironment, isIndexableProfile } from "@/lib/seo/indexing";
+import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { formatJoinDate, presentationName } from "@/lib/format";
-import { isAllowed, unlockHint } from "@/lib/permissions";
+import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
 import {
   BccApiError,
   type MemberProfile,
@@ -126,7 +122,7 @@ export async function generateMetadata({
     };
   }
 
-  const name = presentationName(profile);
+  const name = presentationTitle(profile);
   const handleSuffix = profile.handle.includes("@")
     ? ""
     : ` (@${profile.handle})`;
@@ -136,7 +132,7 @@ export async function generateMetadata({
   const description =
     bio !== ""
       ? bio
-      : `${name} on the Floor — trust, identity, and reputation for crypto operators.`;
+      : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
 
   const canonical = `/u/${encodeURIComponent(profile.handle)}`;
 
@@ -148,14 +144,14 @@ export async function generateMetadata({
   // Two independent reasons to stay out of the index, both fail-closed.
   //
   // The environment gate keeps staging, previews and local out. The profile
-  // gate keeps moderated accounts out, and reads ONLY the explicit moderation
-  // flags — never is_in_good_standing, which is derived from reputation tier
-  // and would de-index legitimate new members for being new.
+  // gate is the server's own `indexable` (v1.228): never `flags`, which
+  // non-owners receive empty (trust #902), and never is_in_good_standing,
+  // which is reputation tier alone.
   //
-  // The reason is never stated in the markup: that a profile is under review
-  // is not public information.
+  // The reason is never stated in the markup: why a profile is not
+  // indexed is not public information.
   const indexable =
-    isIndexableEnvironment() && isIndexableProfile(profile.flags);
+    isIndexableEnvironment() && profileIsIndexable(profile);
 
   return {
     title,
@@ -223,10 +219,11 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   // A retired handle (or member-{id}) resolved to this member: 308 to the
   // current handle, query kept. Outside the try — permanentRedirect throws
   // by design, and that throw must not be read as a fetch failure.
+  const requested = searchParams !== undefined ? await searchParams : {};
   const canonicalPath = canonicalProfilePath(
     handle,
     profile.handle,
-    searchParams !== undefined ? await searchParams : {},
+    requested,
   );
   if (canonicalPath !== null) {
     permanentRedirect(canonicalPath as Route);
@@ -235,19 +232,15 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   const isOwner =
     session !== null && session.user.handle === profile.handle;
 
-  // Owner "edit" affordances open the profile-editor TAB on this same
-  // page. Built from the viewed handle rather than /u/me so the owner
-  // doesn't take a redirect hop back to the profile they're already on.
-  const profileEditHref = `/u/${encodeURIComponent(profile.handle)}?tab=profile` as Route;
+  // The member's About page, from the viewed handle. (The owner's Edit
+  // profile link is built the same way, in MemberDetailHeader.)
   const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
 
-  // PR-11b — Setup tab RELIABILITY sub-tab embeds the §J.5 self-mirror.
-  // Fetch is owner-only (the endpoint is Bearer-authed and refuses
-  // third-party reads). Fire-and-forget on failure: a partial outage
-  // shouldn't break the profile page — the sub-tab falls back to a
-  // soft "unavailable" state with a link to the standalone route.
+  // Preserve direct Reliability links' server render. Other profile visits
+  // do not wait for an inactive tab: it reads through the session client
+  // only if the owner opens it later.
   let reliability: MeReliabilityResponse | undefined;
-  if (isOwner && session !== null) {
+  if (isOwner && session !== null && requested["tab"] === "reliability") {
     try {
       reliability = await getMeReliability(session.bccToken);
     } catch {
@@ -255,11 +248,8 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
     }
   }
 
-  // Crawlable default public tab.
-  //
-  // Visitors used to land on Supporters; since dev note 31 every viewer
-  // lands on Activity, but `?tab=backing` deep links still open it, so the
-  // first page is read here and seeds React Query.
+  // A direct Backing link remains crawlable. Activity is the default, so
+  // other profile visits leave this read to the tab's existing query.
   //
   // ANONYMOUS ONLY, two reasons. The read itself is token-less so the shared
   // 60s Data-Cache entry can be served to everyone without leaking one
@@ -271,7 +261,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   // subject is the operator. A roster outage must not 500 the profile, so the
   // seed simply stays undefined and the panel fetches as it always did.
   let rosterSeed: RosterSeed | undefined;
-  if (session === null) {
+  if (session === null && requested["tab"] === "backing") {
     try {
       const fetchedAt = Date.now();
       const data = await getAttestationRosterAnon(
@@ -293,30 +283,19 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   // display_name fields fall through to handle uppercased rather than
   // rendering "BLUECOLLARCRYPTOLEARNING@GMAIL.COM" at 5.5rem stencil.
   const title = presentationName(profile);
-  // When display_name was rejected by presentationName (email-shaped /
-  // too long), surface the literal field as a small audit caption so a
-  // viewer can still see what the server returned.
-  const titleFallbackUsed = title !== profile.display_name.trim();
+  // When display_name was rejected by presentationName (email-shaped, or
+  // empty once invisible characters are dropped), surface the field as a
+  // small audit caption so a viewer can still see what the server returned.
+  // Compared with the stripped name, so a name that only lost invisible
+  // characters isn't flagged.
+  const titleFallbackUsed = title !== stripUnshowable(profile.display_name).trim();
 
-  // Cold-operator detection — visitors landing on a fresh-account
-  // profile see five empty SectionFrames stacked. We collapse them
-  // into a single "JUST CLOCKED IN" frame for low-reputation accounts
-  // joined within 14 days. The visible UI honestly says "this operator
-  // is new" rather than reading as five abandoned filing cabinets.
-  // Owners never see the collapsed view (their own surfaces stay
-  // expandable so they can pick the action next).
-  const repScore = profile.reputation_score ?? profile.trust_score;
-  const joinedMs = Date.parse(profile.joined_at);
-  const joinedAgeDays = Number.isFinite(joinedMs)
-    ? Math.floor((Date.now() - joinedMs) / 86_400_000)
-    : 999;
-  const isColdOperator =
-    !isOwner &&
-    repScore < 10 &&
-    joinedAgeDays < 14 &&
-    profile.halls.length === 0 &&
-    profile.wallets.length === 0 &&
-    profile.bio.trim() === "";
+  // Other members see when an account was created to the MONTH only
+  // (Phillip, 2026-11-24). The "JUST CLOCKED IN" frame that said
+  // "JOINED MAY 2026 · 3D AGO" to visitors of a new account is gone, and
+  // nothing here computes an age from `joined_at` (it may arrive
+  // month-truncated, or not at all).
+  const joinedLabel = formatJoinDate(profile.joined_at);
 
   // Structured data, gated by the SAME two conditions as the robots tag —
   // emitting a Person graph for a hidden or suspended profile would hand a
@@ -326,7 +305,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
     appOrigin(),
   ).toString();
   const jsonLd =
-    isIndexableEnvironment() && isIndexableProfile(profile.flags)
+    isIndexableEnvironment() && profileIsIndexable(profile)
       ? serializeJsonLd(
           buildPersonGraph({
             name: title,
@@ -341,7 +320,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
       : null;
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       {jsonLd !== null && (
         // Pre-escaped by serializeJsonLd: every <, >, & and line separator
         // is already a \uXXXX sequence, so no literal closing script tag
@@ -354,32 +333,26 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
       {/* JOINED rides the rail as reference data, not as a neighbour to
           a column-exit CTA — per the 2026-05-14 UX review. */}
       <FileRail
-        kind="OPERATOR"
+        kind="MEMBER"
         subject={`@${profile.handle.toUpperCase()}`}
         isOwner={isOwner}
-        joinedLabel={formatJoinDate(profile.joined_at)}
+        joinedLabel={joinedLabel === "—" ? null : joinedLabel}
       />
 
       {/* First-visit tour of your own profile (owner only). */}
       {isOwner && <TourAutoStart tourId="profile" />}
-      {/* Figma Handoff v1 (dev notes 22–35): the trust header replaces the
-          old stencil title + trading-card hero. It is trust-only — no
-          follower counts (note 22), so CountsStrip and CardFactory are gone
-          from this page. A viewer who already watches this member gets the
-          compact variant (note 28); the server says so, it is never derived. */}
-      <header
-        className="mx-auto mt-8 max-w-[640px] px-4 sm:px-7"
-        data-bcc-tour="profile.header"
-      >
-        <TrustHeader
-          profile={profile}
-          isOwner={isOwner}
-          viewerAuthed={session !== null}
-          variant={profile.viewer_is_watching === true ? "compact" : "full"}
-        />
+      {/* UI audit A18 (Phillip, 2026-12-03: "member page match the other
+          pages"): the detail-page header the validator, project, community
+          and Hall pages use, in place of the boxed trust summary. Still
+          trust-only (dev note 22); the watcher view drops the verification
+          chips (note 28). The profile tour's first step points at it. */}
+      <div data-bcc-tour="profile.header">
+        <MemberDetailHeader profile={profile} isOwner={isOwner} viewerAuthed={session !== null} />
+      </div>
+      <div className={`${DETAIL_CONTAINER} mt-3`}>
         {titleFallbackUsed && profile.display_name.trim() !== "" && (
           <p
-            className="bcc-mono mt-2 text-bcc-text-secondary"
+            className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
             LISTED AS {profile.display_name}
@@ -389,65 +362,11 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
             bio lives on the About page. */}
         <Link
           href={aboutHref}
-          className="bcc-mono mt-3 inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
+          className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
         >
           More about {title} →
         </Link>
-        {/* Slot: public-cb RecoveryEmailNudge (owner only) — the component
-            is not on main yet. Note 23's vouched-by line is TrustHeader's
-            concern and waits on the F-340 fields. */}
-        {isOwner ? (
-          <div className="mt-2">
-            <Link
-              href={profileEditHref}
-              className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
-            >
-              Edit profile
-            </Link>
-          </div>
-        ) : (
-          // Secondary actions the trust header does not cover. TrustHeader
-          // already renders Watch + Vouch, so the cluster gets only the
-          // stand-behind and report permissions here.
-          <div className="mt-3 flex flex-col gap-3 border-t border-dashed border-bcc-border pt-3">
-            <AttestationActionCluster
-              targetKind="user_profile"
-              targetId={profile.user_id}
-              canStandBehind={profile.permissions.can_stand_behind}
-              canReport={profile.permissions.can_report}
-              viewerAttestation={profile.viewer_attestation}
-            />
-            {/* v1.49 — direct person-review via the shared ReviewCallout,
-                fed from the member card's server-resolved gates. */}
-            {session !== null && (
-              <ReviewCallout
-                target={{
-                  kind: "member",
-                  userId: profile.user_id,
-                  removePageId: profile.card.review_target_id,
-                }}
-                pageName={title}
-                canReview={isAllowed(profile.card.permissions, "can_review")}
-                unlockHint={unlockHint(profile.card.permissions, "can_review")}
-                hasReviewed={profile.card.viewer_has_reviewed}
-                viewerAuthed
-              />
-            )}
-            {/* Message — moved off the retired member card. Signed-in
-                visitors only (as before); server can_message gates it. */}
-            {session !== null && !isOwner && (
-              <ProfileMessageButton
-                permissions={profile.permissions}
-                // card.id, exactly what the card's MessagePill received.
-                recipientId={profile.card.id}
-                recipientName={title}
-              />
-            )}
-            {/* §K1 block control — self-hides via permissions.can_block. */}
-            <BlockToggle profile={profile} />
-          </div>
-        )}
-      </header>
+      </div>
 
       {/* Sections previously sitting above the tab strip have moved
           INSIDE tabs per the 2026-05-14 reorganization:
@@ -461,38 +380,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
           The above-tabs region is now hero-only — identity, card,
           reputation chips. */}
 
-      {/* FILE NEW // JUST CLOCKED IN — cold-operator collapsed frame.
-          For visitors viewing a brand-new operator (low rep, joined
-          recently, no data anywhere) we replace FILE 02 / 05 / 06
-          with a single honest "this operator is new" stamp. Owners
-          never see this collapse — their fresh-account view still
-          renders all sections so they can pick what to fill in next. */}
-      {isColdOperator && (
-        <SectionFrame fileNumber="NEW" label="JUST CLOCKED IN">
-          <div className="bcc-panel px-5 py-6">
-            <p
-              className="bcc-mono text-bcc-text-secondary"
-              style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-            >
-              JOINED {formatJoinDate(profile.joined_at)} · {joinedAgeDays}D AGO
-            </p>
-            <h2 className="bcc-stencil mt-3 text-2xl text-bcc-text">
-              Early days for this operator.
-            </h2>
-            <p
-              className="font-serif italic text-bcc-text-secondary mt-2"
-              style={{ fontSize: "15px", lineHeight: 1.55, maxWidth: "60ch" }}
-            >
-              No supporters, no Halls linked, no wallets on file yet — the
-              floor will fill in as they participate. Check back when
-              they&apos;ve clocked a few shifts.
-            </p>
-          </div>
-        </SectionFrame>
-      )}
-
-      {!isColdOperator && (
-        <>
+      <>
           {/* Tab strip — Backing / Reviews / Activity / Watching /
               Photos / Disputes / Groups / (Setup for owner) + Blog
               link. The previously-above-tabs FILE sections (BACKING,
@@ -542,9 +430,8 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               tab (?tab=account). If verified wallets should be a PUBLIC
               trust signal they need a real public surface; the old
               read-only panel was never one. */}
-        </>
-      )}
-    </main>
+      </>
+    </div>
   );
 }
 
@@ -552,41 +439,6 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
 // `@/components/profile/panels/SetupPanel` per the 2026-05-14
 // reorganization — it now backs the owner-only "Setup" tab instead of
 // the FILE 00 SectionFrame above the strip.
-
-// ──────────────────────────────────────────────────────────────────────
-// SectionFrame — numbered section wrapper. Section title kicker on a
-// dashed safety-orange rule; pulls each block into the "FILE NN" rhythm.
-// ──────────────────────────────────────────────────────────────────────
-
-function SectionFrame({
-  fileNumber,
-  label,
-  action,
-  children,
-}: {
-  fileNumber: string;
-  label: string;
-  /** Optional owner-only affordance rendered at the right end of the
-   *  kicker row ("+ ADD WALLET", "+ JOIN LOCAL"). Per the 2026-05-13
-   *  UX review — section frames read as read-only without an entry
-   *  point, so the kicker row is the natural slot for "add here." */
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mx-auto mt-16 max-w-[1440px] px-4 sm:px-7">
-      <div className="mb-7 flex items-center gap-4">
-        <span className="bcc-mono text-bcc-text-secondary">FILE {fileNumber}</span>
-        <span className="bcc-mono text-bcc-text-safety">{"//"} {label}</span>
-        <span aria-hidden className="h-px flex-1 bg-bcc-border" />
-        {action !== undefined && action !== null && (
-          <span className="shrink-0">{action}</span>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 
 // HallsStrip removed — halls now render inside GroupsPanel

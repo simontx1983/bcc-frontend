@@ -16,6 +16,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 const CSS = read("src/app/globals.css");
@@ -33,7 +35,7 @@ function ruleBody(css: string, selector: string): string {
   const i = css.indexOf(`\n${selector} {`);
   if (i === -1) return "";
   const start = css.indexOf("{", i);
-  return css.slice(start, css.indexOf("}", start)).replace(/\/\*[\s\S]*?\*\//g, "");
+  return stripComments(css.slice(start, css.indexOf("}", start)), "rule.css");
 }
 
 // ─────────────────────────────────────────────────────────────────────

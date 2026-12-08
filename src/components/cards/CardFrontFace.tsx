@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * CardFrontFace — the front face of the trading card, plus its chrome
  * sub-components (CardHeader, Portrait, Nameplate, StatsPanel, the
@@ -13,67 +15,41 @@
  * whenever the crest was chain-keyed. The top rule always takes the
  * KIND colour now. Chain is a qualifier in the header pill, not the
  * card's identity.
+ *
+ * Header word (Phillip, 2026-11-23): validator / project / creator /
+ * member cards say their family word; a community card says its server
+ * kicker (CHAIN HALL, HOLDER COMMUNITY, …) in the community colour, and
+ * no longer repeats it in the standing row. See cardHeaderWord.
  */
 
 import type { Route } from "next";
+import Image from "next/image";
+import { useState } from "react";
 import Link from "next/link";
 
 import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar";
+import {
+  cardHeaderWord,
+  chainSlug,
+  handleIsMachineMade,
+  machineHandleChainLabel,
+  scoreIsUnscored,
+  splitStats,
+  STATS_ROW_MAX,
+  TRUST_STAT_KEY,
+} from "@/components/cards/card-face-stats";
 import { OnchainSignalsStrip } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
+import { showsZeroDash } from "@/components/cards/community-zero-stat";
 import { Crest } from "@/components/cards/Crest";
 import { RankChip } from "@/components/profile/RankChip";
+import { FallbackImg } from "@/components/ui/FallbackImg";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
 import { FOLLOW_COPY } from "@/lib/copy";
-import type { Card, CardStat } from "@/lib/api/types";
-
-/**
- * Audience counts live in the nameplate, not the stats grid — an audience
- * measure is not a trust output. Filtering by key keeps the grid to real
- * trust signals (Trust / Reviews / Vouches).
- *
- * `members` is in here for community cards: a community has no trust axis
- * at all (see below), so its head-count is the closest thing it has to an
- * audience number and belongs in the same slot every other kind uses.
- */
-const AUDIENCE_STAT_KEYS = new Set(["followers", "watchers", "watching", "members"]);
-
-/**
- * Split the server's stats into "the one that goes under the handle" and
- * "the grid", and give member cards the Vouches column they were missing.
- *
- * The server ships member cards `trust · reviews_written · watchers` and
- * entity cards `trust · followers · reviews · endorsements`, so once the
- * audience count moves to the nameplate a member card was left with only
- * two columns while an entity had three. The vouch count IS on the wire
- * for members, just on a different block — `member_dossier.engagement.
- * endorsements_received` — so this reads it into the missing column
- * rather than inventing or recomputing anything.
- */
-function splitStats(card: Card): {
-  audience: CardStat[];
-  grid: CardStat[];
-} {
-  const audience = card.stats.filter((s) => AUDIENCE_STAT_KEYS.has(s.key));
-  const grid = card.stats.filter((s) => !AUDIENCE_STAT_KEYS.has(s.key));
-
-  const engagement = card.member_dossier?.engagement;
-  if (
-    card.card_kind === "member" &&
-    engagement !== undefined &&
-    !grid.some((s) => s.key === "endorsements")
-  ) {
-    grid.push({
-      key: "endorsements",
-      label: "Vouches",
-      value: String(engagement.endorsements_received),
-      raw: engagement.endorsements_received,
-      format: "count",
-    });
-  }
-
-  return { audience, grid };
-}
+import type { Card, CardKind, CardStat } from "@/lib/api/types";
+import { isWpMediaUrl } from "@/lib/media";
+import { kindTextColor } from "@/components/cards/kind-text-color";
+import { displayHandle } from "@/lib/format";
 
 export function CardFrontFace({
   card,
@@ -82,7 +58,6 @@ export function CardFrontFace({
   onFlip,
   onPull,
   isPulled,
-  canEditAvatar,
   onJoin,
   isJoined = false,
   joinPending = false,
@@ -96,7 +71,6 @@ export function CardFrontFace({
   onFlip: () => void;
   onPull?: ((card: Card) => void) | undefined;
   isPulled: boolean;
-  canEditAvatar: boolean;
   onJoin?: ((card: Card) => void) | undefined;
   isJoined?: boolean | undefined;
   joinPending?: boolean | undefined;
@@ -111,7 +85,8 @@ export function CardFrontFace({
   const { audience: audienceStats, grid: gridStats } = splitStats(card);
 
   return (
-    <div className="bcc-card-face">
+    // `inert` while the back is showing (see CardBackFace).
+    <div className="bcc-card-face" inert={flipped}>
       {/* The card's single navigation target, covering the whole face
           beneath the interactive rows. typedRoutes can't statically
           prove a server-supplied path, so the cast is required — the
@@ -126,13 +101,31 @@ export function CardFrontFace({
         />
       )}
 
-      <CardHeader card={card} kindColor={kindColor} />
+      <CardHeader card={card} />
 
-      {/* Community cards never surface the avatar-upload affordance —
-          group art is managed by the group owner surface, not here. */}
-      <Portrait card={card} canEditAvatar={isCommunity ? false : canEditAvatar} />
+      {/* The card's crest is never an editor: a page's image is edited from
+          its detail header (EntityProfile), a member's avatar in settings. */}
+      <Portrait card={card} />
 
       <Nameplate card={card} audienceStats={audienceStats} />
+
+      {/* Structure A row 16: the card's own bio, under the counts. Phillip
+          (2026-11-24) kept the 108px crest, so the bio is clamped to the
+          room the portrait can give without clipping it — the on-chain
+          strip takes that room on a validator card. The clamps live with
+          the card's own size rules in globals.css (.bcc-card-bio). No bio
+          → no line. The back (CardBackFace) shows this same `card.bio`
+          under its own 3-line clamp: since contract v1.250 there is one
+          server-bounded bio (25 words / 120 characters), not a longer one. */}
+      {card.bio.trim() !== "" && (
+        <p
+          className="bcc-card-bio font-serif"
+          data-room={card.onchain_signals != null ? "tight" : "open"}
+          data-testid="card-front-bio"
+        >
+          {card.bio}
+        </p>
+      )}
 
       {/* On-chain validator signals — what the operator actually does on
           chain, shown claimed or unclaimed so the card communicates real
@@ -145,7 +138,7 @@ export function CardFrontFace({
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreIsUnscored(card)} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -181,25 +174,6 @@ export function CardFrontFace({
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Chain slug for the header pill, or null.
- *
- * Validators carry it on the crest; communities carry it on the dossier.
- * There is deliberately NO fallback: the old band printed a literal
- * "BCC" whenever the crest wasn't chain-keyed, which put a meaningless
- * word in the card's most prominent slot. Empty means empty.
- */
-function chainSlug(card: Card): string | null {
-  if (card.card_kind === "community") {
-    const tag = card.community_dossier?.chain_tag ?? null;
-    return tag !== null && tag !== "" ? tag : null;
-  }
-  if (card.crest.background_kind === "chain" && card.crest.background_value !== "") {
-    return card.crest.background_value;
-  }
-  return null;
-}
-
-/**
  * Header row — 46px. Kind word on the left, one optional element on the
  * right, resolved by kind:
  *
@@ -211,8 +185,10 @@ function chainSlug(card: Card): string | null {
  *
  * The kind word is a closed set of five, so it can never overflow.
  */
-function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
+
+function CardHeader({ card }: { card: Card }) {
   const slug = chainSlug(card);
+  const word = cardHeaderWord(card);
   const showChainPill =
     slug !== null && (card.card_kind === "validator" || card.card_kind === "community");
   const showRank = card.card_kind === "member" && card.rank_label !== null;
@@ -228,14 +204,17 @@ function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
       <span
         className="bcc-stencil"
         style={{
-          fontSize: 20,
+          // The longest kicker ("DELEGATOR COMMUNITY") shares this row with
+          // the chain pill; at 20px it would not fit a 375px card.
+          fontSize: word.length > 12 ? 16 : 20,
           lineHeight: 1,
           letterSpacing: "0.04em",
           textTransform: "uppercase",
-          color: kindColor,
+          // The word as text: the kind's readable value, not its frame colour.
+          color: kindTextColor(card.card_kind),
         }}
       >
-        {card.card_kind}
+        {word}
       </span>
 
       {showRank ? (
@@ -244,6 +223,10 @@ function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
           tierLabel={card.reputation_tier_label ?? ""}
           rankLabel={card.rank_label ?? ""}
           size="card"
+          // No tier dot while nothing has moved the score: the tier is
+          // only the starting tier then (Phillip, 2026-12-03). The rank
+          // word still shows: the ruling is about the tier.
+          showTier={!scoreIsUnscored(card)}
           // Above the z-5 nav overlay so the chip receives hover and its
           // title tooltip actually shows (interactive/hover affordances
           // live at 10+ per the globals.css z-order comment).
@@ -264,7 +247,7 @@ function CardHeader({ card, kindColor }: { card: Card; kindColor: string }) {
  * dots would make users learn five trust dots plus an open-ended set of
  * chain dots.
  *
- * Weight 600 because mono at 9.5px with 0.17em tracking reads thin at
+ * Weight 600 because mono at 10px with 0.17em tracking reads thin at
  * the default weight.
  */
 function ChainPill({ slug }: { slug: string }) {
@@ -273,7 +256,7 @@ function ChainPill({ slug }: { slug: string }) {
     <span
       className="bcc-mono"
       style={{
-        fontSize: 9.5,
+        fontSize: 10,
         fontWeight: 600,
         letterSpacing: "0.17em",
         textTransform: "uppercase",
@@ -294,40 +277,91 @@ function ChainPill({ slug }: { slug: string }) {
  * absorbs whatever height the standing strip gives back when it
  * collapses.
  *
- * Surface plus a halftone, nothing kind-coloured. There is no cover
- * photo: `cover_photo_url` isn't on `Card` yet. The slot is built
- * cover-ready but renders NOTHING until the field lands — deliberately
- * not a placeholder gradient.
+ * Surface plus a halftone, nothing kind-coloured. With a
+ * `cover_photo_url` (structure A row 17; absent on older backends, null
+ * when there is none) the cover replaces the halftone, under a light shade
+ * that keeps the crest's ring readable in both themes. No cover → the
+ * halftone, never a made-up gradient. A cover that fails to load — on
+ * either image path — falls back to the halftone (CardCover).
  */
-function Portrait({
-  card,
-  canEditAvatar,
-}: {
-  card: Card;
-  canEditAvatar: boolean;
-}) {
+function Portrait({ card }: { card: Card }) {
   const showRibbon = !card.is_claimed && card.claim_target !== null;
+  const cover = coverUrl(card.cover_photo_url);
 
   return (
-    // `relative` WITHOUT a z-index — a z-index here creates a stacking
-    // context that flattens the Crest's z-[10]/z-[11] upload + REMOVE
-    // buttons to this wrapper's level, trapping them (unclickable)
-    // beneath the z-5 .bcc-card-body-link nav overlay. See the z-order
-    // comment in globals.css.
+    // `relative` WITHOUT a z-index: a z-index here would create a stacking
+    // context that traps anything interactive inside it beneath the z-5
+    // .bcc-card-body-link nav overlay (see the z-order comment in
+    // globals.css). The card's crest itself is not interactive.
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-      {/* Halftone — theme-aware via --card-dot, purely decorative. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, var(--card-dot) 1px, transparent 1.5px)",
-          backgroundSize: "6px 6px",
-        }}
-      />
-      <Crest card={card} canEditAvatar={canEditAvatar} />
+      {/* Keyed on the URL so a new cover gets a fresh load (and error) state. */}
+      {cover !== null ? <CardCover key={cover} url={cover} /> : <Halftone />}
+      <Crest card={card} />
       {showRibbon && <UnclaimedRibbon />}
     </div>
+  );
+}
+
+/** Halftone — theme-aware via --card-dot, purely decorative. */
+function Halftone() {
+  return (
+    <span
+      aria-hidden
+      data-testid="card-halftone"
+      className="pointer-events-none absolute inset-0"
+      style={{
+        backgroundImage:
+          "radial-gradient(circle, var(--card-dot) 1px, transparent 1.5px)",
+        backgroundSize: "6px 6px",
+      }}
+    />
+  );
+}
+
+/**
+ * An absolute https cover URL, or null (absent, null, blank, or anything
+ * that isn't https — the site is https, so an http image would be blocked
+ * as mixed content anyway).
+ */
+function coverUrl(url: string | null | undefined): string | null {
+  if (typeof url !== "string") return null;
+  const trimmed = url.trim();
+  return /^https:\/\//i.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * The cover photo, decorative (the card's name is the label). WP media
+ * goes through next/image, any other host through FallbackImg — same split
+ * as the Crest. Either way a failed load shows the halftone instead:
+ * next/image through its onError here, FallbackImg through its placeholder.
+ */
+function CardCover({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Halftone />;
+  return (
+    <span aria-hidden data-testid="card-cover" className="pointer-events-none absolute inset-0">
+      {isWpMediaUrl(url) ? (
+        <Image src={url} alt="" fill sizes="316px" className="object-cover" onError={() => setFailed(true)} />
+      ) : (
+        <FallbackImg
+          src={url}
+          fallbackSrc={null}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+          placeholder={<Halftone />}
+        />
+      )}
+      {/* Light shade so the crest's ring reads over any photo. */}
+      <span
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgb(var(--bcc-black-rgb) / 0.08), rgb(var(--bcc-black-rgb) / 0.38))",
+        }}
+      />
+    </span>
   );
 }
 
@@ -356,7 +390,7 @@ function UnclaimedRibbon() {
         transform: "rotate(45deg)",
         background: "var(--bcc-primary)",
         color: "var(--bcc-night)",
-        fontSize: 8.5,
+        fontSize: 10,
         fontWeight: 700,
         letterSpacing: "0.22em",
         padding: "5px 0",
@@ -395,7 +429,10 @@ function Nameplate({
   // §3.1 + /members convention — handles containing `@` are PeepSo-default
   // email-shaped (no real handle picked yet). Rendering "@user@domain.com"
   // reads as broken UI, so the kicker is suppressed until they pick one.
-  const showHandle = !card.handle.includes("@");
+  // A handle the indexer generated is a URL, not a name (contract §3.2):
+  // the page's chain stands in its place, or nothing does.
+  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   // `watchers` is normalised to the floor's word (the server still says
   // "Followers" on entity cards for the same PeepSo graph). `members` and
@@ -420,7 +457,16 @@ function Nameplate({
           className="bcc-mono w-full truncate"
           style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
         >
-          @{card.handle}
+          @{displayHandle(card.handle)}
+        </p>
+      )}
+
+      {chainLine !== null && (
+        <p
+          className="bcc-mono w-full truncate"
+          style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+        >
+          {chainLine}
         </p>
       )}
 
@@ -454,7 +500,7 @@ function Nameplate({
               </span>
               <span
                 className="bcc-mono"
-                style={{ fontSize: 8.5, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
               >
                 {labelFor(stat)}
               </span>
@@ -480,7 +526,7 @@ function Nameplate({
         <span
           className="bcc-mono mt-1.5 inline-flex items-center rounded-sm px-1.5 py-[2px]"
           style={{
-            fontSize: "9px",
+            fontSize: "10px",
             letterSpacing: "0.2em",
             color: "var(--verified)",
             border: "1px solid rgb(var(--verified-rgb) / 0.32)",
@@ -507,10 +553,47 @@ const STATS_COLS: Record<number, string> = {
   3: "grid-cols-3",
 };
 
-function StatsPanel({ stats }: { stats: CardStat[] }) {
+/**
+ * A stat's value: the server's, verbatim (§A2), except a community card's
+ * count of exactly 0, which shows as "—" (community-zero-stat.ts). The dash
+ * is hidden from screen readers, which hear "none" after the label
+ * ("Posts (7d) none") as one run: a role="img" name made each one "graphic"
+ * and repeated the label. The slot and its size stay the same.
+ */
+function StatValue({ stat, kind }: { stat: CardStat; kind: CardKind }) {
+  if (!showsZeroDash(kind, stat)) return <>{stat.value}</>;
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">none</span>
+    </>
+  );
+}
+
+/**
+ * The trust slot while nothing has moved the score (`score_state:
+ * "unscored"`): the words splitStats put in `value`, in mono, so they fit
+ * a third of the card where the 20px stencil number would wrap. The box
+ * keeps the number's 22px line, so every card's stats row is the same
+ * height.
+ */
+function NoScoreYetValue({ text }: { text: string }) {
+  return (
+    <span
+      className="bcc-mono block whitespace-nowrap"
+      style={{ fontSize: 11, lineHeight: "22px", letterSpacing: "0.04em", color: "var(--bcc-text)" }}
+    >
+      {text}
+    </span>
+  );
+}
+
+function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKind; unscored: boolean }) {
   // The server may return more than three; we slice for layout and
-  // never re-derive the values (§A2 — `value` is used verbatim).
-  const visible = stats.slice(0, 3);
+  // never re-derive the values (§A2 — `value` is used verbatim). The one
+  // exception is Trust while nothing has moved it: splitStats swaps in the
+  // words, and they're set smaller here.
+  const visible = stats.slice(0, STATS_ROW_MAX);
   if (visible.length === 0) return null;
   const cols = STATS_COLS[visible.length] ?? "grid-cols-3";
 
@@ -531,16 +614,20 @@ function StatsPanel({ stats }: { stats: CardStat[] }) {
         >
           <span
             className="bcc-mono"
-            style={{ fontSize: 8.5, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+            style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
           >
             {stat.label}
           </span>
-          <span
-            className="bcc-stencil"
-            style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
-          >
-            {stat.value}
-          </span>
+          {unscored && stat.key === TRUST_STAT_KEY ? (
+            <NoScoreYetValue text={stat.value} />
+          ) : (
+            <span
+              className="bcc-stencil"
+              style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
+            >
+              <StatValue stat={stat} kind={kind} />
+            </span>
+          )}
         </div>
       ))}
     </div>

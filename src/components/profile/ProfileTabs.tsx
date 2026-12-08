@@ -420,10 +420,11 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
     key: "network",
     label: "Network",
     children: [
-      // Supporters is who stands behind this operator — a relationship, which
-      // is what this group is about. §J.6: the label is the genus term over
-      // vouches AND backings (contract v1.56), deliberately not named after
-      // either primitive. The `backing` key is unchanged.
+      // Who stands behind this member — a relationship, which is what this
+      // group is about. The panel lists vouches AND backings (contract
+      // v1.56); it was labelled with the genus term "Supporters" (§J.6)
+      // until Phillip's vocabulary (2026-11-24): "Vouches" everywhere.
+      // The `backing` key is unchanged, so deep links keep working.
       { key: "backing",   label: ATTESTATION_COPY.supporters_tab },
       // Direction is load-bearing and was previously buried inside one panel's
       // local state: `watching` → useUserFollowers (people watching this
@@ -567,7 +568,7 @@ export interface ProfileTabsProps {
   /**
    * Self-mirror payload for the owner. PR-11b: drives the Setup tab
    * RELIABILITY sub-tab. Fetched server-side in /u/[handle]/page.tsx
-   * via getMeReliability when isOwner, undefined otherwise. The
+   * via getMeReliability on an owner's direct Reliability link, undefined otherwise. The
    * sub-tab falls back to a soft "unavailable" state when missing.
    */
   reliability?: MeReliabilityResponse | undefined;
@@ -627,8 +628,9 @@ export function ProfileTabs({
 
   // Every viewer — owner and visitor alike — lands on "activity"
   // (Figma Handoff v1 dev note 31, user-approved design). The trust
-  // headline now lives in the TrustHeader above the tabs, so the tab
-  // strip no longer has to carry it by opening on Supporters.
+  // headline lives in the member's header above the tabs
+  // (MemberDetailHeader), so the tab strip no longer has to carry it by
+  // opening on Supporters.
   const fallbackTab: TabKey = "activity";
   const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
   const [active, setActive] = useState<TabKey>(initialTab);

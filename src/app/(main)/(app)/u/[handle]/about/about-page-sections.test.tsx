@@ -36,7 +36,8 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_REDIRECT");
   },
 }));
-vi.mock("@/components/profile/TrustHeader", () => ({ TrustHeader: () => null }));
+// The member's detail header (it replaced TrustHeader, A18); this file tests the sections.
+vi.mock("@/components/profile/MemberDetailHeader", () => ({ MemberDetailHeader: () => null }));
 vi.mock("@/components/profile/about/AboutCard", () => ({
   AboutBackLink: () => null,
 }));

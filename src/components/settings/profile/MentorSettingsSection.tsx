@@ -19,9 +19,9 @@
 
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useProfilePrefs, useUpdateProfilePrefs } from "@/hooks/useProfilePrefs";
-import { isPermissionDenial } from "@/lib/api/errors";
+import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { ProfilePrefs } from "@/lib/api/profile-prefs-endpoints";
-import { BccApiError, type MentorEligibilityReason } from "@/lib/api/types";
+import type { MentorEligibilityReason } from "@/lib/api/types";
 
 /**
  * §γ — paused-listing copy keyed on the stable machine reason. Plain
@@ -105,11 +105,14 @@ function MentorToggle({ prefs }: { prefs: ProfilePrefs }) {
         ? "You meet the requirements — turn this on to appear in the Mentors directory."
         : "You can opt in now. You'll be listed automatically once you reach Veteran rank with Trusted standing.";
 
+  // humanizeCode, so the 401 codes that now say why (bcc_token_expired /
+  // bcc_token_invalid) read as the same "sign in again" copy.
   const errorMessage = mutation.error
-    ? mutation.error instanceof BccApiError &&
-      mutation.error.code === "bcc_unauthorized"
-      ? "Sign in again to change this."
-      : "Couldn't save the mentor setting. Try again."
+    ? humanizeCode(
+        mutation.error,
+        { bcc_unauthorized: "Sign in again to change this." },
+        "Couldn't save the mentor setting. Try again.",
+      )
     : null;
 
   return (
@@ -120,7 +123,7 @@ function MentorToggle({ prefs }: { prefs: ProfilePrefs }) {
             MENTOR LISTING
           </h3>
           <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-            List yourself in the Mentors directory so newer operators can
+            List yourself in the Mentors directory so newer members can
             find you. Listing requires Veteran rank and Trusted standing —
             it pauses automatically whenever you don&apos;t qualify.
           </p>
@@ -139,7 +142,7 @@ function MentorToggle({ prefs }: { prefs: ProfilePrefs }) {
             mutation.reset();
             mutation.mutate({ mentor_opt_in: !optedIn });
           }}
-          className="bcc-mono inline-flex shrink-0 items-center border-2 border-bcc-border-strong px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition motion-reduce:transition-none hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-60"
+          className="bcc-mono inline-flex min-h-[44px] shrink-0 items-center border-2 border-bcc-border-strong px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition motion-reduce:transition-none hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-60"
         >
           {mutation.isPending ? "SAVING…" : optedIn ? "OPTED IN" : "OPTED OUT"}
         </button>

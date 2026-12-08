@@ -7,7 +7,6 @@
  *   - Newest members widget
  *   - Trending hashtags widget
  *   - Suggested members widget
- *   - Ads slot
  *
  * All data widgets are wired to live endpoints (Newest → useMembers
  * default sort = recently joined, public; Trending → useTrendingHashtags;
@@ -18,7 +17,6 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
-import { AdCarousel } from "@/components/layout/AdCarousel";
 import { Avatar } from "@/components/identity/Avatar";
 import { AvatarHovercard } from "@/components/identity/AvatarHovercard";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -43,9 +41,6 @@ export function RightSidebar() {
 
       {/* ── Suggested members ── */}
       <SuggestedWidget />
-
-      {/* ── Ad slot ── */}
-      <AdCarousel />
 
     </div>
   );
@@ -323,7 +318,8 @@ function SuggestedWidget() {
                   className={`bcc-btn bcc-btn-sm ${isFollowing ? "bcc-btn-ghost" : "bcc-btn-outline"}`}
                   style={{ flexShrink: 0, fontSize: 12, padding: "3px 10px" }}
                   disabled={isMutating}
-                  aria-pressed={isFollowing}
+                  // F-261: no aria-pressed on top of a name that swaps
+                  // ("Watch X" / "Stop watching X"); see MemberFollowButton.
                   aria-label={
                     isFollowing
                       ? `Stop watching ${member.display_name}`

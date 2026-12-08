@@ -105,7 +105,11 @@ export function ConfirmDialog({
       closeDisabled={pending}
       panelClassName="max-w-md flex flex-col gap-4"
     >
-      <p className="font-serif text-base text-bcc-text">{body}</p>
+      {/* The Dialog's 44px close target sits in the panel's top-right corner
+          (right-3 top-3) and the title is an aria-label only, so
+          this body is the first line on screen. At phone width (p-6) the
+          right padding keeps the text clear of the whole target. */}
+      <p className="pr-10 font-serif text-base text-bcc-text">{body}</p>
 
       {failed && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">

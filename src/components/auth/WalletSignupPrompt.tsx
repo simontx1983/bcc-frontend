@@ -44,15 +44,29 @@ import { Dialog } from "@/components/ui/Dialog";
 import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
 import { captureAnalyticsEvent, noteSignupCompleted } from "@/lib/analytics/posthog";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
+import { newAccountScope } from "@/lib/auth/new-account-scope";
+import type { ViewerScope } from "@/lib/auth/viewer-scope";
+import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
 
 export interface WalletSignupPromptProps {
   /** Pre-fill the handle input (e.g. if the parent already collected one). Optional. */
   initialHandle?: string;
-  /** Called after the new account is created AND signed in. Parent typically router.replace()s. */
-  onSuccess: () => void;
+  /**
+   * The chain the visitor just tried to sign in with (F-263 M22). The
+   * picker starts on it; the visitor already chose it once.
+   */
+  initialChainSlug?: string;
+  /**
+   * Called after the new account is created AND signed in. Parent routes
+   * to /onboarding (F-332). `scope` is the NEW account's storage scope
+   * (null when the session could not be read), for any hand-off the
+   * parent stores for onboarding.
+   */
+  onSuccess: (scope: ViewerScope) => void;
   /** Called when the user dismisses without completing. Parent should clear its open-state. */
   onDismiss: () => void;
 }
+
 
 export function WalletSignupPrompt(props: WalletSignupPromptProps) {
   const [handle, setHandle] = useState(props.initialHandle ?? "");
@@ -82,7 +96,7 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
       </h2>
       <p className="mt-2 font-serif text-bcc-text-secondary">
         No BCC account is linked to that wallet yet. Pick a handle and we&apos;ll
-        mint one — your wallet stays the credential.
+        create one. You&apos;ll sign in with this wallet, no password needed.
       </p>
 
       <div className="mt-6 flex flex-col gap-4">
@@ -99,7 +113,7 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
               pattern="[a-z0-9\-]{3,20}"
               value={handle}
               onChange={(e) => setHandle(e.target.value.toLowerCase())}
-              className="flex-1 bg-transparent px-2 py-2 font-serif text-bcc-text outline-none"
+              className="min-h-[44px] flex-1 bg-transparent px-2 py-2 font-serif text-bcc-text outline-none"
             />
           </div>
           <span
@@ -118,7 +132,7 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
             maxLength={60}
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
+            className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
           />
         </label>
 
@@ -129,11 +143,11 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
+            className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
           />
           <span className="bcc-mono text-bcc-text-secondary/70">
-            Skipped? We mint a placeholder so password recovery still works if
-            you add one later.
+            It lets you get back in if you lose this wallet. You can add it
+            later.
           </span>
         </label>
 
@@ -145,6 +159,7 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
           mode="signup"
           handle={handle}
           disabled={!handleValid}
+          {...(props.initialChainSlug !== undefined ? { initialChainSlug: props.initialChainSlug } : {})}
           {...(displayName.trim() !== "" ? { displayName } : {})}
           {...(email.trim() !== "" ? { email } : {})}
           // This modal sits on /login, a denied analytics route, so the
@@ -155,14 +170,24 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
           onStart={() => { captureAnalyticsEvent("signup_started", { method: "wallet" }); }}
           onSuccess={() => {
             noteSignupCompleted("wallet");
-            props.onSuccess();
+            void (async () => {
+              const scope = await newAccountScope();
+              // F-332: the server mailed a 6-digit code to this address at
+              // signup. Hand it to onboarding's "Secure your account" step,
+              // under the new account's scope, so the new member can enter
+              // the code without retyping it. Only on success — a failed
+              // signup sent nothing.
+              const trimmedEmail = email.trim();
+              if (trimmedEmail !== "") writePendingRecoveryEmail(trimmedEmail, scope);
+              props.onSuccess(scope);
+            })();
           }}
         />
 
         <button
           type="button"
           onClick={props.onDismiss}
-          className="bcc-mono py-2 text-bcc-text-secondary underline"
+          className="bcc-mono min-h-[44px] py-2 text-bcc-text-secondary underline"
         >
           Cancel
         </button>

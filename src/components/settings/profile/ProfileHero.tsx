@@ -74,6 +74,7 @@ import {
 } from "@/hooks/useUpdateProfile";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const DISPLAY_NAME_MAX = 60;
 
@@ -550,7 +551,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
         {/* Cover banner */}
         <div
           data-bcc-hero="cover"
-          className="relative h-40 w-full overflow-hidden bg-cardstock-deep md:h-56"
+          className="relative h-28 w-full overflow-hidden bg-cardstock-deep md:h-36"
           style={{ aspectRatio: "3 / 1" }}
         >
           {hasCover && isWpMediaUrl(confirmed.cover_photo_url ?? "") ? (
@@ -671,7 +672,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                   savingMedia("cover photo");
                   positionMutation.mutate({ x: posX, y: posY });
                 }}
-                className="bcc-stencil self-start bg-ink px-4 py-1.5 text-[11px] text-cardstock transition disabled:opacity-50"
+                className={`${BUTTON_ROLE.secondary} self-start`}
               >
                 Save position
               </button>
@@ -722,12 +723,28 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                   setNameDraft(e.target.value);
                   setNameError(null);
                 }}
-                className="bcc-stencil w-64 bg-bcc-surface-raised px-2 py-1 text-2xl text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
+                // Save is disabled while the name is unchanged, which also
+                // blocks Enter — Escape is the keyboard way out.
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setNameEditing(false);
+                    setNameError(null);
+                  }
+                }}
+                className="bcc-stencil w-64 rounded-[4px] border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-2xl text-bcc-text focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
               />
               <button
                 type="submit"
-                disabled={nameMutation.isPending}
-                className="bcc-stencil bg-ink px-3 py-1.5 text-[11px] text-cardstock transition disabled:opacity-50"
+                // Disabled until the name actually changes (Figma Profile
+                // Settings). Cancel still closes the editor. Active stays ink:
+                // the on-accent foreground is reserved for safety grounds (see
+                // solid-safety-foreground.test.ts).
+                disabled={
+                  nameMutation.isPending ||
+                  nameDraft.trim() === confirmed.display_name.trim()
+                }
+                className={BUTTON_ROLE.primary}
               >
                 {nameMutation.isPending ? "Saving…" : "Save"}
               </button>

@@ -90,7 +90,9 @@ const CSS_CONSUMERS = [
 const TSX_CONSUMERS = [
   "src/components/admin/ModerationQueue.tsx",
   "src/components/blog/StatusToggle.tsx",
-  "src/components/ui/FilterChipRow.tsx",
+  // The chip class moved from FilterChipRow.tsx into the plain filter kit
+  // (vibe audit #9), so server pages can use it.
+  "src/components/ui/filter-kit.ts",
 ] as const;
 
 // ─────────────────────────────────────────────────────────────────────────

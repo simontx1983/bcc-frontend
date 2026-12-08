@@ -36,6 +36,8 @@
 
 import { BookMarked } from "lucide-react";
 import { useRouter } from "next/navigation";
+
+import { takeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
@@ -181,9 +183,12 @@ export function DopamineStep({
   useEffect(() => {
     if (!holdElapsed) return;
     if (save.status === "saved") {
-      router.replace("/");
+      // A deep link the visitor signed up from (F-332), else the Floor.
+      // Read under the viewer's own scope: another member's stored target
+      // is never followed.
+      router.replace(takeOnboardingReturnTo(scope) ?? "/");
     }
-  }, [holdElapsed, save.status, router]);
+  }, [holdElapsed, save.status, router, scope]);
 
   if (save.status === "error") {
     return (
@@ -313,11 +318,7 @@ function tierClassName(tier: ReputationTier): string {
   // chip class now, including risky, which the retired rarity set could
   // not express at all.
   switch (tier) {
-    // `elite` is the legacy wire name for the same band — both map to the
-    // one chip class so either value renders identically during the
-    // bcc-trust rename window.
-    case "proven":
-    case "elite":   return "proven";
+    case "elite":   return "elite";
     case "trusted": return "trusted";
     case "neutral": return "neutral";
     case "caution": return "caution";

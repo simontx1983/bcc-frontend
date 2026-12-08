@@ -36,6 +36,22 @@
  * we render existing groups read-only but don't expose the
  * multi-recipient picker). PeepSo's native UI still creates groups
  * the old-fashioned way.
+ *
+ * F-319:
+ *  - M-me5: TO and MESSAGE were bare spans over placeholder-only fields,
+ *    so the fields had no name. MESSAGE is the textarea's label. TO names
+ *    the whole recipient section as a group (its search box, a picked
+ *    recipient's chip, or a pinned member loading), and the search box by
+ *    the same text: a <label for> pointed at the search box alone, which
+ *    isn't rendered while a chip or a loading pin shows.
+ *  - M-me6: a ?to_user pin showed nothing while it loaded, and a failure
+ *    other than a private profile fell back to the picker without a word.
+ *    The picker was open meanwhile, so a pin landing late replaced a
+ *    recipient the viewer had already picked. Now the pin says it is
+ *    loading and keeps the picker shut (as the validator pin does), says
+ *    when it failed, and a manual pick drops the pin for good. CHANGE
+ *    also clears the last send error, which belonged to the old recipient.
+ *  - Signed out, the page links to sign in and come back (?to_user kept).
  */
 
 import type { Route } from "next";
@@ -50,15 +66,30 @@ import { useCardEntity } from "@/hooks/useCardEntity";
 import { useMembers } from "@/hooks/useMembers";
 import { useStartConversationMutation } from "@/hooks/useStartConversation";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
   MESSAGE_BODY_MAX_LENGTH,
   type Card,
+  type CardPermissionEntry,
 } from "@/lib/api/types";
+import { resolveDmGate, type DmGate } from "@/lib/validators/messaging";
 
 const SEARCH_DEBOUNCE_MS = 250;
 const PER_PAGE = 12;
 
+/** The TO heading: names the recipient section and its search box (M-me5). */
+const TO_LABEL_ID = "new-message-to-label";
+/** The search box's own words, after TO (RA2's #372 nit). */
+const TO_SEARCH_HINT_ID = "new-message-to-search";
+/** The search box, so a click on the visible TO can focus it. */
+const TO_INPUT_ID = "new-message-to";
+
 /** Shown after a send that parked in the unclaimed-page queue. */
+/** The link after the queued confirmation (F-319 L-me2). */
+const SEE_QUEUED_COPY = "See it in Queued";
+
 const QUEUED_CONFIRMATION =
   "Message queued. It will be delivered when the validator is claimed by a verified operator.";
 
@@ -94,6 +125,7 @@ function NewMessagePageContent() {
   const searchParams = useSearchParams();
   const session = useSession();
   const isAuthed = session.status === "authenticated";
+  const signIn = useSignInLink("/messages/new");
 
   const [recipient, setRecipient] = useState<Card | null>(null);
   const [pinCleared, setPinCleared] = useState(false);
@@ -158,6 +190,11 @@ function NewMessagePageContent() {
       : null;
 
   const activeRecipient = pinnedCard ?? pinnedUserCard ?? recipient;
+  // M-me6: while a member pin loads, the picker stays shut, so a pin that
+  // lands late can't replace a recipient picked meanwhile.
+  const userPinLoading = wantsUserPin && pinnedUserQuery.isPending;
+  const userPinFailed =
+    wantsUserPin && pinnedUserQuery.isError && !isProfilePrivate(pinnedUserQuery.error);
 
   // Debounce the search input → debouncedSearch.
   const debounceRef = useRef<number | null>(null);
@@ -222,13 +259,22 @@ function NewMessagePageContent() {
   });
 
   const trimmed = body.trim();
+  // F-246: a member card now carries the viewer's live DM gate to that
+  // person, so a refusal shows when they are picked — not after the user
+  // has written a whole message. Pinned PAGES keep their own path (the
+  // server routes them to an operator inbox or the queue at send time).
+  const personGate =
+    pinnedCard === null && activeRecipient !== null
+      ? resolveDmGate(cardMessageGate(activeRecipient))
+      : ({ kind: "allowed" } as const);
   const canSend = useMemo(
     () =>
       activeRecipient !== null &&
+      personGate.kind === "allowed" &&
       trimmed !== "" &&
       body.length <= MESSAGE_BODY_MAX_LENGTH &&
       !mutation.isPending,
-    [activeRecipient, trimmed, body.length, mutation.isPending],
+    [activeRecipient, personGate.kind, trimmed, body.length, mutation.isPending],
   );
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -260,6 +306,8 @@ function NewMessagePageContent() {
     setSearchInput("");
     setDebouncedSearch("");
     setQueuedNotice(null);
+    // The last send's error was about the recipient being replaced.
+    setError(null);
   };
 
   // Server-owned composer notice: names the real destination before the
@@ -279,13 +327,14 @@ function NewMessagePageContent() {
   }, [pinnedCard]);
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label={"DIRECT \u00a0//\u00a0 NEW"} />
 
       <header className="mx-auto max-w-3xl px-2 sm:px-3 pt-12">
         <Link
           href={"/messages" as Route}
-          className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text"
+          // F-319 (L-me1): a 44px tap target without changing its look.
+          className={`${HIT_AREA_44} bcc-mono inline-block text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text`}
         >
           ← INBOX
         </Link>
@@ -299,15 +348,47 @@ function NewMessagePageContent() {
 
       <section className="mx-auto mt-10 max-w-3xl px-2 sm:px-3">
         {!isAuthed && session.status !== "loading" && (
-          <p className="bcc-mono text-bcc-text-secondary">Sign in to start a conversation.</p>
+          <p className="bcc-mono text-bcc-text-secondary">
+            <Link href={signIn.href} onClick={signIn.onClick} className="text-bcc-text underline underline-offset-2">
+              Sign in
+            </Link>{" "}
+            to start a conversation.
+          </p>
         )}
 
         {isAuthed && (
           <form onSubmit={submit} className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-              <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+            <div role="group" aria-labelledby={TO_LABEL_ID} className="flex flex-col gap-2">
+              {/* A click on the visible TO focuses the search box when it is
+                  shown, as a <label> would (RA2's #372 nit); with a chip
+                  or a loading pin there is no box, and nothing happens. */}
+              <span
+                id={TO_LABEL_ID}
+                onClick={() => document.getElementById(TO_INPUT_ID)?.focus()}
+                className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
+              >
                 TO
               </span>
+              {userPinLoading && (
+                <p className="bcc-mono text-[10px] tracking-[0.16em] text-bcc-text-secondary">
+                  Loading member…
+                </p>
+              )}
+
+              {userPinFailed && (
+                <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
+                  {humanizeCode(
+                    pinnedUserQuery.error,
+                    {
+                      bcc_not_found: "That member no longer exists. Pick a recipient instead.",
+                      bcc_unauthorized:
+                        "Your session expired — sign in again to message this member.",
+                    },
+                    "Couldn't load that member. Pick a recipient instead.",
+                  )}
+                </p>
+              )}
+
               {wantsPin && pinnedQuery.isPending && (
                 <p className="bcc-mono text-[10px] tracking-[0.16em] text-cardstock-deep/50">
                   Loading validator…
@@ -340,18 +421,27 @@ function NewMessagePageContent() {
                 </p>
               )}
 
+              {activeRecipient !== null && personGate.kind !== "allowed" && (
+                <p role="status" className="bcc-mono order-last text-[11px] leading-snug text-bcc-text-secondary">
+                  {dmGateCopy(personGate)}
+                </p>
+              )}
               {activeRecipient !== null ? (
                 <SelectedRecipient
                   recipient={activeRecipient}
                   onClear={clearRecipient}
                 />
               ) : (
-                (!wantsPin || pinnedQuery.isError) && (
+                (!wantsPin || pinnedQuery.isError) &&
+                !userPinLoading && (
                   <RecipientPicker
                     searchInput={searchInput}
                     onSearchChange={setSearchInput}
                     query={memberQuery}
                     onSelect={(m) => {
+                      // A manual pick wins: drop any pin, so one that
+                      // resolves later (a refetch) can't replace it.
+                      setPinCleared(true);
                       setRecipient(m);
                       setSearchInput("");
                     }}
@@ -367,9 +457,12 @@ function NewMessagePageContent() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+              <label
+                htmlFor="new-message-body"
+                className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
+              >
                 MESSAGE
-              </span>
+              </label>
               <textarea
                 id="new-message-body"
                 aria-describedby="new-message-counter"
@@ -402,17 +495,29 @@ function NewMessagePageContent() {
               </p>
             )}
 
-            {queuedNotice !== null && (
-              <p role="status" className="bcc-mono text-[11px] text-cardstock">
-                {queuedNotice}
-              </p>
-            )}
+            {/* F-319 (L-me2): the confirmation links to where the message
+                now waits. The region is mounted empty and filled per send
+                (#328), so it is announced; a polite region with no role, so
+                an idle one adds no match to the page's getByRole("status"). */}
+            <p aria-live="polite" aria-atomic="true" className="bcc-mono text-[11px] text-cardstock">
+              {queuedNotice !== null && (
+                <span>
+                  {queuedNotice}{" "}
+                  <Link
+                    href={"/messages?tab=queued" as Route}
+                    className="underline underline-offset-2"
+                  >
+                    {SEE_QUEUED_COPY}
+                  </Link>
+                </span>
+              )}
+            </p>
 
             <div>
               <button
                 type="submit"
                 disabled={!canSend}
-                className="bcc-mono inline-flex items-center gap-2 border-2 border-bcc-border px-3 py-1.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover hover:border-bcc-border-strong disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                className={BUTTON_ROLE.primary}
               >
                 {mutation.isPending ? "SENDING…" : "SEND →"}
               </button>
@@ -420,7 +525,7 @@ function NewMessagePageContent() {
           </form>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -462,7 +567,8 @@ function SelectedRecipient({
       <button
         type="button"
         onClick={onClear}
-        className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text"
+        // F-319 (L-me1): a 44px tap target without changing its look.
+        className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text`}
       >
         CHANGE
       </button>
@@ -483,7 +589,12 @@ function RecipientPicker({
 }) {
   return (
     <div className="flex flex-col gap-2">
+      <span id={TO_SEARCH_HINT_ID} className="sr-only">
+        search members
+      </span>
       <input
+        id={TO_INPUT_ID}
+        aria-labelledby={`${TO_LABEL_ID} ${TO_SEARCH_HINT_ID}`}
         type="search"
         value={searchInput}
         onChange={(e) => onSearchChange(e.target.value)}
@@ -512,12 +623,25 @@ function RecipientPicker({
 
       {searchInput.length >= 2 && query.isSuccess && query.data.items.length > 0 && (
         <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
-          {query.data.items.map((m) => (
+          {query.data.items.map((m) => {
+            const gate = resolveDmGate(cardMessageGate(m));
+            // Your own card: nothing to pick.
+            if (gate.kind === "self") return null;
+            const unavailable = gate.kind !== "allowed";
+            const reasonId = `recipient-reason-${m.id}`;
+            return (
             <li key={m.id}>
               <button
                 type="button"
-                onClick={() => onSelect(m)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-bcc-surface-hover"
+                onClick={() => {
+                  if (!unavailable) onSelect(m);
+                }}
+                aria-disabled={unavailable || undefined}
+                aria-describedby={unavailable ? reasonId : undefined}
+                className={
+                  "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition " +
+                  (unavailable ? "cursor-not-allowed opacity-60" : "hover:bg-bcc-surface-hover")
+                }
               >
                 <Avatar
                   avatarUrl={m.crest.image_url}
@@ -534,13 +658,33 @@ function RecipientPicker({
                   <p className="bcc-mono truncate text-[10px] tracking-[0.16em] text-bcc-text-secondary">
                     @{m.handle}
                   </p>
+                  {unavailable && (
+                    <p id={reasonId} className="bcc-mono text-[10px] leading-snug text-bcc-text-secondary">
+                      {dmGateCopy(gate)}
+                    </p>
+                  )}
                 </div>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </div>
   );
 }
 
+/** The member card's DM gate (F-246), read defensively. */
+function cardMessageGate(card: Card): CardPermissionEntry | undefined {
+  const entry = (card.permissions as { can_message?: unknown } | null | undefined)?.can_message;
+  if (entry === null || typeof entry !== "object") return undefined;
+  const e = entry as Partial<CardPermissionEntry>;
+  return typeof e.allowed === "boolean"
+    ? { allowed: e.allowed, unlock_hint: e.unlock_hint ?? null, reason_code: e.reason_code ?? null }
+    : undefined;
+}
+
+/** Copy for an unavailable DM gate: the server's hint, or one neutral line. */
+function dmGateCopy(gate: DmGate): string {
+  return gate.kind === "hint" ? gate.hint : "You can't message this person.";
+}

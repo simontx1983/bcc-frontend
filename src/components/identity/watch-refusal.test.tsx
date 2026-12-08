@@ -90,7 +90,6 @@ vi.mock("@/hooks/useSuggestedMembers", () => ({
     isError: false,
   }),
 }));
-vi.mock("@/components/layout/AdCarousel", () => ({ AdCarousel: () => null }));
 vi.mock("@/components/identity/AvatarHovercard", () => ({ AvatarHovercard: () => null }));
 
 // CardGrid: a stand-in card whose button calls onPull, so the grid's own

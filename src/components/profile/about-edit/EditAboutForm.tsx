@@ -286,7 +286,7 @@ export function EditAboutForm({
               one switch above (show_groups_on_profile) covers every Hall
               AND every group on the profile. */}
           {halls.length > 0 ? (
-            <MembershipRows rows={halls} isHall layout="inline" />
+            <MembershipRows rows={halls} layout="inline" />
           ) : (
             <p className={NOTE_CLASS}>No Halls to show.</p>
           )}

@@ -39,6 +39,8 @@ import {
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
+import { CARD_BIO_HINT } from "@/lib/copy/card";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 /**
  * `bcc_invalid_request` on THIS mutation can only mean the bio was too
@@ -153,7 +155,7 @@ export function BioEditor({ profile }: BioEditorProps) {
           ABOUT YOU
         </label>
         <p id={helpId} className="bcc-mono text-[10px] text-bcc-text-secondary">
-          A short introduction shown at the top of your profile.
+          A short introduction shown at the top of your profile. {CARD_BIO_HINT}
         </p>
         <textarea
           id={fieldId}
@@ -167,7 +169,7 @@ export function BioEditor({ profile }: BioEditorProps) {
           rows={4}
           aria-describedby={helpId}
           placeholder="What do you work on?"
-          className="w-full resize-y border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+          className="w-full resize-y rounded-[4px] border border-bcc-input-border bg-bcc-input-bg px-4 py-3 font-serif text-[16px] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
         />
 
         <div className="flex items-center justify-between gap-3">
@@ -185,7 +187,7 @@ export function BioEditor({ profile }: BioEditorProps) {
           <button
             type="submit"
             disabled={mutation.isPending || !isDirty}
-            className="bcc-stencil bg-ink px-4 py-1.5 text-[11px] text-cardstock transition disabled:opacity-40"
+            className={BUTTON_ROLE.primary}
           >
             {mutation.isPending ? "Saving…" : "Save"}
           </button>

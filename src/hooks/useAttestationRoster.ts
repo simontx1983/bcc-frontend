@@ -25,6 +25,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { retryUnlessProfilePrivate } from "@/lib/api/errors";
+
 import {
   getAttestationRoster,
   type AttestationRosterParams,
@@ -60,6 +62,8 @@ export function useAttestationRoster(
   data: AttestationRosterResponse | undefined;
   isLoading: boolean;
   error: BccApiError | null;
+  /** Read again: the Retry of a failed read. */
+  retry: () => void;
 } {
   const enabled =
     targetKind !== undefined && targetId !== undefined && targetId > 0;
@@ -77,6 +81,8 @@ export function useAttestationRoster(
     },
     enabled,
     staleTime: STALE_TIME_MS,
+    // A member's private profile (v1.168) is answered after ONE request.
+    retry: retryUnlessProfilePrivate,
     ...(seed !== undefined
       ? { initialData: seed.data, initialDataUpdatedAt: seed.updatedAt }
       : {}),
@@ -86,5 +92,6 @@ export function useAttestationRoster(
     data: query.data,
     isLoading: query.isLoading,
     error: query.error ?? null,
+    retry: () => void query.refetch(),
   };
 }

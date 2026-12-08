@@ -6,6 +6,12 @@
  * Reads `id` from the dynamic route segment, renders the participants
  * header + paginated message bubbles + composer. The thread auto-marks
  * messages viewed on every load (server side-effect of the GET).
+ *
+ * F-319 (M-me4): loading was a bare text line, and a signed-out visitor
+ * got plain text with no way on, under a heading stuck on "Loading…". The
+ * load is now the house Skeleton (busy, with a screen-reader line), a
+ * signed-out visitor gets a link to sign in and come back to this thread,
+ * and the heading says "Loading…" only while something is loading.
  */
 
 import type { Route } from "next";
@@ -18,7 +24,11 @@ import { RouteRail } from "@/components/layout/RouteRail";
 import { MessageComposer } from "@/components/messages/MessageComposer";
 import { ThreadView } from "@/components/messages/ThreadView";
 import { useConversation } from "@/hooks/useConversation";
-import { humanizeCode } from "@/lib/api/errors";
+import { LoadFailure } from "@/components/ui/LoadFailure";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
 
 export default function ConversationPage() {
   const params = useParams<{ id: string }>();
@@ -38,26 +48,29 @@ export default function ConversationPage() {
   // The thread scrolls this (the composer) into view with the newest
   // message, so the reply box is never left below the fold.
   const composerRef = useRef<HTMLDivElement>(null);
+  const signIn = useSignInLink("/messages");
+  const loading = session.status === "loading" || (isAuthed && query.isPending);
 
   if (!validId) {
     return (
-      <main className="pb-24">
+      <div className="pb-24">
         <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label="UNKNOWN" />
         <section className="mx-auto mt-10 max-w-3xl px-2 sm:px-3">
           <NotFound />
         </section>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label={resolveRailTitle(query)} />
 
       <header className="mx-auto max-w-3xl px-2 sm:px-3 pt-12">
         <Link
           href={"/messages" as Route}
-          className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text"
+          // F-319 (L-me1): a 44px tap target without changing its look.
+          className={`${HIT_AREA_44} bcc-mono inline-block text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text`}
         >
           ← INBOX
         </Link>
@@ -65,7 +78,11 @@ export default function ConversationPage() {
           className="bcc-stencil mt-3 text-bcc-text leading-[0.95]"
           style={{ fontSize: "clamp(1.5rem, 4vw, 2.5rem)" }}
         >
-          {query.isSuccess ? resolveTitle(query.data.conversation) : "Loading…"}
+          {query.isSuccess
+            ? resolveTitle(query.data.conversation)
+            : loading
+              ? "Loading…"
+              : "Conversation"}
         </h1>
         {query.isSuccess && query.data.conversation.is_group && (
           <p className="mt-2 bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
@@ -76,20 +93,24 @@ export default function ConversationPage() {
 
       <section className="mx-auto mt-8 max-w-3xl px-2 sm:px-3">
         {!isAuthed && session.status !== "loading" && (
-          <p className="bcc-mono text-bcc-text-secondary">Sign in to view this conversation.</p>
+          <p className="bcc-mono text-bcc-text-secondary">
+            <Link href={signIn.href} onClick={signIn.onClick} className="text-bcc-text underline underline-offset-2">
+              Sign in
+            </Link>{" "}
+            to view this conversation.
+          </p>
         )}
 
-        {isAuthed && query.isPending && (
-          <p className="bcc-mono text-bcc-text-secondary">Loading conversation…</p>
-        )}
+        {isAuthed && query.isPending && <ThreadSkeleton />}
 
         {isAuthed && query.isError && (query.error.code === "bcc_not_found"
           ? <NotFound />
           : (
+            // F-300: a failed read is a 503 now (it used to look like an
+            // empty thread). Retryable unless it is a permission denial.
             <div className="bcc-paper p-6">
-              <p role="alert" className="bcc-mono text-bcc-text-error">
-                {/* §γ — copy is keyed on err.code; never render err.message. */}
-                {humanizeCode(
+              <LoadFailure
+                message={humanizeCode(
                   query.error,
                   {
                     bcc_unauthorized:
@@ -101,7 +122,14 @@ export default function ConversationPage() {
                   },
                   "Couldn't load this conversation. Try again in a moment.",
                 )}
-              </p>
+                {...(isPermissionDenial(query.error) ||
+                // No retry on a sign-in failure. Keyed on the 401 status, not
+                // the code: since bcc-trust F-288 a 401 can say
+                // bcc_token_expired / bcc_token_invalid instead.
+                query.error.status === 401
+                  ? {}
+                  : { onRetry: () => void query.refetch() })}
+              />
             </div>
           ))}
 
@@ -114,12 +142,27 @@ export default function ConversationPage() {
               bottomAnchorRef={composerRef}
             />
             <div ref={composerRef} className="mt-6">
-              <MessageComposer conversationId={conversationId} />
+              <MessageComposer
+                conversationId={conversationId}
+                canReply={query.data.conversation.can_reply}
+              />
             </div>
           </>
         )}
       </section>
-    </main>
+    </div>
+  );
+}
+
+/** Bubble-shaped placeholders, alternating sides like a thread. */
+function ThreadSkeleton() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-4">
+      <p className="sr-only">Loading conversation…</p>
+      <Skeleton className="h-12 w-3/5" />
+      <Skeleton className="ml-auto h-16 w-2/3" />
+      <Skeleton className="h-10 w-1/2" />
+    </div>
   );
 }
 
