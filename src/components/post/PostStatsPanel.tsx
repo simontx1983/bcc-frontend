@@ -25,6 +25,9 @@ import { useId, useState } from "react";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { usePostAnalytics } from "@/hooks/usePostAnalytics";
+// The one number format for a post's counts, shared with the public view
+// count on the post itself (PostActionBar).
+import { formatCount } from "@/lib/format";
 import type {
   PostAnalyticsEngagement,
   PostAnalyticsReach,
@@ -80,17 +83,6 @@ export const POST_VIEW_SOURCE_LABELS: Record<PostViewSource, string> = {
 
 /** Where SEE YOUR STANDING goes: the dedicated Standing page (main agent, 12-02). */
 export const STANDING_HREF = "/me/progression";
-
-/**
- * The panel's one number format: as written below 10,000, then compact with
- * one decimal (12.4k, 1.2M). Rounds DOWN, so a count is never overstated.
- */
-export function formatStatCount(n: number): string {
-  if (n < 10_000) return n.toLocaleString();
-  const [value, unit] = n < 1_000_000 ? [n / 1_000, "k"] : [n / 1_000_000, "M"];
-  const oneDecimal = Math.floor(value * 10) / 10;
-  return `${Number.isInteger(oneDecimal) ? oneDecimal.toFixed(0) : oneDecimal.toFixed(1)}${unit}`;
-}
 
 /** `rate × 100`, one decimal. Only ever called with a non-null rate. */
 export function formatRate(rate: number): string {
@@ -201,12 +193,12 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
   return (
     <Section title={POST_STATS_COPY.reach}>
       <dl className="grid grid-cols-2 gap-px border border-bcc-border bg-bcc-border sm:grid-cols-3">
-        <Stat label={POST_STATS_COPY.views} value={formatStatCount(reach.views)} />
-        <Stat label={POST_STATS_COPY.dailyUniques} value={formatStatCount(reach.daily_unique_viewers)} />
+        <Stat label={POST_STATS_COPY.views} value={formatCount(reach.views)} />
+        <Stat label={POST_STATS_COPY.dailyUniques} value={formatCount(reach.daily_unique_viewers)} />
         {/* Two across below sm: the odd third cell spans the row. */}
         <Stat
           label={POST_STATS_COPY.profileVisits}
-          value={formatStatCount(reach.profile_visits)}
+          value={formatCount(reach.profile_visits)}
           className="col-span-2 sm:col-span-1"
         />
       </dl>
@@ -231,9 +223,9 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
                   <th scope="row" className="py-1.5 text-left font-serif text-[14px] font-normal text-bcc-text">
                     {POST_VIEW_SOURCE_LABELS[source]}
                   </th>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatStatCount(f.views)}</td>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatStatCount(f.daily_unique_viewers)}</td>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatStatCount(f.profile_visits)}</td>
+                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatCount(f.views)}</td>
+                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatCount(f.daily_unique_viewers)}</td>
+                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">{formatCount(f.profile_visits)}</td>
                 </tr>
               ))}
             </tbody>
@@ -247,8 +239,8 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
                 <div key={source} className="flex flex-wrap items-baseline gap-x-2">
                   <dt className="font-serif text-[14px] text-bcc-text">{POST_VIEW_SOURCE_LABELS[source]}</dt>
                   <dd className="bcc-mono text-[12px] tabular-nums text-bcc-text">
-                    {formatStatCount(f.views)} views · {formatStatCount(f.daily_unique_viewers)} daily ·{" "}
-                    {formatStatCount(f.profile_visits)} profile visits
+                    {formatCount(f.views)} views · {formatCount(f.daily_unique_viewers)} daily ·{" "}
+                    {formatCount(f.profile_visits)} profile visits
                   </dd>
                 </div>
               ))}
@@ -297,7 +289,7 @@ function EngagementSection({ engagement, reach }: { engagement: PostAnalyticsEng
             return n === null ? (
               <Stat key={key} label={POST_STATS_COPY[key]} value="—" sub={POST_STATS_COPY.couldntRead} />
             ) : (
-              <Stat key={key} label={POST_STATS_COPY[key]} value={formatStatCount(n)} />
+              <Stat key={key} label={POST_STATS_COPY[key]} value={formatCount(n)} />
             );
           })}
         </dl>

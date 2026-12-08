@@ -35,9 +35,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { PostStatsPanel, POST_STATS_COPY, formatStatCount, formatRate, STANDING_HREF } = await import(
+const { PostStatsPanel, POST_STATS_COPY, formatRate, STANDING_HREF } = await import(
   "@/components/post/PostStatsPanel"
 );
+const { formatCount } = await import("@/lib/format");
 
 /** The contract's own example, as a base to vary. */
 function analytics(over: Partial<PostAnalytics> = {}): PostAnalytics {
@@ -292,12 +293,14 @@ describe("the request failing", () => {
 
 describe("numbers", () => {
   it("as written below 10,000, then compact with one decimal, rounded down", () => {
-    expect(formatStatCount(0)).toBe("0");
-    expect(formatStatCount(9_999)).toBe((9_999).toLocaleString());
-    expect(formatStatCount(10_000)).toBe("10k");
-    expect(formatStatCount(12_499)).toBe("12.4k");
-    expect(formatStatCount(999_999)).toBe("999.9k");
-    expect(formatStatCount(1_200_000)).toBe("1.2M");
+    expect(formatCount(0)).toBe("0");
+    // A fixed separator, whatever the runtime's locale: the same figure on
+    // the server and in the browser.
+    expect(formatCount(9_999)).toBe("9,999");
+    expect(formatCount(10_000)).toBe("10k");
+    expect(formatCount(12_499)).toBe("12.4k");
+    expect(formatCount(999_999)).toBe("999.9k");
+    expect(formatCount(1_200_000)).toBe("1.2M");
     expect(formatRate(0.1957)).toBe("19.6%");
   });
 
