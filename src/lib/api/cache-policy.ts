@@ -22,3 +22,12 @@
 
 /** Anonymous SSR view-model fetches (public profile / entity pages, metadata). */
 export const ANON_SSR_REVALIDATE_SECONDS = 60;
+
+/**
+ * The landing page's reputation ledger, GET /floor/ledger (contract §4.36).
+ * The endpoint answers `Cache-Control: public, max-age=300` and its server
+ * object cache keeps the same 300 s, so this copy goes stale with them. The
+ * answer is viewer-independent by contract, so one cached copy for every
+ * reader is safe.
+ */
+export const FLOOR_LEDGER_REVALIDATE_SECONDS = 300;

@@ -110,7 +110,7 @@ function ValidatorsPageContent() {
   // API calls per keystroke. `kind` is always "validator" here.
 
   return (
-    <main className="bcc-page-wide pb-24">
+    <div className="bcc-page-wide pb-24">
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={"FILE INDEX \u00a0//\u00a0 ALL VALIDATORS"} />
 
       <SectionHeader
@@ -123,24 +123,19 @@ function ValidatorsPageContent() {
 
       <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
 
-      <div className="mx-auto mt-8 grid max-w-[1560px] grid-cols-1 gap-8 px-7 lg:grid-cols-[300px_1fr]">
-        {/* The <aside> stretches to the grid-row height; the INNER wrapper
-            is the sticky element. (Sticky on the grid item itself is
-            ignored by the browser — it must be a normal block child.) Its
-            top clears the fixed header (--bcc-header-h) plus the compact,
-            single-line ActiveFiltersStrip, so the panel's SEARCH field is
-            never hidden behind the strip when the grid is scrolled. */}
-        <aside>
-          <div className="lg:sticky lg:top-[calc(var(--bcc-header-h)+4rem)]">
-            <ValidatorFilters value={filters} onChange={handleChange} />
-          </div>
-        </aside>
+      {/* Filters in a bar above the grid, as Members has them (vibe audit
+          #8): a 300px side panel left the grid one card wide at 1440. The
+          sticky ActiveFiltersStrip above still says what's applied while
+          the grid scrolls. */}
+      <div className="mx-auto mt-5 flex max-w-[1560px] flex-col gap-5 px-4 sm:px-7">
+        <ValidatorFilters value={filters} onChange={handleChange} />
 
-        <section>
+        <section aria-labelledby="explore-results-heading">
+          <h2 id="explore-results-heading" className="sr-only">Validator results</h2>
           <DirectoryResults filters={filtersFromUrl} />
         </section>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -171,6 +166,8 @@ function ActiveFiltersStrip({
     filters.tier !== null ||
     (filters.status ?? null) !== null;
 
+  if (!hasAny) return null;
+
   return (
     // Sticky so CLEAR ALL stays reachable without scrolling back to the
     // top. Anchors to the .bcc-col-center scroll container; top parks it
@@ -179,15 +176,11 @@ function ActiveFiltersStrip({
     // (chips scroll horizontally, CLEAR ALL pinned) so the sticky band
     // stays short — a wrapping multi-row band would swallow the filter
     // panel's SEARCH field on short result sets.
-    <div className="sticky top-[var(--bcc-header-h)] z-10 mt-10 border-y border-dashed border-bcc-border bg-[var(--bcc-bg)]">
-      <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-7 py-3">
+    <div className="sticky top-[var(--bcc-header-h)] z-10 mt-5 border-y border-dashed border-bcc-border bg-[var(--bcc-bg)]">
+      <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-4 py-2 sm:px-7">
         <span className="bcc-mono shrink-0 text-bcc-text-secondary">FILTER //</span>
 
         <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {!hasAny && (
-            <span className="bcc-mono shrink-0 text-bcc-text-secondary">SHOWING ALL</span>
-          )}
-
           {filters.chain !== null && (
             <FilterChip
               label={`CHAIN · ${filters.chain.toUpperCase()}`}
@@ -224,7 +217,7 @@ function ActiveFiltersStrip({
           <button
             type="button"
             onClick={onClearAll}
-            className="bcc-mono shrink-0 text-bcc-text-safety hover:underline"
+            className="bcc-mono min-h-[44px] shrink-0 text-bcc-text-safety hover:underline"
           >
             CLEAR ALL
           </button>
@@ -240,7 +233,7 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
       type="button"
       onClick={onClear}
       aria-label={`Clear filter ${label}`}
-      className="bcc-mono inline-flex shrink-0 items-center gap-2 whitespace-nowrap border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
+      className="bcc-mono inline-flex min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
     >
       <span>{label}</span>
       <span aria-hidden className="text-bcc-text-muted">✕</span>

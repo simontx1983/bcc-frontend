@@ -18,6 +18,7 @@ import {
   Bell,
   ChevronDown,
   Compass,
+  Globe,
   LogOut,
   MessageSquare,
   Moon,
@@ -41,6 +42,7 @@ import { NotificationsPanel } from "@/components/notifications/NotificationsPane
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { requestTour, SHOW_ME_AROUND_HREF, SHOW_ME_AROUND_TOUR } from "@/lib/tour/replay";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { useUnreadCount } from "@/hooks/useNotifications";
 import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
 import { useUnreadMessageCount } from "@/hooks/useUnreadMessageCount";
@@ -63,123 +65,6 @@ const SignOutModal = dynamic(
 export type ShiftStatus = "on_duty" | "quiet" | "off";
 
 // ── Shared modal dismiss hook ─────────────────────────────────────────────────
-
-const POPOVER_FOCUSABLE =
-  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-
-/**
- * Shared behaviour for the four header pop-ups (theme, messages,
- * notifications, avatar menu).
- *
- * F-325: they used to open without moving focus, let Tab walk out of them
- * (and, because they render after the avatar button, Tab from the bell
- * reached the avatar before the bell's own panel), and Esc closed them
- * leaving focus on <body>. Now, while open:
- *   - focus moves into the panel (its first control, else the panel);
- *   - Tab / Shift+Tab cycle inside it;
- *   - Esc closes it and returns focus to its trigger button;
- *   - a click outside closes it (focus stays where the click put it);
- *   - `menu: true` (the avatar menu) adds ArrowUp / ArrowDown / Home / End
- *     between its menu items.
- */
-function useModalDismiss(
-  modalRef: React.RefObject<HTMLDivElement | null>,
-  anchorRef: React.RefObject<HTMLButtonElement | null>,
-  onClose: () => void,
-  opts: { menu?: boolean } = {},
-) {
-  const menu = opts.menu === true;
-
-  // Focus into the panel once, on open — and give it back on close.
-  //
-  // On close, a panel that held focus is gone, and the browser drops focus
-  // to <body>: keyboard users lose their place. So when the panel unmounts
-  // and focus is inside it or on <body>, focus returns to the trigger —
-  // UNLESS the close came from activating a link, which is navigating (the
-  // panel's onClose runs from the link's onClick, before the URL changes,
-  // so a route check at this point could not tell).
-  useEffect(() => {
-    const panel = modalRef.current;
-    if (panel === null) return;
-    const anchor = anchorRef.current;
-    const first = menu
-      ? panel.querySelector<HTMLElement>('[role="menuitem"]')
-      : panel.querySelector<HTMLElement>(POPOVER_FOCUSABLE);
-    (first ?? panel).focus();
-
-    let navigating = false;
-    const noteActivation = (e: Event) => {
-      const target = e.target as Element | null;
-      navigating = target?.closest?.("a[href]") != null;
-    };
-    panel.addEventListener("click", noteActivation, true);
-    return () => {
-      panel.removeEventListener("click", noteActivation, true);
-      if (navigating) return;
-      const active = document.activeElement;
-      if (active === null || active === document.body || panel.contains(active)) {
-        anchor?.focus();
-      }
-    };
-  }, [modalRef, anchorRef, menu]);
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (
-        modalRef.current && !modalRef.current.contains(e.target as Node) &&
-        anchorRef.current && !anchorRef.current.contains(e.target as Node)
-      ) onClose();
-    }
-    function handleKey(e: KeyboardEvent) {
-      const panel = modalRef.current;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-        anchorRef.current?.focus();
-        return;
-      }
-      if (panel === null) return;
-      if (e.key === "Tab") {
-        const items = Array.from(panel.querySelectorAll<HTMLElement>(POPOVER_FOCUSABLE));
-        if (items.length === 0) {
-          e.preventDefault();
-          panel.focus();
-          return;
-        }
-        const first = items[0];
-        const last = items[items.length - 1];
-        const active = document.activeElement;
-        const inside = active !== null && panel.contains(active);
-        if (e.shiftKey && (!inside || active === first || active === panel)) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && (!inside || active === last)) {
-          e.preventDefault();
-          first?.focus();
-        }
-        return;
-      }
-      if (menu && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
-        const items = Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-        if (items.length === 0) return;
-        e.preventDefault();
-        const at = items.indexOf(document.activeElement as HTMLElement);
-        const next =
-          e.key === "Home" ? 0
-          : e.key === "End" ? items.length - 1
-          : e.key === "ArrowDown" ? (at + 1) % items.length
-          : (at - 1 + items.length) % items.length;
-        items[next]?.focus();
-      }
-    }
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [modalRef, anchorRef, onClose, menu]);
-}
 
 /** Panel ids, so each trigger can name the panel it controls. */
 const POPOVER_IDS = {
@@ -423,6 +308,7 @@ function NotifModal({ onClose, anchorRef }: NotifModalProps) {
 const ADMIN_MENU = [
   { id: "moderation", label: "Moderation", href: "/admin/moderation", icon: <ShieldCheck size={16} strokeWidth={1.8} aria-hidden /> },
   { id: "validators", label: "Validators", href: "/admin/validators", icon: <BadgeCheck size={16} strokeWidth={1.8} aria-hidden /> },
+  { id: "halls", label: "Halls", href: "/admin/halls", icon: <Globe size={16} strokeWidth={1.8} aria-hidden /> },
 ] as const;
 
 const ADMIN_GROUP_LABEL_ID = "bcc-header-admin-group";
@@ -479,7 +365,7 @@ function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSi
       onMouseEnter={e => {
         const el = e.currentTarget as HTMLElement;
         el.style.background = "var(--bcc-surface-hover)";
-        el.style.color = "var(--bcc-accent)";
+        el.style.color = "var(--bcc-accent-text)";
         el.style.fontWeight = "600";
       }}
       onMouseLeave={e => {
@@ -813,17 +699,17 @@ export function SiteHeader() {
       <div className="bcc-header-blur-layer" aria-hidden />
 
       {/* ── Logo ── */}
-      <Link href="/" className="bcc-brand" aria-label="BCC Home">
+      <Link href="/" className="bcc-brand" aria-label="Blue Collar Crypto home">
         <Image
           src="/images/Blue_Collar_Crypto_Logo.png"
-          alt="Blue Collar Crypto"
+          alt=""
           width={36}
           height={36}
           className="bcc-brand-logo"
           priority
         />
         <span className="bcc-brand-wordmark">
-          <span className="bcc-brand-top">Blue Collar</span>
+          <span className="bcc-brand-top">Blue Collar</span>{" "}
           <span className="bcc-brand-bottom">Crypto</span>
         </span>
       </Link>
@@ -981,6 +867,9 @@ export function SiteHeader() {
         {viewerHandle ? (
           <button
             ref={avatarRef}
+            // 36px tall with its padding; HIT_AREA_44 makes the tap area 44
+            // (B-10). It's the cluster's last control, so nothing follows it.
+            className={HIT_AREA_44}
             onClick={() => avatarOpen ? setAvatarOpen(false) : openAvatar()}
             aria-label={
               openCases !== null

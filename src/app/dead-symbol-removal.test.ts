@@ -57,6 +57,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { baseName, isScript, sourceFiles } from "@/app/source-tree.testing";
 
 /** This file necessarily names every deleted symbol; it must not scan itself. */
@@ -71,9 +72,7 @@ const FILES = sourceFiles().filter((f) => isScript(f.rel) && baseName(f.rel) !==
 /** Comments stripped: a symbol named only in prose is not a reference. */
 const SOURCES = FILES.map((f) => ({
   path: f.rel,
-  code: f.code
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(?<!:)\/\/.*$/gm, ""),
+  code: stripComments(f.code, f.rel),
 }));
 
 /**

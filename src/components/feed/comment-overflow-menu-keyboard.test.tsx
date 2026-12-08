@@ -96,6 +96,8 @@ describe("the comment ⋯ menu from the keyboard", () => {
     expect(trigger()).toHaveAttribute("aria-controls", menu().id);
     expect(item("Report")).toHaveFocus();
     expect(item("Report")).toHaveAttribute("aria-disabled", "true");
+    expect(item("Report")).toHaveAccessibleDescription("Comment reports and copied links are not available yet.");
+    expect(item("Copy link")).toHaveAccessibleDescription("Comment reports and copied links are not available yet.");
   });
 
   it("arrows reach every item, the inert ones too, and wrap; one tab stop", async () => {

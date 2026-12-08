@@ -20,19 +20,15 @@ import Link from "next/link";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { isWpMediaUrl } from "@/lib/media";
 import { readString } from "@/components/feed/postBody";
+import { reviewGradeTone } from "@/components/feed/review-grade-tones";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
 import type { FeedItem } from "@/lib/api/types";
 
 // ─────────────────────────────────────────────────────────────────────
 // Review variant — grade chip + target page link + body text.
-// Mirrors the review composer's grade tones (Trust/Neutral/Caution).
+// Mirrors the review composer's grade tones (Trust/Neutral/Caution); the
+// tones live in review-grade-tones.ts, shared with the landing ledger.
 // ─────────────────────────────────────────────────────────────────────
-
-const REVIEW_GRADE_LABELS: Record<string, { label: string; accent: string }> = {
-  trust:   { label: "TRUST",   accent: "var(--verified)" },
-  neutral: { label: "NEUTRAL", accent: "var(--blueprint)" },
-  caution: { label: "CAUTION", accent: "var(--bcc-text-safety)" },
-};
 
 /** card_kind → entity-route prefix. Mirrors CardUrlMap on the server.
  *  `member` (v1.48) is a reviewed member — links to their /u profile. */
@@ -50,7 +46,7 @@ export function ReviewBody({ body }: { body: Record<string, unknown> }) {
   const pageName   = readString(body, "page_name") ?? "";
   const pageKind   = readString(body, "page_kind") ?? "";
 
-  const tone = REVIEW_GRADE_LABELS[grade];
+  const tone = reviewGradeTone(grade);
   // Server pre-resolves the entity kind so reviews of projects /
   // creators don't 404 by linking to /v/. Empty kind = unresolved
   // page; we suppress the link rather than guess.

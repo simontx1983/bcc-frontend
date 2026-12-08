@@ -225,8 +225,7 @@ describe("3a. Explore ▸ Validators honours tier", () => {
     render(<ExploreValidatorsPage />);
     expect(sent.filters.at(-1)).toMatchObject({ kind: "validator", tier: "elite", chain: "cosmos" });
     expect(screen.getByRole("button", { name: "Clear filter ELITE" })).toBeInTheDocument();
-    // The tier chips are in the filter panel, shared with the other tabs.
-    expect(screen.getByText("TIER")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "ELITE" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("writes a tier picked in the panel to the URL", () => {
@@ -234,7 +233,7 @@ describe("3a. Explore ▸ Validators honours tier", () => {
     search.params = new URLSearchParams("chain=cosmos");
     nav.replace.mockClear();
     render(<ExploreValidatorsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "ELITE" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "ELITE" }));
     expect(nav.replace).toHaveBeenLastCalledWith("/explore?chain=cosmos&tier=elite", { scroll: false });
   });
 
@@ -260,7 +259,7 @@ describe("3b. Projects and Creators ask for their own kind, and no chain", () =>
     sent.filters = [];
     render(<KindDirectoryPage kind={kind} />);
     expect(sent.filters.at(-1)).toMatchObject({ kind, chain: null, tier: "trusted" });
-    expect(screen.getByRole("link", { name: kind === "project" ? "Projects" : "Creators" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: kind === "project" ? "Projects" : "NFT Collections" })).toHaveAttribute(
       "aria-current",
       "page",
     );

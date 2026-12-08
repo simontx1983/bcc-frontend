@@ -43,8 +43,8 @@ export default async function TagPage({ params }: PageProps) {
   }
 
   return (
-    <main className="pb-24 pt-6">
+    <div className="pb-24 pt-6">
       <TagFeedView tag={clean} />
-    </main>
+    </div>
   );
 }

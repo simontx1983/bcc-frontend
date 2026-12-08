@@ -34,14 +34,14 @@ import { LEGAL_ROUTES } from "@/lib/legal/config";
  * Each item carries its lucide component (`Icon`); consumers draw it with
  * <NavIcon> so every surface uses the same geometry. Items are `as const`
  * so `href` stays a literal route type for typedRoutes-checked `<Link>`.
- * `sub` is the small mono sub-label ("pages", "people"…), or null.
+ * Section names stand on their own; `sub` stays null across the shared nav.
  */
 const HOME = { label: "Home", href: "/", sub: null, Icon: Home } as const;
-const EXPLORE = { label: "Explore", href: "/explore", sub: "pages", Icon: Compass } as const;
-const MEMBERS = { label: "Members", href: "/members", sub: "people", Icon: Users } as const;
-const COMMUNITIES = { label: "Communities", href: "/communities", sub: "groups", Icon: Globe } as const;
+const EXPLORE = { label: "Explore", href: "/explore", sub: null, Icon: Compass } as const;
+const MEMBERS = { label: "Members", href: "/members", sub: null, Icon: Users } as const;
+const COMMUNITIES = { label: "Communities", href: "/communities", sub: null, Icon: Globe } as const;
 const MESSAGES = { label: "Messages", href: "/messages", sub: null, Icon: MessageSquare } as const;
-const WATCHING = { label: "Watching", href: "/watching", sub: "your list", Icon: WatchIcon } as const;
+const WATCHING = { label: "Watching", href: "/watching", sub: null, Icon: WatchIcon } as const;
 
 /** The public sections, shown to everyone. */
 export const PRIMARY_NAV = [HOME, EXPLORE, MEMBERS, COMMUNITIES] as const;

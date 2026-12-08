@@ -10,8 +10,14 @@
  * confirmation either way.
  *
  * Errors a caller can see:
- *   - bcc_rate_limited → "Too many requests, try again later"
- *   - network failure  → "Something went wrong, try again"
+ *   - bcc_rate_limited  → "Too many requests, try again later"
+ *   - network failure   → "Couldn't reach BCC …" (B-09)
+ *   - anything else     → "Something went wrong, try again"
+ *
+ * Focus (UI audit B-09): the submit button is disabled while the request
+ * runs, so the browser moves focus to <body>. After a failure it goes to
+ * the error; after a send, to the "Check your inbox" panel that replaced
+ * the form.
  *
  * An already-authenticated visitor never reaches this component — page.tsx
  * (the server wrapper) redirects to / first.
@@ -22,14 +28,19 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { requestPasswordReset } from "@/lib/api/auth-endpoints";
-import { BccApiError } from "@/lib/api/types";
+import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
+
+const ERROR_ID = "forgot-error";
+const SENT_ID = "forgot-sent";
 
 export function ForgotPasswordPageClient() {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const focusAfterRender = useFocusRequest();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,12 +50,17 @@ export function ForgotPasswordPageClient() {
     try {
       await requestPasswordReset(email);
       setSent(true);
+      focusAfterRender(SENT_ID);
     } catch (err) {
-      if (err instanceof BccApiError && err.code === "bcc_rate_limited") {
+      const code = authErrorCode(err);
+      if (code === "bcc_rate_limited") {
         setError("Too many password-reset requests. Try again later.");
+      } else if (code === NETWORK_ERROR_CODE) {
+        setError(NETWORK_ERROR_COPY);
       } else {
         setError("Something went wrong. Please try again.");
       }
+      focusAfterRender(ERROR_ID);
     } finally {
       setSubmitting(false);
     }
@@ -60,7 +76,7 @@ export function ForgotPasswordPageClient() {
     >
       {sent ? (
         /* ── Success state ── */
-        <div className="bcc-auth-success">
+        <div id={SENT_ID} tabIndex={-1} className="bcc-auth-success">
           <div className="bcc-auth-success-icon">
             <CheckCircle2 size={20} strokeWidth={2.2} aria-hidden />
           </div>
@@ -90,7 +106,7 @@ export function ForgotPasswordPageClient() {
           </div>
 
           {error !== null && (
-            <p role="alert" className="bcc-auth-error">{error}</p>
+            <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">{error}</p>
           )}
 
           <button

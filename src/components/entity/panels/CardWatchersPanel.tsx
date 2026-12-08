@@ -39,6 +39,7 @@ import {
 } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { Card, EntityCardKind } from "@/lib/api/types";
+import { displayHandle } from "@/lib/format";
 
 interface CardWatchersPanelProps {
   kind: EntityCardKind;
@@ -413,7 +414,7 @@ function MemberRow({ card }: { card: Card }) {
             className="bcc-mono block truncate text-ink-soft"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
-            @{card.handle.toUpperCase()}
+            @{displayHandle(card.handle).toUpperCase()}
           </span>
         </span>
 

@@ -37,7 +37,7 @@ export function LandingEmbers() {
   const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
-    if (reduced) return undefined;
+    if (reduced || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
     const canvas = canvasRef.current;
     const parent = canvas?.parentElement;
     if (canvas === null || canvas === undefined || parent === null || parent === undefined) {
@@ -49,6 +49,21 @@ export function LandingEmbers() {
     let particles: Particle[] = [];
     let raf = 0;
     let lastSpark = 0;
+    let inView = typeof IntersectionObserver === "undefined";
+    let disposed = false;
+    let color = "";
+
+    const readColor = () => {
+      // Canvas needs a resolved token. Read it only when the theme changes.
+      // color-token-guard:allow — defensive fallback for an empty token read
+      color = getComputedStyle(document.documentElement).getPropertyValue("--bcc-secondary").trim() || "#f98a1c";
+    };
+    readColor();
+    const themeObserver = new MutationObserver(readColor);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "data-accent", "class", "style"],
+    });
 
     const newParticle = (init: boolean): Particle => ({
       x: Math.random() * canvas.width,
@@ -70,6 +85,7 @@ export function LandingEmbers() {
     window.addEventListener("resize", onResize);
 
     const onPointerMove = (e: PointerEvent) => {
+      if (!inView || document.hidden) return;
       if (particles.length >= CAP) return;
       const now = performance.now();
       if (now - lastSpark < SPARK_THROTTLE_MS) return;
@@ -91,14 +107,9 @@ export function LandingEmbers() {
     parent.addEventListener("pointermove", onPointerMove, { passive: true });
 
     const loop = () => {
+      raf = 0;
+      if (disposed || !inView || document.hidden) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // Canvas 2D fillStyle needs a resolved string; this is a defensive
-      // fallback for the rare case the --bcc-secondary custom-property read
-      // comes back empty (e.g. a paint before styles are attached), not a
-      // chosen color. Marker sits on the line directly above the hex — the
-      // guard only looks at the violating line and the one before it.
-      // color-token-guard:allow — defensive fallback for an empty token read
-      const color = getComputedStyle(document.documentElement).getPropertyValue("--bcc-secondary").trim() || "#f98a1c";
       ctx.fillStyle = color;
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
@@ -119,10 +130,30 @@ export function LandingEmbers() {
       ctx.globalAlpha = 1;
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    const updatePlayback = () => {
+      if (disposed || !inView || document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (raf === 0) {
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    const viewportObserver = typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver(([entry]) => {
+          inView = entry?.isIntersecting ?? false;
+          updatePlayback();
+        });
+    viewportObserver?.observe(parent);
+    document.addEventListener("visibilitychange", updatePlayback);
+    updatePlayback();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
+      viewportObserver?.disconnect();
+      themeObserver.disconnect();
+      document.removeEventListener("visibilitychange", updatePlayback);
       window.removeEventListener("resize", onResize);
       parent.removeEventListener("pointermove", onPointerMove);
     };

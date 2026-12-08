@@ -125,6 +125,6 @@ describe("/communities intro", () => {
     const intro = src.slice(start, src.indexOf("} as const;", start));
     expect(intro).not.toMatch(/LOCAL/);
     expect(intro).not.toMatch(/anyone can join/);
-    expect(intro).toMatch(/lede: "Places you join: chain Halls, holder and delegator groups, and member-made rooms\."/);
+    expect(intro).toMatch(/lede: "Find your place: Halls, NFT holder groups, delegator groups and member-created communities\."/);
   });
 });

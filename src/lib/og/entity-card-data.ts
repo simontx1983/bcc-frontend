@@ -15,8 +15,15 @@
  * mapping.
  */
 
+import {
+  handleIsMachineMade,
+  machineHandleChainLabel,
+  scoreIsUnscored,
+} from "@/components/cards/card-face-stats";
+import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 import { deriveInitials } from "@/lib/format/initials";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
+import { entityFileStatus, fileLine } from "@/lib/format/file-rail";
 import type { Card, ValidatorOnchainStatus } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
 
@@ -42,11 +49,16 @@ function statusLabel(status: ValidatorOnchainStatus): string {
  *                  ("VALIDATOR" / "PROJECT" / "CREATOR")
  */
 export function entityCardData(card: Card, railLabel: string): OgCardData {
-  const name = presentationName({
+  const name = presentationTitle({
     display_name: card.name,
     handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
   });
-  const showHandle = card.handle !== "" && !card.handle.includes("@");
+  // A handle the indexer generated is a URL, not a name (contract §3.2), so
+  // the share card prints the page's chain in its place, as the page does.
+  const showHandle =
+    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   const crest = card.crest;
   const initials =
@@ -56,13 +68,23 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
 
   const tierLabel = (card.reputation_tier_label ?? "").trim();
   const reputation = card.reputation_score ?? card.trust_score;
+  // While nothing has moved the score (`score_state: "unscored"`), the share
+  // card says what the page says: "No score yet", not the baseline 50, and
+  // no tier chip, since the tier is only the starting tier and reads like a
+  // verdict beside it (Phillip, 2026-12-03). Same helper as the card face
+  // and the page (card-face-stats.ts), so a link preview can't disagree
+  // with the page it opens. null and absent keep the tier and the number.
+  const unscored = scoreIsUnscored(card);
 
   // Chip order: tier (accent) → REP (neutral) → optional on-chain status
   // (neutral). Status surfaces only when the card carries resolved
   // on-chain signals (validators) — kept simple, no extra fetch.
   const chips: OgCardData["chips"] = [];
-  if (tierLabel !== "") chips.push({ text: tierLabel, accent: true });
-  chips.push({ text: `REP ${reputation}`, accent: false });
+  if (tierLabel !== "" && !unscored) chips.push({ text: tierLabel, accent: true });
+  chips.push({
+    text: unscored ? CARD_NO_SCORE_YET : `REP ${reputation}`,
+    accent: false,
+  });
 
   if (
     card.onchain_signals !== null &&
@@ -76,9 +98,11 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
     railLabel,
     name,
     handle: showHandle ? card.handle : "",
+    ...(chainLine !== null ? { subline: chainLine } : {}),
     monogramColor: crest.monogram_color,
     initials,
     chips,
     tagline: `${railLabel} · ON THE FLOOR`,
+    fileLine: fileLine(card.id, entityFileStatus(card.is_claimed)),
   };
 }

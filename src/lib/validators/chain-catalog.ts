@@ -50,3 +50,12 @@ export const VALIDATOR_CHAIN_CATALOG: ReadonlyArray<ValidatorChainOption> = [
   { slug: "polkadot", label: "Polkadot" },
   { slug: "solana",   label: "Solana" },
 ];
+
+/**
+ * A chain slug's display label from this catalog ("cosmos" → "Cosmos Hub"),
+ * or null when it has no entry. Same shape as `communityChainLabel`; each
+ * caller picks its own fallback.
+ */
+export function validatorChainLabel(slug: string): string | null {
+  return VALIDATOR_CHAIN_CATALOG.find((o) => o.slug === slug)?.label ?? null;
+}
