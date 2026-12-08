@@ -5,6 +5,8 @@
  *   - Save PATCHes only the fields that changed (prefs and bio separately)
  *   - Cancel drops the staged buffer
  *   - each card's pill is bound to its own pref; absent pref = shown
+ *   - HALLS has no pill (no switch hides Halls); show_groups_on_profile is on
+ *     GROUPS, and both say Halls stay (support agent 1 on #295)
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -74,6 +76,9 @@ const VERIFICATIONS: MemberProfile["verifications"] = {
 const HALLS = [
   { id: 1, slug: "builders", name: "Builders Hall", type: "hall", role_label: "Moderator" },
 ] as unknown as MemberHall[];
+const GROUPS = [
+  { id: 2, slug: "holders", name: "Holders", type: "nft", role_label: null },
+] as unknown as MemberHall[];
 
 let client: QueryClient;
 beforeEach(() => {
@@ -101,6 +106,7 @@ function renderForm(prefs: Record<string, unknown> = BASE_PREFS) {
         bio="Original bio"
         verifications={VERIFICATIONS}
         halls={HALLS}
+        groups={GROUPS}
         blogTotal={3}
         reviewTotal={4}
       />
@@ -113,7 +119,7 @@ function pill(container: HTMLElement, section: string) {
 }
 
 async function loaded(container: HTMLElement) {
-  await waitFor(() => expect(pill(container, "Halls")).not.toBeDisabled());
+  await waitFor(() => expect(pill(container, "Groups")).not.toBeDisabled());
 }
 
 const saveButton = (c: HTMLElement) => within(c).getByRole("button", { name: "Save changes" });
@@ -123,7 +129,7 @@ describe("EditAboutForm", () => {
   it("absent prefs read as shown; a stored false reads as hidden", async () => {
     const { container } = renderForm({ ...BASE_PREFS, show_blogs_on_profile: false });
     await loaded(container);
-    for (const section of ["Your bio", "Verifications", "Halls", "Operator / Projects", "reviews you wrote"]) {
+    for (const section of ["Your bio", "Verifications", "Groups", "Operator / Projects", "reviews you wrote"]) {
       expect(pill(container, section)).toHaveAttribute("aria-checked", "true");
     }
     expect(pill(container, "Blogs")).toHaveAttribute("aria-checked", "false");
@@ -134,10 +140,10 @@ describe("EditAboutForm", () => {
     await loaded(container);
     expect(saveButton(container)).toBeDisabled();
 
-    fireEvent.click(pill(container, "Halls"));
+    fireEvent.click(pill(container, "Groups"));
     expect(saveButton(container)).toBeEnabled();
 
-    fireEvent.click(pill(container, "Halls"));
+    fireEvent.click(pill(container, "Groups"));
     expect(saveButton(container)).toBeDisabled();
   });
 
@@ -145,13 +151,13 @@ describe("EditAboutForm", () => {
     const { container } = renderForm();
     await loaded(container);
 
-    fireEvent.click(pill(container, "Halls"));
+    fireEvent.click(pill(container, "Groups"));
     fireEvent.click(pill(container, "Your bio"));
     fireEvent.click(pill(container, "reviews you wrote"));
     fireEvent.click(saveButton(container));
 
     await waitFor(() => expect(api.patchProfilePrefs).toHaveBeenCalledTimes(1));
-    // Halls → the existing v1.127 switch; YOUR BIO → the About section's
+    // Groups → the existing v1.127 switch; YOUR BIO → the About section's
     // single switch (DETAILS would share it); Reviews → the §K2 inverse.
     expect(api.patchProfilePrefs).toHaveBeenCalledWith({
       show_groups_on_profile: false,
@@ -161,7 +167,7 @@ describe("EditAboutForm", () => {
     expect(api.patchProfile).not.toHaveBeenCalled();
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     await waitFor(() => expect(saveButton(container)).toBeDisabled());
-    expect(pill(container, "Halls")).toHaveAttribute("aria-checked", "false");
+    expect(pill(container, "Groups")).toHaveAttribute("aria-checked", "false");
   });
 
   it("a bio-only edit PATCHes the bio and never the prefs", async () => {
@@ -205,12 +211,13 @@ describe("EditAboutForm", () => {
           bio=""
           verifications={VERIFICATIONS}
           halls={[]}
+          groups={[]}
           blogTotal={0}
           reviewTotal={undefined}
         />
       </QueryClientProvider>,
     );
-    expect(pill(container, "Halls")).toBeDisabled();
+    expect(pill(container, "Groups")).toBeDisabled();
   });
 
   it("never shows a wallet address; reconnect links go to account settings", async () => {
@@ -237,5 +244,29 @@ describe("EditAboutForm", () => {
     const halls = within(container).getByTestId("edit-card-halls");
     expect(within(halls).getByTestId("membership-role").textContent).toBe("Moderator");
     expect(halls.textContent).toContain("Roles are set by each Hall.");
+  });
+
+  // show_groups_on_profile keeps every Hall on the profile (contract v1.127),
+  // so Halls get no pill, and the switch's card says Halls stay.
+  it("Halls have no switch and say they always show; the Groups switch says Halls stay", async () => {
+    const { container } = renderForm();
+    await loaded(container);
+    const halls = within(container).getByTestId("edit-card-halls");
+    expect(within(halls).queryByRole("switch")).toBeNull();
+    expect(halls.textContent).toContain("Your Halls always show on your profile.");
+    const groups = within(container).getByTestId("edit-card-groups");
+    expect(within(groups).getByRole("switch", { name: "Show on profile: Groups" })).toBeInTheDocument();
+    expect(groups.textContent).toContain("Holders");
+    expect(groups.textContent).toContain("Your Halls stay on your profile either way.");
+  });
+
+  // The count we have is reviews RECEIVED; the card's switch covers reviews
+  // WRITTEN, so no count sits beside it, and the link names what it counts.
+  it("Reviews: no count beside the written-reviews switch; the link counts reviews about you", async () => {
+    const { container } = renderForm();
+    await loaded(container);
+    const reviews = within(container).getByTestId("edit-card-reviews");
+    expect(within(reviews).getByRole("heading", { level: 2 }).textContent).toBe("Reviews");
+    expect(within(reviews).getByRole("link", { name: /See all 4 reviews about you/ })).toBeInTheDocument();
   });
 });

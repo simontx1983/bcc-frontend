@@ -3,7 +3,9 @@
  *
  *   - a visitor gets no card whose `profile.sections` flag is false
  *   - `sections` absent (older backend) → every card renders
- *   - the halls flag hides both HALLS and the GROUPS card
+ *   - the halls flag (show_groups_on_profile) hides only the GROUPS card:
+ *     no switch hides Halls (contract v1.127), so HALLS always renders,
+ *     with no marker; and no operator gate on GROUPS (support agent 1, #295)
  *   - the owner gets every card, each with the HIDDEN marker slot bound to
  *     its own pref (the marker itself is covered in its own suite)
  *
@@ -139,23 +141,22 @@ describe("about page — SHOW ON PROFILE", () => {
     ]);
   });
 
-  it("the halls flag hides both HALLS and GROUPS; operator hides the typed GROUPS card", async () => {
+  it("the halls flag hides GROUPS only: Halls stay, as the server keeps them", async () => {
     getUser.mockResolvedValue(profile({ halls: false }));
     let { container } = await renderPage();
-    expect(rendered(container)).not.toContain("about-card-halls");
-    expect(rendered(container)).not.toContain("about-card-groups");
-    cleanup();
-
-    getUser.mockResolvedValue(profile({ operator: false }));
-    ({ container } = await renderPage());
     expect(rendered(container)).toContain("about-card-halls");
     expect(rendered(container)).not.toContain("about-card-groups");
     cleanup();
 
-    // Untyped rows are plain membership, not OPERATOR / PROJECTS.
-    getUser.mockResolvedValue(profile({ operator: false }, false));
-    ({ container } = await renderPage());
-    expect(rendered(container)).toContain("about-card-groups");
+    // No operator gate: the server never ties groups to `operator`, typed
+    // rows or not.
+    for (const typed of [true, false]) {
+      getUser.mockResolvedValue(profile({ operator: false }, typed));
+      ({ container } = await renderPage());
+      expect(rendered(container)).toContain("about-card-halls");
+      expect(rendered(container)).toContain("about-card-groups");
+      cleanup();
+    }
   });
 
   it("the owner gets every card, each with the marker for its own pref", async () => {
@@ -168,8 +169,9 @@ describe("about page — SHOW ON PROFILE", () => {
       within(within(container).getByTestId(id)).getByTestId("marker").textContent;
     expect(markerOf("about-card-bio")).toBe("show_about_on_profile");
     expect(markerOf("about-card-verifications")).toBe("show_verifications_on_profile");
-    expect(markerOf("about-card-halls")).toBe("show_groups_on_profile");
-    expect(markerOf("about-card-groups")).toBe("show_groups_on_profile,show_operator_on_profile");
+    // Halls: no marker, since no switch hides them. Groups: the one switch that does.
+    expect(within(within(container).getByTestId("about-card-halls")).queryByTestId("marker")).toBeNull();
+    expect(markerOf("about-card-groups")).toBe("show_groups_on_profile");
     expect(markerOf("about-card-blogs")).toBe("show_blogs_on_profile");
     // Received reviews always show, so that card has no hidden marker.
     expect(within(within(container).getByTestId("about-card-reviews")).queryByTestId("marker")).toBeNull();

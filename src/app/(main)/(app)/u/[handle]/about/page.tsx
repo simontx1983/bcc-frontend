@@ -19,6 +19,14 @@
  * visible). The server sends the owner every flag true, so the owner gets
  * every card and a HIDDEN FROM YOUR PROFILE marker, read from their own
  * prefs, on each one they switched off.
+ *
+ * HALLS is the exception: no switch hides it. `sections.halls` is
+ * `show_groups_on_profile`, which hides the member's OTHER groups and keeps
+ * every Hall, so the home-Hall chip survives it (contract v1.127, F-270).
+ * The server already filters `halls[]` for this viewer, per-Hall hiding
+ * (`hidden_hall_ids`, v1.181) included. So the Halls card renders whatever
+ * Halls arrive, with no marker, and `sections.halls` gates only the GROUPS
+ * card. No `operator` gate either: the server never ties groups to it.
  */
 
 import type { Metadata, Route } from "next";
@@ -38,7 +46,6 @@ import {
 import { presentationName } from "@/lib/format";
 import { loadMemberSubpage, memberSubpageMetadata } from "@/lib/profile/load-member-subpage";
 import { resolveProfileSections, type SectionPrefKey } from "@/lib/profile/profile-sections";
-import { splitMemberHalls } from "@/components/profile/about/member-halls";
 
 interface PageProps {
   params: Promise<{ handle: string }>;
@@ -62,13 +69,6 @@ export default async function MemberAboutPage({ params }: PageProps) {
   const reviewTotal = profile.counts.reviews_received;
 
   const sections = resolveProfileSections(profile);
-  // The typed GROUPS card is headed OPERATOR / PROJECTS, so it sits behind
-  // both switches; the untyped (pre-#671) list is plain group membership.
-  const { typed } = splitMemberHalls(profile.halls);
-  const groupKeys: SectionPrefKey[] = typed
-    ? ["show_groups_on_profile", "show_operator_on_profile"]
-    : ["show_groups_on_profile"];
-  const groupsVisible = sections.halls && (!typed || sections.operator);
   const marker = (keys: SectionPrefKey[]) =>
     isOwner ? <HiddenFromProfileMarker prefKeys={keys} /> : undefined;
 
@@ -99,11 +99,10 @@ export default async function MemberAboutPage({ params }: PageProps) {
                 aside={marker(["show_verifications_on_profile"])}
               />
             )}
+            {/* Halls: always, no marker (see the docblock). */}
+            <AboutHallsCard profile={profile} />
             {(isOwner || sections.halls) && (
-              <AboutHallsCard profile={profile} aside={marker(["show_groups_on_profile"])} />
-            )}
-            {(isOwner || groupsVisible) && (
-              <AboutGroupsCard profile={profile} aside={marker(groupKeys)} />
+              <AboutGroupsCard profile={profile} aside={marker(["show_groups_on_profile"])} />
             )}
             {(isOwner || sections.blogs) && blogTotal > 0 && (
               <AboutBlogsCard

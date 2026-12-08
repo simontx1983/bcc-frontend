@@ -3,8 +3,15 @@
 /**
  * EditAboutForm — the Edit About cards (Figma "Handoff v1", dev notes
  * 39–41), in the About page's order: YOUR BIO, VERIFICATIONS, HALLS,
- * OPERATOR / PROJECTS, BLOGS, REVIEWS. Each card carries a SHOW ON PROFILE
- * pill bound to one `/me/profile-prefs` field (absent on the wire = shown).
+ * GROUPS, OPERATOR / PROJECTS, BLOGS, REVIEWS. Each card but HALLS carries
+ * a SHOW ON PROFILE pill bound to one `/me/profile-prefs` field (absent on
+ * the wire = shown).
+ *
+ * HALLS has no pill, because no switch hides them. `show_groups_on_profile`
+ * hides the member's OTHER groups and keeps every Hall on the profile, so
+ * the home-Hall chip survives it (contract v1.127, F-270). Its pill is on
+ * the GROUPS card, and its copy says Halls stay. Hiding one Hall at a time
+ * is `hidden_hall_ids` (v1.181, F-341 PR 3), a follow-up.
  *
  * ## Staging
  *
@@ -21,11 +28,13 @@
  * changed. Save stays disabled until something differs; Cancel drops the
  * staged buffer.
  *
- * ## Deliberately absent (not on the backend yet)
+ * ## Deliberately absent
  *
- * DETAILS (location/trade/website), per-Hall hide, claimed validators and
- * nodes with Pending / Remove, + ADD A NODE (no nodes search page exists),
- * and replying to reviews. Each has a marked slot below.
+ * Not on the backend yet: DETAILS (location/trade/website), claimed
+ * validators and nodes with Pending / Remove, + ADD A NODE (no nodes search
+ * page exists), and replying to reviews. On the backend but not built here
+ * yet: per-Hall hide (`hidden_hall_ids`, v1.181). Each has a marked slot
+ * below.
  *
  * Unsaved-changes guard: a `beforeunload` prompt only. The settings
  * dirty-guard (useSettingsDirtyGuard) intercepts the profile's tab
@@ -77,6 +86,8 @@ export interface EditAboutFormProps {
   verifications: MemberProfile["verifications"];
   /** The member's Halls (splitMemberHalls `halls`), server order. */
   halls: MemberHall[];
+  /** Every other group (splitMemberHalls `groups`): what the GROUPS switch hides. */
+  groups: MemberHall[];
   blogTotal: number;
   /** `counts.reviews_received` — optional during the v1.49 rollout. */
   reviewTotal: number | undefined;
@@ -87,6 +98,7 @@ export function EditAboutForm({
   bio,
   verifications,
   halls,
+  groups,
   blogTotal,
   reviewTotal,
 }: EditAboutFormProps) {
@@ -276,22 +288,41 @@ export function EditAboutForm({
           </p>
         </EditSectionCard>
 
-        <EditSectionCard
-          label="Halls"
-          count={halls.length}
-          testId="edit-card-halls"
-          toggle={toggleFor("show_groups_on_profile")}
-        >
-          {/* SLOT — per-Hall show/hide (`hidden_hall_ids`) arrives in a later
-              backend PR: a small switch per row goes here. Until then the
-              one switch above (show_groups_on_profile) covers every Hall
-              AND every group on the profile. */}
+        {/* No pill: no switch hides Halls. show_groups_on_profile keeps
+            every Hall on the profile (contract v1.127), so it lives on the
+            GROUPS card below. SLOT — per-Hall show/hide: `hidden_hall_ids`
+            on /me/profile-prefs shipped in v1.181 (F-341 PR 3); a small
+            switch per row goes here in a follow-up. */}
+        <EditSectionCard label="Halls" count={halls.length} testId="edit-card-halls" toggle={null}>
           {halls.length > 0 ? (
             <MembershipRows rows={halls} layout="inline" />
           ) : (
             <p className={NOTE_CLASS}>No Halls to show.</p>
           )}
-          <p className={`${NOTE_CLASS} mt-3`}>Roles are set by each Hall.</p>
+          <p className={`${NOTE_CLASS} mt-3`}>
+            Your Halls always show on your profile. Roles are set by each Hall.
+          </p>
+        </EditSectionCard>
+
+        {/* show_groups_on_profile (v1.127, F-270): off hides every group
+            that isn't a Hall from everyone but you; Halls stay. Secret
+            groups and holder / delegator groups have their own rules on
+            top, whatever this switch says. */}
+        <EditSectionCard
+          label="Groups"
+          count={groups.length}
+          testId="edit-card-groups"
+          toggle={toggleFor("show_groups_on_profile")}
+        >
+          {groups.length > 0 ? (
+            <MembershipRows rows={groups} layout="stacked" />
+          ) : (
+            <p className={NOTE_CLASS}>No other groups to show.</p>
+          )}
+          <p className={`${NOTE_CLASS} mt-3`}>
+            This switch covers your groups that aren&apos;t Halls. Your Halls stay on your
+            profile either way.
+          </p>
         </EditSectionCard>
 
         <EditSectionCard
@@ -334,9 +365,11 @@ export function EditAboutForm({
           </div>
         </EditSectionCard>
 
+        {/* No count in the header: the one we have is reviews RECEIVED,
+            and this card's switch covers reviews WRITTEN (support agent 1
+            on #295). The received count stays on the link, named as such. */}
         <EditSectionCard
           label="Reviews"
-          count={reviewTotal}
           testId="edit-card-reviews"
           toggle={{
             ...toggleFor("show_reviews_on_profile"),
@@ -353,7 +386,7 @@ export function EditAboutForm({
           {/* SLOT — reply to a review, once review replies land. */}
           {reviewTotal !== undefined && reviewTotal > 0 && (
             <AboutSeeAll href={`/u/${encodedHandle}/reviews` as Route}>
-              See all {reviewTotal} reviews <span aria-hidden>→</span>
+              See all {reviewTotal} reviews about you <span aria-hidden>→</span>
             </AboutSeeAll>
           )}
           <p className={`${KEY_CLASS} mt-2 normal-case tracking-[0.08em]`}>
