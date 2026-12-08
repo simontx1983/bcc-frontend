@@ -209,7 +209,11 @@ function AuthorBadgeImpl({
   const nameNode = asLink ? (
     <Link
       href={`/u/${author.handle}` as Route}
-      className={`${nameClass} hover:underline`}
+      // 44px tall to a tap (B-10): `truncate` clips a ::before, so the box
+      // grows by 9px of padding each way and the negative margin keeps the
+      // layout. `relative` puts it above the @handle line under it, which
+      // goes to the same profile.
+      className={`${nameClass} relative -my-[9px] py-[9px] hover:underline`}
     >
       {nameText}
     </Link>
@@ -296,7 +300,10 @@ function AuthorBadgeImpl({
     <div
       className={`flex w-full items-start justify-between gap-3 ${className ?? ""}`}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+      {/* gap-y-3.5: when the chips wrap under the identity (below sm),
+          14px between the rows keeps the avatar's and the chip's 44px tap
+          areas from overlapping (B-10). From sm up the row never wraps. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-3.5 sm:flex-nowrap">
         {hovercard ? (
           <span
             ref={hover.triggerRef}

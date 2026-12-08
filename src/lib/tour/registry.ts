@@ -64,7 +64,8 @@ const HOME_FEED: TourDefinition = {
       // room to give it a more generous, deliberate-looking gap.
       padding: 12,
       beforeEnter: () => {
-        if (window.innerWidth < MOBILE_BREAKPOINT_PX) setOffcanvasOpen(true);
+        // Not modal: the tour card holds focus while the menu is open under it.
+        if (window.innerWidth < MOBILE_BREAKPOINT_PX) setOffcanvasOpen(true, { modal: false });
       },
       afterLeave: () => setOffcanvasOpen(false),
     },

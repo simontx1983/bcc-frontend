@@ -14,6 +14,14 @@
  * `min-h-[44px]` guarantees the tap target the 12px+13px+3px box only
  * just reaches.
  *
+ * On a narrow screen the strip scrolls sideways (its scrollbar hidden):
+ * Communities' four tabs are wider than a 360px phone. Below `sm` the tabs
+ * take 12px side padding instead of 16, so those four fit at 360 with
+ * today's counts, and the active tab is scrolled into view as a backstop,
+ * so it's never cut off with no cue. Only the strip scrolls, not the page.
+ * `min-w-[44px]` keeps a short label's tab a 44px target at 12px padding
+ * ("ALL" alone was 43.9px wide).
+ *
  * Active = exact pathname match, so `/explore` is not also active on
  * `/explore/projects`. Tabs keyed by a query (Communities ▸ All ·
  * Halls, `/communities?tab=halls`) can't be told apart by pathname, so
@@ -23,6 +31,9 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
+
+import { useScrollActiveIntoView } from "@/hooks/useScrollActiveIntoView";
 
 export interface SectionTab {
   label: string;
@@ -33,20 +44,6 @@ export interface SectionTab {
    * the server sent one: no number rather than a made-up 0.
    */
   count?: number;
-}
-
-/**
- * The tabs with `count` set on the active one, when the page has a count
- * for it (its list's `total`). The other tabs get none: a count there
- * would cost a read per tab.
- */
-export function withActiveCount(
-  tabs: readonly SectionTab[],
-  activeHref: Route,
-  count: number | undefined,
-): readonly SectionTab[] {
-  if (count === undefined) return tabs;
-  return tabs.map((tab) => (tab.href === activeHref ? { ...tab, count } : tab));
 }
 
 export function SectionTabs({
@@ -62,10 +59,14 @@ export function SectionTabs({
 }) {
   const pathname = usePathname() ?? "";
   const activeHref = current ?? pathname;
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  // Only the strip scrolls, before paint (see the hook).
+  useScrollActiveIntoView(stripRef, activeHref);
 
   return (
-    <nav aria-label={label} className="mx-auto mt-8 max-w-[1560px] px-4 sm:px-7">
-      <div className="flex gap-1 overflow-x-auto border-b border-dashed border-bcc-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label={label} className="mx-auto mt-5 max-w-[1560px] px-4 sm:px-7">
+      <div ref={stripRef} className="flex gap-1 overflow-x-auto border-b border-dashed border-bcc-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((tab) => {
           const active = activeHref === tab.href;
           return (
@@ -73,7 +74,7 @@ export function SectionTabs({
               key={tab.href}
               href={tab.href}
               aria-current={active ? "page" : undefined}
-              className={`bcc-tab min-h-[44px] shrink-0${active ? " active" : ""}`}
+              className={`bcc-tab min-h-[44px] min-w-[44px] shrink-0 max-sm:px-3${active ? " active" : ""}`}
             >
               {tab.label}
               {tab.count !== undefined && (

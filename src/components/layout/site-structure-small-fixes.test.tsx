@@ -38,7 +38,6 @@ vi.mock("@/components/directory/DirectoryResults", () => ({ DirectoryResults: ()
 vi.mock("@/components/landing/LandingFloorPeek", () => ({ LandingFloorPeek: () => null }));
 vi.mock("@/components/landing/LandingLedger", () => ({ LandingLedger: () => null }));
 vi.mock("@/components/landing/LandingEmbers", () => ({ LandingEmbers: () => null }));
-vi.mock("@/components/landing/LandingCountUp", () => ({ LandingCountUp: () => null }));
 vi.mock("@/components/landing/LandingReveal", () => ({
   LandingReveal: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
@@ -76,7 +75,7 @@ const SIGNED_IN_ONLY = ["Messages", "Watching"];
 
 function primaryNavLabels(): string[] {
   const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-  // The label sits in the row's first span; a sub-label ("your list") follows it.
+  // The label sits in the row's first span.
   return within(nav).getAllByRole("link").map((a) => a.firstElementChild?.textContent?.trim() ?? "");
 }
 

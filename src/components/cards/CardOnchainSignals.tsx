@@ -60,7 +60,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
         }
       />
       <span
-        className="bcc-mono overflow-hidden text-ellipsis whitespace-nowrap text-[9px] tracking-[0.18em]"
+        className="bcc-mono overflow-hidden text-ellipsis whitespace-nowrap text-[10px] tracking-[0.18em]"
         style={{ color: "var(--bcc-text-secondary)" }}
       >
         {segments.join(" · ")}
@@ -132,7 +132,7 @@ export function OnchainStatsList({ signals }: { signals: OnchainSignals }) {
   return (
     <>
       <div
-        className="bcc-mono mt-4 flex items-center gap-2 text-[9px] tracking-[0.24em]"
+        className="bcc-mono mt-4 flex items-center gap-2 text-[10px] tracking-[0.24em]"
         style={{ color: "var(--bcc-text-secondary)" }}
       >
         <span
@@ -145,12 +145,12 @@ export function OnchainStatsList({ signals }: { signals: OnchainSignals }) {
           style={{ background: "var(--bcc-glass-border)" }}
         />
       </div>
-      {/* Units stay in 8.5px mono so the tabular figures beside them
+      {/* Units stay in 10px mono so the tabular figures beside them
           remain comparable down the column. */}
       <dl className="mt-2 space-y-2 text-sm" style={{ fontVariantNumeric: "tabular-nums" }}>
         {rows.map((row) => (
           <div key={row.key} className="flex justify-between gap-4">
-            <dt className="bcc-mono text-[8.5px] tracking-[0.14em]" style={{ color: "var(--bcc-text-secondary)" }}>
+            <dt className="bcc-mono text-[10px] tracking-[0.14em]" style={{ color: "var(--bcc-text-secondary)" }}>
               {row.label}
             </dt>
             <dd className="bcc-stencil text-[13px]" style={{ color: "var(--bcc-text)" }}>

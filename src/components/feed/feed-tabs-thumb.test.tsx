@@ -93,6 +93,7 @@ const TWO_ROWS: Record<string, Box> = {
 let resizeCallbacks: Array<() => void> = [];
 let liveObservers: Array<{ disconnected: boolean }> = [];
 const RealResizeObserver = globalThis.ResizeObserver;
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
 
 class TestResizeObserver {
   disconnected = false;
@@ -114,6 +115,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
   GEO = { ...ONE_ROW };
   resizeCallbacks = [];
   liveObservers = [];
@@ -126,6 +128,8 @@ afterEach(() => {
   restorePrototypeGeometry();
   (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = RealResizeObserver;
   vi.restoreAllMocks();
+  if (originalScrollIntoView !== undefined) Object.defineProperty(Element.prototype, "scrollIntoView", originalScrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 // ── helpers ───────────────────────────────────────────────────────────
@@ -234,17 +238,16 @@ describe("selection and painting order", () => {
     expect(tab("Signals")).toHaveAttribute("aria-selected", "false");
   });
 
-  it("has no arrow-key model — activation is the native button click", () => {
-    // Recorded rather than asserted as desirable: unlike the profile strips,
-    // FeedTabs has no roving tabIndex or arrow handling. Three tabs, each its
-    // own tab stop. Noted so a future reader does not assume parity.
+  it("keeps arrow-key focus separate from selection until activation", () => {
+    // Moving focus must not move the selected thumb until activation.
     const onChange = vi.fn();
     render(<FeedTabs active="for_you" onChange={onChange} />);
-    fireEvent.keyDown(tab("Signals"), { key: "ArrowRight" });
+    fireEvent.keyDown(tab("For You"), { key: "ArrowRight" });
     expect(onChange).not.toHaveBeenCalled();
-    for (const label of ["For You", "Watching", "Signals"]) {
-      expect(tab(label).getAttribute("tabindex")).toBeNull();
-    }
+    expect(tab("Watching")).toHaveFocus();
+    expect(tab("For You")).toHaveAttribute("tabindex", "0");
+    expect(tab("Watching")).toHaveAttribute("tabindex", "-1");
+    expect(tab("Signals")).toHaveAttribute("tabindex", "-1");
   });
 
   it("the thumb paints BEHIND the tabs, never over their labels", () => {

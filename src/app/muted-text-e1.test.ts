@@ -78,7 +78,12 @@ function declarationsByToken(token: string): Set<string> {
   return found;
 }
 
-/** The 24 selectors E1 migrates. */
+/**
+ * The selectors E1 migrated: 24, now 22. `.bcc-ldg-stats .k` and
+ * `.bcc-ldg-row-l2` were deleted with their markup on 2026-12-03 (the
+ * landing stat row went, and the ledger's rows became real events with no
+ * second line), so they can no longer be members of any set.
+ */
 const MIGRATED = [
   ".bcc-offcanvas-identity-handle",
   ".bcc-offcanvas-palette-btn",
@@ -96,8 +101,6 @@ const MIGRATED = [
   ".bcc-auth-hint",
   ".bcc-auth-input-icon",
   ".bcc-ldg-marquee-track span",
-  ".bcc-ldg-stats .k",
-  ".bcc-ldg-row-l2",
   ".bcc-ldg-step .s",
   ".bcc-ldg-signed",
   ".bcc-onb-note",
@@ -185,7 +188,7 @@ const UTILITY = ".bcc-text-muted";
  */
 const STILL_MUTED = [...DECORATIVE, UTILITY];
 
-describe("E1 — the 24 approved selectors moved to --bcc-text-secondary", () => {
+describe("E1 — the approved selectors moved to --bcc-text-secondary", () => {
   const secondary = declarationsByToken("secondary");
 
   for (const sel of MIGRATED) {
@@ -194,12 +197,12 @@ describe("E1 — the 24 approved selectors moved to --bcc-text-secondary", () =>
     });
   }
 
-  it("migrates exactly 24 — no more, no fewer", () => {
-    expect(MIGRATED).toHaveLength(24);
-    expect(new Set(MIGRATED).size).toBe(24);
+  it("the 22 that still exist — no more, no fewer", () => {
+    expect(MIGRATED).toHaveLength(22);
+    expect(new Set(MIGRATED).size).toBe(22);
   });
 
-  it("none of the 24 still declares muted", () => {
+  it("none of them still declares muted", () => {
     const muted = declarationsByToken("muted");
     for (const sel of MIGRATED) expect(muted).not.toContain(sel);
   });

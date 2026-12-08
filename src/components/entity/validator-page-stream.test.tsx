@@ -48,9 +48,19 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The hero and the Backing tab are not under test and fetch on their own.
-vi.mock("@/components/layout/PageHero", () => ({ PageHero: () => null }));
+// The header, the side column and the Backing tab are not under test and
+// fetch on their own (Site Structure A §12: the header and side blocks
+// replaced the hero this file used to stub).
 vi.mock("@/components/common/ShareButton", () => ({ ShareButton: () => null }));
+vi.mock("@/components/cards/Crest", () => ({ Crest: () => null }));
+vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: () => null }));
+vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: () => null }));
+vi.mock("@/components/messages/MessageValidatorButton", () => ({ MessageValidatorButton: () => null }));
+vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: () => null }));
+vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: () => null }));
+vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: () => null }));
+vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: () => null }));
+vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: () => null }));
 vi.mock("@/components/profile/AttestationRoster", () => ({
   AttestationRoster: () => null,
 }));
@@ -102,6 +112,10 @@ function makeCard(overrides: Partial<Card> = {}): Card {
     chains: null,
     claim_target: null,
     onchain_signals: null,
+    // The server always sends `flags` (contract §3.2); the header reads it.
+    flags: [],
+    bio: "",
+    crest: { initials: "FV", monogram_color: "#777777", background_kind: "tier", background_value: "neutral", image_url: null },
     ...overrides,
   } as unknown as Card;
 }
@@ -215,6 +229,13 @@ function openActivity() {
 }
 
 const composer = () => screen.queryByRole("region", { name: "Compose a status post" });
+
+/** The detail layout's wrapper (the page's <main> is AppShell's). */
+const detailPage = (): HTMLElement => {
+  const el = document.querySelector<HTMLElement>("[data-detail-page]");
+  if (el === null) throw new Error("detail layout not rendered");
+  return el;
+};
 
 describe("the page composer", () => {
   it("is mounted when the server says can_post", async () => {
@@ -345,6 +366,13 @@ describe("the Activity feed", () => {
     expect(await screen.findByText("STREAM LOCKED")).toBeInTheDocument();
     expect(screen.queryByText("No posts yet")).toBeNull();
     expect(composer()).not.toBeInTheDocument();
+    // ClaimCallout above the tabs is the single claim entry point: the
+    // locked stream no longer points at it, in our jargon or otherwise
+    // (blind review 2026-12-08).
+    const panel = screen.getByRole("tabpanel");
+    expect(panel.textContent).not.toMatch(/\bCTA\b|Operators:/);
+    expect(within(panel).queryByRole("link", { name: /claim/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /claim/i })).toBeNull();
   });
 
   it("keeps earlier posts, label included, on a page whose claim lapsed", async () => {
@@ -415,7 +443,7 @@ describe("announcements at the very top", () => {
 
     const bar = await screen.findByTestId("announcement-bar");
     const button = screen.getByTestId("announcement-compose-top");
-    const main = screen.getByRole("main");
+    const main = detailPage();
 
     expect(main.firstElementChild).toBe(button.parentElement);
     expect(button.parentElement?.nextElementSibling).toBe(bar);
@@ -434,7 +462,7 @@ describe("announcements at the very top", () => {
     mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES } }));
 
     const bar = await screen.findByTestId("announcement-bar");
-    expect(screen.getByRole("main").firstElementChild).toBe(bar);
+    expect(detailPage().firstElementChild).toBe(bar);
     expect(screen.queryByTestId("announcement-compose-top")).toBeNull();
   });
 
@@ -455,7 +483,7 @@ describe("announcements at the very top", () => {
     getAnnouncementRotator.mockReturnValue(new Promise(() => {}));
     mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES } }));
     expect(
-      within(screen.getByRole("main")).queryByRole("region", { name: "Announcements" }),
+      within(detailPage()).queryByRole("region", { name: "Announcements" }),
     ).toBeNull();
   });
 

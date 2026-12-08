@@ -40,7 +40,7 @@ afterEach(() => {
 describe("analytics consent", () => {
   it("does not start the SDK or capture anything before opt-in", async () => {
     const a = await load();
-    a.initAnalytics();
+    await a.initAnalytics();
     a.captureAnalyticsEvent("message_sent");
     a.captureAnalyticsPageview("/feed");
     a.captureAnalyticsException(new Error("x"));
@@ -54,7 +54,7 @@ describe("analytics consent", () => {
 
   it("does not capture after a decline", async () => {
     const a = await load();
-    a.setAnalyticsConsent("denied");
+    await a.setAnalyticsConsent("denied");
     a.captureAnalyticsEvent("message_sent");
 
     expect(window.localStorage.getItem(a.CONSENT_STORAGE_KEY)).toBe("denied");
@@ -64,7 +64,7 @@ describe("analytics consent", () => {
 
   it("starts and captures after opt-in", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.captureAnalyticsEvent("wallet_linked", { chain_slug: "cosmoshub" });
 
     expect(window.localStorage.getItem(a.CONSENT_STORAGE_KEY)).toBe("granted");
@@ -76,14 +76,14 @@ describe("analytics consent", () => {
   it("starts at load when consent was stored earlier", async () => {
     window.localStorage.setItem("bcc-analytics-consent", "granted");
     const a = await load();
-    a.initAnalytics();
+    await a.initAnalytics();
     expect(sdk.init).toHaveBeenCalledTimes(1);
   });
 
   it("stops capturing when consent is withdrawn", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
-    a.setAnalyticsConsent("denied");
+    await a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("denied");
     a.captureAnalyticsEvent("message_sent");
 
     expect(sdk.reset).toHaveBeenCalled();
@@ -94,7 +94,7 @@ describe("analytics consent", () => {
   it("is inert when PostHog is not configured", async () => {
     const a = await load(false);
     expect(a.isAnalyticsConfigured).toBe(false);
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.captureAnalyticsEvent("message_sent");
     expect(sdk.init).not.toHaveBeenCalled();
     expect(sdk.capture).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe("analytics consent", () => {
 
   it("skips page views on denied routes", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.captureAnalyticsPageview("/login/two-factor");
     a.captureAnalyticsPageview("/messages/3");
     expect(sdk.capture).not.toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe("analytics consent", () => {
     window.history.replaceState(null, "", "/feed?utm_source=news&utm_medium=email&utm_campaign=launch&utm_content=x&utm_term=y&gclid=g&secret=s");
     try {
       const a = await load();
-      a.setAnalyticsConsent("granted");
+      await a.setAnalyticsConsent("granted");
       a.captureAnalyticsPageview("/feed");
       expect(sdk.capture).toHaveBeenCalledWith("$pageview", {
         $pathname: "/feed",
@@ -135,7 +135,7 @@ describe("analytics consent", () => {
 
   it("registers nothing when the URL carries no link tags", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     a.captureAnalyticsPageview("/feed");
     expect(sdk.register_once).not.toHaveBeenCalled();
   });
@@ -177,7 +177,7 @@ describe("analytics identity", () => {
     await a.setAnalyticsViewer("keyed-pseudonym-17");
     expect(sdk.identify).not.toHaveBeenCalled();
 
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     await vi.waitFor(() => expect(sdk.identify).toHaveBeenCalledTimes(1));
     expect(sdk.identify).toHaveBeenCalledWith("keyed-pseudonym-17");
     expect(sdk.identify.mock.calls[0]).toHaveLength(1);
@@ -190,7 +190,7 @@ describe("analytics identity", () => {
 
   it("resets on a viewer switch and re-applies consent after reset", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     await a.setAnalyticsViewer("17");
     sdk.opt_in_capturing.mockClear();
 
@@ -202,7 +202,7 @@ describe("analytics identity", () => {
 
   it("resets on sign-out and keeps the device's consent", async () => {
     const a = await load();
-    a.setAnalyticsConsent("granted");
+    await a.setAnalyticsConsent("granted");
     await a.setAnalyticsViewer("17");
     a.resetAnalyticsIdentity();
 

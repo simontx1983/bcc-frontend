@@ -48,6 +48,8 @@ const COPY: Record<string, string> = {
   // wins the race (see setPendingAuthNotice in lib/auth/session-boundary).
   "password-changed":
     "Your password was changed. We couldn't keep this device signed in, so sign in again using your NEW password.",
+  // After /reset-password succeeds; it lands on /login with this slug (B-09).
+  "password-reset": "Your password has been reset. Sign in with your new password.",
   login: "You're already signed in — no need to log in again.",
   signup: "You're already a member and signed in — no need to sign up again.",
   "forgot-password":
@@ -97,7 +99,7 @@ function AuthRedirectNoticeInner() {
     // Delete only OUR params. Replacing with `pathname` alone dropped the
     // whole query string, which became load-bearing once this component
     // was mounted on the (auth) group: /login?callbackUrl=…,
-    // /reset-password?token=…, /signup/complete-profile?pt=…&email=… and
+    // /reset-password?token=…, /signup/complete-profile?email=… and
     // /auth-error?error=… all carry params a scrub must not eat.
     const next = new URLSearchParams(searchParams.toString());
     next.delete("authNotice");

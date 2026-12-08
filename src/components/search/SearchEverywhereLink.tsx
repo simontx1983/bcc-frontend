@@ -15,7 +15,7 @@ import Link from "next/link";
 import type { Route } from "next";
 
 const SURFACE = {
-  app: "text-bcc-text hover:text-bcc-accent",
+  app: "text-bcc-text hover:text-bcc-accent-text",
   paper: "text-ink hover:text-ink-soft",
 } as const;
 

@@ -23,7 +23,7 @@
  * reputation_tier_label, rank_label, monogram_color, initials, reputation_score) is
  * a server-provided presentation field read verbatim. No client-side
  * trust math, no tier→color mapping. The only client-side derivations are
- * the shared presentation formatters (`presentationName`,
+ * the shared presentation formatters (`presentationTitle`,
  * `deriveInitials`), the same §A2-exempt class as date formatters.
  *
  * Always returns a valid image: a `getUser` failure (404 or transient)
@@ -41,7 +41,7 @@ import {
 } from "@/lib/og/card-image";
 import { getUser } from "@/lib/api/user-endpoints";
 import { deriveInitials } from "@/lib/format/initials";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
 
 // OG standard canvas. Exported so Next emits the og:image:width/height
 // tags and the route advertises the right content type.
@@ -73,7 +73,7 @@ export default async function OpengraphImage({ params }: OgImageProps) {
     return renderGenericCard(fonts);
   }
 
-  const name = presentationName(profile);
+  const name = presentationTitle(profile);
   const showHandle = !profile.handle.includes("@");
   // Server-provided crest fields read verbatim (§A2). Initials fall back
   // to the shared deriveInitials helper if the server crest is empty.
@@ -111,6 +111,9 @@ export default async function OpengraphImage({ params }: OgImageProps) {
       initials,
       chips,
       tagline,
+      // The member page's rail shows FileRail's default "0001" for every
+      // member, so the card prints no file line rather than repeat it.
+      fileLine: null,
     },
     fonts,
   );

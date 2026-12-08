@@ -37,6 +37,7 @@ import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type VerifyAccountEmailChangeErrorCode } from "@/lib/api/types";
 import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
 import { endSession } from "@/lib/auth/session-boundary";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "Check the values and try again.",
@@ -392,7 +393,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
             <button
               type="submit"
               disabled={!canConfirm}
-              className="bcc-stencil inline-flex min-h-[44px] items-center bg-ink px-4 py-2 text-cardstock transition disabled:opacity-50"
+              className={BUTTON_ROLE.primary}
             >
               {verify.isPending ? "Confirming…" : "Confirm"}
             </button>
@@ -819,7 +820,7 @@ function SaveRow({
       <button
         type="submit"
         disabled={!canSubmit}
-        className="bcc-stencil inline-flex min-h-[44px] items-center bg-ink px-4 py-2 text-cardstock transition disabled:opacity-50"
+        className={BUTTON_ROLE.primary}
       >
         {busy ? busyLabel : label}
       </button>

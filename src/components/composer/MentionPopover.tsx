@@ -209,8 +209,11 @@ export function MentionPopover({
                   // No transition on the active-state toggle — the popover
                   // is "temporary expressive enhancement" per the same
                   // product call as the GIF picker; animated row highlight
-                  // would fight reduced-motion users.
-                  className={`flex items-center gap-2 px-3 py-2 text-left focus:outline-none ${
+                  // would fight reduced-motion users. The focus ring is
+                  // inset (UI audit B-15): the rows are stacked edge to
+                  // edge, so the global ring's 2px offset would draw over
+                  // the neighbouring rows.
+                  className={`flex items-center gap-2 px-3 py-2 text-left focus-visible:outline-offset-[-2px] ${
                     isActive ? "bg-blueprint/10" : "hover:bg-blueprint/5"
                   }`}
                 >

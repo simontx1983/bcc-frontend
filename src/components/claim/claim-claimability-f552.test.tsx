@@ -144,6 +144,14 @@ describe("ClaimCallout renders the server's answer", () => {
     expect(screen.getByRole("link", { name: /SIGN IN TO CLAIM/ })).toBeInTheDocument();
   });
 
+  it("signed out: SIGN IN TO CLAIM is the only control, the newcomers' line is text (blind review 2026-12-08)", () => {
+    wrap(<ClaimCallout pageId={7} pageName="Atlas" target={{ ...COSMOS, claimable: true }} viewerAuthed={false} canClaim={entry(false, "signin_required", "Sign in to claim this page.")} />);
+    const controls = [...screen.queryAllByRole("link"), ...screen.queryAllByRole("button")];
+    expect(controls.map((c) => c.textContent)).toEqual(["SIGN IN TO CLAIM →"]);
+    expect(controls[0]).toHaveAttribute("href", `/login?callbackUrl=${encodeURIComponent("/v/atlas")}`);
+    expect(screen.getByText(/New here\? Create a free account from the sign-in page/)).toBeInTheDocument();
+  });
+
   it("a suspended member gets the server's line instead of the button", () => {
     wrap(<ClaimCallout pageId={7} pageName="Atlas" target={{ ...COSMOS, claimable: true }} viewerAuthed canClaim={entry(false, "suspended", "Your account is suspended, so you cannot claim pages.")} />);
     expect(screen.getByText("Your account is suspended, so you cannot claim pages.")).toBeInTheDocument();

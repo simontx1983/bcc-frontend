@@ -43,6 +43,7 @@ import Link from "next/link";
 
 import { Composer } from "@/components/composer/Composer";
 import { DisabledReason } from "@/components/ui/DisabledReason";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/components/ui/button-roles";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { humanizeCode } from "@/lib/api/errors";
 import { removeReview } from "@/lib/api/posts-endpoints";
@@ -173,17 +174,10 @@ export function ReviewCallout({
           disabled={removing}
           aria-disabled={removing}
           title={`Remove your review of ${pageName}.`}
-          className={
-            "bcc-stencil mt-4 inline-flex min-h-[44px] w-fit items-center rounded-sm px-4 text-[11px] tracking-[0.2em] transition " +
-            (removing
-              ? "cursor-wait bg-bcc-surface-active text-bcc-text-muted"
-              : "ring-1 ring-cardstock-edge bg-cardstock text-ink hover:bg-cardstock-deep")
-          }
-          style={
-            !removing
-              ? { boxShadow: "inset 0 -3px 0 var(--safety)" }
-              : undefined
-          }
+          // The quiet role: removing your own review is a low-emphasis
+          // undo, dimmed by BUTTON_LOCKED while it runs. It was a cream
+          // cardstock slab on the theme surface (UI audit A9).
+          className={`${buttonRoleClass("quiet", removing)} mt-4`}
         >
           {removing ? "REMOVING…" : "REMOVE YOUR REVIEW"}
         </button>
@@ -216,12 +210,10 @@ export function ReviewCallout({
         aria-disabled={!enabled}
         aria-describedby={!enabled ? reasonId : undefined}
         title={tooltip}
-        className={
-          "bcc-stencil mt-4 inline-flex min-h-[44px] w-fit items-center rounded-sm px-4 text-[11px] tracking-[0.2em] transition " +
-          (enabled
-            ? "bg-cardstock text-ink ring-1 ring-cardstock-edge hover:bg-cardstock-deep"
-            : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-        }
+        // The secondary role; locked, the shared gated look on the roles'
+        // base, with the reason under it. It was a cream cardstock slab on
+        // the theme surface (UI audit A9).
+        className={`${enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`} mt-4`}
       >
         WRITE A REVIEW
       </button>

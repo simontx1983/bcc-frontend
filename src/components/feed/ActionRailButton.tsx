@@ -8,10 +8,12 @@
  * CommentStokeButton) since it carries the flame/glow/burst apparatus,
  * but shares this same lean sizing.
  *
- * Color grammar: neutral at rest, a caller-supplied hover color (Reply →
- * info blue, Share → success green) — the `hoverClassName` must be a
- * literal Tailwind arbitrary-value string at the call site so the JIT
- * scanner can see it.
+ * Color grammar: secondary text at rest; on hover the pill fills with
+ * --bcc-surface-active and the label goes to --bcc-text. It used to take a
+ * hue per action (Reply → --bcc-info, Share → --bcc-success), but neither
+ * has a text-safe value: info read 3.22:1 (light) / 3.82:1 (dark) on the
+ * hover fill and success 4.39:1 in light. So the label goes neutral, as
+ * the comment drawer's menu rows do (b03-text-safe-tokens.test.ts).
  */
 
 import type { ReactNode } from "react";
@@ -21,9 +23,9 @@ export function ActionRailButton({
   icon,
   label,
   count,
-  hoverClassName,
   onClick,
   ariaLabel,
+  ariaDescribedBy,
   title,
   disabled = false,
   soon = false,
@@ -38,18 +40,16 @@ export function ActionRailButton({
    * coercing it to 0 — see `PostActionBar.commentCount`.
    */
   count?: number | undefined;
-  /** Literal Tailwind hover class, e.g. "hover:text-[var(--bcc-info)]". */
-  hoverClassName: string;
   onClick?: () => void;
   ariaLabel: string;
+  ariaDescribedBy?: string;
   title?: string;
   disabled?: boolean;
   /** "Coming soon" stub — same look/hover, but non-interactive. */
   soon?: boolean;
 }) {
   const classes =
-    `${HIT_AREA_44} bcc-mono inline-flex min-h-[26px] items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] text-[var(--bcc-text-secondary)] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)] ` +
-    hoverClassName +
+    `${HIT_AREA_44} bcc-mono inline-flex min-h-[26px] items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] text-[var(--bcc-text-secondary)] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]` +
     (soon ? " cursor-not-allowed opacity-70" : " disabled:cursor-not-allowed disabled:opacity-60");
 
   const content = (
@@ -62,7 +62,7 @@ export function ActionRailButton({
 
   if (soon) {
     return (
-      <span title={title} aria-disabled="true" className={classes}>
+      <span role="button" title={title} aria-label={ariaLabel} aria-describedby={ariaDescribedBy} aria-disabled="true" className={classes}>
         {content}
       </span>
     );
@@ -74,6 +74,7 @@ export function ActionRailButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       title={title ?? ariaLabel}
       className={classes}
     >

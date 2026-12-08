@@ -74,6 +74,7 @@ import {
 } from "@/hooks/useUpdateProfile";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const DISPLAY_NAME_MAX = 60;
 
@@ -550,7 +551,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
         {/* Cover banner */}
         <div
           data-bcc-hero="cover"
-          className="relative h-40 w-full overflow-hidden bg-cardstock-deep md:h-56"
+          className="relative h-28 w-full overflow-hidden bg-cardstock-deep md:h-36"
           style={{ aspectRatio: "3 / 1" }}
         >
           {hasCover && isWpMediaUrl(confirmed.cover_photo_url ?? "") ? (
@@ -671,7 +672,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                   savingMedia("cover photo");
                   positionMutation.mutate({ x: posX, y: posY });
                 }}
-                className="bcc-stencil self-start bg-ink px-4 py-1.5 text-[11px] text-cardstock transition disabled:opacity-50"
+                className={`${BUTTON_ROLE.secondary} self-start`}
               >
                 Save position
               </button>
@@ -743,7 +744,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                   nameMutation.isPending ||
                   nameDraft.trim() === confirmed.display_name.trim()
                 }
-                className="bcc-stencil min-h-[44px] rounded-[4px] bg-ink px-4 text-[11px] text-cardstock transition disabled:cursor-not-allowed disabled:bg-bcc-surface-active disabled:text-bcc-text-secondary"
+                className={BUTTON_ROLE.primary}
               >
                 {nameMutation.isPending ? "Saving…" : "Save"}
               </button>

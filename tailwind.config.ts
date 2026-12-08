@@ -56,6 +56,7 @@ const config: Config = {
         // These are the ones you should use in most components.
         // They automatically become blue or orange based on user preference.
         "bcc-accent":           "var(--bcc-accent)",
+        "bcc-accent-text": "var(--bcc-accent-text)",
         "bcc-accent-light":     "var(--bcc-accent-light)",
         "bcc-accent-dark":      "var(--bcc-accent-dark)",
         "bcc-accent-subtle":    "var(--bcc-accent-subtle)",
@@ -128,7 +129,8 @@ const config: Config = {
         // ── Trading-card / workshop layer aliases (RESTORED) ───────────────
         // Restored post-PR-#10 merge — dropped in the keep-redesign conflict
         // resolution. Classes like text-ink / bg-cardstock across CardFactory,
-        // PageHero, profile panels etc. compile to nothing without these.
+        // the paper empty states, profile panels etc. compile to nothing
+        // without these.
         // The CSS variables live in the "TRADING-CARD + WORKSHOP LAYER —
         // RESTORED" block at the bottom of globals.css.
         // These use the `rgb(var(--x-rgb) / <alpha-value>)` form so opacity

@@ -10,14 +10,14 @@
  *      stat and shows none, never a 0; any other community keeps Members
  *      in the name line, like every card.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Card, CardPermissionEntry, CardStat, HallItem } from "@/lib/api/types";
 
 vi.mock("@/components/communities/CommunityJoinCard", () => ({
-  CommunityJoinCard: ({ card }: { card: Card }) => <div data-testid="community-card">{card.name}</div>,
+  CommunityJoinCard: ({ card }: { card: Card }) => <div data-testid="community-card"><h3>{card.name}</h3></div>,
 }));
 vi.mock("@/components/cards/CardActionBar", () => ({ ActionBar: () => null, CommunityActionBar: () => null }));
 vi.mock("@/components/cards/Crest", () => ({ Crest: () => null }));
@@ -35,8 +35,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { HallsList } = await import("@/components/communities/HallsTabPanel");
+const { HallsList, HallsTabPanel } = await import("@/components/communities/HallsTabPanel");
 const { CardFrontFace } = await import("@/components/cards/CardFrontFace");
+const { cardHeaderWord } = await import("@/components/cards/card-face-stats");
 
 afterEach(cleanup);
 
@@ -102,6 +103,20 @@ function hall(id: number, card?: Card): HallItem {
 }
 
 describe("1–2. which card the Halls tab draws", () => {
+  it("keeps the results heading before card titles and through empty or failed reads", () => {
+    const result = {
+      items: [hall(1, hallCard("Example Hall", []))],
+      pagination: { page: 1, page_size: 24, total: 1, total_pages: 1 },
+    };
+    const view = render(<HallsTabPanel chain={null} load={{ result, fetchError: null }} />);
+    const region = screen.getByRole("region", { name: "Hall results" });
+    expect(within(region).getAllByRole("heading").map((element) => element.tagName)).toEqual(["H2", "H3"]);
+    for (const fetchError of [null, "Halls unavailable"]) {
+      view.rerender(<HallsTabPanel chain={null} load={{ result: null, fetchError }} />);
+      expect(within(screen.getByRole("region", { name: "Hall results" })).getByRole("heading", { level: 2, name: "Hall results" })).toBeInTheDocument();
+    }
+  });
+
   it("every Hall carries a card → the shared community cards", () => {
     render(<HallsList items={[hall(1, hallCard("Akash Hall", [])), hall(2, hallCard("Osmosis Hall", []))]} />);
     expect(screen.getAllByTestId("community-card").map((el) => el.textContent)).toEqual(["Akash Hall", "Osmosis Hall"]);
@@ -124,7 +139,7 @@ describe("1–2. which card the Halls tab draws", () => {
 describe("3. a Hall card's counts", () => {
   const face = (card: Card) =>
     render(
-      <CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} canEditAvatar={false} />,
+      <CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} />,
     );
 
   // What a community card carries on the wire today (§3.2.4), plus the
@@ -147,6 +162,7 @@ describe("3. a Hall card's counts", () => {
 
   it("chain Hall: exactly Members · Posts (7d) · Validators in the row, nothing under the name", () => {
     const { container } = face(hallCard("Akash Hall", [members, posts, validators, active, access], "hall"));
+    expect(screen.getByRole("heading", { level: 3, name: "Akash Hall" })).toBeInTheDocument();
     expect(statsRow(container)).toEqual({ cols: "3", labels: ["Members", "Posts (7d)", "Validators"] });
     expect(screen.getAllByText("Members")).toHaveLength(1);
     expect(screen.queryByText("Active")).toBeNull();
@@ -175,5 +191,67 @@ describe("3. a Hall card's counts", () => {
     const { container } = face(hallCard("Night Shift", [members, posts, active, access], "user"));
     expect(statsRow(container)).toEqual({ cols: "3", labels: ["Posts (7d)", "Active", "Access"] });
     expect(screen.getByText("Members")).toBeInTheDocument();
+  });
+});
+
+describe("4. topic Halls 2b (bcc-trust #908): the server names the Hall's kind", () => {
+  const withKicker = (kicker: string, hall_kind: "chain" | "topic" | null, topic_label: string | null): Card => {
+    const c = hallCard("DeFi Hall", [], "hall");
+    return {
+      ...c,
+      handle: "defi-hall",
+      kicker,
+      community_dossier: { ...c.community_dossier!, chain_tag: null, hall_kind, topic_label },
+    } as Card;
+  };
+
+  it("the header word is the server's kicker, verbatim: CHAIN HALL, TOPIC HALL, or HALL for an unknown kind", () => {
+    expect(cardHeaderWord(withKicker("CHAIN HALL", "chain", null))).toBe("CHAIN HALL");
+    expect(cardHeaderWord(withKicker("TOPIC HALL", "topic", "DeFi"))).toBe("TOPIC HALL");
+    // Never a kind guessed from the dossier, the name or the slug.
+    expect(cardHeaderWord(withKicker("HALL", null, null))).toBe("HALL");
+  });
+
+  it("a topic Hall's card front shows TOPIC HALL and no chain pill", () => {
+    render(
+      <CardFrontFace
+        card={withKicker("TOPIC HALL", "topic", "DeFi")}
+        kindColor="var(--kind-community)"
+        flipped={false}
+        onFlip={() => {}}
+        isPulled={false}
+       
+      />,
+    );
+    expect(screen.getByText("TOPIC HALL")).toBeInTheDocument();
+    expect(screen.queryByText(/CHAIN HALL/)).toBeNull();
+    expect(screen.queryByText(/akash/i)).toBeNull();
+  });
+
+  it("GET /halls items with the v1.260 hall_kind / topic fields draw exactly as before", () => {
+    const topicHall: HallItem = {
+      ...hall(3),
+      chain: null,
+      hall_kind: "topic",
+      topic: { slug: "defi", label: "DeFi" },
+      validator_count: 0,
+    };
+    const chainHall: HallItem = { ...hall(4), hall_kind: "chain", topic: null };
+    const unknownKind: HallItem = { ...hall(5), hall_kind: null, topic: null };
+
+    render(<HallsList items={[topicHall, chainHall, unknownKind]} />);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    cleanup();
+
+    render(
+      <HallsList
+        items={[
+          { ...topicHall, card: withKicker("TOPIC HALL", "topic", "DeFi") },
+          // A distinct card id: the list keys cards by it.
+          { ...chainHall, card: { ...hallCard("Akash Hall", []), id: 8 } },
+        ]}
+      />,
+    );
+    expect(screen.getAllByTestId("community-card")).toHaveLength(2);
   });
 });

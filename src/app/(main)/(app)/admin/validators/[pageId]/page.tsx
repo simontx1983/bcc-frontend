@@ -34,7 +34,7 @@ export default async function AdminValidatorPagePage({ params }: PageProps) {
   }
 
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-4xl px-6 pt-12 sm:px-8">
         <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
           ADMIN · VALIDATORS
@@ -50,6 +50,6 @@ export default async function AdminValidatorPagePage({ params }: PageProps) {
       <section className="mx-auto mt-6 max-w-4xl px-6 sm:px-8">
         <ValidatorPageAdmin pageId={pageId} />
       </section>
-    </main>
+    </div>
   );
 }

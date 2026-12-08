@@ -16,7 +16,10 @@
  *                06 VESTING & STANDING (maturity meter, decay, recovery)
  *                07 FINDINGS (§15 own-view, Phase 8 — only when the
  *                   findings block is present AND non-empty; old
- *                   backends omit it and the section never renders)
+ *                   backends omit it and the section never renders.
+ *                   F-539: when the server could not read them
+ *                   (`findings_unavailable`), the section shows a load
+ *                   failure with a retry, never a clean file)
  *                07/08 TRUST QUESTS (renumbered when FINDINGS shows)
  *   new_member → 04 GETTING STARTED (§5.1 readiness checklist)
  *   neither    → nothing extra. An old backend's legacy progression
@@ -36,6 +39,7 @@ import Link from "next/link";
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { StatusTick } from "@/components/profile/StatusTick";
 import { FindingsSection } from "@/components/profile/FindingsSection";
+import { FindingsUnavailable } from "@/components/profile/FindingsUnavailable";
 import { NewMemberChip } from "@/components/identity/NewMemberChip";
 import { RankChip } from "@/components/profile/RankChip";
 import { TrustQuestShareAction } from "@/components/profile/TrustQuestShareAction";
@@ -48,6 +52,59 @@ import type {
   RankCategoryKey,
   ReputationTier,
 } from "@/lib/api/types";
+
+/**
+ * F-582 M1: a Caution or Risky tier keeps the member's posts from other
+ * members. Shown only on the member's OWN file and only when the server
+ * says exactly `true` (it sends null to anyone else, and null is "no
+ * answer", never false).
+ *
+ * The copy below states the limit's real shape, from contract 3.1
+ * `standing.reach_limited`: it is wider than "feeds" (the author's own wall
+ * and the permalink too, which answers not-found), it has exactly one
+ * documented exception (an NFT holder room lifts it for that room's ACTIVE
+ * members), and the member is never excluded from their own view, which is
+ * why the limit is invisible without this field.
+ *
+ * ⚠⚠ WHAT THE COPY MAY NOT CLAIM. An earlier revision said "your comments and
+ * reviews aren't affected", on the strength of a grep that found four
+ * consumers of the caution/risky exclusion list and called them all feed
+ * readers. Both halves were wrong (review agent, 2026-12-08). Asking the
+ * repository method instead of a guessed symbol,
+ * `ReputationRepository::getCautionAndRiskyUserIdsForExclusion()` has THREE
+ * callers on bcc-trust main, and only the first is a feed:
+ *
+ *   - FeedRankingService  — the feeds (and the permalink and hot feed through
+ *     it), which is the limit the note describes;
+ *   - FloorLedgerService  — the landing "Reputation ledger · this week",
+ *     which DROPS this member's review, vouch and stand_behind rows;
+ *   - SuggestionService   — member suggestions leave them out.
+ *
+ * So a review is not untouched: it still shows on the page it reviews (no
+ * reviews-list reader consults that list), but its ledger row is gone. The
+ * copy therefore claims only the page, and says nothing about the ledger or
+ * suggestions — whether to mention those is a product call, with Phillip.
+ */
+export function reachLimitedForSelf(profile: MemberProfile): boolean {
+  return profile.is_self === true && profile.standing?.reach_limited === true;
+}
+
+export const REACH_LIMITED_NOTE =
+  "While your trust tier is Caution or Risky, other members don't see your posts: not in feeds, on your file, or by link. The one exception is an NFT holder room you're an active member of, where the room still sees what you post there. You still see your posts everywhere, which is why this is easy to miss. Your comments, and your reviews on the pages you review, still show as before. Your tier follows your trust score, and this lifts on its own when your tier rises above Caution.";
+
+export const REACH_LIMITED_ACTIVITY =
+  "While your reach is limited, other members don't see the posts you write, apart from an NFT holder room you're an active member of; your comments, and your reviews on the pages you review, still show as before.";
+
+function ReachLimitedNote() {
+  return (
+    <section aria-labelledby="reach-limited-kicker" className="bcc-panel mb-8 max-w-prose p-4">
+      <p id="reach-limited-kicker" className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-safety">
+        REACH LIMITED
+      </p>
+      <p className="mt-2 font-serif text-base leading-relaxed text-bcc-text-secondary">{REACH_LIMITED_NOTE}</p>
+    </section>
+  );
+}
 
 export function StandingFileBody({ profile }: { profile: MemberProfile }) {
   const progression = profile.progression;
@@ -62,9 +119,20 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
     progression !== undefined && progression.member_state === "new_member"
       ? progression
       : null;
+  // F-539: findings the server could not read are a load failure, not a
+  // clean file. Absent `findings_unavailable` is false (older backends),
+  // so the section shows exactly as before.
+  const findingsUnavailable = ranked !== null && ranked.findings_unavailable === true;
+  const findingsListed =
+    ranked !== null &&
+    !findingsUnavailable &&
+    ranked.findings !== undefined &&
+    ranked.findings.length > 0;
+  const showFindings = findingsUnavailable || findingsListed;
 
   return (
     <>
+      {reachLimitedForSelf(profile) && <ReachLimitedNote />}
       <SectionFrame fileNumber="01" label="CURRENT GRADE">
         <CurrentGradeBlock
           memberState={profile.member_state}
@@ -101,20 +169,21 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
             §15 findings (Phase 8) — own-view only by construction
             (the findings block ships solely on the self-scoped
             progression). Absent (old backend) or empty (clean file)
-            → no section, and TRUST QUESTS keeps its 07 slot.
+            → no section, and TRUST QUESTS keeps its 07 slot. Unreadable
+            (F-539) → the section says so and offers a retry.
           */}
-          {ranked.findings !== undefined && ranked.findings.length > 0 && (
+          {showFindings && (
             <SectionFrame fileNumber="07" label="FINDINGS">
-              <FindingsSection findings={ranked.findings} />
+              {findingsUnavailable ? (
+                <FindingsUnavailable />
+              ) : (
+                <FindingsSection findings={ranked.findings ?? []} />
+              )}
             </SectionFrame>
           )}
 
           <SectionFrame
-            fileNumber={
-              ranked.findings !== undefined && ranked.findings.length > 0
-                ? "08"
-                : "07"
-            }
+            fileNumber={showFindings ? "08" : "07"}
             label="TRUST QUESTS"
           >
             <TrustQuestsBlock
@@ -393,10 +462,14 @@ function OnTheFloorBlock({ profile }: { profile: MemberProfile }) {
   return (
     <div className="flex flex-col gap-5">
       <p className="font-serif text-base leading-relaxed text-bcc-text-secondary max-w-prose">
-        Posts, reviews, and comments you write surface to other
-        members on the floor. Solids are lightweight community
-        acknowledgements — they show where your work is being noticed,
-        but they do not directly change your trust score.
+        {/* F-582 M1: the first sentence must not claim reach the member
+            doesn't have while a Caution or Risky tier limits it. */}
+        {reachLimitedForSelf(profile)
+          ? REACH_LIMITED_ACTIVITY
+          : "Posts, reviews, and comments you write surface to other members on the floor."}{" "}
+        Solids are lightweight community acknowledgements — they show
+        where your work is being noticed, but they do not directly change
+        your trust score.
       </p>
 
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">

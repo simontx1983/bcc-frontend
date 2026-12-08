@@ -11,6 +11,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 /**
@@ -22,9 +24,8 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
  * can use the raw source; absence checks go through here.
  */
 function code(src: string): string {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  // Every file read here is a .tsx page or layout.
+  return stripComments(src, "page.tsx");
 }
 
 const PAGE = read("src/app/(main)/(app)/u/[handle]/page.tsx");
@@ -34,12 +35,12 @@ const ROSTER = read("src/components/profile/AttestationRoster.tsx");
 const LAYOUT = read("src/app/layout.tsx");
 const ME = read("src/app/(main)/(app)/u/me/page.tsx");
 
-describe("server-rendered default tab — seed correctness", () => {
+describe("server-rendered Backing deep links — seed correctness", () => {
   it("seeds ONLY anonymous viewers", () => {
     // The read is token-less and shares a Data-Cache entry across everyone.
     // Handing it to an authed viewer would show them a cache-shared payload
     // in place of their own.
-    expect(PAGE).toContain("if (session === null) {");
+    expect(PAGE).toContain('if (session === null && requested["tab"] === "backing") {');
     expect(PAGE).toContain("getAttestationRosterAnon(");
   });
 

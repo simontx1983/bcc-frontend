@@ -29,11 +29,12 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { isValidStep, OnboardingWizard, type Step } from "@/components/onboarding/OnboardingWizard";
+import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { getOnboardingStatusServerSide } from "@/lib/api/onboarding-endpoints";
 import type { MemberProfile } from "@/lib/api/types";
 import { getUser } from "@/lib/api/user-endpoints";
 import { authOptions } from "@/lib/auth";
+import { isValidStep, type Step } from "@/lib/onboarding/steps";
 import { allowsDeveloperAffordances } from "@/lib/runtime-env";
 
 export default async function OnboardingPage({
@@ -122,7 +123,7 @@ export default async function OnboardingPage({
 function OnboardingStatusUnavailable() {
   return (
     <div className="bcc-onb-root">
-      <main className="bcc-onb-wrap">
+      <div className="bcc-onb-wrap">
         <section className="bcc-onb-step" style={{ maxWidth: "36rem" }}>
           <div className="bcc-onb-panel">
             <h1 className="bcc-onb-disp" style={{ fontSize: "1.8rem" }}>
@@ -142,7 +143,7 @@ function OnboardingStatusUnavailable() {
             </div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }
