@@ -15,7 +15,7 @@
  *     Each row links to its entity (`/v/:slug`, `/p/:slug`, `/c/:slug`,
  *     and since v1.70 `/halls/:slug` / `/communities/:slug` /
  *     `/u/:handle`). Server pre-built + validated the route per §A2.
- *   - Scope <select> (v1.70): All · Validators · Projects · Creators ·
+ *   - Scope <select> (v1.70): All · Validators · Projects · NFT Collections ·
  *     Members · Communities — maps to the endpoint's `kind` param. A
  *     scoped keystroke queries exactly one vertical server-side.
  *   - Keyboard: ↓/↑ moves focus, Enter activates, Esc closes,
@@ -92,7 +92,7 @@ const SCOPE_OPTIONS: ReadonlyArray<{
   { value: "all", label: "All" },
   { value: "validator", label: "Validators" },
   { value: "project", label: "Projects" },
-  { value: "creator", label: "Creators" },
+  { value: "creator", label: "NFT Collections" },
   { value: "member", label: "Members" },
   { value: "community", label: "Communities" },
 ];

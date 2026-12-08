@@ -248,7 +248,7 @@ describe("fixed pages carry share tags", () => {
     ["src/app/(auth)/signup/page.tsx", "Create an account · Blue Collar Crypto", "/signup"],
     ["src/app/(main)/(app)/explore/layout.tsx", "Validators · Blue Collar Crypto", "/explore"],
     ["src/app/(main)/(app)/explore/projects/page.tsx", "Projects · Blue Collar Crypto", "/explore/projects"],
-    ["src/app/(main)/(app)/explore/creators/page.tsx", "Creators · Blue Collar Crypto", "/explore/creators"],
+    ["src/app/(main)/(app)/explore/creators/page.tsx", "NFT Collections · Blue Collar Crypto", "/explore/creators"],
   ];
   for (const [file, title, path] of PAGES) {
     it(`${path}: its own title, through staticPageMetadata`, () => {

@@ -11,7 +11,7 @@
  *   - ADDS validator-only axes the shared directory can't express:
  *       · Status chips (active / jailed / inactive)
  *       · Self-stake in the sort dropdown (bonded self-stake, DESC)
- *   - KEEPS search and the tier chips (TIER_OPTIONS, shared with the
+ *   - KEEPS search and the trust chips (TIER_OPTIONS, shared with the
  *     other Explore tabs, so "Elite" reads the same everywhere). Tier
  *     came back with Site Structure A: old /directory?kind=validator&tier=…
  *     links forward here, and Explore filters every tab by tier.
@@ -25,13 +25,16 @@
  *
  * Laid out as a bar ABOVE the grid, as Members has it (vibe audit #8,
  * 2026-12-03): a 300px side panel left the grid one 316px card wide at
- * 1440. Fields in one row (search, chain, sort), chip rows in the next;
- * both wrap on narrow screens.
+ * 1440. Fields in one row (search, chain, sort), chip rows in the next.
+ * The choices that fit on a chip are chips, so every option is in view
+ * and one tap applies it; chain and sort, longer lists, stay dropdowns.
+ * On a phone each chip row is one line that scrolls sideways.
  */
 
 import type { ChangeEvent } from "react";
 
 import { TIER_OPTIONS } from "@/components/directory/DirectoryFilters";
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
@@ -69,10 +72,7 @@ export function ValidatorFilters({ value, onChange }: Props) {
   };
 
   return (
-    <section
-      aria-label="Validator filters"
-      className="bcc-panel flex flex-col gap-5 p-4 sm:p-5"
-    >
+    <DirectoryFilterPanel label="Validator filters">
       <div className="flex flex-wrap items-end gap-4">
         {/* Search: scoped to validators (Structure A §9). GET /cards caps q at 100. */}
         <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
@@ -139,23 +139,26 @@ export function ValidatorFilters({ value, onChange }: Props) {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-x-10 gap-y-4">
+      {/* Stacked on a phone, so each row can scroll inside the panel's width; side by side from sm. */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:gap-x-10">
         {/* Status chips (validator-only) */}
         <FilterChipRow
           label="STATUS"
           options={STATUS_OPTIONS}
           selected={value.status ?? null}
           onSelect={(next) => update({ status: next })}
+          scrollOnPhone
         />
 
-        {/* Tier chips — shared with the other Explore tabs */}
+        {/* Trust chips — shared with the other Explore tabs */}
         <FilterChipRow
-          label="TIER"
+          label="TRUST"
           options={TIER_OPTIONS}
           selected={value.tier}
           onSelect={(next) => update({ tier: next })}
+          scrollOnPhone
         />
       </div>
-    </section>
+    </DirectoryFilterPanel>
   );
 }
