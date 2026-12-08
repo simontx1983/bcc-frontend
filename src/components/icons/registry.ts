@@ -36,4 +36,9 @@ export {
   RotateCcw as FlipIcon,
   /** Message — matches the Messages nav row, so the two read as one place. */
   MessageSquare as MessageIcon,
+  /**
+   * Views — the public view count on a post (F-324). Watch moved to
+   * Binoculars to free this glyph for it.
+   */
+  Eye as ViewsIcon,
 } from "lucide-react";

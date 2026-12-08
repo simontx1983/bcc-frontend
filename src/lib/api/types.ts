@@ -1540,7 +1540,8 @@ export interface FeedItem {
    * handle "absent", NOT a rollout window after which the field could be
    * tightened: see the permanence note above.
    *
-   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   * ℹ Rendered by `PostActionBar` (F-324), so on every surface that uses
+   * the post's action row; absent renders nothing there.
    */
   view_count?: number;
   /**
