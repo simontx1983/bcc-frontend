@@ -4117,7 +4117,7 @@
 
 .bcc-ldg-wrap { position: relative; z-index: 1; }
 
-/* ---- top marquee: the "not for sale" wedge ---- */
+/* ---- top marquee: the slogan ticker ---- */
 .bcc-ldg-marquee {
   position: relative; z-index: 2; border-bottom: 1px solid var(--bcc-border-light);
   background: linear-gradient(180deg, var(--bcc-bg-elevated), transparent);
@@ -4135,15 +4135,15 @@
   display: inline-flex; gap: 10px; align-items: center;
 }
 /* Specificity must beat `.bcc-ldg-marquee-track span` above (class+tag) —
-   a bare `.bcc-ldg-marquee-x` class alone loses that fight and silently
-   renders as the muted default, which is why these previously showed no
-   color at all despite the rule existing. Brand-fixed colors (not
+   a bare `.bcc-ldg-marquee-em` class alone loses that fight and silently
+   renders as the muted default, which is why the marks previously showed
+   no color at all despite the rule existing. Brand-fixed color (not
    `--bcc-accent`) — the ticker is a static identity device, unlike the
    hero strike-through (see `.bcc-ldg-strike`), which does track accent.
-   The text-safe forms (UI audit B-03): the bright orange and blue are
-   about 2.4:1 on the light page; these are the same hues at 4.5:1 or
-   better, and in dark they ARE the bright values. */
-.bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-accent-text-secondary); font-weight: 700; }
+   The text-safe form (UI audit B-03): the bright blue is about 2.4:1 on
+   the light page; this is the same hue at 4.5:1 or better, and in dark it
+   IS the bright value. (The ✕ mark's orange rule, `.bcc-ldg-marquee-x`,
+   went with the "— not available" items; slogans only now.) */
 .bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary); font-style: italic; }
 @keyframes bcc-ldg-slide { to { transform: translateX(-50%); } }
 

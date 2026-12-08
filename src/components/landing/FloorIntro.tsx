@@ -21,7 +21,6 @@
  * CSS/JS to build it from then).
  */
 
-import { X } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -68,25 +67,22 @@ export function FloorIntro() {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Marquee — the "not for sale" wedge, edge-to-edge above the hero.
-// Anti-pay message targets reputation, not ad inventory (BCC will run
-// external ads) — reworded copy per Tia. Pure CSS scroll, doubled list.
+// Marquee — the slogan ticker, edge-to-edge above the hero. Pure CSS
+// scroll, doubled list.
+//
+// Slogans only. It used to interleave five "<thing> — not available"
+// items (bought rank, sponsored grades, boosted accounts, bot reviews,
+// paid checkmarks), each behind a ✕: the "not for sale" wedge. A
+// first-time visitor read "NOT AVAILABLE" as features the site lacks
+// (second pass, 2026-12-08, #10), so the owner had them removed, not
+// reworded. The anti-pay stance lives in the pillars ("Earned, not
+// bought") and the welcome page's description.
 // ─────────────────────────────────────────────────────────────────────
 
-interface MarqueeItem {
-  mark: "x" | "em";
-  body: string;
-}
-
-const MARQUEE_ITEMS: readonly MarqueeItem[] = [
-  { mark: "x", body: "Bought rank — not available" },
-  { mark: "em", body: "Reputation you can't buy" },
-  { mark: "x", body: "Sponsored grades — not available" },
-  { mark: "em", body: "Built in public" },
-  { mark: "x", body: "Boosted accounts — not available" },
-  { mark: "x", body: "Bot reviews — not available" },
-  { mark: "em", body: "The chain remembers" },
-  { mark: "x", body: "Paid checkmarks — not available" },
+export const MARQUEE_ITEMS: readonly string[] = [
+  "Reputation you can't buy",
+  "Built in public",
+  "The chain remembers",
 ] as const;
 
 function Marquee() {
@@ -94,12 +90,10 @@ function Marquee() {
   return (
     <div className="bcc-ldg-marquee" aria-hidden>
       <div className="bcc-ldg-marquee-track">
-        {doubled.map((item, idx) => (
+        {doubled.map((body, idx) => (
           <span key={idx}>
-            <span className={item.mark === "x" ? "bcc-ldg-marquee-x" : "bcc-ldg-marquee-em"}>
-              {item.mark === "x" ? <X size={12} strokeWidth={2.4} aria-hidden /> : "—"}
-            </span>
-            {item.body}
+            <span className="bcc-ldg-marquee-em">—</span>
+            {body}
           </span>
         ))}
       </div>

@@ -139,7 +139,8 @@ describe("no text is painted in a bright colour", () => {
   // swap to any other token, which nothing above has measured.
   for (const [label, file, needle] of [
     ["landing status line", "src/app/globals.css", ".bcc-ldg-status {\n  display: inline-flex; align-items: center; gap: 9px; color: var(--bcc-accent-text-secondary);"],
-    ["landing ticker ✕", "src/app/globals.css", ".bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-accent-text-secondary);"],
+    // The ticker's ✕ rule (`.bcc-ldg-marquee-x`) left with the "— not
+    // available" items; the dash is the one mark it has now.
     ["landing ticker dash", "src/app/globals.css", ".bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary);"],
     ["landing peek Stoke count", "src/app/globals.css", ".bcc-ldg-pc-rail .stoke { color: var(--bcc-accent-text-secondary);"],
     ["reputation demo Stoke count", "src/components/onboarding/reputation-demo/DemoPostCard.tsx", 'style={{ color: "var(--bcc-accent-text-secondary)" }}'],
