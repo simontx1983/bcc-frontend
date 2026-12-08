@@ -68,7 +68,7 @@ import type {
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator } from "@/lib/validators/messaging";
-import { displayHandle, shortenName } from "@/lib/format";
+import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
 
 /**
@@ -185,7 +185,7 @@ export function EntityProfile({
       <FileRail
         kind={kindLabel}
         // A machine-made handle is a URL, not a name (contract §3.2): the rail names the page instead, shortened like a title.
-        subject={handleIsMachineMade(card) ? shortenName(card.name).toUpperCase() : card.handle !== "" ? `@${displayHandle(card.handle).toUpperCase()}` : ""}
+        subject={handleIsMachineMade(card) ? shortenName(stripUnshowable(card.name).trim()).toUpperCase() : card.handle !== "" ? `@${displayHandle(card.handle).toUpperCase()}` : ""}
         fileNumber={fileNumber(card.id)}
         status={entityFileStatus(card.is_claimed)}
       />

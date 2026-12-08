@@ -49,4 +49,9 @@ describe("buildEntityMetadata: a machine-made handle stays out of the title (con
     getCardEntity.mockResolvedValue(entity(extra));
     expect((await build()).title).toBe(`Red Lion (@${SLUG})`);
   });
+
+  it("true + a moniker containing @: the name stands; the email rule never brings the slug back", async () => {
+    getCardEntity.mockResolvedValue(entity({ name: "Red Lion @ Cosmos", handle_is_machine_made: true }));
+    expect((await build()).title).toBe("Red Lion @ Cosmos");
+  });
 });

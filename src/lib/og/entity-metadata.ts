@@ -52,6 +52,7 @@ export async function buildEntityMetadata({
   const name = presentationTitle({
     display_name: card.name,
     handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
   });
   // A handle the indexer generated is a URL, not a name (contract §3.2):
   // the title is the name alone, never "Red Lion (@red-lion-cosmos-yjsle0)".

@@ -70,6 +70,7 @@ vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationAct
 vi.mock("@/components/profile/AttestationRoster", () => ({ AttestationRoster: stub("roster") }));
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("review") }));
 
+import { CardBackFace } from "@/components/cards/CardBackFace";
 import { CardFrontFace } from "@/components/cards/CardFrontFace";
 import { handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
 import { DetailHeader } from "@/components/detail/DetailLayout";
@@ -185,6 +186,29 @@ describe("the card face: the chain stands where the @handle was", () => {
   });
 });
 
+describe("the card's back face: a flip shows what the front shows", () => {
+  const back = (card: Card) =>
+    render(<CardBackFace card={card} kindColor="var(--kind-validator)" flipped onFlip={() => {}} />);
+
+  it("true: no @handle, the chain instead", () => {
+    const { container } = back(makeCard(true));
+    expect(screen.getByText("Cosmos Hub")).toBeInTheDocument();
+    expect(container.textContent).not.toContain(HANDLE);
+  });
+
+  it("true with no chain on the card: no line, never the slug", () => {
+    const { container } = back(claimed(true));
+    expect(container.textContent).not.toContain(HANDLE);
+    expect(screen.queryByText("Cosmos Hub")).toBeNull();
+  });
+
+  it.each([false, "absent"] as const)("%s: the @handle, as before, and no chain line", (flag) => {
+    back(makeCard(flag));
+    expect(screen.getByText(`@${HANDLE}`)).toBeInTheDocument();
+    expect(screen.queryByText("Cosmos Hub")).toBeNull();
+  });
+});
+
 describe("the detail header: a subline only in an empty handle's place", () => {
   const header = (handle: string, subline?: string | null) =>
     render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="var(--kind-validator)" name="Red Lion" handle={handle} {...(subline !== undefined ? { subline } : {})} />);
@@ -225,6 +249,12 @@ describe("the entity page: header and file rail", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Restake");
   });
 
+  it("true: the rail strips invisible characters from the name, as the @handle it replaces did (F-620)", () => {
+    const zwsp = String.fromCodePoint(0x200b);
+    page(makeCard(true, { name: `${zwsp}Red Lion${zwsp}` }));
+    expect(screen.getByTestId("rail").textContent).toBe("RED LION");
+  });
+
   it("true with no chain on the card: the rail still names the page; no line under the name", () => {
     const { container } = page(claimed(true));
     expect(screen.getByTestId("rail").textContent).toBe("RED LION");
@@ -256,5 +286,17 @@ describe("the share image's data", () => {
     const data = entityCardData(makeCard(flag), "VALIDATOR");
     expect(data.handle).toBe(HANDLE);
     expect("subline" in data).toBe(false);
+  });
+
+  // The email rule (a name containing "@" is not title-grade) falls back to
+  // the handle. With a machine-made handle there is no name to fall back to.
+  const AT_NAME = "Red Lion @ Cosmos";
+
+  it("true + a moniker containing @: the share card keeps the name, never the slug", () => {
+    expect(entityCardData(makeCard(true, { name: AT_NAME }), "VALIDATOR").name).toBe(AT_NAME);
+  });
+
+  it.each([false, "absent"] as const)("%s + a name containing @: the handle stands in, as before", (flag) => {
+    expect(entityCardData(makeCard(flag, { name: AT_NAME }), "VALIDATOR").name).toBe(HANDLE.toUpperCase());
   });
 });

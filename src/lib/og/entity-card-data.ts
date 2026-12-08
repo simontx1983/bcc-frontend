@@ -52,6 +52,7 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
   const name = presentationTitle({
     display_name: card.name,
     handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
   });
   // A handle the indexer generated is a URL, not a name (contract §3.2), so
   // the share card prints the page's chain in its place, as the page does.
