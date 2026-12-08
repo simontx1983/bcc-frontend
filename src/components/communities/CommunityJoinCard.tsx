@@ -5,8 +5,10 @@
  * wiring. The single client-side join surface for community trading
  * cards; consumed by:
  *
- *   - CommunityCardGrid (the /communities discovery grid)
- *   - GroupDetailShell's PageHero card slot
+ *   - CommunityCardGrid (the /communities discovery grid and the Halls tab)
+ *
+ * (Detail pages no longer carry the card: they use the shared detail
+ * header, Site Structure A §12.)
  *
  * Join wiring:
  *   - All four join mutations are mounted unconditionally (Rules of

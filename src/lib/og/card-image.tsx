@@ -180,6 +180,12 @@ export interface OgCardData {
   name: string;
   /** Bare handle (no leading @). Empty string suppresses the @ line. */
   handle: string;
+  /**
+   * A plain line in the @ line's place, with no "@", used only when
+   * `handle` is empty: an entity page whose handle the indexer generated
+   * shows its chain here (contract §3.2). Absent: no line.
+   */
+  subline?: string;
   /** Tier-resolved crest color (server-provided `monogram_color`). */
   monogramColor: string;
   /** 1–2 char monogram for the hex crest. */
@@ -193,6 +199,12 @@ export interface OgCardData {
   chips: Array<{ text: string; accent: boolean }>;
   /** Bottom rail tagline (already uppercase-ready). */
   tagline: string;
+  /**
+   * The file line top-right, exactly as the page's FileRail shows it
+   * ("FILE 0042 // UNCLAIMED", from `@/lib/format/file-rail`), or null for
+   * a page with no file of its own. It used to be a fixed "FILE 0001 // OPEN".
+   */
+  fileLine: string | null;
 }
 
 /**
@@ -205,7 +217,8 @@ export function renderOgCard(
   resolved: ResolvedFonts,
 ): ImageResponse {
   const { headlineFamily, monoFamily } = resolved;
-  const showHandle = data.handle !== "";
+  const handleLine =
+    data.handle !== "" ? `@${data.handle}` : (data.subline ?? "");
 
   return new ImageResponse(
     (
@@ -263,7 +276,7 @@ export function renderOgCard(
               {"//"} {data.railLabel}
             </span>
           </div>
-          <span>FILE 0001 {"//"} OPEN</span>
+          {data.fileLine !== null && <span>{data.fileLine}</span>}
         </div>
 
         {/* Body — crest on the left, identity stack on the right. */}
@@ -316,7 +329,11 @@ export function renderOgCard(
                 fontSize: 170,
                 fontWeight: 700,
                 letterSpacing: "0.04em",
-                color: data.monogramColor,
+                // Readable ink, not the server's monogram_color: that hex was
+                // chosen for the old cream cardstock, and some tiers' (Neutral)
+                // are near-black on this dark card. The app's Crest made the
+                // same call. The ring keeps the tier colour.
+                color: INK_MUTED,
                 fontFamily: headlineFamily,
                 textTransform: "uppercase",
               }}
@@ -352,7 +369,7 @@ export function renderOgCard(
               {data.name}
             </div>
 
-            {showHandle && (
+            {handleLine !== "" && (
               <div
                 style={{
                   display: "flex",
@@ -363,7 +380,7 @@ export function renderOgCard(
                   fontFamily: monoFamily,
                 }}
               >
-                @{data.handle}
+                {handleLine}
               </div>
             )}
 
@@ -383,8 +400,12 @@ export function renderOgCard(
                     style={{
                       display: "flex",
                       alignItems: "center",
+                      // Colour the mark, not the text (the app's RankChip rule):
+                      // the tier colour edges the accent chip, and every
+                      // chip's word is readable ink. A Neutral tier's colour
+                      // is near-black here, so its word was near-invisible.
                       border: `2px solid ${chip.accent ? data.monogramColor : EDGE}`,
-                      color: chip.accent ? data.monogramColor : INK_HI,
+                      color: INK_HI,
                       padding: "8px 18px",
                       fontSize: 24,
                       letterSpacing: "0.14em",

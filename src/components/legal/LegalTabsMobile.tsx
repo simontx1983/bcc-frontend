@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
+import { ModalDismiss } from "@/hooks/useModalDismiss";
 import { LEGAL_ROUTES } from "@/lib/legal/config";
 
 const TABS = [
@@ -24,26 +25,18 @@ function MenuIcon() {
  * tabs into a hamburger + small dropdown (LegalTabs handles the desktop
  * inline row). The dropdown stays mounted and animates opacity/scale
  * rather than conditionally rendering, so both open AND close get a
- * transition instead of just popping shut. */
+ * transition instead of just popping shut.
+ *
+ * While closed it is `inert`: transparent and aria-hidden, its three links
+ * were still Tab stops. While open, `ModalDismiss` (shared with the phone
+ * menu, UI audit B-04) moves focus in, keeps Tab inside, and closes on
+ * Escape or an outside click with focus back on the button. */
 export function LegalTabsMobile() {
   const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleClick(e: MouseEvent) {
-      if (
-        modalRef.current && !modalRef.current.contains(e.target as Node) &&
-        btnRef.current && !btnRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
 
   return (
     <div style={{ position: "relative" }}>
@@ -63,6 +56,7 @@ export function LegalTabsMobile() {
         role="dialog"
         aria-label="Legal documents"
         aria-hidden={!open}
+        inert={!open}
         className="bcc-header-modal"
         style={{
           position: "absolute",
@@ -89,12 +83,15 @@ export function LegalTabsMobile() {
               aria-current={active ? "page" : undefined}
               className="bcc-mono"
               style={{
-                display: "block",
+                // A 44px row (B-10), with the text centred in it.
+                display: "flex",
+                alignItems: "center",
+                minHeight: 44,
                 padding: "8px 12px",
                 borderRadius: "var(--bcc-radius-md)",
                 fontSize: 12,
                 letterSpacing: "0.08em",
-                color: active ? "var(--bcc-accent)" : "var(--bcc-text-secondary)",
+                color: active ? "var(--bcc-accent-text)" : "var(--bcc-text-secondary)",
                 background: active ? "var(--bcc-accent-subtle)" : "transparent",
               }}
             >
@@ -103,6 +100,8 @@ export function LegalTabsMobile() {
           );
         })}
       </div>
+
+      {open && <ModalDismiss panelRef={modalRef} anchorRef={btnRef} onClose={close} />}
     </div>
   );
 }

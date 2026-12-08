@@ -36,6 +36,8 @@ import { resolve } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { removeComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 /**
@@ -93,10 +95,11 @@ beforeAll(() => {
  * gap small and predictable instead of guessing at a limit.
  */
 function tablistClassNames(src: string): string[] {
-  const clean = src
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^[ \t]*\/\/.*$/gm, "");
+  // Every file read here is a .tsx component. Comments are deleted, not
+  // blanked: a long note between role="tablist" and className must not push
+  // the className out of the window below. A JSX comment leaves its empty
+  // braces behind; they go too, as the old `{/* */}` rule did.
+  const clean = removeComments(src, "component.tsx").replace(/\{\s*\}/g, "");
   const found: string[] = [];
   // `[^[]` excludes `[role="tablist"]` attribute selectors — see tablistFiles.
   const re = /(^|[^[])role="tablist"([\s\S]{0,400}?)className=(?:"([^"]*)"|\{`([^`]*)`\})/g;

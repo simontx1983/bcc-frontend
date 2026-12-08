@@ -12,11 +12,13 @@
  *   - the server's query cap as `maxLength`;
  *   - a placeholder that names the scope ("Search validators…").
  *
- * `tone` keeps today's cardstock directory panels looking as they do;
- * "app" is the default surface.
+ * The theme's input tokens and the filter kit's label (vibe audit #9: the
+ * cream "cardstock" tone is gone with its last two callers).
  */
 
 import { useId } from "react";
+
+import { FILTER_LABEL_CLASS } from "@/components/ui/filter-kit";
 
 export interface ScopedSearchFieldProps {
   /** Visible label above the field. */
@@ -29,23 +31,7 @@ export interface ScopedSearchFieldProps {
   onClear: () => void;
   /** The server's cap: 100 for /cards, 64 for /members. */
   maxLength: number;
-  tone?: "app" | "cardstock";
 }
-
-const TONE = {
-  app: {
-    label: "text-bcc-text-secondary",
-    input:
-      "border border-bcc-input-border bg-bcc-input-bg text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent",
-    clear: "text-bcc-text-secondary hover:text-bcc-text",
-  },
-  cardstock: {
-    label: "text-cardstock-deep",
-    input:
-      "bg-cardstock text-ink placeholder:text-ink-soft/60 ring-1 ring-cardstock-edge focus:ring-2 focus:ring-blueprint",
-    clear: "text-ink-soft hover:text-ink",
-  },
-} as const;
 
 export function ScopedSearchField({
   label,
@@ -54,13 +40,11 @@ export function ScopedSearchField({
   onChange,
   onClear,
   maxLength,
-  tone = "app",
 }: ScopedSearchFieldProps) {
   const id = useId();
-  const styles = TONE[tone];
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={`bcc-mono text-[10px] tracking-[0.2em] ${styles.label}`}>
+      <label htmlFor={id} className={FILTER_LABEL_CLASS}>
         {label}
       </label>
       <div className="relative">
@@ -75,14 +59,14 @@ export function ScopedSearchField({
           maxLength={maxLength}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
-          className={`bcc-mono min-h-[44px] w-full rounded-sm py-2 pl-3 pr-11 text-base outline-none [&::-webkit-search-cancel-button]:appearance-none ${styles.input}`}
+          className="bcc-mono min-h-[44px] w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg py-2 pl-3 pr-11 text-base text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent [&::-webkit-search-cancel-button]:appearance-none"
         />
         {value !== "" && (
           <button
             type="button"
             onClick={onClear}
             aria-label="Clear search"
-            className={`absolute right-0 top-0 inline-flex h-[44px] w-[44px] items-center justify-center text-lg ${styles.clear}`}
+            className="absolute right-0 top-0 inline-flex h-[44px] w-[44px] items-center justify-center text-lg text-bcc-text-secondary hover:text-bcc-text"
           >
             <span aria-hidden>×</span>
           </button>

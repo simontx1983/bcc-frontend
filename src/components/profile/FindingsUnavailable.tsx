@@ -14,24 +14,42 @@
  *
  * The button keeps LoadFailure's default "Retry", like every other load
  * failure (a guard in account-a11y-descriptions.test.tsx keeps it so).
+ *
+ * While the refresh runs (the transition is pending) the retry shows that
+ * it is happening, as ProfileUnavailable's `isBusy` does: `aria-busy` on
+ * the wrapper, a polite status line under the button, and further clicks
+ * ignored. The button is NOT disabled: the browser blurs a disabled
+ * element, which would drop the focus of the viewer who just pressed it.
+ * If the read fails again the line clears, so a retry that did happen is
+ * never mistaken for a dead button. LoadFailure itself is unchanged.
  */
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
-import { LoadFailure } from "@/components/ui/LoadFailure";
+import { LOAD_FAILURE_TOKENS, LoadFailure } from "@/components/ui/LoadFailure";
 
 export const FINDINGS_UNAVAILABLE_COPY = {
   message: "Couldn't load your findings.",
+  checking: "Checking again…",
 } as const;
 
 export function FindingsUnavailable() {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [isPending, startTransition] = useTransition();
   return (
-    <LoadFailure
-      message={FINDINGS_UNAVAILABLE_COPY.message}
-      onRetry={() => startTransition(() => router.refresh())}
-    />
+    <div aria-busy={isPending || undefined}>
+      <LoadFailure
+        message={FINDINGS_UNAVAILABLE_COPY.message}
+        onRetry={() => {
+          if (isPending) return;
+          startTransition(() => router.refresh());
+        }}
+      />
+      {/* Always mounted, so screen readers announce the text when it appears. */}
+      <p role="status" className={"text-center text-[12px] " + LOAD_FAILURE_TOKENS.theme.message}>
+        {isPending ? FINDINGS_UNAVAILABLE_COPY.checking : ""}
+      </p>
+    </div>
   );
 }

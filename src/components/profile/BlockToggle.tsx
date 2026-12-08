@@ -23,6 +23,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { buttonRoleClass } from "@/components/ui/button-roles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useBlockUser, useUnblockUser } from "@/hooks/useBlocks";
 import type { MemberProfile } from "@/lib/api/types";
@@ -148,12 +149,9 @@ export function BlockToggle({ profile }: BlockToggleProps) {
         aria-label={pending ? undefined : `${blocking ? "Unblock" : "Block"} @${profile.handle}`}
         aria-disabled={pending}
         aria-busy={pending}
-        className={
-          "bcc-mono inline-flex min-h-[44px] items-center border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition aria-disabled:cursor-wait aria-disabled:opacity-60 " +
-          (blocking
-            ? "border-safety/60 text-bcc-text-safety hover:border-safety hover:bg-safety/10"
-            : "border-bcc-border text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
-        }
+        // The quiet role (a low-emphasis action), dimmed by BUTTON_LOCKED
+        // while a request runs. UNBLOCK says the state in its own label.
+        className={buttonRoleClass("quiet", pending)}
       >
         {pending
           ? "WORKING…"

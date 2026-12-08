@@ -7,7 +7,6 @@
  *   - Newest members widget
  *   - Trending hashtags widget
  *   - Suggested members widget
- *   - Ads slot
  *
  * All data widgets are wired to live endpoints (Newest → useMembers
  * default sort = recently joined, public; Trending → useTrendingHashtags;
@@ -18,7 +17,6 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
-import { AdCarousel } from "@/components/layout/AdCarousel";
 import { Avatar } from "@/components/identity/Avatar";
 import { AvatarHovercard } from "@/components/identity/AvatarHovercard";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -43,9 +41,6 @@ export function RightSidebar() {
 
       {/* ── Suggested members ── */}
       <SuggestedWidget />
-
-      {/* ── Ad slot ── */}
-      <AdCarousel />
 
     </div>
   );

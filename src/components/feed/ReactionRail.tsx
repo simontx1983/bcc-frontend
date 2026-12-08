@@ -137,10 +137,13 @@ export function ReactionRail({
       particleRadius={PARTICLE_RADIUS}
     />
   );
+  // The flame carries the heat ramp; the label is text, so once stoked it
+  // reads in the text-safe orange. The ramp's shades are 1.6-3.3:1 as text
+  // on a light page (UI audit B-03); in dark the token IS the bright orange.
   const label = (
     <span
       className="bcc-mono text-[11px]"
-      style={{ color: hasStoked ? preset.color : "var(--bcc-text-secondary)" }}
+      style={{ color: hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)" }}
     >
       <span className="hidden sm:inline">Stoke</span>
       {count > 0 ? ` ${count}` : ""}

@@ -12,8 +12,15 @@
  * Extracted from DirectoryFilters.tsx + duplicated FilterChip
  * implementations in app/directory/page.tsx and app/members/page.tsx.
  * §11 duplicate scan flagged the chip primitive as repeated three
- * times — this is the canonical home.
+ * times — this is the canonical home. Its classes live in the plain
+ * `filter-kit` module (with the kit's select, label and toggle), so server
+ * pages can use them too.
  */
+
+import { FILTER_LABEL_CLASS, filterChipClass } from "@/components/ui/filter-kit";
+
+/** Re-exported for the callers that import it from here. */
+export { filterChipClass };
 
 interface FilterChipOption<T extends string | null> {
   value: T;
@@ -35,7 +42,7 @@ export function FilterChipRow<T extends string | null>({
 }: FilterChipRowProps<T>) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary">
+      <span className={FILTER_LABEL_CLASS}>
         {label}
       </span>
       <div className="flex flex-wrap gap-2">
@@ -47,12 +54,7 @@ export function FilterChipRow<T extends string | null>({
               type="button"
               onClick={() => onSelect(opt.value)}
               aria-pressed={isActive}
-              className={
-                "bcc-mono min-h-[36px] rounded-sm px-3 py-1.5 text-[10px] tracking-[0.18em] transition " +
-                (isActive
-                  ? "bg-bcc-accent text-bcc-on-accent"
-                  : "bg-bcc-surface-hover text-bcc-text ring-1 ring-bcc-border hover:bg-bcc-surface-active")
-              }
+              className={`min-h-[36px] ${filterChipClass(isActive)}`}
             >
               {opt.label.toUpperCase()}
             </button>

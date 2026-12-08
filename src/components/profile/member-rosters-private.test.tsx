@@ -195,11 +195,12 @@ describe("Vouches roster: the member's profile is not viewable", () => {
     expect(screen.queryByRole("region", { name: "Attestation roster" })).toBeNull();
   });
 
-  it("any other failure keeps today's empty treatment", () => {
+  it("any other failure shows the failure line, never the empty invitation (B-06)", () => {
     state.roster = { data: undefined, isLoading: false, error: plainForbidden() };
     renderRoster();
     expect(screen.queryByTestId("profile-private")).toBeNull();
-    expect(screen.getByText(VOUCH_EMPTY)).toBeInTheDocument();
+    expect(screen.queryByText(VOUCH_EMPTY)).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load vouches. Try again in a moment.");
   });
 });
 

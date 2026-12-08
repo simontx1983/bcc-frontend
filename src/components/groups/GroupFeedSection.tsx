@@ -45,6 +45,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
+import { filterChipClass } from "@/components/ui/FilterChipRow";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Spinner } from "@/components/ui/Spinner";
 import type {
@@ -189,8 +190,9 @@ export function GroupFeedSection({ group }: GroupFeedSectionProps) {
 }
 
 /**
- * ChannelChip — one MAIN/RANKED toggle chip. Same "active = full fill"
- * grammar as the directory filter chips; theme tokens only. Drawn at
+ * ChannelChip — one MAIN/RANKED toggle chip, in the shared chip look
+ * (`filterChipClass`: selected = accent fill, as every other chip; it was a
+ * white fill here, UI audit A10). Drawn at
  * ~28px; HIT_AREA_44 makes the tap target 44px without changing that
  * (F-317 M-gr3). Each chip is wider than 44px, so the areas stay inside
  * their own chip across the row's gap.
@@ -209,12 +211,7 @@ function ChannelChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={
-        `${HIT_AREA_44} bcc-mono px-3 py-1.5 text-[10px] tracking-[0.18em] transition motion-reduce:transition-none ` +
-        (active
-          ? "bg-bcc-text text-bcc-bg"
-          : "border border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:bg-bcc-surface-active")
-      }
+      className={`${HIT_AREA_44} motion-reduce:transition-none ${filterChipClass(active)}`}
     >
       {label}
     </button>
@@ -366,7 +363,7 @@ function GroupFeedBodyData({
             Load more
           </button>
           {query.isFetchingNextPage && (
-            <span className="text-[var(--bcc-accent)]">
+            <span className="text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </span>
           )}
@@ -450,7 +447,7 @@ function GroupFeedBodyData({
               Load more
             </button>
             {query.isFetchingNextPage && (
-              <span className="text-[var(--bcc-accent)]">
+              <span className="text-[var(--bcc-accent-text)]">
                 <Spinner size={18} />
               </span>
             )}

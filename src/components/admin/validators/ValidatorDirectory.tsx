@@ -43,7 +43,14 @@ import {
   STATE_ORDER,
   verificationLabel,
 } from "@/components/admin/validators/labels";
-import { LockedMarker, lockedForStaff, StatePill } from "@/components/admin/validators/StatePill";
+import {
+  LockedMarker,
+  lockedForStaff,
+  OWNER_RECORD_MISSING_COPY,
+  OwnerRecordMissingMarker,
+  ownerRecordMissing,
+  StatePill,
+} from "@/components/admin/validators/StatePill";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { TabRail } from "@/components/ui/TabRail";
@@ -315,6 +322,8 @@ export function ValidatorDirectory() {
 }
 
 function DirectoryRow({ item }: { item: AdminValidatorDirectoryItem }) {
+  // Checked before `owner`: a flagged row shows no owner, whatever it carries.
+  const recordMissing = ownerRecordMissing(item);
   return (
     <li className="bcc-panel flex flex-col gap-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -324,7 +333,8 @@ function DirectoryRow({ item }: { item: AdminValidatorDirectoryItem }) {
           </Link>
         </h2>
         <span className="flex flex-wrap items-center gap-2">
-          {lockedForStaff(item.owner) && <LockedMarker />}
+          {recordMissing && <OwnerRecordMissingMarker />}
+          {!recordMissing && lockedForStaff(item.owner) && <LockedMarker />}
           <StatePill state={item.state} />
         </span>
       </div>
@@ -353,7 +363,12 @@ function DirectoryRow({ item }: { item: AdminValidatorDirectoryItem }) {
           )}
         </AdminField>
         <AdminField label="Owner" wide>
-          {item.owner === null ? (
+          {recordMissing ? (
+            <span className="flex flex-col gap-1">
+              <span className="font-serif italic text-bcc-text-secondary">Owner record missing</span>
+              <span className="text-[12px] text-bcc-text-secondary">{OWNER_RECORD_MISSING_COPY}</span>
+            </span>
+          ) : item.owner === null ? (
             <span className="font-serif italic text-bcc-text-secondary">No owner</span>
           ) : (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">

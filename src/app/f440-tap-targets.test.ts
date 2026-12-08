@@ -27,7 +27,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { classesOf, MECHANISM, openTags } from "@/app/tap-target-scan.testing";
+import { classesOf, MECHANISM, onEveryBranch, openTags } from "@/app/tap-target-scan.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
@@ -62,7 +62,7 @@ describe("F-440 — every button and select has a 44px target", () => {
       const src = read(f.path);
       const short = [...openTags(src, "button"), ...openTags(src, "select")]
         .filter((tag) => !EXEMPT.some((e) => e.test(tag)))
-        .filter((tag) => !MECHANISM.test(classesOf(tag, src)));
+        .filter((tag) => !onEveryBranch(tag, src, MECHANISM));
       expect(short).toEqual([]);
     });
   }

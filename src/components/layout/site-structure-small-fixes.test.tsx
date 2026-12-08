@@ -38,7 +38,6 @@ vi.mock("@/components/directory/DirectoryResults", () => ({ DirectoryResults: ()
 vi.mock("@/components/landing/LandingFloorPeek", () => ({ LandingFloorPeek: () => null }));
 vi.mock("@/components/landing/LandingLedger", () => ({ LandingLedger: () => null }));
 vi.mock("@/components/landing/LandingEmbers", () => ({ LandingEmbers: () => null }));
-vi.mock("@/components/landing/LandingCountUp", () => ({ LandingCountUp: () => null }));
 vi.mock("@/components/landing/LandingReveal", () => ({
   LandingReveal: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));

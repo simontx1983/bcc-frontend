@@ -55,7 +55,7 @@ export function CaseBody({ dispute }: { dispute: Dispute }) {
               EXHIBIT A
             </span>
             <span
-              className="bcc-mono flex flex-1 items-center break-all border border-l-0 border-bcc-border px-4 py-3 text-bcc-accent underline underline-offset-2"
+              className="bcc-mono flex flex-1 items-center break-all border border-l-0 border-bcc-border px-4 py-3 text-bcc-accent-text underline underline-offset-2"
               style={{ wordBreak: "break-all" }}
             >
               {dispute.evidence_url}

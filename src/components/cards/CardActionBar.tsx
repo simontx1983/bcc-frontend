@@ -38,7 +38,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import type { MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -55,6 +55,7 @@ import type {
   CardCommunityDossier,
   CardKind,
 } from "@/lib/api/types";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
@@ -81,6 +82,25 @@ function vouchTargetKind(kind: CardKind): AttestationTargetKind | undefined {
     case "creator":   return "creator_card";
     default:          return undefined;
   }
+}
+
+/** The pills' accent (border and fill). */
+const PILL_ACCENT = "var(--bcc-accent)";
+
+/**
+ * A pill's colours: `--pill-color` paints its border and fill; `--pill-text`
+ * its label. The accent is too light to read as text on a light card, so an
+ * accent pill's label takes the accent's text value (UI audit B-03); any
+ * other colour (verified) already reads as text and is used as is.
+ */
+export function pillStyle(color: string): CSSProperties {
+  return {
+    ["--pill-color" as string]: color,
+    ["--pill-text" as string]: color === PILL_ACCENT ? "var(--bcc-accent-text)" : color,
+    // The active pill's label on its own fill: dark on the light accent
+    // (--bcc-on-accent), the theme inverse on verified, which reads either way.
+    ["--pill-on" as string]: color === PILL_ACCENT ? "var(--bcc-on-accent)" : "var(--bcc-text-inverse)",
+  };
 }
 
 /**
@@ -141,7 +161,7 @@ function ActionPill({
         onClick();
       }}
       className={`bcc-card-pill${active ? " bcc-card-pill-on" : ""}`}
-      style={{ ["--pill-color" as string]: color }}
+      style={pillStyle(color)}
     >
       {icon}
       {active ? (
@@ -293,7 +313,7 @@ function SignInPill({
       aria-label={ariaLabel}
       onClick={onClick}
       className="bcc-card-pill"
-      style={{ ["--pill-color" as string]: color }}
+      style={pillStyle(color)}
     >
       {icon}
       <span>{label}</span>
@@ -307,16 +327,37 @@ const VISIBLE_DENIAL_CODES: ReadonlySet<string> = new Set([
   "sender_chat_disabled",
 ]);
 
+/**
+ * How the Message control looks: "pill" on a card's action row, "button"
+ * (the secondary button role, like a validator page's Message) in a detail
+ * header, where a pill's `flex: 1` collapsed it beside the 44px Watch.
+ */
+export type MessageLook = "pill" | "button";
+
+const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: string; style?: CSSProperties }> = {
+  pill: {
+    className: "bcc-card-pill bcc-card-pill-message",
+    lockedClassName: "bcc-card-pill bcc-card-pill-message",
+    style: pillStyle(PILL_ACCENT),
+  },
+  // Locked, the shared gated look (readable text, a dashed edge), as on the
+  // Vouch / Back / Report cluster beside it in the header. It was the
+  // allowed button's accent outline, which read as live.
+  button: { className: BUTTON_ROLE.secondary, lockedClassName: `${BUTTON_SIZE} ${BUTTON_GATED}` },
+};
+
 export function MessagePill({
   permissions,
   recipientId,
   recipientName,
   onLocked,
+  look = "pill",
 }: {
   permissions: unknown;
   recipientId: number;
   recipientName: string;
   onLocked: (reason: string) => void;
+  look?: MessageLook;
 }) {
   const allowed = isAllowed(permissions, "can_message");
   const hint = unlockHint(permissions, "can_message");
@@ -344,13 +385,14 @@ export function MessagePill({
   if (!allowed) {
     // Narrowing doesn't carry across the two guards above; the early
     // return already proved this is a non-empty string.
-    return <DisabledMessagePill hint={hint ?? ""} hintId={hintId} onLocked={onLocked} />;
+    return <DisabledMessagePill hint={hint ?? ""} hintId={hintId} onLocked={onLocked} look={look} />;
   }
 
   return (
     <MessageLinkPill
       href={`/messages/new?to_user=${recipientId}`}
       ariaLabel={`Message ${recipientName}`}
+      look={look}
     />
   );
 }
@@ -409,10 +451,12 @@ function MessageLinkPill({
   href,
   ariaLabel,
   title,
+  look = "pill",
 }: {
   href: string;
   ariaLabel: string;
   title?: string | undefined;
+  look?: MessageLook;
 }) {
   return (
     <Link
@@ -422,8 +466,8 @@ function MessageLinkPill({
       // The card body is a link on grid surfaces; an action must never
       // navigate it. Harmless where suppressBodyLink is set.
       onClick={(e: MouseEvent) => e.stopPropagation()}
-      className="bcc-card-pill bcc-card-pill-message"
-      style={{ ["--pill-color" as string]: "var(--bcc-accent)" }}
+      className={MESSAGE_LOOK[look].className}
+      style={MESSAGE_LOOK[look].style}
     >
       <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
       <span>Message</span>
@@ -436,12 +480,14 @@ function DisabledMessagePill({
   hintId,
   ariaLabel,
   onLocked,
+  look = "pill",
 }: {
   hint: string;
   hintId: string;
   ariaLabel?: string | undefined;
   /** F-321: a tap shows the reason under the pills (no hover on a phone). */
   onLocked: (reason: string) => void;
+  look?: MessageLook;
 }) {
   return (
     <>
@@ -459,8 +505,8 @@ function DisabledMessagePill({
           e.stopPropagation();
           onLocked(hint);
         }}
-        className="bcc-card-pill bcc-card-pill-message"
-        style={{ ["--pill-color" as string]: "var(--bcc-accent)" }}
+        className={MESSAGE_LOOK[look].lockedClassName}
+        style={MESSAGE_LOOK[look].style}
       >
         <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
         <span>Message</span>
@@ -647,7 +693,7 @@ export function ActionBar({
     >
       {watchNeedsSignIn ? (
         <SignInPill
-          color="var(--bcc-accent)"
+          color={PILL_ACCENT}
           icon={<WatchIcon size={14} strokeWidth={1.9} aria-hidden />}
           label="Watch"
           ariaLabel={`Sign in to watch ${card.name}`}
@@ -656,7 +702,7 @@ export function ActionBar({
         />
       ) : (
       <ActionPill
-        color="var(--bcc-accent)"
+        color={PILL_ACCENT}
         active={effectivePulled}
         disabled={false}
         locked={!watchAllowed}

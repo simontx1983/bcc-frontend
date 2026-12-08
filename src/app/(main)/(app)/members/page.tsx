@@ -25,7 +25,8 @@ import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { PagerNav } from "@/components/ui/PagerNav";
-import { SectionTabs, withActiveCount } from "@/components/ui/SectionTabs";
+import { SectionTabs } from "@/components/ui/SectionTabs";
+import { withActiveCount } from "@/components/ui/section-tab-counts";
 import { useMembers } from "@/hooks/useMembers";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -238,7 +239,7 @@ function MembersPageContent() {
   };
 
   return (
-    <main className="bcc-page-wide pb-24">
+    <div className="bcc-page-wide pb-24">
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 ALL MEMBERS"} />
 
       <SectionHeader
@@ -278,7 +279,8 @@ function MembersPageContent() {
         <RankTrustNote />
       </section>
 
-      <section className="mx-auto mt-8 max-w-[1560px] px-4 sm:px-7">
+      <section aria-labelledby="members-results-heading" className="mx-auto mt-8 max-w-[1560px] px-4 sm:px-7">
+        <h2 id="members-results-heading" className="sr-only">Member results</h2>
         {/* ALWAYS mounted and empty when idle: a live region inserted
             already holding its text is often not read (see
             DirectoryThrottleNotice). The dimmed rows say "updating" to
@@ -367,7 +369,7 @@ function MembersPageContent() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 

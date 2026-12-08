@@ -30,6 +30,7 @@ import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { rebaseDraft } from "@/lib/forms/rebaseDraft";
 import { isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "We couldn't accept that. Check the values and try again.",
@@ -408,7 +409,7 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
           type="button"
           disabled={busy || !dirty}
           onClick={handleSave}
-          className="bcc-stencil bg-ink px-5 py-2.5 text-cardstock transition disabled:opacity-50"
+          className={BUTTON_ROLE.primary}
         >
           {busy ? "Saving…" : "Save preferences"}
         </button>

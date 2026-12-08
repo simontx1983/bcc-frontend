@@ -16,8 +16,9 @@
  * and no issuer, on a page that also hosts platform-authored judgements
  * about the same operator.
  *
- * The alignment case compares the bar's container against EntityProfile's
- * OWN tab-section container, read from source. Hard-coding the expected
+ * The alignment case compares the bar's container against the container
+ * EntityProfile's tab strip really sits in (DetailBody's DETAIL_CONTAINER,
+ * since the shared detail layout), read from source. Hard-coding the expected
  * class string would pass happily if someone later changed the tabs and left
  * the bar behind — which is the exact regression D1 fixes.
  */
@@ -63,6 +64,10 @@ const SRC_DIR = join(process.cwd(), "src", "components", "announcements");
 const BAR_SRC = readFileSync(join(SRC_DIR, "AnnouncementBar.tsx"), "utf8");
 const PROFILE_SRC = readFileSync(
   join(process.cwd(), "src", "components", "entity", "EntityProfile.tsx"),
+  "utf8",
+);
+const LAYOUT_SRC = readFileSync(
+  join(process.cwd(), "src", "components", "detail", "DetailLayout.tsx"),
   "utf8",
 );
 
@@ -118,12 +123,21 @@ function mount() {
 }
 
 describe("D1 — the billboard shares the page's container", () => {
-  /** The container the tab strip actually uses, read from EntityProfile. */
+  /**
+   * The container the tab strip actually uses. Since the shared detail
+   * layout (Site Structure A §12) the tabs are DetailBody's main column, and
+   * DetailBody sits in DetailLayout's DETAIL_CONTAINER — both read from
+   * source.
+   */
   function tabsContainerClasses(): string {
-    const m = PROFILE_SRC.match(
-      /<section className="(mx-auto mt-\d+ max-w-\[[^\]]+\][^"]*)">\s*\n\s*<EntityTabs/,
+    expect(PROFILE_SRC, "EntityTabs must be DetailBody's main column").toMatch(
+      /<DetailBody\s+main=\{\s*<EntityTabs/,
     );
-    expect(m, "could not find EntityTabs' own section in EntityProfile").not.toBeNull();
+    expect(LAYOUT_SRC, "DetailBody must sit in DETAIL_CONTAINER").toMatch(
+      /export function DetailBody[\s\S]{0,300}\$\{DETAIL_CONTAINER\}/,
+    );
+    const m = LAYOUT_SRC.match(/export const DETAIL_CONTAINER = "([^"]+)"/);
+    expect(m, "could not find DETAIL_CONTAINER in DetailLayout").not.toBeNull();
     return m![1]!;
   }
 
