@@ -85,8 +85,25 @@ export const MARQUEE_ITEMS: readonly string[] = [
   "The chain remembers",
 ] as const;
 
+/**
+ * How many times the slogans repeat in each half of the track.
+ *
+ * The CSS loop slides the track by half its own width and starts over, so
+ * a half must be at least as wide as the bar or the bar runs out of text
+ * before the cycle ends. One copy of the three slogans is about 640px
+ * (measured on production at 1440: 219 + 144 + 177 plus three 34px gaps);
+ * the eight old items made a half about 2150px. One copy left about 55%
+ * of a 1440px bar and 67% of a 1920px bar blank at the end of each cycle
+ * (review of #557). Four copies make a half about 2570px, past a 2560px
+ * screen. The duration in `.bcc-ldg-marquee-track` (globals.css) is set
+ * from this width to keep the old speed, about 63px/s: change one and
+ * change the other.
+ */
+export const MARQUEE_REPEATS = 4;
+
 function Marquee() {
-  const doubled = [...MARQUEE_ITEMS, ...MARQUEE_ITEMS];
+  const half = Array.from({ length: MARQUEE_REPEATS }, () => MARQUEE_ITEMS).flat();
+  const doubled = [...half, ...half];
   return (
     <div className="bcc-ldg-marquee" aria-hidden>
       <div className="bcc-ldg-marquee-track">
