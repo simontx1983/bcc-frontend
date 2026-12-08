@@ -41,6 +41,8 @@ vi.mock("@/components/common/ShareButton", () => ({
   ShareButton: () => <button type="button">Share</button>,
 }));
 vi.mock("next/image", () => ({ default: () => null }));
+// SignedOutProfileActions builds its sign-in link from the pathname.
+vi.mock("next/navigation", () => ({ usePathname: () => "/u/alice" }));
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
 }));
@@ -246,14 +248,26 @@ describe("MemberDetailHeader: actions", () => {
     expect(screen.queryByTestId("recovery-nudge")).toBeNull();
   });
 
-  it("signed out: the cluster (locked, with its hints) and Block, but no Watch, Message or Review", () => {
+  it("signed out: one SIGN IN TO VOUCH link in the cluster's place, and Block; no Watch, Message or Review", () => {
     render(<MemberDetailHeader profile={makeProfile()} isOwner={false} viewerAuthed={false} />);
-    expect(screen.getByTestId("attestation-cluster")).toBeInTheDocument();
+    // Not the cluster: three locked buttons each saying "Sign in to…" read
+    // as broken (credibility audit 2026-12-03, #4).
+    expect(screen.queryByTestId("attestation-cluster")).toBeNull();
+    expect(cluster.props).toHaveLength(0);
+    const link = screen.getByRole("link", { name: "SIGN IN TO VOUCH" });
+    expect(link).toHaveAttribute("href", "/login?callbackUrl=%2Fu%2Falice");
+    expect(screen.getByText("Members can vouch for, back and report other members.")).toBeInTheDocument();
     for (const name of ["Watch", "Message", "Write a review"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     // Block self-hides via can_block; signed out it still mounts.
     expect(screen.getByRole("button", { name: "Block" })).toBeInTheDocument();
+  });
+
+  it("signed in, the cluster is the real one and the sign-in link is absent", () => {
+    render(<MemberDetailHeader profile={makeProfile()} isOwner={false} viewerAuthed />);
+    expect(screen.getByTestId("attestation-cluster")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "SIGN IN TO VOUCH" })).toBeNull();
   });
 
   it("the owner: Edit profile and the recovery-email nudge, both on their own handle; no visitor actions", () => {

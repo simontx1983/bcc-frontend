@@ -1,0 +1,131 @@
+"use client";
+
+/**
+ * /communities' results while a name search is set, read in the browser
+ * (useCommunitySearch). The page stays server-rendered: header, tabs,
+ * filters and the list without a query. A search is rate-limited per
+ * viewer, and the server's requests all come from the frontend's host, so
+ * a signed-out search made there would share one limit with everyone.
+ *
+ * Same layout as the server-rendered list, from the same parts
+ * (CommunitiesResults): the type's description and the count, then the
+ * results and the pager. Its states:
+ *   - loading: the card-grid skeleton;
+ *   - rate-limited: a 429 is retried after a pause, and the directories'
+ *     throttle notice says so meanwhile;
+ *   - failed: an inline note with Retry, the filters still above it;
+ *   - no match: the page's empty state, rendered on the server.
+ *
+ * Halls without My communities read GET /halls and show HallsTabPanel's
+ * list; everything else reads GET /groups.
+ */
+
+import type { ReactNode } from "react";
+
+import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
+import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
+import {
+  CommunitiesPager,
+  CommunitiesResultSummary,
+  communitiesFailureCopy,
+} from "@/components/communities/CommunitiesResults";
+import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
+import { HallsTabPanel, hallsFailureCopy } from "@/components/communities/HallsTabPanel";
+import { DirectoryThrottleNotice, isDirectoryThrottled } from "@/components/directory/DirectoryGrid";
+import { LoadFailure } from "@/components/ui/LoadFailure";
+import { useGroupsDiscoverySearch, useHallsSearch } from "@/hooks/useCommunitySearch";
+import type { GroupKind } from "@/lib/api/types";
+
+const PAGE_SIZE = 24;
+
+export interface CommunitySearchResultsProps {
+  /** The trimmed name search; never empty here. */
+  q: string;
+  scope: CommunitiesScope;
+  chain: string | null;
+  mineOnly: boolean;
+  page: number;
+  /** GET /groups' `kind` for the selected type; null for every type. */
+  kind: GroupKind | null;
+  /** Halls without My communities: GET /halls and HallsTabPanel's list. */
+  hallsListing: boolean;
+  /** The selected type's description, rendered on the server; or null. */
+  lede: ReactNode;
+  /** The page's empty state for a search with no match, rendered on the server. */
+  empty: ReactNode;
+}
+
+export function CommunitySearchResults(props: CommunitySearchResultsProps) {
+  return props.hallsListing ? <HallsSearch {...props} /> : <GroupsSearch {...props} />;
+}
+
+function GroupsSearch({ q, scope, chain, mineOnly, page, kind, lede, empty }: CommunitySearchResultsProps) {
+  const query = useGroupsDiscoverySearch({
+    q,
+    ...(kind !== null ? { kind } : {}),
+    mine: mineOnly,
+    ...(chain !== null ? { chain } : {}),
+    page,
+    page_size: PAGE_SIZE,
+  });
+  const items = query.data?.items ?? [];
+  const pagination = query.data?.pagination ?? null;
+
+  return (
+    <>
+      <CommunitiesResultSummary lede={lede} total={pagination?.total} q={q} />
+      <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+        <h2 id="community-results-heading" className="sr-only">Community results</h2>
+        <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
+        {query.isLoading ? (
+          <CardGridSkeleton ariaLabel="Loading search results" />
+        ) : query.isError ? (
+          <div className="bcc-panel mx-auto max-w-md p-6 text-center">
+            <LoadFailure message={communitiesFailureCopy(query.error)} onRetry={() => void query.refetch()} />
+          </div>
+        ) : items.length === 0 ? (
+          empty
+        ) : (
+          <CommunityCardGrid cards={items.map((item) => item.card)} />
+        )}
+      </section>
+      {pagination !== null && pagination.total_pages > 1 && (
+        <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
+          <CommunitiesPager
+            pagination={pagination}
+            pageHref={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
+          />
+        </section>
+      )}
+    </>
+  );
+}
+
+function HallsSearch({ q, chain, page, lede }: CommunitySearchResultsProps) {
+  const query = useHallsSearch({ q, ...(chain !== null ? { chain } : {}), page, page_size: PAGE_SIZE });
+
+  if (query.data !== undefined) {
+    return (
+      <>
+        <CommunitiesResultSummary lede={lede} total={query.data.pagination.total} q={q} />
+        <HallsTabPanel chain={chain} load={{ result: query.data, fetchError: null }} q={q} showFilters={false} />
+      </>
+    );
+  }
+  return (
+    <>
+      <CommunitiesResultSummary lede={lede} total={undefined} q={q} />
+      <section aria-labelledby="hall-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+        <h2 id="hall-results-heading" className="sr-only">Hall results</h2>
+        <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
+        {query.isError ? (
+          <div className="bcc-panel mx-auto max-w-md p-6 text-center">
+            <LoadFailure message={hallsFailureCopy(query.error)} onRetry={() => void query.refetch()} />
+          </div>
+        ) : (
+          <CardGridSkeleton ariaLabel="Loading search results" />
+        )}
+      </section>
+    </>
+  );
+}

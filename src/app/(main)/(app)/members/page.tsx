@@ -22,8 +22,11 @@ import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { RankTrustNote } from "@/components/members/RankTrustNote";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
@@ -254,28 +257,30 @@ function MembersPageContent() {
       />
 
       <section className="mx-auto mt-10 flex max-w-[1560px] flex-col gap-6 px-4 sm:px-7">
-        {/* Scoped to members (Structure A §9). GET /members caps q at 64. */}
-        <div className="w-full max-w-md">
-          <ScopedSearchField
-            label="SEARCH"
-            placeholder="Search members by name or @handle…"
-            value={localQ}
-            onChange={setLocalQ}
-            onClear={() => setLocalQ("")}
-            maxLength={64}
+        <DirectoryFilterPanel label="Member filters">
+          {/* Scoped to members (Structure A §9). GET /members caps q at 64. */}
+          <div className="w-full">
+            <ScopedSearchField
+              label="SEARCH"
+              placeholder="Search members by name or @handle…"
+              value={localQ}
+              onChange={setLocalQ}
+              onClear={() => setLocalQ("")}
+              maxLength={64}
+            />
+          </div>
+          <TypeFilterRow
+            active={urlType}
+            counts={query.isSuccess ? query.data.type_counts : ZERO_TYPE_COUNTS}
+            onSelect={setTypeFilter}
           />
-        </div>
-        <TypeFilterRow
-          active={urlType}
-          counts={query.isSuccess ? query.data.type_counts : ZERO_TYPE_COUNTS}
-          onSelect={setTypeFilter}
-        />
-        <RefineRow
-          activeVerified={urlVerified}
-          hasRefinement={hasRefinement}
-          onToggleVerified={toggleVerifiedAxis}
-          onClear={clearRefinement}
-        />
+          <RefineRow
+            activeVerified={urlVerified}
+            hasRefinement={hasRefinement}
+            onToggleVerified={toggleVerifiedAxis}
+            onClear={clearRefinement}
+          />
+        </DirectoryFilterPanel>
         <RankTrustNote />
       </section>
 
@@ -392,10 +397,11 @@ function TypeFilterRow({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+      <span id="members-role-label" className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
         FILTER BY ROLE
       </span>
-      <div className="flex flex-wrap gap-2">
+      {/* One sideways line on a phone, as in the other directories. */}
+      <ChipScrollRow selected={active ?? "all"} labelledBy="members-role-label">
         <FilterChip
           isActive={active === null}
           onClick={() => onSelect(null)}
@@ -423,7 +429,7 @@ function TypeFilterRow({
             />
           );
         })}
-      </div>
+      </ChipScrollRow>
     </div>
   );
 }
@@ -485,10 +491,10 @@ function RefineRow({
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="bcc-mono text-[9px] tracking-[0.20em] text-bcc-text-secondary">
+        <span id="members-verified-label" className="bcc-mono text-[9px] tracking-[0.20em] text-bcc-text-secondary">
           VERIFICATIONS
         </span>
-        <div className="flex flex-wrap gap-2">
+        <ChipScrollRow selected={activeVerified.join(",")} labelledBy="members-verified-label">
           {VALID_VERIFIED_AXES.map((axis) => {
             const isActive = activeVerified.includes(axis);
             return (
@@ -501,7 +507,7 @@ function RefineRow({
               />
             );
           })}
-        </div>
+        </ChipScrollRow>
       </div>
     </div>
   );
@@ -614,8 +620,10 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={isActive}
+      // 36px, as every directory's chips, with a 44px tap area; the row
+      // (ChipScrollRow) leaves room for it.
       className={
-        "bcc-mono px-3 py-1.5 text-[10px] tracking-[0.18em] transition " +
+        `${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] items-center px-3 py-1.5 text-[10px] tracking-[0.18em] transition ` +
         (isActive
           ? ""
           : "border border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:bg-bcc-surface-active")

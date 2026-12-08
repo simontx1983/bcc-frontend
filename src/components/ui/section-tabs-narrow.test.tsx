@@ -84,8 +84,11 @@ describe("narrow screens", () => {
   it("scrolls before paint (a layout effect), so a phone never shows the cut-off tab first", () => {
     // jsdom runs layout and passive effects alike inside render's act(), so
     // the timing is pinned on the source.
-    const src = readFileSync(resolve(process.cwd(), "src/components/ui/SectionTabs.tsx"), "utf-8");
-    expect(src).toMatch(/useLayoutEffect\(\(\) => \{\s+const strip = stripRef\.current;/);
+    // The logic is shared with the phone chip rows (useScrollActiveIntoView).
+    const tabs = readFileSync(resolve(process.cwd(), "src/components/ui/SectionTabs.tsx"), "utf-8");
+    expect(tabs).toMatch(/useScrollActiveIntoView\(stripRef, activeHref\);/);
+    const hook = readFileSync(resolve(process.cwd(), "src/hooks/useScrollActiveIntoView.ts"), "utf-8");
+    expect(hook).toMatch(/useLayoutEffect\(\(\) => \{\s+const strip = stripRef\.current;/);
   });
 
   it("never scrolls the page itself", () => {

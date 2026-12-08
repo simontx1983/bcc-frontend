@@ -9,14 +9,16 @@
  * 1440; the browser check is in the PR).
  *
  * jsdom does no layout, so this pins the structure: the pages stack the
- * filters over the results with no side column, and each filter bar keeps
- * its fields in one row and its chip rows in the next.
+ * filters over the results with no side column, and each filter panel
+ * keeps its fields in one row and its chip rows in the next. Short choice
+ * sets (status, trust) are chips, so every option is in view; on a phone
+ * each chip row is one line that scrolls sideways.
  */
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -65,9 +67,6 @@ const FILTERS = {
   minSelfStake: null,
 } as unknown as Filters;
 
-/** The element's parent: the row it sits in. */
-const rowOf = (el: HTMLElement) => el.closest("section > div") as HTMLElement;
-
 describe("the Explore pages stack the filters over a full-width grid", () => {
   for (const file of ["src/app/(main)/(app)/explore/page.tsx", "src/app/(main)/(app)/explore/KindDirectoryPage.tsx"]) {
     it(file, () => {
@@ -84,7 +83,7 @@ describe("Explore results have a section level between the page and card heading
   it.each([
     ["/explore", null, "Validator results"],
     ["/explore/projects", "project", "Project results"],
-    ["/explore/creators", "creator", "Creator results"],
+    ["/explore/creators", "creator", "NFT collection results"],
   ] as const)("%s keeps a named section in every result state", (path, kind, label) => {
     explore.pathname = path;
     const page = () => kind === null ? <ValidatorsPage /> : <KindDirectoryPage kind={kind} />;
@@ -107,31 +106,63 @@ describe("Explore results have a section level between the page and card heading
   });
 });
 
-describe("Validators' filter bar: fields in one row, chips in the next", () => {
-  it("search, chain and sort share the first row; status and tier the second", () => {
+/** The element's row: the panel's direct child it sits in. */
+const rowOf = (el: HTMLElement) => el.closest("section > div") as HTMLElement;
+
+describe("Validators' filter panel: fields in one row, chips in the next", () => {
+  it("search, chain and sort share the first row; status and trust chips the second", () => {
     render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
-    const bar = screen.getByRole("region", { name: "Validator filters" });
+    const panel = screen.getByRole("region", { name: "Validator filters" });
     const fields = rowOf(screen.getByLabelText("SEARCH"));
     expect(rowOf(screen.getByLabelText("CHAIN"))).toBe(fields);
     expect(rowOf(screen.getByLabelText("SORT BY"))).toBe(fields);
     expect(fields.className).toContain("flex-wrap");
 
-    const chips = within(bar).getByText("STATUS").closest("section > div") as HTMLElement;
-    expect(chips).not.toBe(fields);
-    expect(within(chips).getByText("TIER")).toBeTruthy();
+    const status = within(panel).getByRole("group", { name: "STATUS" });
+    const trust = within(panel).getByRole("group", { name: "TRUST" });
+    expect(fields.contains(status)).toBe(false);
+    expect(rowOf(status)).toBe(rowOf(trust));
     // Fields first, then chips, in reading and Tab order.
-    expect(fields.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fields.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(panel).queryByRole("combobox", { name: "STATUS" })).toBeNull();
+    expect(within(panel).queryByRole("combobox", { name: "TRUST" })).toBeNull();
+  });
+
+  it("status and trust chips keep the other filters, and Any clears the tier", () => {
+    const onChange = vi.fn();
+    render(<ValidatorFilters value={{ ...FILTERS, q: "node", chain: "cosmos", tier: "elite" }} onChange={onChange} />);
+    fireEvent.click(within(screen.getByRole("group", { name: "STATUS" })).getByRole("button", { name: "JAILED" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: "elite", status: "jailed" });
+    const trust = screen.getByRole("group", { name: "TRUST" });
+    expect(within(trust).getByRole("button", { name: "ELITE" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(trust).getByRole("button", { name: "ANY" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: null });
+  });
+
+  it("each chip row is one sideways line on a phone, wrapping from sm", () => {
+    render(<ValidatorFilters value={FILTERS} onChange={() => {}} />);
+    for (const name of ["STATUS", "TRUST"]) {
+      const row = screen.getByRole("group", { name });
+      expect(row.className.split(" ")).toEqual(expect.arrayContaining(["overflow-x-auto", "sm:flex-wrap", "max-sm:-mx-4"]));
+    }
   });
 });
 
-describe("Projects' and Creators' filter bar: the same shape", () => {
-  it("search, standing and sort share the first row; tier is below", () => {
+describe("Projects' and NFT Collections' filter panel: the same shape", () => {
+  it("search, standing and sort share the first row; trust is below", () => {
     render(<DirectoryFilters value={{ ...FILTERS, kind: "project" } as Filters} onChange={() => {}} />);
     const fields = rowOf(screen.getByLabelText("SEARCH"));
     expect(rowOf(screen.getByLabelText("SORT BY"))).toBe(fields);
     expect(rowOf(screen.getByText("GOOD STANDING ONLY"))).toBe(fields);
-    const tier = screen.getByText("TIER");
-    expect(fields.contains(tier)).toBe(false);
-    expect(fields.compareDocumentPosition(tier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const trust = screen.getByRole("group", { name: "TRUST" });
+    expect(fields.contains(trust)).toBe(false);
+    expect(fields.compareDocumentPosition(trust) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("a trust chip preserves the collection kind and current search", () => {
+    const onChange = vi.fn();
+    render(<DirectoryFilters value={{ ...FILTERS, kind: "creator", q: "collection" }} onChange={onChange} />);
+    fireEvent.click(within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "TRUSTED" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, kind: "creator", q: "collection", tier: "trusted" });
   });
 });

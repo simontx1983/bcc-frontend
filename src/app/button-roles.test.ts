@@ -117,10 +117,14 @@ describe("2. phase 1a's surfaces use the roles", () => {
     expect(src).not.toMatch(/\bbg-(ink|cardstock|cardstock-deep)\b|\btext-(cardstock|cardstock-deep|ink-soft)\b/);
   });
 
-  it("the validator page's Message button: the secondary role in every state", () => {
+  it("the validator page's Message button: the secondary role, gated when locked", () => {
     const src = read("src/components/messages/MessageValidatorButton.tsx");
     expect(src).toContain("const BUTTON_CLASS = `${BUTTON_ROLE.secondary} mt-4`;");
-    expect(src.match(/className=\{BUTTON_CLASS\}/g)).toHaveLength(3); // sign in, locked, link
+    expect(src.match(/className=\{BUTTON_CLASS\}/g)).toHaveLength(1); // the link
+    // Locked (signed out, or DMs off) as WRITE A REVIEW and VOUCH lock:
+    // the gated look at the roles' size, the reason under it.
+    expect(src).toContain("const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED} mt-4`;");
+    expect(src.match(/className=\{LOCKED_CLASS\}/g)).toHaveLength(1);
     expect(src).not.toMatch(/\bborder-2\b/);
   });
 });
@@ -155,7 +159,7 @@ describe("2b. phase 1b's surfaces use the roles", () => {
   it("/communities: Create (both states) and the empty state's SIGN IN are primary; invitations use the roles", () => {
     const page = read("src/app/(main)/(app)/communities/page.tsx");
     expect(page.match(/className=\{BUTTON_ROLE\.primary\}/g)).toHaveLength(3);
-    expect(page.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // the Delegators empty state's BROWSE VALIDATORS
+    expect(page.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // the Delegators empty state's BROWSE VALIDATORS (the search submits from a magnifier in its field)
     // Where each goes (A9 phase 2, from #519's review): signed out, Create
     // and ?mine=1's SIGN IN go to /login; signed in, Create opens the form.
     expect(page).toMatch(

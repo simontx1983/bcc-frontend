@@ -1,9 +1,14 @@
 /**
- * The cluster's columns (§J trust-not-adversarial weighting): VOUCH and BACK
- * share the wide left column, REPORT has the narrow right one, and on a
- * phone the reading order is VOUCH → BACK → REPORT. Placed by DOM order
- * alone, BACK fell into the narrow column and REPORT under VOUCH (member
- * header review, 2026-12-03); entity pages render the same cluster.
+ * The cluster's columns (§J trust-not-adversarial weighting): three equal
+ * columns, one button each, in reading order VOUCH → BACK → REPORT, and on
+ * a phone one column in the same order. REPORT stays the quieter action by
+ * tone and size, not by a narrower column.
+ *
+ * It was a 2fr/1fr grid with VOUCH and BACK stacked in the wide column and
+ * REPORT in the narrow one, which at desktop widths left BACK alone on a
+ * second row with an empty cell beside it (second pass, 2026-12-08). The
+ * wrapper that stacked them had itself fixed REPORT wrapping under VOUCH
+ * (member header review, 2026-12-03). Entity pages render the same cluster.
  */
 
 import { cleanup, render, screen } from "@testing-library/react";
@@ -21,8 +26,15 @@ afterEach(cleanup);
 
 const allow = { allowed: true, unlock_hint: null };
 
+/** The grid cell (direct child of the grid) an element sits in. */
+function cellOf(grid: HTMLElement, el: HTMLElement): Element {
+  let n: HTMLElement = el;
+  while (n.parentElement !== null && n.parentElement !== grid) n = n.parentElement;
+  return n;
+}
+
 describe("AttestationActionCluster columns", () => {
-  it("VOUCH and BACK share one left cell; REPORT is its own cell after them", () => {
+  it("three equal columns: VOUCH, BACK and REPORT each in their own cell, in that order", () => {
     render(
       <AttestationActionCluster
         targetKind="user_profile"
@@ -33,25 +45,40 @@ describe("AttestationActionCluster columns", () => {
       />,
     );
     const grid = screen.getByRole("region", { name: "Vouch, back and report" });
-    expect(grid.className).toContain("sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]");
-    const cellOf = (el: HTMLElement): Element => {
-      let n: HTMLElement = el;
-      while (n.parentElement !== null && n.parentElement !== grid) n = n.parentElement;
-      return n;
-    };
+    expect(grid.className).toContain("grid-cols-1");
+    expect(grid.className).toContain("sm:grid-cols-3");
+    // No wide/narrow split any more: that is what orphaned BACK.
+    expect(grid.className).not.toMatch(/2fr/);
+
     const cells = [...grid.children];
-    const vouch = cellOf(screen.getByRole("button", { name: /^vouch$/i }));
-    const back = cellOf(screen.getByRole("button", { name: /^back/i }));
-    const report = cellOf(screen.getByRole("button", { name: /^report$/i }));
-    expect(back).toBe(vouch);
-    expect(report).not.toBe(vouch);
-    // Grid order: the left cell first (column 1), then REPORT (column 2);
-    // on one column that is the reading order VOUCH → BACK → REPORT.
+    const vouch = cellOf(grid, screen.getByRole("button", { name: /^vouch$/i }));
+    const back = cellOf(grid, screen.getByRole("button", { name: /^back/i }));
+    const report = cellOf(grid, screen.getByRole("button", { name: /^report$/i }));
+    expect(new Set([vouch, back, report]).size).toBe(3);
     expect(cells.indexOf(vouch)).toBe(0);
-    expect(cells.indexOf(report)).toBe(1);
+    expect(cells.indexOf(back)).toBe(1);
+    expect(cells.indexOf(report)).toBe(2);
   });
 
-  it("BACK without VOUCH: BACK still takes the left cell, REPORT the right", () => {
+  it("no wrapper cell: every grid child is one button's own block", () => {
+    render(
+      <AttestationActionCluster
+        targetKind="user_profile"
+        targetId={7}
+        canVouch={allow}
+        canStandBehind={allow}
+        canReport={allow}
+      />,
+    );
+    const grid = screen.getByRole("region", { name: "Vouch, back and report" });
+    const buttonCells = [...grid.children].filter((c) => c.querySelector("button") !== null);
+    expect(buttonCells).toHaveLength(3);
+    for (const cell of buttonCells) {
+      expect(cell.querySelectorAll("button")).toHaveLength(1);
+    }
+  });
+
+  it("BACK without VOUCH: BACK takes the first cell, REPORT the second", () => {
     render(
       <AttestationActionCluster targetKind="user_profile" targetId={7} canStandBehind={allow} canReport={allow} />,
     );
@@ -63,7 +90,7 @@ describe("AttestationActionCluster columns", () => {
     expect(cells[1]?.contains(screen.getByRole("button", { name: /^report$/i }))).toBe(true);
   });
 
-  it("REPORT alone (no vouch or back offered): no empty left cell", () => {
+  it("REPORT alone (no vouch or back offered): no empty cell before it", () => {
     render(<AttestationActionCluster targetKind="user_profile" targetId={7} canReport={allow} />);
     const grid = screen.getByRole("region", { name: "Vouch, back and report" });
     expect(grid.children[0]?.textContent).toContain("REPORT");

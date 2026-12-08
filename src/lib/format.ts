@@ -189,7 +189,10 @@ export function shortenName(name: string, max: number = PRESENTATION_NAME_MAX): 
  *      private tracker), if non-empty and not email-shaped (no `@`), at
  *      any length. A name over 32 characters used to fall back to the
  *      handle, so a validator's title and share card showed its machine
- *      slug instead of its name (vibe audit #3, 2026-12-03).
+ *      slug instead of its name (vibe audit #3, 2026-12-03). When
+ *      `handle_is_machine_made` is true, a non-empty name stands even if
+ *      it contains `@`: the handle it would fall back to is a URL, not a
+ *      name (contract §3.2).
  *   2. Otherwise the handle uppercased, as displayHandle shows it.
  *   3. Otherwise a defensive `MEMBER` fallback for missing data.
  *
@@ -197,10 +200,10 @@ export function shortenName(name: string, max: number = PRESENTATION_NAME_MAX): 
  * presentationTitle instead.
  */
 export function presentationName(
-  identity: { display_name: string; handle: string },
+  identity: { display_name: string; handle: string; handle_is_machine_made?: boolean },
 ): string {
   const dn = stripUnshowable(identity.display_name).trim();
-  if (dn !== "" && !dn.includes("@")) {
+  if (dn !== "" && (identity.handle_is_machine_made === true || !dn.includes("@"))) {
     return dn;
   }
   const handle = identity.handle.trim();
@@ -216,7 +219,7 @@ export function presentationName(
  * a word (shortenName); the page itself shows it in full.
  */
 export function presentationTitle(
-  identity: { display_name: string; handle: string },
+  identity: { display_name: string; handle: string; handle_is_machine_made?: boolean },
 ): string {
   return shortenName(presentationName(identity));
 }

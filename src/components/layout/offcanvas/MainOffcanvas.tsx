@@ -295,16 +295,6 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
                       <span className="bcc-nav-item-icon"><NavIcon Icon={item.Icon} /></span>
                       {item.label}
                     </span>
-                    {/* The space keeps the accessible name "Explore pages",
-                        not "Explorepages"; the flex row doesn't draw it. */}
-                    {item.sub !== null && (
-                      <>
-                        {" "}
-                        <span className="bcc-mono ml-auto text-[10px] font-normal normal-case tracking-[0.08em] text-bcc-text-secondary">
-                          {item.sub}
-                        </span>
-                      </>
-                    )}
                   </Link>
                 ))}
               </Fragment>

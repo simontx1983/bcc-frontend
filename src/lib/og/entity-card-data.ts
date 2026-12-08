@@ -15,7 +15,11 @@
  * mapping.
  */
 
-import { scoreIsUnscored } from "@/components/cards/card-face-stats";
+import {
+  handleIsMachineMade,
+  machineHandleChainLabel,
+  scoreIsUnscored,
+} from "@/components/cards/card-face-stats";
 import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 import { deriveInitials } from "@/lib/format/initials";
 import { presentationTitle } from "@/lib/format";
@@ -48,8 +52,13 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
   const name = presentationTitle({
     display_name: card.name,
     handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
   });
-  const showHandle = card.handle !== "" && !card.handle.includes("@");
+  // A handle the indexer generated is a URL, not a name (contract §3.2), so
+  // the share card prints the page's chain in its place, as the page does.
+  const showHandle =
+    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   const crest = card.crest;
   const initials =
@@ -89,6 +98,7 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
     railLabel,
     name,
     handle: showHandle ? card.handle : "",
+    ...(chainLine !== null ? { subline: chainLine } : {}),
     monogramColor: crest.monogram_color,
     initials,
     chips,

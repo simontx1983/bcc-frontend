@@ -2,7 +2,7 @@
 
 /**
  * DirectoryFilters — tier / sort / search controls atop the §G1/§G2
- * directory grid on Explore ▸ Projects and Explore ▸ Creators.
+ * directory grid on Explore ▸ Projects and Explore ▸ NFT Collections.
  *
  * The kind is fixed by the route (Site Structure A), so there are no
  * kind chips, and no chain dropdown either: the server's chain filter is
@@ -15,7 +15,7 @@
  * inputs and fires onChange.
  *
  * V1 controls (per §G2 launch checklist):
- *   - Tier chips (elite / trusted / neutral / caution / risky)
+ *   - Trust chips (elite / trusted / neutral / caution / risky)
  *   - Good-Standing-Only toggle (§G2) — restricts to tier ≥ neutral
  *   - Sort dropdown (trust / newest / vouches / followers)
  *   - Search box (debounced upstream)
@@ -27,6 +27,7 @@
 
 import type { ChangeEvent } from "react";
 
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_TOGGLE_CLASS } from "@/components/ui/filter-kit";
 import type {
@@ -83,7 +84,7 @@ const DIRECTORY_SEARCH_PLACEHOLDER: Record<NonNullable<Filters["kind"]> | "all",
   all: "Search pages…",
   validator: "Search validators…",
   project: "Search projects…",
-  creator: "Search creators…",
+  creator: "Search NFT collections…",
 };
 
 export function DirectoryFilters({ value, onChange }: Props) {
@@ -92,12 +93,9 @@ export function DirectoryFilters({ value, onChange }: Props) {
   };
 
   return (
-    // A bar above the grid, as Members has it (vibe audit #8): fields in
-    // one row (search, standing, sort), the tier chips in the next.
-    <section
-      aria-label="Directory filters"
-      className="bcc-panel flex flex-col gap-5 p-4 sm:p-5"
-    >
+    // Fields in one row (search, standing, sort), the trust chips in the
+    // next, as on Validators; on a phone the chips are one sideways line.
+    <DirectoryFilterPanel>
       <div className="flex flex-wrap items-end gap-4">
         {/* Search: scoped to the kind on screen (Structure A §9). */}
         <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
@@ -155,14 +153,15 @@ export function DirectoryFilters({ value, onChange }: Props) {
         </div>
       </div>
 
-      {/* Tier chips */}
+      {/* Trust chips */}
       <FilterChipRow
-        label="TIER"
+        label="TRUST"
         options={TIER_OPTIONS}
         selected={value.tier}
         onSelect={(next) => update({ tier: next })}
+        scrollOnPhone
       />
-    </section>
+    </DirectoryFilterPanel>
   );
 }
 

@@ -26,8 +26,10 @@
  * server error's message and status before `error.tsx` receives it, so
  * this is the last point at which the three are distinguishable.
  *
- * Layout: a top "FILE 0001" rail + a 2-column hero (identity left,
- * live shift right), then numbered section frames (FILE 02 BIO, 03
+ * Layout: a top FLOOR // MEMBER rail (JOINED month only; no FILE number,
+ * a member has none and the fixed "0001" read as a placeholder) + a
+ * 2-column hero (identity left, live shift right), then numbered section
+ * frames (FILE 02 BIO, 03
  * THE NUMBERS, 04 HALLS, 05 WALLETS, 06 ON FILE) for vertical rhythm
  * matching the SiteHeader rail vocabulary.
  *

@@ -25,7 +25,12 @@
 
 import type { ReactNode } from "react";
 
-import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
+import {
+  cardFaceStats,
+  cardHeaderWord,
+  handleIsMachineMade,
+  machineHandleChainLabel,
+} from "@/components/cards/card-face-stats";
 import { kindTextColor } from "@/components/cards/kind-text-color";
 import { standingWarning, type StandingWarning } from "@/components/cards/standing-alarm";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
@@ -63,7 +68,7 @@ import type {
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator } from "@/lib/validators/messaging";
-import { displayHandle } from "@/lib/format";
+import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
 
 /**
@@ -179,7 +184,8 @@ export function EntityProfile({
           unclaimed ones — the same word the card ribbon and ClaimCallout use. */}
       <FileRail
         kind={kindLabel}
-        subject={card.handle !== "" ? `@${displayHandle(card.handle).toUpperCase()}` : ""}
+        // A machine-made handle is a URL, not a name (contract §3.2): the rail names the page instead, shortened like a title.
+        subject={handleIsMachineMade(card) ? shortenName(stripUnshowable(card.name).trim()).toUpperCase() : card.handle !== "" ? `@${displayHandle(card.handle).toUpperCase()}` : ""}
         fileNumber={fileNumber(card.id)}
         status={entityFileStatus(card.is_claimed)}
       />
@@ -193,7 +199,8 @@ export function EntityProfile({
         kind={cardHeaderWord(card)}
         kindColor={kindTextColor(card.card_kind)}
         name={card.name}
-        handle={card.handle}
+        handle={handleIsMachineMade(card) ? "" : card.handle}
+        subline={machineHandleChainLabel(card)}
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.

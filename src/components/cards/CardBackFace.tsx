@@ -17,6 +17,7 @@
  * move it.
  */
 
+import { handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
@@ -37,7 +38,11 @@ export function CardBackFace({
   flipped: boolean;
   onFlip: () => void;
 }) {
-  const showHandle = !card.handle.includes("@");
+  // Same rule as the front's nameplate, so a flip never shows what the front
+  // hid: a handle the indexer generated is a URL, not a name (contract
+  // §3.2), and the page's chain stands in its place, or nothing does.
+  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   return (
     // `inert` while the front is showing: hidden by backface-visibility, its
@@ -80,6 +85,14 @@ export function CardBackFace({
                 style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
               >
                 @{displayHandle(card.handle)}
+              </span>
+            )}
+            {chainLine !== null && (
+              <span
+                className="bcc-mono truncate"
+                style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+              >
+                {chainLine}
               </span>
             )}
           </span>

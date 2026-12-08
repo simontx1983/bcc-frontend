@@ -18,7 +18,7 @@
 
 import { useId } from "react";
 
-import { FILTER_LABEL_CLASS } from "@/components/ui/filter-kit";
+import { FILTER_LABEL_CLASS, FILTER_SEARCH_INPUT_CLASS } from "@/components/ui/filter-kit";
 
 export interface ScopedSearchFieldProps {
   /** Visible label above the field. */
@@ -59,7 +59,7 @@ export function ScopedSearchField({
           maxLength={maxLength}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
-          className="bcc-mono min-h-[44px] w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg py-2 pl-3 pr-11 text-base text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent [&::-webkit-search-cancel-button]:appearance-none"
+          className={FILTER_SEARCH_INPUT_CLASS}
         />
         {value !== "" && (
           <button

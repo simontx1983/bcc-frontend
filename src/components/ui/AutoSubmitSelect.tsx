@@ -12,26 +12,20 @@
  * fallback the filter couldn't be applied there at all: APPLY is hidden
  * while JavaScript is on.
  *
- * The select is uncontrolled (`defaultValue`), and React doesn't apply a
- * changed `defaultValue` to a <select> that's already mounted. Inside
- * next/form the page isn't remounted when the URL changes, so after browser
- * Back, or a CLEAR link, the select kept showing a value the URL no longer
- * had, and picking that value again fired no `change`. An effect writes the
- * new `defaultValue` to the DOM value. It doesn't re-key the select: a
- * remount would drop keyboard focus.
+ * The select is uncontrolled (`defaultValue`). After browser Back or a
+ * CLEAR link it would keep showing a value the URL no longer had, and
+ * picking that value again would fire no `change`, so useDefaultValueSync
+ * writes the new `defaultValue` to the DOM value without remounting the
+ * select (a remount would drop keyboard focus).
  */
 
-import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import { useRef, type ComponentPropsWithoutRef } from "react";
+
+import { useDefaultValueSync } from "@/hooks/useDefaultValueSync";
 
 export function AutoSubmitSelect({ onChange, defaultValue, ...props }: ComponentPropsWithoutRef<"select">) {
   const ref = useRef<HTMLSelectElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (el === null || (typeof defaultValue !== "string" && typeof defaultValue !== "number")) return;
-    const next = String(defaultValue);
-    if (el.value !== next) el.value = next;
-  }, [defaultValue]);
+  useDefaultValueSync(ref, defaultValue);
 
   return (
     <select

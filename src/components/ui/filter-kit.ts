@@ -37,6 +37,10 @@ export const FILTER_LABEL_CLASS = "bcc-mono text-[10px] tracking-[0.2em] text-bc
 export const FILTER_SELECT_CLASS =
   "bcc-mono min-h-[44px] w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 text-base text-bcc-text focus:border-bcc-accent";
 
+/** Search inputs share geometry whether controlled or submitted by a GET form. */
+export const FILTER_SEARCH_INPUT_CLASS =
+  "bcc-mono min-h-[44px] w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg py-2 pl-3 pr-11 text-base text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent [&::-webkit-search-cancel-button]:appearance-none";
+
 /**
  * A checkbox filter in the chip look: a <label> around an
  * <input type="checkbox">, accent-filled while checked, like a selected chip.

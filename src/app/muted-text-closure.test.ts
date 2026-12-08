@@ -205,8 +205,8 @@ function mechanismFor(hit: Hit): Mechanism | null {
  * array, not a Set — collapsing them would hide a deletion.
  */
 const APPROVED_SURVIVORS: readonly string[] = [
-    "src/app/(main)/(app)/communities/page.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">Next \u2192</span>",
-    "src/app/(main)/(app)/communities/page.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">\u2190 Previous</span>",
+    "src/components/communities/CommunitiesResults.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">Next \u2192</span>",
+    "src/components/communities/CommunitiesResults.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">\u2190 Previous</span>",
     "src/app/(main)/(app)/explore/KindDirectoryPage.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
     "src/components/communities/HallsTabPanel.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">Next \u2192</span>",
     "src/components/communities/HallsTabPanel.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">\u2190 Previous</span>",
@@ -322,8 +322,9 @@ describe("closure — E2's six exclusions survive", () => {
   // M-gr3, the directory's denial gate) while the exclusions never changed.
   // Each text is unique in its file, as APPROVED_SURVIVORS above shows.
   const E2: ReadonlyArray<readonly [string, string, string]> = [
-    [`${APP}/communities/page.tsx`, PREV, "← Previous, no prev page"],
-    [`${APP}/communities/page.tsx`, NEXT, "Next →, no next page"],
+    // The /communities pager, shared by the list and the browser-side search.
+    ["src/components/communities/CommunitiesResults.tsx", PREV, "← Previous, no prev page"],
+    ["src/components/communities/CommunitiesResults.tsx", NEXT, "Next →, no next page"],
     ["src/components/communities/HallsTabPanel.tsx", PREV, "← Previous, no prev page"],
     ["src/components/communities/HallsTabPanel.tsx", NEXT, "Next →, no next page"],
     [`${APP}/explore/KindDirectoryPage.tsx`, CHIP, "aria-hidden ✕ chip"],

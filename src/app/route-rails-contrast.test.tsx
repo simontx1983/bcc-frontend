@@ -73,6 +73,8 @@ const MESSAGES = `${APP}/messages/page.tsx`;
 const MESSAGES_NEW = `${APP}/messages/new/page.tsx`;
 const MESSAGES_ID = `${APP}/messages/[id]/page.tsx`;
 const COMMUNITIES = `${APP}/communities/page.tsx`;
+// The /communities pager, shared by the list and the browser-side search.
+const COMMUNITIES_PAGER = "src/components/communities/CommunitiesResults.tsx";
 // Communities ▸ Halls: the former /halls directory (Site Structure A).
 const HALLS = "src/components/communities/HallsTabPanel.tsx";
 
@@ -86,6 +88,7 @@ const FILE_SET = [
   MESSAGES_NEW,
   MESSAGES_ID,
   COMMUNITIES,
+  COMMUNITIES_PAGER,
   HALLS,
   FILE_RAIL,
   ROUTE_RAIL,
@@ -407,7 +410,7 @@ describe("E2 — the /messages tab ladder keeps a visible hover step", () => {
 
 describe("E2 — disabled pagers stay muted, and stay distinguishable", () => {
   for (const [label, file] of [
-    ["/communities", COMMUNITIES],
+    ["/communities", COMMUNITIES_PAGER],
     ["/communities?tab=halls", HALLS],
   ] as const) {
     it(`${label}: the inactive branch is muted and the live branch is secondary`, () => {
@@ -450,8 +453,8 @@ describe("E2 — no unaccounted muted text remains in the E2 file set", () => {
     }
     expect([...found].sort()).toEqual(
       [
-        'communities/page.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
-        'communities/page.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
+        'src/components/communities/CommunitiesResults.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
+        'src/components/communities/CommunitiesResults.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
         'explore/KindDirectoryPage.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
         'src/components/communities/HallsTabPanel.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
         'src/components/communities/HallsTabPanel.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',

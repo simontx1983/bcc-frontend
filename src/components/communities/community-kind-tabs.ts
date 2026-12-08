@@ -19,8 +19,10 @@ import type { GroupKind } from "@/lib/api/types";
  * label once they exist.
  */
 export const COMMUNITY_KIND_TABS = {
-  gated: { kind: "nft", label: "Gated NFTs" },
-  delegators: { kind: "validator", label: "Delegators" },
+  halls: { kind: "hall", label: "Halls" },
+  member: { kind: "user", label: "Member-created groups" },
+  gated: { kind: "nft", label: "NFT holder groups" },
+  delegators: { kind: "validator", label: "Delegator groups" },
 } as const satisfies Record<string, { kind: GroupKind; label: string }>;
 
 export type CommunityKindTab = keyof typeof COMMUNITY_KIND_TABS;
@@ -32,10 +34,12 @@ export function isCommunityKindTab(tab: string | undefined): tab is CommunityKin
 /** A kind tab's URL, with an optional chain and page (page 1 is left off). */
 export function kindTabHref(
   tab: CommunityKindTab,
-  { chain = null, page }: { chain?: string | null | undefined; page?: number | undefined } = {},
+  { chain = null, page, q, mine }: { chain?: string | null | undefined; page?: number | undefined; q?: string; mine?: boolean } = {},
 ): Route {
   const parts = [`tab=${tab}`];
   if (chain !== null && chain !== "") parts.push(`chain=${encodeURIComponent(chain)}`);
+  if (q !== undefined && q !== "") parts.push(`q=${encodeURIComponent(q)}`);
+  if (mine === true) parts.push("mine=1");
   if (page !== undefined && page > 1) parts.push(`page=${page}`);
   return `/communities?${parts.join("&")}` as Route;
 }

@@ -50,6 +50,11 @@ export interface HallsLoad {
   fetchError: string | null;
 }
 
+/**
+ * The server-rendered Halls list. A name search isn't read here: it runs
+ * in the browser (CommunitySearchResults, useHallsSearch), so each
+ * visitor's search is rate-limited on its own.
+ */
 export async function loadHalls({
   chain,
   page,
@@ -71,26 +76,31 @@ export async function loadHalls({
     );
   } catch (err) {
     result = null;
-    // §γ — copy is keyed on err.code; never render err.message.
-    fetchError = humanizeCode(
-      err,
-      {
-        bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-        bcc_unavailable: "Halls are temporarily unavailable. Try again shortly.",
-      },
-      "Couldn't load Halls. Try again in a moment.",
-    );
+    fetchError = hallsFailureCopy(err);
   }
   return { result, fetchError };
 }
 
-export function HallsTabPanel({ chain, load }: { chain: string | null; load: HallsLoad }) {
+/** What a failed Halls read says; copy is keyed on the code (§γ), never the message. */
+export function hallsFailureCopy(err: unknown): string {
+  return humanizeCode(
+    err,
+    {
+      bcc_rate_limited: "Loading too fast — give it a moment and try again.",
+      bcc_unavailable: "Halls are temporarily unavailable. Try again shortly.",
+    },
+    "Couldn't load Halls. Try again in a moment.",
+  );
+}
+
+export function HallsTabPanel({ chain, load, showFilters = true, q = "" }: { chain: string | null; load: HallsLoad; showFilters?: boolean; q?: string }) {
   const { result, fetchError } = load;
   const items = result?.items ?? [];
   const pagination = result?.pagination ?? null;
 
   return (
     <>
+      {showFilters && <>
       <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
         {/*
           Set a primary Hall from that Hall's own page, next to Join; there
@@ -106,6 +116,7 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
       <section className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
         <ChainFilterStrip activeChain={chain} />
       </section>
+      </>}
 
       <section aria-labelledby="hall-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
         <h2 id="hall-results-heading" className="sr-only">Hall results</h2>
@@ -114,7 +125,12 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
             {fetchError}
           </p>
         ) : items.length === 0 ? (
-          <EmptyState chain={chain} />
+          q !== "" ? (
+            <div className="bcc-panel p-8 text-center">
+              <h2 className="bcc-stencil text-2xl">No matching Halls.</h2>
+              <p className="mt-3 text-bcc-text-secondary">Try a different name or clear the filters.</p>
+            </div>
+          ) : <EmptyState chain={chain} />
         ) : (
           <HallsList items={items} />
         )}
@@ -122,7 +138,7 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
 
       {pagination !== null && pagination.total_pages > 1 && (
         <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-          <Pagination chain={chain} pagination={pagination} />
+          <Pagination chain={chain} pagination={pagination} q={q} />
         </section>
       )}
     </>
@@ -287,9 +303,11 @@ function EmptyState({ chain }: { chain: string | null }) {
 function Pagination({
   chain,
   pagination,
+  q = "",
 }: {
   chain: string | null;
   pagination: { page: number; total_pages: number };
+  q?: string;
 }) {
   const { page, total_pages } = pagination;
 
@@ -300,7 +318,7 @@ function Pagination({
     <nav className="flex items-center justify-between" aria-label="Pagination">
       {hasPrev ? (
         <Link
-          href={hallsTabHref({ chain, page: page - 1 })}
+          href={hallsTabHref({ chain, page: page - 1, q })}
           rel="prev"
           className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >
@@ -316,7 +334,7 @@ function Pagination({
 
       {hasNext ? (
         <Link
-          href={hallsTabHref({ chain, page: page + 1 })}
+          href={hallsTabHref({ chain, page: page + 1, q })}
           rel="next"
           className={`${HIT_AREA_44} bcc-mono text-bcc-text-secondary hover:underline`}
         >
