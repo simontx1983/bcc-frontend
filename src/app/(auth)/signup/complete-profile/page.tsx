@@ -63,39 +63,38 @@ const ERROR_COPY: Record<string, string> = {
   bcc_unknown:             "Something went wrong. Please try again.",
 };
 
+/** No usable handoff: the page shows the expired card. */
+const NO_HANDOFF: ProviderHandoff = { pt: "", collectEmail: false };
+
 /**
- * The handoff for this sign-up, taken exactly once: from the cookie
- * lib/auth.ts sets (deleted as it is read), else from the URL. Any token or
- * email address in the URL is removed either way. `pt` is "" when there is
- * no token.
+ * The handoff for this sign-up, taken exactly once from the cookie
+ * lib/auth.ts set on the callback's redirect (deleted as it is read).
+ *
+ * ⚠ The cookie is REQUIRED. The hand-off is bound to the browser that
+ * started the sign-in, the one the callback's redirect set the cookie in,
+ * so a token in the URL is never used: it is only removed. With no cookie,
+ * `pt` is "" and the page shows the expired card.
  */
 function takeHandoff(): ProviderHandoff {
   const fromCookie = takeProviderHandoffCookie();
-  const fromUrl = takeHandoffFromUrl();
-  return fromCookie ?? fromUrl;
+  scrubHandoffFromUrl();
+  return fromCookie ?? NO_HANDOFF;
 }
 
 /**
- * DEPLOY SKEW ONLY — remove after one deploy cycle. Read a provider token
- * and the email param from the URL and remove both, without a navigation
- * or a new history entry. Other params stay.
+ * Remove a provider token and the email param from the URL, without reading
+ * them, and without a navigation or a new history entry. Other params stay.
  *
  * Earlier deployments put the token in the fragment (`#pt=`) and, before
- * that, the query (`?pt=`), and the provider's address in `?email=` (absent
- * when there was none to collect). A redirect one of them issued can still
- * arrive, so they are still accepted and scrubbed. Next keeps
- * `useSearchParams` in step with `history.replaceState`, so the page must
- * hold its own copy.
+ * that, the query (`?pt=`), and the provider's address in `?email=`. A link
+ * or History entry from then can still arrive here. It gets the expired
+ * card, and the address bar no longer holds the token or the address.
  */
-function takeHandoffFromUrl(): ProviderHandoff {
+function scrubHandoffFromUrl(): void {
   const url = new URL(window.location.href);
   const fragment = new URLSearchParams(url.hash.replace(/^#/, ""));
-  const handoff = {
-    pt:           fragment.get("pt") ?? url.searchParams.get("pt") ?? "",
-    collectEmail: (url.searchParams.get("email") ?? "") === "",
-  };
   if (!fragment.has("pt") && !url.searchParams.has("pt") && !url.searchParams.has("email")) {
-    return handoff;
+    return;
   }
   fragment.delete("pt");
   url.searchParams.delete("pt");
@@ -106,14 +105,14 @@ function takeHandoffFromUrl(): ProviderHandoff {
     "",
     `${url.pathname}${url.search}${hash === "" ? "" : `#${hash}`}`,
   );
-  return handoff;
 }
 
 function CompleteProfileContent() {
   const router       = useRouter();
   const searchParams = useSearchParams();
-  // The provider token is a credential: read it once, at mount, and delete
-  // the cookie (and scrub any URL copy) so nothing later can replay it.
+  // The provider token is a credential: read it once, at mount, from the
+  // cookie only, and delete the cookie so nothing later can replay it. Any
+  // URL copy an earlier deployment left is scrubbed, never used.
   // `undefined` until then — it is read in the browser, not the server.
   const [handoff, setHandoff] = useState<ProviderHandoff | undefined>(undefined);
   // Taken exactly once: StrictMode runs effects twice in development, and

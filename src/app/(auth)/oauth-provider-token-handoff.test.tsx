@@ -9,9 +9,10 @@
  * query, reaches request logs and Referers. The page reads the cookie once
  * at mount, holds it in state and deletes it.
  *
- * DEPLOY SKEW: earlier deployments put the token in the fragment (`#pt=`)
- * or the query (`?pt=`), and the address in `?email=`. They are still
- * accepted, and scrubbed, for one deploy cycle.
+ * THE COOKIE IS REQUIRED: the hand-off is bound to the browser that started
+ * the sign-in. Earlier deployments put the token in the fragment (`#pt=`) or
+ * the query (`?pt=`), and the address in `?email=`. Such a URL is scrubbed
+ * but never used: without the cookie, it gets the expired card.
  *
  * The cookie is read in the browser, so until mount the page shows a
  * "reading" card — never the "Session expired" card.
@@ -204,7 +205,7 @@ describe("the page takes the handoff from the cookie", () => {
     expect((await submitHandle())["provider_token"]).toBe(TOKEN);
   });
 
-  it("the cookie wins over the URL, and the URL's token and address are still scrubbed", async () => {
+  it("with a URL token as well, the cookie's token is the one sent, and the URL's token and address are scrubbed", async () => {
     arriveAt(`${LEGACY_QUERY}#pt=stale-url-token`);
     plantHandoff(TOKEN, true);
     render(<CompleteProfilePage />);
@@ -278,29 +279,43 @@ describe("no 'Session expired' flash", () => {
   });
 });
 
-describe("deploy skew: a redirect from an earlier deployment", () => {
-  it("accepts #pt= once and scrubs it and ?email= in place (no new history entry), keeping ?provider=", async () => {
+describe("a token in the URL is never used: the cookie is required", () => {
+  it("#pt= with no cookie: the expired card, nothing sent, and #pt= and ?email= scrubbed in place, keeping ?provider=", async () => {
     arriveAt(`${LEGACY_QUERY}#pt=${TOKEN}`);
     const lengthBefore = window.history.length;
     render(<CompleteProfilePage />);
 
-    await screen.findByLabelText("Handle");
-    // The legacy ?email= meant "the provider supplied one".
-    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(await screen.findByText("Session expired")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Handle")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Join the floor" })).toBeNull();
+    expect(h.oauthComplete).not.toHaveBeenCalled();
+    // Scrubbed in place: no new history entry, and only the token and the
+    // address go.
     expect(window.location.hash).toBe("");
     expect(window.location.href).not.toContain(TOKEN);
     expect(window.location.href).not.toContain("example.com");
     expect(`${window.location.pathname}${window.location.search}`).toBe(ARRIVAL);
     expect(window.history.length).toBe(lengthBefore);
-    expect((await submitHandle())["provider_token"]).toBe(TOKEN);
   });
 
-  it("accepts ?pt= once and scrubs it and ?email= from the query", async () => {
+  it("?pt= with no cookie: the expired card, nothing sent, and the query scrubbed", async () => {
     arriveAt(`/signup/complete-profile?pt=${TOKEN}&email=jo%40example.com`);
     render(<CompleteProfilePage />);
 
-    await screen.findByLabelText("Handle");
+    expect(await screen.findByText("Session expired")).toBeInTheDocument();
+    expect(h.oauthComplete).not.toHaveBeenCalled();
     expect(window.location.search).toBe("");
+  });
+
+  it("whether to ask for an email comes from the cookie, never from the URL", async () => {
+    // No ?email= in the URL once meant "ask for one". The cookie says the
+    // provider supplied one, so the page does not ask.
+    arriveAt(`/signup/complete-profile?provider=twitter`);
+    plantHandoff(TOKEN, false);
+    render(<CompleteProfilePage />);
+
+    await screen.findByLabelText("Handle");
+    expect(screen.queryByLabelText("Email")).toBeNull();
     expect((await submitHandle())["provider_token"]).toBe(TOKEN);
   });
 
@@ -313,13 +328,5 @@ describe("deploy skew: a redirect from an earlier deployment", () => {
     expect(await screen.findByText("Session expired")).toBeInTheDocument();
     expect(window.location.href).not.toContain("example.com");
     expect(`${window.location.pathname}${window.location.search}`).toBe(ARRIVAL);
-  });
-
-  it("an X redirect (no ?email=) still asks for an email", async () => {
-    arriveAt(`/signup/complete-profile?provider=twitter#pt=${TOKEN}`);
-    render(<CompleteProfilePage />);
-
-    expect(await screen.findByLabelText("Email")).toBeInTheDocument();
-    expect((await submitHandle("jo@example.com"))["email"]).toBe("jo@example.com");
   });
 });
