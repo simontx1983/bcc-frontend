@@ -180,6 +180,12 @@ export interface OgCardData {
   name: string;
   /** Bare handle (no leading @). Empty string suppresses the @ line. */
   handle: string;
+  /**
+   * A plain line in the @ line's place, with no "@", used only when
+   * `handle` is empty: an entity page whose handle the indexer generated
+   * shows its chain here (contract §3.2). Absent: no line.
+   */
+  subline?: string;
   /** Tier-resolved crest color (server-provided `monogram_color`). */
   monogramColor: string;
   /** 1–2 char monogram for the hex crest. */
@@ -211,7 +217,8 @@ export function renderOgCard(
   resolved: ResolvedFonts,
 ): ImageResponse {
   const { headlineFamily, monoFamily } = resolved;
-  const showHandle = data.handle !== "";
+  const handleLine =
+    data.handle !== "" ? `@${data.handle}` : (data.subline ?? "");
 
   return new ImageResponse(
     (
@@ -362,7 +369,7 @@ export function renderOgCard(
               {data.name}
             </div>
 
-            {showHandle && (
+            {handleLine !== "" && (
               <div
                 style={{
                   display: "flex",
@@ -373,7 +380,7 @@ export function renderOgCard(
                   fontFamily: monoFamily,
                 }}
               >
-                @{data.handle}
+                {handleLine}
               </div>
             )}
 

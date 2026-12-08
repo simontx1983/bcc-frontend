@@ -31,6 +31,8 @@ import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar"
 import {
   cardHeaderWord,
   chainSlug,
+  handleIsMachineMade,
+  machineHandleChainLabel,
   scoreIsUnscored,
   splitStats,
   STATS_ROW_MAX,
@@ -427,7 +429,10 @@ function Nameplate({
   // §3.1 + /members convention — handles containing `@` are PeepSo-default
   // email-shaped (no real handle picked yet). Rendering "@user@domain.com"
   // reads as broken UI, so the kicker is suppressed until they pick one.
-  const showHandle = !card.handle.includes("@");
+  // A handle the indexer generated is a URL, not a name (contract §3.2):
+  // the page's chain stands in its place, or nothing does.
+  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   // `watchers` is normalised to the floor's word (the server still says
   // "Followers" on entity cards for the same PeepSo graph). `members` and
@@ -453,6 +458,15 @@ function Nameplate({
           style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
         >
           @{displayHandle(card.handle)}
+        </p>
+      )}
+
+      {chainLine !== null && (
+        <p
+          className="bcc-mono w-full truncate"
+          style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+        >
+          {chainLine}
         </p>
       )}
 

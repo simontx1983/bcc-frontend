@@ -8,6 +8,7 @@
 
 import type { Card, CardStat } from "@/lib/api/types";
 import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
+import { validatorChainLabel } from "@/lib/validators/chain-catalog";
 
 /** The trust score's stat key, on member and entity cards alike. */
 export const TRUST_STAT_KEY = "trust";
@@ -155,4 +156,36 @@ export function chainSlug(card: Card): string | null {
     return card.crest.background_value;
   }
   return null;
+}
+
+/**
+ * Whether the indexer generated the card's handle when it minted the page
+ * (`handle_is_machine_made`, contract §3.2), rather than a person choosing
+ * it. Only `true` counts: `false` and an absent key (member and community
+ * cards, which never carry it, and builds from before the field) are a
+ * chosen handle, shown as before.
+ */
+export function handleIsMachineMade(card: Pick<Card, "handle_is_machine_made">): boolean {
+  return card.handle_is_machine_made === true;
+}
+
+/**
+ * What a surface shows where a machine-made handle would have gone: the
+ * page's chain ("Cosmos Hub"), or null. Contract §3.2: the `name` is the
+ * identity and a machine-made handle is a URL, so it is never printed as
+ * "@red-lion-cosmos-yjsle0"; links keep using it.
+ *
+ * Null for a chosen handle (the surface shows "@handle", as before), and
+ * for a machine-made one when the card names no single chain: then the
+ * line is simply left out, never filled with the slug.
+ *
+ * The chain comes from the card, never from the slug: the crest's chain
+ * (`chainSlug`), else the unclaimed page's claim target. A claimed page
+ * whose crest is keyed by tier carries no chain, so it shows none.
+ */
+export function machineHandleChainLabel(card: Card): string | null {
+  if (!handleIsMachineMade(card)) return null;
+  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
+  if (slug === "") return null;
+  return validatorChainLabel(slug) ?? slug.toUpperCase();
 }

@@ -139,6 +139,7 @@ export function DetailHeader({
   kindColor,
   name,
   handle,
+  subline,
   chips,
   actions,
   share,
@@ -153,7 +154,14 @@ export function DetailHeader({
   /** The kind's colour token, the same one the card family uses. */
   kindColor: string;
   name: string;
+  /** Shown under the name as "@handle"; empty leaves the line out. */
   handle: string;
+  /**
+   * A plain line in the handle's place, with no "@", when `handle` is empty:
+   * an entity page whose handle the indexer generated shows its chain here
+   * (`machineHandleChainLabel`, contract §3.2). Null or absent: no line.
+   */
+  subline?: string | null;
   /** Badges and facts that read at a glance (privacy, chain, verification). */
   chips?: ReactNode;
   /** The page's primary actions (Join / Watch / Vouch / Message …). */
@@ -216,10 +224,16 @@ export function DetailHeader({
           >
             <HeaderName name={name} />
           </h1>
-          {handle !== "" && (
+          {handle !== "" ? (
             <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
               @{displayHandle(handle)}
             </p>
+          ) : (
+            (subline ?? "") !== "" && (
+              <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
+                {subline}
+              </p>
+            )
           )}
           {chips !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>}
         </div>

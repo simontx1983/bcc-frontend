@@ -20,6 +20,7 @@ import type { Metadata } from "next";
 
 import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
+import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
 import type { CardKind } from "@/lib/api/types";
 
@@ -51,9 +52,12 @@ export async function buildEntityMetadata({
   const name = presentationTitle({
     display_name: card.name,
     handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
   });
+  // A handle the indexer generated is a URL, not a name (contract §3.2):
+  // the title is the name alone, never "Red Lion (@red-lion-cosmos-yjsle0)".
   const handleSuffix =
-    card.handle !== "" && !card.handle.includes("@")
+    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@")
       ? ` (@${displayHandle(card.handle)})`
       : "";
   const title = `${name}${handleSuffix}`;

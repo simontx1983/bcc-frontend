@@ -626,7 +626,9 @@ export interface Card {
    * not kind-gate it, so a project or creator card carries `false`. Gating
    * would have made "absent" mean two different things on an entity card.
    *
-   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   * ℹ Read ONLY through `handleIsMachineMade` / `machineHandleChainLabel`
+   * (components/cards/card-face-stats.ts): the card face, the entity page's
+   * header and file rail, and the share image and title.
    */
   handle_is_machine_made?: boolean;
   card_kind: CardKind;
