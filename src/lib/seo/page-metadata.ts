@@ -21,7 +21,7 @@ export const SITE_NAME = "Blue Collar Crypto";
  * site name follows. A title that already spells the brand out passes
  * `absoluteTitle` (or `title: { absolute }`) and skips it.
  */
-export const SITE_TITLE_TEMPLATE = `%s | ${SITE_NAME}`;
+export const SITE_TITLE_TEMPLATE = `%s · ${SITE_NAME}`;
 
 /** The site's share card, src/app/opengraph-image.tsx (its `alt` matches; share-previews.test.ts checks). */
 export const SITE_SHARE_IMAGE = {

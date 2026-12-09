@@ -307,8 +307,9 @@ describe("fixed pages carry share tags", () => {
 
 describe("one title template, no double brand (F-673)", () => {
   it("the root layout sets title.default and title.template from the shared constant", () => {
-    expect(SITE_TITLE_TEMPLATE).toBe("%s | Blue Collar Crypto");
-    expect(SITE_TITLE_TEMPLATE.replace("%s", "Members")).toBe(`Members | ${SITE_NAME}`);
+    // The middle dot the hand-written suffixes used, so rendered titles read as before.
+    expect(SITE_TITLE_TEMPLATE).toBe("%s · Blue Collar Crypto");
+    expect(SITE_TITLE_TEMPLATE.replace("%s", "Members")).toBe(`Members · ${SITE_NAME}`);
     expect(read("src/app/layout.tsx")).toContain("title: { default: SITE_NAME, template: SITE_TITLE_TEMPLATE },");
   });
 
@@ -319,7 +320,7 @@ describe("one title template, no double brand (F-673)", () => {
   });
 
   // Every route and builder that sets a title. A hand-written suffix here
-  // would render "X · Blue Collar Crypto | Blue Collar Crypto".
+  // would render "X · Blue Collar Crypto · Blue Collar Crypto".
   const TITLE_SOURCES = [
     "src/app/not-found.tsx",
     "src/app/(auth)/login/page.tsx",
