@@ -956,10 +956,20 @@ describe("Page view — failed reads", () => {
       expect(screen.getByText(/this validator page is restricted to platform admins/i)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
       expect(screen.queryByText(RAW)).toBeNull();
-      expect(api.getPageHistory).not.toHaveBeenCalled();
+      // History is requested beside the page read; a denial shows none of it
+      // and the refused read is not retried.
+      expect(api.getPageHistory.mock.calls.length).toBeLessThanOrEqual(1);
+      expect(screen.queryByText("HISTORY")).toBeNull();
       expect(api.getPage).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("requests the history beside the page read, not after it", async () => {
+    api.getPage.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await waitFor(() => expect(api.getPageHistory).toHaveBeenCalledTimes(1));
+    expect(api.getPage).toHaveBeenCalledTimes(1);
+  });
 
   it("a 404 rest_no_route says the tool isn't on the server yet", async () => {
     api.getPage.mockRejectedValue(new BccApiError("rest_no_route", RAW, 404, null));

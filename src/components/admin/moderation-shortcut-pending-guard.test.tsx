@@ -24,6 +24,7 @@ vi.mock("next/link", () => ({
 
 const mutate = vi.fn();
 const mutationState = { isPending: false };
+const queryState = { isPlaceholderData: false };
 
 vi.mock("@/hooks/useAdminReports", () => ({
   DEFAULT_ADMIN_REPORTS_FILTERS: {
@@ -36,6 +37,7 @@ vi.mock("@/hooks/useAdminReports", () => ({
   },
   useAdminReports: () => ({
     isPending: false,
+    isPlaceholderData: queryState.isPlaceholderData,
     isError: false,
     error: null,
     data: {
@@ -76,6 +78,7 @@ import { ModerationQueue } from "@/components/admin/ModerationQueue";
 afterEach(() => {
   cleanup();
   mutate.mockReset();
+  queryState.isPlaceholderData = false;
 });
 
 describe("ModerationQueue keyboard shortcuts", () => {
@@ -108,5 +111,22 @@ describe("ModerationQueue keyboard shortcuts", () => {
     fireEvent.keyDown(window, { key: "d" });
 
     expect(mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("while the previous page stands in for the next one, its rows take no action", () => {
+    // keepPreviousData: the rows on screen belong to the last page or
+    // filter until the new one arrives.
+    mutationState.isPending = false;
+    queryState.isPlaceholderData = true;
+    const { getByRole, container } = render(<ModerationQueue />);
+
+    expect(getByRole("status", { name: "" }).textContent).toContain("UPDATING");
+    const list = container.querySelector("ul[aria-busy='true']");
+    expect(list).not.toBeNull();
+    expect(list?.hasAttribute("inert")).toBe(true);
+
+    fireEvent.keyDown(window, { key: "h" });
+    fireEvent.keyDown(window, { key: "d" });
+    expect(mutate).not.toHaveBeenCalled();
   });
 });
