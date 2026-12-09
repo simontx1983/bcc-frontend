@@ -11,15 +11,24 @@
  * value passed downstream is the bare word the API expects. An empty
  * result → notFound() rather than rendering a degenerate "#" header.
  *
- * The canonical is the bare word's URL, so `/t/%23validators` and
- * `/t/validators` are one page to a crawler (F-673). Case is left as
- * written: whether the API treats tags case-insensitively is its call.
+ * The canonical is the bare word's URL in lower case, so `/t/%23Validators`,
+ * `/t/VALIDATORS` and `/t/validators` are one page to a crawler (F-673,
+ * F-685). The tag feed matches a tag in any case (the API compares post
+ * text case-insensitively), so every spelling lists the same posts. The
+ * title keeps the tag as the link wrote it.
+ *
+ * The page is `noindex, follow` (F-685): it is a query more than a page.
+ * Any word makes a tag URL, and its posts are read in the browser, not in
+ * the server's HTML. The posts it links to are indexed on their own pages.
  */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { TagFeedView } from "@/components/feed/TagFeedView";
+import { noindexFollow } from "@/lib/seo/indexing";
+import { metaDescription } from "@/lib/seo/meta-description";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
 interface PageProps {
   params: Promise<{ tag: string }>;
@@ -36,8 +45,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Hashtag" };
   }
   return {
-    title: `#${clean}`,
-    alternates: { canonical: `/t/${encodeURIComponent(clean)}` },
+    ...staticPageMetadata({
+      title: `#${clean}`,
+      // A tag has no length limit in the URL; the description is cut to fit.
+      description: metaDescription(`Posts tagged #${clean} on the Floor.`),
+      path: `/t/${encodeURIComponent(clean.toLowerCase())}`,
+    }),
+    robots: noindexFollow(),
   };
 }
 

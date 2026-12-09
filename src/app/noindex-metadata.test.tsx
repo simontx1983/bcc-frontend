@@ -90,16 +90,60 @@ describe("the landing at /welcome is the same page as /", () => {
   });
 });
 
+/**
+ * The deployment the metadata is built on: the real production host, or
+ * staging built as production (only the host differs). isIndexableEnvironment
+ * reads both at call time.
+ */
+function onDeployment(indexable: boolean) {
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("NEXTAUTH_URL", indexable ? "https://bluecollarcrypto.io" : "https://stage.bluecollarcrypto.io");
+}
+
 describe("/t/[tag] has one canonical for its spellings", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  // F-685 (private tracker): the tag feed matches a tag in any case, so
+  // every spelling is one page, named in lower case. The title keeps the
+  // spelling the link used.
   it.each([
-    ["validators", "/t/validators"],
-    ["%23validators", "/t/validators"],
-    ["%23cosmos%20hub", "/t/cosmos%20hub"],
-  ])("/t/%s → %s", async (tag, canonical) => {
+    ["validators", "/t/validators", "#validators"],
+    ["%23validators", "/t/validators", "#validators"],
+    ["Validators", "/t/validators", "#Validators"],
+    ["%23VALIDATORS", "/t/validators", "#VALIDATORS"],
+    ["%23Cosmos%20Hub", "/t/cosmos%20hub", "#Cosmos Hub"],
+  ])("/t/%s → %s", async (tag, canonical, title) => {
     const { generateMetadata } = await import("@/app/(main)/(app)/t/[tag]/page");
     const meta = await generateMetadata({ params: Promise.resolve({ tag }) });
     expect(meta.alternates?.canonical).toBe(canonical);
-    expect(meta.title).toBe(`#${decodeURIComponent(tag).replace(/^#/, "")}`);
+    expect(meta.openGraph?.url).toBe(canonical);
+    expect(meta.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
+    expect(meta.openGraph?.title).toBe(title);
+    expect(meta.description).toBe(`Posts tagged ${title} on the Floor.`);
+  });
+
+  it("a tag of any length gets a description cut to fit", async () => {
+    const { generateMetadata } = await import("@/app/(main)/(app)/t/[tag]/page");
+    const meta = await generateMetadata({ params: Promise.resolve({ tag: "A".repeat(300) }) });
+    expect(Array.from(String(meta.description)).length).toBeLessThanOrEqual(160);
+    expect(String(meta.description)).toMatch(/^Posts tagged #A+…$/);
+    expect(meta.alternates?.canonical).toBe(`/t/${"a".repeat(300)}`);
+  });
+
+  // Any word makes a tag URL, and the posts load in the browser: a crawler
+  // may follow the page's links but not list the page.
+  it("is noindex, follow on the production host", async () => {
+    onDeployment(true);
+    const { generateMetadata } = await import("@/app/(main)/(app)/t/[tag]/page");
+    const meta = await generateMetadata({ params: Promise.resolve({ tag: "validators" }) });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+  });
+
+  it("keeps the root's noindex, nofollow on any other deployment", async () => {
+    onDeployment(false);
+    const { generateMetadata } = await import("@/app/(main)/(app)/t/[tag]/page");
+    const meta = await generateMetadata({ params: Promise.resolve({ tag: "validators" }) });
+    expect(meta.robots).toEqual(NOINDEX);
   });
 
   it("a bare # has no canonical to offer (the page 404s)", async () => {

@@ -48,6 +48,7 @@ import { Search } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
+import { noindexFollow } from "@/lib/seo/indexing";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
@@ -60,7 +61,6 @@ import {
   kindTabHref,
   type CommunityKindTab,
 } from "@/components/communities/community-kind-tabs";
-import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { HallsTabPanel, loadHalls } from "@/components/communities/HallsTabPanel";
 import { MyGroupInvitations } from "@/components/communities/MyGroupInvitations";
 import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
@@ -158,30 +158,33 @@ type Scope = CommunitiesScope;
 /**
  * Each tab is a different listing at one route, so each has its own title
  * and canonical; a pasted Halls (or Gated NFTs, Delegators) link previews
- * as that tab. Only `tab` matters here: chain and page stay on the tab's
- * canonical.
+ * as that tab.
+ *
+ * The canonical keeps the tab and the page and nothing else (F-685). A
+ * later page lists other communities, so it is its own page to a crawler,
+ * and its title says which page it is. A filtered list (a chain, a name
+ * search, My communities, an old ?verified=1 link) is `noindex, follow`:
+ * the communities it shows are on the unfiltered pages too. An empty value
+ * is no filter: the filter form's "All chains" sends `chain=&q=`.
  */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const params = await searchParams;
-  if (params.tab === "halls") {
-    return staticPageMetadata({
-      title: KIND_TAB_COPY.halls.title,
-      description: KIND_TAB_COPY.halls.lede,
-      path: HALLS_TAB_HREF,
-    });
-  }
-  if (isCommunityKindTab(params.tab)) {
-    return staticPageMetadata({
-      title: KIND_TAB_COPY[params.tab].title,
-      description: KIND_TAB_COPY[params.tab].lede,
-      path: kindTabHref(params.tab),
-    });
-  }
-  return staticPageMetadata({
-    title: COMMUNITIES_SECTION.title,
-    description: COMMUNITIES_SECTION.lede,
-    path: "/communities",
-  });
+  const kindTab = isCommunityKindTab(params.tab) ? params.tab : null;
+  const page = clampPage(params.page);
+  const subject = kindTab !== null ? KIND_TAB_COPY[kindTab].title : COMMUNITIES_SECTION.title;
+  const filtered = hasValue(params.chain) || hasValue(params.q) || params.mine === "1" || params.verified === "1";
+  return {
+    ...staticPageMetadata({
+      title: page > 1 ? `${subject} · page ${page}` : subject,
+      description: kindTab !== null ? KIND_TAB_COPY[kindTab].lede : COMMUNITIES_SECTION.lede,
+      path: buildCommunitiesHref({ scope: kindTab ?? "all", chain: null, page, mineOnly: false }),
+    }),
+    ...(filtered ? { robots: noindexFollow() } : {}),
+  };
+}
+
+function hasValue(raw: string | undefined): boolean {
+  return typeof raw === "string" && raw.trim() !== "";
 }
 
 const COMMUNITIES_TABS: readonly SectionTab[] = [

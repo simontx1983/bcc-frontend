@@ -42,8 +42,8 @@ export const CANONICAL_PRODUCTION_HOST = "bluecollarcrypto.io";
 /**
  * True only for the real production deployment on the canonical host.
  *
- * Callers: robots.ts, the root layout's metadata, /u/[handle] metadata, and
- * the JSON-LD emitter. All four must agree, so all four read this.
+ * Callers: robots.ts, the root layout's metadata, /u/[handle] metadata, the
+ * JSON-LD emitter and `noindexFollow` below. All must agree, so all read this.
  */
 export function isIndexableEnvironment(): boolean {
   if (process.env["VERCEL_ENV"] !== "production") {
@@ -60,6 +60,22 @@ export function isIndexableEnvironment(): boolean {
   }
 
   return hostname === CANONICAL_PRODUCTION_HOST;
+}
+
+/**
+ * The robots value for a page a crawler may pass through but should not
+ * list: a filtered or query-shaped variant of a listing whose links still
+ * lead to real content (F-685). "noindex, follow" on the indexable
+ * deployment.
+ *
+ * Everywhere else it stays "noindex, nofollow". A page's `robots` replaces
+ * the root layout's whole (Next merges metadata per key, not within one),
+ * and the root sets nofollow on every deployment that may not be indexed;
+ * a plain `follow: true` here would loosen staging and previews. A child
+ * route only ever tightens the root's rule (see the root layout).
+ */
+export function noindexFollow(): { index: false; follow: boolean } {
+  return { index: false, follow: isIndexableEnvironment() };
 }
 
 /**
