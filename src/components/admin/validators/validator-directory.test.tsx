@@ -103,11 +103,18 @@ function itemWithoutFlag(id: number, over: Partial<AdminValidatorDirectoryItem> 
   return row as AdminValidatorDirectoryItem;
 }
 
+/**
+ * The server's unique totals for CHAINS. No fixture page has validators on
+ * two chains, so they equal the facets' sum; the multi-chain test below
+ * overrides them.
+ */
+const TOTAL_COUNTS = { unclaimed: 7, wallet_verified: 2, staff_verified: 3, conflict: 1 };
+
 function page(
   items: AdminValidatorDirectoryItem[],
   more: { next_cursor: string | null; has_more: boolean } = { next_cursor: null, has_more: false },
 ): AdminValidatorDirectoryResponse {
-  return { items, pagination: more, chains: CHAINS };
+  return { items, pagination: more, chains: CHAINS, total_counts: TOTAL_COUNTS };
 }
 
 function renderDirectory() {
@@ -178,7 +185,7 @@ describe("Validator Directory — facet tabs and filters", () => {
     renderDirectory();
     await screen.findByRole("heading", { name: "Validator 1" });
 
-    // All chains: the facet added up per state.
+    // All chains: the server's total_counts.
     expect(screen.getByRole("button", { name: "ALL · 13" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "UNCLAIMED · 7" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "WALLET VERIFIED · 2" })).toBeInTheDocument();

@@ -5117,8 +5117,12 @@ export interface AdminValidatorDirectoryResponse {
   items: AdminValidatorDirectoryItem[];
   pagination: { next_cursor: string | null; has_more: boolean };
   chains: AdminValidatorDirectoryChain[];
-  /** Unique page counts across chains; chain facets can count the same page more than once. */
-  total_counts?: AdminValidatorStateCounts;
+  /**
+   * Unique page counts across chains. Always sent. A page with validators on
+   * two chains is in both chains' facets, so "All chains" reads this and
+   * never the facets' sum.
+   */
+  total_counts: AdminValidatorStateCounts;
 }
 
 export type ValidatorRelationshipAction =
