@@ -182,7 +182,7 @@ export function linkValidatorOwner(
   });
 }
 
-/** Route 5: revoke the owner linked by `linkId`. */
+/** Route 5: revoke the owner using its canonical claim `linkId` (not a history event ID). */
 export function revokeValidatorOwner(
   pageId: number,
   linkId: number,
@@ -194,7 +194,7 @@ export function revokeValidatorOwner(
   );
 }
 
-/** Route 6: cancel the staff link `linkId`, restoring any previous owner. */
+/** Route 6: remove the staff link by canonical claim `linkId`; previous owners are not restored. */
 export function cancelValidatorOwnerLink(
   pageId: number,
   linkId: number,
