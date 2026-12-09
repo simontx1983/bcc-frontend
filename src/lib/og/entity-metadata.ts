@@ -22,6 +22,7 @@ import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
+import { metaDescription } from "@/lib/seo/meta-description";
 import type { CardKind } from "@/lib/api/types";
 
 interface EntityMetadataInput {
@@ -65,7 +66,7 @@ export async function buildEntityMetadata({
   const bio = card.bio.trim();
   const description =
     bio !== ""
-      ? bio
+      ? metaDescription(bio)
       : `${name} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`;
 
   // Prefer the server-supplied entity route (`/v/:slug` etc.) read

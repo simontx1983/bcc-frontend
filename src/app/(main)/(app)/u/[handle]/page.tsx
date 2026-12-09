@@ -67,6 +67,7 @@ import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
+import { metaDescription } from "@/lib/seo/meta-description";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
@@ -139,7 +140,7 @@ export async function generateMetadata({
   const bio = profile.bio.trim();
   const description =
     bio !== ""
-      ? bio
+      ? metaDescription(bio)
       : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
 
   const canonical = `/u/${encodeURIComponent(profile.handle)}`;

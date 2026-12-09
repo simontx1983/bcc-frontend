@@ -26,6 +26,7 @@ import type { Metadata } from "next";
 
 import { getGroup } from "@/lib/api/groups-detail-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
+import { metaDescription } from "@/lib/seo/meta-description";
 
 interface GroupMetadataInput {
   slug: string;
@@ -60,7 +61,7 @@ export async function buildGroupMetadata({
 
   const description =
     group.description !== null && group.description.trim() !== ""
-      ? group.description.trim()
+      ? metaDescription(group.description)
       : `${group.name} · ${kindLabel} on the Floor — trust, identity, ` +
         `and reputation for crypto operators.`;
 
