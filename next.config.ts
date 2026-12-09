@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import path from "node:path";
 import type { NextConfig } from "next";
 
@@ -81,9 +81,6 @@ const nextConfig: NextConfig = {
 };
 
 export default withSentryConfig(nextConfig, {
-  // For all available options, see:
-  // https://www.npmjs.com/package/@sentry/webpack-plugin#options
-
   org: "blue-collar-crypto",
 
   project: "javascript-nextjs",
@@ -97,12 +94,19 @@ export default withSentryConfig(nextConfig, {
   // Upload a larger set of source maps for prettier stack traces (increases build time)
   widenClientFileUpload: true,
 
-  // tunnelRoute deliberately omitted. Routing every client-side error
-  // through a Next.js rewrite at /monitoring would proxy all Sentry
-  // traffic through the BCC server (bandwidth cost) for the sole upside
-  // of bypassing ad-blockers, which is not a meaningful concern for
-  // logged-in BCC users. Re-enable here if telemetry loss to ad-blockers
-  // becomes measurable.
+  // No Sentry tunnel. Routing every client-side error through the BCC
+  // server would proxy all Sentry traffic (bandwidth cost) for the sole
+  // upside of bypassing ad-blockers, which is not a meaningful concern
+  // for logged-in BCC users. Re-enable here if telemetry loss to
+  // ad-blockers becomes measurable.
+  //
+  // `false`, not omitted: from @sentry/nextjs 11, leaving tunnelRoute
+  // unset makes every Vercel build write src/app/sentry-tunnel/route.js
+  // (a public envelope-forwarding POST route) and add a catch-all rewrite
+  // for Sentry envelopes. `false` is the only value that skips both. It
+  // logs a deprecation warning at build time; the replacement settings
+  // (`tunnel: true` + `serveTunnelIntegration()`) only turn a tunnel ON.
+  tunnelRoute: false,
 
   webpack: {
     // Disabled — BCC runs on Local-by-Flywheel + WordPress, not Vercel.
