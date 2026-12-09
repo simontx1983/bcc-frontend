@@ -21,6 +21,7 @@ import { PostBackButton } from "@/components/feed/PostBackButton";
 import { PostDetail } from "@/components/feed/PostDetail";
 import { PostRailRegistrar } from "@/components/feed/PostRailRegistrar";
 import { PostUnavailable } from "@/components/feed/PostUnavailable";
+import { StructuredData } from "@/components/seo/StructuredData";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
@@ -28,6 +29,8 @@ import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { buildPostMetadata } from "@/lib/og/post-metadata";
 import { BccApiError } from "@/lib/api/types";
+import { appOrigin } from "@/lib/app-origin";
+import { blogPostingForFeedItem } from "@/lib/seo/site-jsonld";
 
 interface PageProps {
   params: Promise<{ handle: string; shortcode: string }>;
@@ -40,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function PostByShortcodePage({ params, searchParams }: PageProps) {
-  const { shortcode } = await params;
+  const { handle, shortcode } = await params;
   const { intent } = await searchParams;
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
@@ -84,6 +87,7 @@ export default async function PostByShortcodePage({ params, searchParams }: Page
   return (
     <div className="mx-auto max-w-2xl px-2 py-4 sm:px-0">
       <PostBackButton />
+      <StructuredData graph={blogPostingForFeedItem(appOrigin(), item, `/u/${encodeURIComponent(handle)}/post/${encodeURIComponent(shortcode)}`)} />
       <PostRailRegistrar author={item.author} feedId={item.id} />
       <PostDetail item={item} focusComposer={intent === "comment"} />
     </div>

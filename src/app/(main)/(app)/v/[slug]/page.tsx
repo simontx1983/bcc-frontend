@@ -19,6 +19,8 @@ import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
 
 import { EntityProfile } from "@/components/entity/EntityProfile";
+import { handleIsMachineMade } from "@/components/cards/card-face-stats";
+import { StructuredData } from "@/components/seo/StructuredData";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { getCardEntity } from "@/lib/api/card-endpoints";
@@ -30,6 +32,9 @@ import {
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { buildEntityMetadata } from "@/lib/og/entity-metadata";
 import { BccApiError } from "@/lib/api/types";
+import { appOrigin } from "@/lib/app-origin";
+import { presentationName } from "@/lib/format";
+import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -106,16 +111,32 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
     }
   }
 
+  const breadcrumbs = buildBreadcrumbList(appOrigin(), [
+    { name: "Home", path: "/" },
+    { name: "Explore", path: "/explore" },
+    {
+      name: presentationName({
+        display_name: card.name,
+        handle: card.handle,
+        handle_is_machine_made: handleIsMachineMade(card),
+      }),
+      path: card.links.self !== "" ? card.links.self : `/v/${encodeURIComponent(slug)}`,
+    },
+  ]);
+
   return (
-    <EntityProfile
-      card={card}
-      kindLabel="Validator"
-      streamEmptyState={{
-        title: "No posts yet",
-        body: "Nothing has been posted here yet.",
-      }}
-      viewerAuthed={session !== null}
-      {...(rosterSeed !== undefined ? { rosterSeed } : {})}
-    />
+    <>
+      <StructuredData graph={breadcrumbs} />
+      <EntityProfile
+        card={card}
+        kindLabel="Validator"
+        streamEmptyState={{
+          title: "No posts yet",
+          body: "Nothing has been posted here yet.",
+        }}
+        viewerAuthed={session !== null}
+        {...(rosterSeed !== undefined ? { rosterSeed } : {})}
+      />
+    </>
   );
 }
