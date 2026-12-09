@@ -24,7 +24,7 @@ import { loadMemberSubpage } from "@/lib/profile/load-member-subpage";
 
 /** Owner-only working page — nothing here belongs in an index. */
 export const metadata: Metadata = {
-  title: "Edit About · Blue Collar Crypto",
+  title: "Edit About",
   robots: { index: false, follow: false },
 };
 

@@ -6,7 +6,7 @@ import { staticPageMetadata } from "@/lib/seo/page-metadata";
  * from the parent layout, and read as a copy of that page.
  */
 export const metadata = staticPageMetadata({
-  title: "Mentors · Blue Collar Crypto",
+  title: "Mentors",
   description: "The directory of members actively listed as mentors on BCC.",
   path: "/members/mentors",
 });

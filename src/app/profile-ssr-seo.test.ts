@@ -6,8 +6,8 @@
  * render test can see.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -26,6 +26,17 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 function code(src: string): string {
   // Every file read here is a .tsx page or layout.
   return stripComments(src, "page.tsx");
+}
+
+/** Every file under `dir` whose path matches `pattern`, as repo-relative paths. */
+function walk(dir: string, pattern: RegExp): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(resolve(process.cwd(), dir))) {
+    const rel = `${dir}/${name}`;
+    if (statSync(join(process.cwd(), rel)).isDirectory()) out.push(...walk(rel, pattern));
+    else if (pattern.test(rel)) out.push(rel);
+  }
+  return out;
 }
 
 const PAGE = read("src/app/(main)/(app)/u/[handle]/page.tsx");
@@ -126,6 +137,41 @@ describe("indexing — one gate, four surfaces", () => {
     // deployment that the root layout had just de-indexed.
     for (const src of [code(PAGE), code(ME), code(LAYOUT)]) {
       expect(src).not.toMatch(/robots:\s*\{[^}]*index:\s*true/);
+    }
+  });
+
+  it("nor does any other route, layout or metadata builder", () => {
+    // Every page.tsx / layout.tsx under src/app, and the builders the
+    // routes delegate to. A new `index: true` anywhere fails here.
+    const files = [...walk("src/app", /\/(page|layout)\.tsx$/), ...walk("src/lib/og", /\.ts$/), ...walk("src/lib/seo", /\.ts$/), ...walk("src/lib/profile", /\.ts$/)]
+      .filter((f) => !/\.test\.tsx?$/.test(f));
+    expect(files.length).toBeGreaterThan(40);
+    for (const f of files) {
+      expect(stripComments(read(f), "page.tsx"), f).not.toMatch(/index:\s*true/);
+    }
+  });
+
+  it("the non-content 200s are noindex by metadata (F-673)", () => {
+    // Each of these answers HTTP 200 to a crawler without being content.
+    for (const f of [
+      "src/app/(main)/(app)/search/page.tsx",
+      "src/app/(auth)/layout.tsx",
+      "src/app/(main)/(app)/communities/new/layout.tsx",
+      "src/app/(main)/(app)/c/[slug]/[tokenId]/page.tsx",
+    ]) {
+      expect(code(read(f)), f).toContain("robots: { index: false, follow: false }");
+    }
+  });
+
+  it("a profile head for a member the viewer may not see is noindex", () => {
+    // The catch block of each generateMetadata: the private and denied
+    // states render in place as HTTP 200.
+    for (const [f, src] of [
+      ["u/[handle]/page.tsx", code(PAGE)],
+      ["load-member-subpage.ts", stripComments(read("src/lib/profile/load-member-subpage.ts"), "x.ts")],
+    ] as const) {
+      const catchBlock = src.slice(src.indexOf("} catch (err) {"), src.indexOf("const name = presentationTitle(profile)"));
+      expect(catchBlock, f).toContain("robots: { index: false, follow: false }");
     }
   });
 

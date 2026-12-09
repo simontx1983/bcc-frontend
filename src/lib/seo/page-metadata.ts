@@ -16,6 +16,22 @@ import type { Metadata } from "next";
 
 export const SITE_NAME = "Blue Collar Crypto";
 
+/**
+ * The root layout's `title.template`: a page names its subject and the
+ * site name follows. A title that already spells the brand out passes
+ * `absoluteTitle` (or `title: { absolute }`) and skips it.
+ *
+ * Next stashes each non-leaf segment's RESOLVED template for the segments
+ * below it (resolve-metadata.js, accumulateMetadata), and a plain-string
+ * or `{ absolute }` title resolves with `template: null`. So a layout
+ * that sets a title that way clears the template for every route under
+ * it: /explore/projects rendered "Explore projects" with no brand under
+ * an /explore layout titled "Explore validators". Every layout title must
+ * therefore carry `template: SITE_TITLE_TEMPLATE`; staticPageMetadata
+ * does, and share-previews.test.ts checks every layout that sets one.
+ */
+export const SITE_TITLE_TEMPLATE = `%s · ${SITE_NAME}`;
+
 /** The site's share card, src/app/opengraph-image.tsx (its `alt` matches; share-previews.test.ts checks). */
 export const SITE_SHARE_IMAGE = {
   url: "/opengraph-image",
@@ -32,17 +48,27 @@ export function staticPageMetadata({
   description,
   path,
   ownShareImage = false,
+  absoluteTitle = false,
 }: {
-  /** The full title, e.g. "Members · Blue Collar Crypto". */
+  /**
+   * The page's subject, e.g. "Members": the root layout's title template
+   * appends the site name. Also the og:title / twitter:title, as given.
+   */
   title: string;
   description: string;
   /** The canonical path, e.g. "/members". */
   path: string;
   /** The route has its own opengraph-image / twitter-image files. */
   ownShareImage?: boolean;
+  /** The title already names the site (the landing's slogan): skip the template. */
+  absoluteTitle?: boolean;
 }): Metadata {
   return {
-    title,
+    // `default` takes the parent's template, so a page renders its subject
+    // with the site name after it, once; `template` is what a layout hands
+    // on to its children, and a leaf page ignores it. Without it a layout's
+    // title would clear the root template below it (see above).
+    title: absoluteTitle ? { absolute: title } : { default: title, template: SITE_TITLE_TEMPLATE },
     description,
     alternates: { canonical: path },
     openGraph: {

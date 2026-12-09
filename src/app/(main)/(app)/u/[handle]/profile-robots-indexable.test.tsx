@@ -5,9 +5,15 @@
  * "empty flags → index it" would index the very accounts flags exist to
  * keep out. Pinned on the profile page and on its subpages, in the
  * indexable deployment (so only the profile gate decides).
+ *
+ * F-673 (private tracker): a read that fails gets a noindex head too. The
+ * private and denied states render in place as HTTP 200, so a crawler
+ * would otherwise index "Private profile" as the member's page.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BccApiError, type ApiErrorBody } from "@/lib/api/types";
 
 const getUser = vi.hoisted(() => vi.fn());
 
@@ -57,6 +63,33 @@ const surfaces: Array<[string, () => Promise<{ robots?: unknown }>]> = [
   ["the profile page", () => generateMetadata({ params: Promise.resolve({ handle: "alice" }) }) as Promise<{ robots?: unknown }>],
   ["a profile subpage", () => memberSubpageMetadata("alice", "about", "About") as Promise<{ robots?: unknown }>],
 ];
+
+function apiError(code: string, status: number, data?: Record<string, unknown>): BccApiError {
+  const body: ApiErrorBody = {
+    error: { code, message: "RAW SERVER TEXT", status, ...(data !== undefined ? { data } : {}) },
+    _meta: {} as ApiErrorBody["_meta"],
+  };
+  return new BccApiError(code, "RAW SERVER TEXT", status, body);
+}
+
+describe.each(surfaces)("%s, when the read fails", (_label, meta) => {
+  it("a private profile's head is noindex (it renders as HTTP 200)", async () => {
+    getUser.mockRejectedValue(apiError("bcc_forbidden", 403, { reason: "profile_private" }));
+    const head = await meta();
+    expect(noindexed(head)).toBe(true);
+    expect((head as { title?: unknown }).title).toBe("Private profile");
+  });
+
+  it("a denied read's head is noindex (HTTP 200 as well)", async () => {
+    getUser.mockRejectedValue(apiError("bcc_permission_denied", 403));
+    expect(noindexed(await meta())).toBe(true);
+  });
+
+  it("an outage's head is noindex (fail closed)", async () => {
+    getUser.mockRejectedValue(apiError("bcc_unavailable", 503));
+    expect(noindexed(await meta())).toBe(true);
+  });
+});
 
 describe.each(surfaces)("%s", (_label, meta) => {
   it("flags [] but indexable false → noindex (empty flags mean nothing)", async () => {

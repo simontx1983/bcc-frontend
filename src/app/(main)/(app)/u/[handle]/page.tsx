@@ -67,6 +67,7 @@ import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
+import { metaDescription } from "@/lib/seo/meta-description";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
@@ -117,10 +118,16 @@ export async function generateMetadata({
   } catch (err) {
     // 404 or any transient failure → safe minimal head. Don't throw.
     // A private profile says so rather than claiming it was not found.
+    //
+    // noindex on every failure head: the private and denied states render
+    // in place as HTTP 200, so without it a crawler could index "Private
+    // profile" as the member's page. (The 404 path is a real 404 and the
+    // tag is harmless there.) Fail closed, like the indexable gate below.
     return {
       title: isProfilePrivate(err)
-        ? "Private profile · Blue Collar Crypto"
-        : "Profile not found · Blue Collar Crypto",
+        ? "Private profile"
+        : "Profile not found",
+      robots: { index: false, follow: false },
     };
   }
 
@@ -133,7 +140,7 @@ export async function generateMetadata({
   const bio = profile.bio.trim();
   const description =
     bio !== ""
-      ? bio
+      ? metaDescription(bio)
       : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
 
   const canonical = `/u/${encodeURIComponent(profile.handle)}`;

@@ -10,7 +10,7 @@ import type { Metadata } from "next";
 import { NotFoundContent } from "@/components/errors/NotFoundContent";
 
 export const metadata: Metadata = {
-  title: "Page not found · Blue Collar Crypto",
+  title: "Page not found",
 };
 
 export default function NotFound() {
