@@ -19,6 +19,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
+
 
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn() }));
@@ -523,7 +525,7 @@ describe("each group type keeps its own title and canonical", () => {
     ["halls", "Halls", "/communities?tab=halls"],
   ])("?tab=%s", async (tab, title, canonical) => {
     const meta = await generateMetadata({ searchParams: Promise.resolve({ tab }) });
-    expect(meta.title).toBe(title);
+    expect(meta.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
     expect(meta.alternates?.canonical).toBe(canonical);
   });
 
@@ -543,6 +545,6 @@ describe("each group type keeps its own title and canonical", () => {
     const meta = await generateMetadata({ searchParams: Promise.resolve(params) });
     expect(meta.alternates?.canonical).toBe(canonical);
     expect(meta.openGraph?.url).toBe(canonical);
-    expect(meta.title).toBe(title);
+    expect(meta.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
   });
 });

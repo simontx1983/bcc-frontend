@@ -17,10 +17,13 @@
  *   none is branded twice; og:title carries the bare subject.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import type { Metadata } from "next";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { stripComments } from "@/app/source-comments.testing";
 
 const getCardEntity = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/card-endpoints", () => ({ getCardEntity: (...a: unknown[]) => getCardEntity(...a) }));
@@ -214,7 +217,8 @@ describe("fixed pages carry share tags", () => {
     const m = staticPageMetadata({ title: "Members", description: "People.", path: "/members" });
     expect(m).toEqual({
       // The subject alone: the root template adds the site name to <title>.
-      title: "Members",
+      // `template` is carried so a LAYOUT using this keeps it for its children.
+      title: { default: "Members", template: SITE_TITLE_TEMPLATE },
       description: "People.",
       alternates: { canonical: "/members" },
       openGraph: {
@@ -284,7 +288,7 @@ describe("fixed pages carry share tags", () => {
     const { metadata } = await import("@/app/(main)/(app)/members/mentors/layout");
     expect(metadata.alternates?.canonical).toBe("/members/mentors");
     expect(metadata.openGraph?.url).toBe("/members/mentors");
-    expect(metadata.title).toBe("Mentors");
+    expect(metadata.title).toEqual({ default: "Mentors", template: SITE_TITLE_TEMPLATE });
   });
 
   it("the members metadata is the members page's own lede", async () => {
@@ -311,6 +315,48 @@ describe("one title template, no double brand (F-673)", () => {
     expect(SITE_TITLE_TEMPLATE).toBe("%s · Blue Collar Crypto");
     expect(SITE_TITLE_TEMPLATE.replace("%s", "Members")).toBe(`Members · ${SITE_NAME}`);
     expect(read("src/app/layout.tsx")).toContain("title: { default: SITE_NAME, template: SITE_TITLE_TEMPLATE },");
+  });
+
+  it("staticPageMetadata: `default` takes the parent's template, `template` is handed on; absolute skips both", () => {
+    const m = staticPageMetadata({ title: "Members", description: "D", path: "/members" });
+    const t = m.title as { default?: string; template?: string; absolute?: string };
+    expect(t.default).toBe("Members");
+    expect(t.template).toBe(SITE_TITLE_TEMPLATE);
+    expect(t).not.toHaveProperty("absolute");
+    const a = staticPageMetadata({ title: "Brand — slogan", description: "D", path: "/", absoluteTitle: true });
+    expect(a.title).toEqual({ absolute: "Brand — slogan" });
+  });
+
+  // Next stashes each non-leaf segment's RESOLVED title template for the
+  // segments below it (resolve-metadata.js, accumulateMetadata). A
+  // plain-string or { absolute } title resolves with `template: null`, so a
+  // layout titled that way clears the root template for every child route:
+  // /explore/projects rendered "Explore projects" with no brand (review of
+  // #567). Every layout that sets a title must carry the template on.
+  const TITLED_LAYOUTS: ReadonlyArray<[string, () => Promise<{ metadata: Metadata }>]> = [
+    ["src/app/(main)/(app)/communities/new/layout.tsx", () => import("@/app/(main)/(app)/communities/new/layout")],
+    ["src/app/(main)/(app)/explore/layout.tsx", () => import("@/app/(main)/(app)/explore/layout")],
+    ["src/app/(main)/(app)/members/layout.tsx", () => import("@/app/(main)/(app)/members/layout")],
+    ["src/app/(main)/(app)/members/mentors/layout.tsx", () => import("@/app/(main)/(app)/members/mentors/layout")],
+  ];
+  it.each(TITLED_LAYOUTS)("%s hands the title template on to its children", async (_file, load) => {
+    const { metadata } = await load();
+    const title = metadata.title as { default?: string; template?: string | null };
+    expect(title.template).toBe(SITE_TITLE_TEMPLATE);
+    expect(typeof title.default).toBe("string");
+  });
+
+  it("every layout that sets a title is in that list (the root sets the template itself)", () => {
+    const layouts = readdirSync(resolve(process.cwd(), "src/app"), { recursive: true })
+      .map((p) => `src/app/${String(p).replace(/\\/g, "/")}`)
+      .filter((p) => /\/layout\.tsx$/.test(p));
+    expect(layouts.length).toBeGreaterThanOrEqual(11);
+    expect(read("src/app/layout.tsx")).toContain("template: SITE_TITLE_TEMPLATE");
+    const titled = layouts
+      .filter((f) => f !== "src/app/layout.tsx")
+      .filter((f) => /\btitle:|staticPageMetadata\(/.test(stripComments(read(f), "layout.tsx")))
+      .sort();
+    expect(titled).toEqual(TITLED_LAYOUTS.map(([file]) => file).sort());
   });
 
   it("the landing keeps its slogan whole: absoluteTitle, so the template does not add the name again", () => {

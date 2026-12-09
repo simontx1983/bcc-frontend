@@ -8,6 +8,8 @@
 import type { Metadata } from "next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
+
 const getGroup = vi.hoisted(() => vi.fn());
 
 vi.mock("next-auth", () => ({ getServerSession: async () => null }));
@@ -64,7 +66,8 @@ describe("other non-content 200s", () => {
   it("/communities/new (a client page) is noindex through its layout", async () => {
     const { metadata } = await import("@/app/(main)/(app)/communities/new/layout");
     expect(metadata.robots).toEqual(NOINDEX);
-    expect(metadata.title).toBe("Start a community");
+    // A layout title carries the template on (see SITE_TITLE_TEMPLATE).
+    expect(metadata.title).toEqual({ default: "Start a community", template: SITE_TITLE_TEMPLATE });
   });
 
   it("/c/[slug]/[tokenId] is noindex while the URL needs ?chain&contract", async () => {
