@@ -14,6 +14,7 @@
  * and the client doesn't change.
  */
 
+import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import type { GroupKind, GroupsDiscoveryResponse } from "@/lib/api/types";
 
@@ -49,10 +50,14 @@ export function getGroupsDiscovery(
   token: string | null,
   signal?: AbortSignal
 ): Promise<GroupsDiscoveryResponse> {
+  // A signed-out list is the same for every reader, so it shares one 60 s
+  // copy (as the floor ledger does). Signed-in and `mine` reads stay uncached.
+  const anonymous = token === null && params.mine !== true;
   return bccFetch<GroupsDiscoveryResponse>(groupsDiscoveryPath(params), {
     method: "GET",
     token,
     ...(signal !== undefined ? { signal } : {}),
+    ...(anonymous ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : {}),
   });
 }
 

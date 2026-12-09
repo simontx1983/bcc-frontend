@@ -38,10 +38,10 @@ export interface RequestOptions {
   /** Additional headers; merged on top of defaults. */
   headers?: Record<string, string> | undefined;
   /**
-   * SSR-only Next.js Data Cache revalidation window, in seconds. Set this
-   * ONLY for anonymous reads (token === null) — never on authed or
-   * otherwise personalized fetches, or a viewer-specific response could be
-   * served to other viewers. No-op in the browser (the `next` fetch
+   * SSR-only Next.js Data Cache revalidation window, in seconds. For
+   * anonymous reads only: bccFetch ignores it whenever a token is sent, so
+   * an authed response is never cached. Never set it on an otherwise
+   * personalized anonymous fetch either. No-op in the browser (the `next` fetch
    * extension is ignored outside the Next server runtime). Omitted → Next's
    * default for this app, which is uncached (no-store). See lib/api/cache-policy.ts.
    */
@@ -72,7 +72,8 @@ export async function bccFetch<T>(
   if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
   }
-  if (token !== undefined && token !== null && token !== "") {
+  const hasToken = token !== undefined && token !== null && token !== "";
+  if (hasToken) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
@@ -107,8 +108,9 @@ export async function bccFetch<T>(
   }
   // Anon SSR Data Cache opt-in (F2). `next` is the Next.js fetch extension;
   // typed inline so this server-safe module needs no next/server import.
-  // No-op in the browser. Only ever set by anon (token === null) callers.
-  if (revalidate !== undefined) {
+  // No-op in the browser. Ignored when a token is sent: an authed response
+  // stays uncached whatever the caller passed.
+  if (revalidate !== undefined && !hasToken) {
     (init as RequestInit & { next?: { revalidate: number } }).next = {
       revalidate,
     };
