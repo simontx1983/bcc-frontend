@@ -78,9 +78,21 @@ export default function MarketingLayout({
 
       {/* Same footer type as the auth pages (MinimalShell) — copyright +
           legal links — but static/end-of-page rather than fixed, since
-          this is a long-scrolling page, not a single short-content card. */}
+          this is a long-scrolling page, not a single short-content card.
+          The site links (F-674) are these pages' only server-rendered way
+          into the public sections — the body's CTAs lead to sign-up and
+          sign-in — so a crawler, or a guest without JS, can reach them.
+          Same link style as the legal row. The copyright sits between the
+          two link rows: stacked on a phone, that keeps the links' 44px
+          tap areas (HIT_AREA_44) from overlapping, which two link rows
+          6px apart would. */}
       <footer className="border-t border-[var(--bcc-border-light)] px-4 py-3 sm:px-6">
         <div className="flex flex-col items-center justify-center gap-1.5 sm:flex-row sm:gap-3">
+          <nav className="flex flex-wrap items-center justify-center gap-3" aria-label="Site">
+            <Link href="/explore" className={`${HIT_AREA_44} bcc-legal-link`}>Explore</Link>
+            <Link href="/communities" className={`${HIT_AREA_44} bcc-legal-link`}>Communities</Link>
+            <Link href="/for-validators" className={`${HIT_AREA_44} bcc-legal-link`}>For validators</Link>
+          </nav>
           <CopyrightMark />
           <nav className="flex flex-wrap items-center justify-center gap-3" aria-label="Legal">
             <Link href={LEGAL_ROUTES.terms} className={`${HIT_AREA_44} bcc-legal-link`}>Terms</Link>
