@@ -10,7 +10,8 @@
  *   - link: pick → fields → password → code → the exact body, success
  *     copy, and the reads refreshed;
  *   - step-up errors keyed on code + reason, each 409 reason's copy, 422
- *     back on its field, resend waiting out resend_after;
+ *     back on its field, resend waiting out resend_after, a mail failure on
+ *     start or resend back to the password step;
  *   - revoke sends a key from `revoke_reasons`; cancel only when
  *     cancellable, with the restored owner;
  *   - the password and code leave the DOM and the mutation cache on
@@ -700,6 +701,20 @@ describe("Step-up — resend", () => {
       "aria-disabled",
       "true",
     );
+  });
+
+  it("a mail failure on resend goes back to the password step, as it does on start", async () => {
+    await openStaffRevokeDialog();
+    api.start.mockResolvedValue(stepUpStarted({ resend_after: 0 }));
+    await passPassword();
+
+    api.resend.mockRejectedValueOnce(apiError("bcc_unavailable", 503, { reason: "mail_unavailable" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+
+    expect(await screen.findByText(STEP_UP_COPY.mailUnavailable)).toBeInTheDocument();
+    expect(api.resend).toHaveBeenCalledWith("su-1");
+    expect(screen.getByLabelText("CURRENT PASSWORD")).toHaveValue("");
+    expect(screen.queryByLabelText("CODE")).toBeNull();
   });
 });
 
