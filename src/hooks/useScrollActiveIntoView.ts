@@ -4,10 +4,35 @@ import { useLayoutEffect, type RefObject } from "react";
 const ACTIVE_ITEM = '[aria-current="page"], [aria-pressed="true"]';
 
 /**
+ * Where a sideways-scrolling strip's `scrollLeft` must go to show `item`
+ * whole, or null when it already shows. The one reveal calculation for a
+ * strip: this hook (section tabs, chip rows) and TabRail (tab strips) both
+ * use it, each with its own timing and scrolling.
+ *
+ *   - "nearest" moves by exactly how far the item runs past an edge (the
+ *     right edge first, when an item wider than the strip runs past both);
+ *   - "center" centres the item, so its neighbours stay in view as context.
+ *
+ * Never below 0. Only the strip moves: there's no `scrollIntoView`, which
+ * would scroll every scrollable ancestor, the page included.
+ */
+export function stripRevealLeft(strip: HTMLElement, item: HTMLElement, align: "nearest" | "center"): number | null {
+  const s = strip.getBoundingClientRect();
+  const t = item.getBoundingClientRect();
+  const pastRight = t.right - s.right;
+  const pastLeft = s.left - t.left;
+  if (pastRight <= 0 && pastLeft <= 0) return null;
+  const left =
+    align === "center"
+      ? strip.scrollLeft + (t.left - s.left) - (s.width - t.width) / 2
+      : strip.scrollLeft + (pastRight > 0 ? pastRight : -pastLeft);
+  return Math.max(0, left);
+}
+
+/**
  * Keeps the selected item of a sideways-scrolling strip (section tabs, a
- * phone's one-line chip row) fully in view. The strip's `scrollLeft` moves
- * by exactly how far the item runs past either edge. There's no
- * `scrollIntoView`, so the page itself never scrolls.
+ * phone's one-line chip row) fully in view, moving the strip by the
+ * smallest amount (stripRevealLeft, "nearest").
  *
  * A layout effect, so it runs before paint: a phone that loads with the
  * last item selected never shows it cut off and then jumps. React 19
@@ -22,9 +47,7 @@ export function useScrollActiveIntoView(stripRef: RefObject<HTMLElement | null>,
     const strip = stripRef.current;
     const item = strip?.querySelector<HTMLElement>(ACTIVE_ITEM);
     if (strip == null || item == null) return;
-    const s = strip.getBoundingClientRect();
-    const t = item.getBoundingClientRect();
-    if (t.right > s.right) strip.scrollLeft += t.right - s.right;
-    else if (t.left < s.left) strip.scrollLeft -= s.left - t.left;
+    const left = stripRevealLeft(strip, item, "nearest");
+    if (left !== null) strip.scrollLeft = left;
   }, [stripRef, selected]);
 }

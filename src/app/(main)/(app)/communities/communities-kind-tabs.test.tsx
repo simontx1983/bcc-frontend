@@ -50,7 +50,7 @@ vi.mock("@/components/communities/CommunityCardGrid", () => ({
 }));
 vi.mock("@/components/communities/MyGroupInvitations", () => ({ MyGroupInvitations: () => null }));
 vi.mock("@/components/communities/HallsTabPanel", () => ({
-  HallsTabPanel: ({ showFilters }: { showFilters?: boolean }) => <section data-testid="hall-results" data-show-filters={String(showFilters)}>Hall results</section>,
+  HallsTabPanel: () => <section data-testid="hall-results">Hall results</section>,
   loadHalls: (...args: unknown[]) => halls.fn(...args),
 }));
 vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
@@ -250,8 +250,34 @@ describe("the group-type filter", () => {
     await show({ tab: "gated", mine: "1", chain: "cosmos", page: "2" });
     expect(sentQuery()).toEqual({ kind: "nft", mine: true, chain: "cosmos", page: 2, page_size: 24 });
     expect(screen.getByText("60 COMMUNITIES")).toBeInTheDocument();
-    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "← Previous" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1" });
-    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "Next →" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1", page: "3" });
+    // PagerNavLinks: PagerNav's pager, as links.
+    const pager = screen.getByRole("navigation", { name: "Pagination" });
+    expect(Object.fromEntries(hrefParams(within(pager).getByRole("link", { name: "← PREV" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1" });
+    expect(Object.fromEntries(hrefParams(within(pager).getByRole("link", { name: "NEXT →" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1", page: "3" });
+    expect(within(pager).getByText("PAGE 2 / 3")).toBeInTheDocument();
+  });
+
+  it("cuts a name search from an edited link to the API's 100 characters, so it isn't refused", async () => {
+    // The field stops at 100 (maxLength); a longer `q` can only come from a
+    // hand-edited URL, and the API answers 400 past 100.
+    const long = "w".repeat(100);
+    await show({ q: `  ${long}xyz  ` });
+    expect(searchProps()).toMatchObject({ q: long });
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue(long);
+  });
+
+  it("cuts in characters: an emoji on the 100th character stays whole and the page still renders", async () => {
+    // 99 letters, then an emoji (two UTF-16 units). A cut in UTF-16 units
+    // would keep half of it, and encodeURIComponent throws on that while
+    // the page builds its links. The API counts characters, so 100 of
+    // them is within its limit.
+    const kept = `${"w".repeat(99)}😀`;
+    await show({ q: `${kept}😀xyz` });
+    expect(Array.from(kept)).toHaveLength(100);
+    expect(searchProps()).toMatchObject({ q: kept });
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue(kept);
+    const all = hrefParams(within(tabsNav()).getByRole("link", { name: "All communities" }));
+    expect(all.get("q")).toBe(kept);
   });
 
   it("supports member-created groups and hands a trimmed name search to the browser", async () => {
@@ -296,7 +322,7 @@ describe("the group-type filter", () => {
     expect(halls.fn).toHaveBeenCalledWith({ chain: "cosmos", page: 2, token: null });
     expect(discovery.fn).not.toHaveBeenCalled();
     expect(selectedType().textContent).toBe("HALLS");
-    expect(screen.getByTestId("hall-results")).toHaveAttribute("data-show-filters", "false");
+    expect(screen.getByTestId("hall-results")).toBeInTheDocument();
     cleanup();
     session.value = { bccToken: "t" };
     await show({ tab: "halls", mine: "1" });

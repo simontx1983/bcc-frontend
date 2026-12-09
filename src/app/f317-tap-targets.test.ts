@@ -70,7 +70,9 @@ describe("F-317 — GroupActionButton has a 44px target at both sizes", () => {
 
 describe("F-317 — the discovery filters have a 44px target", () => {
   const COMMUNITIES = "src/app/(main)/(app)/communities/page.tsx";
-  const HALLS = "src/components/communities/HallsTabPanel.tsx";
+  // The Halls type has no chain pills of its own any more: its chain filter
+  // is the page's (CommunityFilters, below), and a wrapping chip row is
+  // ChipScrollRow's (gap-y-4, below).
 
   it("/communities scope tabs use the shared 44px tab target", () => {
     expect(read(COMMUNITIES).match(/<SectionTabs\b/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
@@ -122,28 +124,11 @@ describe("F-317 — the discovery filters have a 44px target", () => {
     }
   });
 
-  it("Communities ▸ Halls chain pills", () => {
-    const body = functionBody(read(HALLS), "ChainFilterStrip");
-    const pills = openTags(body, "Link");
-    expect(pills.length).toBeGreaterThanOrEqual(1);
-    expect(short(pills, body)).toEqual([]);
-  });
-
   it("the chain picker's text is 16px, so iOS Safari doesn't zoom into it", () => {
     // Every filter select takes the kit's class (vibe audit #9), so the
     // 16px rule is pinned there, for /communities and Explore alike.
     expect(FILTER_SELECT_CLASS).toMatch(/\btext-base\b/);
     expect(FILTER_SELECT_CLASS).not.toMatch(/\btext-\[(?:[0-9]|1[0-5])px\]|\btext-(?:xs|sm)\b/);
-  });
-
-  it("pill rows that wrap leave room for the hit areas between rows", () => {
-    // HIT_AREA_44 reaches 7px past a ~30px pill, above and below; a wrapped
-    // row 8px away would put two areas over each other. gap-y-4 is 16px.
-    for (const [path, name] of [[HALLS, "ChainFilterStrip"]] as const) {
-      expect(functionBody(read(path), name), `${path} ${name}`).toMatch(
-        /<div className="flex flex-wrap items-center gap-x-2 gap-y-4">/,
-      );
-    }
   });
 });
 

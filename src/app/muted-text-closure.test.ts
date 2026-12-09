@@ -205,11 +205,7 @@ function mechanismFor(hit: Hit): Mechanism | null {
  * array, not a Set — collapsing them would hide a deletion.
  */
 const APPROVED_SURVIVORS: readonly string[] = [
-    "src/components/communities/CommunitiesResults.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">Next \u2192</span>",
-    "src/components/communities/CommunitiesResults.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">\u2190 Previous</span>",
     "src/app/(main)/(app)/explore/KindDirectoryPage.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
-    "src/components/communities/HallsTabPanel.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">Next \u2192</span>",
-    "src/components/communities/HallsTabPanel.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">\u2190 Previous</span>",
     "src/app/(main)/(app)/explore/page.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
@@ -246,15 +242,18 @@ describe("closure invariant — every surviving muted use is exempt", () => {
   // submit, and ReviewCallout's WRITE A REVIEW and REMOVING… are on the
   // button roles (a locked or busy role dims; the gated look is readable).
   // 27 since A9 phase 3: NotificationPrefsForm's SAVE PREFERENCES is too.
-  it("there are exactly 27 survivors", () => {
-    expect(HITS).toHaveLength(27);
+  // 23 since the #549 follow-ups: the two /communities pagers (the list's
+  // and the Halls tab's) are PagerNavLinks, whose unavailable PREV / NEXT
+  // is the pager chip dimmed like PagerNav's, not muted text.
+  it("there are exactly 23 survivors", () => {
+    expect(HITS).toHaveLength(23);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(27);
+    expect(APPROVED_SURVIVORS).toHaveLength(23);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -287,7 +286,9 @@ describe("closure invariant — every surviving muted use is exempt", () => {
       // ReviewCallout's 2).
       // 12: A9 phase 3 (NotificationPrefsForm's SAVE PREFERENCES).
       "disabled-inline": 12,
-      "disabled-branch": 4,
+      // "disabled-branch": 0 since the #549 follow-ups. Its four members
+      // were the /communities and Halls pagers' unavailable PREV / NEXT,
+      // now PagerNavLinks' dimmed chips.
       // "disabled-guard": 0 since 2026-12-03. Its one member was
       // AttestationActionCluster's locked button, readable now (audit #4).
       "decorative-inline": 9,
@@ -311,22 +312,17 @@ describe("closure invariant — every surviving muted use is exempt", () => {
 /** A hit by file and exact (trimmed) source line, wherever it now sits. */
 const has = (file: string, text: string) => HITS.some((h) => h.file === file && h.text === text);
 
-describe("closure — E2's six exclusions survive", () => {
+describe("closure — E2's remaining exclusions survive", () => {
   const APP = "src/app/(main)/(app)";
-  const PREV = '<span className="bcc-mono text-bcc-text-muted">← Previous</span>';
-  const NEXT = '<span className="bcc-mono text-bcc-text-muted">Next →</span>';
   const CHIP = '<span aria-hidden className="text-bcc-text-muted">✕</span>';
   // Anchored on the line's text, not its number (F-317, 2026-11-19). The
   // numbers moved with every edit above them (five times: the
   // solid-safety-foreground rationale, M-gr7, F-272's invitations, F-317
   // M-gr3, the directory's denial gate) while the exclusions never changed.
   // Each text is unique in its file, as APPROVED_SURVIVORS above shows.
+  // E2's four pager spans left with the #549 follow-ups: both /communities
+  // pagers are PagerNavLinks now, with no muted text.
   const E2: ReadonlyArray<readonly [string, string, string]> = [
-    // The /communities pager, shared by the list and the browser-side search.
-    ["src/components/communities/CommunitiesResults.tsx", PREV, "← Previous, no prev page"],
-    ["src/components/communities/CommunitiesResults.tsx", NEXT, "Next →, no next page"],
-    ["src/components/communities/HallsTabPanel.tsx", PREV, "← Previous, no prev page"],
-    ["src/components/communities/HallsTabPanel.tsx", NEXT, "Next →, no next page"],
     [`${APP}/explore/KindDirectoryPage.tsx`, CHIP, "aria-hidden ✕ chip"],
     [`${APP}/explore/page.tsx`, CHIP, "aria-hidden ✕ chip"],
   ];
@@ -353,7 +349,7 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
   // dialog's submit are on the button roles.
   it("E4 kept its 6", () => expect(count(E4)).toBe(6));
   it("E5 kept its 4", () => expect(count(E5)).toBe(4));
-  it("14 in total, plus E6's 12 and #203's 1, is the whole set", () => {
+  it("14 in total, plus the other 9, is the whole set", () => {
     expect(count([...E3, ...E4, ...E5])).toBe(14);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
@@ -361,8 +357,9 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
     // VOUCH is readable now (credibility audit #4). 15 since A9 phase 1b:
     // its REMOVING… arm is on the button system. 13 since A9 phase 2:
     // ReviewCallout's two are on the roles. 12 since A9 phase 3:
-    // NotificationPrefsForm's SAVE PREFERENCES is on the roles.
-    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(13);
+    // NotificationPrefsForm's SAVE PREFERENCES is on the roles. 9 since the
+    // #549 follow-ups: E2's four pager spans are gone (PagerNavLinks).
+    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(9);
   });
 });
 

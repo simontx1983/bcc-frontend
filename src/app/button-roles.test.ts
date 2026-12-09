@@ -486,6 +486,8 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/ui/ActionMenu.tsx": 1,
   // Chips: the pager's PREV / NEXT (§5.9's compact family, 36px).
   "src/components/ui/PagerNav.tsx": 2,
+  // Chips: the same pager's PREV / NEXT as links (pager-chip.ts).
+  "src/components/ui/PagerNavLinks.tsx": 2,
 };
 
 /** A resting fill: `bg-…` with no variant prefix, that paints. */
