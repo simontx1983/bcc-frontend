@@ -32,6 +32,9 @@ const HISTORY_SUBJECT = "This page's history";
 
 export function ValidatorPageAdmin({ pageId }: { pageId: number }) {
   const query = useAdminValidatorPage(pageId);
+  // Started beside the page read rather than after it: both depend only
+  // on the page id.
+  const history = useAdminValidatorPageHistory(pageId);
   const [notice, setNotice] = useState<OwnerPanelNotice | null>(null);
 
   if (query.isPending) {
@@ -64,7 +67,7 @@ export function ValidatorPageAdmin({ pageId }: { pageId: number }) {
       )}
       <OwnerNotice notice={notice} />
       <OwnerPanel data={data} onNotice={setNotice} />
-      <PageHistory pageId={pageId} />
+      <PageHistory query={history} />
     </div>
   );
 }
@@ -89,8 +92,7 @@ function PageHeader({ data }: { data: AdminValidatorPageRelationships }) {
   );
 }
 
-function PageHistory({ pageId }: { pageId: number }) {
-  const query = useAdminValidatorPageHistory(pageId);
+function PageHistory({ query }: { query: ReturnType<typeof useAdminValidatorPageHistory> }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
