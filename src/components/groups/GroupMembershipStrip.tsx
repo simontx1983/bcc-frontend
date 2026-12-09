@@ -120,8 +120,11 @@ export function humanizeMembershipError(
           ? "Owners can't leave their own community. Hand off ownership first."
           : // A join's bcc_permission_denied is "doesn't hold it", but also
             // admin approval required, invite-only and a moderator's
-            // removal (§4.7.1 / §4.7.3), with no reason_code to tell them
-            // apart. "Requirements … yet" was untrue for the last three.
+            // removal (§4.7.1 / §4.7.3). The holder route sends no
+            // reason_code for them; the plain join's removal carries
+            // `opt_out_active` (bcc-trust #979, F-662), which this map does
+            // not branch on yet, so the line stays one true of all four.
+            // "Requirements … yet" was untrue for the last three.
             `You can't join this ${noun} right now.`,
       ...(verb === "join"
         ? {

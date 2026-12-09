@@ -44,9 +44,9 @@ import {
   useLeaveHallMutation,
   useSetPrimaryHallMutation,
 } from "@/hooks/useHallsPrimary";
-import { humanizeCode } from "@/lib/api/errors";
+import { humanizeCode, isAccountSuspended } from "@/lib/api/errors";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
-import type { BccApiError, HallItem } from "@/lib/api/types";
+import { BccApiError, type HallItem } from "@/lib/api/types";
 
 interface HallMembershipControlsProps {
   groupId: number;
@@ -71,6 +71,33 @@ export const HALL_CONFIRM_COPY = {
   retry: "TRY AGAIN",
 } as const;
 
+/**
+ * A join's `bcc_forbidden` refusals, by `error.data.reason_code` (contract
+ * §4.7, v1.274, F-665). The copy mirrors the contract's wording.
+ */
+export const HALL_JOIN_REFUSAL_COPY = {
+  hall_not_open: "This Hall does not accept open membership.",
+  opt_out_active: "A moderator removed you from this Hall, so you cannot rejoin it.",
+  account_suspended: "Your account is suspended.",
+} as const;
+
+/** Tooltip on the JOIN button once a removal is known: it stays visible, disabled. */
+export const HALL_JOIN_REMOVED_TOOLTIP = "A moderator removed you from this Hall.";
+
+export type HallJoinRefusal = keyof typeof HALL_JOIN_REFUSAL_COPY;
+
+/**
+ * Which `bcc_forbidden` refusal a join got, or null for any other error and
+ * for a code this client does not know (the caller keeps its generic line).
+ * Keyed on `reason_code`, never the message (§γ).
+ */
+export function hallJoinRefusal(err: unknown): HallJoinRefusal | null {
+  if (isAccountSuspended(err)) return "account_suspended";
+  if (!(err instanceof BccApiError) || err.code !== "bcc_forbidden") return null;
+  const code = err.data?.["reason_code"];
+  return code === "hall_not_open" || code === "opt_out_active" ? code : null;
+}
+
 type Confirming = "leave" | "clear" | null;
 
 export function HallMembershipControls({
@@ -80,6 +107,9 @@ export function HallMembershipControls({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Confirming>(null);
+  // A moderator's removal is final (contract §4.7): once a join says so,
+  // JOIN stays visible but disabled, and does not offer the join again.
+  const [joinRemoved, setJoinRemoved] = useState(false);
   const primaryRef = useRef<HTMLButtonElement | null>(null);
   // F-317 M-gr2 (Hall side): set by a mutation that succeeded (or found the
   // state moved), just before it refreshes the page; spent by every
@@ -98,6 +128,9 @@ export function HallMembershipControls({
   // showing the latest.
   const onErrorFor = (action: HallAction) => (err: BccApiError) => {
     setError(humanizeError(err, action));
+    if (action === "join" && hallJoinRefusal(err) === "opt_out_active") {
+      setJoinRemoved(true);
+    }
     if (staleState(err, action)) {
       actedRef.current = true;
       router.refresh();
@@ -164,8 +197,8 @@ export function HallMembershipControls({
         <ControlRow>
           <PrimaryButton
             buttonRef={primaryRef}
-            disabled={isPending}
-            tooltip="Join this Hall to participate."
+            disabled={isPending || joinRemoved}
+            tooltip={joinRemoved ? HALL_JOIN_REMOVED_TOOLTIP : "Join this Hall to participate."}
             onClick={() => {
               setError(null);
               joinMut.mutate(groupId);
@@ -414,7 +447,7 @@ function resolveState(membership: HallItem["viewer_membership"]): ResolvedState 
   return { kind: "member", isPrimary: membership.is_primary };
 }
 
-type HallAction = "join" | "leave" | "primary";
+export type HallAction = "join" | "leave" | "primary";
 
 /**
  * A refusal that means the server's state moved under the viewer: a 409
@@ -428,14 +461,17 @@ function staleState(err: BccApiError, action: HallAction): boolean {
 /**
  * §γ — keyed on err.code, never err.message.
  *
- * `bcc_forbidden` on a JOIN (contract §4.7) is a suspended account, a Hall
- * closed to open joining, or a moderator's ban, and nothing in
- * `error.data` tells them apart, so the line is one that is true of all
- * three. It used to say "This Hall doesn't accept open membership." to
- * every one of them, a suspended member included. On set-primary the same
- * code means "not a member of this Hall" (§4.7).
+ * `bcc_forbidden` on a JOIN (contract §4.7) is a Hall closed to open
+ * joining, a moderator's ban, or a suspended account, told apart by
+ * `error.data.reason_code` (F-665). A missing or unknown code keeps the
+ * line that is true of all three. On set-primary the same code means
+ * "not a member of this Hall" (§4.7).
  */
-function humanizeError(err: unknown, action: HallAction): string {
+export function humanizeError(err: unknown, action: HallAction): string {
+  if (action === "join") {
+    const refusal = hallJoinRefusal(err);
+    if (refusal !== null) return HALL_JOIN_REFUSAL_COPY[refusal];
+  }
   return humanizeCode(
     err,
     {

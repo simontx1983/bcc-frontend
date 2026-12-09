@@ -282,3 +282,21 @@ const COPY_CODE_FALLBACK: Readonly<Record<string, string>> = {
 function copyCodeFallback(code: string): string | null {
   return COPY_CODE_FALLBACK[code] ?? null;
 }
+
+/**
+ * #637: a SUSPENDED member's email change or delete is refused with 403
+ * `bcc_forbidden` + `data.reason_code: "account_suspended"`, in either
+ * confirmation mode. Checked first: it is not a wallet problem, and no
+ * re-read or wallet copy applies. Shared with the Hall join (F-665), whose
+ * suspension 403 carries the same code.
+ */
+export function isAccountSuspended(err: unknown): boolean {
+  if (!(err instanceof BccApiError) || err.code !== "bcc_forbidden") return false;
+  const data = err.data;
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    !Array.isArray(data) &&
+    (data as Record<string, unknown>)["reason_code"] === "account_suspended"
+  );
+}
