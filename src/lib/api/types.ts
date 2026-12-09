@@ -1375,6 +1375,97 @@ export interface FeedItemPermission {
   unlock_hint: string | null;
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// F-324 post analytics (contract §4, v1.153): the view beacon and the
+// author's per-post analytics read. Both routes key on the peepso act_id.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * `POST /posts/:id/view` `source`. There is deliberately no cold-start
+ * value: cold-start views are recorded as `feed`.
+ */
+export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";
+
+/** `POST /posts/:id/view` `kind`. `profile_visit` = a click from the post to its author's profile. */
+export type PostViewKind = "view" | "profile_visit";
+
+/** The reach totals, always exact. `daily_unique_viewers` is a SUM of daily uniques, never lifetime. */
+export interface PostReachFigures {
+  views: number;
+  daily_unique_viewers: number;
+  profile_visits: number;
+}
+
+/** The three figures a source row carries, in the order `below_floor` lists them. */
+export type PostReachFigureName = keyof PostReachFigures;
+
+/**
+ * One source's row (contract §4, v1.NEXT): the author's per-source floor.
+ *
+ * A figure under 5 is `null` AND named in `below_floor`: show "<5". A
+ * `null` that is not listed could not be read: never "<5", never 0.
+ */
+export interface PostReachSourceRow {
+  views: number | null;
+  daily_unique_viewers: number | null;
+  profile_visits: number | null;
+  /** Always present; `[]` when nothing in the row is floored. */
+  below_floor: PostReachFigureName[];
+}
+
+/** `reach` — a failed read is `available: false`, never zeros. */
+export type PostAnalyticsReach =
+  | (PostReachFigures & {
+      available: true;
+      /**
+       * Only the sources the server sends; a missing source had nothing
+       * recorded. ⚠ The server sends them in display order (shown views
+       * first, then the floored rows by name), so keep that order and never
+       * re-sort: sorting would rank two "<5" rows against each other.
+       */
+      by_source: Partial<Record<PostViewSource, PostReachSourceRow>>;
+    })
+  | { available: false };
+
+/** The four engagement counts; any of them may be listed in `unreadable`. */
+export type PostEngagementCount = "reactions" | "comments" | "reposts" | "saves";
+
+/**
+ * `engagement`. A count listed in `unreadable` is `null` and is left out of
+ * the rate's numerator. `engagement_rate` is per DAILY unique viewer, a
+ * conservative lower bound, and `null` (render "—", never 0%) when there is
+ * nothing to divide by or reach is unavailable.
+ */
+export type PostAnalyticsEngagement =
+  | {
+      available: true;
+      unreadable: PostEngagementCount[];
+      reactions: number | null;
+      comments: number | null;
+      reposts: number | null;
+      saves: number | null;
+      engagement_rate: number | null;
+    }
+  | { available: false };
+
+/** `trust` is permanently unavailable per post: trust is earned on the profile. */
+export interface PostAnalyticsTrust {
+  available: false;
+  reason: "trust_is_profile_scoped" | (string & {});
+}
+
+/**
+ * `GET /me/posts/:id/analytics` — owner only (a foreign, missing or
+ * malformed id is the same 404). Three INDEPENDENT sections: never summed,
+ * blended or ranked against each other.
+ */
+export interface PostAnalytics {
+  act_id: number;
+  reach: PostAnalyticsReach;
+  engagement: PostAnalyticsEngagement;
+  trust: PostAnalyticsTrust;
+}
+
 /**
  * Recent-reactor entry on a FeedItem's social_proof block. Drives the
  * stacked-avatar rail (Sprint 1 cohesion — replaces the text-only
@@ -1459,8 +1550,9 @@ export interface FeedItem {
    * whenever the figure may not be shown.
    *
    * ⚠ Total views, never unique viewers and never a per-source breakdown.
-   * The author's own analytics (`GET /me/posts/:id/analytics`) carry those
-   * from the first view; this is the public figure.
+   * The author's own analytics (`GET /me/posts/:id/analytics`) carry those:
+   * exact totals from the first view, and a per-source breakdown with its
+   * own floor of 5. This is the public figure.
    *
    * ⚠ Indicative, not audited. On `/feed/hot` it rides a payload cached
    * 300s behind a CDN and our own revalidation, so it can lag by up to
@@ -1473,7 +1565,8 @@ export interface FeedItem {
    * handle "absent", NOT a rollout window after which the field could be
    * tightened: see the permanence note above.
    *
-   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   * ℹ Rendered by `PostActionBar` (F-324), so on every surface that uses
+   * the post's action row; absent renders nothing there.
    */
   view_count?: number;
   /**
@@ -1505,6 +1598,14 @@ export interface FeedItem {
    * stays. The two share a name and have different origins.
    */
   comment_count?: number;
+  /**
+   * Keyed by capability. F-324 adds `can_view_analytics` (bcc-trust, SA5),
+   * the same two keys as every entry here: `allowed: true` for the post's
+   * author only, `allowed: false` for everyone else. The post's stats
+   * disclosure renders only when it is allowed; an ABSENT entry (a backend
+   * before it) means no disclosure. The client reads `allowed` only and
+   * never compares the author with the viewer.
+   */
   permissions: Record<string, FeedItemPermission>;
   links: {
     self: string;

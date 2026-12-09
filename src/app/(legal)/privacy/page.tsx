@@ -3,6 +3,11 @@ import type { Metadata } from "next";
 import { AnalyticsConsentControl } from "@/components/analytics/AnalyticsConsentControl";
 import { LegalDoc, LegalSection, LegalP, LegalUL } from "@/components/legal/LegalDoc";
 import { LEGAL } from "@/lib/legal/config";
+import {
+  POST_VIEW_COUNTS_BODY,
+  POST_VIEW_COUNTS_LEAD,
+  POST_VIEW_COUNTS_PUBLIC_LINE,
+} from "@/lib/legal/post-view-counts";
 
 export const metadata: Metadata = {
   title: "Privacy Policy · Blue Collar Crypto",
@@ -36,6 +41,11 @@ export default function PrivacyPage() {
           <li><strong>Communications</strong> — messages you send us and, where applicable, notification and email preferences.</li>
           <li><strong>Authentication data from single sign-on</strong> — if you sign in with Google or X, we receive basic profile information (such as your email and identifier) from that provider.</li>
         </LegalUL>
+        {/* F-324: approved wording, verbatim, then the public view count's line
+            (see lib/legal/post-view-counts). */}
+        <LegalP>
+          <strong>{POST_VIEW_COUNTS_LEAD}</strong> {POST_VIEW_COUNTS_BODY} {POST_VIEW_COUNTS_PUBLIC_LINE}
+        </LegalP>
       </LegalSection>
 
       <LegalSection n={3} heading="How we use information">

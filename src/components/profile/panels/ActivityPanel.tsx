@@ -190,7 +190,7 @@ function ActivityPanelData({
       {liveShiftBlock}
       {isOwner && <Composer variant="inline" defaultMode="status" />}
       {items.map((item) => (
-        <FeedItemCard key={item.id} item={item} />
+        <FeedItemCard key={item.id} item={item} viewSource="profile" />
       ))}
 
       {/* A failed REFRESH is not a failed cursor. The retained pages and
