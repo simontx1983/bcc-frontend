@@ -56,4 +56,33 @@ describe("metaDescription", () => {
   it("takes another room when asked", () => {
     expect(metaDescription("one two three four", 10)).toBe("one two…");
   });
+
+  it("empty and whitespace-only text give an empty description", () => {
+    expect(metaDescription("")).toBe("");
+    expect(metaDescription("   \n\t ")).toBe("");
+  });
+
+  it("a 161-character text ends at exactly 160 graphemes, ellipsis included", () => {
+    // The 160th character is a space, so the cut is at a word and fills the room.
+    const text = `${"x".repeat(159)} y`;
+    expect(text).toHaveLength(161);
+    const out = metaDescription(text);
+    expect(out).toBe(`${"x".repeat(159)}…`);
+    expect(graphemes(out)).toHaveLength(160);
+  });
+
+  it("a single token with no space in reach is cut hard, mid-token, at the limit", () => {
+    // The word cut only backs up to a space at or after half the room; a
+    // pasted URL or hash of 80+ characters has none, so it is cut hard.
+    const url = `https://example.test/${"a".repeat(200)}`;
+    const out = metaDescription(url);
+    expect(graphemes(out)).toHaveLength(160);
+    expect(out).toBe(`${url.slice(0, 159)}…`);
+
+    const prose = `see ${"h".repeat(200)}`;
+    const cut = metaDescription(prose);
+    // The space at index 3 is before the half-way mark, so it is not used.
+    expect(cut).toBe(`${prose.slice(0, 159)}…`);
+    expect(graphemes(cut)).toHaveLength(160);
+  });
 });

@@ -1,13 +1,17 @@
 /**
  * A meta description from text people wrote (a member's bio, a group's
  * description, an announcement's summary): one line, at most
- * META_DESCRIPTION_MAX characters, cut at a word and ending in "…" when
- * the text is longer (F-673). Search engines truncate past ~160 characters
- * themselves, mid-word and without saying so; this keeps the cut ours.
+ * META_DESCRIPTION_MAX characters, ending in "…" when the text is longer
+ * (F-673). Search engines truncate past ~160 characters themselves,
+ * mid-word and without saying so; this keeps the cut ours.
  *
  * The cut is `shortenName` from lib/format, the same grapheme-safe rule the
  * titles and share cards use, so an emoji or a flag is never split and a
  * trailing separator never precedes the ellipsis. Only the room differs.
+ * It backs up to the last space only when that space lies at or after
+ * half the room (80 of 160), so the cut lands at a word for ordinary
+ * prose; a single token longer than that (a pasted URL, a hash) is cut
+ * hard, mid-token, at the limit.
  *
  * Presentation only (§A2): nothing here reads or derives trust data.
  */
