@@ -16,6 +16,13 @@ import type { Metadata } from "next";
 
 export const SITE_NAME = "Blue Collar Crypto";
 
+/**
+ * The root layout's `title.template`: a page names its subject and the
+ * site name follows. A title that already spells the brand out passes
+ * `absoluteTitle` (or `title: { absolute }`) and skips it.
+ */
+export const SITE_TITLE_TEMPLATE = `%s | ${SITE_NAME}`;
+
 /** The site's share card, src/app/opengraph-image.tsx (its `alt` matches; share-previews.test.ts checks). */
 export const SITE_SHARE_IMAGE = {
   url: "/opengraph-image",
@@ -32,17 +39,23 @@ export function staticPageMetadata({
   description,
   path,
   ownShareImage = false,
+  absoluteTitle = false,
 }: {
-  /** The full title, e.g. "Members · Blue Collar Crypto". */
+  /**
+   * The page's subject, e.g. "Members": the root layout's title template
+   * appends the site name. Also the og:title / twitter:title, as given.
+   */
   title: string;
   description: string;
   /** The canonical path, e.g. "/members". */
   path: string;
   /** The route has its own opengraph-image / twitter-image files. */
   ownShareImage?: boolean;
+  /** The title already names the site (the landing's slogan): skip the template. */
+  absoluteTitle?: boolean;
 }): Metadata {
   return {
-    title,
+    title: absoluteTitle ? { absolute: title } : title,
     description,
     alternates: { canonical: path },
     openGraph: {

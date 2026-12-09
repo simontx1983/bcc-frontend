@@ -9,7 +9,7 @@ import { PRELOADER_GATE_SCRIPT, PRELOADER_HIDE_CSS } from "@/components/preloade
 import { NavigationProgress } from "@/components/preloader/NavigationProgress";
 import { authOptions } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
-import { SITE_NAME } from "@/lib/seo/page-metadata";
+import { SITE_NAME, SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
 import "./globals.css";
 
@@ -58,7 +58,13 @@ const SITE_DESCRIPTION = "The Floor — trust, identity, and reputation for cryp
 
 export const metadata: Metadata = {
   metadataBase: new URL(appOrigin()),
-  title: SITE_NAME,
+  // Every page title ends in the site name through this template, so a
+  // route names only its subject ("Members", "Alice (@alice)"). A page
+  // that already spells the brand out (the landing's slogan, a post's
+  // "Name on Blue Collar Crypto") opts out with `title: { absolute }`.
+  // The template never reaches og:title / twitter:title: those carry the
+  // bare subject, and og:site_name carries the brand.
+  title: { default: SITE_NAME, template: SITE_TITLE_TEMPLATE },
   description: SITE_DESCRIPTION,
   // Share-preview defaults for a page that sets none of its own (vibe audit
   // #3): a pasted link shows a title, a line and the branded card from
@@ -77,9 +83,10 @@ export const metadata: Metadata = {
   // fetch the page and never see this tag.
   //
   // Next merges metadata down the route tree, so a child route can override
-  // this. Nothing does today — no other file in the app exports a `robots`
-  // key except /u/me and /u/[handle], and both only ever tighten it to
-  // noindex, never to index:true.
+  // this. The routes that do (/u/me, the owner-only edit page, /search,
+  // the (auth) group, /communities/new, the NFT piece page, and the
+  // profile heads for a member that may not be indexed) only ever tighten
+  // it to noindex, never to index:true; profile-ssr-seo.test.ts checks.
   ...(isIndexableEnvironment()
     ? {}
     : { robots: { index: false, follow: false } }),

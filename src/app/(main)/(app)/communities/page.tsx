@@ -114,7 +114,7 @@ const KIND_TAB_COPY: Record<
   }
 > = {
   halls: {
-    title: "Halls · Blue Collar Crypto",
+    title: "Halls",
     lede: "Official communities for a chain or a shared subject.",
     // Setting a primary Hall lives only on the Hall's own page, next to
     // Join; there is no settings surface for it.
@@ -125,7 +125,7 @@ const KIND_TAB_COPY: Record<
     emptyChainTitle: (chainLabel) => `No Halls on ${chainLabel}.`,
   },
   member: {
-    title: "Member-created groups · Blue Collar Crypto",
+    title: "Member-created groups",
     lede: "Communities started by members around shared interests.",
     emptyLabel: "NO MEMBER-CREATED GROUPS",
     emptyTitle: "No member-created groups match these filters.",
@@ -133,7 +133,7 @@ const KIND_TAB_COPY: Record<
     emptyChainTitle: (chainLabel) => `No member-created groups on ${chainLabel}.`,
   },
   gated: {
-    title: "NFT holder groups · Blue Collar Crypto",
+    title: "NFT holder groups",
     lede: "Holder groups for NFT collections. You join by holding the collection's NFTs, checked on chain.",
     emptyLabel: "NO GATED GROUPS",
     emptyTitle: "No NFT-gated groups.",
@@ -141,7 +141,7 @@ const KIND_TAB_COPY: Record<
     emptyChainTitle: (chainLabel) => `No NFT-gated groups on ${chainLabel}.`,
   },
   delegators: {
-    title: "Delegator groups · Blue Collar Crypto",
+    title: "Delegator groups",
     lede: "Groups a validator opens for the people who delegate to it. You join once your delegation is verified on chain.",
     emptyLabel: "NO DELEGATOR GROUPS",
     emptyTitle: "No validator has opened a delegator group.",
@@ -165,7 +165,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   const params = await searchParams;
   if (params.tab === "halls") {
     return staticPageMetadata({
-      title: "Halls · Blue Collar Crypto",
+      title: KIND_TAB_COPY.halls.title,
       description: KIND_TAB_COPY.halls.lede,
       path: HALLS_TAB_HREF,
     });
@@ -178,7 +178,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     });
   }
   return staticPageMetadata({
-    title: "Communities · Blue Collar Crypto",
+    title: COMMUNITIES_SECTION.title,
     description: COMMUNITIES_SECTION.lede,
     path: "/communities",
   });

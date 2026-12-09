@@ -5,7 +5,7 @@ import { LegalDoc, LegalSection, LegalP, LegalUL } from "@/components/legal/Lega
 import { LEGAL } from "@/lib/legal/config";
 
 export const metadata: Metadata = {
-  title: "Cookie Policy · Blue Collar Crypto",
+  title: "Cookie Policy",
   description: "How Blue Collar Crypto uses cookies and browser storage.",
   alternates: { canonical: "/cookies" },
 };

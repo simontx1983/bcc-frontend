@@ -117,10 +117,16 @@ export async function generateMetadata({
   } catch (err) {
     // 404 or any transient failure → safe minimal head. Don't throw.
     // A private profile says so rather than claiming it was not found.
+    //
+    // noindex on every failure head: the private and denied states render
+    // in place as HTTP 200, so without it a crawler could index "Private
+    // profile" as the member's page. (The 404 path is a real 404 and the
+    // tag is harmless there.) Fail closed, like the indexable gate below.
     return {
       title: isProfilePrivate(err)
-        ? "Private profile · Blue Collar Crypto"
-        : "Profile not found · Blue Collar Crypto",
+        ? "Private profile"
+        : "Profile not found",
+      robots: { index: false, follow: false },
     };
   }
 

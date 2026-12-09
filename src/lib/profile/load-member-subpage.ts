@@ -96,13 +96,16 @@ export async function memberSubpageMetadata(
     });
   } catch (err) {
     // Only a real 404 may say "not found" — a 503, a denial or a network
-    // failure gets a neutral title rather than a false claim.
+    // failure gets a neutral title rather than a false claim. Every failure
+    // head is noindex: the private and denied states render as HTTP 200
+    // (see the profile page's generateMetadata).
     return {
       title: isProfilePrivate(err)
-        ? "Private profile · Blue Collar Crypto"
+        ? "Private profile"
         : err instanceof BccApiError && err.status === 404
-          ? "Profile not found · Blue Collar Crypto"
-          : "Profile · Blue Collar Crypto",
+          ? "Profile not found"
+          : "Profile",
+      robots: { index: false, follow: false },
     };
   }
 

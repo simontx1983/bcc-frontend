@@ -12,6 +12,9 @@
  * - /, /communities, /members and /login had no share tags; every fixed
  *   page now gets them from staticPageMetadata, over root defaults and a
  *   root share image.
+ * - F-673 (private tracker): the root layout's title template appends the
+ *   site name once, so no route spells "· Blue Collar Crypto" by hand and
+ *   none is branded twice; og:title carries the bare subject.
  */
 
 import { readFileSync } from "node:fs";
@@ -28,7 +31,7 @@ const { fileLine, fileNumber, entityFileStatus, GROUP_FILE_STATUS } = await impo
 const { entityCardData } = await import("@/lib/og/entity-card-data");
 const { groupCardData } = await import("@/lib/og/group-card-data");
 const { buildEntityMetadata } = await import("@/lib/og/entity-metadata");
-const { staticPageMetadata } = await import("@/lib/seo/page-metadata");
+const { staticPageMetadata, SITE_NAME, SITE_TITLE_TEMPLATE } = await import("@/lib/seo/page-metadata");
 import type { Card, GroupDetailResponse } from "@/lib/api/types";
 
 afterEach(() => getCardEntity.mockReset());
@@ -208,13 +211,14 @@ describe("the share card's words are readable ink; the tier colour stays on the 
 
 describe("fixed pages carry share tags", () => {
   it("staticPageMetadata repeats title and description into Open Graph and Twitter", () => {
-    const m = staticPageMetadata({ title: "Members · Blue Collar Crypto", description: "People.", path: "/members" });
+    const m = staticPageMetadata({ title: "Members", description: "People.", path: "/members" });
     expect(m).toEqual({
-      title: "Members · Blue Collar Crypto",
+      // The subject alone: the root template adds the site name to <title>.
+      title: "Members",
       description: "People.",
       alternates: { canonical: "/members" },
       openGraph: {
-        title: "Members · Blue Collar Crypto",
+        title: "Members",
         description: "People.",
         url: "/members",
         siteName: "Blue Collar Crypto",
@@ -222,8 +226,16 @@ describe("fixed pages carry share tags", () => {
         // A page's openGraph replaces the root's whole, so the root image is named.
         images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Blue Collar Crypto: the Floor" }],
       },
-      twitter: { card: "summary_large_image", title: "Members · Blue Collar Crypto", description: "People.", images: ["/twitter-image"] },
+      twitter: { card: "summary_large_image", title: "Members", description: "People.", images: ["/twitter-image"] },
     });
+  });
+
+  it("a title that already names the site is absolute, so the template cannot brand it twice", () => {
+    const m = staticPageMetadata({ title: "Blue Collar Crypto — Reputation you can't buy", description: "D", path: "/", absoluteTitle: true });
+    expect(m.title).toEqual({ absolute: "Blue Collar Crypto — Reputation you can't buy" });
+    // og:title / twitter:title stay the plain string: Next never templates them here.
+    expect(m.openGraph?.title).toBe("Blue Collar Crypto — Reputation you can't buy");
+    expect(m.twitter?.title).toBe("Blue Collar Crypto — Reputation you can't buy");
   });
 
   it("a route with its own image file names none, so its file's card shows", () => {
@@ -240,15 +252,16 @@ describe("fixed pages carry share tags", () => {
   const PAGES: ReadonlyArray<[string, string, string]> = [
     // Guests and link previews get /welcome at "/" (middleware rewrite).
     ["src/app/(main)/(marketing)/welcome/page.tsx", "Blue Collar Crypto — Reputation you can't buy", "/"],
-    ["src/app/(main)/(app)/page.tsx", "The Floor · Blue Collar Crypto", "/"],
-    ["src/app/(main)/(app)/members/layout.tsx", "Members · Blue Collar Crypto", "/members"],
+    ["src/app/(main)/(app)/page.tsx", "The Floor", "/"],
+    ["src/app/(main)/(app)/members/layout.tsx", "Members", "/members"],
     // A nested route under a metadata layout needs its own, or it inherits the parent's canonical.
-    ["src/app/(main)/(app)/members/mentors/layout.tsx", "Mentors · Blue Collar Crypto", "/members/mentors"],
-    ["src/app/(auth)/login/page.tsx", "Sign in · Blue Collar Crypto", "/login"],
-    ["src/app/(auth)/signup/page.tsx", "Create an account · Blue Collar Crypto", "/signup"],
-    ["src/app/(main)/(app)/explore/layout.tsx", "Validators · Blue Collar Crypto", "/explore"],
-    ["src/app/(main)/(app)/explore/projects/page.tsx", "Projects · Blue Collar Crypto", "/explore/projects"],
-    ["src/app/(main)/(app)/explore/creators/page.tsx", "NFT Collections · Blue Collar Crypto", "/explore/creators"],
+    ["src/app/(main)/(app)/members/mentors/layout.tsx", "Mentors", "/members/mentors"],
+    ["src/app/(auth)/login/page.tsx", "Sign in", "/login"],
+    ["src/app/(auth)/signup/page.tsx", "Create an account", "/signup"],
+    // The Explore titles agree with the section's h1, "Explore" (EXPLORE_SECTION.title).
+    ["src/app/(main)/(app)/explore/layout.tsx", "Explore validators", "/explore"],
+    ["src/app/(main)/(app)/explore/projects/page.tsx", "Explore projects", "/explore/projects"],
+    ["src/app/(main)/(app)/explore/creators/page.tsx", "Explore NFT collections", "/explore/creators"],
   ];
   for (const [file, title, path] of PAGES) {
     it(`${path}: its own title, through staticPageMetadata`, () => {
@@ -262,23 +275,23 @@ describe("fixed pages carry share tags", () => {
   it("/communities: the All tab and the Halls tab each get their own title and canonical", () => {
     const src = read("src/app/(main)/(app)/communities/page.tsx");
     expect(src).toMatch(/export async function generateMetadata\(\{ searchParams \}: PageProps\): Promise<Metadata>/);
-    expect(src).toMatch(/if \(params\.tab === "halls"\) \{\s+return staticPageMetadata\(\{\s+title: "Halls · Blue Collar Crypto",/);
+    expect(src).toMatch(/if \(params\.tab === "halls"\) \{\s+return staticPageMetadata\(\{\s+title: KIND_TAB_COPY\.halls\.title,/);
     expect(src).toContain("path: HALLS_TAB_HREF,");
-    expect(src).toMatch(/title: "Communities · Blue Collar Crypto",\s+description: COMMUNITIES_SECTION\.lede,\s+path: "\/communities",/);
+    expect(src).toMatch(/title: COMMUNITIES_SECTION\.title,\s+description: COMMUNITIES_SECTION\.lede,\s+path: "\/communities",/);
   });
 
   it("/members/mentors has its own metadata, not /members'", async () => {
     const { metadata } = await import("@/app/(main)/(app)/members/mentors/layout");
     expect(metadata.alternates?.canonical).toBe("/members/mentors");
     expect(metadata.openGraph?.url).toBe("/members/mentors");
-    expect(metadata.title).toBe("Mentors · Blue Collar Crypto");
+    expect(metadata.title).toBe("Mentors");
   });
 
   it("the members metadata is the members page's own lede", async () => {
     const { metadata } = await import("@/app/(main)/(app)/members/layout");
     const { MEMBERS_SECTION } = await import("@/app/(main)/(app)/members/members-tabs");
     expect(metadata.description).toBe(MEMBERS_SECTION.lede);
-    expect(metadata.openGraph?.title).toBe("Members · Blue Collar Crypto");
+    expect(metadata.openGraph?.title).toBe("Members");
   });
 
   it("the root sets share defaults and a site-wide share image", () => {
@@ -287,5 +300,59 @@ describe("fixed pages carry share tags", () => {
     expect(layout).toMatch(/twitter: \{ card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION \}/);
     expect(read("src/app/opengraph-image.tsx")).toMatch(/renderGenericCard\(await loadBrandFonts\(\)\)/);
     expect(read("src/app/twitter-image.tsx")).toContain('export { default } from "./opengraph-image";');
+  });
+});
+
+// ── The title template ────────────────────────────────────────────────
+
+describe("one title template, no double brand (F-673)", () => {
+  it("the root layout sets title.default and title.template from the shared constant", () => {
+    expect(SITE_TITLE_TEMPLATE).toBe("%s | Blue Collar Crypto");
+    expect(SITE_TITLE_TEMPLATE.replace("%s", "Members")).toBe(`Members | ${SITE_NAME}`);
+    expect(read("src/app/layout.tsx")).toContain("title: { default: SITE_NAME, template: SITE_TITLE_TEMPLATE },");
+  });
+
+  it("the landing keeps its slogan whole: absoluteTitle, so the template does not add the name again", () => {
+    const src = read("src/app/(main)/(marketing)/welcome/page.tsx");
+    expect(src).toContain('title: "Blue Collar Crypto — Reputation you can\'t buy",');
+    expect(src).toContain("absoluteTitle: true,");
+  });
+
+  // Every route and builder that sets a title. A hand-written suffix here
+  // would render "X · Blue Collar Crypto | Blue Collar Crypto".
+  const TITLE_SOURCES = [
+    "src/app/not-found.tsx",
+    "src/app/(auth)/login/page.tsx",
+    "src/app/(auth)/signup/page.tsx",
+    "src/app/(legal)/cookies/page.tsx",
+    "src/app/(legal)/privacy/page.tsx",
+    "src/app/(legal)/terms/page.tsx",
+    "src/app/(main)/(app)/page.tsx",
+    "src/app/(main)/(app)/communities/page.tsx",
+    "src/app/(main)/(app)/explore/layout.tsx",
+    "src/app/(main)/(app)/explore/projects/page.tsx",
+    "src/app/(main)/(app)/explore/creators/page.tsx",
+    "src/app/(main)/(app)/members/layout.tsx",
+    "src/app/(main)/(app)/members/mentors/layout.tsx",
+    "src/app/(main)/(app)/search/page.tsx",
+    "src/app/(main)/(app)/t/[tag]/page.tsx",
+    "src/app/(main)/(app)/u/[handle]/page.tsx",
+    "src/app/(main)/(app)/u/[handle]/about/edit/page.tsx",
+    "src/app/(main)/(app)/v/[slug]/a/[id]/page.tsx",
+    "src/app/(main)/(marketing)/for-validators/page.tsx",
+    "src/lib/og/entity-metadata.ts",
+    "src/lib/og/group-metadata.ts",
+    "src/lib/og/post-metadata.ts",
+    "src/lib/profile/load-member-subpage.ts",
+    "src/lib/seo/page-metadata.ts",
+  ];
+  it.each(TITLE_SOURCES)("%s writes no brand suffix into a title", (file) => {
+    const src = read(file);
+    expect(src).not.toContain("· Blue Collar Crypto");
+    // A title string that names the site must be absolute (the post
+    // builder's "Name on Blue Collar Crypto"), never a plain string.
+    for (const m of src.matchAll(/title: ([`"][^`"\n]*Blue Collar Crypto[^`"\n]*[`"])/g)) {
+      expect(src, `${file}: ${m[1]} must be { absolute }`).toContain(`{ absolute: ${m[1]} }`);
+    }
   });
 });

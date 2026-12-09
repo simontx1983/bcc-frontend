@@ -46,7 +46,7 @@ export async function buildEntityMetadata({
     });
   } catch {
     // 404 or any transient failure → safe minimal head. Don't throw.
-    return { title: `${kindLabel} not found · Blue Collar Crypto` };
+    return { title: `${kindLabel} not found` };
   }
 
   const name = presentationTitle({

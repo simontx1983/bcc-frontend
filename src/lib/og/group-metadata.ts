@@ -50,7 +50,7 @@ export async function buildGroupMetadata({
       revalidate: ANON_SSR_REVALIDATE_SECONDS,
     });
   } catch {
-    return { title: "Community not found · Blue Collar Crypto" };
+    return { title: "Community not found" };
   }
 
   // Title-case kind word for the copy: a Hall says so; every other kind is

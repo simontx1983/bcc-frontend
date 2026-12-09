@@ -14,7 +14,7 @@ import { authOptions } from "@/lib/auth";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata = staticPageMetadata({
-  title: "Create an account · Blue Collar Crypto",
+  title: "Create an account",
   description: "Create an account on Blue Collar Crypto: trust, identity, and reputation for crypto operators.",
   path: "/signup",
 });
