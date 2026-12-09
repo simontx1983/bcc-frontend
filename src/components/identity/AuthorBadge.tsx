@@ -124,6 +124,13 @@ export interface AuthorBadgeProps {
    */
   nameStyle?: "default" | "caps" | undefined;
   /**
+   * Wrap the name in a heading. "h1" where the author line IS the page's
+   * heading: the post permalink (PostDetail), whose title is "<name> on
+   * Blue Collar Crypto". Unset adds no element, so every other byline
+   * keeps its DOM.
+   */
+  nameAs?: "h1" | undefined;
+  /**
    * "trust" swaps the rank chip for the Handoff v1 TrustChip — tier dot +
    * tier word + the author's server trust score ("TRUSTED 72"), dev
    * notes 33/35. Unlike the rank chip it also renders for new members
@@ -150,6 +157,7 @@ function AuthorBadgeImpl({
   hovercard = true,
   showRank = true,
   nameStyle = "default",
+  nameAs,
   chip = "rank",
   className,
 }: AuthorBadgeProps) {
@@ -220,6 +228,10 @@ function AuthorBadgeImpl({
   ) : (
     <span className={nameClass}>{nameText}</span>
   );
+  // `flex min-w-0` keeps the name a flex item inside the heading, so its
+  // `truncate` and 44px tap box behave as without one; Tailwind's preflight
+  // resets the heading's own font and margin, so the look is the name's.
+  const nameSlot = nameAs === "h1" ? <h1 className="flex min-w-0">{nameNode}</h1> : nameNode;
 
   const avatarNode = (
     <Avatar
@@ -247,7 +259,7 @@ function AuthorBadgeImpl({
       {avatarNode}
       <div className="flex min-w-0 flex-col">
         <div className="flex min-w-0 items-center gap-1.5">
-          {nameNode}
+          {nameSlot}
           {operatorPill}
           {inlineAdornments}
         </div>
