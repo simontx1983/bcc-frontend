@@ -14,7 +14,15 @@ export type SitemapSection = (typeof SITEMAP_SECTIONS)[number];
 
 export interface SitemapPage {
   /** Canonical app paths (`/u/alice`), ascending by id. The client adds its origin. */
-  items: Array<{ path: string }>;
+  items: Array<{
+    path: string;
+    /**
+     * ISO 8601 UTC, for `<lastmod>` (contract §4.33, v1.NEXT, F-678). Sent on
+     * pages, groups and announcements items whose time is set; never on
+     * members. Optional on every section.
+     */
+    updated_at?: string;
+  }>;
   /**
    * The last id SCANNED. Eligibility is checked after the scan, so a page
    * can hold fewer items than asked for, even none, and still have a next
