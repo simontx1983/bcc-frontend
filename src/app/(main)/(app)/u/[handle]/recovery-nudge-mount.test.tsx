@@ -4,24 +4,33 @@
  * redirect hop). A visitor's profile view never carries it.
  *
  * The page is a server component, so this walks the element tree it
- * returns rather than rendering every child; the nudge itself (what it
- * shows, and when it shows nothing) is covered in
- * components/settings/recovery-email-nudge.test.tsx.
+ * returns rather than rendering every child. Since UI audit A18 the header
+ * is MemberDetailHeader, which mounts the nudge in its owner branch: this
+ * pins that the page passes the right owner flag, and
+ * components/profile/member-detail-header.test.tsx pins the nudge and its
+ * link. The nudge itself (what it shows, and when it shows nothing) is
+ * covered in components/settings/recovery-email-nudge.test.tsx.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { isValidElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as AttestationEndpoints from "@/lib/api/attestations-endpoints";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 const getUser = vi.hoisted(() => vi.fn());
+const secondary = vi.hoisted(() => ({ reliability: vi.fn(), roster: vi.fn() }));
 
 vi.mock("next-auth", () => ({ getServerSession: async () => session.current }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/api/user-endpoints", () => ({ getUser }));
 vi.mock("@/lib/api/me-reliability-endpoints", () => ({
-  getMeReliability: async () => {
-    throw new Error("not needed here");
-  },
+  getMeReliability: secondary.reliability,
+}));
+vi.mock("@/lib/api/attestations-endpoints", async (importOriginal) => ({
+  ...await importOriginal<typeof AttestationEndpoints>(),
+  getAttestationRosterAnon: secondary.roster,
 }));
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
@@ -35,20 +44,15 @@ vi.mock("next/navigation", () => ({
   },
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock("@/components/settings/RecoveryEmailNudge", () => ({
-  RecoveryEmailNudge: function RecoveryEmailNudgeMarker() {
-    return null;
-  },
-}));
-
-import { RecoveryEmailNudge } from "@/components/settings/RecoveryEmailNudge";
-
-import { TrustHeader } from "@/components/profile/TrustHeader";
+import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
+import { ProfileTabs } from "@/components/profile/ProfileTabs";
 
 import MemberProfilePage from "./page";
 
 afterEach(() => {
   getUser.mockReset();
+  secondary.reliability.mockReset();
+  secondary.roster.mockReset();
   session.current = null;
 });
 
@@ -92,33 +96,92 @@ function findAll(node: ReactNode, type: unknown): Array<{ props: Record<string, 
   return out;
 }
 
-async function renderTree(): Promise<ReactNode> {
+async function renderTree(query: Record<string, string> = {}): Promise<ReactNode> {
   getUser.mockResolvedValue(profile);
   return MemberProfilePage({
     params: Promise.resolve({ handle: "alice" }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(query),
   });
 }
 
-describe("profile page: recovery-email nudge mount", () => {
-  it("the owner gets it, linked to their own Account tab", async () => {
-    signedInAs("alice");
-    const nudges = findAll(await renderTree(), RecoveryEmailNudge);
-    expect(nudges).toHaveLength(1);
-    expect(nudges[0]?.props["href"]).toBe("/u/alice?tab=account");
+describe("inactive profile sections do not hold up Activity", () => {
+  it.each([null, "alice"])("does not fetch secondary tabs for viewer %s", async (viewer) => {
+    if (viewer !== null) signedInAs(viewer);
+    await renderTree();
+    expect(secondary.reliability).not.toHaveBeenCalled();
+    expect(secondary.roster).not.toHaveBeenCalled();
   });
 
-  it("a signed-in visitor does not", async () => {
+  it("keeps the owner's direct Reliability link server-rendered", async () => {
+    signedInAs("alice");
+    const reliability = { marker: "owner-only" };
+    secondary.reliability.mockResolvedValue(reliability);
+    const tabs = findAll(await renderTree({ tab: "reliability" }), ProfileTabs);
+    expect(secondary.reliability).toHaveBeenCalledWith("t");
+    expect(tabs[0]?.props["reliability"]).toBe(reliability);
+  });
+
+  it("does not read reliability under another member's profile", async () => {
     signedInAs("bob");
-    expect(findAll(await renderTree(), RecoveryEmailNudge)).toHaveLength(0);
+    await renderTree({ tab: "reliability" });
+    expect(secondary.reliability).not.toHaveBeenCalled();
+  });
+
+  it("seeds anonymous direct Backing links, keeping the public cache out of authenticated views", async () => {
+    const roster = { items: [] };
+    secondary.roster.mockResolvedValue(roster);
+    const tabs = findAll(await renderTree({ tab: "backing" }), ProfileTabs);
+    expect(secondary.roster).toHaveBeenCalledTimes(1);
+    expect(tabs[0]?.props["rosterSeed"]).toEqual({ data: roster, updatedAt: expect.any(Number) });
+    secondary.roster.mockClear();
+    signedInAs("bob");
+    await renderTree({ tab: "backing" });
+    expect(secondary.roster).not.toHaveBeenCalled();
+  });
+});
+
+describe("profile page: recovery-email nudge mount", () => {
+  it("the owner's header is the owner's (its owner branch mounts the nudge)", async () => {
+    signedInAs("alice");
+    const headers = findAll(await renderTree(), MemberDetailHeader);
+    expect(headers).toHaveLength(1);
+    expect(headers[0]?.props["isOwner"]).toBe(true);
+    expect(headers[0]?.props["viewerAuthed"]).toBe(true);
+  });
+
+  it("a signed-in visitor's is not", async () => {
+    signedInAs("bob");
+    const headers = findAll(await renderTree(), MemberDetailHeader);
+    expect(headers).toHaveLength(1);
+    expect(headers[0]?.props["isOwner"]).toBe(false);
+  });
+});
+
+describe("the profile tour's first step points at the member header", () => {
+  it("the header sits in the element the tour targets, exactly once", async () => {
+    signedInAs("alice");
+    const tree = await renderTree();
+    const target = new RegExp(String.raw`\[data-bcc-tour="profile\.header"\]`);
+    expect(readFileSync(resolve(process.cwd(), "src/lib/tour/registry.ts"), "utf-8")).toMatch(target);
+    const anchors: Array<{ props: Record<string, unknown> }> = [];
+    const walk = (n: unknown): void => {
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (!isValidElement(n)) return;
+      const props = n.props as Record<string, unknown>;
+      if (props["data-bcc-tour"] === "profile.header") anchors.push({ props });
+      walk(props["children"]);
+    };
+    walk(tree);
+    expect(anchors).toHaveLength(1);
+    expect(findAll(anchors[0]?.props["children"] as ReactNode, MemberDetailHeader)).toHaveLength(1);
   });
 });
 
 describe("F-565 — the profile page has a top-level heading", () => {
-  it("the trust header renders the member's name as the page's <h1>", async () => {
+  it("one member header, whose DetailHeader renders the name as the page's <h1>", async () => {
     signedInAs("bob");
-    const headers = findAll(await renderTree(), TrustHeader);
-    expect(headers).toHaveLength(1);
-    expect(headers[0]?.props["nameAs"]).toBe("h1");
+    // The <h1> itself is pinned by rendering the header, in
+    // components/profile/member-detail-header.test.tsx.
+    expect(findAll(await renderTree(), MemberDetailHeader)).toHaveLength(1);
   });
 });

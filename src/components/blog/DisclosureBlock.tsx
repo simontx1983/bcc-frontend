@@ -19,7 +19,7 @@
  * provides client-side bounds-check hints, no synthesized copy.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   BLOG_DISCLOSURE_NOTE_MAX,
@@ -51,6 +51,7 @@ function normalizeTicker(raw: string): string {
 export function DisclosureBlock({ value, onChange, disabled = false }: DisclosureBlockProps) {
   const [expanded, setExpanded] = useState(value !== null);
   const [tickerDraft, setTickerDraft] = useState("");
+  const tickersLabelId = useId();
 
   const tickers = value?.tickers ?? [];
   const note = value?.note ?? "";
@@ -106,10 +107,10 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
 
           {/* Tickers */}
           <div className="flex flex-col gap-1">
-            <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+            <span id={tickersLabelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
               TICKERS · {tickers.length}/{BLOG_DISCLOSURE_TICKERS_MAX}
             </span>
-            <div className="flex flex-wrap items-center gap-2 rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
+            <div className="bcc-field-frame flex flex-wrap items-center gap-2 rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
               {tickers.map((t) => (
                 <span
                   key={t}
@@ -157,7 +158,8 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
                     : "BTC, ETH, AKT…"
                 }
                 disabled={disabled || tickers.length >= BLOG_DISCLOSURE_TICKERS_MAX}
-                className="bcc-mono min-w-[8ch] flex-1 bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
+                aria-labelledby={tickersLabelId}
+                className="bcc-field-frame-input bcc-mono min-w-[8ch] flex-1 bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
               />
             </div>
           </div>

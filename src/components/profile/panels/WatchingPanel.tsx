@@ -56,6 +56,7 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import type { BccApiError, Card, UserFollowsResponse } from "@/lib/api/types";
+import { displayHandle } from "@/lib/format";
 
 /** Which side of the follow graph this panel renders. */
 export type RosterDirection = "followers" | "following";
@@ -459,7 +460,7 @@ function MemberRow({ card }: { card: Card }) {
             className="bcc-mono block truncate text-ink-soft"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
-            @{card.handle.toUpperCase()}
+            @{displayHandle(card.handle).toUpperCase()}
           </span>
         </span>
 

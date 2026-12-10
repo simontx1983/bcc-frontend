@@ -66,6 +66,7 @@ import { useViewerScope } from "@/hooks/useViewerScope";
 import { useMyWallets } from "@/hooks/useWallets";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { clearPendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
+import { isValidStep, STEP_ORDER, type Step } from "@/lib/onboarding/steps";
 import { setOnboardingProgress } from "@/lib/onboarding/storage";
 import type { HomeChain, MemberProfile } from "@/lib/api/types";
 
@@ -73,31 +74,9 @@ import type { HomeChain, MemberProfile } from "@/lib/api/types";
 // Step machine
 // ─────────────────────────────────────────────────────────────────────
 
-export type Step =
-  | "welcome"
-  | "secure"
-  | "identity"
-  | "trust"
-  | "watching"
-  | "notifications"
-  | "dopamine";
-
-// Ordered for the progress bar. `dopamine` is the send-off — it reads as
-// "done", so the bar sits at 100% there.
-//
-// `secure` is CONDITIONAL (F-332): it exists in the full order so a
-// ?step=secure deep link and the analytics "advanced past" comparison
-// resolve, but it only counts — and is only reachable — for an account
-// without a recovery email. See activeOrder().
-const STEP_ORDER: readonly Step[] = [
-  "welcome",
-  "secure",
-  "identity",
-  "trust",
-  "watching",
-  "notifications",
-  "dopamine",
-];
+// `Step`, `STEP_ORDER` and `isValidStep` live in lib/onboarding/steps.ts:
+// the /onboarding server page calls `isValidStep()`, which it can't do on
+// an export of this client module.
 
 /**
  * How many SCREENS each step actually renders. Only `trust` differs: it is
@@ -130,11 +109,6 @@ export function totalScreens(includeSecure = false): number {
 
 /** 7 — six steps, with `trust` contributing two screens (no `secure` step). */
 export const TOTAL_SCREENS = totalScreens(false);
-
-/** Type guard for a resume deep link's `?step=` query param — untrusted input. */
-export function isValidStep(value: string): value is Step {
-  return (STEP_ORDER as readonly string[]).includes(value);
-}
 
 /**
  * 1-based index of the screen a visitor is looking at, counting the trust
@@ -226,7 +200,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   const secureApplies = secureLatched || needsRecoveryEmail;
   const secureUndecided = wallets.isPending;
 
-  const mainRef = useRef<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
   // Skip the focus/announce effect on first mount — landing on a fresh
   // wizard should not steal focus or announce anything the visitor did not
   // cause. Only real transitions move focus.
@@ -362,7 +336,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   // Move focus to the new screen's heading so keyboard and screen-reader
   // users are taken to the content they just asked for. The <h1> is made
   // programmatically focusable by the step components' own markup; falling
-  // back to the <main> keeps focus inside the wizard either way.
+  // back to the wizard's wrapper keeps focus inside the wizard either way.
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
@@ -443,7 +417,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
         </div>
       )}
 
-      <main className="bcc-onb-wrap" ref={mainRef}>
+      <div className="bcc-onb-wrap" ref={mainRef}>
         {step === "welcome" && (
           <WelcomeStep
             handle={handle}
@@ -505,7 +479,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
         {step === "dopamine" && (
           <DopamineStep homeChain={homeChain} pulledCards={pulls.snapshot()} />
         )}
-      </main>
+      </div>
     </div>
   );
 }

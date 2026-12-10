@@ -12,7 +12,7 @@
  * `lib/auth/viewer-storage`, so sign-out keeps it). Until the choice is
  * "granted":
  *
- *   - the SDK is not initialised at all, so no request reaches PostHog;
+ *   - the SDK is not imported or initialised, so no request reaches PostHog;
  *   - every capture / identify call here is a no-op.
  *
  * Init itself still sets `opt_out_capturing_by_default` and memory-only
@@ -32,10 +32,11 @@
  * strings or fragments; sensitive routes dropped).
  */
 
-import posthog, {
-  type CaptureResult,
-  type PostHogConfig,
-  type Properties,
+import type {
+  CaptureResult,
+  PostHog,
+  PostHogConfig,
+  Properties,
 } from "posthog-js";
 
 import {
@@ -101,6 +102,16 @@ export const SIGNUP_COMPLETED_STORAGE_KEY = "bcc.analytics.signup_completed";
 type MemberStatus = "member" | "anonymous";
 
 let initialised = false;
+type AnalyticsSdk = PostHog;
+let posthog: AnalyticsSdk | null = null;
+let loading: Promise<void> | null = null;
+let registeredStatus: MemberStatus | null = null;
+interface PendingAction {
+  run: (sdk: AnalyticsSdk) => void;
+  resolve: () => void;
+}
+const pending: PendingAction[] = [];
+const MAX_PENDING_ACTIONS = 100;
 /** The viewer id the app last reported, signed in or not. */
 let currentViewer: string | null = null;
 /** The viewer id actually sent to PostHog via identify(). */
@@ -137,8 +148,8 @@ function isGranted(): boolean {
 }
 
 /** Record the visitor's choice and apply it to the SDK immediately. */
-export function setAnalyticsConsent(choice: AnalyticsConsent): void {
-  if (typeof window === "undefined") return;
+export function setAnalyticsConsent(choice: AnalyticsConsent): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
   try {
     window.localStorage.setItem(CONSENT_STORAGE_KEY, choice);
     memoryConsent = null;
@@ -147,23 +158,28 @@ export function setAnalyticsConsent(choice: AnalyticsConsent): void {
     memoryConsent = choice;
   }
 
+  let ready = Promise.resolve();
   if (choice === "granted") {
-    initAnalytics(choice);
-    if (initialised) {
+    ready = initAnalytics(choice);
+    if (initialised && posthog !== null) {
       posthog.opt_in_capturing({ captureEventName: false });
-      applyMemberStatus();
-      void syncIdentity();
+      selectIdentity(posthog, currentViewer, memberStatus);
     }
-  } else if (initialised) {
+  } else {
+    clearPending();
     // Drop the identity, then opt out. With `opt_out_persistence_by_default`
     // the opt-out also removes the SDK's cookie and localStorage entry;
     // only its own small opt-out marker remains.
-    posthog.reset();
-    posthog.opt_out_capturing();
+    if (initialised && posthog !== null) {
+      posthog.reset();
+      posthog.opt_out_capturing();
+    }
     identifiedViewer = null;
+    registeredStatus = null;
   }
 
   for (const listener of listeners) listener();
+  return ready;
 }
 
 // ------------------------------------------------------------------- init
@@ -196,7 +212,17 @@ export function buildPostHogOptions(
     mask_personal_data_properties: true,
     // Unhandled errors, sanitised like everything else.
     capture_exceptions: true,
-    before_send: (event: CaptureResult | null) => sanitizeAnalyticsEvent(event),
+    before_send: (event: CaptureResult | null) => {
+      const sourcePath = event?.properties["$pathname"];
+      const sanitized = sanitizeAnalyticsEvent(event);
+      // The SDK fills pageview titles at execution time, even when callers
+      // supply one. A preserved source path must not inherit a later title.
+      if (sanitized !== null && typeof window !== "undefined" &&
+          typeof sourcePath === "string" && sourcePath !== window.location.pathname) {
+        delete sanitized.properties["title"];
+      }
+      return sanitized;
+    },
   };
 }
 
@@ -206,14 +232,84 @@ export function buildPostHogOptions(
  */
 export function initAnalytics(
   consent: AnalyticsConsent | null = getAnalyticsConsent(),
-): void {
-  if (initialised || !isAnalyticsConfigured || TOKEN === undefined) return;
-  if (typeof window === "undefined" || consent !== "granted") return;
+): Promise<void> {
+  if (initialised || !isAnalyticsConfigured || TOKEN === undefined) return Promise.resolve();
+  if (typeof window === "undefined" || consent !== "granted") return Promise.resolve();
+  if (loading !== null) return loading;
 
-  posthog.init(TOKEN, buildPostHogOptions(consent));
-  posthog.opt_in_capturing({ captureEventName: false });
-  initialised = true;
-  applyMemberStatus();
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || (event.key === CONSENT_STORAGE_KEY && event.newValue !== "granted")) {
+      clearPending();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  loading = import("posthog-js")
+    .then(({ default: sdk }) => {
+      // Consent may have been withdrawn while the chunk was downloading.
+      if (!isGranted() || TOKEN === undefined) {
+        clearPending();
+        return;
+      }
+      posthog = sdk;
+      sdk.init(TOKEN, buildPostHogOptions("granted"));
+      sdk.opt_in_capturing({ captureEventName: false });
+      initialised = true;
+      for (const action of pending.splice(0)) {
+        try {
+          if (isGranted()) action.run(sdk);
+        } catch {
+          // A failed telemetry call cannot strand the remaining actions.
+          action.resolve();
+          continue;
+        }
+        action.resolve();
+      }
+      if (isGranted()) selectIdentity(sdk, currentViewer, memberStatus);
+    })
+    .catch(() => {
+      // Analytics availability must never hold up the application.
+      clearPending();
+    })
+    .finally(() => {
+      window.removeEventListener("storage", onStorage);
+      loading = null;
+    });
+  return loading;
+}
+
+function clearPending(): void {
+  for (const action of pending.splice(0)) action.resolve();
+}
+
+function enqueue(run: (sdk: AnalyticsSdk) => void): Promise<void> {
+  if (!isGranted()) return Promise.resolve();
+  if (initialised && posthog !== null) {
+    run(posthog);
+    return Promise.resolve();
+  }
+  const complete = new Promise<void>((resolve) => {
+    if (pending.length >= MAX_PENDING_ACTIONS) pending.shift()?.resolve();
+    pending.push({ run, resolve });
+  });
+  void initAnalytics();
+  return complete;
+}
+
+/** Preserve the identity and event order at capture time during chunk load. */
+function forCurrentViewer(run: (sdk: AnalyticsSdk) => void): Promise<void> {
+  const viewer = currentViewer;
+  const status = memberStatus;
+  return enqueue((sdk) => {
+    selectIdentity(sdk, viewer, status);
+    run(sdk);
+  });
+}
+
+/** Keep deferred captures on their source page using the SDK's existing fields. */
+function deferredCaptureContext(pathname: string): Properties | undefined {
+  if (initialised) return undefined;
+  // A delayed SDK call must not borrow the destination page's title.
+  return { $pathname: pathname, $current_url: pathname, title: "" };
 }
 
 // ---------------------------------------------------------------- capture
@@ -223,8 +319,12 @@ export function captureAnalyticsEvent(
   event: AnalyticsEventName,
   properties?: Properties,
 ): void {
-  if (!initialised || !isGranted()) return;
-  posthog.capture(event, properties);
+  if (!isGranted() || isDeniedAnalyticsPath(window.location.pathname)) return;
+  const context = deferredCaptureContext(window.location.pathname);
+  const capturedProperties = context !== undefined
+    ? { ...properties, ...context }
+    : properties === undefined ? undefined : { ...properties };
+  void forCurrentViewer((sdk) => sdk.capture(event, capturedProperties));
 }
 
 /**
@@ -244,22 +344,24 @@ export function captureAnalyticsEvent(
  */
 export function captureAnalyticsPageview(pathname: string): void {
   if (isDeniedAnalyticsPath(pathname)) return;
-  if (!initialised || !isGranted()) {
-    // No consent (or no SDK): the owed event is dropped, not deferred.
+  if (!isGranted()) {
+    // No consent: the owed event is dropped, not deferred.
     takeSignupMarker();
     return;
   }
   const campaign =
     typeof window === "undefined" ? {} : pickCampaignParams(window.location.search);
-  if (Object.keys(campaign).length > 0) {
-    const firstTouch: Record<string, string> = {};
-    for (const [k, v] of Object.entries(campaign)) firstTouch[`$initial_${k}`] = v;
-    posthog.register_once(firstTouch);
-  }
-  posthog.capture("$pageview", { $pathname: pathname, ...campaign });
-
+  const context = deferredCaptureContext(pathname);
   const method = takeSignupMarker();
-  if (method !== null) posthog.capture("signup_completed", { method });
+  void forCurrentViewer((sdk) => {
+    if (Object.keys(campaign).length > 0) {
+      const firstTouch: Record<string, string> = {};
+      for (const [k, v] of Object.entries(campaign)) firstTouch[`$initial_${k}`] = v;
+      sdk.register_once(firstTouch);
+    }
+    sdk.capture("$pageview", { ...context, $pathname: pathname, ...campaign });
+    if (method !== null) sdk.capture("signup_completed", { ...context, method });
+  });
 }
 
 // ----------------------------------------------------------- signup marker
@@ -316,26 +418,32 @@ function takeSignupMarker(): SignupMethod | null {
 
 /** Report an error. Sanitised by `before_send`. No-op without consent. */
 export function captureAnalyticsException(error: unknown): void {
-  if (!initialised || !isGranted()) return;
-  posthog.captureException(error);
+  if (!isGranted() || isDeniedAnalyticsPath(window.location.pathname)) return;
+  const context = deferredCaptureContext(window.location.pathname);
+  void forCurrentViewer((sdk) => {
+    if (context === undefined) sdk.captureException(error);
+    else sdk.captureException(error, context);
+  });
 }
 
 // --------------------------------------------------------------- identity
 
-async function syncIdentity(): Promise<void> {
-  const viewer = currentViewer;
-  if (!initialised || !isGranted() || viewer === null) return;
-  if (identifiedViewer === viewer) return;
-
-  if (identifiedViewer !== null) {
+function selectIdentity(sdk: AnalyticsSdk, viewer: string | null, status: MemberStatus): void {
+  if (identifiedViewer !== viewer && identifiedViewer !== null) {
+    sdk.reset();
+    sdk.opt_in_capturing({ captureEventName: false });
     identifiedViewer = null;
-    resetSdkIdentity();
+    registeredStatus = null;
   }
-
-  // `viewer` is already the server's keyed pseudonym; it is sent as-is.
-  // No person properties: it is the only identifier sent.
-  posthog.identify(viewer);
-  identifiedViewer = viewer;
+  if (registeredStatus !== status) {
+    sdk.register({ member_status: status });
+    registeredStatus = status;
+  }
+  if (viewer !== null && identifiedViewer !== viewer) {
+    // The only identifier is the server's existing keyed pseudonym.
+    sdk.identify(viewer);
+    identifiedViewer = viewer;
+  }
 }
 
 /**
@@ -346,8 +454,7 @@ async function syncIdentity(): Promise<void> {
 export function setAnalyticsViewer(analyticsId: string): Promise<void> {
   currentViewer = analyticsId;
   memberStatus = "member";
-  applyMemberStatus();
-  return syncIdentity();
+  return forCurrentViewer(() => {});
 }
 
 /**
@@ -356,29 +463,19 @@ export function setAnalyticsViewer(analyticsId: string): Promise<void> {
  */
 export function resetAnalyticsIdentity(): void {
   currentViewer = null;
-  identifiedViewer = null;
   memberStatus = "anonymous";
-  resetSdkIdentity();
-}
-
-function resetSdkIdentity(): void {
-  if (!initialised) return;
-  posthog.reset();
-  if (isGranted()) {
-    posthog.opt_in_capturing({ captureEventName: false });
-    // reset() clears super-properties too.
-    applyMemberStatus();
-  } else {
-    posthog.opt_out_capturing();
-  }
-}
-
-/**
- * Register `member_status` ("member" / "anonymous") as a super-property.
- * Only once the SDK is running with consent; `posthog.reset()` clears it,
- * so every reset path calls this again.
- */
-function applyMemberStatus(): void {
-  if (!initialised || !isGranted()) return;
-  posthog.register({ member_status: memberStatus });
+  const reset = (sdk: AnalyticsSdk) => {
+    sdk.reset();
+    identifiedViewer = null;
+    registeredStatus = null;
+    if (isGranted()) {
+      sdk.opt_in_capturing({ captureEventName: false });
+      selectIdentity(sdk, null, "anonymous");
+    } else {
+      sdk.opt_out_capturing();
+    }
+  };
+  // A cross-tab withdrawal must still clear an already-loaded identity.
+  if (initialised && posthog !== null) reset(posthog);
+  else void enqueue(reset);
 }

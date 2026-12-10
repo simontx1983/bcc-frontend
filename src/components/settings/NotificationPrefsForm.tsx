@@ -53,6 +53,7 @@ import {
   PushUnsupportedError,
   ServiceWorkerError,
 } from "@/lib/push/register";
+import { buttonRoleClass } from "@/components/ui/button-roles";
 
 interface BellRow {
   key: BellEventType;
@@ -613,12 +614,9 @@ export function NotificationPrefsForm() {
           onClick={handleSave}
           disabled={!dirty || disabled}
           aria-disabled={!dirty || disabled}
-          className={
-            "bcc-stencil rounded-sm px-5 py-2.5 text-[12px] tracking-[0.2em] transition motion-reduce:transition-none " +
-            (dirty && !disabled
-              ? "bg-ink text-cardstock hover:bg-blueprint"
-              : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-          }
+          // The primary role, dimmed by BUTTON_LOCKED until there's a change
+          // to save (UI audit A9 phase 3). It was an ink slab.
+          className={buttonRoleClass("primary", !dirty || disabled)}
         >
           {disabled ? "Saving…" : "SAVE PREFERENCES"}
         </button>

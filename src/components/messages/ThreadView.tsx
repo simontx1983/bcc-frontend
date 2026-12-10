@@ -46,7 +46,9 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 
 import { Avatar } from "@/components/identity/Avatar";
+import { stripHtml } from "@/components/messages/strip-html";
 import { BottomSlot } from "@/components/ui/BottomSlot";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useRevealBlockedMessages } from "@/hooks/useRevealBlockedMessages";
@@ -259,7 +261,10 @@ export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }:
           <button
             type="button"
             onClick={jumpToLatest}
-            className="bcc-mono pointer-events-auto inline-flex min-h-[44px] items-center gap-2 border-2 border-bcc-border-strong bg-bcc-surface px-4 text-[11px] tracking-[0.16em] text-bcc-text shadow-lg hover:bg-bcc-surface-hover"
+            // The secondary role, on its own opaque fill: it floats over the
+            // thread, so the role's transparent ground would show messages
+            // through it.
+            className={`${BUTTON_ROLE.secondary} pointer-events-auto bg-bcc-surface shadow-lg hover:bg-bcc-surface-hover`}
           >
             New messages <span aria-hidden>↓</span>
           </button>
@@ -559,16 +564,6 @@ function senderLabelOf(senders: readonly MessageUserMini[]): string {
   const others = senders.length - 1;
   if (others === 0) return name;
   return `${name} + ${others} ${others === 1 ? "other" : "others"}`;
-}
-
-/**
- * PeepSo stores message bodies in `wp_posts.post_content`, which can
- * contain filtered HTML. The server preview is plain text already;
- * full bodies aren't stripped on the wire. Strip here so a stray
- * `<a>` from a paste doesn't render unexpectedly.
- */
-function stripHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, "");
 }
 
 function formatTime(iso: string): string {

@@ -26,6 +26,7 @@ import {
   DECLINE_INVITE_COPY,
   humanizeJoinRequestError,
 } from "@/components/groups/GroupMembershipStrip";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import {
@@ -78,14 +79,18 @@ export function MyGroupInvitations() {
         </div>
       )}
       {invites.hasNextPage && (
-        <button
-          type="button"
-          onClick={() => void invites.fetchNextPage()}
-          disabled={invites.isFetchingNextPage}
-          className="bcc-mono mt-3 inline-flex min-h-[44px] items-center border-2 border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-60"
-        >
-          {invites.isFetchingNextPage ? "LOADING…" : "SHOW MORE"}
-        </button>
+        // The shared roles (UI audit A9 phase 1b): SHOW MORE and DECLINE are
+        // quiet, ACCEPT is secondary. A busy button dims by `.bcc-btn:disabled`.
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={() => void invites.fetchNextPage()}
+            disabled={invites.isFetchingNextPage}
+            className={BUTTON_ROLE.quiet}
+          >
+            {invites.isFetchingNextPage ? "LOADING…" : "SHOW MORE"}
+          </button>
+        </div>
       )}
     </section>
   );
@@ -148,7 +153,7 @@ function InvitationRow({ invite, onJoined }: { invite: MyGroupInvite; onJoined: 
             });
           }}
           aria-label={`Accept the invitation to ${group.name}`}
-          className="bcc-mono inline-flex min-h-[44px] items-center border-2 border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text hover:border-bcc-border-strong disabled:opacity-60"
+          className={BUTTON_ROLE.secondary}
         >
           {accept.isPending ? "JOINING…" : "ACCEPT"}
         </button>
@@ -161,7 +166,7 @@ function InvitationRow({ invite, onJoined }: { invite: MyGroupInvite; onJoined: 
             setConfirmingDecline(true);
           }}
           aria-label={`Decline the invitation to ${group.name}`}
-          className="bcc-mono inline-flex min-h-[44px] items-center px-3 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-60"
+          className={BUTTON_ROLE.quiet}
         >
           DECLINE
         </button>

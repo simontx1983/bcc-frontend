@@ -3,9 +3,11 @@
  *
  * The "Wanted Poster" narrative isn't complete until the stream slot
  * itself reads as locked. Three ghosted preview rows with a lock
- * overlay + a quiet CTA that points back at the IdentityBlock's
- * Claim flow (the actual entry point — this panel doesn't host its
- * own modal trigger to avoid two CTAs competing for attention).
+ * overlay, and the reason the slot is quiet. No claim action and no
+ * pointer to one: ClaimCallout, above the tabs, is the page's single
+ * claim entry point. A line here pointing at it ("see the Claim CTA
+ * above") read as a second claim prompt, and named it in our own jargon
+ * (blind review, 2026-12-08).
  *
  * Server component — no state, no interactivity, pure CSS + JSX.
  * Replaces the generic <streamEmptyState> empty card on EntityProfile
@@ -95,9 +97,6 @@ export function LockedStreamPanel({ pageName }: LockedStreamPanelProps) {
           The operator&apos;s posts appear here once they claim the page
           by signing with their on-chain keys. Until then, this slot
           stays quiet.
-        </p>
-        <p className="bcc-mono text-[11px] text-cardstock-deep">
-          Operators: see the Claim CTA above.
         </p>
       </div>
     </div>

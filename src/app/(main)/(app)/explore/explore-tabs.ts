@@ -2,14 +2,13 @@ import type { SectionTab } from "@/components/ui/SectionTabs";
 
 /**
  * Explore's section header (Site Structure A §10): the menu word as the
- * title, the same on all three tabs. "Creators" is a decided label but
- * kept swappable: change it here and in the header search's scope list
- * (GlobalSearch SCOPE_OPTIONS).
+ * title, the same on all three tabs. Collection pages keep the `creator`
+ * wire kind and route; their display label also matches header search.
  */
 export const EXPLORE_SECTION = {
   eyebrow: "EXPLORE · PAGES",
   title: "Explore",
-  lede: "Validators, projects and creators: the pages members vouch for and review.",
+  lede: "Research validators, projects and NFT collections, and find their communities.",
 } as const;
 
 /**
@@ -20,5 +19,5 @@ export const EXPLORE_SECTION = {
 export const EXPLORE_TABS: readonly SectionTab[] = [
   { label: "Validators", href: "/explore" },
   { label: "Projects", href: "/explore/projects" },
-  { label: "Creators", href: "/explore/creators" },
+  { label: "NFT Collections", href: "/explore/creators" },
 ];

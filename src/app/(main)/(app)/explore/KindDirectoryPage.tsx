@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Explore ▸ Projects (/explore/projects) and Explore ▸ Creators
+ * Explore ▸ Projects (/explore/projects) and Explore ▸ NFT Collections
  * (/explore/creators) — the §G1/§G2 browse surface, one kind per route.
  *
  * This is the former /directory page, moved (Site Structure A). The kind
@@ -28,8 +28,8 @@
  * URL and the React Query cache. Chip / sort changes apply immediately.
  *
  * Layout: top FileRail + safety-orange-kicker hero + active-filter
- * strip (what's currently applied + CLEAR ALL) above the 2-column
- * filter-sidebar / card-grid layout. Same "FILE NN //" rhythm as
+ * strip (what's currently applied + CLEAR ALL) above the filter bar
+ * and the full-width card grid. Same "FILE NN //" rhythm as
  * /u/[handle] so the directory and profile feel like the same product.
  *
  * Currently a fully client component — the directory is interactive
@@ -64,14 +64,16 @@ import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
 /** The kinds this page serves; validators have their own page (/explore). */
 export type ExploreKind = Extract<DirectoryKind, "project" | "creator">;
 
-const KIND_PAGE: Record<ExploreKind, { path: string; label: string }> = {
+const KIND_PAGE: Record<ExploreKind, { path: string; label: string; resultsHeading: string }> = {
   project: {
     path: "/explore/projects",
     label: "FILE INDEX \u00a0//\u00a0 ALL PROJECTS",
+    resultsHeading: "Project results",
   },
   creator: {
     path: "/explore/creators",
-    label: "FILE INDEX \u00a0//\u00a0 ALL CREATORS",
+    label: "FILE INDEX \u00a0//\u00a0 ALL NFT COLLECTIONS",
+    resultsHeading: "NFT collection results",
   },
 };
 
@@ -150,7 +152,7 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
   // state is just for input responsiveness.
 
   return (
-    <main className="bcc-page-wide pb-24">
+    <div className="bcc-page-wide pb-24">
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={page.label} />
 
       <SectionHeader
@@ -163,16 +165,17 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
       <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
 
-      <div className="mx-auto mt-8 grid max-w-[1560px] grid-cols-1 gap-8 px-7 lg:grid-cols-[300px_1fr]">
-        <aside className="lg:sticky lg:top-6 lg:self-start">
-          <DirectoryFilters value={filters} onChange={handleChange} />
-        </aside>
+      {/* Filters in a bar above the grid, as on Explore ▸ Validators and
+          Members (vibe audit #8). */}
+      <div className="mx-auto mt-5 flex max-w-[1560px] flex-col gap-5 px-4 sm:px-7">
+        <DirectoryFilters value={filters} onChange={handleChange} />
 
-        <section>
+        <section aria-labelledby="explore-results-heading">
+          <h2 id="explore-results-heading" className="sr-only">{page.resultsHeading}</h2>
           <DirectoryResults filters={filtersFromUrl} />
         </section>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -184,9 +187,9 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
 // ──────────────────────────────────────────────────────────────────────
 // ActiveFiltersStrip — surfaces what's currently applied above the
-// grid. When nothing is filtered shows "SHOWING ALL"; otherwise renders
-// removable chips per axis + a CLEAR ALL action. Saves the user a trip
-// to the sidebar to figure out why their results look limited.
+// grid. Renders removable chips per axis + a CLEAR ALL action only when
+// a filter is applied. Saves the user a trip
+// back to the filter bar to figure out why their results look limited.
 // ──────────────────────────────────────────────────────────────────────
 
 function ActiveFiltersStrip({
@@ -205,14 +208,12 @@ function ActiveFiltersStrip({
     filters.sort !== "trust" ||
     filters.goodStandingOnly;
 
-  return (
-    <div className="mt-10 border-y border-dashed border-bcc-border">
-      <div className="mx-auto flex max-w-[1560px] flex-wrap items-center gap-3 px-7 py-3">
-        <span className="bcc-mono text-bcc-text-secondary">FILTER //</span>
+  if (!hasAny) return null;
 
-        {!hasAny && (
-          <span className="bcc-mono text-bcc-text-secondary">SHOWING ALL</span>
-        )}
+  return (
+    <div className="mt-5 border-y border-dashed border-bcc-border">
+      <div className="mx-auto flex max-w-[1560px] flex-wrap items-center gap-3 px-4 py-2 sm:px-7">
+        <span className="bcc-mono text-bcc-text-secondary">FILTER //</span>
 
         {filters.tier !== null && (
           <FilterChip
@@ -243,7 +244,7 @@ function ActiveFiltersStrip({
           <button
             type="button"
             onClick={onClearAll}
-            className="bcc-mono ml-auto text-bcc-text-safety hover:underline"
+            className="bcc-mono ml-auto min-h-[44px] text-bcc-text-safety hover:underline"
           >
             CLEAR ALL
           </button>
@@ -259,7 +260,7 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
       type="button"
       onClick={onClear}
       aria-label={`Clear filter ${label}`}
-      className="bcc-mono inline-flex items-center gap-2 border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
+      className="bcc-mono inline-flex min-h-[36px] items-center gap-2 border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
     >
       <span>{label}</span>
       <span aria-hidden className="text-bcc-text-muted">✕</span>

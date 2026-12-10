@@ -27,6 +27,9 @@ import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
 import { humanizeLinkError } from "@/lib/wallet/linkFlow";
+import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 // ─────────────────────────────────────────────────────────────────────
 // Recovery email — banner + inline two-step form.
@@ -104,7 +107,7 @@ export function RecoveryEmailPanel({
               <button
                 type="button"
                 onClick={() => setFormOpen(true)}
-                className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock"
+                className={BUTTON_ROLE.secondary}
               >
                 Add recovery email
               </button>
@@ -267,7 +270,7 @@ export function RecoveryEmailForm({
               autoComplete="one-time-code"
               placeholder="000000"
               disabled={verify.isPending}
-              className="bcc-mono w-[8rem] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+              className="bcc-mono min-h-[44px] w-[10rem] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-base tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
             />
           </label>
 
@@ -275,7 +278,7 @@ export function RecoveryEmailForm({
             type="button"
             onClick={confirmCode}
             disabled={verify.isPending}
-            className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
+            className={BUTTON_ROLE.primary}
           >
             {verify.isPending ? "Confirming…" : "Confirm"}
           </button>
@@ -321,7 +324,7 @@ export function RecoveryEmailForm({
                 placeholder="you@example.com"
                 autoComplete="email"
                 disabled={request.isPending}
-                className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+                className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
               />
             </label>
 
@@ -333,7 +336,7 @@ export function RecoveryEmailForm({
                 value={walletKey}
                 onChange={(e) => setWalletKey(e.target.value)}
                 disabled={request.isPending}
-                className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+                className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
               >
                 {options.map((opt) => (
                   <option key={opt.key} value={opt.key}>
@@ -348,7 +351,7 @@ export function RecoveryEmailForm({
               type="button"
               onClick={sendCode}
               disabled={request.isPending}
-              className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
+              className={BUTTON_ROLE.primary}
             >
               {request.isPending ? "Waiting for wallet…" : "Send code"}
             </button>
@@ -371,6 +374,11 @@ export function RecoveryEmailForm({
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
           {error}
         </p>
+      )}
+      {/* The wallet step failed because the wallet isn't installed: on a
+          phone, offer the wallet app's own browser. */}
+      {selected !== undefined && request.error !== null && walletInstallUrl(request.error) !== null && (
+        <OpenInWalletApp chainType={selected.chainType} />
       )}
     </div>
   );

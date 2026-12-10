@@ -43,7 +43,7 @@ export const BOTTOM_SLOT_HOST_ID = "bcc-bottom-slot";
 
 /** Above the mobile bottom nav; bottom centre on desktop. */
 export const BOTTOM_SLOT_HOST_CLASS =
-  "pointer-events-none fixed inset-x-4 bottom-[calc(var(--bcc-mobile-nav-total-h)+16px)] z-40 flex flex-col items-center gap-2 md:bottom-6";
+  "bcc-bottom-slot pointer-events-none fixed inset-x-4 z-40 flex flex-col items-center gap-2";
 
 function acquireHost(): HTMLElement {
   let host = document.getElementById(BOTTOM_SLOT_HOST_ID);

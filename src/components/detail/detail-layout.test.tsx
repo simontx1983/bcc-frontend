@@ -17,9 +17,10 @@
  *      only", a trust group "Trust N+", and a holder group adds its holding
  *      requirement for a non-member, with its collection in the side column
  *      (no prices);
- *   5. the build boundary: the server-rendered shell takes the card rules
- *      from hook-free modules, never from a client card component (tsc and
- *      vitest can't see that; `next build` fails on it).
+ *   5. the build boundary (the shell takes the card rules from hook-free
+ *      modules, never from a client card component) moved to the app-wide
+ *      scan in src/app/server-client-boundary.test.ts, which also pins this
+ *      shell and its helper modules.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -59,7 +60,7 @@ vi.mock("@/components/groups/GroupMembersStrip", () => ({ GroupMembersStrip: () 
 vi.mock("@/components/groups/GroupMembershipStrip", () => ({ GroupMembershipStrip: () => <button type="button">Join</button> }));
 vi.mock("@/components/groups/GroupTabs", () => ({ GroupTabs: () => <nav data-testid="tabs" /> }));
 
-const { DetailBody, DetailHeader, DetailPage, SideBlock } = await import("@/components/detail/DetailLayout");
+const { DetailBody, DetailHeader, DetailPage, SideBlock, headerNameFontSize } = await import("@/components/detail/DetailLayout");
 const { GroupDetailShell } = await import("@/components/groups/GroupDetailShell");
 
 afterEach(cleanup);
@@ -100,13 +101,108 @@ describe("1. DetailHeader", () => {
     expect(screen.getByRole("link", { name: "← HALLS" })).toHaveAttribute("href", "/communities?tab=halls");
   });
 
+  it("a count of exactly 0 is left out (UI audit A12); a score of 0 still shows", () => {
+    const zeroPosts = stat("posts_7d", "Posts (7d)", 0);
+    const trustZero: CardStat = { key: "trust", label: "Trust", value: "0", raw: 0, format: "score" };
+    const { container } = render(
+      <DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="N" handle="n" stats={[trustZero, members, zeroPosts]} />,
+    );
+    expect(headerStats(container)).toEqual(["Trust", "Members"]);
+    // The column rule follows what's shown: two counts, two across.
+    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-2");
+  });
+
+  it("only zero counts: no strip at all", () => {
+    const { container } = render(
+      <DetailHeader avatar={null} kind="HALL" kindColor="x" name="N" handle="n" stats={[stat("members", "Members", 0), stat("posts_7d", "Posts (7d)", 0)]} />,
+    );
+    expect(container.querySelector("header dl")).toBeNull();
+  });
+
+  it("a long name breaks only between words; a too-long word ends in an ellipsis, never split", () => {
+    const long = "Perseverance Validators Supercalifragilisticexpialidocious";
+    render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name={long} handle="p" />);
+    const h1 = screen.getByRole("heading", { level: 1, name: long });
+    // No mid-word breaking anywhere on the heading, and no title (a screen
+    // reader could read the name twice).
+    expect(h1.getAttribute("style") ?? "").not.toMatch(/word-break|overflow-wrap/);
+    expect(h1).not.toHaveAttribute("title");
+    // The old size stays on the class: the fallback when a browser drops the
+    // container-unit declaration.
+    expect(h1.className.split(" ")).toContain("text-[length:clamp(1.75rem,4.5vw,3.25rem)]");
+    const words = Array.from(h1.querySelectorAll("span"));
+    expect(words.map((w) => w.textContent)).toEqual(["Perseverance", "Validators", "Supercalifragilisticexpialidocious"]);
+    for (const w of words) {
+      expect(w.className.split(" ")).toEqual(
+        expect.arrayContaining(["inline-block", "max-w-full", "whitespace-nowrap", "overflow-x-clip", "text-ellipsis"]),
+      );
+    }
+    // The size follows the longest word and the column's width. jsdom drops a
+    // font-size in container units, so pin the wiring in the source; the rule
+    // itself is the next test, and the real layout was checked in a browser.
+    const src = readFileSync(resolve(process.cwd(), "src/components/detail/DetailLayout.tsx"), "utf-8");
+    expect(src).toMatch(/style=\{\{ fontSize: headerNameFontSize\(name\) \}\}/);
+  });
+
+  it("the name's size: the longest spaced word sets it (0.66em a character), six characters at least", () => {
+    expect(headerNameFontSize("Akash Hall")).toBe("clamp(1.5rem, min(calc(100cqi / 3.96), 7.5vw), 3.25rem)");
+    expect(headerNameFontSize("Perseverance")).toContain("100cqi / 7.92");
+    expect(headerNameFontSize("")).toContain("100cqi / 3.96");
+    // An unspaced-script word wraps on its own, so it doesn't size the name.
+    expect(headerNameFontSize("東京バリデーターノード Akash")).toContain("100cqi / 3.96");
+  });
+
+  it("a word in a script without spaces stays plain text and wraps where its script allows", () => {
+    render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="東京バリデーターノード Akash" handle="t" />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "東京バリデーターノード Akash" });
+    const boxed = Array.from(h1.querySelectorAll("span")).map((s) => s.textContent);
+    expect(boxed).toEqual(["Akash"]);
+    expect(h1.textContent).toBe("東京バリデーターノード Akash");
+  });
+
+  it("the name has its row to itself: Share sits on the kind line, the column is a size container", () => {
+    render(
+      <DetailHeader
+        avatar={null}
+        kind="VALIDATOR"
+        kindColor="x"
+        name="Perseverance"
+        handle="perseverance-juno"
+        actions={<button type="button">Watch</button>}
+        share={<button type="button">Share</button>}
+      />,
+    );
+    const share = screen.getByRole("button", { name: "Share" });
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const kindLine = screen.getByText("VALIDATOR").parentElement;
+    expect(kindLine?.contains(share)).toBe(true);
+    expect(h1.parentElement?.contains(share)).toBe(true); // same column…
+    expect(kindLine?.contains(h1)).toBe(false); // …but not the name's row
+    const column = h1.parentElement as HTMLElement;
+    expect(column.style.containerType).toBe("inline-size");
+    // From md up the identity asks for 26rem, so long actions wrap below it.
+    expect(column.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "flex-1", "md:basis-[26rem]"]));
+  });
+
+  it("a long handle stays on one line, cut with an ellipsis", () => {
+    render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="P" handle="perseverance-juno-9dgnc2" />);
+    const handle = screen.getByText("@perseverance-juno-9dgnc2");
+    expect(handle.className.split(" ")).toContain("truncate");
+    expect(handle).not.toHaveAttribute("title");
+  });
+
   it("the stats strip holds counts only: no text fact, no blank value", () => {
     const blank: CardStat = { ...active, value: "" };
     const { container } = render(
       <DetailHeader avatar={null} kind="COMMUNITY" kindColor="x" name="N" handle="n" stats={[members, access, blank, posts]} />,
     );
     expect(headerStats(container)).toEqual(["Members", "Posts (7d)"]);
-    expect(container.querySelector("header dl")).toHaveStyle({ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" });
+    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-2");
+  });
+
+  it("no '@' line for a page with no handle", () => {
+    render(<DetailHeader avatar={null} kind="PROJECT" kindColor="x" name="Forge" handle="" />);
+    expect(screen.queryByText(/^@/)).toBeNull();
   });
 
   it("no strip at all when there is nothing to count; no back link without a label", () => {
@@ -131,7 +227,9 @@ describe("2. DetailBody and DetailPage", () => {
 
   it("DetailPage opts out of the 680px reading cap", () => {
     render(<DetailPage>x</DetailPage>);
-    expect(screen.getByRole("main")).toHaveClass("bcc-page-wide");
+    // The page's one <main> is AppShell's; the layout is a plain wrapper.
+    expect(screen.queryByRole("main")).toBeNull();
+    expect(document.querySelector("[data-detail-page]")).toHaveClass("bcc-page-wide");
   });
 });
 
@@ -304,30 +402,5 @@ describe("4. any other community", () => {
       />,
     );
     expect(screen.getByTestId("avatar")).toHaveAttribute("data-url", "https://img.example/crest.png");
-  });
-});
-
-describe("5. the build boundary", () => {
-  const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
-
-  it("the shell imports the card rules from hook-free modules, not from a card component", () => {
-    const shell = read("src/components/groups/GroupDetailShell.tsx");
-    expect(shell.startsWith('"use client"')).toBe(false);
-    expect(shell).not.toMatch(/from "@\/components\/cards\/(CardFrontFace|CardFactory|CommunityDossier|CardStandingStrip)"/);
-    expect(shell).toMatch(/from "@\/components\/cards\/card-face-stats"/);
-    expect(shell).toMatch(/from "@\/components\/cards\/community-access"/);
-  });
-
-  it("those modules stay hook-free and JSX-free", () => {
-    for (const p of ["src/components/cards/card-face-stats.ts", "src/components/cards/community-access.ts"]) {
-      const src = read(p);
-      expect(src, p).not.toMatch(/^"use client"/);
-      expect(src, p).not.toMatch(/from "react"/);
-      expect(src, p).not.toMatch(/\buse[A-Z]\w*\(/);
-    }
-  });
-
-  it("the card face, which keeps state, says it is a client component", () => {
-    expect(read("src/components/cards/CardFrontFace.tsx").startsWith('"use client";')).toBe(true);
   });
 });

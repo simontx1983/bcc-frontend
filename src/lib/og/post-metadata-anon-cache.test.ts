@@ -93,14 +93,17 @@ describe("the anonymous metadata read is cacheable", () => {
   it("still returns usable metadata", async () => {
     // Control: the caching option must not change what the function is for.
     const meta = await buildPostMetadata("f1");
-    expect(meta.title).toContain("Anvil");
+    // The author title names the site itself, so it is absolute: the root
+    // template must not append the name a second time.
+    expect(meta.title).toEqual({ absolute: "Anvil on Blue Collar Crypto" });
+    expect(meta.openGraph?.title).toBe("Anvil on Blue Collar Crypto");
     expect(meta.alternates?.canonical).toBe("/post/f1");
   });
 
   it("still degrades to a safe title when the read fails", async () => {
     getFeedItemById.mockRejectedValue(new Error("upstream down"));
     const meta = await buildPostMetadata("missing");
-    expect(meta.title).toBe("Post not found · Blue Collar Crypto");
+    expect(meta.title).toBe("Post not found");
   });
 });
 

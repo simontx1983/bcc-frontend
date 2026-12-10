@@ -37,6 +37,9 @@ import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, groupedWalletChains } from "@/lib/wallet/chain-catalog";
 import { walletHintFor } from "@/lib/wallet/dispatch";
 import { humanizeLinkError, runLinkFlow } from "@/lib/wallet/linkFlow";
+import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import type { WalletChainType } from "@/lib/wallet/chain-catalog";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { CollectionStancePanel } from "@/components/onchain/CollectionStancePanel";
 import {
   SessionWriteFailedNotice,
@@ -45,6 +48,7 @@ import {
 // Recovery-email banner + form moved to their own module (F-332) so
 // onboarding can reuse the form.
 import { RecoveryEmailPanel } from "@/components/settings/RecoveryEmail";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
   const wallets = useMyWallets();
@@ -189,7 +193,7 @@ export function WalletsSection() {
               <button
                 type="button"
                 onClick={() => void wallets.refetch()}
-                className="bcc-mono border border-bcc-border px-2 py-1 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface"
+                className={BUTTON_ROLE.quiet}
               >
                 Try again
               </button>
@@ -298,6 +302,8 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  /** The chain type whose wallet wasn't installed, for the phone step. */
+  const [notInstalled, setNotInstalled] = useState<WalletChainType | null>(null);
 
   const selectedChain = findWalletChain(chainSlug);
 
@@ -308,6 +314,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
     }
     setError(null);
     setSuccess(null);
+    setNotInstalled(null);
     setPending(true);
 
     try {
@@ -331,6 +338,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       setSuccess(`Linked ${response.chain_name || response.chain_slug} wallet.`);
     } catch (err) {
       setError(humanizeLinkError(err));
+      setNotInstalled(walletInstallUrl(err) !== null ? selectedChain.chainType : null);
     } finally {
       setPending(false);
     }
@@ -370,7 +378,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
             void run();
           }}
           disabled={pending}
-          className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
+          className={BUTTON_ROLE.primary}
         >
           {pending ? "Waiting for wallet…" : "Link wallet"}
         </button>
@@ -390,8 +398,15 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           {error}
         </p>
       )}
+      {notInstalled !== null && <OpenInWalletApp chainType={notInstalled} />}
       {success !== null && (
-        <p className="bcc-mono text-[11px]" style={{ color: "var(--verified)" }}>
+        // --bcc-text on this --bcc-surface-hover card: verified as text read
+        // 4.44:1 there in dark. The verified hue stays in the check mark, a
+        // non-text glyph (3:1 rule).
+        <p className="bcc-mono text-[11px] text-bcc-text">
+          <span aria-hidden style={{ color: "var(--verified)" }}>
+            ✓{" "}
+          </span>
           {success}
         </p>
       )}
@@ -438,10 +453,9 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
             {wallet.chain_name || wallet.chain_slug}
           </span>
           {wallet.is_primary && (
-            <span
-              className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em]"
-              style={{ color: "var(--verified)" }}
-            >
+            // --bcc-text with the verified hue in the border: verified as
+            // text read 4.44:1 on this --bcc-surface-hover row in dark.
+            <span className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">
               PRIMARY
             </span>
           )}
@@ -483,7 +497,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           type="button"
           onClick={onCopy}
           aria-label={`Copy ${chainLabel} wallet address`}
-          className="bcc-mono border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-bcc-border-strong hover:text-bcc-text"
+          className={BUTTON_ROLE.quiet}
         >
           Copy
         </button>
@@ -491,7 +505,10 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           type="button"
           ref={registerTrigger}
           onClick={onAskConfirm}
-          className="bcc-mono border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
+          // Quiet, with a safety-orange hover that warns before the click
+          // (the owner's call, 2026-12-03): the text-safe safety token, AA
+          // on the quiet hover fill in both themes.
+          className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}
         >
           Unlink
         </button>

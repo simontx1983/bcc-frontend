@@ -53,6 +53,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { OperatorMark } from "@/components/identity/OperatorMark";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { deriveInitials } from "@/lib/format/initials";
@@ -355,7 +356,9 @@ function AvatarImpl({
       <Link
         href={`/u/${handle}` as Route}
         aria-label={a11yName}
-        className="inline-block motion-safe:transition-opacity motion-safe:hover:opacity-90"
+        // Below the md size the avatar is under 44px; HIT_AREA_44 keeps the
+        // tap area at 44 without changing its size (B-10).
+        className={`${HIT_AREA_44} inline-block motion-safe:transition-opacity motion-safe:hover:opacity-90`}
       >
         {content}
       </Link>

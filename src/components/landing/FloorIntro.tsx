@@ -7,20 +7,23 @@
  * Full-bleed marketing surface on the page-chrome token system — replaces
  * the old workshop-palette (cardstock/safety/weld) FloorIntro entirely.
  * Server component shell; small "use client" islands carry the animated
- * pieces (embers canvas, scroll-reveal, count-up, magnetic CTAs) so the
- * RSC surface stays large. The live ledger and marquee are pure CSS
- * (`@keyframes` loops over server-rendered doubled lists) — no client JS
- * needed for either.
+ * pieces (embers canvas, scroll-reveal, magnetic CTAs) so the RSC surface
+ * stays large. The ledger (real events from /floor/ledger, server-fetched)
+ * and the marquee are pure CSS (`@keyframes` loops over server-rendered
+ * doubled lists) — no client JS needed for either.
+ *
+ * The hero had a "0 boosted accounts · 0 sponsored grades · 100% earned"
+ * stat row. It was removed on 2026-12-03 (credibility audit #7): at a
+ * glance "0 … 0" read as "no users", and nothing backed the 100%.
  *
  * The demo trading-card section is deliberately NOT here — deferred until
  * the card redesign lands (see the handover appendix for the reference
  * CSS/JS to build it from then).
  */
 
-import { X } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
-import { LandingCountUp } from "@/components/landing/LandingCountUp";
 import { LandingEmbers } from "@/components/landing/LandingEmbers";
 import { LandingFloorPeek } from "@/components/landing/LandingFloorPeek";
 import { LandingLedger } from "@/components/landing/LandingLedger";
@@ -41,7 +44,7 @@ export function FloorIntro() {
         <Hero />
 
         <section className="bcc-ldg-section">
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">
+          <LandingReveal as="h2" className="bcc-ldg-eyebrow">
             What the floor stands for
           </LandingReveal>
           <Pillars />
@@ -64,38 +67,50 @@ export function FloorIntro() {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Marquee — the "not for sale" wedge, edge-to-edge above the hero.
-// Anti-pay message targets reputation, not ad inventory (BCC will run
-// external ads) — reworded copy per Tia. Pure CSS scroll, doubled list.
+// Marquee — the slogan ticker, edge-to-edge above the hero. Pure CSS
+// scroll, doubled list.
+//
+// Slogans only. It used to interleave five "<thing> — not available"
+// items (bought rank, sponsored grades, boosted accounts, bot reviews,
+// paid checkmarks), each behind a ✕: the "not for sale" wedge. A
+// first-time visitor read "NOT AVAILABLE" as features the site lacks
+// (second pass, 2026-12-08, #10), so the owner had them removed, not
+// reworded. The anti-pay stance lives in the pillars ("Earned, not
+// bought") and the welcome page's description.
 // ─────────────────────────────────────────────────────────────────────
 
-interface MarqueeItem {
-  mark: "x" | "em";
-  body: string;
-}
-
-const MARQUEE_ITEMS: readonly MarqueeItem[] = [
-  { mark: "x", body: "Bought rank — not available" },
-  { mark: "em", body: "Reputation you can't buy" },
-  { mark: "x", body: "Sponsored grades — not available" },
-  { mark: "em", body: "Built in public" },
-  { mark: "x", body: "Boosted accounts — not available" },
-  { mark: "x", body: "Bot reviews — not available" },
-  { mark: "em", body: "The chain remembers" },
-  { mark: "x", body: "Paid checkmarks — not available" },
+export const MARQUEE_ITEMS: readonly string[] = [
+  "Reputation you can't buy",
+  "Built in public",
+  "The chain remembers",
 ] as const;
 
+/**
+ * How many times the slogans repeat in each half of the track.
+ *
+ * The CSS loop slides the track by half its own width and starts over, so
+ * a half must be at least as wide as the bar or the bar runs out of text
+ * before the cycle ends. One copy of the three slogans is about 640px
+ * (measured on production at 1440: 219 + 144 + 177 plus three 34px gaps);
+ * the eight old items made a half about 2150px. One copy left about 55%
+ * of a 1440px bar and 67% of a 1920px bar blank at the end of each cycle
+ * (review of #557). Four copies make a half about 2570px, past a 2560px
+ * screen. The duration in `.bcc-ldg-marquee-track` (globals.css) is set
+ * from this width to keep the old speed, about 63px/s: change one and
+ * change the other.
+ */
+export const MARQUEE_REPEATS = 4;
+
 function Marquee() {
-  const doubled = [...MARQUEE_ITEMS, ...MARQUEE_ITEMS];
+  const half = Array.from({ length: MARQUEE_REPEATS }, () => MARQUEE_ITEMS).flat();
+  const doubled = [...half, ...half];
   return (
     <div className="bcc-ldg-marquee" aria-hidden>
       <div className="bcc-ldg-marquee-track">
-        {doubled.map((item, idx) => (
+        {doubled.map((body, idx) => (
           <span key={idx}>
-            <span className={item.mark === "x" ? "bcc-ldg-marquee-x" : "bcc-ldg-marquee-em"}>
-              {item.mark === "x" ? <X size={12} strokeWidth={2.4} aria-hidden /> : "—"}
-            </span>
-            {item.body}
+            <span className="bcc-ldg-marquee-em">—</span>
+            {body}
           </span>
         ))}
       </div>
@@ -134,25 +149,12 @@ function Hero() {
             Sign In
           </Link>
         </div>
-        <div className="bcc-ldg-stats">
-          <div>
-            <div className="n">0</div>
-            <div className="k">Boosted accounts</div>
-          </div>
-          <div>
-            <div className="n">0</div>
-            <div className="k">Sponsored grades</div>
-          </div>
-          <div>
-            <div className="n">
-              <LandingCountUp target={100} suffix="%" />
-            </div>
-            <div className="k">Earned on-chain</div>
-          </div>
-        </div>
       </div>
 
-      <LandingLedger />
+      {/* Real events or nothing (§4.36); the hero renders without waiting. */}
+      <Suspense fallback={null}>
+        <LandingLedger />
+      </Suspense>
     </section>
   );
 }
@@ -171,17 +173,17 @@ const PILLARS: readonly Pillar[] = [
   {
     no: "01",
     title: "Earned, not bought",
-    copy: "No paid placement. No sponsored grades. No buying your way to legendary. Every mark came from a real person who worked with you.",
+    copy: "No paid placement. No sponsored grades. Elite is earned through reputation, not purchased. Reviews and vouches build the record.",
   },
   {
     no: "02",
-    title: "Verified human",
-    copy: "Wallet on-chain. History on file. Community vouching baked in. Bot farms can't fake their way into a real reputation here.",
+    title: "Backed by members",
+    copy: "Members can verify a wallet, review their experience and vouch for people they know. Each signal adds context to a reputation.",
   },
   {
     no: "03",
     title: "Built in public",
-    copy: "Every review, every dispute, every attestation — on the record. No back-room moderation. No silent shadowbans.",
+    copy: "Explore the reviews, disputes and attestations available on each page. Read the record before deciding who to work with.",
   },
 ] as const;
 
@@ -213,12 +215,12 @@ interface LoopStep {
 const LOOP: readonly LoopStep[] = [
   { n: "Step 01", verb: "Discover", line: "Find real operators doing real work." },
   { n: "Step 02", verb: "Signal", line: "Vote, attest, or dispute." },
-  { n: "Step 03", verb: "Record", line: "Everything is tracked. Nothing disappears." },
-  { n: "Step 04", verb: "Compound", line: "Your accuracy builds your weight." },
+  { n: "Step 03", verb: "Record", line: "Reviews and attestations build a reputation record." },
+  { n: "Step 04", verb: "Compound", line: "Your participation builds a record over time." },
   {
     n: "Step 05",
     verb: "Access →",
-    line: "Higher trust unlocks reviews, disputes & attestations.",
+    line: "Your standing determines which actions are available.",
   },
 ] as const;
 
@@ -230,7 +232,7 @@ function Loop() {
           <LandingReveal as="p" className="bcc-ldg-eyebrow" style={{ marginBottom: 0 }}>
             The trust engine
           </LandingReveal>
-          <LandingReveal as="h2">Five moves. The chain remembers everything.</LandingReveal>
+          <LandingReveal as="h2">Five moves. Build a record of trust.</LandingReveal>
         </div>
         <LandingReveal as="p">
           Your signal earns its weight. Discover real operators, act on what you see, and compound the record over time.
@@ -240,7 +242,7 @@ function Loop() {
         {LOOP.map((step, i) => (
           <LandingReveal key={step.n} delayMs={i * 60} className="bcc-ldg-step" as="div">
             <div className="s">{step.n}</div>
-            <h4>{step.verb}</h4>
+            <h3>{step.verb}</h3>
             <p>{step.line}</p>
           </LandingReveal>
         ))}

@@ -34,8 +34,7 @@ describe("BottomSlot", () => {
     expect(h).toHaveClass(
       "fixed",
       "inset-x-4",
-      "bottom-[calc(var(--bcc-mobile-nav-total-h)+16px)]",
-      "md:bottom-6",
+      "bcc-bottom-slot",
       "z-40",
       "flex",
       "flex-col",

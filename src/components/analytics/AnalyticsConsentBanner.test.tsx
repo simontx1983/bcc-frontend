@@ -63,6 +63,38 @@ describe("AnalyticsConsentBanner", () => {
     expect(screen.queryByRole("region", { name: "Analytics" })).toBeNull();
   });
 
+  // UI audit A16 made the card compact. It is a privacy surface: its words,
+  // its link and the two answers' equal weight must not move with the layout.
+  it("keeps its exact wording, and the two answers carry the same weight", () => {
+    render(<AnalyticsConsentBanner />);
+    const region = screen.getByRole("region", { name: "Analytics" });
+    expect(region.querySelector("p")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "May we record which pages you open and a few actions, such as publishing a post, to see how the " +
+        "site is used? This uses PostHog. Page addresses are sent without query strings, and nothing is " +
+        "recorded unless you allow it. You can change this later on the Privacy page.",
+    );
+    expect(screen.getByRole("link", { name: "Privacy page" })).toHaveAttribute("href", "/privacy");
+    const allow = screen.getByRole("button", { name: "Allow" });
+    const decline = screen.getByRole("button", { name: "Decline" });
+    expect(allow.className).toBe(decline.className);
+    expect(allow.className).toMatch(/min-h-\[44px\]/);
+    // Question first, then the answers, for reading and Tab order.
+    expect(region.querySelector("p")!.compareDocumentPosition(allow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // BottomSlot centres on the PAGE, not the app shell's centre column, so a
+  // wide bar covered the sidebars (960px: 20/40px at 1440, 100/120px at
+  // 1280). One row only from xl, and never wider than 720px, which fits the
+  // centre column at every xl width with both sidebars.
+  it("goes to one row only from xl, capped at 720px, so it stays clear of the sidebars", () => {
+    render(<AnalyticsConsentBanner />);
+    const cls = screen.getByRole("region", { name: "Analytics" }).className;
+    expect(cls).toContain("xl:w-[min(720px,calc(100vw-3rem))]");
+    expect(cls).toContain("xl:flex-row");
+    expect(cls).not.toMatch(/(?:^|\s)(?:sm|md|lg):(?:flex-row|w-\[)/);
+    expect(cls).toContain("w-[min(460px,calc(100vw-2rem))]");
+  });
+
   it("stays hidden once a choice exists", () => {
     window.localStorage.setItem("bcc-analytics-consent", "denied");
     render(<AnalyticsConsentBanner />);

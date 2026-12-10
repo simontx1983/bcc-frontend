@@ -52,6 +52,7 @@ import {
   isAdminDenial,
   isAdminIdNotFound,
   isAdminToolUnavailable,
+  isCommittedValidatorResult,
   isOwnershipConflict,
 } from "@/lib/api/admin-errors";
 import { rateLimitedRetryDelay, retryRateLimitedRead } from "@/lib/api/errors";
@@ -78,7 +79,8 @@ const PAGE_SIZE = 25;
 
 export const ADMIN_VALIDATORS_QUERY_KEY_ROOT = ["admin", "validators"] as const;
 
-function retryAdminRead(failureCount: number, err: unknown): boolean {
+/** Shared with the other admin read hooks (useAdminHalls). */
+export function retryAdminRead(failureCount: number, err: unknown): boolean {
   if (isAdminDenial(err) || isAdminToolUnavailable(err) || isAdminIdNotFound(err)) return false;
   return retryRateLimitedRead(failureCount, err);
 }
@@ -300,7 +302,7 @@ export function useStartValidatorStepUp(pageId: number) {
     mutationFn: (body) => startValidatorStepUp(pageId, body),
     gcTime: SECRET_GC_TIME,
     onError: (err) => {
-      if (isOwnershipConflict(err)) refreshOwnershipReads(queryClient, pageId);
+      if (isOwnershipConflict(err) || isCommittedValidatorResult(err)) refreshOwnershipReads(queryClient, pageId);
     },
   });
 }
@@ -322,7 +324,7 @@ function useOwnershipWrite<TData, TVariables>(
     gcTime: SECRET_GC_TIME,
     onSuccess: () => refreshOwnershipReads(queryClient, pageId),
     onError: (err) => {
-      if (isOwnershipConflict(err)) refreshOwnershipReads(queryClient, pageId);
+      if (isOwnershipConflict(err) || isCommittedValidatorResult(err)) refreshOwnershipReads(queryClient, pageId);
     },
   });
 }

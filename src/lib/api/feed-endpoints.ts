@@ -19,6 +19,16 @@ export interface FeedQueryParams {
   cursor?: string | null;
   /** Items per page. Server caps at 50; default 20. */
   limit?: number;
+  /**
+   * `/feed/hot` only (contract §4 `GET /feed/hot`, `authored_only`):
+   * return only posts a person wrote (`status`, `photo`, `gif`, `review`,
+   * `blog_excerpt`, `announcement`), never the items the platform writes
+   * on a member's behalf (`watch_batch`, `page_claim`, `dispute_signed`).
+   * Sent as `authored_only=1`; omitted (the default) the request is
+   * byte-identical to the one before the flag existed. The server refuses
+   * it with a cursor, so callers pass it only on a first page.
+   */
+  authored_only?: boolean;
 }
 
 /**
@@ -144,6 +154,9 @@ function paramSearch(params: FeedQueryParams): URLSearchParams {
   }
   if (params.limit !== undefined) {
     search.set("limit", String(params.limit));
+  }
+  if (params.authored_only === true) {
+    search.set("authored_only", "1");
   }
   return search;
 }

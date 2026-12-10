@@ -18,18 +18,19 @@
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { formatJoinDate } from "@/lib/format";
 
 import { isScript, isTestFile, sourceFiles } from "./source-tree.testing";
 
-/** Code only: comments may still explain history. */
-function code(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
-}
-
-const RUNTIME = sourceFiles().filter(
-  (f) => isScript(f.rel) && !isTestFile(f.rel) && !f.rel.endsWith(".testing.ts"),
-);
+/**
+ * Runtime sources, code only: comments may still explain history. Stripped
+ * once, here at load: that is a TypeScript parse per file, which inside a
+ * test could outlast vitest's 5s timeout on a loaded machine.
+ */
+const RUNTIME = sourceFiles()
+  .filter((f) => isScript(f.rel) && !isTestFile(f.rel) && !f.rel.endsWith(".testing.ts"))
+  .map((f) => ({ rel: f.rel, code: stripComments(f.code, f.rel) }));
 
 describe("formatJoinDate: month and year, never a day", () => {
   it("a full timestamp and a month-truncated one read the same month", () => {
@@ -58,7 +59,7 @@ describe("joined_at is only read through formatJoinDate", () => {
     for (const f of RUNTIME) {
       // Type declarations (the fields themselves) live here.
       if (f.rel === "lib/api/types.ts") continue;
-      const src = code(f.code);
+      const src = f.code;
       const re = /\bjoined_at\b/g;
       let m: RegExpExecArray | null;
       while ((m = re.exec(src)) !== null) {
@@ -75,7 +76,7 @@ describe("joined_at is only read through formatJoinDate", () => {
   it("the profile computes no account age, and the 'JUST CLOCKED IN' frame is gone", () => {
     const page = RUNTIME.find((f) => f.rel === "app/(main)/(app)/u/[handle]/page.tsx");
     expect(page, "profile page not found").toBeDefined();
-    const src = code(page?.code ?? "");
+    const src = page?.code ?? "";
     for (const gone of ["JUST CLOCKED IN", "D AGO", "joinedAgeDays", "isColdOperator", "86_400_000"]) {
       expect(src, gone).not.toContain(gone);
     }
@@ -88,7 +89,7 @@ describe("a post body's verified_at is never read", () => {
       /^(components\/(feed|post|posts)\/|lib\/og\/|app\/\(main\)\/\(detail\)\/)/.test(f.rel),
     );
     expect(scoped.length).toBeGreaterThan(0);
-    const readers = scoped.filter((f) => /\bverified_at\b/.test(code(f.code))).map((f) => f.rel);
+    const readers = scoped.filter((f) => /\bverified_at\b/.test(f.code)).map((f) => f.rel);
     expect(readers).toEqual([]);
   });
 });

@@ -124,6 +124,13 @@ export interface AuthorBadgeProps {
    */
   nameStyle?: "default" | "caps" | undefined;
   /**
+   * Wrap the name in a heading. "h1" where the author line IS the page's
+   * heading: the post permalink (PostDetail), whose title is "<name> on
+   * Blue Collar Crypto". Unset adds no element, so every other byline
+   * keeps its DOM.
+   */
+  nameAs?: "h1" | undefined;
+  /**
    * "trust" swaps the rank chip for the Handoff v1 TrustChip — tier dot +
    * tier word + the author's server trust score ("TRUSTED 72"), dev
    * notes 33/35. Unlike the rank chip it also renders for new members
@@ -150,6 +157,7 @@ function AuthorBadgeImpl({
   hovercard = true,
   showRank = true,
   nameStyle = "default",
+  nameAs,
   chip = "rank",
   className,
 }: AuthorBadgeProps) {
@@ -209,13 +217,21 @@ function AuthorBadgeImpl({
   const nameNode = asLink ? (
     <Link
       href={`/u/${author.handle}` as Route}
-      className={`${nameClass} hover:underline`}
+      // 44px tall to a tap (B-10): `truncate` clips a ::before, so the box
+      // grows by 9px of padding each way and the negative margin keeps the
+      // layout. `relative` puts it above the @handle line under it, which
+      // goes to the same profile.
+      className={`${nameClass} relative -my-[9px] py-[9px] hover:underline`}
     >
       {nameText}
     </Link>
   ) : (
     <span className={nameClass}>{nameText}</span>
   );
+  // `flex min-w-0` keeps the name a flex item inside the heading, so its
+  // `truncate` and 44px tap box behave as without one; Tailwind's preflight
+  // resets the heading's own font and margin, so the look is the name's.
+  const nameSlot = nameAs === "h1" ? <h1 className="flex min-w-0">{nameNode}</h1> : nameNode;
 
   const avatarNode = (
     <Avatar
@@ -243,7 +259,7 @@ function AuthorBadgeImpl({
       {avatarNode}
       <div className="flex min-w-0 flex-col">
         <div className="flex min-w-0 items-center gap-1.5">
-          {nameNode}
+          {nameSlot}
           {operatorPill}
           {inlineAdornments}
         </div>
@@ -296,7 +312,10 @@ function AuthorBadgeImpl({
     <div
       className={`flex w-full items-start justify-between gap-3 ${className ?? ""}`}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+      {/* gap-y-3.5: when the chips wrap under the identity (below sm),
+          14px between the rows keeps the avatar's and the chip's 44px tap
+          areas from overlapping (B-10). From sm up the row never wraps. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-3.5 sm:flex-nowrap">
         {hovercard ? (
           <span
             ref={hover.triggerRef}

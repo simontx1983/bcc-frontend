@@ -51,9 +51,11 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
+import { BUTTON_GATED, BUTTON_LOCKED } from "@/components/ui/button-roles";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
 // so its chunk stays out of the profile bundle until then.
@@ -355,16 +357,22 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   return (
     <section
       aria-label="Vouch, back and report"
-      className="grid grid-cols-1 justify-items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      className="grid grid-cols-1 justify-items-start gap-2 sm:grid-cols-3"
     >
       {/* §J trust-not-adversarial weighting (per 2026-05-13 UX review):
-          VOUCH + BACK occupy the 2fr left column at peer prominence;
-          REPORT occupies the 1fr right column at quieter weight. The visual
-          hierarchy reads "trust signals are the headline, the moderation
-          path is the quiet right channel." Mobile collapses to a single
-          column with reading order: VOUCH → BACK → REPORT — the
-          trust buttons stack above the moderation action so the hierarchy
-          survives the reflow. */}
+          VOUCH and BACK read as the headline, REPORT as the quieter
+          moderation path — carried by tone and size (`size="secondary"`
+          keeps REPORT at the smaller label), not by column width. Three
+          equal columns, one button each, in reading order VOUCH → BACK →
+          REPORT; a phone collapses to one column in the same order.
+
+          It was a 2fr/1fr grid with VOUCH and BACK stacked in the wide
+          column and REPORT in the narrow one: at desktop widths that put
+          BACK alone on a second row with an empty cell beside it (second
+          pass, 2026-12-08). The earlier wrapper that stacked VOUCH over
+          BACK fixed REPORT wrapping under VOUCH (member header review,
+          2026-12-03) by creating that orphan; equal columns need no
+          wrapper, so neither can happen. */}
       {props.canVouch !== undefined && (
         <ActionButton
           label={
@@ -527,6 +535,8 @@ function ActionButton({
   // Hooks run before the §N7 structural-deny early return so React's
   // rules-of-hooks ordering invariant holds across renders.
   const prevIsCast = useRef(isCast);
+  // Ties the locked button to its visible reason for assistive tech.
+  const reasonId = useId();
   const [flashing, setFlashing] = useState(false);
   useEffect(() => {
     if (!prevIsCast.current && isCast) {
@@ -548,7 +558,12 @@ function ActionButton({
   }
 
   const isEnabled = permission.allowed && onClick !== undefined && !isPending;
-  const className = buttonClassFor(tone, isCast, !isEnabled, size);
+  // Locked (not allowed, or nothing to do) takes the gated look. Busy (a
+  // request in flight) keeps its tone and dims with BUTTON_LOCKED, as
+  // BUTTON_GATED's docblock says: a gated look there flashed "locked" at a
+  // viewer who had just pressed it.
+  const isLocked = !permission.allowed || onClick === undefined;
+  const className = `${buttonClassFor(tone, isCast, isLocked, size)}${isPending && !isLocked ? ` ${BUTTON_LOCKED}` : ""}`;
 
   // Description renders ONLY when the button is enabled — on disabled
   // states the unlock_hint is the operator-actionable copy, and stacking
@@ -577,13 +592,16 @@ function ActionButton({
         disabled={!isEnabled}
         aria-disabled={!isEnabled}
         aria-busy={isPending}
+        aria-describedby={showUnlockHint ? reasonId : undefined}
         onClick={onClick}
         className={`${className} ${flashClass}`}
       >
         {showPrimaryNudge && (
+          // mr-0: `.bcc-btn`'s 8px gap already spaces it from the label;
+          // the dot's own 8px margin doubled it.
           <span
             aria-hidden
-            className="bcc-rail-dot mr-2"
+            className="bcc-rail-dot mr-0"
             style={{ background: "var(--safety)" }}
           />
         )}
@@ -598,33 +616,34 @@ function ActionButton({
         </p>
       )}
       {showUnlockHint && (
-        <p
-          className="bcc-mono pl-1 leading-snug text-bcc-text-safety"
-          style={{ fontSize: "10px", letterSpacing: "0.14em" }}
-        >
-          {permission.unlock_hint}
-        </p>
+        // Guidance, not a warning: the shared visible reason (F-321), linked
+        // to the button by aria-describedby. Was a hand-styled safety-orange
+        // line that read as an error (credibility audit 2026-12-03, #4).
+        <DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>
       )}
     </div>
   );
 }
 
-// Brutalist hover treatment — a sharp 2px safety-orange shadow offset
-// 3px down-right (no blur, no soft fade) plus a letter-spacing pop
-// from 0.18em → 0.22em over 80ms. Reads as "the button just hardened
-// under your cursor." Disabled buttons skip the pop. Motion-safe gate
-// keeps reduced-motion users at neutral.
-const BASE_BUTTON_CLASS =
-  "bcc-mono inline-flex w-full items-center justify-center tracking-[0.18em] transition motion-safe:hover:tracking-[0.22em] motion-safe:hover:shadow-[3px_3px_0_0_var(--safety)] disabled:cursor-not-allowed disabled:motion-safe:hover:tracking-[0.18em] disabled:motion-safe:hover:shadow-none";
+// The shared button (UI audit A9 phase 1b): `.bcc-btn`'s corners, stencil
+// label and motion, like the Hall controls, Message and the claim CTA
+// beside it, filling its grid column. It was a square mono box with its own
+// hover (a safety-orange offset shadow and a letter-spacing pop), so the
+// cluster read as a different system from every other button on the page.
+// Every size is a 44px box (B-10).
+const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";
 
 /** Size drives padding + label-size weight per the §J trust-not-adversarial
- *  hierarchy: "primary" tones (vouch / back) ship the larger box;
- *  "secondary" tones (dispute / report) stay quieter and sit in the right
- *  column of the 2fr/1fr grid. */
+ *  hierarchy: "primary" tones (vouch / back) take `.bcc-btn`'s 13px label,
+ *  as the roles do; "secondary" tones (report) stay quieter at 11px and sit
+ *  in the right column of the 2fr/1fr grid. */
 const SIZE_CLASS: Record<ActionSize, string> = {
-  primary:   "px-4 py-3 text-sm",
-  secondary: "px-3 py-2 text-[11px]",
+  primary: "px-5",
+  secondary: "px-4 text-[11px]",
 };
+
+/** `.bcc-btn` sets `border: none`; the tones' 1px edge needs its style set too. */
+const SOLID_EDGE = "border-solid";
 
 function buttonClassFor(
   tone: ActionTone,
@@ -634,10 +653,17 @@ function buttonClassFor(
 ): string {
   const sizeClass = SIZE_CLASS[size];
   if (isDisabled) {
-    // Disabled state reads as quiet, not exclusionary. The
-    // unlock_hint below the button carries the path forward.
-    return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-muted`;
+    // Locked: visible but disabled (§N7), with the unlock_hint below
+    // carrying the path forward. The shared gated look (button-roles):
+    // readable secondary text and a dashed edge that says "locked", not
+    // "empty", at the size the button has when it unlocks. It was muted
+    // text on the faint app border, which a signed-out visitor read as
+    // three empty grey boxes (credibility audit 2026-12-03, #4). The
+    // coordinator's call on 2026-12-03 lifts this control out of E3's
+    // "disabled controls stay muted".
+    return `${BASE_BUTTON_CLASS} ${sizeClass} ${BUTTON_GATED}`;
   }
+  const base = `${BASE_BUTTON_CLASS} ${sizeClass} ${SOLID_EDGE}`;
   if (isCast) {
     // Already cast — action remains enabled (the click revokes).
     // Verified border + verified label signal completion: the attestation
@@ -646,8 +672,10 @@ function buttonClassFor(
     // No verified fill behind that label. A verified tint under verified text
     // lifts the background toward the text and costs ~0.9 of contrast — on a
     // dark card it lands at 4.16:1. The hover feedback is a neutral surface
-    // wash, which changes the background without closing that gap.
-    return `${BASE_BUTTON_CLASS} ${sizeClass} border border-verified/60 text-verified hover:bg-bcc-surface-hover`;
+    // wash, which changes the background without closing that gap: the
+    // RAISED surface (4.72:1 in dark), as `.bcc-btn-vouch-on:hover` uses.
+    // `--bcc-surface-hover` measured 4.44:1 under verified text.
+    return `${base} border border-verified/60 text-verified hover:bg-bcc-surface-raised`;
   }
   switch (tone) {
     case "conviction":
@@ -668,16 +696,16 @@ function buttonClassFor(
       //
       // This stays distinct from the cast state above, which is verified
       // border + verified tint + verified text.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-text bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-text bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
     case "utility":
       // Report — least prominent. Functional moderation surface,
       // not a primary trust signal.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-secondary hover:bg-bcc-surface-hover`;
+      return `${base} border border-bcc-border text-bcc-text-secondary hover:bg-bcc-surface-hover`;
     case "positive":
     default:
       // Vouch — primary positive action. Always available to
       // eligible viewers.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
   }
 }
 

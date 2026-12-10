@@ -34,7 +34,7 @@
 import { CheckCircle2, ChevronDown } from "lucide-react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   getPublicWalletNonce,
@@ -51,8 +51,10 @@ import {
   humanizeWalletProviderError,
   signWalletChallenge,
   walletHintFor,
+  walletInstallUrl,
   type WalletConnection,
 } from "@/lib/wallet/dispatch";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 
 // ─────────────────────────────────────────────────────────────────────
 // Chain options — full catalog of providers BCC has signing flows for
@@ -144,6 +146,8 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The chain type whose wallet wasn't installed, for the phone step. */
+  const [notInstalled, setNotInstalled] = useState<WalletChainType | null>(null);
   /** Which of a sign-up's two prompts is running; 0 when none is. */
   const [step, setStep] = useState<0 | 1 | 2>(0);
   /** Set once a sign-up created the account but signing in did not finish. */
@@ -166,11 +170,14 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
   }, [unfinishedSeq]);
 
   const selectedChain = findWalletChain(chainSlug);
+  /** The "SIGNS WITH …" line describes the chain select (B-09). */
+  const walletHintId = useId();
   const isSignup = props.mode === "signup";
   const buttonLabel = isSignup ? "Sign up with wallet" : "Sign in with wallet";
 
   async function run() {
     setError(null);
+    setNotInstalled(null);
 
     if (selectedChain === undefined) {
       setError("Pick a supported chain.");
@@ -213,6 +220,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
         markUnfinished(progress.created, err);
       } else {
         setError(humanizeError(err));
+        setNotInstalled(walletInstallUrl(err) !== null ? chainType : null);
       }
     } finally {
       setPending(false);
@@ -291,6 +299,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
                 value={chainSlug}
                 onChange={(e) => setChainSlug(e.target.value)}
                 disabled={pending || props.disabled === true}
+                aria-describedby={selectedChain !== undefined ? walletHintId : undefined}
                 className="bcc-auth-input bcc-auth-select"
               >
                 {GROUPED_CHAINS.map((group) => (
@@ -332,11 +341,14 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
             </p>
           )}
 
+          {/* The chain select's description, read with it. It was a live
+              region, so a screen reader repeated it on every page load and
+              chain change (B-09). */}
           {selectedChain !== undefined && (
             <p
+              id={walletHintId}
               className="bcc-mono"
               style={{ textAlign: "center", fontSize: 10, letterSpacing: "0.18em", color: "var(--bcc-text-secondary)" }}
-              aria-live="polite"
             >
               {walletHintFor(selectedChain.chainType)}
             </p>
@@ -345,6 +357,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
           {error !== null && (
             <p role="alert" className="bcc-auth-error">{error}</p>
           )}
+          {notInstalled !== null && <OpenInWalletApp chainType={notInstalled} />}
         </div>
       )}
 

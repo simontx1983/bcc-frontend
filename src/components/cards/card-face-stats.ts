@@ -7,6 +7,34 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
+import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
+import { validatorChainLabel } from "@/lib/validators/chain-catalog";
+
+/** The trust score's stat key, on member and entity cards alike. */
+export const TRUST_STAT_KEY = "trust";
+
+/**
+ * Whether nothing has ever moved the card's trust score: the server's
+ * answer (`score_state`, contract §3.2), never worked out from
+ * `trust_score === 50`. Only `"unscored"` counts. An absent key (a
+ * community card, which has no trust score, or a build from before the
+ * field) and `null` (the server could not tell) both render the number,
+ * as before.
+ */
+export function scoreIsUnscored(card: Pick<Card, "score_state">): boolean {
+  return card.score_state === "unscored";
+}
+
+/**
+ * The trust stat as a face shows it: the server's number, or the words
+ * while nothing has moved it. `raw` goes with the number, so nothing can
+ * read the baseline 50 back off the stat. The format stays `score`: a
+ * detail header leaves `text` stats out, and Trust always shows.
+ */
+function presentTrust(stat: CardStat, card: Card): CardStat {
+  if (stat.key !== TRUST_STAT_KEY || !scoreIsUnscored(card)) return stat;
+  return { key: stat.key, label: stat.label, value: CARD_NO_SCORE_YET, format: stat.format };
+}
 
 /**
  * Audience counts live in the nameplate, not the stats grid — an audience
@@ -55,7 +83,9 @@ export function splitStats(card: Card): {
     return { audience: [], grid: hallGrid(card.stats) };
   }
   const audience = card.stats.filter((s) => AUDIENCE_STAT_KEYS.has(s.key));
-  const grid = card.stats.filter((s) => !AUDIENCE_STAT_KEYS.has(s.key));
+  const grid = card.stats
+    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key))
+    .map((s) => presentTrust(s, card));
 
   const engagement = card.member_dossier?.engagement;
   if (
@@ -97,8 +127,9 @@ export function cardFaceStats(card: Card): CardStat[] {
  * Card doctrine (Phillip, 2026-11-23, F-563): the four person/entity
  * families say their family word (VALIDATOR, PROJECT, CREATOR, MEMBER).
  * A COMMUNITY-family card says WHICH kind of community it is, from the
- * server's `kicker` (§3.2.4: CHAIN HALL, HOLDER COMMUNITY, DELEGATOR
- * COMMUNITY, SYSTEM COMMUNITY, COMMUNITY), still in the community colour,
+ * server's `kicker` (§3.2.4: CHAIN HALL, TOPIC HALL or HALL for a Hall
+ * by its kind (bcc-trust #908), HOLDER GROUP, DELEGATOR GROUP, SYSTEM
+ * COMMUNITY, COMMUNITY), still in the community colour,
  * so the family stays readable. A Hall card used to say "COMMUNITY" on a
  * page titled HALL. No kicker → "community". Server copy, rendered as is.
  */
@@ -106,4 +137,55 @@ export function cardHeaderWord(card: Card): string {
   if (card.card_kind !== "community") return card.card_kind;
   const kicker = card.kicker?.trim() ?? "";
   return kicker !== "" ? kicker : "community";
+}
+
+/**
+ * Chain slug for the header pill, or null.
+ *
+ * Validators carry it on the crest; communities carry it on the dossier.
+ * There is deliberately NO fallback: the old band printed a literal
+ * "BCC" whenever the crest wasn't chain-keyed, which put a meaningless
+ * word in the card's most prominent slot. Empty means empty.
+ */
+export function chainSlug(card: Card): string | null {
+  if (card.card_kind === "community") {
+    const tag = card.community_dossier?.chain_tag ?? null;
+    return tag !== null && tag !== "" ? tag : null;
+  }
+  if (card.crest.background_kind === "chain" && card.crest.background_value !== "") {
+    return card.crest.background_value;
+  }
+  return null;
+}
+
+/**
+ * Whether the indexer generated the card's handle when it minted the page
+ * (`handle_is_machine_made`, contract §3.2), rather than a person choosing
+ * it. Only `true` counts: `false` and an absent key (member and community
+ * cards, which never carry it, and builds from before the field) are a
+ * chosen handle, shown as before.
+ */
+export function handleIsMachineMade(card: Pick<Card, "handle_is_machine_made">): boolean {
+  return card.handle_is_machine_made === true;
+}
+
+/**
+ * What a surface shows where a machine-made handle would have gone: the
+ * page's chain ("Cosmos Hub"), or null. Contract §3.2: the `name` is the
+ * identity and a machine-made handle is a URL, so it is never printed as
+ * "@red-lion-cosmos-yjsle0"; links keep using it.
+ *
+ * Null for a chosen handle (the surface shows "@handle", as before), and
+ * for a machine-made one when the card names no single chain: then the
+ * line is simply left out, never filled with the slug.
+ *
+ * The chain comes from the card, never from the slug: the crest's chain
+ * (`chainSlug`), else the unclaimed page's claim target. A claimed page
+ * whose crest is keyed by tier carries no chain, so it shows none.
+ */
+export function machineHandleChainLabel(card: Card): string | null {
+  if (!handleIsMachineMade(card)) return null;
+  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
+  if (slug === "") return null;
+  return validatorChainLabel(slug) ?? slug.toUpperCase();
 }

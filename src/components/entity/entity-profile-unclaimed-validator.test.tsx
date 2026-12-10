@@ -12,7 +12,6 @@
  */
 
 import { cleanup, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 function stub(name: string) {
@@ -60,14 +59,10 @@ vi.mock("@/components/entity/panels/CardWatchersPanel", () => ({
 }));
 vi.mock("@/components/entity/LockedStreamPanel", () => ({ LockedStreamPanel: stub("locked") }));
 vi.mock("@/components/layout/FileRail", () => ({ FileRail: stub("rail") }));
-vi.mock("@/components/layout/PageHero", () => ({
-  PageHero: ({ card, actions }: { card: ReactNode; actions: ReactNode }) => (
-    <div>
-      {card}
-      {actions}
-    </div>
-  ),
-}));
+// The shared detail header's own pieces (Site Structure A §12): not under test here.
+vi.mock("@/components/cards/Crest", () => ({ Crest: stub("crest") }));
+vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: stub("watch") }));
+vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: stub("standing") }));
 vi.mock("@/components/messages/MessageValidatorButton", () => ({
   MessageValidatorButton: stub("message-validator"),
 }));
@@ -112,6 +107,8 @@ function card(overrides: Record<string, unknown>) {
       can_report: { allowed: true, unlock_hint: null },
     },
     links: { self: "/v/anvil" },
+    bio: "",
+    crest: { initials: "AV", monogram_color: "#777777", background_kind: "tier", background_value: "neutral", image_url: null },
     ...overrides,
   } as never;
 }

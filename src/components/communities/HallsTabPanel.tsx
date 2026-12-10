@@ -8,10 +8,12 @@
  * bolting on client-side router state. Every link this panel builds
  * keeps `tab=halls`.
  *
- * Filter UI: a strip of chain chips (All + the §B4 home-chain set).
+ * The chain filter, the name search and the intro are the page's
+ * (/communities' filters and the Halls type's lede); this panel draws the
+ * results and the pager.
  *
- * Pagination: backend offset pagination (per §1.5) — Prev / Next links
- * bump the `page` query param.
+ * Pagination: backend offset pagination (per §1.5) — PagerNavLinks' PREV /
+ * NEXT links bump the `page` query param.
  *
  * Auth: anon allowed. When a session exists the bearer is forwarded so
  * each item's `viewer_membership` block is populated.
@@ -22,25 +24,10 @@ import Link from "next/link";
 
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { hallsTabHref } from "@/components/communities/halls-tab-href";
-import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
 import type { Card, HallItem, HallsResponse } from "@/lib/api/types";
-
-interface ChainFilter {
-  /** URL value; null = "All" (no filter). */
-  value: string | null;
-  label: string;
-}
-
-const CHAIN_FILTERS: ReadonlyArray<ChainFilter> = [
-  { value: null,        label: "All" },
-  { value: "cosmos",    label: "Cosmos" },
-  { value: "osmosis",   label: "Osmosis" },
-  { value: "injective", label: "Injective" },
-  { value: "ethereum",  label: "Ethereum" },
-  { value: "solana",    label: "Solana" },
-];
 
 /** One read of the Halls list. The page holds it so the tab can show the total. */
 export interface HallsLoad {
@@ -49,6 +36,11 @@ export interface HallsLoad {
   fetchError: string | null;
 }
 
+/**
+ * The server-rendered Halls list. A name search isn't read here: it runs
+ * in the browser (CommunitySearchResults, useHallsSearch), so each
+ * visitor's search is rate-limited on its own.
+ */
 export async function loadHalls({
   chain,
   page,
@@ -70,57 +62,55 @@ export async function loadHalls({
     );
   } catch (err) {
     result = null;
-    // §γ — copy is keyed on err.code; never render err.message.
-    fetchError = humanizeCode(
-      err,
-      {
-        bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-        bcc_unavailable: "Halls are temporarily unavailable. Try again shortly.",
-      },
-      "Couldn't load Halls. Try again in a moment.",
-    );
+    fetchError = hallsFailureCopy(err);
   }
   return { result, fetchError };
 }
 
-export function HallsTabPanel({ chain, load }: { chain: string | null; load: HallsLoad }) {
+/** What a failed Halls read says; copy is keyed on the code (§γ), never the message. */
+export function hallsFailureCopy(err: unknown): string {
+  return humanizeCode(
+    err,
+    {
+      bcc_rate_limited: "Loading too fast — give it a moment and try again.",
+      bcc_unavailable: "Halls are temporarily unavailable. Try again shortly.",
+    },
+    "Couldn't load Halls. Try again in a moment.",
+  );
+}
+
+export function HallsTabPanel({ chain, load, q = "" }: { chain: string | null; load: HallsLoad; q?: string }) {
   const { result, fetchError } = load;
   const items = result?.items ?? [];
   const pagination = result?.pagination ?? null;
 
   return (
     <>
-      <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-        {/*
-          Set a primary Hall from that Hall's own page, next to Join; there
-          is no settings surface for it.
-        */}
-        <p className="max-w-2xl font-serif text-bcc-text-secondary">
-          Per-chain rooms where members organize, hang, and bias their
-          feeds. Open a Hall to join it, and set one as your primary from
-          that Hall&rsquo;s page; you can hold membership in many.
-        </p>
-      </section>
-
-      <section className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
-        <ChainFilterStrip activeChain={chain} />
-      </section>
-
-      <section className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+      <section aria-labelledby="hall-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
+        <h2 id="hall-results-heading" className="sr-only">Hall results</h2>
         {fetchError !== null ? (
           <p role="alert" className="bcc-mono text-bcc-text-error">
             {fetchError}
           </p>
         ) : items.length === 0 ? (
-          <EmptyState chain={chain} />
+          q !== "" ? (
+            <div className="bcc-panel p-8 text-center">
+              <h2 className="bcc-stencil text-2xl">No matching Halls.</h2>
+              <p className="mt-3 text-bcc-text-secondary">Try a different name or clear the filters.</p>
+            </div>
+          ) : <EmptyState chain={chain} />
         ) : (
           <HallsList items={items} />
         )}
       </section>
 
       {pagination !== null && pagination.total_pages > 1 && (
-        <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-          <Pagination chain={chain} pagination={pagination} />
+        <section className="mx-auto max-w-[1440px] px-6 sm:px-8">
+          <PagerNavLinks
+            page={pagination.page}
+            totalPages={pagination.total_pages}
+            hrefFor={(target) => hallsTabHref({ chain, page: target, q })}
+          />
         </section>
       )}
     </>
@@ -130,35 +120,6 @@ export function HallsTabPanel({ chain, load }: { chain: string | null; load: Hal
 // ─────────────────────────────────────────────────────────────────────
 // Sub-components
 // ─────────────────────────────────────────────────────────────────────
-
-function ChainFilterStrip({ activeChain }: { activeChain: string | null }) {
-  // The pills are drawn at ~30px; HIT_AREA_44 makes each tap target 44px
-  // without changing that (F-317 M-gr3, same as /communities). gap-y-4
-  // keeps the areas of a wrapped row clear of the row above.
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
-      {CHAIN_FILTERS.map((filter) => {
-        const isActive = filter.value === activeChain;
-        const href = hallsTabHref({ chain: filter.value });
-        return (
-          <Link
-            key={filter.label}
-            href={href}
-            aria-current={isActive ? "page" : undefined}
-            className={
-              `${HIT_AREA_44} bcc-mono rounded-full px-3 py-1.5 text-[11px] tracking-[0.16em] transition ` +
-              (isActive
-                ? "bg-ink text-cardstock"
-                : "border border-cardstock-edge/40 bg-cardstock text-ink-soft hover:border-cardstock-edge hover:text-ink")
-            }
-          >
-            {filter.label.toUpperCase()}
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
 
 /**
  * The same community card as every other list (Phillip: one card
@@ -284,50 +245,5 @@ function EmptyState({ chain }: { chain: string | null }) {
           : "Halls are how members of the same chain or scene cluster up. None on the books yet — first one's coming."}
       </p>
     </div>
-  );
-}
-
-function Pagination({
-  chain,
-  pagination,
-}: {
-  chain: string | null;
-  pagination: { page: number; total_pages: number };
-}) {
-  const { page, total_pages } = pagination;
-
-  const hasPrev = page > 1;
-  const hasNext = page < total_pages;
-
-  return (
-    <nav className="flex items-center justify-between" aria-label="Pagination">
-      {hasPrev ? (
-        <Link
-          href={hallsTabHref({ chain, page: page - 1 })}
-          rel="prev"
-          className="bcc-mono text-bcc-text-secondary hover:underline"
-        >
-          ← Previous
-        </Link>
-      ) : (
-        <span className="bcc-mono text-bcc-text-muted">← Previous</span>
-      )}
-
-      <span className="bcc-mono text-[10px] text-bcc-text-secondary">
-        PAGE {page} / {total_pages}
-      </span>
-
-      {hasNext ? (
-        <Link
-          href={hallsTabHref({ chain, page: page + 1 })}
-          rel="next"
-          className="bcc-mono text-bcc-text-secondary hover:underline"
-        >
-          Next →
-        </Link>
-      ) : (
-        <span className="bcc-mono text-bcc-text-muted">Next →</span>
-      )}
-    </nav>
   );
 }

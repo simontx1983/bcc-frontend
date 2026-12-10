@@ -11,6 +11,13 @@ import { redirect } from "next/navigation";
 
 import { SignupPageClient } from "@/app/(auth)/signup/SignupPageClient";
 import { authOptions } from "@/lib/auth";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
+
+export const metadata = staticPageMetadata({
+  title: "Create an account",
+  description: "Create an account on Blue Collar Crypto: trust, identity, and reputation for crypto operators.",
+  path: "/signup",
+});
 
 export default async function SignupPage() {
   const session = await getServerSession(authOptions);
