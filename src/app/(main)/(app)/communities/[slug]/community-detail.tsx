@@ -42,6 +42,7 @@ import {
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { HallChainProfile } from "@/components/halls/HallChainProfile";
 import { HallMembershipControls } from "@/components/halls/HallMembershipControls";
+import { StructuredData } from "@/components/seo/StructuredData";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { getGroup } from "@/lib/api/groups-detail-endpoints";
@@ -49,6 +50,8 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, HallDetailResponse } from "@/lib/api/types";
+import { appOrigin } from "@/lib/app-origin";
+import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 
 /** The routed tabs. Collections and Validators are in-page only. */
 export type CommunityRouteTab = "stream" | "about" | "members";
@@ -87,69 +90,85 @@ export async function CommunityDetail({
   const hall = group.type === "hall" ? await getHall(slug, token).catch(() => null) : null;
   const urlBase = `/communities/${slug}`;
   const sharePath = isStream ? `/communities/${encodeURIComponent(slug)}` : undefined;
+  // The trail is the stream tab's alone (the community's canonical page), and
+  // never for a secret group, whose page a crawler cannot reach anyway.
+  const breadcrumbs =
+    sharePath !== undefined && group.privacy !== "secret"
+      ? buildBreadcrumbList(appOrigin(), [
+          { name: "Home", path: "/" },
+          { name: "Communities", path: "/communities" },
+          { name: group.name, path: sharePath },
+        ])
+      : null;
 
   if (hall === null) {
     return (
+      <>
+        <StructuredData graph={breadcrumbs} />
+        <GroupDetailShell
+          group={group}
+          initialTab={initialTab}
+          urlBase={urlBase}
+          {...(sharePath !== undefined ? { sharePath } : {})}
+          backHref="/communities"
+          backLabel="Communities"
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <StructuredData graph={breadcrumbs} />
       <GroupDetailShell
         group={group}
         initialTab={initialTab}
         urlBase={urlBase}
         {...(sharePath !== undefined ? { sharePath } : {})}
-        backHref="/communities"
-        backLabel="Communities"
+        backHref={HALLS_TAB_HREF}
+        backLabel="Halls"
+        // Chain identity + "About this chain" block (contract v1.73,
+        // additive) lives INSIDE the About tab. Self-hides when the Hall
+        // has no chain_profile. The empty containerClassName lets it fill
+        // the About panel column (the shell already applies the gutter).
+        aboutSupplement={
+          <HallChainProfile chainProfile={hall.chain_profile} containerClassName="" />
+        }
+        // The detail header carries the controls themselves (join, primary
+        // set / clear); what they mean sits in the side column.
+        actions={<HallMembershipControls groupId={hall.id} membership={hall.viewer_membership} />}
+        side={
+          <SideBlock title="Your status here">
+            <p className="text-[15px] leading-relaxed text-bcc-text-secondary">{HALL_STATUS_COPY}</p>
+          </SideBlock>
+        }
+        // Only pass a panel when there is something in it — GroupTabs hides
+        // the tab otherwise, so a chain with nothing indexed shows the usual
+        // three rather than two empty rooms.
+        {...(hall.collections.length > 0
+          ? {
+              collectionsPanel: (
+                <HallCollectionsPanel
+                  chain={hall.chain}
+                  collections={hall.collections}
+                  collectionCount={hall.collection_count}
+                />
+              ),
+            }
+          : {})}
+        {...(hall.validators.length > 0
+          ? {
+              validatorsPanel: (
+                <HallValidatorsPanel
+                  chain={hall.chain}
+                  validators={hall.validators}
+                  validatorCount={hall.validator_count}
+                />
+              ),
+            }
+          : {})}
       />
-    );
-  }
-
-  return (
-    <GroupDetailShell
-      group={group}
-      initialTab={initialTab}
-      urlBase={urlBase}
-      {...(sharePath !== undefined ? { sharePath } : {})}
-      backHref={HALLS_TAB_HREF}
-      backLabel="Halls"
-      // Chain identity + "About this chain" block (contract v1.73,
-      // additive) lives INSIDE the About tab. Self-hides when the Hall
-      // has no chain_profile. The empty containerClassName lets it fill
-      // the About panel column (the shell already applies the gutter).
-      aboutSupplement={
-        <HallChainProfile chainProfile={hall.chain_profile} containerClassName="" />
-      }
-      // The detail header carries the controls themselves (join, primary
-      // set / clear); what they mean sits in the side column.
-      actions={<HallMembershipControls groupId={hall.id} membership={hall.viewer_membership} />}
-      side={
-        <SideBlock title="Your status here">
-          <p className="text-[15px] leading-relaxed text-bcc-text-secondary">{HALL_STATUS_COPY}</p>
-        </SideBlock>
-      }
-      // Only pass a panel when there is something in it — GroupTabs hides
-      // the tab otherwise, so a chain with nothing indexed shows the usual
-      // three rather than two empty rooms.
-      {...(hall.collections.length > 0
-        ? {
-            collectionsPanel: (
-              <HallCollectionsPanel
-                chain={hall.chain}
-                collections={hall.collections}
-                collectionCount={hall.collection_count}
-              />
-            ),
-          }
-        : {})}
-      {...(hall.validators.length > 0
-        ? {
-            validatorsPanel: (
-              <HallValidatorsPanel
-                chain={hall.chain}
-                validators={hall.validators}
-                validatorCount={hall.validator_count}
-              />
-            ),
-          }
-        : {})}
-    />
+    </>
   );
 }
 

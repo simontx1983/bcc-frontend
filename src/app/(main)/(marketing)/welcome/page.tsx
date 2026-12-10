@@ -1,5 +1,8 @@
 import { FloorIntro } from "@/components/landing/FloorIntro";
+import { StructuredData } from "@/components/seo/StructuredData";
+import { appOrigin } from "@/lib/app-origin";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
+import { buildSiteGraph } from "@/lib/seo/site-jsonld";
 
 /**
  * /welcome — the guest landing page (Direction A "LEDGER"). Anon `/`
@@ -21,5 +24,10 @@ export const metadata = staticPageMetadata({
 });
 
 export default function WelcomePage() {
-  return <FloorIntro />;
+  return (
+    <>
+      <StructuredData graph={buildSiteGraph(appOrigin())} />
+      <FloorIntro />
+    </>
+  );
 }

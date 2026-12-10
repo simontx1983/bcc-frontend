@@ -53,6 +53,7 @@ import { DETAIL_CONTAINER } from "@/components/detail/DetailLayout";
 import { FileRail } from "@/components/layout/FileRail";
 import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
 import { ProfileTabs } from "@/components/profile/ProfileTabs";
+import { StructuredData } from "@/components/seo/StructuredData";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -69,6 +70,7 @@ import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canoni
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 import { metaDescription } from "@/lib/seo/meta-description";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
+import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
 import {
@@ -337,6 +339,15 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
+      )}
+      {jsonLd !== null && (
+        <StructuredData
+          graph={buildBreadcrumbList(appOrigin(), [
+            { name: "Home", path: "/" },
+            { name: "Members", path: "/members" },
+            { name: title, path: canonicalUrl },
+          ])}
         />
       )}
       {/* JOINED rides the rail as reference data, not as a neighbour to
