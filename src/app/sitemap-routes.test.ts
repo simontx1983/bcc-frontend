@@ -12,6 +12,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SitemapPage } from "@/lib/api/sitemap-endpoints";
 import { BccApiError } from "@/lib/api/types";
 
 const h = vi.hoisted(() => {
@@ -71,7 +72,7 @@ function section(file: string) {
 }
 
 /** Upstream answers in order; anything past the script is a test bug. */
-function upstream(...answers: Array<ReturnType<typeof page> | Error>) {
+function upstream(...answers: Array<SitemapPage | Error>) {
   for (const a of answers) {
     if (a instanceof Error) h.getSitemapPage.mockRejectedValueOnce(a);
     else h.getSitemapPage.mockResolvedValueOnce(a);
