@@ -19,6 +19,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
+
 
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn() }));
@@ -517,18 +519,32 @@ describe("creating a community is the header's action", () => {
 
 describe("each group type keeps its own title and canonical", () => {
   it.each([
-    ["gated", "NFT holder groups · Blue Collar Crypto", "/communities?tab=gated"],
-    ["delegators", "Delegator groups · Blue Collar Crypto", "/communities?tab=delegators"],
-    ["member", "Member-created groups · Blue Collar Crypto", "/communities?tab=member"],
-    ["halls", "Halls · Blue Collar Crypto", "/communities?tab=halls"],
+    ["gated", "NFT holder groups", "/communities?tab=gated"],
+    ["delegators", "Delegator groups", "/communities?tab=delegators"],
+    ["member", "Member-created groups", "/communities?tab=member"],
+    ["halls", "Halls", "/communities?tab=halls"],
   ])("?tab=%s", async (tab, title, canonical) => {
     const meta = await generateMetadata({ searchParams: Promise.resolve({ tab }) });
-    expect(meta.title).toBe(title);
+    expect(meta.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
     expect(meta.alternates?.canonical).toBe(canonical);
   });
 
   it("an old ?verified=1 link keeps the All tab's (the page redirects it)", async () => {
     const meta = await generateMetadata({ searchParams: Promise.resolve({ verified: "1" }) });
     expect(meta.alternates?.canonical).toBe("/communities");
+  });
+
+  // F-673 (private tracker): a later page, a chain filter or a search is
+  // not its own page to a crawler; the canonical is the list's own URL.
+  it.each([
+    [{ page: "2" }, "/communities", "Communities"],
+    [{ page: "3", chain: "akash", q: "hall" }, "/communities", "Communities"],
+    [{ tab: "halls", page: "2" }, "/communities?tab=halls", "Halls"],
+    [{ tab: "member", page: "4", chain: "cosmos" }, "/communities?tab=member", "Member-created groups"],
+  ])("%j canonicalises to %s", async (params, canonical, title) => {
+    const meta = await generateMetadata({ searchParams: Promise.resolve(params) });
+    expect(meta.alternates?.canonical).toBe(canonical);
+    expect(meta.openGraph?.url).toBe(canonical);
+    expect(meta.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
   });
 });

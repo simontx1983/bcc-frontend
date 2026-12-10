@@ -98,13 +98,13 @@ describe("profile metadata — read failures", () => {
   it("titles a private profile as private", async () => {
     getUser.mockRejectedValue(apiError("bcc_forbidden", 403, { reason: "profile_private" }));
     const meta = await generateMetadata({ params });
-    expect(meta.title).toBe("Private profile · Blue Collar Crypto");
+    expect(meta.title).toBe("Private profile");
   });
 
   it("keeps 'Profile not found' for every other failure", async () => {
     getUser.mockRejectedValue(apiError("bcc_not_found", 404));
-    expect((await generateMetadata({ params })).title).toBe("Profile not found · Blue Collar Crypto");
+    expect((await generateMetadata({ params })).title).toBe("Profile not found");
     getUser.mockRejectedValue(apiError("bcc_permission_denied", 403));
-    expect((await generateMetadata({ params })).title).toBe("Profile not found · Blue Collar Crypto");
+    expect((await generateMetadata({ params })).title).toBe("Profile not found");
   });
 });

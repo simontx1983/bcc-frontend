@@ -1,16 +1,17 @@
 /**
- * /sitemaps/{members,pages,groups}.xml: one section of the public index
- * (contract §4.33, F-518). All of it, or a 503; never a partial list.
+ * /sitemaps/{static,members,pages,groups}.xml: one sitemap file each.
+ * `static` is the app's own fixed pages (F-674), read from a constant;
+ * the others are sections of the public index (contract §4.33, F-518).
+ * All of a section, or a 503; never a partial list.
  */
 
-import { SITEMAP_SECTIONS, type SitemapSection } from "@/lib/api/sitemap-endpoints";
 import { appOrigin } from "@/lib/app-origin";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
-import { readSection } from "@/lib/seo/public-index";
+import { readSection, SITEMAP_FILES, type SitemapFile } from "@/lib/seo/public-index";
 import { notFoundResponse, unavailableResponse, urlsetXml, xmlResponse } from "@/lib/seo/sitemap-xml";
 
-function sectionFromFile(file: string): SitemapSection | null {
-  return SITEMAP_SECTIONS.find((s) => `${s}.xml` === file) ?? null;
+function sectionFromFile(file: string): SitemapFile | null {
+  return SITEMAP_FILES.find((s) => `${s}.xml` === file) ?? null;
 }
 
 export async function GET(

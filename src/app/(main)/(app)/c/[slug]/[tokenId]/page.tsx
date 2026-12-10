@@ -20,6 +20,7 @@
  * up to the Next error boundary.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
 
@@ -34,6 +35,15 @@ interface PageProps {
   params: Promise<{ slug: string; tokenId: string }>;
   searchParams: Promise<{ chain?: string; contract?: string }>;
 }
+
+/**
+ * Not indexable until the URL can stand alone: the page is only reachable
+ * with `?chain=&contract=`, so every indexable form would be a query URL
+ * (F-673). Lift this when the creator-slug resolver route exists.
+ */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function NftPiecePage({ params, searchParams }: PageProps) {
   const { slug, tokenId } = await params;

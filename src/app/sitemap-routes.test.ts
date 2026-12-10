@@ -1,6 +1,7 @@
 /**
  * F-518: /sitemap.xml (an index) and /sitemaps/{section}.xml, built from
- * the backend's public index (contract §4.33).
+ * the backend's public index (contract §4.33), plus the app's own
+ * /sitemaps/static.xml (F-674), which reads a constant and never the backend.
  *
  * The upstream page reader is stubbed; the paging, the all-or-nothing
  * rule, the statuses and the caching run for real. `unstable_cache` only
@@ -45,7 +46,7 @@ vi.mock("@/lib/api/sitemap-endpoints", async (orig) => ({
 const indexRoute = await import("@/app/sitemap.xml/route");
 const { GET: getIndex } = indexRoute;
 const { GET: getSection } = await import("@/app/sitemaps/[section]/route");
-const { MAX_SCAN_PAGES, SITEMAP_CACHE_SECONDS } = await import("@/lib/seo/public-index");
+const { MAX_SCAN_PAGES, SITEMAP_CACHE_SECONDS, STATIC_PATHS } = await import("@/lib/seo/public-index");
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -99,7 +100,7 @@ describe("/sitemap.xml (the index)", () => {
     expect(indexRoute.dynamic).toBe("force-dynamic");
   });
 
-  it("lists one absolute sitemap per section", async () => {
+  it("lists one absolute sitemap per section, the app's own static one included", async () => {
     upstream(page(["/u/alice"], 1));
     const res = await getIndex();
     expect(res.status).toBe(200);
@@ -107,9 +108,10 @@ describe("/sitemap.xml (the index)", () => {
     expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=3600");
     const xml = await res.text();
     expect(xml).toContain("<sitemapindex");
-    for (const s of ["members", "pages", "groups"]) {
+    for (const s of ["static", "members", "pages", "groups"]) {
       expect(xml).toContain(`<loc>https://bluecollarcrypto.io/sitemaps/${s}.xml</loc>`);
     }
+    expect(xml.match(/<sitemap>/g)).toHaveLength(4);
     // The probe is one small page, not a scan.
     expect(h.getSitemapPage).toHaveBeenCalledTimes(1);
     expect(h.getSitemapPage).toHaveBeenCalledWith("members", 0, 1);
@@ -232,6 +234,67 @@ describe("/sitemaps/{section}.xml", () => {
     upstream(page(Array.from({ length: 50_001 }, (_, i) => `/u/m${i}`), null));
     expect((await section("members.xml")).status).toBe(503);
     expect(h.captureMessage).toHaveBeenCalledWith(expect.stringContaining("URL limit"), expect.anything());
+  });
+});
+
+describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
+  it("lists exactly the fixed public pages, once each, and none that canonicalise elsewhere", () => {
+    expect([...STATIC_PATHS]).toEqual([
+      "/",
+      "/for-validators",
+      "/explore",
+      "/explore/creators",
+      "/explore/projects",
+      "/communities",
+      "/members",
+      "/members/mentors",
+      "/terms",
+      "/privacy",
+      "/cookies",
+    ]);
+    expect(new Set(STATIC_PATHS).size).toBe(STATIC_PATHS.length);
+    for (const p of ["/welcome", "/search", "/login", "/signup"]) expect(STATIC_PATHS).not.toContain(p);
+    expect(STATIC_PATHS.some((p) => p.startsWith("/t/"))).toBe(false);
+  });
+
+  it("serves them as absolute URLs without asking the backend", async () => {
+    const res = await section("static.xml");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("application/xml");
+    expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=3600");
+    const xml = await res.text();
+    expect(xml).toContain("<urlset");
+    expect(xml.match(/<url>/g)).toHaveLength(STATIC_PATHS.length);
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/for-validators</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/creators</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/cookies</loc>");
+    expect(h.getSitemapPage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["staging", "production", "https://stage.bluecollarcrypto.io"],
+    ["a preview", "preview", "https://bcc-git-x.vercel.app"],
+    ["local", undefined, "http://localhost:3000"],
+  ])("is 404 on %s, like every other section", async (_label, env, url) => {
+    setEnv(env, url);
+    expect((await section("static.xml")).status).toBe(404);
+    expect(h.getSitemapPage).not.toHaveBeenCalled();
+  });
+
+  it("stands when a backend section is unavailable: each file fails on its own", async () => {
+    upstream(apiError("bcc_unavailable", 503));
+    expect((await section("members.xml")).status).toBe(503);
+    const res = await section("static.xml");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("/for-validators");
+    expect(h.getSitemapPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("stands when the backend has no sitemap routes at all", async () => {
+    upstream(apiError("rest_no_route", 404));
+    expect((await section("pages.xml")).status).toBe(404);
+    expect((await section("static.xml")).status).toBe(200);
   });
 });
 

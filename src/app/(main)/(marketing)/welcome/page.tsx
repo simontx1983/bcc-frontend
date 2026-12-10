@@ -17,6 +17,7 @@ export const metadata = staticPageMetadata({
   description:
     "On-chain reputation, earned in public. No paid placement, no sponsored grades, no bought checkmarks — the only currency on the floor is the work you actually did.",
   path: "/",
+  absoluteTitle: true,
 });
 
 export default function WelcomePage() {

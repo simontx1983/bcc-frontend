@@ -4,7 +4,7 @@ import { KindDirectoryPage } from "../KindDirectoryPage";
 
 /** Explore ▸ NFT Collections. /directory?kind=creator forwards here. */
 export const metadata = staticPageMetadata({
-  title: "NFT Collections · Blue Collar Crypto",
+  title: "Explore NFT collections",
   description: "Research NFT collections, the creators behind them and their communities.",
   path: "/explore/creators",
 });
