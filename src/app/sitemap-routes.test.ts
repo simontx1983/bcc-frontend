@@ -108,10 +108,10 @@ describe("/sitemap.xml (the index)", () => {
     expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=3600");
     const xml = await res.text();
     expect(xml).toContain("<sitemapindex");
-    for (const s of ["static", "members", "pages", "groups"]) {
+    for (const s of ["static", "members", "pages", "groups", "announcements"]) {
       expect(xml).toContain(`<loc>https://bluecollarcrypto.io/sitemaps/${s}.xml</loc>`);
     }
-    expect(xml.match(/<sitemap>/g)).toHaveLength(4);
+    expect(xml.match(/<sitemap>/g)).toHaveLength(5);
     // The probe is one small page, not a scan.
     expect(h.getSitemapPage).toHaveBeenCalledTimes(1);
     expect(h.getSitemapPage).toHaveBeenCalledWith("members", 0, 1);
@@ -158,6 +158,36 @@ describe("/sitemaps/{section}.xml", () => {
     expect(xml.match(/<url>/g)).toHaveLength(3);
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/u/alice</loc>");
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/u/carol</loc>");
+  });
+
+  it("serves announcements (F-678) like pages: paged, absolute <loc>, no <lastmod> yet", async () => {
+    upstream(
+      {
+        items: [{ path: "/v/atlas/a/11", updated_at: "2026-03-01T10:00:00Z" }, { path: "/v/atlas/a/12" }],
+        next_after: 12,
+      },
+      page(["/v/borealis/a/40"], null),
+    );
+    const res = await section("announcements.xml");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("application/xml");
+    expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=3600");
+    expect(h.getSitemapPage.mock.calls.map((c) => c.slice(0, 2))).toEqual([
+      ["announcements", 0],
+      ["announcements", 12],
+    ]);
+    const xml = await res.text();
+    expect(xml.match(/<url>/g)).toHaveLength(3);
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/v/atlas/a/11</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/v/borealis/a/40</loc>");
+    // <lastmod> from updated_at is a separate follow-up.
+    expect(xml).not.toContain("<lastmod>");
+  });
+
+  it("an announcements failure fails only that file", async () => {
+    upstream(apiError("bcc_unavailable", 503), page(["/v/atlas"], null));
+    expect((await section("announcements.xml")).status).toBe(503);
+    expect((await section("pages.xml")).status).toBe(200);
   });
 
   it("escapes XML in paths", async () => {

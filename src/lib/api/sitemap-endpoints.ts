@@ -1,6 +1,6 @@
 /**
  * The public index behind the app's sitemap (contract §4.33, v1.228,
- * F-518): what a signed-out visitor may open, as app paths, keyset-paged.
+ * F-518; announcements F-678): what a signed-out visitor may open, as app paths, keyset-paged.
  *
  * Anonymous and viewer-independent: a token never widens the answer, so
  * none is ever sent.
@@ -8,7 +8,8 @@
 
 import { bccFetch } from "@/lib/api/client";
 
-export const SITEMAP_SECTIONS = ["members", "pages", "groups"] as const;
+/** `announcements` since contract v1.NEXT (F-678): validator-page announcements at /v/{slug}/a/{id}. */
+export const SITEMAP_SECTIONS = ["members", "pages", "groups", "announcements"] as const;
 
 export type SitemapSection = (typeof SITEMAP_SECTIONS)[number];
 
