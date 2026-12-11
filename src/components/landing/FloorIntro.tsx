@@ -9,8 +9,7 @@
  * Server component shell; small "use client" islands carry the animated
  * pieces (embers canvas, scroll-reveal, magnetic CTAs) so the RSC surface
  * stays large. The ledger (real events from /floor/ledger, server-fetched)
- * and the marquee are pure CSS (`@keyframes` loops over server-rendered
- * doubled lists) — no client JS needed for either.
+ * and ticker animation are CSS-driven; hover or keyboard focus pauses them.
  *
  * The hero had a "0 boosted accounts · 0 sponsored grades · 100% earned"
  * stat row. It was removed on 2026-12-03 (credibility audit #7): at a
@@ -105,14 +104,21 @@ function Marquee() {
   const half = Array.from({ length: MARQUEE_REPEATS }, () => MARQUEE_ITEMS).flat();
   const doubled = [...half, ...half];
   return (
-    <div className="bcc-ldg-marquee" aria-hidden>
-      <div className="bcc-ldg-marquee-track">
-        {doubled.map((body, idx) => (
-          <span key={idx}>
-            <span className="bcc-ldg-marquee-em">—</span>
-            {body}
-          </span>
-        ))}
+    <div
+      className="bcc-ldg-marquee-shell"
+      role="group"
+      aria-label="Ticker pauses while hovered or focused"
+      tabIndex={0}
+    >
+      <div className="bcc-ldg-marquee" aria-hidden="true">
+        <div className="bcc-ldg-marquee-track">
+          {doubled.map((body, idx) => (
+            <span key={idx}>
+              <span className="bcc-ldg-marquee-em">—</span>
+              {body}
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );
