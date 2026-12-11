@@ -4118,9 +4118,13 @@
 .bcc-ldg-wrap { position: relative; z-index: 1; }
 
 /* ---- top marquee: the slogan ticker ---- */
-.bcc-ldg-marquee {
-  position: relative; z-index: 2; border-bottom: 1px solid var(--bcc-border-light);
+.bcc-ldg-marquee-shell {
+  position: relative;
+  z-index: 2;
+  border-bottom: 1px solid var(--bcc-border-light);
   background: linear-gradient(180deg, var(--bcc-bg-elevated), transparent);
+}
+.bcc-ldg-marquee {
   overflow: hidden; white-space: nowrap;
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
@@ -4132,6 +4136,17 @@
      keeps the speed the eight-item ticker had (about 2150px in 34s, 63px/s).
      Change the repeat count and this duration together. */
   animation: bcc-ldg-slide 40s linear infinite; will-change: transform;
+}
+.bcc-ldg-marquee-track.is-paused { animation-play-state: paused; }
+.bcc-ldg-marquee-control {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  z-index: 1;
+  transform: translateY(-50%);
+  border: 1px solid var(--bcc-border);
+  background: var(--bcc-bg-elevated);
+  color: var(--bcc-text);
 }
 .bcc-ldg-marquee-track span {
   font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.16em;
@@ -4387,6 +4402,14 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+  .bcc-ldg-root .bcc-ldg-marquee-track {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+  .bcc-ldg-root .bcc-ldg-marquee-control {
+    display: none !important;
   }
   /* Defensive: LandingReveal never arms under reduced motion, but if the
      preference is toggled mid-session the attribute must not outlive it. */

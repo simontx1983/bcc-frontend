@@ -255,7 +255,7 @@ describe("fixed pages carry share tags", () => {
 
   const PAGES: ReadonlyArray<[string, string, string]> = [
     // Guests and link previews get /welcome at "/" (middleware rewrite).
-    ["src/app/(main)/(marketing)/welcome/page.tsx", "Blue Collar Crypto — Reputation you can't buy", "/"],
+    ["src/app/(main)/(marketing)/welcome/page.tsx", "Crypto operator reputation | Blue Collar Crypto", "/"],
     ["src/app/(main)/(app)/page.tsx", "The Floor", "/"],
     ["src/app/(main)/(app)/members/layout.tsx", "Members", "/members"],
     // A nested route under a metadata layout needs its own, or it inherits the parent's canonical.
@@ -359,9 +359,9 @@ describe("one title template, no double brand (F-673)", () => {
     expect(titled).toEqual(TITLED_LAYOUTS.map(([file]) => file).sort());
   });
 
-  it("the landing keeps its slogan whole: absoluteTitle, so the template does not add the name again", () => {
+  it("the landing keeps its search-focused title whole without the template suffix", () => {
     const src = read("src/app/(main)/(marketing)/welcome/page.tsx");
-    expect(src).toContain('title: "Blue Collar Crypto — Reputation you can\'t buy",');
+    expect(src).toContain('title: "Crypto operator reputation | Blue Collar Crypto",');
     expect(src).toContain("absoluteTitle: true,");
   });
 

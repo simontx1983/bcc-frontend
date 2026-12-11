@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
@@ -74,9 +74,30 @@ describe("the landing marquee", () => {
     expect(Math.abs(speed - OLD_SPEED_PX_PER_S) / OLD_SPEED_PX_PER_S).toBeLessThan(0.1);
   });
 
-  it("stays decorative: the ticker is aria-hidden, as it was", () => {
+  it("keeps the repeated slogans decorative and exposes an accessible pause control", () => {
     const { container } = render(<FloorIntro />);
-    expect(container.querySelector(".bcc-ldg-marquee")).toHaveAttribute("aria-hidden");
+    expect(container.querySelector(".bcc-ldg-marquee")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("button", { name: "Pause landing ticker" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("pauses and resumes the marquee when the control is activated", () => {
+    const { container } = render(<FloorIntro />);
+    const track = container.querySelector(".bcc-ldg-marquee-track");
+    const toggle = screen.getByRole("button", { name: "Pause landing ticker" });
+
+    fireEvent.click(toggle);
+    expect(track).toHaveClass("is-paused");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(toggle);
+    expect(track).not.toHaveClass("is-paused");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("uses a static ticker under reduced motion", () => {
+    const css = read("src/app/globals.css");
+    expect(css).toMatch(/\.bcc-ldg-root \.bcc-ldg-marquee-track\s*\{[^}]*animation:\s*none\s*!important;[^}]*transform:\s*none\s*!important;/);
+    expect(css).toMatch(/\.bcc-ldg-root \.bcc-ldg-marquee-control\s*\{\s*display:\s*none\s*!important;/);
   });
 
   it("the ✕ mark's colour rule left with the items", () => {
