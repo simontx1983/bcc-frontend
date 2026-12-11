@@ -16,9 +16,9 @@ import { buildSiteGraph } from "@/lib/seo/site-jsonld";
  * (vibe audit #3).
  */
 export const metadata = staticPageMetadata({
-  title: "Blue Collar Crypto — Reputation you can't buy",
+  title: "Crypto operator reputation | Blue Collar Crypto",
   description:
-    "On-chain reputation, earned in public. No paid placement, no sponsored grades, no bought checkmarks — the only currency on the floor is the work you actually did.",
+    "Research crypto operators and validators. Read public reviews and attestations, explore on-chain signals, and assess reputation built on verifiable work.",
   path: "/",
   absoluteTitle: true,
 });

@@ -74,9 +74,26 @@ describe("the landing marquee", () => {
     expect(Math.abs(speed - OLD_SPEED_PX_PER_S) / OLD_SPEED_PX_PER_S).toBeLessThan(0.1);
   });
 
-  it("stays decorative: the ticker is aria-hidden, as it was", () => {
+  it("keeps the slogans decorative and makes the ticker keyboard-focusable", () => {
     const { container } = render(<FloorIntro />);
-    expect(container.querySelector(".bcc-ldg-marquee")).toHaveAttribute("aria-hidden");
+    expect(container.querySelector(".bcc-ldg-marquee")).toHaveAttribute("aria-hidden", "true");
+    const shell = container.querySelector(".bcc-ldg-marquee-shell");
+    expect(shell).toHaveAttribute("role", "group");
+    expect(shell).toHaveAttribute("aria-label", "Ticker pauses while hovered or focused");
+    expect(shell).toHaveAttribute("tabindex", "0");
+    expect(container.querySelector(".bcc-ldg-marquee-control")).toBeNull();
+  });
+
+  it("pauses the ticker while hovered or focused", () => {
+    const css = read("src/app/globals.css");
+    expect(css).toMatch(
+      /\.bcc-ldg-marquee-shell:hover \.bcc-ldg-marquee-track,\s*\.bcc-ldg-marquee-shell:focus-within \.bcc-ldg-marquee-track\s*\{\s*animation-play-state:\s*paused;/,
+    );
+  });
+
+  it("uses a static ticker under reduced motion", () => {
+    const css = read("src/app/globals.css");
+    expect(css).toMatch(/\.bcc-ldg-root \.bcc-ldg-marquee-track\s*\{[^}]*animation:\s*none\s*!important;[^}]*transform:\s*none\s*!important;/);
   });
 
   it("the ✕ mark's colour rule left with the items", () => {
