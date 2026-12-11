@@ -4137,16 +4137,9 @@
      Change the repeat count and this duration together. */
   animation: bcc-ldg-slide 40s linear infinite; will-change: transform;
 }
-.bcc-ldg-marquee-track.is-paused { animation-play-state: paused; }
-.bcc-ldg-marquee-control {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  z-index: 1;
-  transform: translateY(-50%);
-  border: 1px solid var(--bcc-border);
-  background: var(--bcc-bg-elevated);
-  color: var(--bcc-text);
+.bcc-ldg-marquee-shell:hover .bcc-ldg-marquee-track,
+.bcc-ldg-marquee-shell:focus-within .bcc-ldg-marquee-track {
+  animation-play-state: paused;
 }
 .bcc-ldg-marquee-track span {
   font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.16em;
@@ -4407,9 +4400,6 @@
     animation: none !important;
     transform: none !important;
     will-change: auto;
-  }
-  .bcc-ldg-root .bcc-ldg-marquee-control {
-    display: none !important;
   }
   /* Defensive: LandingReveal never arms under reduced motion, but if the
      preference is toggled mid-session the attribute must not outlive it. */

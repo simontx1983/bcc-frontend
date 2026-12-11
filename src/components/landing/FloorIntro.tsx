@@ -9,8 +9,7 @@
  * Server component shell; small "use client" islands carry the animated
  * pieces (embers canvas, scroll-reveal, magnetic CTAs) so the RSC surface
  * stays large. The ledger (real events from /floor/ledger, server-fetched)
- * and the ticker's repeated track is CSS animated; its small client island
- * only owns the accessible pause control.
+ * and ticker animation are CSS-driven; hover or keyboard focus pauses them.
  *
  * The hero had a "0 boosted accounts · 0 sponsored grades · 100% earned"
  * stat row. It was removed on 2026-12-03 (credibility audit #7): at a
@@ -27,7 +26,6 @@ import { Suspense } from "react";
 import { LandingEmbers } from "@/components/landing/LandingEmbers";
 import { LandingFloorPeek } from "@/components/landing/LandingFloorPeek";
 import { LandingLedger } from "@/components/landing/LandingLedger";
-import { LandingMarquee } from "@/components/landing/LandingMarquee";
 import { LandingMagneticLink } from "@/components/landing/LandingMagneticLink";
 import { LandingReveal } from "@/components/landing/LandingReveal";
 
@@ -41,7 +39,7 @@ export function FloorIntro() {
       </div>
 
       <div className="bcc-ldg-wrap">
-        <LandingMarquee items={MARQUEE_ITEMS} repeats={MARQUEE_REPEATS} />
+        <Marquee />
         <Hero />
 
         <section className="bcc-ldg-section">
@@ -101,6 +99,30 @@ export const MARQUEE_ITEMS: readonly string[] = [
  * change the other.
  */
 export const MARQUEE_REPEATS = 4;
+
+function Marquee() {
+  const half = Array.from({ length: MARQUEE_REPEATS }, () => MARQUEE_ITEMS).flat();
+  const doubled = [...half, ...half];
+  return (
+    <div
+      className="bcc-ldg-marquee-shell"
+      role="group"
+      aria-label="Ticker pauses while hovered or focused"
+      tabIndex={0}
+    >
+      <div className="bcc-ldg-marquee" aria-hidden="true">
+        <div className="bcc-ldg-marquee-track">
+          {doubled.map((body, idx) => (
+            <span key={idx}>
+              <span className="bcc-ldg-marquee-em">—</span>
+              {body}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────
 // Hero — the thesis. Left: stencil wedge + lede + CTAs + stat tiles.
