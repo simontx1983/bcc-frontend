@@ -111,9 +111,10 @@ const QUESTIONS = [
     question: "Which pages can be claimed?",
     answer: (
       <p>
-        Eligible validator pages can be claimed by their operators, and eligible NFT collection
-        pages by their creators. Project pages are for research and are not claimable. The page itself
-        shows whether claiming is available; see the{" "}
+        Eligible validator pages can be claimed by their operators. Eligible NFT collection pages
+        can be claimed when the connected wallet is verified as the collection owner or creator;
+        holding an NFT alone does not qualify. Project pages are for research and are not claimable.
+        The page itself shows whether claiming is available; see the{" "}
         <Link className="font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety" href="/for-validators">
           validator guide
         </Link>{" "}

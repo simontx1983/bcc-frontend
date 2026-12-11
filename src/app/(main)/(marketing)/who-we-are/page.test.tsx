@@ -47,6 +47,10 @@ describe("Who We Are", () => {
     ).toBe(true);
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
 
+    const claimAnswer = screen.getByRole("article", { name: "Which pages can be claimed?" });
+    expect(claimAnswer).toHaveTextContent(/wallet is verified as the collection owner or creator/i);
+    expect(claimAnswer).toHaveTextContent(/holding an NFT alone does not qualify/i);
+
     const walletAnswer = screen.getByRole("article", { name: "Are wallet addresses public?" });
     expect(walletAnswer).toHaveTextContent(/wallet addresses and associated activity are public on their blockchains/i);
     expect(walletAnswer).toHaveTextContent(/may associate that public data with your profile/i);
