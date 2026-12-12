@@ -33,6 +33,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
+import { ADMIN_TOOL_UNAVAILABLE_COPY } from "@/components/admin/validators/AdminReadFailure";
 import {
   ADMIN_FIELD_ERROR_CLASS,
   ADMIN_GHOST_BUTTON_CLASS,
@@ -41,6 +42,7 @@ import {
   ADMIN_OUTLINE_BUTTON_CLASS,
   ADMIN_PRIMARY_BUTTON_CLASS,
 } from "@/components/admin/validators/form-classes";
+import { PasswordConfirmField } from "@/components/admin/validators/PasswordConfirmField";
 import { OneTimeCodeInput } from "@/components/auth/OneTimeCodeInput";
 import { Dialog } from "@/components/ui/Dialog";
 import { useResendValidatorStepUp, useStartValidatorStepUp } from "@/hooks/useAdminValidators";
@@ -51,6 +53,7 @@ import {
   isAdminDenial,
   isAdminIdNotFound,
   isCommittedValidatorResult,
+  isAdminToolUnavailable,
   isOwnershipConflict,
   stepUpFailureReason,
 } from "@/lib/api/admin-errors";
@@ -125,6 +128,9 @@ export function stepUpErrorOutcome(
   });
   if (isAdminDenial(err)) return stay(STEP_UP_COPY.denied);
   if (isCommittedValidatorResult(err)) return { kind: "close", message: STEP_UP_COPY.savedResultUnavailable };
+  // The backend can ship one route before another; a missing route is not
+  // a passing failure, so it never reads as "try again".
+  if (isAdminToolUnavailable(err)) return stay(ADMIN_TOOL_UNAVAILABLE_COPY);
   if (isCode(err, "bcc_step_up_failed")) {
     switch (stepUpFailureReason(err)) {
       case "password":
@@ -173,7 +179,10 @@ export function stepUpErrorOutcome(
 export interface StepUpWrite {
   /** The write's mutation is in flight. */
   isPending: boolean;
-  /** Drop the confirmation code from a failed mutation's variables. */
+  /**
+   * The write mutation's `reset`. Called on a failed write so the code it
+   * carried leaves the mutation's variables at once.
+   */
   reset: () => void;
   /**
    * Run the write with the proof. Success is the caller's to handle (it
@@ -393,23 +402,14 @@ export function StepUpDialog({
         <form noValidate onSubmit={submitPassword} className="mt-2 flex flex-col gap-4">
           <h2 className="bcc-stencil text-2xl text-bcc-text">{STEP_UP_COPY.passwordHeading}</h2>
           <p className="font-serif text-bcc-text-secondary">{STEP_UP_COPY.passwordIntro}</p>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={passwordId} className={ADMIN_LABEL_CLASS}>
-              CURRENT PASSWORD
-            </label>
-            <input
-              ref={passwordRef}
-              id={passwordId}
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={error !== null}
-              aria-describedby={error !== null ? errorId : undefined}
-              className={ADMIN_INPUT_CLASS}
-            />
-          </div>
+          <PasswordConfirmField
+            ref={passwordRef}
+            id={passwordId}
+            value={password}
+            onChange={setPassword}
+            invalid={error !== null}
+            describedBy={error !== null ? errorId : undefined}
+          />
           {errorLine}
           <div className="flex flex-wrap justify-end gap-2">
             <button
