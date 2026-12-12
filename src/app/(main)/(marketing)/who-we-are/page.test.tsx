@@ -45,7 +45,17 @@ describe("Who We Are", () => {
     expect(
       screen.getAllByRole("link", { name: /communities/i }).some((link) => link.getAttribute("href") === "/communities"),
     ).toBe(true);
-    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    const sponsoredAnswer = screen.getByRole("article", { name: "Can I pay for more exposure?" });
+    expect(sponsoredAnswer).toHaveTextContent(/clearly labeled sponsored placements/i);
+    expect(sponsoredAnswer).toHaveTextContent(/cannot change a page.s Trust Score.*organic ranking/i);
+    expect(sponsoredAnswer).toHaveTextContent(/targeting or tracking.*before they launch/i);
+    expect(within(sponsoredAnswer).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    expect(within(sponsoredAnswer).getByRole("link", { name: "Cookie Policy" })).toHaveAttribute("href", "/cookies");
+
+    const scoreAnswer = screen.getByRole("article", { name: "Can I buy a higher score, or use BCC to track prices?" });
+    expect(scoreAnswer).toHaveTextContent(/Trust Scores, tiers, badges, and verification cannot be bought/i);
+    expect(scoreAnswer).not.toHaveTextContent(/paid grades or placement/i);
+    expect(scoreAnswer).toHaveTextContent(/price tracker/i);
 
     const claimAnswer = screen.getByRole("article", { name: "Which pages can be claimed?" });
     expect(claimAnswer).toHaveTextContent(/wallet is verified as the collection owner or creator/i);
@@ -54,6 +64,7 @@ describe("Who We Are", () => {
     const walletAnswer = screen.getByRole("article", { name: "Are wallet addresses public?" });
     expect(walletAnswer).toHaveTextContent(/wallet addresses and associated activity are public on their blockchains/i);
     expect(walletAnswer).toHaveTextContent(/may associate that public data with your profile/i);
+    expect(within(walletAnswer).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 
   it("links to Who We Are from the public marketing footer", () => {
