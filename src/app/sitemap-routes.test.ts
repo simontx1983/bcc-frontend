@@ -242,6 +242,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
     expect([...STATIC_PATHS]).toEqual([
       "/",
       "/for-validators",
+      "/who-we-are",
       "/explore",
       "/explore/creators",
       "/explore/projects",
@@ -267,6 +268,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
     expect(xml.match(/<url>/g)).toHaveLength(STATIC_PATHS.length);
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/</loc>");
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/for-validators</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/who-we-are</loc>");
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/creators</loc>");
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/cookies</loc>");
     expect(h.getSitemapPage).not.toHaveBeenCalled();
