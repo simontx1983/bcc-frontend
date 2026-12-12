@@ -2,8 +2,11 @@
 
 /**
  * TeamInviteForm — invite someone to the team. Rendered only when
- * `can.invite_administrator` or `can.invite_representative` is true, and
- * the role select offers only the roles `can` allows.
+ * `can.invite_administrator` or `can.invite_representative` allows, and
+ * the role select offers only the roles `can` allows. Either key may be a
+ * boolean or the permission triple (`readPermission`). A role whose
+ * invite is LOCKED (a refusal with an `unlock_hint`, e.g. the new-owner
+ * 72-hour lock) is explained by `TeamInviteLocked`, never silently hidden.
  *
  * The CURRENT PASSWORD field appears only when
  * `requires_password_to_invite[role]` is true for the chosen role, and
@@ -42,6 +45,7 @@ import type {
   ValidatorTeamRole,
 } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
+import { readPermission, type PermissionView } from "@/lib/permissions";
 
 export const INVITE_COPY = {
   heading: "Invite someone",
@@ -53,10 +57,54 @@ export const INVITE_COPY = {
 /** The contract's two roles, in the order the select lists them. */
 const ROLES: readonly ValidatorTeamRole[] = ["administrator", "representative"];
 
-/** The roles `can` lets the viewer invite. Only an explicit `true` counts. */
+function invitePermission(can: ValidatorTeamCan, role: ValidatorTeamRole): PermissionView {
+  return readPermission(role === "administrator" ? can.invite_administrator : can.invite_representative);
+}
+
+/** The roles `can` lets the viewer invite. Only an explicit allow counts. */
 export function invitableRoles(can: ValidatorTeamCan): ValidatorTeamRole[] {
-  return ROLES.filter((role) =>
-    role === "administrator" ? can.invite_administrator === true : can.invite_representative === true,
+  return ROLES.filter((role) => invitePermission(can, role).allowed);
+}
+
+/** The roles whose invite is LOCKED: refused, with the server's hint. */
+export function lockedInviteRoles(can: ValidatorTeamCan): Array<{ role: ValidatorTeamRole; hint: string }> {
+  return ROLES.flatMap((role) => {
+    const { allowed, hint } = invitePermission(can, role);
+    return !allowed && hint !== null ? [{ role, hint }] : [];
+  });
+}
+
+export const INVITE_LOCKED_COPY = {
+  heading: "INVITES",
+} as const;
+
+/**
+ * Locked invites, explained: the server's hint shown verbatim. One
+ * unprefixed line when BOTH roles are locked under the same hint;
+ * otherwise each locked role's hint, prefixed by its role, so a lone lock
+ * beside an open invite says which role it holds back. Renders nothing
+ * when no invite is locked.
+ */
+export function TeamInviteLocked({ can }: { can: ValidatorTeamCan }) {
+  const headingId = useId();
+  const locked = lockedInviteRoles(can);
+  if (locked.length === 0) return null;
+  const sameHint = locked.length === ROLES.length && locked.every((l) => l.hint === locked[0]?.hint);
+  return (
+    <section aria-labelledby={headingId} className="bcc-panel flex flex-col gap-2 p-5 sm:p-6" data-testid="team-invite-locked">
+      <h2 id={headingId} className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+        {INVITE_LOCKED_COPY.heading}
+      </h2>
+      {sameHint ? (
+        <p className="font-serif text-bcc-text-secondary">{locked[0]?.hint}</p>
+      ) : (
+        locked.map((l) => (
+          <p key={l.role} className="font-serif text-bcc-text-secondary">
+            <span className="text-bcc-text">{ROLE_LABEL[l.role]}:</span> {l.hint}
+          </p>
+        ))
+      )}
+    </section>
   );
 }
 

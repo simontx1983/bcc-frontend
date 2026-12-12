@@ -13,6 +13,12 @@
  *   - Save asks for the owner's password and PUTs the FULL grid (every
  *     power key, both roles) with `current_password`. A 422 naming a key
  *     points at that row; a wrong password stays in the dialog.
+ *   - `can.edit_permissions` (a boolean or the permission triple, read
+ *     through `readPermission`) decides whether the grid is editable.
+ *     Absent: editable, as today (the route is owner-only). Refused: the
+ *     grid is read-only, with no Reset or Save; a LOCKED refusal (with an
+ *     `unlock_hint`, e.g. the new-owner 72-hour lock) also shows the
+ *     server's hint at the top of the form.
  *
  * A failed read never falls back to the defaults: a 503 shows an error
  * with Retry and no grid at all. A 403 is "Only the owner can change
@@ -52,6 +58,7 @@ import {
   type ValidatorTeamRoleGrants,
 } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
+import { readPermission, type PermissionView } from "@/lib/permissions";
 import { TeamPageTitle } from "@/components/validator-team/TeamPageTitle";
 
 export const PERMISSIONS_COPY = {
@@ -87,6 +94,12 @@ export function gridFor(
     }
   }
   return out;
+}
+
+/** May the owner change the grid now? A server that doesn't send the key leaves it editable. */
+function editPermission(data: ValidatorTeamPermissions): PermissionView {
+  const raw = data.can?.edit_permissions;
+  return raw === undefined ? { allowed: true, hint: null } : readPermission(raw);
 }
 
 /** The power a 422's `data.field` names: the key itself, or a path ending in it. */
@@ -152,11 +165,14 @@ function PermissionsGrid({ pageId, data }: { pageId: number; data: ValidatorTeam
   const firstBoxes = useRef(new Map<string, HTMLInputElement>());
   const id = useId();
 
+  const { allowed: editable, hint: lockHint } = editPermission(data);
   const lockedKeys = new Set(data.locked.map((l) => l.key));
   const powers = data.powers.filter((p) => !lockedKeys.has(p.key));
-  const grants = draft ?? data.roles;
+  // Read-only shows the server's settings, never an earlier draft.
+  const grants = editable ? (draft ?? data.roles) : data.roles;
 
   function toggle(role: ValidatorTeamRole, key: string) {
+    if (!editable) return;
     const next = gridFor(grants, powers, lockedKeys);
     next[role][key] = !granted(grants, role, key);
     setDraft(next);
@@ -228,13 +244,19 @@ function PermissionsGrid({ pageId, data }: { pageId: number; data: ValidatorTeam
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (update.isPending) return;
+          if (!editable || update.isPending) return;
           setFormError(null);
           setStatus(null);
           setSaving(true);
         }}
         className="flex flex-col gap-5"
       >
+        {lockHint !== null && (
+          <p role="note" className="flex items-start gap-2 font-serif text-bcc-text-secondary">
+            <Lock aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0" />
+            <span>{lockHint}</span>
+          </p>
+        )}
         <ul className="flex flex-col divide-y divide-bcc-border border-y border-bcc-border">
           {powers.map((power) => {
             const legendId = `${id}-${power.key}-legend`;
@@ -265,7 +287,10 @@ function PermissionsGrid({ pageId, data }: { pageId: number; data: ValidatorTeam
                         <label
                           key={role}
                           htmlFor={boxId}
-                          className="flex min-h-[44px] cursor-pointer items-center gap-2"
+                          className={
+                            "flex min-h-[44px] items-center gap-2 " +
+                            (editable ? "cursor-pointer" : "cursor-not-allowed")
+                          }
                         >
                           <input
                             ref={
@@ -279,11 +304,12 @@ function PermissionsGrid({ pageId, data }: { pageId: number; data: ValidatorTeam
                             id={boxId}
                             type="checkbox"
                             checked={granted(grants, role, power.key)}
+                            disabled={!editable}
                             onChange={() => toggle(role, power.key)}
                             aria-labelledby={`${legendId} ${boxId}-label`}
                             aria-invalid={invalid || undefined}
                             aria-describedby={invalid ? errorId : undefined}
-                            className="h-5 w-5 cursor-pointer accent-bcc-accent"
+                            className="h-5 w-5 cursor-pointer accent-bcc-accent disabled:cursor-not-allowed disabled:opacity-50"
                           />
                           <span
                             id={`${boxId}-label`}
@@ -359,31 +385,33 @@ function PermissionsGrid({ pageId, data }: { pageId: number; data: ValidatorTeam
           </p>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setDraft(gridFor(data.defaults, powers, lockedKeys));
-              setRowError(null);
-              setFormError(null);
-              setStatus(PERMISSIONS_COPY.reset);
-            }}
-            className={ADMIN_OUTLINE_BUTTON_CLASS}
-          >
-            Reset to defaults
-          </button>
-          <button
-            type="submit"
-            aria-disabled={update.isPending}
-            aria-busy={update.isPending}
-            className={ADMIN_PRIMARY_BUTTON_CLASS}
-          >
-            Save
-          </button>
-        </div>
+        {editable && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(gridFor(data.defaults, powers, lockedKeys));
+                setRowError(null);
+                setFormError(null);
+                setStatus(PERMISSIONS_COPY.reset);
+              }}
+              className={ADMIN_OUTLINE_BUTTON_CLASS}
+            >
+              Reset to defaults
+            </button>
+            <button
+              type="submit"
+              aria-disabled={update.isPending}
+              aria-busy={update.isPending}
+              className={ADMIN_PRIMARY_BUTTON_CLASS}
+            >
+              Save
+            </button>
+          </div>
+        )}
       </form>
 
-      {saving && (
+      {saving && editable && (
         <PasswordConfirmDialog
           title="Save team permissions"
           body={PERMISSIONS_COPY.saveBody}

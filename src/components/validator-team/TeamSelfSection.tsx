@@ -2,8 +2,14 @@
 
 /**
  * TeamSelfSection — the viewer's own membership: "Show me publicly on
- * this team" (only when `can.set_visibility`) and "Leave this team"
- * (only when `can.leave`; the owner never gets it).
+ * this team" (only when `can.set_visibility` allows) and "Leave this
+ * team" (only when `can.leave` allows; the owner never gets it). Each key
+ * is a boolean or the permission triple (`readPermission`).
+ *
+ * A LOCKED key (refused with an `unlock_hint`, e.g. the new-owner 72-hour
+ * lock) is explained, never silently hidden: visibility shows its current
+ * state as text (no switch) with the server's hint, and leave shows the
+ * hint where its button would be. A refusal without a hint shows nothing.
  *
  * The switch shows the SERVER's value, never the one asked for: it
  * reads `viewer.show_publicly` (off when null), the PATCH's answer goes
@@ -20,6 +26,7 @@ import { teamWriteErrorCopy } from "@/components/validator-team/team-copy";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useLeaveValidatorTeam, useSetValidatorTeamVisibility } from "@/hooks/useValidatorTeam";
 import type { ValidatorTeamResponse } from "@/lib/api/types";
+import { readPermission } from "@/lib/permissions";
 
 export const SELF_COPY = {
   heading: "YOUR MEMBERSHIP",
@@ -27,6 +34,8 @@ export const SELF_COPY = {
   visibilityHint: "When this is on, the page's public team list includes you. It's off unless you turn it on.",
   leave: "Leave this team",
   leaveBody: "You'll lose your team access to this validator page. Only a new invite brings you back.",
+  visibilityOn: "ON",
+  visibilityOff: "OFF",
 } as const;
 
 export interface TeamSelfSectionProps {
@@ -37,19 +46,28 @@ export interface TeamSelfSectionProps {
 
 export function TeamSelfSection({ pageId, data, onLeft }: TeamSelfSectionProps) {
   const headingId = useId();
-  const canSetVisibility = data.can.set_visibility === true;
-  const canLeave = data.can.leave === true;
-  if (!canSetVisibility && !canLeave) return null;
+  const visibility = readPermission(data.can.set_visibility);
+  const leave = readPermission(data.can.leave);
+  const showsVisibility = visibility.allowed || visibility.hint !== null;
+  const showsLeave = leave.allowed || leave.hint !== null;
+  if (!showsVisibility && !showsLeave) return null;
+  const shownPublicly = data.viewer.show_publicly === true;
 
   return (
     <section aria-labelledby={headingId} className="bcc-panel flex flex-col gap-5 p-5 sm:p-6">
       <h2 id={headingId} className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
         {SELF_COPY.heading}
       </h2>
-      {canSetVisibility && (
-        <VisibilitySwitch pageId={pageId} value={data.viewer.show_publicly === true} />
+      {visibility.allowed ? (
+        <VisibilitySwitch pageId={pageId} value={shownPublicly} />
+      ) : (
+        visibility.hint !== null && <VisibilityLocked value={shownPublicly} hint={visibility.hint} />
       )}
-      {canLeave && <LeaveTeam pageId={pageId} onLeft={onLeft} />}
+      {leave.allowed ? (
+        <LeaveTeam pageId={pageId} onLeft={onLeft} />
+      ) : (
+        leave.hint !== null && <LeaveLocked hint={leave.hint} />
+      )}
     </section>
   );
 }
@@ -104,6 +122,33 @@ function VisibilitySwitch({ pageId, value }: { pageId: number; value: boolean })
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Locked visibility: the server's value as text, not a switch, and why it can't change now. */
+function VisibilityLocked({ value, hint }: { value: boolean; hint: string }) {
+  return (
+    <div className="flex flex-col gap-2" data-testid="visibility-locked">
+      <p className="font-serif text-bcc-text">
+        {SELF_COPY.visibilityLabel}:{" "}
+        <span className="bcc-mono text-[11px] tracking-[0.16em]">
+          {value ? SELF_COPY.visibilityOn : SELF_COPY.visibilityOff}
+        </span>
+      </p>
+      <p className="font-serif text-sm text-bcc-text-secondary">{hint}</p>
+    </div>
+  );
+}
+
+/** Locked leave: the server's hint where the button would be. */
+function LeaveLocked({ hint }: { hint: string }) {
+  return (
+    <div className="flex flex-col gap-1" data-testid="leave-locked">
+      <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+        {SELF_COPY.leave.toUpperCase()}
+      </p>
+      <p className="font-serif text-sm text-bcc-text-secondary">{hint}</p>
     </div>
   );
 }
