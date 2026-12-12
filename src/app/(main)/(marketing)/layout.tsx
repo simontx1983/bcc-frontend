@@ -89,6 +89,7 @@ export default function MarketingLayout({
       <footer className="border-t border-[var(--bcc-border-light)] px-4 py-3 sm:px-6">
         <div className="flex flex-col items-center justify-center gap-1.5 sm:flex-row sm:gap-3">
           <nav className="flex flex-wrap items-center justify-center gap-3" aria-label="Site">
+            <Link href="/who-we-are" className={`${HIT_AREA_44} bcc-legal-link`}>Who We Are</Link>
             <Link href="/explore" className={`${HIT_AREA_44} bcc-legal-link`}>Explore</Link>
             <Link href="/communities" className={`${HIT_AREA_44} bcc-legal-link`}>Communities</Link>
             <Link href="/for-validators" className={`${HIT_AREA_44} bcc-legal-link`}>For validators</Link>

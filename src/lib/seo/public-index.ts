@@ -44,6 +44,7 @@ export const STATIC_SECTION = "static";
 export const STATIC_PATHS: readonly Route[] = [
   "/",
   "/for-validators",
+  "/who-we-are",
   "/explore",
   "/explore/creators",
   "/explore/projects",

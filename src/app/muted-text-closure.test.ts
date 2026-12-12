@@ -10,7 +10,7 @@
  * The token measures 2.54:1 light and 2.28:1 dark — it fails AA as text
  * on every surface in the app. WCAG 1.4.3 exempts inactive controls and
  * pure decoration, and nothing else. So the set of survivors is not a
- * matter of taste: **37 occurrences, each with a stated mechanism.**
+ * matter of taste: **24 occurrences, each with a stated mechanism.**
  * (#203 widened the matcher, adding a decorative dot; #196 removed the
  * ClaimCallout disabled button that used the token.)
  *
@@ -142,7 +142,7 @@ describe("closure scan — the scan itself is honest", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 1. The invariant: 37 survivors, every one exempt
+// 1. The invariant: 24 survivors, every one exempt
 // ─────────────────────────────────────────────────────────────────────────
 
 type Mechanism =
@@ -207,6 +207,7 @@ function mechanismFor(hit: Hit): Mechanism | null {
 const APPROVED_SURVIVORS: readonly string[] = [
     "src/app/(main)/(app)/explore/KindDirectoryPage.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
     "src/app/(main)/(app)/explore/page.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
+    "src/app/(main)/(marketing)/who-we-are/page.tsx :: <li aria-hidden=\"true\" className=\"text-bcc-text-muted\">/</li>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
     "src/components/cards/CardFrontFace.tsx :: background: \"var(--bcc-text-muted)\",",
@@ -242,18 +243,17 @@ describe("closure invariant — every surviving muted use is exempt", () => {
   // submit, and ReviewCallout's WRITE A REVIEW and REMOVING… are on the
   // button roles (a locked or busy role dims; the gated look is readable).
   // 27 since A9 phase 3: NotificationPrefsForm's SAVE PREFERENCES is too.
-  // 23 since the #549 follow-ups: the two /communities pagers (the list's
-  // and the Halls tab's) are PagerNavLinks, whose unavailable PREV / NEXT
-  // is the pager chip dimmed like PagerNav's, not muted text.
-  it("there are exactly 23 survivors", () => {
-    expect(HITS).toHaveLength(23);
+  // 24 since the #549 follow-ups: the pager spans are gone, and the Who We
+  // Are breadcrumb adds one aria-hidden decorative separator.
+  it("there are exactly 24 survivors", () => {
+    expect(HITS).toHaveLength(24);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(23);
+    expect(APPROVED_SURVIVORS).toHaveLength(24);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -291,7 +291,7 @@ describe("closure invariant — every surviving muted use is exempt", () => {
       // now PagerNavLinks' dimmed chips.
       // "disabled-guard": 0 since 2026-12-03. Its one member was
       // AttestationActionCluster's locked button, readable now (audit #4).
-      "decorative-inline": 9,
+      "decorative-inline": 10,
       "decorative-element": 1,
       "decorative-typed": 1,
     });
@@ -349,7 +349,7 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
   // dialog's submit are on the button roles.
   it("E4 kept its 6", () => expect(count(E4)).toBe(6));
   it("E5 kept its 4", () => expect(count(E5)).toBe(4));
-  it("14 in total, plus the other 9, is the whole set", () => {
+  it("14 in total, plus the other 10, is the whole set", () => {
     expect(count([...E3, ...E4, ...E5])).toBe(14);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
@@ -357,9 +357,10 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
     // VOUCH is readable now (credibility audit #4). 15 since A9 phase 1b:
     // its REMOVING… arm is on the button system. 13 since A9 phase 2:
     // ReviewCallout's two are on the roles. 12 since A9 phase 3:
-    // NotificationPrefsForm's SAVE PREFERENCES is on the roles. 9 since the
-    // #549 follow-ups: E2's four pager spans are gone (PagerNavLinks).
-    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(9);
+    // NotificationPrefsForm's SAVE PREFERENCES is on the roles. The #549
+    // follow-ups removed E2's four pager spans; Who We Are adds one
+    // aria-hidden breadcrumb separator.
+    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(10);
   });
 });
 
