@@ -178,8 +178,8 @@ interface Pillar {
 const PILLARS: readonly Pillar[] = [
   {
     no: "01",
-    title: "Earned, not bought",
-    copy: "No paid placement. No sponsored grades. Elite is earned through reputation, not purchased. Reviews and vouches build the record.",
+    title: "Trust is earned, not bought",
+    copy: "We may offer clearly labeled sponsored placements for extra exposure. Payment cannot change Trust Scores, tiers, badges, verification, or organic ranking.",
   },
   {
     no: "02",

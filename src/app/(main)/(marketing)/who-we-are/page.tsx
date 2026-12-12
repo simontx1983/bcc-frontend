@@ -100,9 +100,28 @@ const QUESTIONS = [
     question: "Can I buy a higher score, or use BCC to track prices?",
     answer: (
       <p>
-        No. Trust scores, tiers, and badges cannot be bought, and Blue Collar Crypto does not sell
-        paid grades or placement. The platform is not an exchange, price tracker, or portfolio tool;
-        it does not display token prices or manage funds.
+        No. Trust Scores, tiers, badges, and verification cannot be bought. The platform is not an
+        exchange, price tracker, or portfolio tool; it does not display token prices or manage funds.
+      </p>
+    ),
+  },
+  {
+    id: "sponsored-placements",
+    question: "Can I pay for more exposure?",
+    answer: (
+      <p>
+        We may offer clearly labeled sponsored placements that give advertisers more exposure.
+        Payment cannot change a page&rsquo;s Trust Score, tier, badge, verification status, or
+        organic ranking; those remain independent of payment. If future sponsored placements use
+        targeting or tracking, we&rsquo;ll explain the data use and available controls in our{" "}
+        <Link className="font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety" href={LEGAL_ROUTES.privacy}>
+          Privacy Policy
+        </Link>{" "}
+        and{" "}
+        <Link className="font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety" href={LEGAL_ROUTES.cookies}>
+          Cookie Policy
+        </Link>{" "}
+        before they launch.
       </p>
     ),
   },
