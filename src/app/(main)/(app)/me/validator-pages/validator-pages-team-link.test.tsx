@@ -6,11 +6,13 @@
  */
 
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import type { MeValidatorPageRow } from "@/lib/api/me-validator-pages-endpoints";
 
 const getMeValidatorPages = vi.hoisted(() => vi.fn());
+const getMyValidatorTeams = vi.hoisted(() => vi.fn());
 const session = vi.hoisted(() => ({ value: { bccToken: "t" } as { bccToken: string } | null }));
 const REDIRECT = vi.hoisted(() => new Error("NEXT_REDIRECT"));
 const redirect = vi.hoisted(() =>
@@ -22,6 +24,7 @@ const redirect = vi.hoisted(() =>
 vi.mock("next-auth", () => ({ getServerSession: async () => session.value }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({ getMeValidatorPages }));
+vi.mock("@/lib/api/validator-team-endpoints", () => ({ getMyValidatorTeams }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
 vi.mock("next/navigation", () => ({
   redirect,
@@ -31,9 +34,12 @@ vi.mock("next/navigation", () => ({
 
 import ValidatorPagesDashboard from "./page";
 
+beforeEach(() => getMyValidatorTeams.mockResolvedValue({ items: [], pagination: { next_cursor: null, has_more: false } }));
+
 afterEach(() => {
   cleanup();
   getMeValidatorPages.mockReset();
+  getMyValidatorTeams.mockReset();
   redirect.mockClear();
   session.value = { bccToken: "t" };
 });
@@ -52,10 +58,20 @@ function row(over: Partial<MeValidatorPageRow> = {}): MeValidatorPageRow {
 }
 
 async function renderPage() {
-  return render(await ValidatorPagesDashboard());
+  const page = await ValidatorPagesDashboard();
+  return render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
 }
 
 describe("/me/validator-pages — Team link", () => {
+  it("lists active teams independently of owner claims and keeps invites reachable", async () => {
+    getMeValidatorPages.mockResolvedValue({ items: [], total: 0 });
+    getMyValidatorTeams.mockResolvedValue({ items: [{ membership_id: 99, page: { page_id: 42, title: "Member team", slug: "member-team" }, role: "representative" }], pagination: { next_cursor: null, has_more: false } });
+    await renderPage();
+    expect(screen.getByRole("heading", { name: "Owned validator pages" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your active teams" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Manage team for Member team" })).toHaveAttribute("href", "/me/validator-pages/42/team");
+    expect(screen.getByRole("link", { name: "Team invites" })).toHaveAttribute("href", "/me/team-invites");
+  });
   it("each row with a page links to /me/validator-pages/<page_id>/team, beside the public link", async () => {
     getMeValidatorPages.mockResolvedValue({
       items: [row(), row({ page_id: 41, page_slug: "chorus-one", validator: { id: 8, moniker: "Chorus One", operator_address: "cosmosvaloper1def" } })],

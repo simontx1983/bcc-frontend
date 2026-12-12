@@ -28,14 +28,16 @@
 
 import {
   useMutation,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
   type QueryClient,
+  type InfiniteData,
   type QueryKey,
   type UseMutationResult,
 } from "@tanstack/react-query";
 
-import { isAdminToolUnavailable } from "@/lib/api/admin-errors";
+import { isAdminToolUnavailable, isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import {
   isCode,
   isPermissionDenial,
@@ -48,6 +50,8 @@ import type {
   InviteValidatorTeamMemberRequest,
   LeaveValidatorTeamResponse,
   MyTeamInvitesResponse,
+  MyValidatorTeamsResponse,
+  FeedPagination,
   ReconfirmValidatorTeamMemberRequest,
   RemoveValidatorTeamMemberRequest,
   RemoveValidatorTeamMemberResponse,
@@ -62,6 +66,7 @@ import {
   acceptTeamInvite,
   declineTeamInvite,
   getMyTeamInvites,
+  getMyValidatorTeams,
   getValidatorTeam,
   getValidatorTeamPermissions,
   inviteValidatorTeamMember,
@@ -89,6 +94,13 @@ export function validatorTeamPermissionsQueryKey(pageId: number): QueryKey {
 }
 
 export const MY_TEAM_INVITES_QUERY_KEY = ["me", "team-invites"] as const;
+export const MY_VALIDATOR_TEAMS_QUERY_KEY = ["me", "validator-teams"] as const;
+
+function nextTeamCursor(page: { pagination: FeedPagination }): string | undefined {
+  return page.pagination.has_more && page.pagination.next_cursor !== null
+    ? page.pagination.next_cursor
+    : undefined;
+}
 
 function retryTeamRead(failureCount: number, err: unknown): boolean {
   if (isPermissionDenial(err) || isAdminToolUnavailable(err) || isCode(err, "bcc_not_found")) {
@@ -124,9 +136,23 @@ export function useValidatorTeamPermissions(pageId: number) {
 }
 
 export function useMyTeamInvites() {
-  return useQuery<MyTeamInvitesResponse, BccApiError>({
+  return useInfiniteQuery<MyTeamInvitesResponse, BccApiError, InfiniteData<MyTeamInvitesResponse>, QueryKey, string | null>({
     queryKey: MY_TEAM_INVITES_QUERY_KEY,
-    queryFn: ({ signal }) => getMyTeamInvites(signal),
+    initialPageParam: null,
+    queryFn: ({ pageParam, signal }) => getMyTeamInvites({ limit: 25, ...(pageParam !== null ? { cursor: pageParam } : {}) }, signal),
+    getNextPageParam: nextTeamCursor,
+    staleTime: 15_000,
+    retry: retryTeamRead,
+    retryDelay: rateLimitedRetryDelay,
+  });
+}
+
+export function useMyValidatorTeams() {
+  return useInfiniteQuery<MyValidatorTeamsResponse, BccApiError, InfiniteData<MyValidatorTeamsResponse>, QueryKey, string | null>({
+    queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY,
+    initialPageParam: null,
+    queryFn: ({ pageParam, signal }) => getMyValidatorTeams({ limit: 25, ...(pageParam !== null ? { cursor: pageParam } : {}) }, signal),
+    getNextPageParam: nextTeamCursor,
     staleTime: 15_000,
     retry: retryTeamRead,
     retryDelay: rateLimitedRetryDelay,
@@ -154,16 +180,18 @@ export function mutateThenReset<TData, TVariables>(
   variables: TVariables,
   callbacks: { onSuccess?: (data: TData) => void; onError?: (err: BccApiError) => void },
 ): void {
-  mutation.mutate(variables, {
-    onSuccess: (data) => {
+  // Per-call mutate callbacks can be dropped when a refreshed read unmounts
+  // the form. The settled promise still clears its credential variables.
+  void mutation.mutateAsync(variables).then(
+    (data) => {
       mutation.reset();
       callbacks.onSuccess?.(data);
     },
-    onError: (err) => {
+    (err: BccApiError) => {
       mutation.reset();
       callbacks.onError?.(err);
     },
-  });
+  );
 }
 
 /** One team write: refresh the team on success and on a 409. */
@@ -171,14 +199,18 @@ function useTeamWrite<TData, TVariables>(
   pageId: number,
   mutationFn: (variables: TVariables) => Promise<TData>,
   secret: boolean,
+  membershipChanged = false,
 ) {
   const queryClient = useQueryClient();
   return useMutation<TData, BccApiError, TVariables>({
     mutationFn,
     ...(secret ? { gcTime: SECRET_GC_TIME } : {}),
-    onSuccess: () => refreshTeam(queryClient, pageId),
+    onSuccess: () => {
+      refreshTeam(queryClient, pageId);
+      if (membershipChanged) void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
+    },
     onError: (err) => {
-      if (isCode(err, "bcc_conflict")) refreshTeam(queryClient, pageId);
+      if (isCode(err, "bcc_conflict") || isCommittedValidatorResult(err)) refreshTeam(queryClient, pageId);
     },
   });
 }
@@ -210,7 +242,7 @@ export function useReconfirmValidatorTeamMember(pageId: number) {
 }
 
 export function useLeaveValidatorTeam(pageId: number) {
-  return useTeamWrite<LeaveValidatorTeamResponse, void>(pageId, () => leaveValidatorTeam(pageId), false);
+  return useTeamWrite<LeaveValidatorTeamResponse, void>(pageId, () => leaveValidatorTeam(pageId), false, true);
 }
 
 export function useRevertValidatorTeamEvent(pageId: number) {
@@ -263,6 +295,12 @@ export function useUpdateValidatorTeamPermissions(pageId: number) {
       void queryClient.invalidateQueries({ queryKey: validatorTeamPermissionsQueryKey(pageId) });
       refreshTeam(queryClient, pageId);
     },
+    onError: (err) => {
+      if (isCode(err, "bcc_conflict") || isCommittedValidatorResult(err)) {
+        void queryClient.invalidateQueries({ queryKey: validatorTeamPermissionsQueryKey(pageId) });
+        refreshTeam(queryClient, pageId);
+      }
+    },
   });
 }
 
@@ -282,9 +320,15 @@ export function useAcceptTeamInvite() {
     onSuccess: (_res, { pageId }) => {
       refreshInvites(queryClient);
       void queryClient.invalidateQueries({ queryKey: teamPageKey(pageId) });
+      void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
     },
-    onError: (err) => {
+    onError: (err, { pageId }) => {
       if (isCode(err, "bcc_conflict") || isCode(err, "bcc_not_found")) refreshInvites(queryClient);
+      if (isCommittedValidatorResult(err)) {
+        refreshInvites(queryClient);
+        void queryClient.invalidateQueries({ queryKey: teamPageKey(pageId) });
+        void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
+      }
     },
   });
 }

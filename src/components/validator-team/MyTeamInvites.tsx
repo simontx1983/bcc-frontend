@@ -22,7 +22,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { AdminEmptyState, AdminListSkeleton } from "@/components/admin/validators/AdminListStates";
+import { AdminEmptyState, AdminListSkeleton, AdminLoadMore } from "@/components/admin/validators/AdminListStates";
 import { AdminUserChip } from "@/components/admin/validators/AdminUserChip";
 import {
   ADMIN_OUTLINE_BUTTON_CLASS,
@@ -30,6 +30,7 @@ import {
 } from "@/components/admin/validators/form-classes";
 import { OwnerNotice, type OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
 import { TeamReadFailure } from "@/components/validator-team/TeamReadFailure";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { roleLabel, teamWriteErrorCopy } from "@/components/validator-team/team-copy";
 import { useAcceptTeamInvite, useDeclineTeamInvite, useMyTeamInvites } from "@/hooks/useValidatorTeam";
 import type { MyTeamInvite } from "@/lib/api/types";
@@ -127,28 +128,23 @@ export function MyTeamInvites() {
   if (query.isPending) {
     return <AdminListSkeleton label="Loading your invites…" rowClassName="h-28" />;
   }
-  if (query.isLoadingError) {
+  if (query.isLoadingError || (query.isRefetchError && !query.isFetchNextPageError)) {
     return (
-      <TeamReadFailure
-        error={query.error}
-        unavailable={INVITES_COPY.unavailable}
-        onRetry={() => void query.refetch()}
-      />
-    );
-  }
-
-  const items = query.data.items;
-
-  return (
-    <div className="flex flex-col gap-4">
-      {query.isRefetchError && (
+      <div className="flex flex-col gap-4">
+        <OwnerNotice notice={notice} />
         <TeamReadFailure
           error={query.error}
           unavailable={INVITES_COPY.unavailable}
           onRetry={() => void query.refetch()}
         />
-      )}
+      </div>
+    );
+  }
 
+  const items = query.data.pages.flatMap((page) => page.items);
+
+  return (
+    <div className="flex flex-col gap-4">
       <div role="status" className="flex flex-col gap-3 empty:hidden">
         {accepted.map((a) => (
           <div key={a.membershipId} className="bcc-panel flex flex-col gap-3 p-4">
@@ -159,7 +155,7 @@ export function MyTeamInvites() {
                 else goToTeamLinks.current.set(a.membershipId, el);
               }}
               href={`/me/validator-pages/${a.pageId}/team` as Route}
-              className="bcc-mono inline-flex min-h-[44px] w-fit items-center border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+              className={BUTTON_ROLE.secondary}
             >
               {INVITES_COPY.goToTeam.toUpperCase()}
             </Link>
@@ -177,7 +173,9 @@ export function MyTeamInvites() {
       </h2>
 
       {items.length === 0 ? (
-        accepted.length === 0 && (
+        query.hasNextPage ? (
+          <p className="font-serif text-bcc-text-secondary">No invites on this page. Load more to continue.</p>
+        ) : accepted.length === 0 && (
           <AdminEmptyState
             eyebrow={INVITES_COPY.emptyEyebrow}
             heading={INVITES_COPY.emptyHeading}
@@ -224,6 +222,11 @@ export function MyTeamInvites() {
           })}
         </ul>
       )}
+      {query.isFetchNextPageError ? (
+        <TeamReadFailure error={query.error} unavailable={INVITES_COPY.unavailable} onRetry={() => void query.fetchNextPage()} />
+      ) : query.hasNextPage ? (
+        <AdminLoadMore loading={query.isFetchingNextPage} onLoadMore={() => void query.fetchNextPage()} />
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * readPermission — one permission value, as a bare boolean or the canonical
+ * readPermission — one permission value, as the canonical
  * {allowed, unlock_hint, reason_code} entry. Only an explicit allow allows;
  * a refusal with a real hint is LOCKED (explained); anything else is simply
  * not offered. reason_code never changes the outcome.
@@ -11,7 +11,7 @@ import { readPermission } from "@/lib/permissions";
 
 describe("readPermission", () => {
   it.each<[string, unknown, { allowed: boolean; hint: string | null }]>([
-    ["true", true, { allowed: true, hint: null }],
+    ["a bare true is not a permission triple", true, { allowed: false, hint: null }],
     ["false", false, { allowed: false, hint: null }],
     ["an allowed entry", { allowed: true, unlock_hint: null, reason_code: null }, { allowed: true, hint: null }],
     ["an allowed entry with a stray hint", { allowed: true, unlock_hint: "x", reason_code: null }, { allowed: true, hint: null }],

@@ -13,6 +13,7 @@ import {
   forbiddenReason,
   isAdminDenial,
   isAdminToolUnavailable,
+  isCommittedValidatorResult,
 } from "@/lib/api/admin-errors";
 import { isCode, isServiceUnavailable, retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError, type ValidatorTeamRole } from "@/lib/api/types";
@@ -36,7 +37,8 @@ export const TEAM_ERROR_COPY = {
   forbidden: "You don't have access to this team.",
   notFound: "This page or team wasn't found.",
   notOnServer: "This isn't available on the server yet.",
-  unavailable: "The server couldn't finish this just now, and nothing was changed. Try again.",
+  unavailable: "The server couldn't finish this just now. Refresh the team before trying again.",
+  savedResultUnavailable: "Your change was saved, but its updated details couldn't be read. Refresh to see the result.",
   rateLimited: "Too many attempts. Wait a moment and try again.",
   signIn: "Your session has ended. Sign in again, then try again.",
   conflict: "This team changed while you were working. The latest details are shown.",
@@ -92,6 +94,7 @@ export function inviteRateLimitCopy(seconds: number | null): string {
  * limit's copy for a 429.
  */
 export function teamWriteErrorCopy(err: unknown, opts: { invite?: boolean } = {}): string {
+  if (isCommittedValidatorResult(err)) return TEAM_ERROR_COPY.savedResultUnavailable;
   if (isCredentialInvalid(err)) return TEAM_ERROR_COPY.credentialInvalid;
   if (isAdminToolUnavailable(err)) return TEAM_ERROR_COPY.notOnServer;
   if (isCode(err, "bcc_conflict")) {

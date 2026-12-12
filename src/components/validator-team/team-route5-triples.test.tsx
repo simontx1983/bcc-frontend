@@ -1,3 +1,4 @@
+import { NO_TEAM_CAPABILITIES, TEAM_PAGE, permission } from "@/components/validator-team/team-test-fixtures";
 /**
  * Route 5's ACTION keys, and the permissions GET's `can.edit_permissions`,
  * sent either as today's booleans or as the canonical permission triple
@@ -5,7 +6,7 @@
  * both shapes must work. Pinned for invite_administrator,
  * invite_representative, remove.administrator, remove.representative,
  * leave, set_visibility and edit_permissions:
- *   - boolean true, or a triple that allows → offered;
+ *   - a triple that explicitly allows → offered;
  *   - boolean false, a refused triple with a null or blank hint, or a
  *     truthy non-triple ("true", 1, {}) → not offered, nothing explains it;
  *   - a refused triple WITH a hint → LOCKED: the hint verbatim, no action.
@@ -108,7 +109,7 @@ type Outcome = "offered" | "hidden" | "locked";
 
 /** Every shape a key may arrive in, and what the screen must do with it. */
 const SHAPES: ReadonlyArray<{ label: string; value: unknown; outcome: Outcome }> = [
-  { label: "boolean true", value: true, outcome: "offered" },
+  { label: "boolean true", value: true, outcome: "hidden" },
   { label: "boolean false", value: false, outcome: "hidden" },
   { label: "triple allowed", value: triple(true), outcome: "offered" },
   { label: "triple allowed with a stray hint", value: triple(true, HINT), outcome: "offered" },
@@ -154,24 +155,19 @@ const GRACE_INVITE = member(103, GRACE, {
 });
 const KAI_INVITE = member(104, KAI, { status: "pending", accepted_at: null, expires_at: "2026-12-01T00:00:00Z" });
 
-const NONE: ValidatorTeamCan = {
-  invite_administrator: false,
-  invite_representative: false,
-  remove: { administrator: false, representative: false },
-  leave: false,
-  set_visibility: false,
-};
+const NONE: ValidatorTeamCan = NO_TEAM_CAPABILITIES;
 
 /** `NONE` with some keys set to any value at all, as a server might send them. */
 const canWith = (over: Record<string, unknown>) => ({ ...NONE, ...over }) as unknown as ValidatorTeamCan;
 
 function team(over: Partial<ValidatorTeamResponse> = {}): ValidatorTeamResponse {
   return {
+    page: TEAM_PAGE,
     viewer: { role: "owner", membership_id: null, show_publicly: null },
     can: NONE,
     requires_password_to_invite: { administrator: true, representative: false },
     items: [ADA_ADMIN, LIN_REP, GRACE_INVITE],
-    revertable: [],
+    recovery: { status: "available", items: [] },
     ...over,
   };
 }
@@ -429,6 +425,8 @@ const POWERS = [
 
 function perms(over: Partial<ValidatorTeamPermissions> = {}): ValidatorTeamPermissions {
   return {
+    page: TEAM_PAGE,
+    can: { edit_permissions: permission(true) },
     powers: POWERS,
     roles: {
       administrator: { reply_reviews: true, edit_profile: false },
@@ -479,18 +477,18 @@ function expectReadOnly() {
 }
 
 describe("can.edit_permissions", () => {
-  it("absent (no can at all): editable, as today", async () => {
-    api.getPermissions.mockResolvedValue(perms());
+  it("absent can denies editing", async () => {
+    api.getPermissions.mockResolvedValue({ ...perms(), can: undefined });
     renderPermissions();
     await grid();
-    expectEditable();
+    expectReadOnly();
   });
 
-  it("absent (can without edit_permissions): editable", async () => {
-    api.getPermissions.mockResolvedValue(perms({ can: {} }));
+  it("absent edit_permissions denies editing", async () => {
+    api.getPermissions.mockResolvedValue({ ...perms(), can: {} });
     renderPermissions();
     await grid();
-    expectEditable();
+    expectReadOnly();
   });
 
   it.each(SHAPES)("$label → $outcome", async ({ value, outcome }) => {

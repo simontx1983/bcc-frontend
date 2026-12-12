@@ -13,11 +13,9 @@
  *   - Save asks for the owner's password and PUTs the FULL grid (every
  *     power key, both roles) with `current_password`. A 422 naming a key
  *     points at that row; a wrong password stays in the dialog.
- *   - `can.edit_permissions` (a boolean or the permission triple, read
- *     through `readPermission`) decides whether the grid is editable.
- *     Absent: editable, as today (the route is owner-only). Refused: the
- *     grid is read-only, with no Reset or Save; a LOCKED refusal (with an
- *     `unlock_hint`, e.g. the new-owner 72-hour lock) also shows the
+ *   - The required `can.edit_permissions` triple decides whether the grid
+ *     is editable. Missing or refused: read-only, with no Reset or Save.
+ *     A locked refusal with an `unlock_hint` also shows the
  *     server's hint at the top of the form.
  *
  * A failed read never falls back to the defaults: a 503 shows an error
@@ -48,7 +46,7 @@ import {
   useUpdateValidatorTeamPermissions,
   useValidatorTeamPermissions,
 } from "@/hooks/useValidatorTeam";
-import { invalidField, isAdminDenial } from "@/lib/api/admin-errors";
+import { invalidField, isAdminDenial, isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import { isServiceUnavailable } from "@/lib/api/errors";
 import {
   BccApiError,
@@ -96,10 +94,9 @@ export function gridFor(
   return out;
 }
 
-/** May the owner change the grid now? A server that doesn't send the key leaves it editable. */
+/** Missing or malformed permission data never grants editing. */
 function editPermission(data: ValidatorTeamPermissions): PermissionView {
-  const raw = data.can?.edit_permissions;
-  return raw === undefined ? { allowed: true, hint: null } : readPermission(raw);
+  return readPermission(data.can?.edit_permissions);
 }
 
 /** The power a 422's `data.field` names: the key itself, or a path ending in it. */
@@ -114,6 +111,7 @@ function powerForField(field: string, powers: readonly ValidatorTeamPower[]): st
 
 export function TeamPermissions({ pageId }: { pageId: number }) {
   const query = useValidatorTeamPermissions(pageId);
+  const [committedNotice, setCommittedNotice] = useState<string | null>(null);
 
   if (query.isPending) {
     return (
@@ -127,34 +125,30 @@ export function TeamPermissions({ pageId }: { pageId: number }) {
   }
 
   // No grid beside a failed read: never the defaults in place of the settings.
-  if (query.isLoadingError) {
+  if (query.isError) {
     return (
-      <TeamReadFailure
-        error={query.error}
-        unavailable={PERMISSIONS_COPY.unavailable}
-        forbidden={PERMISSIONS_COPY.forbidden}
-        onRetry={() => void query.refetch()}
-      />
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <TeamPageTitle page={query.data.page} />
-      {query.isRefetchError && (
+      <div className="flex flex-col gap-4">
+        {committedNotice !== null && <p role="alert" className={ADMIN_FIELD_ERROR_CLASS}>{committedNotice}</p>}
         <TeamReadFailure
           error={query.error}
           unavailable={PERMISSIONS_COPY.unavailable}
           forbidden={PERMISSIONS_COPY.forbidden}
           onRetry={() => void query.refetch()}
         />
-      )}
-      <PermissionsGrid pageId={pageId} data={query.data} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <TeamPageTitle page={query.data.page} />
+      {committedNotice !== null && <p role="alert" className={ADMIN_FIELD_ERROR_CLASS}>{committedNotice}</p>}
+      <PermissionsGrid pageId={pageId} data={query.data} onCommitted={() => setCommittedNotice(TEAM_ERROR_COPY.savedResultUnavailable)} />
     </div>
   );
 }
 
-function PermissionsGrid({ pageId, data }: { pageId: number; data: ValidatorTeamPermissions }) {
+function PermissionsGrid({ pageId, data, onCommitted }: { pageId: number; data: ValidatorTeamPermissions; onCommitted: () => void }) {
   const update = useUpdateValidatorTeamPermissions(pageId);
   // null: show the server's settings. Set by an edit or by Reset.
   const [draft, setDraft] = useState<ValidatorTeamRoleGrants | null>(null);
@@ -185,6 +179,12 @@ function PermissionsGrid({ pageId, data }: { pageId: number; data: ValidatorTeam
   }
 
   function failedSave(err: unknown, fail: (message: string, clearPassword: boolean) => void) {
+    if (isCommittedValidatorResult(err)) {
+      closeSave();
+      setDraft(null);
+      onCommitted();
+      return;
+    }
     if (isCredentialInvalid(err)) {
       fail(TEAM_ERROR_COPY.credentialInvalid, true);
       return;

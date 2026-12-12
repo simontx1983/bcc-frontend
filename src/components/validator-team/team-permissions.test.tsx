@@ -1,3 +1,4 @@
+import { TEAM_PAGE, permission } from "@/components/validator-team/team-test-fixtures";
 /**
  * The owner's team permissions page (validator admin V1, PR B2).
  *
@@ -92,6 +93,8 @@ const LOCKED = [
 
 function perms(over: Partial<ValidatorTeamPermissions> = {}): ValidatorTeamPermissions {
   return {
+    page: TEAM_PAGE,
+    can: { edit_permissions: permission(true) },
     powers: POWERS,
     roles: {
       administrator: {
@@ -144,6 +147,34 @@ async function save(password = PASSWORD) {
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   return dialog;
 }
+
+describe("Committed permissions result", () => {
+  it("keeps the saved-result notice when the refreshed read removes the form", async () => {
+    api.get.mockResolvedValueOnce(perms()).mockRejectedValue(apiError("bcc_forbidden", 403));
+    api.put.mockRejectedValue(apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true }));
+    const { qc } = renderPage();
+    await grid();
+    await save();
+    expect(await screen.findByText(TEAM_ERROR_COPY.savedResultUnavailable)).toHaveAttribute("role", "alert");
+    expect(await screen.findByText(PERMISSIONS_COPY.forbidden)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Team permissions" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.put).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(qc.getMutationCache().getAll().some((m) => JSON.stringify(m.state.variables ?? null).includes(PASSWORD))).toBe(false));
+  });
+  it("closes confirmation, refreshes the saved result and drops the password without repeating the write", async () => {
+    api.get.mockResolvedValue(perms());
+    api.put.mockRejectedValue(apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true }));
+    const { qc } = renderPage();
+    await grid();
+    await save();
+    expect(await screen.findByText(TEAM_ERROR_COPY.savedResultUnavailable)).toHaveAttribute("role", "alert");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    expect(api.put).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(qc.getMutationCache().getAll().some((m) => JSON.stringify(m.state.variables ?? null).includes(PASSWORD))).toBe(false));
+  });
+});
 
 // ─────────────────────────────────────────────────────────────────────
 

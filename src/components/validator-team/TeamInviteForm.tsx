@@ -28,6 +28,7 @@ import {
   ADMIN_PRIMARY_BUTTON_CLASS,
 } from "@/components/admin/validators/form-classes";
 import { PasswordConfirmField } from "@/components/admin/validators/PasswordConfirmField";
+import type { OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
 import { TeamMemberPicker } from "@/components/validator-team/TeamMemberPicker";
 import {
   isCredentialInvalid,
@@ -36,7 +37,7 @@ import {
   teamWriteErrorCopy,
 } from "@/components/validator-team/team-copy";
 import { mutateThenReset, useInviteValidatorTeamMember } from "@/hooks/useValidatorTeam";
-import { invalidField } from "@/lib/api/admin-errors";
+import { invalidField, isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import type {
   AdminUserRef,
   InviteValidatorTeamMemberRequest,
@@ -113,9 +114,10 @@ type FieldErrors = Partial<Record<"member" | "role" | "password", string | undef
 export interface TeamInviteFormProps {
   pageId: number;
   data: ValidatorTeamResponse;
+  onNotice: (notice: OwnerPanelNotice | null) => void;
 }
 
-export function TeamInviteForm({ pageId, data }: TeamInviteFormProps) {
+export function TeamInviteForm({ pageId, data, onNotice }: TeamInviteFormProps) {
   const invite = useInviteValidatorTeamMember(pageId);
   const roles = invitableRoles(data.can);
   const onlyRole = roles.length === 1 ? (roles[0] ?? "") : "";
@@ -159,6 +161,7 @@ export function TeamInviteForm({ pageId, data }: TeamInviteFormProps) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (latch.current || invite.isPending) return;
+    onNotice(null);
     const next: FieldErrors = {};
     if (member === null) next.member = INVITE_COPY.memberRequired;
     if (chosenRole === "") next.role = INVITE_COPY.roleRequired;
@@ -194,6 +197,13 @@ export function TeamInviteForm({ pageId, data }: TeamInviteFormProps) {
       },
       onError: (err) => {
         latch.current = false;
+        setPassword("");
+        if (isCommittedValidatorResult(err)) {
+          setMember(null);
+          setRole(onlyRole);
+          onNotice({ tone: "alert", text: TEAM_ERROR_COPY.savedResultUnavailable });
+          return;
+        }
         if (isCredentialInvalid(err)) {
           setPassword("");
           setErrors({ password: TEAM_ERROR_COPY.credentialInvalid });

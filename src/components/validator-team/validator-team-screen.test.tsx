@@ -1,3 +1,4 @@
+import { NO_TEAM_CAPABILITIES, TEAM_PAGE, permission } from "@/components/validator-team/team-test-fixtures";
 /**
  * The validator team screen (validator admin V1, PR B2).
  *
@@ -131,28 +132,24 @@ const GRACE: AdminUserRef = { user_id: 3, handle: "grace", display_name: "Grace 
 const KAI: AdminUserRef = { user_id: 21, handle: "kai", display_name: "Kai Moss", avatar_url: null };
 const OWNER: AdminUserRef = { user_id: 1, handle: "olu", display_name: "Olu Owner", avatar_url: null };
 
-const NONE: ValidatorTeamCan = {
-  invite_administrator: false,
-  invite_representative: false,
-  remove: { administrator: false, representative: false },
-  leave: false,
-  set_visibility: false,
-};
+const NONE: ValidatorTeamCan = NO_TEAM_CAPABILITIES;
 const OWNER_CAN: ValidatorTeamCan = {
-  invite_administrator: true,
-  invite_representative: true,
-  remove: { administrator: true, representative: true },
-  leave: false,
-  set_visibility: false,
+  ...NONE,
+  invite_administrator: permission(true),
+  invite_representative: permission(true),
+  remove: { administrator: permission(true), representative: permission(true) },
+  leave: permission(false),
+  set_visibility: permission(false),
 };
 const ADMIN_CAN: ValidatorTeamCan = {
-  invite_administrator: false,
-  invite_representative: true,
-  remove: { administrator: false, representative: true },
-  leave: true,
-  set_visibility: true,
+  ...NONE,
+  invite_administrator: permission(false),
+  invite_representative: permission(true),
+  remove: { administrator: permission(false), representative: permission(true) },
+  leave: permission(true),
+  set_visibility: permission(true),
 };
-const REP_CAN: ValidatorTeamCan = { ...NONE, leave: true, set_visibility: true };
+const REP_CAN: ValidatorTeamCan = { ...NONE, leave: permission(true), set_visibility: permission(true) };
 
 function member(id: number, user: AdminUserRef, over: Partial<ValidatorTeamMembership> = {}): ValidatorTeamMembership {
   return {
@@ -190,19 +187,20 @@ const CHANGE: ValidatorTeamRevertable = {
 };
 const CHANGE_2: ValidatorTeamRevertable = {
   event_id: 92,
-  kind: "profile_edited",
+  kind: "team_member_removed",
   actor: ADA,
   at: "2026-11-21T10:00:00Z",
-  summary: "Ada Lovelace edited the profile.",
+  summary: "Ada Lovelace removed a representative.",
 };
 
 function team(over: Partial<ValidatorTeamResponse> = {}): ValidatorTeamResponse {
   return {
+    page: TEAM_PAGE,
     viewer: { role: "owner", membership_id: null, show_publicly: null },
     can: OWNER_CAN,
     requires_password_to_invite: { administrator: true, representative: false },
     items: [ADA_ADMIN, LIN_REP, GRACE_INVITE, KAI_REP],
-    revertable: [],
+    recovery: { status: "available", items: [] },
     ...over,
   };
 }
@@ -253,6 +251,25 @@ function press(button: HTMLElement) {
 
 const cacheHolds = (qc: QueryClient, secret: string) =>
   qc.getMutationCache().getAll().some((m) => JSON.stringify(m.state.variables ?? null).includes(secret));
+
+describe("Independent owner recovery", () => {
+  it("keeps team management available while recovery is unavailable and retries only the read", async () => {
+    api.getTeam.mockResolvedValueOnce(team({ recovery: { status: "unavailable", items: null } }))
+      .mockResolvedValue(team({ recovery: { status: "available", items: [CHANGE] } }));
+    renderScreen(CHANGE.event_id);
+    await members();
+    expect(screen.getByText(TEAM_SCREEN_COPY.recoveryUnavailable)).toHaveAttribute("role", "alert");
+    expect(inviteForm()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
+    expect(screen.queryByText(REVERT_COPY.empty)).toBeNull();
+    expect(api.revert).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: REVERT_COPY.confirmButton })).toBeInTheDocument();
+    expect(api.getTeam).toHaveBeenCalledTimes(2);
+    expect(api.revert).not.toHaveBeenCalled();
+  });
+});
 
 async function pickInvitee(user: AdminUserRef = KAI) {
   api.searchMentions.mockResolvedValue({ items: [{ ...user, avatar_url: "" }] });
@@ -328,7 +345,7 @@ describe("Actions render ONLY from can", () => {
   });
 
   it("administrator: removes representatives only, invites representatives only, leave + visibility; no permissions link, no undo list", async () => {
-    api.getTeam.mockResolvedValue(asAdmin({ revertable: [CHANGE] }));
+    api.getTeam.mockResolvedValue(asAdmin({ recovery: { status: "available", items: [CHANGE] } }));
     renderScreen();
     const list = await members();
     expect(within(list).queryByRole("button", { name: "Remove Ada Lovelace" })).toBeNull();
@@ -372,7 +389,7 @@ describe("Actions render ONLY from can", () => {
 
   it("a can value that isn't exactly true is no permission", async () => {
     const loose = { ...OWNER_CAN, remove: { administrator: "true", representative: 1 } } as unknown as ValidatorTeamCan;
-    api.getTeam.mockResolvedValue(team({ can: { ...loose, invite_administrator: false, invite_representative: false } }));
+    api.getTeam.mockResolvedValue(team({ can: { ...loose, invite_administrator: permission(false), invite_representative: permission(false) } }));
     renderScreen();
     const list = await members();
     expect(within(list).queryAllByRole("button")).toHaveLength(0);
@@ -458,8 +475,7 @@ describe("Invite", () => {
   });
 
   it("no requires_password_to_invite: no field; a 422 on current_password then shows it for that role", async () => {
-    const bare = team();
-    delete bare.requires_password_to_invite;
+    const bare = { ...team(), requires_password_to_invite: undefined };
     api.getTeam.mockResolvedValue(bare);
     api.invite.mockRejectedValueOnce(apiError("bcc_invalid_request", 422, { field: "current_password" }));
     api.invite.mockResolvedValue({ membership: member(200, KAI, { role: "administrator", status: "pending" }) });
@@ -730,6 +746,20 @@ describe("Remove / cancel invite", () => {
 });
 
 describe("Re-confirm", () => {
+  it("closes a committed re-confirmation and clears its password while refreshing the team", async () => {
+    api.getTeam.mockResolvedValue(team({ items: [member(105, KAI, { needs_reconfirm: true })] }));
+    api.reconfirm.mockRejectedValue(apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true }));
+    const { qc } = renderScreen();
+    press(within(await members()).getByRole("button", { name: "Re-confirm Kai Moss" }));
+    const dialog = await screen.findByRole("dialog", { name: "Re-confirm member" });
+    fireEvent.change(within(dialog).getByLabelText("CURRENT PASSWORD"), { target: { value: PASSWORD } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Re-confirm" }));
+    expect(await screen.findByText(TEAM_ERROR_COPY.savedResultUnavailable)).toHaveAttribute("role", "alert");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(api.getTeam).toHaveBeenCalledTimes(2));
+    expect(api.reconfirm).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(cacheHolds(qc, PASSWORD)).toBe(false));
+  });
   it("a needs_reconfirm member shows the badge and Re-confirm, which sends the viewer's password", async () => {
     const needs = member(105, KAI, { needs_reconfirm: true });
     api.getTeam.mockResolvedValue(team({ items: [needs] }));
@@ -848,7 +878,7 @@ describe("My own membership", () => {
 
 describe("Owner revert", () => {
   it("lists each change with ONLY its summary, actor and time; Undo POSTs and the team is re-read", async () => {
-    api.getTeam.mockResolvedValue(team({ revertable: [CHANGE, CHANGE_2] }));
+    api.getTeam.mockResolvedValue(team({ recovery: { status: "available", items: [CHANGE, CHANGE_2] } }));
     api.revert.mockResolvedValue({ reverted: true, event_id: 91 });
     renderScreen();
     await members();
@@ -872,7 +902,7 @@ describe("Owner revert", () => {
     ["revert_stale", "This was changed again since, so it can't be undone here."],
     ["not_revertable", "This can no longer be undone."],
   ])("409 %s shows its copy on the row", async (reason, copy) => {
-    api.getTeam.mockResolvedValue(team({ revertable: [CHANGE] }));
+    api.getTeam.mockResolvedValue(team({ recovery: { status: "available", items: [CHANGE] } }));
     api.revert.mockRejectedValue(apiError("bcc_conflict", 409, { reason }));
     renderScreen();
     await members();
@@ -883,15 +913,15 @@ describe("Owner revert", () => {
     expect(screen.queryByText(RAW)).toBeNull();
   });
 
-  it("a server that sends no revertable yet: the owner's list is empty and the link says it can't be undone", async () => {
-    const bare = team();
-    delete bare.revertable;
+  it("missing recovery data is unavailable, never an empty list or a stale deep-link verdict", async () => {
+    const bare = { ...team(), recovery: undefined };
     api.getTeam.mockResolvedValue(bare);
     renderScreen(91);
     await members();
-    expect(within(revertList() as HTMLElement).getByText(REVERT_COPY.empty)).toBeInTheDocument();
-    const panel = screen.getByRole("region", { name: REVERT_COPY.confirmHeading });
-    expect(within(panel).getByText("This can no longer be undone.")).toBeInTheDocument();
+    expect(screen.getByText(TEAM_SCREEN_COPY.recoveryUnavailable)).toHaveAttribute("role", "alert");
+    expect(revertList()).toBeNull();
+    expect(screen.queryByRole("region", { name: REVERT_COPY.confirmHeading })).toBeNull();
+    expect(api.revert).not.toHaveBeenCalled();
   });
 
   it("the owner with nothing to undo sees the empty line", async () => {
@@ -904,7 +934,7 @@ describe("Owner revert", () => {
 
 describe("?revert=<eventId> (the email link)", () => {
   it("shows the change and NEVER POSTs on load; only the click does", async () => {
-    api.getTeam.mockResolvedValue(team({ revertable: [CHANGE] }));
+    api.getTeam.mockResolvedValue(team({ recovery: { status: "available", items: [CHANGE] } }));
     api.revert.mockResolvedValue({ reverted: true, event_id: 91 });
     renderScreen(91);
     const panel = await screen.findByRole("region", { name: REVERT_COPY.confirmHeading });
@@ -920,7 +950,7 @@ describe("?revert=<eventId> (the email link)", () => {
   });
 
   it("an event that's no longer revertable says so, with no button", async () => {
-    api.getTeam.mockResolvedValue(team({ revertable: [CHANGE_2] }));
+    api.getTeam.mockResolvedValue(team({ recovery: { status: "available", items: [CHANGE_2] } }));
     renderScreen(91);
     const panel = await screen.findByRole("region", { name: REVERT_COPY.confirmHeading });
     expect(within(panel).getByText("This can no longer be undone.")).toBeInTheDocument();
@@ -929,7 +959,7 @@ describe("?revert=<eventId> (the email link)", () => {
   });
 
   it("a non-owner opening the link gets no undo", async () => {
-    api.getTeam.mockResolvedValue(asAdmin({ revertable: [CHANGE] }));
+    api.getTeam.mockResolvedValue(asAdmin({ recovery: { status: "available", items: [CHANGE] } }));
     renderScreen(91);
     const panel = await screen.findByRole("region", { name: REVERT_COPY.confirmHeading });
     expect(within(panel).getByText(REVERT_COPY.ownerOnly)).toBeInTheDocument();
@@ -937,7 +967,7 @@ describe("?revert=<eventId> (the email link)", () => {
   });
 
   it("a stale click shows revert_stale copy in the panel", async () => {
-    api.getTeam.mockResolvedValue(team({ revertable: [CHANGE] }));
+    api.getTeam.mockResolvedValue(team({ recovery: { status: "available", items: [CHANGE] } }));
     api.revert.mockRejectedValue(apiError("bcc_conflict", 409, { reason: "revert_stale" }));
     renderScreen(91);
     const panel = await screen.findByRole("region", { name: REVERT_COPY.confirmHeading });
@@ -977,7 +1007,7 @@ describe("Failed reads", () => {
 describe("Security — staff-only data never reaches the team screen", () => {
   it("renders no evidence, history or wallet fields, and calls no history endpoint", async () => {
     const leaky = {
-      ...team({ revertable: [CHANGE] }),
+      ...team({ recovery: { status: "available", items: [CHANGE] } }),
       items: [
         {
           ...ADA_ADMIN,

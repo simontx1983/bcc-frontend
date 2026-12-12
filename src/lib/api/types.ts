@@ -5444,12 +5444,8 @@ export interface UpdateAdminHallResponse {
   audit_degraded: boolean;
 }
 
-// Validator team, owner / member side (validator admin V1, PR B2): the
-// team screen (route 5), invite / remove / reconfirm / leave / visibility
-// (6, 7, 10, 11), my invites and answering one (8, 9), the owner revert
-// and the permissions page. Source of truth until the umbrella contract
-// §4 entries land: the team sections of the validator admin API V1
-// agreed with bcc-trust (2026-11-23, routes corrected 2026-11-24).
+// Private validator team management: server-computed capabilities,
+// memberships, invites, permissions and owner recovery (bcc-trust #991).
 //
 // Users are the same `{user_id, handle, display_name, avatar_url}` object
 // the admin routes carry (AdminUserRef): never an email or a login.
@@ -5459,7 +5455,7 @@ export interface UpdateAdminHallResponse {
 
 export type ValidatorTeamRole = "administrator" | "representative";
 
-/** The viewer's place on the page. `null`: not on the team. */
+/** The server admits the owner or an active team member to a team read. */
 export type ValidatorTeamViewerRole = "owner" | ValidatorTeamRole;
 
 export interface ValidatorTeamMembership {
@@ -5474,16 +5470,15 @@ export interface ValidatorTeamMembership {
   /** ISO 8601 UTC. */
   invited_at: string;
   /** ISO 8601 UTC; pending invites only (they expire after 7 days). */
-  expires_at?: string | null;
+  expires_at: string | null;
   accepted_at: string | null;
   show_publicly: boolean;
   /**
    * Added without a password re-confirmation, so delegator-reaching
    * powers newly granted to their role wait until someone re-confirms
-   * them. Server-decided; the UI only shows it. Read as false unless
-   * exactly true (a server without the permissions work omits it).
+   * them. Server-decided; the UI only shows it.
    */
-  needs_reconfirm?: boolean;
+  needs_reconfirm: boolean;
 }
 
 /**
@@ -5492,26 +5487,28 @@ export interface ValidatorTeamMembership {
  * carries the page power keys (`publish_announcements`, `edit_profile`,
  * …), which stay booleans; the team screen doesn't read them.
  *
- * Every ACTION key below is a boolean today. Once route 5 moves to the
- * canonical permission triple ({@link CardPermissionEntry}), a refusal
- * can carry an `unlock_hint`, e.g. the new-owner 72-hour lock, and is
- * then explained rather than hidden. Read each through
- * `readPermission` (lib/permissions): never test the raw value for truthiness.
+ * Action keys are required permission triples; power keys stay booleans.
+ * Read each action through `readPermission`, never object truthiness.
  */
-export interface ValidatorTeamCan {
-  invite_administrator: boolean | CardPermissionEntry;
-  invite_representative: boolean | CardPermissionEntry;
+export type ValidatorTeamPowerKey =
+  | "publish_announcements" | "reply_reviews" | "reply_messages" | "post_feed"
+  | "edit_profile" | "edit_links" | "edit_community" | "edit_notifications"
+  | "manage_representatives" | "message_history_before_join" | "links_unrestricted";
+
+export interface ValidatorTeamCan extends Record<ValidatorTeamPowerKey, boolean> {
+  invite_administrator: CardPermissionEntry;
+  invite_representative: CardPermissionEntry;
   /** Remove a member, or cancel a pending invite, of that role. */
-  remove: Record<ValidatorTeamRole, boolean | CardPermissionEntry>;
-  leave: boolean | CardPermissionEntry;
-  set_visibility: boolean | CardPermissionEntry;
+  remove: Record<ValidatorTeamRole, CardPermissionEntry>;
+  leave: CardPermissionEntry;
+  set_visibility: CardPermissionEntry;
 }
 
 /** One change the owner can undo in a step (30-day window, once per event). */
 export interface ValidatorTeamRevertable {
   /** The relationship-log id; the revert route's `:eventId`. */
   event_id: number;
-  kind: "team_member_added" | "team_member_removed" | "profile_edited" | "links_edited";
+  kind: "team_member_added" | "team_member_removed";
   /** The contract says a user; null is tolerated for an account that's gone. */
   actor: AdminUserRef | null;
   /** ISO 8601 UTC. */
@@ -5528,11 +5525,15 @@ export interface ValidatorTeamPageRef {
   slug: string;
 }
 
+export type ValidatorTeamRecovery =
+  | { status: "available"; items: ValidatorTeamRevertable[] }
+  | { status: "unavailable"; items: null }
+  | { status: "not_applicable"; items: null };
+
 export interface ValidatorTeamResponse {
-  /** Optional so a server without it can't break the screen; the header then omits the name. */
-  page?: ValidatorTeamPageRef;
+  page: ValidatorTeamPageRef;
   viewer: {
-    role: ValidatorTeamViewerRole | null;
+    role: ValidatorTeamViewerRole;
     membership_id: number | null;
     show_publicly: boolean | null;
   };
@@ -5542,14 +5543,13 @@ export interface ValidatorTeamResponse {
    * explicit `true` shows the field; if the server then asks for one
    * anyway (a 422 on `current_password`), the field appears.
    */
-  requires_password_to_invite?: Partial<Record<ValidatorTeamRole, boolean>>;
+  requires_password_to_invite: Record<ValidatorTeamRole, boolean>;
   /**
    * Representatives get active members plus their own row; pending
    * invites go to the owner and administrators only. Rendered as sent.
    */
   items: ValidatorTeamMembership[];
-  /** Empty unless the viewer is the owner; absent on a server without the revert route yet. */
-  revertable?: ValidatorTeamRevertable[];
+  recovery: ValidatorTeamRecovery;
 }
 
 /** POST /me/validator-pages/:pageId/team/invites (route 6). */
@@ -5612,6 +5612,19 @@ export interface MyTeamInvite {
 /** GET /me/team-invites (route 8). */
 export interface MyTeamInvitesResponse {
   items: MyTeamInvite[];
+  pagination: FeedPagination;
+}
+
+export interface MyValidatorTeam {
+  membership_id: number;
+  page: ValidatorTeamPageRef;
+  role: ValidatorTeamRole;
+}
+
+/** GET /me/validator-teams; active memberships only, separate from owner claims. */
+export interface MyValidatorTeamsResponse {
+  items: MyValidatorTeam[];
+  pagination: FeedPagination;
 }
 
 export interface DeclineTeamInviteResponse {
@@ -5642,7 +5655,7 @@ export type ValidatorTeamRoleGrants = Record<ValidatorTeamRole, Record<string, b
  */
 export interface ValidatorTeamPermissions {
   /** See ValidatorTeamResponse.page. */
-  page?: ValidatorTeamPageRef;
+  page: ValidatorTeamPageRef;
   powers: ValidatorTeamPower[];
   roles: ValidatorTeamRoleGrants;
   /** What "Reset to defaults" restores; never shown as the settings. */
@@ -5651,13 +5664,7 @@ export interface ValidatorTeamPermissions {
   /** ISO 8601 UTC; null when never changed. */
   updated_at: string | null;
   updated_by: AdminUserRef | null;
-  /**
-   * Whether the owner may change the grid now. Absent on a server without
-   * it: the grid is editable, as the route is owner-only. A refusal with
-   * an `unlock_hint` (e.g. the new-owner 72-hour lock) shows the grid
-   * read-only with the hint. Read through `readPermission` (lib/permissions).
-   */
-  can?: { edit_permissions?: boolean | CardPermissionEntry };
+  can: { edit_permissions: CardPermissionEntry };
 }
 
 /** PUT /me/validator-pages/:pageId/team/permissions. Locked keys are never sent. */

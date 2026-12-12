@@ -413,7 +413,8 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/admin/ModerationQueue.tsx": 4,
   "src/components/admin/UndoToast.tsx": 1,
   "src/components/admin/validators/AdminListStates.tsx": 1,
-  "src/components/admin/validators/AdminUserPicker.tsx": 1,
+  // The shared listbox option, extracted from AdminUserPicker for member-team search.
+  "src/components/admin/validators/UserSearchPicker.tsx": 1,
   "src/components/admin/validators/Evidence.tsx": 1,
   "src/components/announcements/AnnouncementBar.tsx": 1,
   "src/components/announcements/AnnouncementComments.tsx": 1,

@@ -16,6 +16,7 @@ const {
   acceptTeamInvite,
   declineTeamInvite,
   getMyTeamInvites,
+  getMyValidatorTeams,
   getValidatorTeam,
   getValidatorTeamPermissions,
   inviteValidatorTeamMember,
@@ -35,6 +36,14 @@ beforeEach(() => {
 const call = () => bccFetchAsClient.mock.calls[0] as [string, { method: string; body?: unknown; signal?: AbortSignal }];
 
 describe("validator team endpoints", () => {
+  it.each([
+    ["invites", getMyTeamInvites, "me/team-invites"],
+    ["active teams", getMyValidatorTeams, "me/validator-teams"],
+  ] as const)("GETs paginated %s with an encoded cursor and abort signal", async (_label, get, path) => {
+    const signal = new AbortController().signal;
+    await get({ cursor: "opaque/cursor+value", limit: 25 }, signal);
+    expect(call()).toEqual([`${path}?cursor=opaque%2Fcursor%2Bvalue&limit=25`, { method: "GET", signal }]);
+  });
   it("GETs the team and the permissions with the signal", async () => {
     const signal = new AbortController().signal;
     await getValidatorTeam(40, signal);
@@ -85,7 +94,7 @@ describe("validator team endpoints", () => {
 
   it("reads my invites and answers one", async () => {
     const signal = new AbortController().signal;
-    await getMyTeamInvites(signal);
+    await getMyTeamInvites({}, signal);
     expect(call()).toEqual(["me/team-invites", { method: "GET", signal }]);
 
     bccFetchAsClient.mockClear();

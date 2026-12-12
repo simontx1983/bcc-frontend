@@ -44,7 +44,7 @@ export default async function ValidatorTeamPage({ params, searchParams }: PagePr
   }
 
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-4xl px-4 pt-12 sm:px-8">
         <Link
           href={"/me/validator-pages" as Route}
@@ -62,6 +62,6 @@ export default async function ValidatorTeamPage({ params, searchParams }: PagePr
       <section className="mx-auto mt-6 max-w-4xl px-4 sm:px-8">
         <ValidatorTeamScreen pageId={pageId} revertEventId={revertEventId} />
       </section>
-    </main>
+    </div>
   );
 }

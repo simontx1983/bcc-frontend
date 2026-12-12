@@ -34,7 +34,7 @@ export default async function ValidatorTeamPermissionsPage({ params }: PageProps
   }
 
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-4xl px-4 pt-12 sm:px-8">
         <Link
           href={`/me/validator-pages/${pageId}/team` as Route}
@@ -52,6 +52,6 @@ export default async function ValidatorTeamPermissionsPage({ params }: PageProps
       <section className="mx-auto mt-6 max-w-4xl px-4 sm:px-8">
         <TeamPermissions pageId={pageId} />
       </section>
-    </main>
+    </div>
   );
 }

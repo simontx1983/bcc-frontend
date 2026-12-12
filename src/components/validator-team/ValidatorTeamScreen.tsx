@@ -44,17 +44,16 @@ import { TeamSelfSection } from "@/components/validator-team/TeamSelfSection";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useValidatorTeam } from "@/hooks/useValidatorTeam";
 import { TeamPageTitle } from "@/components/validator-team/TeamPageTitle";
+import { LoadFailure } from "@/components/ui/LoadFailure";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const UNAVAILABLE = "This team couldn't be read just now.";
-
-/** The bordered mono link /me/validator-pages uses. */
-const LINK_CLASS =
-  "bcc-mono inline-flex min-h-[44px] items-center border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety";
 
 export const TEAM_SCREEN_COPY = {
   left: "You've left this team.",
   leftBody: "The owner or an administrator can invite you again if you're needed.",
   permissionsLink: "Team permissions",
+  recoveryUnavailable: "Changes you can undo couldn't be read. Team management is still available.",
 } as const;
 
 export interface ValidatorTeamScreenProps {
@@ -75,7 +74,7 @@ export function ValidatorTeamScreen({ pageId, revertEventId }: ValidatorTeamScre
         <p className="font-serif text-bcc-text-secondary">{TEAM_SCREEN_COPY.leftBody}</p>
         <Link
           href={"/me/validator-pages" as Route}
-          className={LINK_CLASS + " w-fit"}
+          className={BUTTON_ROLE.secondary}
         >
           BACK TO YOUR VALIDATOR PAGES
         </Link>
@@ -97,44 +96,53 @@ export function ValidatorTeamScreen({ pageId, revertEventId }: ValidatorTeamScre
     );
   }
 
-  // Nothing to show beside a first-load failure: the panel replaces the screen.
-  if (query.isLoadingError) {
+  if (query.isError) {
     return (
-      <TeamReadFailure error={query.error} unavailable={UNAVAILABLE} onRetry={() => void query.refetch()} />
+      <div className="flex flex-col gap-4">
+        <OwnerNotice notice={notice} />
+        <TeamReadFailure error={query.error} unavailable={UNAVAILABLE} onRetry={() => void query.refetch()} />
+      </div>
     );
   }
 
   const data = query.data;
   const isOwner = data.viewer.role === "owner";
-  const revertable = data.revertable ?? [];
+  const revertable = data.recovery?.status === "available" && Array.isArray(data.recovery.items)
+    ? data.recovery.items
+    : null;
   const mayInvite = invitableRoles(data.can).length > 0;
 
   return (
     <div className="flex flex-col gap-4">
       <TeamPageTitle page={data.page} />
-      {revertEventId !== null && <RevertConfirm pageId={pageId} eventId={revertEventId} data={data} revertable={revertable} />}
+      {revertEventId !== null && (!isOwner || revertable !== null) && (
+        <RevertConfirm pageId={pageId} eventId={revertEventId} data={data} revertable={revertable ?? []} />
+      )}
 
       {isOwner && (
         <div className="flex justify-end">
           <Link
             href={`/me/validator-pages/${pageId}/team/permissions` as Route}
-            className={LINK_CLASS}
+            className={BUTTON_ROLE.secondary}
           >
             {TEAM_SCREEN_COPY.permissionsLink.toUpperCase()}
           </Link>
         </div>
       )}
 
-      {query.isRefetchError && (
-        <TeamReadFailure error={query.error} unavailable={UNAVAILABLE} onRetry={() => void query.refetch()} />
-      )}
       <OwnerNotice notice={notice} />
 
       <TeamMembers pageId={pageId} items={data.items} can={data.can} onNotice={setNotice} />
-      {mayInvite && <TeamInviteForm pageId={pageId} data={data} />}
+      {mayInvite && <TeamInviteForm pageId={pageId} data={data} onNotice={setNotice} />}
       <TeamInviteLocked can={data.can} />
       <TeamSelfSection pageId={pageId} data={data} onLeft={() => setLeft(true)} />
-      {isOwner && <TeamRevertList pageId={pageId} items={revertable} onNotice={setNotice} />}
+      {isOwner && (revertable !== null ? (
+        <TeamRevertList pageId={pageId} items={revertable} onNotice={setNotice} />
+      ) : (
+        <section aria-label="Owner recovery" className="bcc-panel">
+          <LoadFailure message={TEAM_SCREEN_COPY.recoveryUnavailable} onRetry={() => void query.refetch()} />
+        </section>
+      ))}
     </div>
   );
 }

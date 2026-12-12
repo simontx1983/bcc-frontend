@@ -43,6 +43,7 @@ vi.mock("@/lib/api/validator-team-endpoints", () => ({
 }));
 
 import { INVITES_COPY, MyTeamInvites } from "@/components/validator-team/MyTeamInvites";
+import { TEAM_ERROR_COPY } from "@/components/validator-team/team-copy";
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -106,8 +107,41 @@ const rowFor = async (title: string) =>
   (await screen.findByRole("link", { name: title })).closest("li") as HTMLElement;
 
 describe("My team invites", () => {
+  it("follows the server cursor and preserves the first page", async () => {
+    api.list.mockResolvedValueOnce({ items: [FROM_ADA], pagination: { next_cursor: "invite-next", has_more: true } })
+      .mockResolvedValue({ items: [FROM_STAFF], pagination: { next_cursor: null, has_more: false } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await rowFor("Chorus One")).toBeInTheDocument();
+    expect(await rowFor("Figment")).toBeInTheDocument();
+    expect(api.list).toHaveBeenNthCalledWith(2, { cursor: "invite-next", limit: 25 }, expect.any(AbortSignal));
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("does not claim there are no invites while the server has another cursor page", async () => {
+    api.list.mockResolvedValueOnce({ items: [], pagination: { next_cursor: "visible-later", has_more: true } })
+      .mockResolvedValue({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
+    renderPage();
+    const more = await screen.findByRole("button", { name: "Load more" });
+    expect(screen.queryByText(INVITES_COPY.emptyHeading)).toBeNull();
+    fireEvent.click(more);
+    expect(await rowFor("Figment")).toBeInTheDocument();
+  });
+
+  it("refreshes a committed accept without repeating it or claiming the unread result", async () => {
+    api.list.mockResolvedValueOnce({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } })
+      .mockResolvedValue({ items: [], pagination: { next_cursor: null, has_more: false } });
+    api.accept.mockRejectedValue(apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true }));
+    renderPage();
+    fireEvent.click(within(await rowFor("Figment")).getByRole("button", { name: "Accept the invite to Figment" }));
+    expect(await screen.findByText(`Figment: ${TEAM_ERROR_COPY.savedResultUnavailable}`)).toHaveAttribute("role", "alert");
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    expect(api.accept).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("You're on the team for Figment.")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+  });
   it("each invite shows the page link, role, who invited and the expiry", async () => {
-    api.list.mockResolvedValue({ items: [FROM_ADA, FROM_STAFF] });
+    api.list.mockResolvedValue({ items: [FROM_ADA, FROM_STAFF], pagination: { next_cursor: null, has_more: false } });
     renderPage();
 
     const ada = await rowFor("Figment");
@@ -122,8 +156,8 @@ describe("My team invites", () => {
   });
 
   it("Accept POSTs, then offers (and focuses) Go to the team", async () => {
-    api.list.mockResolvedValueOnce({ items: [FROM_ADA] });
-    api.list.mockResolvedValue({ items: [] });
+    api.list.mockResolvedValueOnce({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
+    api.list.mockResolvedValue({ items: [], pagination: { next_cursor: null, has_more: false } });
     api.accept.mockResolvedValue({ membership: {} });
     renderPage();
     const row = await rowFor("Figment");
@@ -141,7 +175,7 @@ describe("My team invites", () => {
   });
 
   it("Decline POSTs and says so", async () => {
-    api.list.mockResolvedValue({ items: [FROM_ADA, FROM_STAFF] });
+    api.list.mockResolvedValue({ items: [FROM_ADA, FROM_STAFF], pagination: { next_cursor: null, has_more: false } });
     api.decline.mockResolvedValue({ declined: true });
     renderPage();
     const row = await rowFor("Figment");
@@ -153,7 +187,7 @@ describe("My team invites", () => {
   });
 
   it("an expired invite says so (and the list is re-read)", async () => {
-    api.list.mockResolvedValue({ items: [FROM_ADA] });
+    api.list.mockResolvedValue({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
     api.accept.mockRejectedValue(apiError("bcc_conflict", 409, { reason: "invite_expired" }));
     renderPage();
     const row = await rowFor("Figment");
@@ -165,7 +199,7 @@ describe("My team invites", () => {
   });
 
   it("a repeat press while the answer is out is ignored", async () => {
-    api.list.mockResolvedValue({ items: [FROM_ADA] });
+    api.list.mockResolvedValue({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
     api.accept.mockReturnValue(new Promise(() => {}));
     renderPage();
     const row = await rowFor("Figment");
@@ -179,7 +213,7 @@ describe("My team invites", () => {
   });
 
   it("no invites: the empty sheet", async () => {
-    api.list.mockResolvedValue({ items: [] });
+    api.list.mockResolvedValue({ items: [], pagination: { next_cursor: null, has_more: false } });
     renderPage();
     expect(await screen.findByText(INVITES_COPY.emptyHeading)).toBeInTheDocument();
   });
@@ -188,7 +222,7 @@ describe("My team invites", () => {
     api.list.mockRejectedValue(apiError("bcc_unavailable", 503));
     renderPage();
     const retry = await screen.findByRole("button", { name: /retry/i }, { timeout: 4000 });
-    api.list.mockResolvedValue({ items: [FROM_ADA] });
+    api.list.mockResolvedValue({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
     fireEvent.click(retry);
     expect(await rowFor("Figment")).toBeInTheDocument();
   });

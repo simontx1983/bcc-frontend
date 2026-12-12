@@ -10,6 +10,8 @@
 import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { MyTeamInvites } from "@/components/validator-team/MyTeamInvites";
 import { authOptions } from "@/lib/auth";
@@ -21,7 +23,7 @@ export default async function MyTeamInvitesPage() {
   }
 
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-4xl px-4 pt-12 sm:px-8">
         <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
           YOUR TEAMS
@@ -29,13 +31,14 @@ export default async function MyTeamInvitesPage() {
         <h1 className="bcc-stencil mt-2 text-4xl text-bcc-text md:text-5xl">Team invites</h1>
         <p className="mt-3 max-w-2xl font-serif text-bcc-text-secondary">
           Invites to help run a validator page. Accepting puts you on that page&apos;s team;
-          declining tells the person who asked.
+          declining dismisses the invitation.
         </p>
+        <Link href={"/me/validator-pages" as Route} className={BUTTON_ROLE.secondary + " mt-4"}>Validator pages and teams</Link>
       </section>
 
       <section className="mx-auto mt-6 max-w-4xl px-4 sm:px-8">
         <MyTeamInvites />
       </section>
-    </main>
+    </div>
   );
 }

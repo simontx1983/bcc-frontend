@@ -47,6 +47,7 @@ import {
   useRemoveValidatorTeamMember,
 } from "@/hooks/useValidatorTeam";
 import { isServiceUnavailable } from "@/lib/api/errors";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import { BccApiError, type ValidatorTeamCan, type ValidatorTeamMembership } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
 import { readPermission, type PermissionView } from "@/lib/permissions";
@@ -72,6 +73,7 @@ function mayManage(can: ValidatorTeamCan, member: ValidatorTeamMembership): Perm
 
 /** Errors the viewer can retry in place; anything else means the team changed or the action is refused. */
 function retryableInPlace(err: unknown): boolean {
+  if (isCommittedValidatorResult(err)) return false;
   return (
     isServiceUnavailable(err) ||
     (err instanceof BccApiError && (err.status === 429 || err.status === 401)) ||

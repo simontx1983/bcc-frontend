@@ -29,6 +29,8 @@ import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
 import { humanizeCode } from "@/lib/api/errors";
@@ -94,6 +96,10 @@ export default async function ValidatorPagesDashboard() {
       </header>
 
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-10">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="bcc-stencil text-2xl text-bcc-text">Owned validator pages</h2>
+          <Link href={"/me/team-invites" as Route} className={BUTTON_ROLE.secondary}>Team invites</Link>
+        </div>
         {errorMessage !== null ? (
           <p
             role="status"
@@ -112,6 +118,10 @@ export default async function ValidatorPagesDashboard() {
           </div>
         )}
       </div>
+      <section aria-labelledby="active-teams-heading" className="mx-auto mt-12 max-w-[1560px] px-4 sm:px-7">
+        <h2 id="active-teams-heading" className="bcc-stencil mb-4 text-2xl text-bcc-text">Your active teams</h2>
+        <MyValidatorTeams />
+      </section>
     </div>
   );
 }
@@ -201,7 +211,7 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
           <Link
             href={`/me/validator-pages/${row.page_id}/team` as Route}
             aria-label={`Team for ${name}`}
-            className="bcc-mono inline-block border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+            className={BUTTON_ROLE.secondary}
           >
             TEAM
           </Link>

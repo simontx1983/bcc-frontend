@@ -119,6 +119,7 @@ export const YOU_ITEMS = [
   { id: "profile",     label: "My profile",     href: "/u/[handle]",       Icon: User },
   { id: "progression", label: "Standing",       href: "/me/progression",   Icon: TrendingUp },
   { id: "reliability", label: "My Reliability", href: "/me/reliability",   Icon: Activity },
+  { id: "validator-teams", label: "Validator teams", href: "/me/validator-pages", Icon: Users },
   { id: "cases",       label: "My cases",       href: "/disputes",         Icon: Scale },
   { id: "settings",    label: "Settings",       href: "/u/me?tab=profile", Icon: Settings },
 ] as const;

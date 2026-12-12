@@ -352,9 +352,12 @@ describe("search: a readable initial, and a marked keyboard-active option", () =
     expect(tokenContrast("var(--blueprint)", "var(--bcc-surface-active)", "dark")).toBeLessThan(1.5);
   });
 
-  it("GlobalSearch's and AdminUserPicker's active option carries the indicator bar", () => {
-    for (const file of ["src/components/search/GlobalSearch.tsx", "src/components/admin/validators/AdminUserPicker.tsx"]) {
+  it("GlobalSearch's and the shared member picker's active option carries the indicator bar", () => {
+    for (const file of ["src/components/search/GlobalSearch.tsx", "src/components/admin/validators/UserSearchPicker.tsx"]) {
       expect(read(file), file).toContain('"bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"');
+    }
+    for (const file of ["src/components/admin/validators/AdminUserPicker.tsx", "src/components/validator-team/TeamMemberPicker.tsx"]) {
+      expect(read(file), file).toContain("<UserSearchPicker");
     }
   });
 

@@ -18,6 +18,7 @@ import type {
   InviteValidatorTeamMemberRequest,
   LeaveValidatorTeamResponse,
   MyTeamInvitesResponse,
+  MyValidatorTeamsResponse,
   ReconfirmValidatorTeamMemberRequest,
   RemoveValidatorTeamMemberRequest,
   RemoveValidatorTeamMemberResponse,
@@ -122,9 +123,34 @@ export function updateValidatorTeamPermissions(
   });
 }
 
-/** Route 8: the signed-in member's pending invites. */
-export function getMyTeamInvites(signal?: AbortSignal): Promise<MyTeamInvitesResponse> {
-  return bccFetchAsClient<MyTeamInvitesResponse>("me/team-invites", { method: "GET", signal });
+export interface ValidatorTeamListParams {
+  cursor?: string;
+  /** Server default 25, maximum 100. */
+  limit?: number;
+}
+
+function teamListPath(path: string, params: ValidatorTeamListParams): string {
+  const search = new URLSearchParams();
+  if (params.cursor !== undefined && params.cursor !== "") search.set("cursor", params.cursor);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  const query = search.toString();
+  return query === "" ? path : `${path}?${query}`;
+}
+
+/** The signed-in member's pending invites, in server cursor order. */
+export function getMyTeamInvites(
+  params: ValidatorTeamListParams = {},
+  signal?: AbortSignal,
+): Promise<MyTeamInvitesResponse> {
+  return bccFetchAsClient<MyTeamInvitesResponse>(teamListPath("me/team-invites", params), { method: "GET", signal });
+}
+
+/** Active team memberships; ownership claims use their existing separate resource. */
+export function getMyValidatorTeams(
+  params: ValidatorTeamListParams = {},
+  signal?: AbortSignal,
+): Promise<MyValidatorTeamsResponse> {
+  return bccFetchAsClient<MyValidatorTeamsResponse>(teamListPath("me/validator-teams", params), { method: "GET", signal });
 }
 
 /** Route 9: accept an invite. */
