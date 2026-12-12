@@ -46,6 +46,7 @@
 
 import { PostDetail } from "@/components/feed/PostDetail";
 import { PostRailRegistrar } from "@/components/feed/PostRailRegistrar";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCachedFeedItemByPath } from "@/hooks/useCachedFeedItemByPath";
 import { useFeedItemRecovery } from "@/hooks/useFeed";
@@ -74,9 +75,10 @@ export function PostUnavailable({
   const item = recovery.data ?? cached;
 
   if (item !== null) {
+    const identity = readFeedIdentity(item);
     return (
       <>
-        <PostRailRegistrar author={item.author} feedId={item.id} />
+        {identity.kind === "member" && <PostRailRegistrar author={identity.author} feedId={item.id} />}
         <PostDetail item={item} focusComposer={focusComposer} />
       </>
     );

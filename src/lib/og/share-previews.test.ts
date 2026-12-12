@@ -59,11 +59,14 @@ describe("names: full on the page, shortened in titles and cards, never replaced
     for (const f of ["src/components/profile/MemberDetailHeader.tsx", "src/app/(main)/(app)/u/[handle]/about/page.tsx", "src/app/(main)/(app)/u/[handle]/blogs/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
       expect(read(f), f).toMatch(/const name = presentationName\(profile\);/);
     }
-    for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/og/post-metadata.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
+    for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/validators/feed-identity.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
       const src = read(f);
       expect(src, f).toContain("presentationTitle(");
       expect(src, f).not.toContain("presentationName(");
     }
+    // Post metadata now shares the page/member boundary; its member branch
+    // still uses the same title helper, rather than reading the actor directly.
+    expect(read("src/lib/og/post-metadata.ts")).toContain("readFeedIdentity(item)");
   });
 
   it("the display name gets the invisible-character strip too (F-620)", () => {

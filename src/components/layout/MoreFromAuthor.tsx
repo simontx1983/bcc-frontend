@@ -15,6 +15,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
+import { PagePostHeader } from "@/components/identity/PagePostHeader";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
 import { isWpMediaUrl } from "@/lib/media";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { deriveBodySummary, readString } from "@/components/feed/postBody";
@@ -79,6 +81,7 @@ export function MoreFromAuthor({
  * reaction rail — this is a compact pointer, not an interactive row.
  */
 function MoreRow({ item }: { item: FeedItem }) {
+  const identity = readFeedIdentity(item);
   // deriveBodySummary() returns "" for photo/gif posts (their caption
   // lives in body.caption, rendered by the feed card's PhotoBody/GifBody
   // — this mini row has no such renderer, so fall back to the caption
@@ -93,14 +96,14 @@ function MoreRow({ item }: { item: FeedItem }) {
           and no rank chip (visible up there too) — keeps the mini clean.
           text-[13px] tightens the name so name+handle ≈ the avatar height
           (B9) instead of inheriting the looser body size. */}
-      <AuthorBadge
-        author={item.author}
+      {identity.kind === "member" ? <AuthorBadge
+        author={identity.author}
         size="sm"
         hovercard={false}
         showRank={false}
         avatarRingColor="var(--bcc-accent)"
         className="text-[13px]"
-      />
+      /> : <PagePostHeader identity={identity} postedBy={item.posted_by} />}
       <Link href={item.links.self as Route} className="mt-2 block">
         {summary !== "" && (
           <p className="line-clamp-2 font-serif text-[12px] leading-snug text-[var(--bcc-text)]">

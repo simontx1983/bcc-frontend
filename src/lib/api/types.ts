@@ -895,6 +895,8 @@ export interface Card {
    * backend before bcc-trust's page-data P1, and then no badge renders.
    */
   owner_verification?: PublicOwnerVerification | null;
+  /** Admitted public rows only. Unknown/overflow/shared projections omit this field. */
+  team?: ValidatorPublicTeamMember[];
   /**
    * PR C1 (bcc-trust page-data P1): the viewer's role on this page, from
    * the server's fail-closed role read. Until team members exist it's only
@@ -1365,7 +1367,8 @@ export interface HelpfulMarkResponse {
  * left as `Record<string, unknown>` here so the renderer can branch
  * on kind without locking every variant's shape.
  *
- * Stable across kinds: id, post_kind, posted_at, author, links.
+ * Stable across kinds: id, post_kind, posted_at and the self link.
+ * Identity is the legacy member or the named validator page.
  *
  * Known body shapes (informational; not enforced at this layer):
  *   - status      → { text: string, attached_card?: Card }
@@ -1428,13 +1431,12 @@ export interface FeedSocialProof {
   recent_reactors?: FeedSocialProofReactor[];
 }
 
-export interface FeedItem {
+interface FeedItemBase {
   id: string;
   post_kind: string;
   external_id: number;
   posted_at: string;
   scope_tags: string[];
-  author: FeedAuthor;
   body: Record<string, unknown>;
   reactions: FeedReactions;
   /**
@@ -1530,7 +1532,6 @@ export interface FeedItem {
   permissions: Record<string, FeedItemPermission>;
   links: {
     self: string;
-    author: string;
   };
   social_proof?: FeedSocialProof;
   attached_card?: Card;
@@ -1550,7 +1551,34 @@ export interface FeedItem {
    * then and is not a statement about who operates the validator now.
    */
   page_context?: FeedPageContext | null;
+  /** Optional on legacy reads; non-null always denotes recorded team authorship. */
+  posted_by?: TeamPostedBy | null;
+  body_links?: TeamPostLink[];
 }
+
+export interface FeedMemberItem extends FeedItemBase {
+  author_kind?: "member";
+  author: FeedAuthor;
+  page?: never;
+  links: { self: string; author: string };
+}
+
+export interface FeedPageIdentity extends ReviewReplyPageAuthor {
+  card_kind: "validator";
+}
+
+/** New team-authored page status/announcement items contain no personal author. */
+export interface FeedPageItem extends FeedItemBase {
+  author_kind: "page";
+  post_kind: "status" | "announcement";
+  page: FeedPageIdentity;
+  author?: never;
+  posted_by: TeamPostedBy;
+  body_links: TeamPostLink[];
+  links: { self: string; author?: never };
+}
+
+export type FeedItem = FeedMemberItem | FeedPageItem;
 
 export interface FeedPageContext {
   id: number;
@@ -3244,6 +3272,8 @@ interface ReviewReplyShared {
   posted_at: string;
   edited_at: string | null;
   feed_id: string;
+  posted_by?: TeamPostedBy | null;
+  body_links?: TeamPostLink[];
   permissions: {
     can_edit: CardPermissionEntry;
     can_delete: CardPermissionEntry;
@@ -5051,6 +5081,25 @@ export interface AdminUserRef {
   display_name: string;
   /** Empty or null when the user has no avatar. */
   avatar_url: string | null;
+}
+
+export interface ValidatorPublicTeamMember {
+  user: AdminUserRef;
+  role: "administrator" | "representative";
+  label: "team" | "staff";
+}
+
+/** Recorded team authorship; a hidden or shared-cache identity stays null. */
+export interface TeamPostedBy {
+  user: AdminUserRef | null;
+  role: "administrator" | "representative";
+  role_label: string;
+}
+
+/** The only clickable URLs in a team post's plain text. */
+export interface TeamPostLink {
+  url: string;
+  interstitial: boolean;
 }
 
 /**
@@ -8007,6 +8056,8 @@ export interface Announcement {
   comment_count: number;
   comments_enabled: boolean;
   links: { self: string };
+  posted_by?: TeamPostedBy | null;
+  body_links?: TeamPostLink[];
   /**
    * F-307 B2 — present on owner rows and detail, absent on public list
    * rows and on backends before bcc-trust #700. Absent reads as "not

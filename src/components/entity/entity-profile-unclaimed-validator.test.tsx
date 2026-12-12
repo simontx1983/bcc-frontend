@@ -125,6 +125,22 @@ function renderProfile(c: never) {
 }
 
 describe("EntityProfile claim callout (F-552)", () => {
+  it("mounts the public team field without changing verification or showing membership history", () => {
+    renderProfile(card({ team: [{ user: { user_id: 9, handle: "team-member", display_name: "Team member", avatar_url: null }, role: "representative", label: "staff", joined_at: "2026-01-01", hidden_count: 88 }] }));
+    const team = screen.getByTestId("validator-team");
+    expect(team).toHaveTextContent("Team member");
+    expect(team).toHaveTextContent("Representative");
+    expect(team).toHaveTextContent("Added by BCC staff");
+    expect(team.textContent).not.toMatch(/2026|88|Verified by|verified owner/);
+  });
+
+  it("does not render a public team section for an absent field or another card kind", () => {
+    const first = renderProfile(card({}));
+    expect(screen.queryByTestId("validator-team")).toBeNull();
+    first.unmount();
+    renderProfile(card({ card_kind: "project", team: [{ user: { user_id: 9, handle: "team-member", display_name: "Team member", avatar_url: null }, role: "representative", label: "team" }] }));
+    expect(screen.queryByTestId("validator-team")).toBeNull();
+  });
   it("hands the page's can_claim to the callout, which renders from it", () => {
     claimProps.length = 0;
     const canClaim = { allowed: false, unlock_hint: "Not claimable here.", reason_code: "not_claimable" };

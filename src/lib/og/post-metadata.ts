@@ -16,8 +16,8 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
-import { presentationTitle } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
 
 export async function buildPostMetadata(id: string): Promise<Metadata> {
   let item: FeedItem;
@@ -58,10 +58,8 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     return { title: "Post not found" };
   }
 
-  const name = presentationTitle({
-    display_name: item.author.display_name ?? "",
-    handle: item.author.handle,
-  });
+  const identity = readFeedIdentity(item);
+  const name = identity.kind === "page" ? identity.shareName : identity.name;
 
   const blogTitle = item.post_kind === "blog_excerpt" ? readString(item.body, "title") : null;
   // The root layout's title template appends the site name; the author

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { internalPathOf, isInternalPath, safeUrlTransform } from "./url-allowlist";
+import { internalPathOf, isInternalPath, isWebUrl, safeUrlTransform } from "./url-allowlist";
+
+describe("HTTP(S) team metadata", () => {
+  it.each(["https://example.com/a?b=1", "http://example.com", "HTTPS://example.com"])("admits %s", (url) => expect(isWebUrl(url)).toBe(true));
+  it.each(["/v/example", "//example.com", "mailto:a@example.com", "javascript:alert(1)", "https://", "https://example.com/line\nnext", " https://example.com"])("refuses %j", (url) => expect(isWebUrl(url)).toBe(false));
+});
 
 /**
  * Audit F4: the blog renderer's link/image URL safety must be an explicit,

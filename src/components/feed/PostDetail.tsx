@@ -24,6 +24,9 @@ import {
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
 import { PageContextLine } from "@/components/feed/PageContextLine";
+import { PagePostHeader } from "@/components/identity/PagePostHeader";
+import { TeamPostBody } from "@/components/common/TeamPostBody";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
 import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
 import { useFeedItem } from "@/hooks/useFeed";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
@@ -75,14 +78,40 @@ export function PostDetail({
   useEffect(() => {
     if (deleted) deletedHeadingRef.current?.focus();
   }, [deleted]);
+  const identity = readFeedIdentity(item);
+  const teamPost = identity.kind === "page";
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
-  const isReview  = item.post_kind === "review";
-  const isBlog    = item.post_kind === "blog_excerpt";
-  const isPhoto   = item.post_kind === "photo";
-  const isGif     = item.post_kind === "gif";
+  const isReview  = !teamPost && item.post_kind === "review";
+  const isBlog    = !teamPost && item.post_kind === "blog_excerpt";
+  const isPhoto   = !teamPost && item.post_kind === "photo";
+  const isGif     = !teamPost && item.post_kind === "gif";
   const summary   = isReview || isBlog || isPhoto || isGif ? "" : deriveBodySummary(item);
 
   const groupVerification = item.group?.verification ?? null;
+  const trailing = (
+    <div className="flex shrink-0 items-baseline gap-2">
+      {/* "POSTED" adds nothing; keep action kinds only. */}
+      {kindLabel !== "POSTED" && (
+        <span
+          className="bcc-mono shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--bcc-text-secondary)]"
+          style={{ background: "var(--bcc-surface-active)" }}
+        >
+          {kindLabel}
+        </span>
+      )}
+      {groupVerification !== null && (
+        <VerificationBadge
+          label={groupVerification.label}
+          className="bcc-mono shrink-0 text-[10px]"
+        />
+      )}
+      <PostOverflowMenu
+        selfHref={item.links.self}
+        item={item}
+        onDeleted={() => setDeleted(true)}
+      />
+    </div>
+  );
 
   if (deleted) {
     return (
@@ -113,8 +142,8 @@ export function PostDetail({
   return (
     <article className={className}>
       <header>
-        <AuthorBadge
-          author={item.author}
+        {identity.kind === "member" ? <AuthorBadge
+          author={identity.author}
           size="md"
           avatarRingColor="var(--bcc-accent)"
           // A post's byline shows the trust chip, as the feed card does
@@ -129,38 +158,15 @@ export function PostDetail({
           // The full author card already lives in the detail right rail —
           // no hover popover on the byline here (B7).
           hovercard={false}
-          trailing={
-            <div className="flex shrink-0 items-baseline gap-2">
-              {/* "POSTED" adds nothing; keep action kinds only. */}
-              {kindLabel !== "POSTED" && (
-                <span
-                  className="bcc-mono shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--bcc-text-secondary)]"
-                  style={{ background: "var(--bcc-surface-active)" }}
-                >
-                  {kindLabel}
-                </span>
-              )}
-              {groupVerification !== null && (
-                <VerificationBadge
-                  label={groupVerification.label}
-                  className="bcc-mono shrink-0 text-[10px]"
-                />
-              )}
-              <PostOverflowMenu
-                selfHref={item.links.self}
-                item={item}
-                onDeleted={() => setDeleted(true)}
-              />
-            </div>
-          }
-        />
+          trailing={trailing}
+        /> : <PagePostHeader identity={identity} postedBy={item.posted_by} nameAs="h1" trailing={trailing} />}
       </header>
 
-      <PageContextLine context={item.page_context} />
+      {!teamPost && <PageContextLine context={item.page_context} />}
 
       {isReview && <ReviewBody body={item.body} />}
 
-      {isBlog && <BlogExcerptBody body={item.body} authorHandle={item.author.handle} />}
+      {isBlog && identity.kind === "member" && <BlogExcerptBody body={item.body} authorHandle={identity.author.handle} />}
 
       {isPhoto && <PhotoBody item={item} />}
 
@@ -168,7 +174,7 @@ export function PostDetail({
 
       {summary !== "" && (
         <p className="font-serif text-[var(--bcc-text)] whitespace-pre-line break-words">
-          {renderTextWithMentions(summary, readMentions(item.body))}
+          {teamPost ? <TeamPostBody body={summary} links={item.body_links} /> : renderTextWithMentions(summary, readMentions(item.body))}
         </p>
       )}
 
@@ -186,7 +192,7 @@ export function PostDetail({
           (el as HTMLTextAreaElement | null)?.focus();
         }}
         commentTitle="Jump to the composer"
-        shareTitle={`${item.author.display_name ?? item.author.handle} on Blue Collar Crypto`}
+        shareTitle={`${identity.shareName} on Blue Collar Crypto`}
         timestamp={item.posted_at}
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}
       />

@@ -18,6 +18,7 @@ import type { Route } from "next";
 
 import { formatShortDate, formatAbsoluteDateTime } from "@/lib/format";
 import type { Announcement } from "@/lib/api/types";
+import { PostedByLine } from "@/components/identity/PostedByLine";
 
 interface AnnouncementListItemProps {
   announcement: Announcement;
@@ -95,6 +96,8 @@ export function AnnouncementListItem({
       >
         {summary}
       </p>
+
+      <PostedByLine postedBy={announcement.posted_by} surface="paper" />
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         {published_at !== null && (
