@@ -847,6 +847,32 @@ describe("Re-confirm", () => {
 });
 
 describe("My own membership", () => {
+  it("uses Leave for a representative's own row while retaining removal of another representative", async () => {
+    api.getTeam.mockResolvedValue(asRep({
+      can: { ...REP_CAN, remove: { ...REP_CAN.remove, representative: permission(true) } },
+      items: [LIN_REP, KAI_REP],
+    }));
+    api.remove.mockResolvedValue({ removed: true });
+    api.leave.mockResolvedValue({ left: true });
+    renderScreen();
+    const list = await members();
+    expect(within(list).queryByRole("button", { name: "Remove Lin Shu" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Leave this team" })).toBeInTheDocument();
+
+    press(within(list).getByRole("button", { name: "Remove Kai Moss" }));
+    const removeDialog = await screen.findByRole("dialog", { name: "Remove representative" });
+    fireEvent.click(within(removeDialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(api.remove).toHaveBeenCalledWith(PAGE_ID, KAI_REP.membership_id, {}));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    press(screen.getByRole("button", { name: "Leave this team" }));
+    const leaveDialog = await screen.findByRole("dialog", { name: "Leave this team" });
+    fireEvent.click(within(leaveDialog).getByRole("button", { name: "Leave" }));
+    expect(await screen.findByText(TEAM_SCREEN_COPY.left)).toBeInTheDocument();
+    expect(api.leave).toHaveBeenCalledWith(PAGE_ID);
+    expect(api.remove).toHaveBeenCalledTimes(1);
+  });
+
   it("Leave asks first; Stay sends nothing; Leave POSTs and says you've left", async () => {
     api.getTeam.mockResolvedValue(asAdmin());
     api.leave.mockResolvedValue({ left: true });

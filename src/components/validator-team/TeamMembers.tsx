@@ -9,8 +9,8 @@
  * <date>" or "Active"), and who added them ("Added by @x", or "Added by
  * BCC staff" without a name).
  *
- * Actions come ONLY from `can`:
- *   - Remove (active) / Cancel invite (pending) when `can.remove[role]`
+ * Actions use server capabilities and the viewer's membership identity:
+ *   - Remove (active) / Cancel invite (pending) for another member when `can.remove[role]`
  *     allows (a boolean or the permission triple: `readPermission`).
  *     An ADMINISTRATOR asks for the viewer's password; a representative
  *     takes a plain confirm and sends no password at all.
@@ -258,10 +258,11 @@ export function TeamMembers({ pageId, items, can, viewerMembershipId, onNotice }
         <ul className="flex flex-col divide-y divide-bcc-border border-y border-bcc-border">
           {items.map((member, index) => {
             const permission = removePermission(can, member);
-            const mayRemove = permission.allowed;
+            const isSelf = member.membership_id === viewerMembershipId;
+            const mayRemove = permission.allowed && !isSelf;
             const lockedHint = permission.hint;
             const showReconfirm = member.status === "active"
-              && member.membership_id !== viewerMembershipId
+              && !isSelf
               && member.needs_reconfirm === true
               && reconfirmRoles.includes(member.role);
             const name = nameOf(member);
