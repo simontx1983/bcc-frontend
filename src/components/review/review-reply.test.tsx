@@ -11,7 +11,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type InfiniteData } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://x" } }));
@@ -28,6 +28,7 @@ vi.mock("@/lib/api/posts-endpoints", () => ({
 import { ReviewReplySection, replyReportTargetId } from "@/components/review/ReviewReplySection";
 import { pageReplyHref, ReviewReplyView } from "@/components/review/ReviewReplyView";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
+import { BccApiError } from "@/lib/api/types";
 import type {
   CardPermissionEntry,
   CardReview,
@@ -146,6 +147,34 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("F-345 review replies", () => {
+  it.each(["create", "edit", "delete"] as const)("closes a committed %s result without offering the same write again", async (operation) => {
+    const failure = new BccApiError("bcc_unavailable", "RAW", 503, {
+      error: { code: "bcc_unavailable", message: "RAW", status: 503, data: { reason: "result_unavailable", committed: true } },
+      _meta: { version: "v1" },
+    });
+    const mutation = operation === "create" ? createReviewReply : operation === "edit" ? updateReviewReply : deleteReviewReply;
+    mutation.mockRejectedValue(failure);
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    renderSection(review({
+      permissions: { can_reply: allow },
+      reply: operation === "create" ? null : reply({ permissions: perms({ can_edit: allow, can_delete: allow }) }),
+    }));
+    fireEvent.click(screen.getByRole("button", { name: operation === "create" ? "REPLY" : operation === "edit" ? "EDIT" : "DELETE" }));
+    if (operation === "delete") {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "DELETE" }));
+    } else {
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "Saved response" } });
+      fireEvent.click(screen.getByRole("button", { name: operation === "create" ? "POST REPLY" : "SAVE" }));
+    }
+    expect(await screen.findByText("A change may have been saved. Refresh to check the result before trying again.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh page" })).toBeInTheDocument();
+    expect(mutation).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: CARD_REVIEWS_QUERY_KEY_ROOT });
+    expect(screen.queryByText("RAW")).toBeNull();
+  });
+
   it("a pre-#686 row (no reply, no permissions) renders nothing", () => {
     const { container } = renderSection(review());
     expect(container).toBeEmptyDOMElement();
@@ -196,7 +225,7 @@ describe("F-345 review replies", () => {
     fireEvent.click(screen.getByRole("button", { name: "REPLY" }));
     fireEvent.change(screen.getByLabelText("Your reply"), { target: { value: "Hi" } });
     fireEvent.click(screen.getByRole("button", { name: "POST REPLY" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("You’ve already replied to this review.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This review already has a response.");
   });
 
   it("Edit / Delete / Report each follow their own reply permission", () => {

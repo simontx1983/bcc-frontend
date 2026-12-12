@@ -18,6 +18,8 @@ import { useState } from "react";
 
 import { AnnouncementBar } from "@/components/announcements/AnnouncementBar";
 import { AnnouncementComposer } from "@/components/announcements/AnnouncementComposer";
+import { CommittedResultNotice } from "@/components/ui/CommittedResultNotice";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import { useCreateAnnouncement } from "@/hooks/useAnnouncements";
 import type {
   AnnouncementFeatureCapabilities,
@@ -46,6 +48,7 @@ export function AnnouncementsTopSection({
   hasAny = false,
 }: AnnouncementsTopSectionProps) {
   const [composerOpen, setComposerOpen] = useState(false);
+  const [committed, setCommitted] = useState(false);
   const create = useCreateAnnouncement(pageId);
 
   const canCreate = isAllowed(capabilities, "can_create");
@@ -59,7 +62,7 @@ export function AnnouncementsTopSection({
 
   return (
     <>
-      {canCreate && (
+      {canCreate && !committed && (
         <div className="mx-auto -mb-4 mt-4 flex max-w-[1440px] justify-end px-4 sm:px-7">
           <button
             type="button"
@@ -74,6 +77,7 @@ export function AnnouncementsTopSection({
       )}
 
       <AnnouncementBar pageId={pageId} featureEnabled skeletonWhileLoading={hasAny} />
+      {committed && <CommittedResultNotice />}
 
       {composerOpen && (
         <AnnouncementComposer
@@ -87,7 +91,11 @@ export function AnnouncementsTopSection({
               // request; the prop is widened for the form's edit variants.
               await create.mutateAsync(request as CreateAnnouncementRequest);
               closeComposer();
-            } catch {
+            } catch (error) {
+              if (isCommittedValidatorResult(error)) {
+                setCommitted(true);
+                closeComposer();
+              }
               // `create.error` carries it into the open dialog. The draft
               // stays in the form.
             }

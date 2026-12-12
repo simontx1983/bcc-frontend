@@ -37,7 +37,7 @@ export function pinDeniedCopy(reason: string | null): string {
     case "announcement_moderation_hidden":
       return "A moderator hid this announcement, so it can't be pinned.";
     case "not_claimer":
-      return "You're not the verified operator of this validator.";
+      return "Your current permissions don't allow pinning this announcement.";
     default:
       return "This announcement can't be pinned right now.";
   }

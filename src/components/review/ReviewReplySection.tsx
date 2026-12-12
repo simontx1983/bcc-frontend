@@ -25,6 +25,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ReportModal } from "@/components/feed/ReportButton";
 import { ReviewReplyView } from "@/components/review/ReviewReplyView";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { CommittedResultNotice } from "@/components/ui/CommittedResultNotice";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import {
   useCreateReviewReply,
   useDeleteReviewReply,
@@ -64,17 +66,20 @@ const WRITE_ERROR_COPY: Record<string, string> = {
 };
 
 export function ReviewReplySection({ review }: { review: CardReview }) {
+  const [committed, setCommitted] = useState(false);
   const stale = review.viewer_stale_reply ?? null;
+  if (committed) return <CommittedResultNotice surface="paper" />;
+  const onCommitted = () => setCommitted(true);
   return (
     <>
-      <CurrentReply review={review} />
-      {stale !== null && <StaleReply reviewId={review.id} reply={stale} />}
+      <CurrentReply review={review} onCommitted={onCommitted} />
+      {stale !== null && <StaleReply reviewId={review.id} reply={stale} onCommitted={onCommitted} />}
     </>
   );
 }
 
 /** The viewer's own reply after the page changed hands: theirs to delete, nobody else sees it. */
-function StaleReply({ reviewId, reply }: { reviewId: number; reply: ReviewReply }) {
+function StaleReply({ reviewId, reply, onCommitted }: { reviewId: number; reply: ReviewReply; onCommitted: () => void }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const canDelete = reply.permissions.can_delete.allowed === true;
   return (
@@ -95,13 +100,13 @@ function StaleReply({ reviewId, reply }: { reviewId: number; reply: ReviewReply 
         )}
       </ReviewReplyView>
       {confirmingDelete && (
-        <DeleteReplyDialog reviewId={reviewId} stale onDone={() => setConfirmingDelete(false)} />
+        <DeleteReplyDialog reviewId={reviewId} stale onDone={() => setConfirmingDelete(false)} onCommitted={onCommitted} />
       )}
     </>
   );
 }
 
-function CurrentReply({ review }: { review: CardReview }) {
+function CurrentReply({ review, onCommitted }: { review: CardReview; onCommitted: () => void }) {
   const reply = review.reply ?? null;
   const [mode, setMode] = useState<"idle" | "compose" | "edit">("idle");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -130,11 +135,11 @@ function CurrentReply({ review }: { review: CardReview }) {
         </div>
       );
     }
-    return <CreateReply reviewId={review.id} onDone={() => setMode("idle")} />;
+    return <CreateReply reviewId={review.id} onDone={() => setMode("idle")} onCommitted={onCommitted} />;
   }
 
   if (mode === "edit" && canEdit) {
-    return <EditReply reviewId={review.id} initial={reply.body} onDone={() => setMode("idle")} />;
+    return <EditReply reviewId={review.id} initial={reply.body} onDone={() => setMode("idle")} onCommitted={onCommitted} />;
   }
 
   const hintId = `reply-report-hint-${reply.id}`;
@@ -193,7 +198,7 @@ function CurrentReply({ review }: { review: CardReview }) {
       </ReviewReplyView>
 
       {confirmingDelete && (
-        <DeleteReplyDialog reviewId={review.id} onDone={() => setConfirmingDelete(false)} />
+        <DeleteReplyDialog reviewId={review.id} onDone={() => setConfirmingDelete(false)} onCommitted={onCommitted} />
       )}
 
       {reporting && (
@@ -212,7 +217,7 @@ function CurrentReply({ review }: { review: CardReview }) {
 // Write containers — each owns its mutation, mounted only while open.
 // ──────────────────────────────────────────────────────────────────────
 
-function CreateReply({ reviewId, onDone }: { reviewId: number; onDone: () => void }) {
+function CreateReply({ reviewId, onDone, onCommitted }: { reviewId: number; onDone: () => void; onCommitted: () => void }) {
   const mut = useCreateReviewReply();
   return (
     <ReplyComposer
@@ -228,13 +233,13 @@ function CreateReply({ reviewId, onDone }: { reviewId: number; onDone: () => voi
                 ...WRITE_ERROR_COPY,
                 bcc_forbidden: "You can’t reply to this review.",
                 bcc_not_found: "This review is no longer available.",
-                bcc_conflict: "You’ve already replied to this review.",
+                bcc_conflict: "This review already has a response.",
               },
               "Couldn’t post your reply. Try again in a moment.",
             )
           : null
       }
-      onSubmit={(body) => mut.mutate({ reviewId, body }, { onSuccess: onDone })}
+      onSubmit={(body) => mut.mutate({ reviewId, body }, { onSuccess: onDone, onError: (error) => { if (isCommittedValidatorResult(error)) onCommitted(); } })}
       onCancel={onDone}
     />
   );
@@ -244,10 +249,12 @@ function EditReply({
   reviewId,
   initial,
   onDone,
+  onCommitted,
 }: {
   reviewId: number;
   initial: string;
   onDone: () => void;
+  onCommitted: () => void;
 }) {
   const mut = useUpdateReviewReply();
   return (
@@ -270,7 +277,7 @@ function EditReply({
             )
           : null
       }
-      onSubmit={(body) => mut.mutate({ reviewId, body }, { onSuccess: onDone })}
+      onSubmit={(body) => mut.mutate({ reviewId, body }, { onSuccess: onDone, onError: (error) => { if (isCommittedValidatorResult(error)) onCommitted(); } })}
       onCancel={onDone}
     />
   );
@@ -280,10 +287,12 @@ function DeleteReplyDialog({
   reviewId,
   stale = false,
   onDone,
+  onCommitted,
 }: {
   reviewId: number;
   stale?: boolean;
   onDone: () => void;
+  onCommitted: () => void;
 }) {
   const mut = useDeleteReviewReply();
   return (
@@ -309,7 +318,7 @@ function DeleteReplyDialog({
       pending={mut.isPending}
       onConfirm={() => {
         mut.reset();
-        mut.mutate({ reviewId, stale }, { onSuccess: onDone });
+        mut.mutate({ reviewId, stale }, { onSuccess: onDone, onError: (error) => { if (isCommittedValidatorResult(error)) onCommitted(); } });
       }}
       onCancel={onDone}
     />

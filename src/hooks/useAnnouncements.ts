@@ -24,7 +24,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { InfiniteData, QueryKey } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 
 import {
   archiveAnnouncement,
@@ -352,10 +353,22 @@ export function useAnnouncementComments(
  * publication-authorization marker. Showing a row before the server has
  * ruled would be showing a state that may never exist.
  */
+function refreshCommittedAnnouncement(queryClient: QueryClient, error: unknown, pageId: number, announcementId?: string): void {
+  if (!isCommittedValidatorResult(error)) return;
+  void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });
+  if (announcementId !== undefined) {
+    void queryClient.invalidateQueries({ queryKey: announcementDetailKeyRoot(announcementId) });
+    void queryClient.invalidateQueries({ queryKey: announcementCommentsKeyRoot(announcementId) });
+  }
+}
+
 export function useCreateAnnouncement(pageId: number) {
   const queryClient = useQueryClient();
   return useMutation<AnnouncementDetail, BccApiError, CreateAnnouncementRequest>({
     mutationFn: (request) => createAnnouncement(pageId, request),
+    retry: false,
+    gcTime: 0,
+    onError: (error) => refreshCommittedAnnouncement(queryClient, error, pageId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });
     },
@@ -367,6 +380,9 @@ export function useUpdateAnnouncement(pageId: number, announcementId: string) {
   const scope = useViewerScope();
   return useMutation<AnnouncementDetail, BccApiError, UpdateAnnouncementRequest>({
     mutationFn: (request) => updateAnnouncement(pageId, announcementId, request),
+    retry: false,
+    gcTime: 0,
+    onError: (error) => refreshCommittedAnnouncement(queryClient, error, pageId, announcementId),
     onSuccess: (detail) => {
       // Write only into a KNOWN scope. With identity unavailable we
       // cannot say whose view this payload is, so we invalidate rather
@@ -398,6 +414,8 @@ export function useArchiveAnnouncement(pageId: number, announcementId: string) {
   const scope = useViewerScope();
   return useMutation<AnnouncementDetail, BccApiError, void>({
     mutationFn: () => archiveAnnouncement(pageId, announcementId),
+    retry: false,
+    onError: (error) => refreshCommittedAnnouncement(queryClient, error, pageId, announcementId),
     onSuccess: (detail) => {
       if (scope !== null) {
         queryClient.setQueryData(
@@ -432,6 +450,8 @@ export function useSetAnnouncementPin(pageId: number) {
   return useMutation<unknown, BccApiError, { announcementId: string; pinned: boolean }>({
     mutationFn: ({ announcementId, pinned }) =>
       setAnnouncementPin(pageId, announcementId, pinned),
+    retry: false,
+    onError: (error, variables) => refreshCommittedAnnouncement(queryClient, error, pageId, variables.announcementId),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });
       void queryClient.invalidateQueries({
@@ -457,6 +477,8 @@ export function usePublishAnnouncement(pageId: number) {
   const queryClient = useQueryClient();
   return useMutation<unknown, BccApiError, { announcementId: string }>({
     mutationFn: ({ announcementId }) => publishAnnouncement(pageId, announcementId),
+    retry: false,
+    onError: (error, variables) => refreshCommittedAnnouncement(queryClient, error, pageId, variables.announcementId),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });
       void queryClient.invalidateQueries({

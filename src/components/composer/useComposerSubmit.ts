@@ -17,6 +17,7 @@ import {
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { humanizeCode } from "@/lib/api/errors";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import {
   BccApiError,
   type CreateGifPostResponse,
@@ -66,6 +67,7 @@ interface UseInlineComposerSubmitArgs {
   onPhotoSuccess: (actId: number | null) => void;
   onGifSuccess: (actId: number | null) => void;
   onError: (message: string) => void;
+  onCommitted?: () => void;
 }
 
 export interface InlineComposerSubmitPayload {
@@ -84,13 +86,20 @@ export function useInlineComposerSubmit({
   onPhotoSuccess,
   onGifSuccess,
   onError,
+  onCommitted,
 }: UseInlineComposerSubmitArgs) {
   const statusMutation = useCreatePostMutation({
     onSuccess: (response) => {
       capturePostPublished("status", groupId !== undefined, visibility, hallFeed);
       onStatusSuccess(createdPostActId(response));
     },
-    onError: (err) => onError(humanizeError(err)),
+    onError: (err) => {
+      if (pageId !== undefined && isCommittedValidatorResult(err) && onCommitted !== undefined) {
+        onCommitted();
+        statusMutation.reset();
+      }
+      else onError(humanizeError(err));
+    },
   });
 
   // §3.3.9 / §4.18 alt-text writer. Fired after the photo upload
@@ -153,6 +162,10 @@ export function useInlineComposerSubmit({
     attachedFile,
     selectedGif,
   }: InlineComposerSubmitPayload): void => {
+    if (pageId !== undefined && (attachedFile !== null || selectedGif !== null)) {
+      onError("Page posts support text only. Remove the attachment before posting.");
+      return;
+    }
     if (selectedGif !== null) {
       gifMutation.mutate({
         url: selectedGif.url,
@@ -242,7 +255,7 @@ export function humanizeError(err: unknown): string {
     // validator. The generic copy below describes an unlock, which this
     // is not. Same wording as the announcement composer's refusal.
     if (err.data?.["reason_code"] === "not_claimer") {
-      return "You're not the verified operator of this validator any more.";
+      return "Your current permissions don't allow posting to this page.";
     }
   }
   // `bcc_too_many_mentions` carries a structured `data.max` we want to

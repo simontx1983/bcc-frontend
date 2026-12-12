@@ -85,6 +85,7 @@ export function useCreateDelegatorGroupMutation(
   >({
     mutationFn: ({ pageId, request }) => createDelegatorGroup(pageId, request),
     ...options,
+    retry: false,
   });
 }
 
@@ -105,6 +106,7 @@ export function useUpdateDelegatorGroupMutation(
   >({
     mutationFn: ({ pageId, request }) => updateDelegatorGroup(pageId, request),
     ...options,
+    retry: false,
   });
 }
 

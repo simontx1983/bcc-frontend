@@ -26,6 +26,7 @@ import {
 } from "@tanstack/react-query";
 
 import { createGifPost, createPhotoPost, createPost } from "@/lib/api/posts-endpoints";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import type {
   BccApiError,
   CreateGifPostRequest,
@@ -63,6 +64,15 @@ export function useCreatePostMutation(
   return useMutation<CreatePostResponse, BccApiError, CreatePostRequest>({
     mutationFn: (req) => createPost(req),
     ...options,
+    retry: false,
+    gcTime: 0,
+    onError: (...args) => {
+      if (isCommittedValidatorResult(args[0]) && args[1].kind === "status" && args[1].target_page_id !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
+        void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
+      }
+      return options.onError?.(...args);
+    },
     // Spread-arg forwarding stays arity-agnostic across TanStack
     // Query versions (v5 added a 4th `mutateOptions` parameter).
     onSuccess: (...args) => {

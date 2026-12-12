@@ -64,6 +64,7 @@ import {
   useComposerState,
 } from "@/components/composer/useComposerState";
 import { PostedNotice } from "@/components/composer/PostedNotice";
+import { CommittedResultNotice } from "@/components/ui/CommittedResultNotice";
 import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -478,6 +479,7 @@ function InlineStatusComposer({
     setExpanded,
     posted,
     triggerRef,
+    committed,
     promptIndex,
     setPromptPaused,
     content,
@@ -550,6 +552,7 @@ function InlineStatusComposer({
         : "",
   );
   const hasRank = viewerRankLabel !== "";
+  if (committed) return <CommittedResultNotice />;
 
   return (
     <section

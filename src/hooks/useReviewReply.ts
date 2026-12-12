@@ -20,6 +20,7 @@ import {
 
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
 import { USER_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import {
   createReviewReply,
   deleteReviewReply,
@@ -41,6 +42,15 @@ export interface ReviewReplyWriteVars {
 /** The one reply field a write changed: `reply`, or the viewer's stale one (v1.174). */
 type ReplyPatch = Partial<Pick<CardReview, "reply" | "viewer_stale_reply">>;
 
+function refreshReviews(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: CARD_REVIEWS_QUERY_KEY_ROOT });
+  void queryClient.invalidateQueries({ queryKey: USER_REVIEWS_QUERY_KEY_ROOT });
+}
+
+function refreshCommitted(queryClient: QueryClient, error: unknown): void {
+  if (isCommittedValidatorResult(error)) refreshReviews(queryClient);
+}
+
 function settle(queryClient: QueryClient, reviewId: number, patch: ReplyPatch): void {
   queryClient.setQueriesData<InfiniteData<CardReviewsResponse>>(
     { queryKey: CARD_REVIEWS_QUERY_KEY_ROOT },
@@ -55,15 +65,17 @@ function settle(queryClient: QueryClient, reviewId: number, patch: ReplyPatch): 
             })),
           },
   );
-  void queryClient.invalidateQueries({ queryKey: CARD_REVIEWS_QUERY_KEY_ROOT });
-  void queryClient.invalidateQueries({ queryKey: USER_REVIEWS_QUERY_KEY_ROOT });
+  refreshReviews(queryClient);
 }
 
 export function useCreateReviewReply() {
   const queryClient = useQueryClient();
   return useMutation<ReviewReplyResponse, BccApiError, ReviewReplyWriteVars>({
     mutationFn: ({ reviewId, body }) => createReviewReply(reviewId, { body }),
+    retry: false,
+    gcTime: 0,
     onSuccess: (res, { reviewId }) => settle(queryClient, reviewId, { reply: res.reply }),
+    onError: (error) => refreshCommitted(queryClient, error),
   });
 }
 
@@ -71,7 +83,10 @@ export function useUpdateReviewReply() {
   const queryClient = useQueryClient();
   return useMutation<ReviewReplyResponse, BccApiError, ReviewReplyWriteVars>({
     mutationFn: ({ reviewId, body }) => updateReviewReply(reviewId, { body }),
+    retry: false,
+    gcTime: 0,
     onSuccess: (res, { reviewId }) => settle(queryClient, reviewId, { reply: res.reply }),
+    onError: (error) => refreshCommitted(queryClient, error),
   });
 }
 
@@ -82,7 +97,10 @@ export function useDeleteReviewReply() {
   // new party's `reply` stays on screen.
   return useMutation<DeleteReviewReplyResponse, BccApiError, { reviewId: number; stale?: boolean }>({
     mutationFn: ({ reviewId }) => deleteReviewReply(reviewId),
+    retry: false,
+    gcTime: 0,
     onSuccess: (_res, { reviewId, stale }) =>
       settle(queryClient, reviewId, stale === true ? { viewer_stale_reply: null } : { reply: null }),
+    onError: (error) => refreshCommitted(queryClient, error),
   });
 }

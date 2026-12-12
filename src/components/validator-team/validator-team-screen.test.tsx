@@ -847,6 +847,20 @@ describe("Re-confirm", () => {
 });
 
 describe("My own membership", () => {
+  it("links the server page slug to its existing public validator page", async () => {
+    api.getTeam.mockResolvedValue(asRep({ page: { ...TEAM_PAGE, slug: "example / validator" } }));
+    renderScreen();
+    await members();
+    expect(screen.getByRole("link", { name: "Open validator page" })).toHaveAttribute("href", "/v/example%20%2F%20validator");
+  });
+
+  it("offers no public-page link when the server page slug is empty", async () => {
+    api.getTeam.mockResolvedValue(asRep({ page: { ...TEAM_PAGE, slug: "" } }));
+    renderScreen();
+    await members();
+    expect(screen.queryByRole("link", { name: "Open validator page" })).toBeNull();
+  });
+
   it("uses Leave for a representative's own row while retaining removal of another representative", async () => {
     api.getTeam.mockResolvedValue(asRep({
       can: { ...REP_CAN, remove: { ...REP_CAN.remove, representative: permission(true) } },

@@ -370,7 +370,7 @@ describe("a withdrawal never destroys the operator's unsent draft", () => {
     fireEvent.change(screen.getByLabelText("SUMMARY (REQUIRED)"), {
       target: { value: "Rescheduled after the v18 point release." },
     });
-    fireEvent.change(screen.getByLabelText("BODY (MARKDOWN)"), {
+    fireEvent.change(screen.getByLabelText("BODY"), {
       target: { value: "Full detail the operator has not sent yet." },
     });
 
@@ -399,7 +399,7 @@ describe("a withdrawal never destroys the operator's unsent draft", () => {
     expect(screen.getByLabelText("SUMMARY (REQUIRED)")).toHaveValue(
       "Rescheduled after the v18 point release.",
     );
-    expect(screen.getByLabelText("BODY (MARKDOWN)")).toHaveValue(
+    expect(screen.getByLabelText("BODY")).toHaveValue(
       "Full detail the operator has not sent yet.",
     );
   });

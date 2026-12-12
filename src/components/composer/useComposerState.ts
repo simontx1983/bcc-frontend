@@ -106,6 +106,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   }, [expanded, promptPaused, groupId, pageId]);
   const [content, setContent] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [committed, setCommitted] = useState(false);
   // §4.7.6 group-post visibility. Only surfaced (and only sent) when the
   // composer is group-scoped; defaults to members_only, matching the
   // server-side default when the field is omitted.
@@ -218,6 +219,12 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
       finishPost(actId);
     },
     onError: setError,
+    onCommitted: () => {
+      setContent("");
+      setError(null);
+      setExpanded(false);
+      setCommitted(true);
+    },
   });
 
   // After a post: the collapse has rendered and the trigger is no longer
@@ -516,6 +523,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     // F-258 M6: the last successful post + the trigger focus returns to
     posted,
     triggerRef,
+    committed,
     // body + validation
     content,
     setContent,

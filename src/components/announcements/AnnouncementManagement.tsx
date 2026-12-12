@@ -48,6 +48,8 @@
  */
 
 import { useState } from "react";
+import { CommittedResultNotice } from "@/components/ui/CommittedResultNotice";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 
 import { AnnouncementComposer } from "@/components/announcements/AnnouncementComposer";
 import { LoadFailure } from "@/components/ui/LoadFailure";
@@ -72,7 +74,7 @@ function managementFailureCopy(error: unknown): string {
     error,
     {
       bcc_unauthorized: "Sign in again to manage these.",
-      bcc_forbidden: "You're not the verified operator of this validator any more.",
+      bcc_forbidden: "Your current permissions don't allow this change.",
       bcc_permission_denied: "You can't manage this validator's announcements.",
       bcc_blocked: "You can't manage this validator's announcements.",
       bcc_rate_limited: "Loading too fast — give it a moment and try again.",
@@ -110,7 +112,7 @@ function publishDeniedCopy(reason: string | null): string {
     case "announcement_archived":
       return "Archived announcements can't be published.";
     case "not_claimer":
-      return "You're not the verified operator of this validator.";
+      return "Your current permissions don't allow publishing this announcement.";
     default:
       return "This announcement can't be published right now.";
   }
@@ -291,6 +293,7 @@ function ManagementRow({
   kind: RowKind;
 }) {
   const [editing, setEditing] = useState(false);
+  const [committed, setCommitted] = useState(false);
   const update = useUpdateAnnouncement(pageId, row.id);
   const publish = usePublishAnnouncement(pageId);
 
@@ -343,6 +346,7 @@ function ManagementRow({
     : null;
 
   const actionError = update.error ?? publish.error;
+  if (committed || isCommittedValidatorResult(actionError)) return <CommittedResultNotice surface="paper" />;
 
   return (
     <div className="flex flex-col gap-2 border-b border-cardstock-edge px-5 py-4 last:border-b-0 sm:px-8">
@@ -479,8 +483,16 @@ function ManagementRow({
           error={update.error}
           onClose={() => setEditing(false)}
           onSubmit={async (request) => {
-            await update.mutateAsync(request as UpdateAnnouncementRequest);
-            setEditing(false);
+            try {
+              await update.mutateAsync(request as UpdateAnnouncementRequest);
+              setEditing(false);
+            } catch (error) {
+              if (isCommittedValidatorResult(error)) {
+                setCommitted(true);
+                setEditing(false);
+                update.reset();
+              }
+            }
           }}
         />
       )}

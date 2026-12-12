@@ -27,6 +27,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { CommittedResultNotice } from "@/components/ui/CommittedResultNotice";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 import {
   useCreateDelegatorGroupMutation,
   useUpdateDelegatorGroupMutation,
@@ -50,10 +52,8 @@ const INVALID_MIN_STAKE_COPY =
   "Enter the minimum as a plain positive number: up to 6 decimal places, no more than 1,000,000,000.";
 
 /** Only the authority refusal carries a reason code; a suspension has none. */
-function forbiddenCopy(error: BccApiError | null): string {
-  return error?.data?.["reason_code"] !== undefined
-    ? "You're not the verified operator of this validator any more."
-    : "Your account is suspended, so you can't make this change.";
+function forbiddenCopy(): string {
+  return "Your current permissions don't allow this change.";
 }
 
 export function DelegatorGroupPanel({
@@ -67,6 +67,13 @@ export function DelegatorGroupPanel({
   block: DelegatorGroupBlock;
 }) {
   const [dialog, setDialog] = useState<"create" | "edit" | null>(null);
+  const [committed, setCommitted] = useState(false);
+  const router = useRouter();
+  function onCommitted() {
+    setDialog(null);
+    setCommitted(true);
+    router.refresh();
+  }
   // A write's response (or a conflict's `data.group`) is server truth too.
   // Holding it means the panel is right straight away, not after
   // router.refresh() lands; the refreshed card then replaces it.
@@ -76,12 +83,12 @@ export function DelegatorGroupPanel({
   }, [block.group]);
 
   const group = knownGroup ?? block.group;
-  const canCreate = group === null && block.can_create && block.options.length > 0;
-  const canEdit = group !== null && block.can_edit_min_stake;
+  const canCreate = !committed && group === null && block.can_create && block.options.length > 0;
+  const canEdit = !committed && group !== null && block.can_edit_min_stake;
   const reason = block.unavailable_reason;
 
   // The same rule decides whether the page offers the Delegators tab at all.
-  if (!delegatorGroupHasContent({ ...block, group })) return null;
+  if (!committed && !delegatorGroupHasContent({ ...block, group })) return null;
 
   return (
     <section
@@ -145,6 +152,7 @@ export function DelegatorGroupPanel({
         )}
       </div>
 
+      {committed && <CommittedResultNotice />}
       {/* Keyed to the dialog state, not to the branches above: a 409 flips
           the panel to the link while the dialog is still explaining why. */}
       {dialog === "create" && (
@@ -153,6 +161,7 @@ export function DelegatorGroupPanel({
           pageName={pageName}
           options={block.options}
           onGroupKnown={setKnownGroup}
+          onCommitted={onCommitted}
           onClose={() => setDialog(null)}
         />
       )}
@@ -161,6 +170,7 @@ export function DelegatorGroupPanel({
           pageId={pageId}
           group={group}
           onGroupKnown={setKnownGroup}
+          onCommitted={onCommitted}
           onClose={() => setDialog(null)}
         />
       )}
@@ -174,12 +184,14 @@ function CreateDialog({
   options,
   onGroupKnown,
   onClose,
+  onCommitted,
 }: {
   pageId: number;
   pageName: string;
   options: DelegatorGroupOption[];
   onGroupKnown: (group: DelegatorGroup) => void;
   onClose: () => void;
+  onCommitted: () => void;
 }) {
   const router = useRouter();
   const pickerId = useId();
@@ -194,6 +206,10 @@ function CreateDialog({
       router.refresh();
     },
     onError: (err) => {
+      if (isCommittedValidatorResult(err)) {
+        onCommitted();
+        return;
+      }
       const existing = conflictGroup(err);
       if (existing !== null) onGroupKnown(existing);
     },
@@ -219,7 +235,7 @@ function CreateDialog({
         error,
         {
           bcc_unauthorized: "Sign in again to create this group.",
-          bcc_forbidden: forbiddenCopy(error),
+          bcc_forbidden: forbiddenCopy(),
           bcc_not_found: "This validator isn't linked to this page any more.",
           bcc_invalid_request: INVALID_MIN_STAKE_COPY,
           bcc_delegator_group_unavailable: `Delegator groups aren't available on ${chainName} yet.`,
@@ -290,11 +306,13 @@ function EditDialog({
   group,
   onGroupKnown,
   onClose,
+  onCommitted,
 }: {
   pageId: number;
   group: DelegatorGroup;
   onGroupKnown: (group: DelegatorGroup) => void;
   onClose: () => void;
+  onCommitted: () => void;
 }) {
   const router = useRouter();
   const mutation = useUpdateDelegatorGroupMutation({
@@ -302,6 +320,9 @@ function EditDialog({
       onGroupKnown(data.group);
       onClose();
       router.refresh();
+    },
+    onError: (error) => {
+      if (isCommittedValidatorResult(error)) onCommitted();
     },
   });
   const error = mutation.error;
@@ -325,7 +346,7 @@ function EditDialog({
         error,
         {
           bcc_unauthorized: "Sign in again to change the minimum.",
-          bcc_forbidden: forbiddenCopy(error),
+          bcc_forbidden: forbiddenCopy(),
           bcc_not_found: "This page doesn't have a delegator group any more.",
           bcc_invalid_request: INVALID_MIN_STAKE_COPY,
           bcc_rate_limited: "Saving too fast — give it a moment and try again.",
