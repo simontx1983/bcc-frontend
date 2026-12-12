@@ -745,6 +745,54 @@ describe("Remove / cancel invite", () => {
   });
 });
 
+describe("Re-confirm eligibility", () => {
+  const fixtureUser: AdminUserRef = { user_id: 45, handle: "fixture-member", display_name: "Fixture member", avatar_url: null };
+
+  it("keeps removal available when the invite-role permission refuses re-confirmation", async () => {
+    const needs = member(105, fixtureUser, { needs_reconfirm: true });
+    api.getTeam.mockResolvedValue(asAdmin({ can: { ...ADMIN_CAN, invite_representative: permission(false) }, items: [needs] }));
+    api.remove.mockResolvedValue({ removed: true });
+    renderScreen();
+    const list = await members();
+    expect(within(list).queryByRole("button", { name: "Re-confirm Fixture member" })).toBeNull();
+    expect(within(list).getByText(MEMBER_COPY.awaitingReconfirm.toUpperCase())).toBeInTheDocument();
+    press(within(list).getByRole("button", { name: "Remove Fixture member" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove representative" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(api.remove).toHaveBeenCalledWith(PAGE_ID, 105, {}));
+    expect(api.reconfirm).not.toHaveBeenCalled();
+  });
+
+  it("uses the invite-role permission independently of the removal permission", async () => {
+    const needs = member(105, fixtureUser, { needs_reconfirm: true });
+    api.getTeam.mockResolvedValue(team({ can: { ...NONE, invite_representative: permission(true) }, items: [needs] }));
+    renderScreen();
+    const list = await members();
+    expect(within(list).getByRole("button", { name: "Re-confirm Fixture member" })).toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: "Remove Fixture member" })).toBeNull();
+    expect(within(list).getByText(MEMBER_COPY.needsYourReconfirm.toUpperCase())).toBeInTheDocument();
+  });
+
+  it("a pending flagged invite offers cancellation without re-confirmation", async () => {
+    api.getTeam.mockResolvedValue(team({ items: [member(105, fixtureUser, { status: "pending", accepted_at: null, expires_at: "2026-12-20T00:00:00Z", needs_reconfirm: true })] }));
+    renderScreen();
+    const list = await members();
+    expect(within(list).queryByRole("button", { name: "Re-confirm Fixture member" })).toBeNull();
+    expect(within(list).getByRole("button", { name: "Cancel the invite to Fixture member" })).toBeInTheDocument();
+    expect(within(list).getByText(MEMBER_COPY.awaitingReconfirm.toUpperCase())).toBeInTheDocument();
+    expect(api.reconfirm).not.toHaveBeenCalled();
+  });
+
+  it("never offers re-confirmation on the viewer's own membership row", async () => {
+    api.getTeam.mockResolvedValue(team({ viewer: { role: "administrator", membership_id: 105, show_publicly: false }, items: [member(105, fixtureUser, { role: "administrator", needs_reconfirm: true })] }));
+    renderScreen();
+    const list = await members();
+    expect(within(list).queryByRole("button", { name: "Re-confirm Fixture member" })).toBeNull();
+    expect(within(list).getByText(MEMBER_COPY.awaitingReconfirm.toUpperCase())).toBeInTheDocument();
+    expect(api.reconfirm).not.toHaveBeenCalled();
+  });
+});
+
 describe("Re-confirm", () => {
   it("closes a committed re-confirmation and clears its password while refreshing the team", async () => {
     api.getTeam.mockResolvedValue(team({ items: [member(105, KAI, { needs_reconfirm: true })] }));

@@ -280,11 +280,12 @@ describe("can.remove.administrator", () => {
     expect(within(lin).queryByTestId("member-action-locked")).toBeNull();
 
     if (outcome === "offered") {
-      expect(within(ada).getByRole("button", { name: "Re-confirm Ada Lovelace" })).toBeInTheDocument();
+      // Removal alone never offers the separate invitation/re-confirm power.
+      expect(within(ada).queryByRole("button", { name: "Re-confirm Ada Lovelace" })).toBeNull();
       expect(within(ada).getByRole("button", { name: "Remove Ada Lovelace" })).toBeInTheDocument();
       expect(within(grace).getByRole("button", { name: "Cancel the invite to Grace Hopper" })).toBeInTheDocument();
       expect(within(list).queryAllByTestId("member-action-locked")).toHaveLength(0);
-      expect(within(ada).getByText(MEMBER_COPY.needsYourReconfirm.toUpperCase())).toBeInTheDocument();
+      expect(within(ada).getByText(MEMBER_COPY.awaitingReconfirm.toUpperCase())).toBeInTheDocument();
       return;
     }
 

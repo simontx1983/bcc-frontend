@@ -132,7 +132,7 @@ export function ValidatorTeamScreen({ pageId, revertEventId }: ValidatorTeamScre
 
       <OwnerNotice notice={notice} />
 
-      <TeamMembers pageId={pageId} items={data.items} can={data.can} onNotice={setNotice} />
+      <TeamMembers pageId={pageId} items={data.items} can={data.can} viewerMembershipId={data.viewer.membership_id} onNotice={setNotice} />
       {mayInvite && <TeamInviteForm pageId={pageId} data={data} onNotice={setNotice} />}
       <TeamInviteLocked can={data.can} />
       <TeamSelfSection pageId={pageId} data={data} onLeft={() => setLeft(true)} />

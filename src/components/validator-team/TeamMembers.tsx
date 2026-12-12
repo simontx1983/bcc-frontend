@@ -3,8 +3,7 @@
 /**
  * TeamMembers — the team list on the team screen, rendered exactly as
  * route 5 sends it (a representative gets active members plus their own
- * row; pending invites reach the owner and administrators only). Nothing
- * is filtered or derived here.
+ * row; pending invites reach the owner and administrators only).
  *
  * Each row: avatar, name and @handle, role, status ("Pending · expires
  * <date>" or "Active"), and who added them ("Added by @x", or "Added by
@@ -15,13 +14,12 @@
  *     allows (a boolean or the permission triple: `readPermission`).
  *     An ADMINISTRATOR asks for the viewer's password; a representative
  *     takes a plain confirm and sends no password at all.
- *   - Re-confirm, with the viewer's password, when the member
- *     `needs_reconfirm` and `can.remove[role]` lets the viewer manage
- *     that role.
+ *   - Re-confirm, with the viewer's password, for another ACTIVE member
+ *     who `needs_reconfirm`, when the server's invite-role triple allows.
  *   - When `can.remove[role]` is LOCKED (refused with an `unlock_hint`,
  *     e.g. the new-owner 72-hour lock), the row shows the server's hint
- *     where its buttons would be, and no buttons. A refusal without a
- *     hint shows nothing.
+ *     in place of Remove / Cancel invite. A refusal without a hint shows
+ *     neither of those controls nor a hint.
  *
  * After a removal, focus moves to the next row's first action, or to the
  * list heading when no later row has one (the BlocksList pattern): the
@@ -34,6 +32,7 @@ import { AdminUserChip } from "@/components/admin/validators/AdminUserChip";
 import { ADMIN_OUTLINE_BUTTON_CLASS } from "@/components/admin/validators/form-classes";
 import type { OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
 import { PasswordConfirmDialog } from "@/components/validator-team/PasswordConfirmDialog";
+import { invitableRoles } from "@/components/validator-team/TeamInviteForm";
 import {
   isCredentialInvalid,
   roleLabel,
@@ -66,8 +65,8 @@ function nameOf(member: ValidatorTeamMembership): string {
   return name !== "" ? name : `@${member.user.handle}`;
 }
 
-/** Whether the viewer may manage (remove, re-confirm) a member of this role. Only an explicit allow counts. */
-function mayManage(can: ValidatorTeamCan, member: ValidatorTeamMembership): PermissionView {
+/** Whether the server allows removing a member of this role. */
+function removePermission(can: ValidatorTeamCan, member: ValidatorTeamMembership): PermissionView {
   return readPermission((can.remove as Readonly<Record<string, unknown>> | undefined)?.[member.role]);
 }
 
@@ -89,12 +88,14 @@ export interface TeamMembersProps {
   pageId: number;
   items: ValidatorTeamMembership[];
   can: ValidatorTeamCan;
+  viewerMembershipId: number | null;
   onNotice: (notice: OwnerPanelNotice | null) => void;
 }
 
-export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) {
+export function TeamMembers({ pageId, items, can, viewerMembershipId, onNotice }: TeamMembersProps) {
   const remove = useRemoveValidatorTeamMember(pageId);
   const reconfirm = useReconfirmValidatorTeamMember(pageId);
+  const reconfirmRoles = invitableRoles(can);
   const [dialog, setDialog] = useState<Pending | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const headingId = useId();
@@ -256,10 +257,13 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
       ) : (
         <ul className="flex flex-col divide-y divide-bcc-border border-y border-bcc-border">
           {items.map((member, index) => {
-            const permission = mayManage(can, member);
-            const manage = permission.allowed;
+            const permission = removePermission(can, member);
+            const mayRemove = permission.allowed;
             const lockedHint = permission.hint;
-            const showReconfirm = manage && member.needs_reconfirm === true;
+            const showReconfirm = member.status === "active"
+              && member.membership_id !== viewerMembershipId
+              && member.needs_reconfirm === true
+              && reconfirmRoles.includes(member.role);
             const name = nameOf(member);
             const setFirst = (el: HTMLButtonElement | null) => {
               if (el === null) firstActions.current.delete(member.membership_id);
@@ -283,12 +287,12 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
                         className="h-1.5 w-1.5 shrink-0 rounded-full"
                         style={{ background: "var(--bcc-warning)" }}
                       />
-                      {(manage ? MEMBER_COPY.needsYourReconfirm : MEMBER_COPY.awaitingReconfirm).toUpperCase()}
+                      {(showReconfirm ? MEMBER_COPY.needsYourReconfirm : MEMBER_COPY.awaitingReconfirm).toUpperCase()}
                     </span>
                   )}
                 </div>
 
-                {manage && (
+                {(mayRemove || showReconfirm) && (
                   <div className="flex shrink-0 flex-wrap gap-2">
                     {showReconfirm && (
                       <button
@@ -304,7 +308,7 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
                         Re-confirm
                       </button>
                     )}
-                    <button
+                    {mayRemove && <button
                       ref={(el) => {
                         if (!showReconfirm) setFirst(el);
                         if (el === null) removeButtons.current.delete(member.membership_id);
@@ -318,10 +322,10 @@ export function TeamMembers({ pageId, items, can, onNotice }: TeamMembersProps) 
                       className={ADMIN_OUTLINE_BUTTON_CLASS}
                     >
                       {member.status === "pending" ? "Cancel invite" : "Remove"}
-                    </button>
+                    </button>}
                   </div>
                 )}
-                {!manage && lockedHint !== null && (
+                {!mayRemove && lockedHint !== null && (
                   <p
                     data-testid="member-action-locked"
                     className="font-serif text-sm text-bcc-text-secondary sm:max-w-xs"
