@@ -10,14 +10,26 @@
  * page — so it arrives as an `onComment` callback.
  */
 
+import Link from "next/link";
+
 import { ActionRailButton } from "@/components/feed/ActionRailButton";
 import { ClockIcon, ReplyIcon } from "@/components/feed/actionIcons";
 import { PostHelpfulButton } from "@/components/feed/HelpfulButton";
 import { hasEngagementControls } from "@/components/feed/postBody";
 import { ReactionRail } from "@/components/feed/ReactionRail";
 import { ShareButton } from "@/components/feed/ShareButton";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { safeCallbackPath } from "@/lib/auth/safe-callback";
 import { formatRelativeTime } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
+
+/** Accept only the server's canonical notice path, never a legacy post link. */
+function announcementLink(raw: string) {
+  const path = safeCallbackPath(raw);
+  if (path === null || !/^\/v\/[^/?#]+\/a\/[1-9]\d*$/.test(path)) return null;
+  // Dot segments (including encoded dots) must not change the supplied route.
+  return new URL(path, "https://bcc.invalid").pathname === path ? path : null;
+}
 
 export function PostActionBar({
   item,
@@ -35,9 +47,9 @@ export function PostActionBar({
   /**
    * Omit (or pass `undefined`) when the count is UNKNOWN — which is what
    * §4.32.15 produces for an announcement, whose feed projection emits no
-   * count rather than the structurally-wrong activity count. The control
-   * still renders; only the figure is withheld. Do not substitute 0: the
-   * rendered result is identical, but 0 asserts "nobody replied".
+   * count rather than the structurally-wrong activity count. Announcements
+   * use their canonical read link instead of generic discussion. Do not
+   * substitute 0: that would assert "nobody replied".
    *
    * `| undefined` is explicit because `exactOptionalPropertyTypes` is on:
    * callers pass the field straight through, so the type has to admit the
@@ -67,6 +79,8 @@ export function PostActionBar({
   // populated. See `KINDS_WITHOUT_ENGAGEMENT` for why a reaction grammar
   // cannot express this and why the server half is not sufficient alone.
   const showEngagement = hasEngagementControls(item.post_kind);
+  const isAnnouncement = item.post_kind === "announcement";
+  const noticeHref = isAnnouncement ? announcementLink(item.links.self) : null;
 
   return (
     <footer className={"flex flex-wrap items-center gap-x-3 gap-y-1" + (topBorder ? " border-t border-[var(--bcc-border)] pt-2" : "")}>
@@ -79,13 +93,19 @@ export function PostActionBar({
           the second action, so the divider is gone with it. */}
       {showEngagement && <ReactionRail item={item} canInteract={canInteract} />}
       {showEngagement && <PostHelpfulButton item={item} canInteract={canInteract} />}
-      <ActionRailButton
-        icon={<ReplyIcon />}
-        label="Comment"
-        count={commentCount}
-        onClick={onComment}
-        ariaLabel={commentTitle}
-      />
+      {isAnnouncement ? (
+        noticeHref !== null && (
+          <Link href={noticeHref} className={BUTTON_ROLE.quiet}>Read announcement</Link>
+        )
+      ) : (
+        <ActionRailButton
+          icon={<ReplyIcon />}
+          label="Comment"
+          count={commentCount}
+          onClick={onComment}
+          ariaLabel={commentTitle}
+        />
+      )}
       <ShareButton
         selfHref={item.links.self}
         {...(shareTitle !== undefined ? { shareTitle } : {})}

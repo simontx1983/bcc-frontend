@@ -3,9 +3,9 @@
 /**
  * PostDetail — full-detail render of one FeedItem for the `/post/[id]`
  * permalink page. Same identity header, per-kind body, and reaction
- * surfaces as `FeedItemCard`, but the comment thread is permanently
- * expanded (`CommentDrawer isOpen`) instead of living behind a toggle —
- * this IS the comments surface, so there's nothing left to collapse.
+ * surfaces as `FeedItemCard`. Generic discussion is expanded rather than
+ * toggled; announcements link to their canonical notice without mounting
+ * the generic thread or composer.
  *
  * "use client" + `useFeedItem`: the server page fetches the post and
  * hands it in as `initialData`, but the view reads it back through a
@@ -49,7 +49,7 @@ interface PostDetailProps {
    * can reuse PostDetail with their own framing.
    */
   className?: string;
-  /** Opens with the comment composer focused + scrolled into view. */
+  /** Focus the discussion composer when this kind has generic discussion. */
   focusComposer?: boolean;
 }
 
@@ -80,6 +80,7 @@ export function PostDetail({
   }, [deleted]);
   const identity = readFeedIdentity(item);
   const teamPost = identity.kind === "page";
+  const isAnnouncement = item.post_kind === "announcement";
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
   const isReview  = !teamPost && item.post_kind === "review";
   const isBlog    = !teamPost && item.post_kind === "blog_excerpt";
@@ -185,6 +186,7 @@ export function PostDetail({
         canInteract={canInteract}
         commentCount={item.comment_count}
         onComment={() => {
+          if (isAnnouncement) return;
           // Comments are always open below on the detail page — jump the
           // viewer to the composer rather than navigating anywhere.
           const el = document.getElementById(`comment-${item.id}`);
@@ -197,12 +199,14 @@ export function PostDetail({
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}
       />
 
-      <CommentDrawer
-        feedId={item.id}
-        isOpen
-        canInteract={canInteract}
-        focusComposer={focusComposer}
-      />
+      {!isAnnouncement && (
+        <CommentDrawer
+          feedId={item.id}
+          isOpen
+          canInteract={canInteract}
+          focusComposer={focusComposer}
+        />
+      )}
     </article>
   );
 }
