@@ -144,13 +144,14 @@ describe("2. avatar menu", () => {
     render(<SiteHeader />);
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
-      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
       "Show me around", "Theme", "Sign Out",
     ]);
     const href = (name: string) => screen.getByRole("menuitem", { name }).getAttribute("href");
     expect(href("My profile")).toBe("/u/welder");
     expect(href("Standing")).toBe("/me/progression");
     expect(href("My Reliability")).toBe("/me/reliability");
+    expect(href("Validator teams")).toBe("/me/validator-pages");
     expect(href("My cases")).toBe("/disputes");
     expect(href("Settings")).toBe("/u/me?tab=profile");
 
@@ -170,7 +171,7 @@ describe("2. avatar menu", () => {
     render(<SiteHeader />);
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
-      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
       "Show me around", "Moderation", "Validators", "Halls", "Theme", "Sign Out",
     ]);
   });

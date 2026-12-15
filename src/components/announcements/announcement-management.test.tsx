@@ -203,6 +203,21 @@ describe("the rows a stranded draft comes back through", () => {
 });
 
 describe("publishing a draft", () => {
+  it("refreshes a committed publication without a second Publish action", async () => {
+    serve([ownerRow("ann_9", "Ready to go")]);
+    publishAnnouncement.mockRejectedValue(new BccApiError("bcc_unavailable", "RAW", 503, {
+      error: { code: "bcc_unavailable", message: "RAW", status: 503, data: { reason: "result_unavailable", committed: true } },
+      _meta: { version: "v1" },
+    }));
+    mount();
+    fireEvent.click(await screen.findByTestId("announcement-publish-ann_9"));
+    expect(await screen.findByText("A change may have been saved. Refresh to check the result before trying again.")).toBeInTheDocument();
+    expect(screen.queryByTestId("announcement-publish-ann_9")).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh page" })).toBeInTheDocument();
+    expect(publishAnnouncement).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(listOwnerAnnouncements.mock.calls.length).toBeGreaterThan(3));
+  });
+
   it("calls the publish route for that row", async () => {
     serve([ownerRow("ann_9", "Ready to go")]);
     mount();
@@ -227,7 +242,7 @@ describe("publishing a draft", () => {
     // stays — a failed publish must not look like a vanished draft.
     await waitFor(() =>
       expect(screen.getByTestId("announcement-action-error-ann_9")).toHaveTextContent(
-        /not the verified operator/i,
+        /current permissions/i,
       ),
     );
     expect(screen.getByText("Ready to go")).toBeInTheDocument();
@@ -361,7 +376,7 @@ describe("publish permission prefers the server's own answer", () => {
     for (const [code, copy] of [
       ["announcement_already_published", "This is already published."],
       ["announcement_archived", "Archived announcements can't be published."],
-      ["not_claimer", "You're not the verified operator of this validator."],
+      ["not_claimer", "Your current permissions don't allow publishing this announcement."],
     ] as const) {
       cleanup();
       client.clear();
@@ -408,7 +423,7 @@ describe("reopening and editing", () => {
     // The form waits for detail rather than opening with an empty body,
     // which would invite saving over the operator's own words.
     expect(await screen.findByLabelText("TITLE")).toHaveValue("Half-written notice");
-    expect(screen.getByLabelText("BODY (MARKDOWN)")).toHaveValue(
+    expect(screen.getByLabelText("BODY")).toHaveValue(
       "The body only detail carries.",
     );
     expect(screen.getByLabelText("SUMMARY (REQUIRED)")).toHaveValue(
@@ -512,7 +527,7 @@ describe("a failed first load is not an empty drafts list", () => {
     mount();
 
     await waitFor(() =>
-      expect(screen.getByText(/not the verified operator/i)).toBeInTheDocument(),
+      expect(screen.getByText(/current permissions/i)).toBeInTheDocument(),
     );
     expect(screen.queryByRole("button", { name: /^retry$/i })).toBeNull();
   });

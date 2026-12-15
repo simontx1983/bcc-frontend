@@ -245,10 +245,10 @@ describe("3. phone Menu", () => {
     const you = screen.getByRole("navigation", { name: "You" });
     const links = within(you).getAllByRole("link");
     expect(links.map((a) => a.textContent?.trim())).toEqual([
-      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
     ]);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
-      "/u/anvil", "/me/progression", "/me/reliability", "/disputes", "/u/me?tab=profile",
+      "/u/anvil", "/me/progression", "/me/reliability", "/me/validator-pages", "/disputes", "/u/me?tab=profile",
     ]);
     expect(within(you).getByRole("link", { name: "Standing" })).toHaveAttribute("aria-current", "page");
 

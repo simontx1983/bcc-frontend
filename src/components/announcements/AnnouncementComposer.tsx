@@ -177,7 +177,7 @@ export function AnnouncementComposer({
   const failureCopy = humanizeCode(
     error,
     {
-      bcc_forbidden: "You're not the verified operator of this validator any more.",
+      bcc_forbidden: "Your current permissions don't allow this change.",
       bcc_invalid_request: "Check the title, summary, body and publication time.",
       bcc_rate_limited: "Posting too fast — give it a moment and try again.",
       bcc_unauthorized: "Sign in again to post this announcement.",
@@ -301,7 +301,7 @@ export function AnnouncementComposer({
 
         <div className="flex flex-col gap-1">
           <label htmlFor={bodyId} className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "11px" }}>
-            BODY (MARKDOWN)
+            BODY
           </label>
           <textarea
             id={bodyId}

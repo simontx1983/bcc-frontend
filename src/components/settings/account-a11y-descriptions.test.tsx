@@ -18,11 +18,10 @@
  *
  * ## LoadFailure
  *
- * This slice added a `retryLabel` prop. Twenty-six call sites already use
- * this component and none of them pass it, so the change is only safe if
- * the default is exactly what they rendered before. That is asserted
- * behaviourally here, and the count is re-derived from the tree rather
- * than pinned to a number that would rot.
+ * The default Retry label remains unchanged. Explicit settings and
+ * read-only refresh actions use the intentional labels catalogued below.
+ * The default is asserted behaviourally, and the caller inventory is
+ * re-derived from the entire tree rather than pinned to a stale count.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -125,7 +124,7 @@ describe("the email and password forms describe themselves", () => {
 
 /**
  * Every file under src/ that renders <LoadFailure, as the repo-root path
- * ("src/…") the slice list below uses. Taken at collection, outside every
+ * ("src/…") the intentional-label catalogue below uses. Taken at collection, outside every
  * test's timer (F-449).
  */
 const LOAD_FAILURE_SITES = sourceFiles()
@@ -162,7 +161,7 @@ describe("LoadFailure stayed backward compatible", () => {
     expect(screen.getByRole("button", { name: /Retry/ }).className).toContain("text-ink");
   });
 
-  it("EVERY LoadFailure call site outside this slice still omits retryLabel", () => {
+  it("EVERY LoadFailure call site uses the default or an intentional action label", () => {
     // Derived, not pinned. `retryLabel` is also a ConfirmDialog prop, so
     // the check is scoped to files that actually render <LoadFailure and
     // pass it — a bare grep for the identifier conflates the two.
@@ -180,13 +179,21 @@ describe("LoadFailure stayed backward compatible", () => {
       [...f.code.matchAll(/<LoadFailure[\s\S]*?\/>/g)].some((m) => m[0].includes("retryLabel")),
     ).map((f) => f.path);
 
-    const thisSlice = [
-      "src/components/settings/AccountActivitySection.tsx",
-      "src/components/settings/WalletsSection.tsx",
-    ];
-    const unexpected = optedIn.filter((f) => !thisSlice.includes(f) && !f.includes(".test."));
+    const intentionalLabels = {
+      "src/components/settings/AccountActivitySection.tsx": "Try again",
+      "src/components/settings/WalletsSection.tsx": "Try again",
+      "src/components/ui/CommittedResultNotice.tsx": "Refresh page",
+    };
+    const intentionalPaths = Object.keys(intentionalLabels);
+    const unexpected = optedIn.filter((f) => !intentionalPaths.includes(f) && !f.includes(".test."));
     expect(unexpected, `unexpected LoadFailure retryLabel: ${unexpected.join(", ")}`).toHaveLength(0);
-    // And the two that DO opt in really do — otherwise this passes vacuously.
-    expect(optedIn.filter((f) => thisSlice.includes(f)).sort()).toEqual(thisSlice.sort());
+    // Every intended consumer must still opt in, so absence cannot pass.
+    expect(optedIn.filter((f) => intentionalPaths.includes(f)).sort()).toEqual(intentionalPaths.sort());
+    for (const [path, label] of Object.entries(intentionalLabels)) {
+      const site = LOAD_FAILURE_SITES.find((f) => f.path === path);
+      const labels = [...(site?.code ?? "").matchAll(/<LoadFailure[\s\S]*?\/>/g)]
+        .flatMap((element) => [...element[0].matchAll(/retryLabel="([^"]+)"/g)].map((match) => match[1]));
+      expect(labels, `intentional LoadFailure action label: ${path}`).toEqual([label]);
+    }
   });
 });

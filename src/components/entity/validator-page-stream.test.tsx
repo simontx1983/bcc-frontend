@@ -238,6 +238,25 @@ const detailPage = (): HTMLElement => {
 };
 
 describe("the page composer", () => {
+  it("clears a committed page post without claiming a confirmed result or repeating the write", async () => {
+    postAnswer = async () => { throw new BccApiError("bcc_unavailable", "RAW", 503, {
+      error: { code: "bcc_unavailable", message: "RAW", status: 503, data: { reason: "result_unavailable", committed: true } },
+      _meta: { version: "v1" },
+    }); };
+    mount(makeCard({ page_stream: { can_post: true } }));
+    openActivity();
+    await screen.findByText("No posts yet");
+    const region = within(composer() as HTMLElement);
+    fireEvent.click(region.getByRole("button", { name: /post to this page/i }));
+    fireEvent.change(region.getByRole("combobox"), { target: { value: "Saved page update" } });
+    fireEvent.click(region.getByRole("button", { name: "POST" }));
+    expect(await screen.findByText("A change may have been saved. Refresh to check the result before trying again.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("link", { name: "View post" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh page" })).toBeInTheDocument();
+    expect(bccFetchAsClient.mock.calls.filter(([path]) => path === "posts")).toHaveLength(1);
+  });
+
   it("is mounted when the server says can_post", async () => {
     mount(makeCard({ page_stream: { can_post: true } }));
     openActivity();
@@ -314,7 +333,7 @@ describe("the page composer", () => {
     fireEvent.click(region.getByRole("button", { name: /^post$/i }));
 
     expect(await region.findByRole("alert")).toHaveTextContent(
-      "You're not the verified operator of this validator any more.",
+      "Your current permissions don't allow posting to this page.",
     );
     expect(region.getByRole("combobox")).toHaveValue("Still mine?");
   });
@@ -435,6 +454,21 @@ describe("the Activity feed", () => {
 });
 
 describe("announcements at the very top", () => {
+  it("closes a committed announcement and offers only a read refresh", async () => {
+    createAnnouncement.mockRejectedValue(new BccApiError("bcc_unavailable", "RAW", 503, {
+      error: { code: "bcc_unavailable", message: "RAW", status: 503, data: { reason: "result_unavailable", committed: true } },
+      _meta: { version: "v1" },
+    }));
+    mount(makeCard({ announcements: { capabilities: OWNER_CAPABILITIES } }));
+    fireEvent.click(screen.getByTestId("announcement-compose-top"));
+    fillAndPublish();
+    expect(await screen.findByText("A change may have been saved. Refresh to check the result before trying again.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh page" })).toBeInTheDocument();
+    expect(createAnnouncement).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(getAnnouncementRotator.mock.calls.length).toBeGreaterThan(1));
+  });
+
   it("puts the button and the bar above everything else in the page", async () => {
     getAnnouncementRotator.mockResolvedValue(
       announcementListResponse([PUBLISHED_ANNOUNCEMENT]),
@@ -493,7 +527,7 @@ describe("announcements at the very top", () => {
     fireEvent.change(dialog.getByLabelText("SUMMARY (REQUIRED)"), {
       target: { value: "Node upgrade tonight." },
     });
-    fireEvent.change(dialog.getByLabelText("BODY (MARKDOWN)"), {
+    fireEvent.change(dialog.getByLabelText("BODY"), {
       target: { value: "Details of the upgrade." },
     });
     fireEvent.click(dialog.getByRole("button", { name: "PUBLISH" }));
@@ -537,7 +571,7 @@ describe("announcements at the very top", () => {
 
     const dialog = within(screen.getByRole("dialog"));
     expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "You're not the verified operator of this validator any more.",
+      "Your current permissions don't allow this change.",
     );
     expect(dialog.getByLabelText("TITLE")).toHaveValue("Upgrade");
 

@@ -83,7 +83,7 @@ function fill(fields: { title?: string; summary?: string; body?: string }) {
     });
   }
   if (fields.body !== undefined) {
-    fireEvent.change(screen.getByLabelText("BODY (MARKDOWN)"), {
+    fireEvent.change(screen.getByLabelText("BODY"), {
       target: { value: fields.body },
     });
   }
@@ -176,7 +176,7 @@ describe("publication modes", () => {
       // than one that costs the operator their work.
       expect(screen.getByLabelText("TITLE")).toHaveValue("Kept title");
       expect(screen.getByLabelText("SUMMARY (REQUIRED)")).toHaveValue("Kept summary");
-      expect(screen.getByLabelText("BODY (MARKDOWN)")).toHaveValue("Kept body");
+      expect(screen.getByLabelText("BODY")).toHaveValue("Kept body");
     });
 
     it("never reports a save it did not make", () => {
@@ -374,7 +374,7 @@ describe("accessibility and in-flight behaviour", () => {
     renderComposer(true);
     expect(screen.getByLabelText("TITLE")).toBeDisabled();
     expect(screen.getByLabelText("SUMMARY (REQUIRED)")).toBeDisabled();
-    expect(screen.getByLabelText("BODY (MARKDOWN)")).toBeDisabled();
+    expect(screen.getByLabelText("BODY")).toBeDisabled();
     expect(screen.getByRole("button", { name: /CANCEL/ })).toBeDisabled();
   });
 
@@ -385,7 +385,7 @@ describe("accessibility and in-flight behaviour", () => {
       new BccApiError("bcc_forbidden", "raw server prose", 403, null),
     );
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent(/not the verified operator/);
+    expect(alert).toHaveTextContent(/current permissions/);
     expect(alert).not.toHaveTextContent(/raw server prose/);
   });
 });

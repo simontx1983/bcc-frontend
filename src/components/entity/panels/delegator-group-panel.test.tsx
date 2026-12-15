@@ -190,6 +190,18 @@ describe("panel states", () => {
 });
 
 describe("create dialog", () => {
+  it("closes a committed create without inventing a group or offering write retry", async () => {
+    bccFetchAsClient.mockRejectedValue(apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true }));
+    renderPanel(block({ can_create: true }));
+    fireEvent.click(within(openCreate()).getByRole("button", { name: "CREATE GROUP" }));
+    expect(await screen.findByText("A change may have been saved. Refresh to check the result before trying again.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("link", { name: "VIEW DELEGATOR GROUP" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh page" })).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(bccFetchAsClient).toHaveBeenCalledTimes(1);
+  });
+
   it("prefills a minimum of 1, shows the chain's token, and has no chain picker", () => {
     renderPanel(block({ can_create: true }));
 
@@ -282,7 +294,7 @@ describe("create dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "CREATE GROUP" }));
 
     const alert = await within(dialog).findByRole("alert");
-    expect(alert).toHaveTextContent("Your account is suspended");
+    expect(alert).toHaveTextContent("Your current permissions don't allow this change.");
     expect(alert).not.toHaveTextContent("verified operator");
     expect(within(dialog).queryByRole("button", { name: "CREATE GROUP" })).toBeNull();
   });
@@ -310,7 +322,7 @@ describe("create dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "CREATE GROUP" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "You're not the verified operator of this validator any more.",
+      "Your current permissions don't allow this change.",
     );
     expect(screen.queryByText(/server wording/)).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "CREATE GROUP" })).toBeNull();
@@ -384,6 +396,19 @@ describe("create dialog", () => {
 describe("edit dialog", () => {
   const editable = () => block({ group: EXISTING, can_edit_min_stake: true });
 
+  it("closes a committed minimum edit and preserves only the last confirmed group", async () => {
+    bccFetchAsClient.mockRejectedValue(apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true }));
+    renderPanel(editable());
+    const dialog = openEdit();
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "8" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "SAVE MINIMUM" }));
+    expect(await screen.findByText("A change may have been saved. Refresh to check the result before trying again.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Minimum delegation: 5.5 ATOM")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "EDIT MINIMUM" })).toBeNull();
+    expect(bccFetchAsClient).toHaveBeenCalledTimes(1);
+  });
+
   it("prefills the raw minimum, not the display string", () => {
     renderPanel(editable());
 
@@ -435,7 +460,7 @@ describe("edit dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "SAVE MINIMUM" }));
 
     const alert = await within(dialog).findByRole("alert");
-    expect(alert).toHaveTextContent("Your account is suspended");
+    expect(alert).toHaveTextContent("Your current permissions don't allow this change.");
     expect(alert).not.toHaveTextContent("verified operator");
   });
 
@@ -462,7 +487,7 @@ describe("edit dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "SAVE MINIMUM" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "You're not the verified operator of this validator any more.",
+      "Your current permissions don't allow this change.",
     );
     expect(within(dialog).queryByRole("button", { name: "SAVE MINIMUM" })).toBeNull();
     expect(screen.getByText("Minimum delegation: 5.5 ATOM")).toBeInTheDocument();

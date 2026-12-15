@@ -51,6 +51,8 @@
  */
 
 import { useState } from "react";
+import { CommittedResultNotice } from "@/components/ui/CommittedResultNotice";
+import { isCommittedValidatorResult } from "@/lib/api/admin-errors";
 
 import { AnnouncementComposer } from "@/components/announcements/AnnouncementComposer";
 import { AnnouncementListItem } from "@/components/announcements/AnnouncementListItem";
@@ -122,6 +124,7 @@ export function AnnouncementsPanel({
   capabilities,
 }: AnnouncementsPanelProps) {
   const [composerOpen, setComposerOpen] = useState(false);
+  const [committed, setCommitted] = useState(false);
   const create = useCreateAnnouncement(pageId);
 
   const canCreate = isAllowed(capabilities, "can_create");
@@ -137,7 +140,7 @@ export function AnnouncementsPanel({
           <h3 className="bcc-stencil text-ink" style={{ fontSize: "18px" }}>
             Announcements
           </h3>
-          {canCreate && (
+          {canCreate && !committed && (
             <button
               type="button"
               onClick={() => setComposerOpen(true)}
@@ -157,6 +160,7 @@ export function AnnouncementsPanel({
           canManage={canManage}
         />
       </article>
+      {committed && <CommittedResultNotice />}
 
       {/* Operator-only. Mounted on the page-scope capability; the
           queries are gated on it too, because the route 403s anyone who
@@ -179,8 +183,16 @@ export function AnnouncementsPanel({
             // This composer is mounted in `create` variant, so the payload
             // is always a create request; the prop is widened only so the
             // same form can serve the edit variants elsewhere.
-            await create.mutateAsync(request as CreateAnnouncementRequest);
-            setComposerOpen(false);
+            try {
+              await create.mutateAsync(request as CreateAnnouncementRequest);
+              setComposerOpen(false);
+            } catch (error) {
+              if (isCommittedValidatorResult(error)) {
+                setCommitted(true);
+                setComposerOpen(false);
+                create.reset();
+              }
+            }
           }}
         />
       )}
@@ -324,6 +336,7 @@ function ActiveSectionData({
   // "Nothing posted yet" is a claim about what the SERVER holds. A failed
   // read does not support it, so the claim is withheld while in error —
   // the same rule the released panels follow.
+  if (isCommittedValidatorResult(pin.error)) return <CommittedResultNotice surface="paper" />;
   if (items.length === 0 && !query.isError) {
     return (
       <div className="px-5 py-12 sm:px-8">
@@ -374,7 +387,7 @@ function ActiveSectionData({
             canManage && rowCaps !== undefined ? (
               <AnnouncementOwnerActions
                 announcement={{ ...item, capabilities: rowCaps }}
-                pending={pin.isPending}
+                pending={pin.isPending || isCommittedValidatorResult(pin.error)}
                 onPin={(announcementId, pinned) =>
                   pin.mutate({ announcementId, pinned })
                 }
