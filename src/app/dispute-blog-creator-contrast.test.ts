@@ -265,13 +265,12 @@ describe("counterToneClass still behaves as E4 pinned it", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("E5 — no paper ancestry, verified structurally", () => {
-  it("the four cardstock-adjacent cases are ternary SIBLINGS, not ancestors", () => {
+  it("the cardstock-adjacent cases are ternary SIBLINGS, not ancestors", () => {
     // This exact shape produced the audit's false positives. Pinning it
     // means the distinction is asserted, not assumed: the cardstock branch
     // is the ENABLED one, and muted lives on a theme surface beside it.
     const PAIRS = [
       [`${B}/BlogComposer.tsx`, "canSubmit"],
-      [`${C}/CreatorGallery.tsx`, "query.isFetchingNextPage"],
       [MODAL, "canSubmit"],
     ] as const;
     for (const [file, predicate] of PAIRS) {
@@ -333,21 +332,21 @@ describe("E5 — no paper ancestry, verified structurally", () => {
 // 4. Exclusions and totals
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("E5 — exactly four disabled controls survive", () => {
-  it("the survivors are the four disabled branches, and nothing else", () => {
+describe("E5 — exactly three disabled controls survive", () => {
+  it("the survivors are the three disabled branches, and nothing else", () => {
     const found: string[] = [];
     for (const f of SCOPE) {
       read(f).split(/\r?\n/).forEach((l) => {
         if (MUTED.test(l)) found.push(`${f.split("/").pop()} :: ${l.trim()}`);
       });
     }
-    expect(found).toHaveLength(4);
+    // 3 since the Load more family: CreatorGallery's LOAD MORE is on the quiet role.
+    expect(found).toHaveLength(3);
     for (const s of found) {
       expect(/cursor-not-allowed|cursor-wait/.test(s), `not disabled: ${s}`).toBe(true);
     }
     expect(found.map((s) => s.split(" :: ")[0]).sort()).toEqual([
       "BlogComposer.tsx",
-      "CreatorGallery.tsx",
       "DisputeDetail.tsx",
       "OpenDisputeModal.tsx",
     ]);

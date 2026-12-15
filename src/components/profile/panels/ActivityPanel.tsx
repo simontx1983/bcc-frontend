@@ -26,6 +26,7 @@ import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { LivingHeader } from "@/components/profile/LivingHeader";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { USER_ACTIVITY_QUERY_KEY_ROOT, useUserActivity } from "@/hooks/useUserActivity";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
@@ -217,7 +218,7 @@ function ActivityPanelData({
             type="button"
             onClick={() => { void query.fetchNextPage(); }}
             disabled={query.isFetchingNextPage}
-            className="bcc-stencil mx-auto mt-4 border border-bcc-border px-6 py-2.5 text-bcc-text transition hover:border-bcc-border-strong disabled:opacity-50"
+            className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
           >
             {query.isFetchingNextPage ? "Loading…" : "Load more"}
           </button>

@@ -46,6 +46,7 @@ import {
   useReportDenial,
 } from "@/lib/api/resource-denial";
 import { filterChipClass } from "@/components/ui/FilterChipRow";
+import { buttonRoleClass } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Spinner } from "@/components/ui/Spinner";
 import type {
@@ -358,7 +359,7 @@ function GroupFeedBodyData({
             onClick={handleLoadMore}
             aria-disabled={query.isFetchingNextPage}
             aria-busy={query.isFetchingNextPage}
-            className="bcc-stencil min-h-[44px] border border-bcc-border px-6 py-2.5 text-bcc-text aria-disabled:cursor-wait aria-disabled:opacity-60"
+            className={buttonRoleClass("quiet", query.isFetchingNextPage)}
           >
             Load more
           </button>
@@ -442,7 +443,7 @@ function GroupFeedBodyData({
               onClick={handleLoadMore}
               aria-disabled={query.isFetchingNextPage}
               aria-busy={query.isFetchingNextPage}
-              className="bcc-stencil min-h-[44px] border border-bcc-border px-6 py-2.5 text-bcc-text aria-disabled:cursor-wait aria-disabled:opacity-60"
+              className={buttonRoleClass("quiet", query.isFetchingNextPage)}
             >
               Load more
             </button>

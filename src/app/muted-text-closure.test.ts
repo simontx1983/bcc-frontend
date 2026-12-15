@@ -10,7 +10,7 @@
  * The token measures 2.54:1 light and 2.28:1 dark — it fails AA as text
  * on every surface in the app. WCAG 1.4.3 exempts inactive controls and
  * pure decoration, and nothing else. So the set of survivors is not a
- * matter of taste: **24 occurrences, each with a stated mechanism.**
+ * matter of taste: **23 occurrences, each with a stated mechanism.**
  * (#203 widened the matcher, adding a decorative dot; #196 removed the
  * ClaimCallout disabled button that used the token.)
  *
@@ -142,7 +142,7 @@ describe("closure scan — the scan itself is honest", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 1. The invariant: 24 survivors, every one exempt
+// 1. The invariant: 23 survivors, every one exempt
 // ─────────────────────────────────────────────────────────────────────────
 
 type Mechanism =
@@ -215,7 +215,6 @@ const APPROVED_SURVIVORS: readonly string[] = [
     "src/components/claim/ClaimFlow.tsx :: ? \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/composer/Composer.tsx :: className=\"inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center r",
     "src/components/composer/Composer.tsx :: className=\"inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center r",
-    "src/components/creator/CreatorGallery.tsx :: ? \"cursor-wait bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/disputes/DisputeDetail.tsx :: ? \"cursor-not-allowed border-bcc-border text-bcc-text-muted\"",
     "src/components/disputes/OpenDisputeModal.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
@@ -245,15 +244,17 @@ describe("closure invariant — every surviving muted use is exempt", () => {
   // 27 since A9 phase 3: NotificationPrefsForm's SAVE PREFERENCES is too.
   // 24 since the #549 follow-ups: the pager spans are gone, and the Who We
   // Are breadcrumb adds one aria-hidden decorative separator.
-  it("there are exactly 24 survivors", () => {
-    expect(HITS).toHaveLength(24);
+  // 23 since the Load more family moved to the quiet role: CreatorGallery's
+  // LOAD MORE (its busy branch was this line).
+  it("there are exactly 23 survivors", () => {
+    expect(HITS).toHaveLength(23);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(24);
+    expect(APPROVED_SURVIVORS).toHaveLength(23);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -285,7 +286,8 @@ describe("closure invariant — every surviving muted use is exempt", () => {
       // 13: A9 phase 2 (the composer's 3 submits, the report submit,
       // ReviewCallout's 2).
       // 12: A9 phase 3 (NotificationPrefsForm's SAVE PREFERENCES).
-      "disabled-inline": 12,
+      // 11: the Load more family (CreatorGallery's LOAD MORE).
+      "disabled-inline": 11,
       // "disabled-branch": 0 since the #549 follow-ups. Its four members
       // were the /communities and Halls pagers' unavailable PREV / NEXT,
       // now PagerNavLinks' dimmed chips.
@@ -333,13 +335,13 @@ describe("closure — E2's remaining exclusions survive", () => {
   }
 });
 
-describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9 phase 2) survive", () => {
+describe("closure — the exclusions from E3, E4 and E5 that remain (13 since the Load more family) survive", () => {
   const E3 = ["src/components/profile/AttestationActionCluster.tsx", "src/components/profile/FindingsSection.tsx",
     "src/components/profile/ReportMemberModal.tsx", "src/components/profile/StandingFileBody.tsx"];
   const E4 = ["src/components/composer/Composer.tsx", "src/components/feed/CommentDrawer.tsx",
     "src/components/feed/ReportButton.tsx", "src/components/notifications/NotificationsPanel.tsx",
     "src/components/messages/ConversationsPanel.tsx"];
-  const E5 = ["src/components/blog/BlogComposer.tsx", "src/components/creator/CreatorGallery.tsx",
+  const E5 = ["src/components/blog/BlogComposer.tsx",
     "src/components/disputes/DisputeDetail.tsx", "src/components/disputes/OpenDisputeModal.tsx"];
   const count = (files: readonly string[]) => HITS.filter((h) => files.includes(h.file)).length;
 
@@ -348,9 +350,10 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
   // 6 since A9 phase 2: the composer's three submits and the report
   // dialog's submit are on the button roles.
   it("E4 kept its 6", () => expect(count(E4)).toBe(6));
-  it("E5 kept its 4", () => expect(count(E5)).toBe(4));
-  it("14 in total, plus the other 10, is the whole set", () => {
-    expect(count([...E3, ...E4, ...E5])).toBe(14);
+  // 3 since the Load more family: CreatorGallery's LOAD MORE is on the quiet role.
+  it("E5 kept its 3", () => expect(count(E5)).toBe(3));
+  it("13 in total, plus the other 10, is the whole set", () => {
+    expect(count([...E3, ...E4, ...E5])).toBe(13);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
     // #203 widened it. 16 from E6 since 2026-12-03: EndorseButton's locked
