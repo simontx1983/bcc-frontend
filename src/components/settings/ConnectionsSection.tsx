@@ -376,7 +376,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
                   type="button"
                   onClick={onRefresh}
                   disabled={isRefreshing || isDisconnecting}
-                  aria-label={`Refresh ${label} details`}
+                  aria-label={`${isRefreshing ? "Refreshing" : "Refresh"} ${label} details`}
                   className={BUTTON_ROLE.quiet}
                 >
                   {isRefreshing ? "Refreshing…" : "Refresh"}

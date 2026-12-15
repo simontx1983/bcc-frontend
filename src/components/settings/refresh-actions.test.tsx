@@ -155,7 +155,8 @@ describe("GitHub card: Refresh", () => {
     renderWith(<ConnectionsSection />);
     fireEvent.click(await screen.findByRole("button", { name: "Refresh GitHub details" }));
 
-    const busy = await screen.findByRole("button", { name: "Refresh GitHub details" });
+    // The accessible name follows the visible text while it works.
+    const busy = await screen.findByRole("button", { name: "Refreshing GitHub details" });
     expect(busy.textContent).toBe("Refreshing…");
     expect((busy as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Disconnect" }) as HTMLButtonElement).disabled).toBe(true);
@@ -182,6 +183,33 @@ describe("GitHub card: Refresh", () => {
     await act(async () =>
       resolve({ refreshed: true, username: "octo", trust_boost: 0, fraud_reduction: 0 }),
     );
+  });
+
+  it("a second press after the first has settled is a second request", async () => {
+    api.refreshGitHub.mockResolvedValue({
+      refreshed: true,
+      username: "octo",
+      trust_boost: 0,
+      fraud_reduction: 0,
+    });
+    renderWith(<ConnectionsSection />);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh GitHub details" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("GitHub details updated."));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh GitHub details" }));
+
+    await waitFor(() => expect(api.refreshGitHub).toHaveBeenCalledTimes(2));
+  });
+
+  it("a press after a failed refresh is a second request too", async () => {
+    api.refreshGitHub.mockRejectedValue(apiError("bcc_internal", 500));
+    renderWith(<ConnectionsSection />);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh GitHub details" }));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh GitHub details" }));
+
+    await waitFor(() => expect(api.refreshGitHub).toHaveBeenCalledTimes(2));
   });
 
   it("a failure says what to do, and clears the success line", async () => {
