@@ -44,13 +44,16 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
+import type { NotificationKind } from "@/lib/api/types";
 
+// Typed, so a kind the union does not list fails `tsc` here.
+const KIND: NotificationKind = "bcc_validator_team_invited";
 const MESSAGE = "Avery invited you to join the team of Example Validator as a representative.";
 
 function invite(extra: Record<string, unknown> = {}) {
   return {
     id: 71,
-    type: "bcc_validator_team_invited",
+    type: KIND,
     message: MESSAGE,
     created_at: "2026-12-15T12:00:00Z",
     read: false,
@@ -76,7 +79,7 @@ describe("a validator team invitation in the bell", () => {
     renderPanel();
     // The accessible name is "Unread:", the sentence, then the relative time.
     expect(
-      screen.getByRole("button", { name: new RegExp(`^Unread: ${MESSAGE.replace(/[.]/g, "\\.")}`) }),
+      screen.getByRole("button", { name: (name) => name.startsWith(`Unread: ${MESSAGE}`) }),
     ).toBeInTheDocument();
   });
 
