@@ -35,6 +35,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/feed/CommentDrawer", () => ({ CommentDrawer: () => <div data-testid="comment-thread" /> }));
 const getMyPostAnalytics = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/post-analytics-endpoints", () => ({ getMyPostAnalytics }));
+const postView = vi.hoisted(() => ({ sendPostView: vi.fn(), flushPostViews: vi.fn(async () => undefined) }));
+vi.mock("@/lib/api/post-view-endpoints", () => postView);
 
 const { PostDetail } = await import("@/components/feed/PostDetail");
 const { POST_VIEW_COUNTS_BODY, POST_VIEW_COUNTS_LEAD, POST_VIEW_COUNTS_PUBLIC_LINE } = await import(
@@ -196,6 +198,36 @@ describe("2. the post page's stats disclosure is the server's call", () => {
       expect(stats).not.toBeNull();
       expect(post.contains(stats)).toBe(false);
     });
+  });
+
+  it("a click on the author's own profile link in the byline is one profile visit; any other link is not", () => {
+    postView.sendPostView.mockClear();
+    postView.flushPostViews.mockClear();
+    show({});
+    const authorLink = document.querySelector('header a[href="/u/anvil"]') as HTMLAnchorElement;
+    expect(authorLink).not.toBeNull();
+    authorLink.addEventListener("click", (e) => e.preventDefault()); // jsdom does not navigate
+    fireEvent.click(authorLink);
+    expect(postView.sendPostView).toHaveBeenCalledTimes(1);
+    expect(postView.sendPostView).toHaveBeenCalledWith(expect.anything(), "direct", "profile_visit");
+    expect(postView.flushPostViews).toHaveBeenCalledTimes(1);
+    // Not a profile link: nothing is sent.
+    postView.sendPostView.mockClear();
+    const other = document.createElement("a");
+    other.setAttribute("href", "/u/someone-else");
+    other.addEventListener("click", (e) => e.preventDefault());
+    (document.querySelector("header") as HTMLElement).appendChild(other);
+    fireEvent.click(other);
+    expect(postView.sendPostView).not.toHaveBeenCalled();
+  });
+
+  it("a preview render (viewSource null) sends no profile visit either", () => {
+    postView.sendPostView.mockClear();
+    show({}, null);
+    const authorLink = document.querySelector('header a[href="/u/anvil"]') as HTMLAnchorElement;
+    authorLink.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(authorLink);
+    expect(postView.sendPostView).not.toHaveBeenCalled();
   });
 
   it("a preview render (viewSource null) shows the post but watches nothing, so it sends nothing", () => {
