@@ -2651,6 +2651,41 @@ export interface MyHolderGroupsResponse {
 }
 
 /**
+ * One delegator-community row of GET /me/validator-groups (§4.7.8). The
+ * shape mirrors `HolderGroupItem` with `validator_stats` in place of
+ * `collection`. Only the `validator_stats` fields the list reads are
+ * declared (`GroupValidatorStats`); the server also sends status,
+ * commission, total stake and delegator count. The block is typed nullable
+ * because the group detail's is (a validator not yet indexed).
+ */
+export interface ValidatorGroupItem {
+  group_id: number;
+  slug: string;
+  name: string;
+  member_count: number;
+  validator_stats: GroupValidatorStats | null;
+  verification: GroupVerification;
+  activity: GroupActivity;
+  /**
+   * Present ONLY on `opted_out` rows (v1.95): `"left"` means the viewer left
+   * and an explicit Join is allowed; `"removed"` means a moderator removed
+   * them and a Join is refused. Absent is treated as `"removed"`.
+   */
+  opt_out_kind?: "left" | "removed";
+}
+
+/**
+ * GET /me/validator-groups — three pre-bucketed lists, none re-bucketed
+ * client-side. A community whose delegation check could not be completed
+ * is OMITTED from `eligible_to_join`: absence is not ineligibility.
+ */
+export interface MyValidatorGroupsResponse {
+  joined: ValidatorGroupItem[];
+  eligible_to_join: ValidatorGroupItem[];
+  opted_out: ValidatorGroupItem[];
+}
+
+/**
  * One row of GET /me/collection-stances/panel (§4.31, v1.32) — a
  * collection the viewer's linked wallets hold, with the state that
  * decides which button pair renders:

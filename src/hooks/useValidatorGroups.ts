@@ -3,6 +3,7 @@
 /**
  * Hooks for delegator communities.
  *
+ *   - useMyValidatorGroups            — query: joined / eligible / opted_out buckets
  *   - useJoinValidatorGroupMutation   — mutation: POST /me/validator-groups/:id/join
  *   - useLeaveValidatorGroupMutation  — mutation: POST /me/validator-groups/:id/leave
  *   - useCreateDelegatorGroupMutation — mutation: POST /pages/:id/delegator-group
@@ -10,14 +11,22 @@
  *
  * None of these update anything optimistically: the join is a live
  * on-chain check, and every surface using them re-reads server truth on
- * success (router.refresh or its own query invalidation).
+ * success (router.refresh or its own query invalidation). Join and leave
+ * also invalidate the list query, so a row re-buckets (eligible → joined on
+ * join, joined → opted_out on leave), as the holder hooks do.
  */
 
-import { useMutation, type UseMutationOptions } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationOptions,
+} from "@tanstack/react-query";
 
 import { humanizeCode } from "@/lib/api/errors";
 import {
   createDelegatorGroup,
+  getMyValidatorGroups,
   joinValidatorGroup,
   leaveValidatorGroup,
   updateDelegatorGroup,
@@ -29,8 +38,22 @@ import type {
   DelegatorGroupResponse,
   JoinValidatorGroupResponse,
   LeaveValidatorGroupResponse,
+  MyValidatorGroupsResponse,
   UpdateDelegatorGroupRequest,
 } from "@/lib/api/types";
+
+export const VALIDATOR_GROUPS_QUERY_KEY = ["me", "validator-groups"] as const;
+
+export function useMyValidatorGroups() {
+  return useQuery<MyValidatorGroupsResponse, BccApiError>({
+    queryKey: VALIDATOR_GROUPS_QUERY_KEY,
+    queryFn: ({ signal }) => getMyValidatorGroups(signal),
+    // Per-viewer and private (Cache-Control: no-store), and the route is
+    // throttled 20/60s, so 30s of staleTime keeps a tab toggle from
+    // refetching; join and leave invalidate it explicitly.
+    staleTime: 30_000,
+  });
+}
 
 interface CreateDelegatorGroupVariables {
   pageId: number;
@@ -49,9 +72,14 @@ export function useJoinValidatorGroupMutation(
   > = {}
 ) {
   const withRefresh = useGroupContentRefresh(options);
+  const queryClient = useQueryClient();
   return useMutation<JoinValidatorGroupResponse, BccApiError, number>({
     mutationFn: (groupId) => joinValidatorGroup(groupId),
     ...withRefresh,
+    onSuccess: (...args) => {
+      void queryClient.invalidateQueries({ queryKey: VALIDATOR_GROUPS_QUERY_KEY });
+      return withRefresh.onSuccess?.(...args);
+    },
   });
 }
 
@@ -62,9 +90,14 @@ export function useLeaveValidatorGroupMutation(
   > = {}
 ) {
   const withRefresh = useGroupContentRefresh(options);
+  const queryClient = useQueryClient();
   return useMutation<LeaveValidatorGroupResponse, BccApiError, number>({
     mutationFn: (groupId) => leaveValidatorGroup(groupId),
     ...withRefresh,
+    onSuccess: (...args) => {
+      void queryClient.invalidateQueries({ queryKey: VALIDATOR_GROUPS_QUERY_KEY });
+      return withRefresh.onSuccess?.(...args);
+    },
   });
 }
 
