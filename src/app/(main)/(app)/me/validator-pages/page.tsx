@@ -30,6 +30,7 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
+import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
@@ -96,6 +97,7 @@ export default async function ValidatorPagesDashboard() {
       </header>
 
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-10">
+        <ValidatorFleetStrip rows={rows} />
         <h2 className="bcc-stencil mb-6 text-2xl text-bcc-text">Owned validator pages</h2>
         {errorMessage !== null ? (
           <p
