@@ -49,6 +49,7 @@ import {
 // Recovery-email banner + form moved to their own module (F-332) so
 // onboarding can reuse the form.
 import { RecoveryEmailPanel } from "@/components/settings/RecoveryEmail";
+import { RefreshHoldingsControl } from "@/components/settings/RefreshHoldingsControl";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
@@ -181,6 +182,9 @@ export function WalletsSection() {
         <EmptyState />
       ) : (
         <div ref={listRegionRef} tabIndex={-1} className="outline-none">
+          <div className="mb-3">
+            <RefreshHoldingsControl />
+          </div>
           {/* A background refetch failed but we still hold rows. Keep them
               and offer a retry rather than blanking real data. */}
           {wallets.isError && (

@@ -6613,6 +6613,19 @@ export interface GitHubDisconnectResponse {
   username: string | null;
 }
 
+/**
+ * POST /bcc-trust/v1/github/refresh (contract §4.25). The server
+ * re-fetches the member's GitHub stats and re-applies the page impact.
+ * `trust_boost` and `fraud_reduction` are server-side weights: they are
+ * typed to mirror the contract and are never rendered.
+ */
+export interface GitHubRefreshResponse {
+  refreshed: true;
+  username: string;
+  trust_boost: number;
+  fraud_reduction: number;
+}
+
 // ────────────────────────────────────────────────────────────────────────
 // §V1.5 — linked wallets (§B2 multi-wallet linking).
 //

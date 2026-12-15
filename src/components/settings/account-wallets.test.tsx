@@ -172,6 +172,20 @@ const populatedStatuses = () =>
 // Reads
 // ─────────────────────────────────────────────────────────────────────
 
+describe("Refresh holdings placement", () => {
+  it("is offered once a wallet is linked", () => {
+    renderSection();
+    expect(screen.getByRole("button", { name: "Refresh holdings" })).toBeDefined();
+  });
+
+  it("is not offered on the empty state, where there is nothing to refresh", () => {
+    walletsState.data = { items: [], recovery: { has_recovery_email: true, verified_wallet_count: 0 } };
+    renderSection();
+    expect(screen.getByText(EMPTY_COPY)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Refresh holdings" })).toBeNull();
+  });
+});
+
 describe("wallet reads", () => {
   it("a failed load renders LoadFailure, never the empty state", () => {
     walletsState.isError = true;
