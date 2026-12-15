@@ -25,6 +25,9 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }
 vi.mock("@/components/settings/CommunitiesList", () => ({
   CommunitiesList: () => <div data-testid="communities-list" />,
 }));
+vi.mock("@/components/settings/DelegatorCommunitiesList", () => ({
+  DelegatorCommunitiesList: () => <div data-testid="delegator-communities-list" />,
+}));
 
 import { CommunitiesSettingsPanel } from "@/components/profile/panels/settings/CommunitiesSettingsPanel";
 
@@ -68,5 +71,15 @@ describe("the Community Access panel identifies itself correctly", () => {
   it("still renders the list it is a wrapper for", () => {
     render(<CommunitiesSettingsPanel />);
     expect(screen.getByTestId("communities-list")).toBeDefined();
+  });
+
+  it("lists delegator communities under their own heading, after the NFT-gated list", () => {
+    render(<CommunitiesSettingsPanel />);
+    const heading = screen.getByText("Delegator communities");
+    const nft = screen.getByTestId("communities-list");
+    const delegator = screen.getByTestId("delegator-communities-list");
+    // Document order: NFT-gated list, then the delegator heading, then its list.
+    expect(nft.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(delegator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

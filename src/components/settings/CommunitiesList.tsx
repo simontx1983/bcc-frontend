@@ -23,7 +23,7 @@
  * field is rendered verbatim (it's the unlock_hint per §4.7.1).
  */
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import {
   useHolderGroupPreferences,
@@ -101,6 +101,7 @@ export function CommunitiesList() {
         blurb="Communities you're currently a member of. Leaving records a 90-day cooldown so the auto-join sweep doesn't re-add you."
         items={joined}
         emptyCopy="You haven't joined any holder communities yet. Eligible communities — if any — are listed below." /* cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence */
+        renderRow={holderRow}
         renderAction={(item) => <LeaveButton groupId={item.group_id} />}
       />
 
@@ -110,6 +111,7 @@ export function CommunitiesList() {
         blurb="You hold the gating NFT for these communities. Join now or flip auto-join above to join them all in one tap."
         items={eligibleSorted}
         emptyCopy="No eligible communities right now. Connect a wallet that holds verified NFTs and they'll show up here."
+        renderRow={holderRow}
         renderAction={(item) => <JoinButton groupId={item.group_id} />}
       />
 
@@ -121,6 +123,7 @@ export function CommunitiesList() {
         emptyCopy="Nothing here. You haven't left any holder communities." /* cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence */
         // Only a self-leave may rejoin. A missing kind (older backend) is
         // treated as a moderator removal: no Join, never a doomed 403.
+        renderRow={holderRow}
         renderAction={(item) =>
           item.opt_out_kind === "left" ? <JoinButton groupId={item.group_id} /> : null
         }
@@ -211,23 +214,31 @@ function AutoJoinPreference() {
 // Per-bucket section
 // ─────────────────────────────────────────────────────────────────────
 
-interface CommunitiesSectionProps {
+/**
+ * One bucket: a header, then its rows or the empty panel. Generic over the
+ * row type, so the delegator list (§4.7.8, same three buckets) shares it
+ * with the holder list and only supplies its own row.
+ */
+interface CommunitiesSectionProps<T extends { group_id: number }> {
   eyebrow: string;
   title: string;
   blurb: string;
-  items: HolderGroupItem[];
+  items: T[];
   emptyCopy: string;
-  renderAction: (item: HolderGroupItem) => React.ReactNode;
+  /** The row's layout, given the action this bucket offers on it. */
+  renderRow: (item: T, action: React.ReactNode) => React.ReactNode;
+  renderAction: (item: T) => React.ReactNode;
 }
 
-function CommunitiesSection({
+export function CommunitiesSection<T extends { group_id: number }>({
   eyebrow,
   title,
   blurb,
   items,
   emptyCopy,
+  renderRow,
   renderAction,
-}: CommunitiesSectionProps) {
+}: CommunitiesSectionProps<T>) {
   return (
     <section>
       <SettingsSectionHeader eyebrow={eyebrow} title={title} blurb={blurb} />
@@ -245,11 +256,7 @@ function CommunitiesSection({
       ) : (
         <ul className="bcc-panel mt-4 divide-y divide-bcc-border">
           {items.map((item) => (
-            <CommunityRow
-              key={item.group_id}
-              item={item}
-              action={renderAction(item)}
-            />
+            <Fragment key={item.group_id}>{renderRow(item, renderAction(item))}</Fragment>
           ))}
         </ul>
       )}
@@ -265,6 +272,10 @@ interface CommunityRowProps {
   item: HolderGroupItem;
   action: React.ReactNode;
 }
+
+const holderRow = (item: HolderGroupItem, action: React.ReactNode) => (
+  <CommunityRow item={item} action={action} />
+);
 
 function CommunityRow({ item, action }: CommunityRowProps) {
   const collectionName = item.collection.name ?? item.name;
