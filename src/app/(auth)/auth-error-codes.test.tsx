@@ -23,6 +23,14 @@ import {
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
 
+// These tests are about sign-in / linking, not GET /chains: give the picker
+// the whole signing catalog, as it has before (or without) the server list.
+vi.mock("@/hooks/useWalletChainGroups", async () => {
+  const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
+  const data = groupedWalletChains();
+  return { useWalletChainGroups: () => ({ data, isLoading: false, error: null, isFallback: true }) };
+});
+
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
