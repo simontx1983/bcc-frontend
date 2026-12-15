@@ -14,6 +14,9 @@
  *               size iOS Safari needs to not zoom into a focused field;
  *   - states:   `aria-invalid` and `disabled` are keyed on the attribute, so
  *               a caller sets the attribute, never a second class list.
+ *               (Tailwind 3.4 has no bare `aria-invalid:` variant; only
+ *               `aria-checked` and its kin are built in, so the attribute is
+ *               matched with `aria-[invalid=true]:`.)
  *
  * Theme-aware app surface family (doctrine §5.3 A): `--bcc-input-bg`,
  * `--bcc-text`, `--bcc-text-placeholder`. A field on fixed cream paper
@@ -36,7 +39,7 @@ export const FIELD_BASE =
   "w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text " +
   "placeholder:text-bcc-text-placeholder " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-focus-ring)] " +
-  "aria-invalid:border-bcc-danger " +
+  "aria-[invalid=true]:border-bcc-danger " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A single-line `<input>` (text, email, password, search, url, tel, number). */

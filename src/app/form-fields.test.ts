@@ -57,7 +57,7 @@ describe("1. the primitive", () => {
           "w-full",
           "focus-visible:ring-2",
           "focus-visible:ring-[var(--bcc-focus-ring)]",
-          "aria-invalid:border-bcc-danger",
+          "aria-[invalid=true]:border-bcc-danger",
           "disabled:opacity-50",
         ]),
       );
