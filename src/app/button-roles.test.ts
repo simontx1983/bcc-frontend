@@ -86,12 +86,14 @@ describe("1. the roles stay on the button system", () => {
     expect(MECHANISM.test(classesOf("<button className={`${x} mt-4`}>", ""))).toBe(false);
   });
 
-  it("a gated button stays readable: secondary text and a dashed edge, never dimmed or muted", () => {
+  it("a gated button stays readable: secondary text on a solid edge and a grey fill, never dimmed or muted", () => {
     const classes = BUTTON_GATED.split(" ");
     expect(classes).toEqual(
-      expect.arrayContaining(["cursor-not-allowed", "border", "border-dashed", "border-bcc-border-strong", "text-bcc-text-secondary"]),
+      expect.arrayContaining(["cursor-not-allowed", "border", "border-solid", "border-bcc-border-strong", "bg-bcc-surface-hover", "text-bcc-text-secondary"]),
     );
     expect(BUTTON_GATED).not.toMatch(/text-bcc-text-muted|opacity-\[0\.45\]/);
+    // No dashes (owner ruling 2026-12-15): the fill, not a dashed edge, says locked.
+    expect(BUTTON_GATED).not.toContain("dashed");
     // On `.bcc-btn` (which carries `disabled`), the override must beat
     // `.bcc-btn:disabled`'s dimming and its pointer-events: none.
     expect(classes).toEqual(expect.arrayContaining(["disabled:opacity-100", "disabled:pointer-events-auto"]));

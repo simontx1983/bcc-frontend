@@ -655,7 +655,7 @@ function buttonClassFor(
   if (isDisabled) {
     // Locked: visible but disabled (§N7), with the unlock_hint below
     // carrying the path forward. The shared gated look (button-roles):
-    // readable secondary text and a dashed edge that says "locked", not
+    // readable secondary text and a grey fill and solid edge that say "locked", not
     // "empty", at the size the button has when it unlocks. It was muted
     // text on the faint app border, which a signed-out visitor read as
     // three empty grey boxes (credibility audit 2026-12-03, #4). The
