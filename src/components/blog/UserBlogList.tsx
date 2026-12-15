@@ -25,6 +25,7 @@ import { Fragment } from "react";
 import Image from "next/image";
 
 import { Skeleton } from "@/components/ui/Skeleton";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useUserBlog } from "@/hooks/useUserBlog";
 import { formatRelativeTime } from "@/lib/format";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
@@ -156,10 +157,7 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
             type="button"
             onClick={() => { void query.fetchNextPage(); }}
             disabled={query.isFetchingNextPage}
-            className={
-              "bcc-mono mx-auto rounded-sm border-2 border-bcc-border px-5 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition disabled:opacity-60 " +
-              (query.isFetchingNextPage ? "" : "hover:border-bcc-border-strong hover:text-bcc-text")
-            }
+            className={`${BUTTON_ROLE.quiet} mx-auto`}
           >
             {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
           </button>

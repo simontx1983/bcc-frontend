@@ -33,6 +33,7 @@ import { Composer } from "@/components/composer/Composer";
 import { LockedStreamPanel } from "@/components/entity/LockedStreamPanel";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { usePageFeed } from "@/hooks/useFeed";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
@@ -149,7 +150,7 @@ function PageStreamBody({
               }
             }}
             disabled={query.isFetchingNextPage}
-            className="bcc-stencil mx-auto mt-4 min-h-[44px] border border-bcc-border px-6 py-2.5 text-bcc-text disabled:opacity-50"
+            className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
           >
             {query.isFetchingNextPage ? "Loading…" : "Load more"}
           </button>

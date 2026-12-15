@@ -42,6 +42,7 @@ import {
   useReportDenial,
 } from "@/lib/api/resource-denial";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import type { GroupDetailResponse, GroupMember } from "@/lib/api/types";
 
 const PREVIEW_COUNT = 8;
@@ -213,7 +214,7 @@ function GroupMembersBody({
               }
             }}
             disabled={query.isFetchingNextPage}
-            className="bcc-stencil mx-auto border border-bcc-border px-6 py-2.5 text-bcc-text disabled:opacity-50"
+            className={`${BUTTON_ROLE.quiet} mx-auto`}
           >
             {query.isFetchingNextPage ? "Loading…" : "Load more members"}
           </button>

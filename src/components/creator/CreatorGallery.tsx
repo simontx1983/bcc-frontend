@@ -38,6 +38,7 @@ import {
   useReportDenial,
 } from "@/lib/api/resource-denial";
 import { FallbackImg } from "@/components/ui/FallbackImg";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { dedupeById } from "@/lib/pagination";
@@ -248,12 +249,7 @@ function CreatorGalleryData({
               type="button"
               onClick={() => void query.fetchNextPage()}
               disabled={query.isFetchingNextPage}
-              className={
-                "bcc-stencil rounded-sm px-6 py-3 text-[12px] tracking-[0.2em] transition " +
-                (query.isFetchingNextPage
-                  ? "cursor-wait bg-bcc-surface-active text-bcc-text-muted"
-                  : "bg-ink text-cardstock hover:bg-ink-soft")
-              }
+              className={BUTTON_ROLE.quiet}
             >
               {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
             </button>

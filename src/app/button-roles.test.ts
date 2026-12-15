@@ -215,6 +215,22 @@ describe("2c. phase 2's surfaces use the roles", () => {
     expect(src).not.toMatch(/rounded-lg border border-\[var\(--bcc-border\)\] px-6/);
   });
 
+  // The paging buttons of the lists that drew their own box (an ink slab, a
+  // 2px or 1px edge): every Load more / Show more is quiet, as the feed's.
+  it("the other Load more / Show more buttons are quiet too", () => {
+    const quiet = (file: string, re: RegExp, n = 1) => {
+      expect(read(`src/components/${file}`).match(re) ?? [], file).toHaveLength(n);
+    };
+    quiet("blog/UserBlogList.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto`\}/g);
+    quiet("creator/CreatorGallery.tsx", /className=\{BUTTON_ROLE\.quiet\}/g);
+    quiet("entity/panels/PageStreamPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
+    // Busy is aria-disabled (it keeps keyboard focus), so BUTTON_LOCKED dims it.
+    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", query\.isFetchingNextPage\)\}/g, 2);
+    quiet("groups/GroupMembershipAdmin.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} self-start`\}/g);
+    quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto`\}/g);
+    quiet("profile/panels/ActivityPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
+  });
+
   it("messages: SEND (thread and new) and + NEW MESSAGE are primary; the New messages jump is secondary on its own fill", () => {
     expect(read("src/components/messages/MessageComposer.tsx")).toContain("className={`${BUTTON_ROLE.primary} ml-auto`}");
     expect(read("src/app/(main)/(app)/messages/new/page.tsx")).toMatch(
@@ -324,7 +340,6 @@ const INK_SLABS: Record<string, number> = {
   // The selected Update / Review / Blog tab (a tablist, not an action; A10 owns selected states).
   "src/components/composer/Composer.tsx": 1,
   "src/components/composer/PhotoPicker.tsx": 1,
-  "src/components/creator/CreatorGallery.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
   // A cream paper object (.bcc-paper): the ink block is the doctrine's (§5.3 B).
@@ -430,21 +445,18 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/blog/CategoryPicker.tsx": 1,
   "src/components/blog/SourcesField.tsx": 1,
   "src/components/blog/StatusToggle.tsx": 1,
-  "src/components/blog/UserBlogList.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
   // Not actions: the Update / Review / Blog tabs (role="tab"), and the
   // visibility and grade choice cards (aria-pressed, a label and a line each).
   "src/components/composer/Composer.tsx": 3,
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
-  "src/components/creator/CreatorGallery.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/DisputeCallout.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 2,
   "src/components/entity/panels/CardWatchersPanel.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
-  "src/components/entity/panels/PageStreamPanel.tsx": 1,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).
   "src/components/feed/CommentDrawer.tsx": 1,
   // A floating glass control: the post page's Back to Floor pill, on its own
@@ -452,9 +464,8 @@ const HAND_ROLLED: Record<string, number> = {
   // class constant).
   "src/components/feed/PostBackButton.tsx": 1,
   "src/components/groups/GroupActionButton.tsx": 1,
-  "src/components/groups/GroupFeedSection.tsx": 2,
-  "src/components/groups/GroupMembersStrip.tsx": 2,
-  "src/components/groups/GroupMembershipAdmin.tsx": 3,
+  "src/components/groups/GroupMembersStrip.tsx": 1,
+  "src/components/groups/GroupMembershipAdmin.tsx": 2,
   // A cream paper object (.bcc-paper, §5.3 B): all four render on it. Two
   // (InviteAnswer, PendingRequestsPointer) paint theme tokens on the cream,
   // a separate fix.
@@ -469,7 +480,6 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/onchain/NftShowcaseSettings.tsx": 4,
   "src/components/profile/ReportMemberModal.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,
-  "src/components/profile/panels/ActivityPanel.tsx": 1,
   "src/components/profile/panels/PhotosPanel.tsx": 2,
   "src/components/profile/panels/WatchingPanel.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,
