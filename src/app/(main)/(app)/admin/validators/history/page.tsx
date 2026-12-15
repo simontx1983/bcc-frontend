@@ -20,7 +20,7 @@ import { RelationshipHistory } from "@/components/admin/validators/RelationshipH
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { authOptions } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "Admin: Validator history" };
+export const metadata: Metadata = { title: "Admin: Audit History" };
 
 export default async function AdminValidatorHistoryPage() {
   const session = await getServerSession(authOptions);

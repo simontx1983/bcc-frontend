@@ -16,7 +16,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { ValidatorDirectory } from "@/components/admin/validators/ValidatorDirectory";
 import { authOptions } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "Admin: Validators" };
+export const metadata: Metadata = { title: "Admin: Validator Directory" };
 
 export default async function AdminValidatorsPage() {
   const session = await getServerSession(authOptions);

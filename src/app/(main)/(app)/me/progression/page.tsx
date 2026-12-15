@@ -23,7 +23,7 @@ import { StandingFileBody } from "@/components/profile/StandingFileBody";
 import { authOptions } from "@/lib/auth";
 import { getUser } from "@/lib/api/user-endpoints";
 
-export const metadata: Metadata = { title: "Progression" };
+export const metadata: Metadata = { title: "Standing" };
 
 export default async function ProgressionPage() {
   const session = await getServerSession(authOptions);

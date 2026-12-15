@@ -19,7 +19,7 @@ import { redirect } from "next/navigation";
 import { ModerationQueue } from "@/components/admin/ModerationQueue";
 import { authOptions } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "Admin: Moderation" };
+export const metadata: Metadata = { title: "Admin: Reports queue" };
 
 export default async function AdminModerationPage() {
   const session = await getServerSession(authOptions);
