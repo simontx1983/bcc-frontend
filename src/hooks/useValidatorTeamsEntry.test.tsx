@@ -13,7 +13,7 @@ vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({ getMeValidatorPagesAs
 
 const TEAM = { membership_id: 7, page: { page_id: 40, title: "A validator", slug: "a" }, role: "representative" };
 const CLAIM = { claim_role: "operator", claim_status: "verified", page_id: 40 };
-const teamsPage = (items: unknown[]) => ({ items, pagination: { next_cursor: null, has_more: false } });
+const teamsPage = (items: unknown[], next: string | null = null) => ({ items, pagination: { next_cursor: next, has_more: next !== null } });
 const claimsPage = (items: unknown[]) => ({ items, total: items.length });
 const failure = () => new BccApiError("bcc_unavailable", "private server detail", 503, null);
 
@@ -71,6 +71,35 @@ describe("the Validator teams menu entry", () => {
     claims.mockResolvedValue(claimsPage([CLAIM]));
     const { result } = ask(true);
     await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it("a first teams page that is empty but has more is followed to the next page", async () => {
+    teams.mockResolvedValueOnce(teamsPage([], "c2")).mockResolvedValueOnce(teamsPage([TEAM]));
+    claims.mockResolvedValue(claimsPage([]));
+    const { result } = ask(true);
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(teams).toHaveBeenCalledTimes(2);
+    expect(teams.mock.calls[1]?.[0]).toMatchObject({ cursor: "c2" });
+  });
+
+  it("does not keep retrying when the next page fails", async () => {
+    teams.mockResolvedValueOnce(teamsPage([], "c2")).mockImplementation(() => new Promise((_, reject) => setTimeout(() => reject(new BccApiError("bcc_forbidden", "private server detail", 403, null)), 20)));
+    claims.mockResolvedValue(claimsPage([]));
+    const { result } = ask(true);
+    await waitFor(() => expect(teams).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(teams).toHaveBeenCalledTimes(2);
+    expect(result.current).toBe(false);
+  });
+
+  it("stops after a bounded number of empty pages", async () => {
+    teams.mockImplementation(() => Promise.resolve(teamsPage([], "again")));
+    claims.mockResolvedValue(claimsPage([]));
+    const { result } = ask(true);
+    await waitFor(() => expect(teams).toHaveBeenCalledTimes(10), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(teams).toHaveBeenCalledTimes(10);
+    expect(result.current).toBe(false);
   });
 
   it("asks nothing and shows nothing until it is enabled", async () => {
