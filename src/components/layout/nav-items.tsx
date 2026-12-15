@@ -119,11 +119,21 @@ export const YOU_ITEMS = [
   { id: "profile",     label: "My profile",     href: "/u/[handle]",       Icon: User },
   { id: "progression", label: "Standing",       href: "/me/progression",   Icon: TrendingUp },
   { id: "reliability", label: "My Reliability", href: "/me/reliability",   Icon: Activity },
+  { id: "validator-teams", label: "Validator teams", href: "/me/validator-pages", Icon: Users },
   { id: "cases",       label: "My cases",       href: "/disputes",         Icon: Scale },
   { id: "settings",    label: "Settings",       href: "/u/me?tab=profile", Icon: Settings },
 ] as const;
 
 export type YouItem = (typeof YOU_ITEMS)[number];
+
+/**
+ * The You items this member sees. "Validator teams" shows only to a member
+ * who holds a validator claim or sits on a team (useValidatorTeamsEntry);
+ * every other item is for everyone signed in.
+ */
+export function youItemsFor(showValidatorTeams: boolean): readonly YouItem[] {
+  return showValidatorTeams ? YOU_ITEMS : YOU_ITEMS.filter(item => item.id !== "validator-teams");
+}
 
 export function youItemHref(item: YouItem, handle: string): Route {
   return item.href.replace("[handle]", handle) as Route;

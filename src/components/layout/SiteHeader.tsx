@@ -36,7 +36,7 @@ import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 
 import { Avatar } from "@/components/identity/Avatar";
-import { OpenCasesPill, YOU_ITEMS, youItemHref } from "@/components/layout/nav-items";
+import { OpenCasesPill, youItemHref, youItemsFor } from "@/components/layout/nav-items";
 import { ConversationsPanel } from "@/components/messages/ConversationsPanel";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
@@ -45,6 +45,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { useUnreadCount } from "@/hooks/useNotifications";
 import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
+import { useValidatorTeamsEntry } from "@/hooks/useValidatorTeamsEntry";
 import { useUnreadMessageCount } from "@/hooks/useUnreadMessageCount";
 import { useUser } from "@/hooks/useUser";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
@@ -293,7 +294,7 @@ function NotifModal({ onClose, anchorRef }: NotifModalProps) {
 
 /*
  * Order (Site Structure A): the shared "You" items (nav-items YOU_ITEMS:
- * My profile · Standing · My Reliability · My cases · Settings), Show me
+ * My profile · Standing · My Reliability · Validator teams when the member has a claim or a team · My cases · Settings), Show me
  * around, the Admin group when allowed, a rule, then Theme and Sign out.
  *
  * Admin: the only inbound links to the admin screens — without them the
@@ -351,6 +352,8 @@ const ICON_SLOT: React.CSSProperties = { width: 16, height: 16, flexShrink: 0, o
 function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSignOut, anchorRef }: AvatarDropdownProps) {
   const dropRef = useRef<HTMLDivElement>(null);
   useModalDismiss(dropRef, anchorRef, onClose, { menu: true });
+  // The dropdown mounts only while open, so this asks nothing on page load.
+  const showValidatorTeams = useValidatorTeamsEntry(true);
 
   const link = (key: string, href: Route, color: string, children: React.ReactNode, onPick?: () => void) => (
     <Link
@@ -406,7 +409,7 @@ function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSi
 
       {/* Keyed on ids, never labels, so a copy edit cannot silently move
           the pill, break the tour, or turn Sign Out into a plain link. */}
-      {YOU_ITEMS.map(item =>
+      {youItemsFor(showValidatorTeams).map(item =>
         link(item.id, youItemHref(item, handle), "var(--bcc-text-secondary)", (
           <>
             <span style={ICON_SLOT}><item.Icon size={16} strokeWidth={1.8} aria-hidden /></span>
