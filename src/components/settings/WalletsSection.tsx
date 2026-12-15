@@ -26,6 +26,7 @@ import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
+import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/useWallets";
@@ -34,7 +35,7 @@ import { humanizeCode } from "@/lib/api/errors";
 import type { LinkedWallet } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
 import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
-import { findWalletChain, groupedWalletChains } from "@/lib/wallet/chain-catalog";
+import { findWalletChain, groupedWalletChains, resolveWalletChainSlug } from "@/lib/wallet/chain-catalog";
 import { walletHintFor } from "@/lib/wallet/dispatch";
 import { humanizeLinkError, runLinkFlow } from "@/lib/wallet/linkFlow";
 import { walletInstallUrl } from "@/lib/wallet/dispatch";
@@ -289,8 +290,7 @@ export function WalletsSection() {
 // is the only step required to surface it here.
 // ─────────────────────────────────────────────────────────────────────
 
-const GROUPED_CHAINS = groupedWalletChains();
-const DEFAULT_SLUG = GROUPED_CHAINS[0]?.options[0]?.slug ?? "ethereum";
+const DEFAULT_SLUG = groupedWalletChains()[0]?.options[0]?.slug ?? "ethereum";
 
 interface LinkWalletFormProps {
   chainSelectRef?: React.RefObject<HTMLSelectElement | null>;
@@ -298,7 +298,12 @@ interface LinkWalletFormProps {
 
 function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
   const queryClient = useQueryClient();
-  const [chainSlug, setChainSlug] = useState<string>(DEFAULT_SLUG);
+  // The options: the signing catalog narrowed by GET /chains, never
+  // waiting on it (hooks/useWalletChainGroups.ts).
+  const { data: chainGroups } = useWalletChainGroups();
+  const [pickedSlug, setPickedSlug] = useState<string>(DEFAULT_SLUG);
+  // A chain the server turns off after it was picked is not linked.
+  const chainSlug = resolveWalletChainSlug(chainGroups, pickedSlug);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -356,11 +361,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           <select
             ref={chainSelectRef}
             value={chainSlug}
-            onChange={(e) => setChainSlug(e.target.value)}
+            onChange={(e) => setPickedSlug(e.target.value)}
             disabled={pending}
             className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
-            {GROUPED_CHAINS.map((group) => (
+            {chainGroups.map((group) => (
               <optgroup key={group.chainType} label={group.label}>
                 {group.options.map((opt) => (
                   <option key={opt.slug} value={opt.slug}>

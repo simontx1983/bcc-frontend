@@ -40,10 +40,12 @@ import {
   getPublicWalletNonce,
   walletSignup,
 } from "@/lib/api/auth-endpoints";
+import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
 import { BccApiError } from "@/lib/api/types";
 import {
   groupedWalletChains,
   findWalletChain,
+  resolveWalletChainSlug,
   type WalletChainType,
 } from "@/lib/wallet/chain-catalog";
 import {
@@ -63,8 +65,7 @@ import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 // see provider context at a glance.
 // ─────────────────────────────────────────────────────────────────────
 
-const GROUPED_CHAINS = groupedWalletChains();
-const DEFAULT_SLUG = GROUPED_CHAINS[0]?.options[0]?.slug ?? "ethereum";
+const DEFAULT_SLUG = groupedWalletChains()[0]?.options[0]?.slug ?? "ethereum";
 
 // Stable error-code → user copy mapping. §γ: anything unmapped falls
 // through to generic copy, never the server's raw err.message.
@@ -139,11 +140,16 @@ export interface WalletAuthButtonProps {
 }
 
 export function WalletAuthButton(props: WalletAuthButtonProps) {
-  const [chainSlug, setChainSlug] = useState<string>(() =>
+  // The options: the signing catalog narrowed by GET /chains, never
+  // waiting on it (hooks/useWalletChainGroups.ts).
+  const { data: chainGroups } = useWalletChainGroups();
+  const [pickedSlug, setPickedSlug] = useState<string>(() =>
     props.initialChainSlug !== undefined && findWalletChain(props.initialChainSlug) !== undefined
       ? props.initialChainSlug
       : DEFAULT_SLUG,
   );
+  // A chain the server turns off after it was picked is not signed for.
+  const chainSlug = resolveWalletChainSlug(chainGroups, pickedSlug);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The chain type whose wallet wasn't installed, for the phone step. */
@@ -297,12 +303,12 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
               <select
                 id="wallet-chain"
                 value={chainSlug}
-                onChange={(e) => setChainSlug(e.target.value)}
+                onChange={(e) => setPickedSlug(e.target.value)}
                 disabled={pending || props.disabled === true}
                 aria-describedby={selectedChain !== undefined ? walletHintId : undefined}
                 className="bcc-auth-input bcc-auth-select"
               >
-                {GROUPED_CHAINS.map((group) => (
+                {chainGroups.map((group) => (
                   <optgroup key={group.chainType} label={group.label} style={{
                       background: "var(--bcc-primary)",
                       fontWeight: "bold",

@@ -4203,6 +4203,29 @@ export interface GiphySearchResult {
 // Wallet challenge / claim (§B5 + §N8)
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * §4 GET /chains: one enabled chain. The server's active-chain list: it
+ * says which chains are ENABLED, not which this client can sign for (that is
+ * `lib/wallet/chain-catalog.ts`). `chain_type` is the server's own tag (it
+ * calls THORChain `thorchain`; the client signs it as Cosmos), so a
+ * signing flow is picked from the client's catalog, never from this field.
+ * Response data is an array of these under the standard `{ data, _meta }`
+ * envelope; the client unwraps it.
+ */
+export interface ChainRecord {
+  id: number;
+  slug: string;
+  name: string;
+  chain_type: string;
+  /** EIP-155 chain id in 0x-hex form; null for non-EVM chains. */
+  chain_id_hex: string | null;
+  explorer_url: string | null;
+  native_token: string | null;
+  icon_url: string | null;
+}
+
+export type ChainsResponse = ChainRecord[];
+
 export interface WalletNonceResponse {
   nonce: string;
   /** UTF-8 message to sign (Keplr signArbitrary input). */
