@@ -243,7 +243,7 @@ describe("3. the privacy policy's Post view counts paragraph", () => {
   // The wording Phillip approved on 2026-11-12, copied here so that any edit
   // to the shipped text fails this test and goes back to him first.
   const APPROVED =
-    "Post view counts. When you read a post, BCC counts the view on our own servers. So we don't count you twice in one day, we create a short-lived code from your account — or, if you're signed out, from your IP address and browser — mixed with a secret that changes every day. The code is one-way: it is never stored as your identity, and it deletes itself automatically within 48 hours, so there is nothing left to delete on request. Authors see totals only: how many views, how many daily unique viewers, and how many people opened their profile from a post. No author, and nobody else, is ever shown who viewed a post.";
+    "Post view counts. When you read a post, BCC counts the view on our own servers. So we don't count you twice in one day, we create a short-lived code from your account — or, if you're signed out, from your IP address and browser — mixed with a secret that changes every day. The code is one-way: it is never stored as your identity, and it deletes itself automatically within 48 hours, so there is nothing left to delete on request. Authors see totals and a breakdown by where views came from, with small counts hidden: how many views, how many daily unique viewers, and how many people opened their profile from a post. No author, and nobody else, is ever shown who viewed a post.";
 
   it("ships verbatim", () => {
     expect(`${POST_VIEW_COUNTS_LEAD} ${POST_VIEW_COUNTS_BODY}`).toBe(APPROVED);

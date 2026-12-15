@@ -39,7 +39,7 @@ import type {
 
 export const POST_STATS_COPY = {
   disclosure: "STATS FOR THIS POST",
-  note: "Totals only. Nobody is ever shown who viewed a post.",
+  note: "Totals, and where views came from. Nobody is ever shown who viewed a post.",
   reach: "REACH",
   views: "VIEWS",
   dailyUniques: "DAILY UNIQUE VIEWERS",

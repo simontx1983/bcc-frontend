@@ -176,6 +176,18 @@ describe("the disclosure", () => {
   });
 });
 
+describe("the panel note", () => {
+  it("says the panel shows totals and where views came from, and never who viewed", async () => {
+    // Phillip's 12-15 wording. The per-source table is on the panel, so a
+    // bare "Totals only" would understate what an author sees.
+    const NOTE = "Totals, and where views came from. Nobody is ever shown who viewed a post.";
+    await openWith(analytics());
+    expect(POST_STATS_COPY.note).toBe(NOTE);
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(document.body.textContent ?? "").not.toContain("Totals only");
+  });
+});
+
 describe("three separate sections", () => {
   it("REACH, ENGAGEMENT and TRUST each stand alone; nothing sums or scores them", async () => {
     await openWith(analytics());
