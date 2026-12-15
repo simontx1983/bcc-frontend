@@ -16,6 +16,14 @@ import type * as DispatchModule from "@/lib/wallet/dispatch";
 const pointer = vi.hoisted(() => ({ touchOnly: true }));
 const h = vi.hoisted(() => ({ connect: vi.fn(), sign: vi.fn(), nonce: vi.fn(), signIn: vi.fn() }));
 
+// These tests are about sign-in / linking, not GET /chains: give the picker
+// the whole signing catalog, as it has before (or without) the server list.
+vi.mock("@/hooks/useWalletChainGroups", async () => {
+  const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
+  const data = groupedWalletChains();
+  return { useWalletChainGroups: () => ({ data, isLoading: false, error: null, isFallback: true }) };
+});
+
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
