@@ -460,7 +460,8 @@ Separation in this UI comes from **lines**, not from elevation.
   tight" rule. The scale lives in `globals.css` and reaches the UI through the
   shared classes:
   - `--bcc-radius-md` **10px**: controls (`.bcc-btn`, `.bcc-btn-icon`,
-    `.bcc-nav-item`, the auth inputs and buttons);
+    `.bcc-nav-item`, the auth inputs and buttons, and every form field: input,
+    textarea and select, 2026-12-15, via `field-classes.ts`, §5.13);
   - `--bcc-radius-lg` **16px**: surfaces (`.bcc-panel`, `.bcc-widget`, the
     offcanvas identity card, the onboarding and landing panels); the trading
     card's face is 16px too;
@@ -654,6 +655,13 @@ Before building a new screen or component:
    - [`Skeleton` / `SKELETON_CLASS`](../src/components/ui/Skeleton.tsx),
      [`Spinner`](../src/components/ui/Spinner.tsx),
      [`LoadFailure`](../src/components/ui/LoadFailure.tsx)
+   - [`field-classes.ts`](../src/components/ui/field-classes.ts) — every text
+     input, textarea and select: `FIELD_INPUT_CLASS` / `FIELD_TEXTAREA_CLASS` /
+     `FIELD_SELECT_CLASS`. One look: 10px corners like `.bcc-btn`, one
+     `--bcc-input-border` edge, the focus-ring token, 44px tall, serif 16px,
+     `aria-invalid` and `disabled` states. A new field takes these; the ratchet
+     in `src/app/form-fields.test.ts` fails on a hand-rolled one, and lists
+     the fields still to migrate
    - [`FilterChipRow`](../src/components/ui/FilterChipRow.tsx) — labelled
      single-select chip rows
    - [`PagerNav`](../src/components/ui/PagerNav.tsx) — PREV / PAGE x / y / NEXT
@@ -673,7 +681,9 @@ Before building a new screen or component:
    the `rounded-bcc-*` and `shadow-bcc-*` Tailwind aliases. They are dead CSS,
    not the standard — don't adopt them because they look official. (The
    radius **tokens** behind `rounded-bcc-*` are live: the shared classes use
-   them, §5.5. Only the Tailwind aliases are unused.)
+   them, §5.5. Of the Tailwind aliases, only `rounded-bcc-md` is used, by
+   `field-classes.ts`; the rest are unused.) Form fields take
+   `field-classes.ts` (item 2), not `.bcc-input` / `.bcc-field`.
 
 ### 5.14 Tailwind, inline styles, and tokens
 

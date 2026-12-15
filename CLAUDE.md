@@ -123,7 +123,8 @@ sitting on the app rather than as part of it.
   rule on a `-t` / `-b` edge (see
   [`CaseFileChrome`](src/components/disputes/CaseFileChrome.tsx)).
 - Radii come from the `--bcc-radius-*` scale through the shared classes: 10px
-  controls (`.bcc-btn`), 16px surfaces (`.bcc-panel`, `.bcc-widget`), 24px the auth
+  controls (`.bcc-btn`, and every input, textarea and select via
+  `components/ui/field-classes.ts`), 16px surfaces (`.bcc-panel`, `.bcc-widget`), 24px the auth
   card and sign-out modal (doctrine §5.5; the project owner kept the rounded
   corners, 2026-12-02). Don't invent an off-scale radius or square a surface on
   your own.
