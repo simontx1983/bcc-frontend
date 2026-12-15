@@ -18,9 +18,10 @@
 import {
   handleIsMachineMade,
   machineHandleChainLabel,
-  scoreIsUnscored,
+  scoreIsStarting,
+  scoreShowsWords,
 } from "@/components/cards/card-face-stats";
-import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
+import { CARD_NO_SCORE_YET, CARD_STARTING_SCORE_LABEL } from "@/lib/copy/card";
 import { deriveInitials } from "@/lib/format/initials";
 import { presentationTitle } from "@/lib/format";
 import { entityFileStatus, fileLine } from "@/lib/format/file-rail";
@@ -71,10 +72,13 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
   // While nothing has moved the score (`score_state: "unscored"`), the share
   // card says what the page says: "No score yet", not the baseline 50, and
   // no tier chip, since the tier is only the starting tier and reads like a
-  // verdict beside it (Phillip, 2026-12-03). Same helper as the card face
-  // and the page (card-face-stats.ts), so a link preview can't disagree
-  // with the page it opens. null and absent keep the tier and the number.
-  const unscored = scoreIsUnscored(card);
+  // verdict beside it (Phillip, 2026-12-03). A MEMBER instead shows the
+  // server's number labelled "Starting score", with the tier chip
+  // (Phillip, 2026-12-15). Same helpers as the card face and the page
+  // (card-face-stats.ts), so a link preview can't disagree with the page it
+  // opens. null and absent keep the tier and the number.
+  const unscored = scoreShowsWords(card);
+  const starting = scoreIsStarting(card);
 
   // Chip order: tier (accent) → REP (neutral) → optional on-chain status
   // (neutral). Status surfaces only when the card carries resolved
@@ -82,7 +86,11 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
   const chips: OgCardData["chips"] = [];
   if (tierLabel !== "" && !unscored) chips.push({ text: tierLabel, accent: true });
   chips.push({
-    text: unscored ? CARD_NO_SCORE_YET : `REP ${reputation}`,
+    text: unscored
+      ? CARD_NO_SCORE_YET
+      : starting
+        ? `${CARD_STARTING_SCORE_LABEL.toUpperCase()} ${reputation}`
+        : `REP ${reputation}`,
     accent: false,
   });
 

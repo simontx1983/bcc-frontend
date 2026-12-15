@@ -88,9 +88,10 @@ interface RankChipProps {
   /**
    * False → the chip shows the rank only: no tier dot or tint, and the
    * tooltip and screen-reader text name no tier, the same output as an
-   * unknown band. A member card passes `!scoreIsUnscored(card)`. While
-   * nothing has moved the score, the tier is only the starting tier, and
-   * it reads like a verdict next to "No score yet" (Phillip, 2026-12-03).
+   * unknown band. A card passes `!scoreShowsWords(card)`. While the card
+   * says "No score yet", the tier is only the starting tier, and it reads
+   * like a verdict next to the words (Phillip, 2026-12-03). A member shows
+   * the tier from the start (Phillip, 2026-12-15).
    * The caller decides; the chip has no rule of its own. Default true.
    */
   showTier?: boolean;

@@ -16,3 +16,15 @@ export const CARD_DESCRIPTION_HINT = "The start of the description shows on the 
  * active attestations, `divergence_state`).
  */
 export const CARD_NO_SCORE_YET = "No score yet";
+
+/**
+ * What a MEMBER's card says for the trust score while nothing has moved it:
+ * the server's own number (the baseline every member starts on), labelled as
+ * a starting point, with the rank chip and its tier shown from the start
+ * (Phillip, 2026-12-15). This supersedes the 2026-12-03 "No score yet" and
+ * hidden-tier rulings for members ONLY: validators, projects and every other
+ * kind keep CARD_NO_SCORE_YET and a hidden tier. Never print the number from
+ * here: it comes from the card, so a baseline change on the server reaches
+ * every surface without a frontend edit.
+ */
+export const CARD_STARTING_SCORE_LABEL = "Starting score";

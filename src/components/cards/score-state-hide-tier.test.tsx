@@ -6,11 +6,16 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
  * Phillip, 2026-12-03: while nothing has moved a card's trust score
  * (`score_state: "unscored"`), no tier shows. The tier is then only the
  * starting tier, and "NEUTRAL" beside "No score yet" reads like a verdict.
- * One rule, scoreIsUnscored (card-face-stats.ts), read in three places:
+ * One rule, scoreShowsWords (card-face-stats.ts), read in three places:
  *   - an entity card's standing strip (its tier row);
- *   - a member card's header RankChip (its tier dot; the rank word stays);
+ *   - a card's header RankChip (its tier dot; the rank word stays);
  *   - the /v, /p and /c share image (its tier chip).
  * "scored", null (could not tell) and an absent key keep the tier.
+ *
+ * Phillip, 2026-12-15: a MEMBER is the exception. A new member shows the
+ * server's number as their "Starting score" and keeps the tier from the
+ * start, so the member cases below pin the tier STAYING while the validator
+ * (and project, creator) cases pin it still going.
  */
 
 vi.mock("@/components/cards/CardActionBar", () => ({
@@ -145,17 +150,17 @@ describe("RankChip showTier", () => {
   });
 });
 
-describe("a member card's header RankChip: no tier dot while unscored", () => {
+describe("a member card's header RankChip: the tier shows from the start (2026-12-15)", () => {
   const member = (state: ScoreStateCase) =>
     makeCard(state, { card_kind: "member", rank_label: "Apprentice", links: { self: "/u/anvil" } });
   const chipOf = (container: HTMLElement) => container.querySelector(".bcc-rank-chip") as HTMLElement;
 
-  it("unscored: the rank word stays, the tier goes", () => {
+  it("unscored: the tier stays beside the rank word, unlike a validator's", () => {
     const { container } = render(
       <CardFrontFace card={member("unscored")} kindColor="var(--kind-member)" flipped={false} onFlip={() => {}} isPulled={false} />,
     );
-    expect(chipOf(container).getAttribute("title")).toBe("Apprentice rank");
-    expect(chipOf(container).className).toContain("bcc-rank-chip-untiered");
+    expect(chipOf(container).getAttribute("title")).toBe("Apprentice rank · Neutral reputation tier");
+    expect(chipOf(container).className).not.toContain("bcc-rank-chip-untiered");
   });
 
   it.each(["scored", null, "absent"] as const)("%s: the tier stays", (state) => {
@@ -163,6 +168,33 @@ describe("a member card's header RankChip: no tier dot while unscored", () => {
       <CardFrontFace card={member(state)} kindColor="var(--kind-member)" flipped={false} onFlip={() => {}} isPulled={false} />,
     );
     expect(chipOf(container).getAttribute("title")).toBe("Apprentice rank · Neutral reputation tier");
+  });
+});
+
+describe("a non-member card's RankChip: still no tier dot while unscored", () => {
+  // The rank chip only sits in a member card's header, so this drives the
+  // panel the detail page uses for every kind: scoreState "unscored" without
+  // the member flag hides the tier, as ruled 2026-12-03.
+  it("RankChip showTier=false is what the panel hands it for an unscored validator", async () => {
+    const { ReputationSummaryPanel } = await import("@/components/profile/ReputationSummaryPanel");
+    const { container } = render(
+      <ReputationSummaryPanel
+        showHeadline={false}
+        reputationScore={50}
+        reliabilityStanding={null}
+        reputationTier="neutral"
+        tierLabel="Neutral"
+        rankLabel="Apprentice"
+        isInGoodStanding
+        flags={[]}
+        divergenceState={null}
+        underReview={false}
+        reputationVolatile={false}
+        unresolvedClaimsCount={0}
+        scoreState="unscored"
+      />,
+    );
+    expect(container.querySelector(".bcc-rank-chip")?.getAttribute("title")).toBe("Apprentice rank");
   });
 });
 
@@ -187,5 +219,28 @@ describe("the /v, /p and /c share image: no tier chip while unscored", () => {
 
   it("every state is covered", () => {
     expect(STATES).toHaveLength(4);
+  });
+});
+
+describe("a member's share image: STARTING SCORE with the tier chip (2026-12-15)", () => {
+  const member = (state: ScoreStateCase, over: Partial<Card> = {}) =>
+    makeCard(state, { card_kind: "member", links: { self: "/u/anvil" }, ...over });
+  const chips = (c: Card) => entityCardData(c, "MEMBER").chips;
+
+  it("unscored: the tier chip leads, then STARTING SCORE with the server's number", () => {
+    const out = chips(member("unscored", { trust_score: 61 }));
+    expect(out[0]).toEqual({ text: "Neutral", accent: true });
+    expect(out[1]?.text).toBe("STARTING SCORE 61");
+    expect(out.map((c) => c.text)).not.toContain(CARD_NO_SCORE_YET);
+  });
+
+  it.each(["scored", null, "absent"] as const)("%s: REP, as before", (state) => {
+    expect(chips(member(state))[1]?.text).toBe("REP 50");
+  });
+
+  it.each(["validator", "project", "creator"] as const)("an unscored %s still says No score yet, with no tier chip", (kind) => {
+    const out = chips(makeCard("unscored", { card_kind: kind }));
+    expect(out.map((c) => c.text)).toContain(CARD_NO_SCORE_YET);
+    expect(out.some((c) => c.accent)).toBe(false);
   });
 });

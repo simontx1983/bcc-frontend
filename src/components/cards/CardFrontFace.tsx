@@ -33,7 +33,8 @@ import {
   chainSlug,
   handleIsMachineMade,
   machineHandleChainLabel,
-  scoreIsUnscored,
+  scoreIsStarting,
+  scoreShowsWords,
   splitStats,
   STATS_ROW_MAX,
   TRUST_STAT_KEY,
@@ -138,7 +139,7 @@ export function CardFrontFace({
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreIsUnscored(card)} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreShowsWords(card)} starting={scoreIsStarting(card)} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -223,10 +224,12 @@ function CardHeader({ card }: { card: Card }) {
           tierLabel={card.reputation_tier_label ?? ""}
           rankLabel={card.rank_label ?? ""}
           size="card"
-          // No tier dot while nothing has moved the score: the tier is
+          // No tier dot while the card says "No score yet": the tier is
           // only the starting tier then (Phillip, 2026-12-03). The rank
-          // word still shows: the ruling is about the tier.
-          showTier={!scoreIsUnscored(card)}
+          // word still shows: the ruling is about the tier. A member shows
+          // the tier from the start (Phillip, 2026-12-15), so this is the
+          // words rule, not the unscored one.
+          showTier={!scoreShowsWords(card)}
           // Above the z-5 nav overlay so the chip receives hover and its
           // title tooltip actually shows (interactive/hover affordances
           // live at 10+ per the globals.css z-order comment).
@@ -588,7 +591,18 @@ function NoScoreYetValue({ text }: { text: string }) {
   );
 }
 
-function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKind; unscored: boolean }) {
+function StatsPanel({
+  stats,
+  kind,
+  unscored,
+  starting,
+}: {
+  stats: CardStat[];
+  kind: CardKind;
+  unscored: boolean;
+  /** A new member: the Trust column is labelled "Starting score" over the server's number. */
+  starting: boolean;
+}) {
   // The server may return more than three; we slice for layout and
   // never re-derive the values (§A2 — `value` is used verbatim). The one
   // exception is Trust while nothing has moved it: splitStats swaps in the
@@ -614,7 +628,16 @@ function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKi
         >
           <span
             className="bcc-mono"
-            style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+            style={{
+              fontSize: 10,
+              // "Starting score" is 14 characters in a column 94px wide at
+              // every viewport; at the usual 0.12em tracking it is about
+              // 101px and would wrap, making this card's row taller than
+              // its neighbours'. At 0.04em it is about 90px.
+              letterSpacing: starting && stat.key === TRUST_STAT_KEY ? "0.04em" : "0.12em",
+              whiteSpace: starting && stat.key === TRUST_STAT_KEY ? "nowrap" : undefined,
+              color: "var(--bcc-text-secondary)",
+            }}
           >
             {stat.label}
           </span>
