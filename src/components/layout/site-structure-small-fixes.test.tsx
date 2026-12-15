@@ -19,6 +19,7 @@ const session = vi.hoisted(() => ({
 }));
 const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
 
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({ useValidatorTeamsEntry: () => false }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: session.data, status: session.data ? "authenticated" : "unauthenticated" }),
 }));

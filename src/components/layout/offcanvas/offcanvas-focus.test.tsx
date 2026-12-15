@@ -20,6 +20,7 @@ import { createRef, useRef } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({ data: null as { user?: { handle?: string } } | null }));
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({ useValidatorTeamsEntry: () => false }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: session.data, status: session.data ? "authenticated" : "unauthenticated" }),
 }));

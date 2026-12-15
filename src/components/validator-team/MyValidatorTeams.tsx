@@ -40,7 +40,7 @@ export function MyValidatorTeams() {
                 <p className="bcc-mono mt-1 text-[11px] tracking-[0.12em] text-bcc-text-secondary">{roleLabel(team.role).toUpperCase()}</p>
               </div>
               <Link href={`/me/validator-pages/${team.page.page_id}/team` as Route} className={BUTTON_ROLE.secondary}>
-                Manage team{" "}<span className="sr-only">for {team.page.title}</span>
+                View team{" "}<span className="sr-only">for {team.page.title}</span>
               </Link>
             </li>
           ))}

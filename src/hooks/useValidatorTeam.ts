@@ -61,12 +61,13 @@ export function useValidatorTeam(pageId: number) {
   });
 }
 
-export function useMyValidatorTeams() {
+export function useMyValidatorTeams(options: { enabled?: boolean } = {}) {
   return useInfiniteQuery<MyValidatorTeamsResponse, BccApiError, InfiniteData<MyValidatorTeamsResponse>, QueryKey, string | null>({
     queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY,
     initialPageParam: null,
     queryFn: ({ pageParam, signal }) => getMyValidatorTeams({ limit: 25, ...(pageParam !== null ? { cursor: pageParam } : {}) }, signal),
     getNextPageParam: nextTeamCursor,
+    enabled: options.enabled ?? true,
     staleTime: 15_000,
     retry: retryTeamRead,
     retryDelay: rateLimitedRetryDelay,

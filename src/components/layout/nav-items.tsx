@@ -126,6 +126,15 @@ export const YOU_ITEMS = [
 
 export type YouItem = (typeof YOU_ITEMS)[number];
 
+/**
+ * The You items this member sees. "Validator teams" shows only to a member
+ * who holds a validator claim or sits on a team (useValidatorTeamsEntry);
+ * every other item is for everyone signed in.
+ */
+export function youItemsFor(showValidatorTeams: boolean): readonly YouItem[] {
+  return showValidatorTeams ? YOU_ITEMS : YOU_ITEMS.filter(item => item.id !== "validator-teams");
+}
+
 export function youItemHref(item: YouItem, handle: string): Route {
   return item.href.replace("[handle]", handle) as Route;
 }

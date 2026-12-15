@@ -5488,7 +5488,7 @@ export interface ValidatorTeamPageRef {
  * GET /me/validator-pages/:pageId/team. This read-only screen renders the
  * page, the viewer's role and the roster. `can`, `requires_password_to_invite`
  * and `recovery` are part of the response but belong to the write screens;
- * they are typed loosely here until those screens read them.
+ * they are left out of this type until those screens read them.
  */
 export interface ValidatorTeamResponse {
   page: ValidatorTeamPageRef;
@@ -5499,8 +5499,9 @@ export interface ValidatorTeamResponse {
     show_publicly: boolean | null;
   };
   /**
-   * Representatives get active members plus their own row; pending
-   * invites go to the owner and administrators only. Rendered as sent.
+   * Representatives get the active members only (their own membership is
+   * one of them); pending invites go to the owner and administrators
+   * only. Rendered as sent.
    */
   items: ValidatorTeamMembership[];
 }

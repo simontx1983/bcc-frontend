@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   session: { user: { handle: "anvil", name: "Anvil Smith" } } as unknown,
   path: "/",
   badges: undefined as Record<string, unknown> | undefined,
+  teamsEntry: true,
+  asked: [] as boolean[],
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -34,6 +36,14 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+// The entry hook is tested on its own (useValidatorTeamsEntry.test.tsx);
+// here it answers `teamsEntry` and records whether it was asked to look.
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({
+  useValidatorTeamsEntry: (enabled: boolean) => {
+    state.asked.push(enabled);
+    return enabled && state.teamsEntry;
+  },
+}));
 vi.mock("@/lib/auth/session-boundary", () => ({ endSession: vi.fn() }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 vi.mock("@/components/composer/NewPostTrigger", () => ({
@@ -79,6 +89,8 @@ afterEach(() => {
   state.session = MEMBER;
   state.path = "/";
   state.badges = undefined;
+  state.teamsEntry = true;
+  state.asked = [];
 });
 
 const primaryNav = () => screen.getByRole("navigation", { name: "Primary navigation" });
@@ -255,6 +267,28 @@ describe("3. phone Menu", () => {
     // Legal links come after both navs.
     const terms = screen.getByRole("link", { name: "Terms" });
     expect(you.compareDocumentPosition(terms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("a member with no claim and no team: no Validator teams row, the rest unchanged", () => {
+    state.teamsEntry = false;
+    render(<MainOffcanvas open onClose={() => {}} />);
+    const links = within(screen.getByRole("navigation", { name: "You" })).getAllByRole("link");
+    expect(links.map((a) => a.textContent?.trim())).toEqual([
+      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+    ]);
+  });
+
+  it("asks only while the Menu is open and someone is signed in", () => {
+    render(<MainOffcanvas open={false} onClose={() => {}} />);
+    expect(state.asked.filter(Boolean)).toHaveLength(0);
+    cleanup();
+    state.session = null;
+    render(<MainOffcanvas open onClose={() => {}} />);
+    expect(state.asked.filter(Boolean)).toHaveLength(0);
+    cleanup();
+    state.session = MEMBER;
+    render(<MainOffcanvas open onClose={() => {}} />);
+    expect(state.asked).toContain(true);
   });
 
   it("guest: only the public sections and the legal links", () => {

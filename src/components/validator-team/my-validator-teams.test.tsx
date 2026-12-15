@@ -26,14 +26,14 @@ describe("Active validator teams", () => {
     list.mockResolvedValueOnce(page([FIRST], "next-page")).mockResolvedValue(page([SECOND]));
     show();
     await screen.findByText("First validator");
-    expect(screen.getByRole("link")).toHaveAccessibleName("Manage team for First validator");
+    expect(screen.getByRole("link")).toHaveAccessibleName("View team for First validator");
     expect(screen.getByRole("link")).toHaveAttribute("href", "/me/validator-pages/40/team");
     expect(screen.getByText("ADMINISTRATOR")).toBeInTheDocument();
     expect(list).toHaveBeenNthCalledWith(1, { limit: 25 }, expect.any(AbortSignal));
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
-    expect(await screen.findByRole("link", { name: "Manage team for Second validator" })).toHaveAttribute("href", "/me/validator-pages/41/team");
+    expect(await screen.findByRole("link", { name: "View team for Second validator" })).toHaveAttribute("href", "/me/validator-pages/41/team");
     expect(list).toHaveBeenNthCalledWith(2, { cursor: "next-page", limit: 25 }, expect.any(AbortSignal));
-    expect(screen.getByRole("link", { name: "Manage team for First validator" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View team for First validator" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
@@ -42,7 +42,7 @@ describe("Active validator teams", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
     expect(screen.queryByText(MY_TEAMS_COPY.emptyHeading)).toBeNull();
-    expect(await screen.findByRole("link", { name: "Manage team for Second validator" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "View team for Second validator" })).toBeInTheDocument();
     expect(list).toHaveBeenNthCalledWith(2, { cursor: "filtered-page", limit: 25 }, expect.any(AbortSignal));
   });
 
@@ -53,8 +53,8 @@ describe("Active validator teams", () => {
     const retry = await screen.findByRole("button", { name: "Retry" }, { timeout: 5000 });
     list.mockResolvedValue(page([SECOND]));
     fireEvent.click(retry);
-    await waitFor(() => expect(screen.getByRole("link", { name: "Manage team for Second validator" })).toBeInTheDocument(), { timeout: 5000 });
-    expect(screen.getByRole("link", { name: "Manage team for First validator" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("link", { name: "View team for Second validator" })).toBeInTheDocument(), { timeout: 5000 });
+    expect(screen.getByRole("link", { name: "View team for First validator" })).toBeInTheDocument();
     for (const [params] of list.mock.calls.slice(1)) expect(params).toEqual({ cursor: "retry-page", limit: 25 });
     expect(screen.queryByText("private server detail")).toBeNull();
   });

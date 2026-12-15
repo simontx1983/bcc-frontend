@@ -69,7 +69,7 @@ describe("/me/validator-pages — Team link", () => {
     await renderPage();
     expect(screen.getByRole("heading", { name: "Owned validator pages" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your active teams" })).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Manage team for Member team" })).toHaveAttribute("href", "/me/validator-pages/42/team");
+    expect(await screen.findByRole("link", { name: "View team for Member team" })).toHaveAttribute("href", "/me/validator-pages/42/team");
   });
   it("each row with a page links to /me/validator-pages/<page_id>/team, beside the public link", async () => {
     getMeValidatorPages.mockResolvedValue({

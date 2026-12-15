@@ -13,6 +13,7 @@ import { SHOW_ME_AROUND_TOUR, TOUR_REQUEST_EVENT } from "@/lib/tour/replay";
 const session = vi.hoisted(() => ({
   data: { user: { handle: "anvil" } } as { user?: { handle?: string } } | null,
 }));
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({ useValidatorTeamsEntry: () => false }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: session.data, status: session.data ? "authenticated" : "unauthenticated" }),
 }));

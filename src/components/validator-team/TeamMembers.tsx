@@ -1,7 +1,8 @@
 /**
  * TeamMembers — the team list on the team screen, rendered exactly as
- * route 5 sends it (a representative gets active members plus their own
- * row; pending invites reach the owner and administrators only).
+ * route 5 sends it (a representative gets the active members, their own
+ * membership among them; pending invites reach the owner and
+ * administrators only).
  *
  * Each row: avatar, name and @handle, role, status ("Pending · expires
  * <date>" or "Active"), and who added them ("Added by @x", or "Added by
@@ -47,7 +48,7 @@ export function TeamMembers({ items }: TeamMembersProps) {
             <li key={member.membership_id} className="flex flex-col gap-2 py-4">
               <AdminUserChip user={member.user} />
               <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-                {roleLabel(member.role).toUpperCase()} · <MemberStatus member={member} />
+                {roleLabel(member.role).toUpperCase()}<MemberStatus member={member} />
               </p>
               <AddedBy member={member} />
               {member.needs_reconfirm && (
@@ -68,13 +69,19 @@ export function TeamMembers({ items }: TeamMembersProps) {
   );
 }
 
+/**
+ * The status after the role. ACTIVE only for `"active"`: a status this
+ * client does not know (a newer server) shows no status text rather than
+ * a guess that the member is active.
+ */
 function MemberStatus({ member }: { member: ValidatorTeamMembership }) {
-  if (member.status !== "pending") return <>ACTIVE</>;
+  if (member.status === "active") return <> · ACTIVE</>;
+  if (member.status !== "pending") return null;
   const expires = member.expires_at;
-  if (typeof expires !== "string" || expires === "") return <>PENDING</>;
+  if (typeof expires !== "string" || expires === "") return <> · PENDING</>;
   return (
     <>
-      PENDING · EXPIRES <time dateTime={expires}>{formatShortDate(expires).toUpperCase()}</time>
+      {" · "}PENDING · EXPIRES <time dateTime={expires}>{formatShortDate(expires).toUpperCase()}</time>
     </>
   );
 }

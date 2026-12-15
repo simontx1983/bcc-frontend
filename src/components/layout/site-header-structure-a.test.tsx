@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
   session: { user: { handle: "welder" } } as unknown,
   mobile: false,
   badges: undefined as Record<string, unknown> | undefined,
+  teamsEntry: true,
+  asked: [] as boolean[],
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -58,6 +60,14 @@ vi.mock("@/hooks/useBadges", () => ({
   }),
 }));
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+// The entry hook is tested on its own (useValidatorTeamsEntry.test.tsx);
+// here it answers `teamsEntry` and records whether it was asked to look.
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({
+  useValidatorTeamsEntry: (enabled: boolean) => {
+    state.asked.push(enabled);
+    return enabled && state.teamsEntry;
+  },
+}));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 vi.mock("@/components/messages/ConversationsPanel", () => ({ ConversationsPanel: () => null }));
 vi.mock("@/components/notifications/NotificationsPanel", () => ({ NotificationsPanel: () => null }));
@@ -83,6 +93,8 @@ afterEach(() => {
   state.session = { user: { handle: "welder" } };
   state.mobile = false;
   state.badges = undefined;
+  state.teamsEntry = true;
+  state.asked = [];
 });
 
 const avatar = () => screen.getByRole("button", { name: /^User menu/ });
@@ -164,6 +176,24 @@ describe("2. avatar menu", () => {
     const after = screen.getByRole("menuitem", { name: "Theme" });
     expect(before.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rule.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("a member with no claim and no team: no Validator teams, the rest unchanged", () => {
+    state.teamsEntry = false;
+    render(<SiteHeader />);
+    fireEvent.click(avatar());
+    expect(menuLabels()).toEqual([
+      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+      "Show me around", "Theme", "Sign Out",
+    ]);
+    expect(screen.queryByRole("menuitem", { name: "Validator teams" })).toBeNull();
+  });
+
+  it("the entry is looked up only once the menu is open", () => {
+    render(<SiteHeader />);
+    expect(state.asked.filter(Boolean)).toHaveLength(0);
+    fireEvent.click(avatar());
+    expect(state.asked).toContain(true);
   });
 
   it("moderator: the Admin group sits before the rule", () => {

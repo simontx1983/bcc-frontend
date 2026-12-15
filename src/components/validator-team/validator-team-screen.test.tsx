@@ -192,6 +192,15 @@ describe("Members — rendered as sent", () => {
     expect(rows[0]?.textContent).not.toContain("EXPIRES");
   });
 
+  it("a status this client does not know is not shown as ACTIVE", async () => {
+    api.getTeam.mockResolvedValue(team({ items: [{ ...GRACE_INVITE, status: "suspended" as unknown as "active" }] }));
+    renderScreen();
+    const rows = within(await members()).getAllByRole("listitem");
+    expect(rows[0]?.textContent).not.toContain("ACTIVE");
+    expect(rows[0]?.textContent).not.toContain("PENDING");
+    expect(rows[0]?.textContent).toContain("ADMINISTRATOR");
+  });
+
   it("shows the server's needs_reconfirm flag, and only then", async () => {
     api.getTeam.mockResolvedValue(team({ items: [{ ...LIN_REP, needs_reconfirm: true }, KAI_REP] }));
     renderScreen();
