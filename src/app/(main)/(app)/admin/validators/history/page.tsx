@@ -9,6 +9,7 @@
  * which Next 15 requires to sit inside a <Suspense> boundary.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -18,6 +19,8 @@ import { ChainHealthBadge } from "@/components/admin/validators/ChainHealthBadge
 import { RelationshipHistory } from "@/components/admin/validators/RelationshipHistory";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Admin: Validator history" };
 
 export default async function AdminValidatorHistoryPage() {
   const session = await getServerSession(authOptions);

@@ -25,6 +25,7 @@
  * touch no backend flag. See OnboardingStatusUnavailable below.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -36,6 +37,8 @@ import { getUser } from "@/lib/api/user-endpoints";
 import { authOptions } from "@/lib/auth";
 import { isValidStep, type Step } from "@/lib/onboarding/steps";
 import { allowsDeveloperAffordances } from "@/lib/runtime-env";
+
+export const metadata: Metadata = { title: "Set up your profile" };
 
 export default async function OnboardingPage({
   searchParams,

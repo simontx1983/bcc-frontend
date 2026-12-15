@@ -8,12 +8,15 @@
  * check here. Same shape as /admin/moderation.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { AdminNav } from "@/components/admin/AdminNav";
 import { ValidatorDirectory } from "@/components/admin/validators/ValidatorDirectory";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Admin: Validators" };
 
 export default async function AdminValidatorsPage() {
   const session = await getServerSession(authOptions);
