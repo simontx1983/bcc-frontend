@@ -108,12 +108,13 @@ export function useMyValidatorTeams(options: { enabled?: boolean } = {}) {
   });
 }
 
-export function useMyTeamInvites() {
+export function useMyTeamInvites(options: { enabled?: boolean } = {}) {
   return useInfiniteQuery<MyTeamInvitesResponse, BccApiError, InfiniteData<MyTeamInvitesResponse>, QueryKey, string | null>({
     queryKey: MY_TEAM_INVITES_QUERY_KEY,
     initialPageParam: null,
     queryFn: ({ pageParam, signal }) => getMyTeamInvites({ limit: 25, ...(pageParam !== null ? { cursor: pageParam } : {}) }, signal),
     getNextPageParam: nextTeamCursor,
+    enabled: options.enabled ?? true,
     staleTime: 15_000,
     retry: retryTeamRead,
     retryDelay: rateLimitedRetryDelay,
