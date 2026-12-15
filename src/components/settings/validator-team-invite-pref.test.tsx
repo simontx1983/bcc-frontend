@@ -90,7 +90,7 @@ describe("validator team invitation bell preference", () => {
     expect(screen.getByRole("checkbox", { name: new RegExp(LABEL) })).not.toBeChecked();
   });
 
-  it("the row says what the notice does, and the explanation names no push and no email", () => {
+  it("the row's explanation says what the notice does and where it links", () => {
     render(<NotificationPrefsForm />);
     expect(
       screen.getByText("Someone invited you to join a validator page's team. The notice links to your validator pages."),
