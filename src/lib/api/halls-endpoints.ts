@@ -100,6 +100,14 @@ export function getHall(
  * POST /me/halls/:id/primary — mark a group as the viewer's primary
  * Hall. Server gates on actual membership (403 `bcc_forbidden`
  * otherwise — UI should disable the toggle in that branch per §N7).
+ *
+ * Errors:
+ *   - bcc_unauthorized — no session
+ *   - bcc_forbidden    — not a member, not a published non-secret Hall,
+ *                        or the account is suspended
+ *   - bcc_rate_limited — the per-account limit on self-scoped writes
+ *   - bcc_unavailable  — the Hall check could not be read; nothing was
+ *                        written, retry
  */
 export function setPrimaryHall(groupId: number): Promise<SetPrimaryHallResponse> {
   return bccFetchAsClient<SetPrimaryHallResponse>(
@@ -111,6 +119,10 @@ export function setPrimaryHall(groupId: number): Promise<SetPrimaryHallResponse>
 /**
  * DELETE /me/halls/primary — clear the primary-Hall pointer.
  * Idempotent; succeeds even when nothing was set.
+ *
+ * Errors: bcc_unauthorized (no session), bcc_forbidden (the account is
+ * suspended), bcc_rate_limited (the per-account limit on self-scoped
+ * writes).
  */
 export function clearPrimaryHall(): Promise<ClearPrimaryHallResponse> {
   return bccFetchAsClient<ClearPrimaryHallResponse>("me/halls/primary", {
@@ -126,10 +138,13 @@ export function clearPrimaryHall(): Promise<ClearPrimaryHallResponse> {
  *
  * Errors:
  *   - bcc_unauthorized — no session
- *   - bcc_not_found    — group id doesn't match a BCC Hall
- *   - bcc_forbidden    — Hall doesn't accept open membership (closed
- *                        groups; deferred from V1)
- *   - bcc_unavailable  — PeepSo deactivated server-side
+ *   - bcc_not_found    — group id doesn't match a published BCC Hall
+ *   - bcc_forbidden    — the Hall doesn't accept open membership, a
+ *                        moderator removed the viewer from it, or the
+ *                        account is suspended
+ *   - bcc_rate_limited — 10 joins per 60 seconds per member
+ *   - bcc_unavailable  — the membership write failed (e.g. PeepSo
+ *                        deactivated server-side); retry
  */
 export function joinHall(groupId: number): Promise<JoinHallResponse> {
   return bccFetchAsClient<JoinHallResponse>(
@@ -145,7 +160,12 @@ export function joinHall(groupId: number): Promise<JoinHallResponse> {
  * the response). Idempotent — leaving as a non-member is a successful
  * no-op.
  *
- * Errors mirror joinHall.
+ * Errors:
+ *   - bcc_unauthorized — no session
+ *   - bcc_not_found    — group id doesn't match a published BCC Hall
+ *   - bcc_forbidden    — the account is suspended
+ *   - bcc_unavailable  — the membership write failed; the Hall's owner
+ *                        also gets this today (F-667)
  */
 export function leaveHall(groupId: number): Promise<LeaveHallResponse> {
   return bccFetchAsClient<LeaveHallResponse>(

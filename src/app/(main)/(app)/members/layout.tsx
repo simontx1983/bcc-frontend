@@ -8,7 +8,7 @@ import { MEMBERS_SECTION } from "./members-tabs";
  * branded card (vibe audit #3).
  */
 export const metadata = staticPageMetadata({
-  title: "Members · Blue Collar Crypto",
+  title: "Members",
   description: MEMBERS_SECTION.lede,
   path: "/members",
 });

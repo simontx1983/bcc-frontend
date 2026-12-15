@@ -19,8 +19,9 @@
  * skeletons until it lands.
  *
  * No business logic: the state, the owner's verification and "wallet
- * claim possible" are all server-decided. The only arithmetic here is
- * adding up the facet's counts for the tab totals and the All chip.
+ * claim possible" are all server-decided. All chains shows the server's
+ * unique `total_counts`; the only arithmetic here is a tab's total, the sum
+ * of its own state counts.
  */
 
 import type { Route } from "next";
@@ -61,8 +62,8 @@ import {
 import { useRovingTabs } from "@/hooks/useRovingTabs";
 import { isAdminDenial, isAdminToolUnavailable } from "@/lib/api/admin-errors";
 import type {
-  AdminValidatorDirectoryChain,
   AdminValidatorDirectoryItem,
+  AdminValidatorDirectoryResponse,
   AdminValidatorPageState,
   AdminValidatorStateCounts,
 } from "@/lib/api/types";
@@ -85,19 +86,16 @@ function totalOf(counts: AdminValidatorStateCounts): number {
   return STATE_ORDER.reduce((sum, state) => sum + counts[state], 0);
 }
 
-/** The selected chain's counts, or every chain's added up for "All chains". */
-function countsFor(
-  chains: ReadonlyArray<AdminValidatorDirectoryChain>,
-  chain: string | null,
-): AdminValidatorStateCounts {
-  if (chain !== null) {
-    return chains.find((c) => c.slug === chain)?.counts ?? ZERO_COUNTS;
-  }
-  const sum = { ...ZERO_COUNTS };
-  for (const c of chains) {
-    for (const state of STATE_ORDER) sum[state] += c.counts[state];
-  }
-  return sum;
+/** The part of a directory answer the tabs and chips read. */
+type DirectoryFacet = Pick<AdminValidatorDirectoryResponse, "chains" | "total_counts">;
+
+/**
+ * All chains reads the server's unique page totals. Adding up the chain
+ * facets would count a page with validators on two chains twice.
+ */
+function countsFor(facet: DirectoryFacet, chain: string | null): AdminValidatorStateCounts {
+  if (chain === null) return facet.total_counts;
+  return facet.chains.find((c) => c.slug === chain)?.counts ?? ZERO_COUNTS;
 }
 
 export function ValidatorDirectory() {
@@ -114,12 +112,14 @@ export function ValidatorDirectory() {
 
   const query = useAdminValidatorDirectory(filters);
 
-  const freshChains = query.data?.pages[0]?.chains;
-  const [lastChains, setLastChains] = useState<AdminValidatorDirectoryChain[] | null>(null);
+  const freshFacet = query.data?.pages[0];
+  const [lastFacet, setLastFacet] = useState<DirectoryFacet | null>(null);
   useEffect(() => {
-    if (freshChains !== undefined) setLastChains(freshChains);
-  }, [freshChains]);
-  const chains = freshChains ?? lastChains;
+    if (freshFacet !== undefined) {
+      setLastFacet({ chains: freshFacet.chains, total_counts: freshFacet.total_counts });
+    }
+  }, [freshFacet]);
+  const facet: DirectoryFacet | null = freshFacet ?? lastFacet;
 
   const selectChain = useCallback((key: string) => {
     setFilters((prev) => ({ ...prev, chain: key === ALL_CHAINS ? null : key }));
@@ -134,13 +134,13 @@ export function ValidatorDirectory() {
 
   const tabs = useMemo(
     () =>
-      chains === null
+      facet === null
         ? []
         : [
-            { key: ALL_CHAINS, label: "All chains", total: totalOf(countsFor(chains, null)) },
-            ...chains.map((c) => ({ key: c.slug, label: c.name, total: totalOf(c.counts) })),
+            { key: ALL_CHAINS, label: "All chains", total: totalOf(countsFor(facet, null)) },
+            ...facet.chains.map((c) => ({ key: c.slug, label: c.name, total: totalOf(c.counts) })),
           ],
-    [chains],
+    [facet],
   );
   const tabKeys = useMemo(() => tabs.map((t) => t.key), [tabs]);
   const { setRef, onKeyDown } = useRovingTabs<string>(tabKeys, selectChain);
@@ -162,7 +162,7 @@ export function ValidatorDirectory() {
     );
   }
 
-  const stateCounts = chains === null ? null : countsFor(chains, filters.chain);
+  const stateCounts = facet === null ? null : countsFor(facet, filters.chain);
   const stateOptions =
     stateCounts === null
       ? []

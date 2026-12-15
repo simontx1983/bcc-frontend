@@ -126,17 +126,25 @@ export function MemberDetailHeader({
 }
 
 /**
- * Edit profile and, when the account has none, the recovery-email nudge.
- * Edit opens the profile-editor TAB on this same page, built from the
- * viewed handle rather than /u/me, so the owner takes no redirect hop.
+ * Edit profile, Edit About and, when the account has none, the
+ * recovery-email nudge. Edit profile opens the profile-editor TAB on this
+ * same page, built from the viewed handle rather than /u/me, so the owner
+ * takes no redirect hop. Edit About opens /u/[handle]/about/edit, the
+ * About page's sections and their SHOW ON PROFILE switches (Figma dev
+ * note 39: the owner's header slot holds it, where a visitor's has Watch).
  */
 function OwnerActions({ handle }: { handle: string }) {
   const base = `/u/${encodeURIComponent(handle)}`;
   return (
     <div className="flex flex-col items-start gap-2">
-      <Link href={`${base}?tab=profile` as Route} className={BUTTON_ROLE.secondary}>
-        Edit profile
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`${base}?tab=profile` as Route} className={BUTTON_ROLE.secondary}>
+          Edit profile
+        </Link>
+        <Link href={`${base}/about/edit` as Route} className={BUTTON_ROLE.quiet}>
+          Edit About
+        </Link>
+      </div>
       {/* F-332 (D): renders nothing unless GET /wallets says this account
           has no recovery email. */}
       <RecoveryEmailNudge href={`${base}?tab=account` as Route} />

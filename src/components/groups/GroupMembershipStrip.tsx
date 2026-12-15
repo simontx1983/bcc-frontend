@@ -69,6 +69,8 @@ import { isAllowed, isSignInGate, reasonCode, unlockHint } from "@/lib/permissio
 import { findWalletChain } from "@/lib/wallet/chain-catalog";
 import { humanizeCode } from "@/lib/api/errors";
 import { humanizeLinkError } from "@/lib/wallet/linkFlow";
+import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 
 interface GroupMembershipStripProps {
   group: GroupDetailResponse;
@@ -118,8 +120,11 @@ export function humanizeMembershipError(
           ? "Owners can't leave their own community. Hand off ownership first."
           : // A join's bcc_permission_denied is "doesn't hold it", but also
             // admin approval required, invite-only and a moderator's
-            // removal (§4.7.1 / §4.7.3), with no reason_code to tell them
-            // apart. "Requirements … yet" was untrue for the last three.
+            // removal (§4.7.1 / §4.7.3). The holder route sends no
+            // reason_code for them; the plain join's removal carries
+            // `opt_out_active` (bcc-trust #979, F-662), which this map does
+            // not branch on yet, so the line stays one true of all four.
+            // "Requirements … yet" was untrue for the last three.
             `You can't join this ${noun} right now.`,
       ...(verb === "join"
         ? {
@@ -631,23 +636,31 @@ function EligibilityCheck({
   // §γ-keyed join copy (collection-aware not-eligible / opt-out / rate-limit).
   const joinErrorMessage = join.error ? humanizeJoinError(join.error) : null;
   const errorMessage = link.error ? humanizeLinkError(link.error) : joinErrorMessage;
+  // On a phone, "not installed" is a dead end: offer the wallet app's own browser.
+  const openInWalletApp =
+    chainOpt !== undefined && link.error !== null && walletInstallUrl(link.error) !== null ? (
+      <OpenInWalletApp chainType={chainOpt.chainType} />
+    ) : null;
 
   // No verified wallet on the group's chain → connect one inline, then join.
   if (noMatchingWallet && canConnect) {
     return (
-      <ActionRow primaryCopy={connectCopy(chainOpt.label)}>
-        <GroupActionButton
-          groupId={group.id}
-          label="CONNECT WALLET & VERIFY"
-          pendingLabel={connectLabel}
-          isPending={busy}
-          errorMessage={errorMessage}
-          touchTarget
-          onClick={() => {
-            void connectAndJoin();
-          }}
-        />
-      </ActionRow>
+      <div className="flex flex-col gap-3">
+        <ActionRow primaryCopy={connectCopy(chainOpt.label)}>
+          <GroupActionButton
+            groupId={group.id}
+            label="CONNECT WALLET & VERIFY"
+            pendingLabel={connectLabel}
+            isPending={busy}
+            errorMessage={errorMessage}
+            touchTarget
+            onClick={() => {
+              void connectAndJoin();
+            }}
+          />
+        </ActionRow>
+        {openInWalletApp}
+      </div>
     );
   }
 
@@ -690,6 +703,7 @@ function EligibilityCheck({
           </button>
         </div>
       )}
+      {openInWalletApp}
     </div>
   );
 }

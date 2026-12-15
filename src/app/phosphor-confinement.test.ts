@@ -480,11 +480,6 @@ describe("verified text is never composited over a verified tint", () => {
       verified: 1,
       ground: 1,
     },
-    "components/settings/PrivacySettingsForm.tsx": {
-      why: "SAVED is verified text in a .bcc-panel row; surface-hover is the off switch's track, which holds no text",
-      verified: 1,
-      ground: 1,
-    },
     "components/profile/about/AboutSections.tsx": {
       why: "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
       verified: 1,

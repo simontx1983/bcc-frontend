@@ -9,6 +9,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import type { MemberProfile } from "@/lib/api/types";
 
 const cluster = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
@@ -270,14 +271,24 @@ describe("MemberDetailHeader: actions", () => {
     expect(screen.queryByRole("link", { name: "SIGN IN TO VOUCH" })).toBeNull();
   });
 
-  it("the owner: Edit profile and the recovery-email nudge, both on their own handle; no visitor actions", () => {
+  it("the owner: Edit profile, Edit About and the recovery-email nudge, all on their own handle; no visitor actions", () => {
     render(<MemberDetailHeader profile={makeProfile()} isOwner viewerAuthed />);
     expect(screen.getByRole("link", { name: "Edit profile" })).toHaveAttribute("href", "/u/alice?tab=profile");
+    // Edit About (Figma dev note 39), moved here from the retired
+    // TrustHeader with #295: the quiet role, a 44px box.
+    const editAbout = screen.getByRole("link", { name: "Edit About" });
+    expect(editAbout).toHaveAttribute("href", "/u/alice/about/edit");
+    expect(editAbout.className).toBe(BUTTON_ROLE.quiet);
     expect(nudge.props).toHaveLength(1);
     expect(nudge.props[0]?.["href"]).toBe("/u/alice?tab=account");
     expect(screen.queryByTestId("attestation-cluster")).toBeNull();
     for (const name of ["Watch", "Message", "Write a review", "Block"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
+  });
+
+  it("a visitor never gets Edit About", () => {
+    render(<MemberDetailHeader profile={makeProfile()} isOwner={false} viewerAuthed />);
+    expect(screen.queryByRole("link", { name: "Edit About" })).toBeNull();
   });
 });

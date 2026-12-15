@@ -1,5 +1,8 @@
 import { FloorIntro } from "@/components/landing/FloorIntro";
+import { StructuredData } from "@/components/seo/StructuredData";
+import { appOrigin } from "@/lib/app-origin";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
+import { buildSiteGraph } from "@/lib/seo/site-jsonld";
 
 /**
  * /welcome — the guest landing page (Direction A "LEDGER"). Anon `/`
@@ -13,12 +16,18 @@ import { staticPageMetadata } from "@/lib/seo/page-metadata";
  * (vibe audit #3).
  */
 export const metadata = staticPageMetadata({
-  title: "Blue Collar Crypto — Reputation you can't buy",
+  title: "Crypto operator reputation | Blue Collar Crypto",
   description:
-    "On-chain reputation, earned in public. No paid placement, no sponsored grades, no bought checkmarks — the only currency on the floor is the work you actually did.",
+    "Research crypto operators and validators. Read public reviews and attestations, explore on-chain signals, and assess reputation built on verifiable work.",
   path: "/",
+  absoluteTitle: true,
 });
 
 export default function WelcomePage() {
-  return <FloorIntro />;
+  return (
+    <>
+      <StructuredData graph={buildSiteGraph(appOrigin())} />
+      <FloorIntro />
+    </>
+  );
 }

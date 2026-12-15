@@ -10,7 +10,7 @@ import {
 } from "@/lib/legal/post-view-counts";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy · Blue Collar Crypto",
+  title: "Privacy Policy",
   description: "How Blue Collar Crypto collects, uses, and protects your information.",
   alternates: { canonical: "/privacy" },
 };

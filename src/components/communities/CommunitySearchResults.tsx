@@ -10,7 +10,7 @@
  * Same layout as the server-rendered list, from the same parts
  * (CommunitiesResults): the type's description and the count, then the
  * results and the pager. Its states:
- *   - loading: the card-grid skeleton;
+ *   - loading, or waiting for the viewer to be known: the card-grid skeleton;
  *   - rate-limited: a 429 is retried after a pause, and the directories'
  *     throttle notice says so meanwhile;
  *   - failed: an inline note with Retry, the filters still above it;
@@ -24,15 +24,12 @@ import type { ReactNode } from "react";
 
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
 import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
-import {
-  CommunitiesPager,
-  CommunitiesResultSummary,
-  communitiesFailureCopy,
-} from "@/components/communities/CommunitiesResults";
+import { CommunitiesResultSummary, communitiesFailureCopy } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { HallsTabPanel, hallsFailureCopy } from "@/components/communities/HallsTabPanel";
 import { DirectoryThrottleNotice, isDirectoryThrottled } from "@/components/directory/DirectoryGrid";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { useGroupsDiscoverySearch, useHallsSearch } from "@/hooks/useCommunitySearch";
 import type { GroupKind } from "@/lib/api/types";
 
@@ -77,7 +74,10 @@ function GroupsSearch({ q, scope, chain, mineOnly, page, kind, lede, empty }: Co
       <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
         <h2 id="community-results-heading" className="sr-only">Community results</h2>
         <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
-        {query.isLoading ? (
+        {/* isPending, not isLoading: while the viewer is still unknown the
+            read waits (useCommunitySearch), and a waiting query is pending
+            but not loading. It shows the skeleton, never the empty state. */}
+        {query.isPending ? (
           <CardGridSkeleton ariaLabel="Loading search results" />
         ) : query.isError ? (
           <div className="bcc-panel mx-auto max-w-md p-6 text-center">
@@ -90,10 +90,11 @@ function GroupsSearch({ q, scope, chain, mineOnly, page, kind, lede, empty }: Co
         )}
       </section>
       {pagination !== null && pagination.total_pages > 1 && (
-        <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-          <CommunitiesPager
-            pagination={pagination}
-            pageHref={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
+        <section className="mx-auto max-w-[1440px] px-6 sm:px-8">
+          <PagerNavLinks
+            page={pagination.page}
+            totalPages={pagination.total_pages}
+            hrefFor={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
           />
         </section>
       )}
@@ -108,7 +109,7 @@ function HallsSearch({ q, chain, page, lede }: CommunitySearchResultsProps) {
     return (
       <>
         <CommunitiesResultSummary lede={lede} total={query.data.pagination.total} q={q} />
-        <HallsTabPanel chain={chain} load={{ result: query.data, fetchError: null }} q={q} showFilters={false} />
+        <HallsTabPanel chain={chain} load={{ result: query.data, fetchError: null }} q={q} />
       </>
     );
   }

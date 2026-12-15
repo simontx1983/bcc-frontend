@@ -57,6 +57,7 @@ import { AttestationActionCluster } from "@/components/profile/AttestationAction
 import { AttestationRoster } from "@/components/profile/AttestationRoster";
 import { ReputationSummaryPanel } from "@/components/profile/ReputationSummaryPanel";
 import { ReviewCallout } from "@/components/review/ReviewCallout";
+import { OwnerVerificationBadge, readOwnerVerification } from "@/components/ui/OwnerVerificationBadge";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import type {
   AttestationTargetKind,
@@ -163,6 +164,9 @@ export function EntityProfile({
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
   const warning        = standingWarning(card);
+  // PR C1: the owner's public verification label (server copy). Null when
+  // the field is absent, null or blank, so no chips row appears for it.
+  const ownerVerification = readOwnerVerification(card.owner_verification);
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
@@ -204,7 +208,15 @@ export function EntityProfile({
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
-        chips={warning !== null ? <WarningChip warning={warning} /> : undefined}
+        chips={
+          warning !== null || ownerVerification !== null ? (
+            <>
+              {warning !== null && <WarningChip warning={warning} />}
+              {/* How the owner was verified: server copy, verbatim. Absent → nothing. */}
+              {ownerVerification !== null && <OwnerVerificationBadge verification={card.owner_verification} />}
+            </>
+          ) : undefined
+        }
         actions={
           <>
             <EntityWatchButton card={card} />

@@ -51,11 +51,7 @@ import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
-import {
-  CommunitiesPager,
-  CommunitiesResultSummary,
-  communitiesFailureCopy,
-} from "@/components/communities/CommunitiesResults";
+import { CommunitiesResultSummary, communitiesFailureCopy } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { CommunitySearchResults } from "@/components/communities/CommunitySearchResults";
 import {
@@ -76,6 +72,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_SEARCH_INPUT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
+import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 import { SyncedInput } from "@/components/ui/SyncedInput";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
@@ -117,7 +114,7 @@ const KIND_TAB_COPY: Record<
   }
 > = {
   halls: {
-    title: "Halls · Blue Collar Crypto",
+    title: "Halls",
     lede: "Official communities for a chain or a shared subject.",
     // Setting a primary Hall lives only on the Hall's own page, next to
     // Join; there is no settings surface for it.
@@ -128,7 +125,7 @@ const KIND_TAB_COPY: Record<
     emptyChainTitle: (chainLabel) => `No Halls on ${chainLabel}.`,
   },
   member: {
-    title: "Member-created groups · Blue Collar Crypto",
+    title: "Member-created groups",
     lede: "Communities started by members around shared interests.",
     emptyLabel: "NO MEMBER-CREATED GROUPS",
     emptyTitle: "No member-created groups match these filters.",
@@ -136,7 +133,7 @@ const KIND_TAB_COPY: Record<
     emptyChainTitle: (chainLabel) => `No member-created groups on ${chainLabel}.`,
   },
   gated: {
-    title: "NFT holder groups · Blue Collar Crypto",
+    title: "NFT holder groups",
     lede: "Holder groups for NFT collections. You join by holding the collection's NFTs, checked on chain.",
     emptyLabel: "NO GATED GROUPS",
     emptyTitle: "No NFT-gated groups.",
@@ -144,7 +141,7 @@ const KIND_TAB_COPY: Record<
     emptyChainTitle: (chainLabel) => `No NFT-gated groups on ${chainLabel}.`,
   },
   delegators: {
-    title: "Delegator groups · Blue Collar Crypto",
+    title: "Delegator groups",
     lede: "Groups a validator opens for the people who delegate to it. You join once your delegation is verified on chain.",
     emptyLabel: "NO DELEGATOR GROUPS",
     emptyTitle: "No validator has opened a delegator group.",
@@ -168,7 +165,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   const params = await searchParams;
   if (params.tab === "halls") {
     return staticPageMetadata({
-      title: "Halls · Blue Collar Crypto",
+      title: KIND_TAB_COPY.halls.title,
       description: KIND_TAB_COPY.halls.lede,
       path: HALLS_TAB_HREF,
     });
@@ -181,7 +178,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     });
   }
   return staticPageMetadata({
-    title: "Communities · Blue Collar Crypto",
+    title: COMMUNITIES_SECTION.title,
     description: COMMUNITIES_SECTION.lede,
     path: "/communities",
   });
@@ -197,7 +194,10 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
   const page = clampPage(params.page);
   const kindTab = isCommunityKindTab(params.tab) ? params.tab : null;
   const mineOnly = params.mine === "1";
-  const q = typeof params.q === "string" ? params.q.trim() : "";
+  // ⚠ Cut in characters (code points), never UTF-16 units: the API counts
+  // characters, and a cut through an emoji leaves half of it, which
+  // encodeURIComponent refuses (URIError) when the page builds its links.
+  const q = typeof params.q === "string" ? Array.from(params.q.trim()).slice(0, SEARCH_MAX_LENGTH).join("") : "";
 
   // The Verified chip became the Gated NFTs tab: an old ?verified=1 link
   // lands there, keeping its chain and page. Not a route move
@@ -295,7 +295,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
         <>
           <CommunitiesResultSummary lede={lede} total={total} q={q} />
 
-          {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} showFilters={false} /> : (
+          {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} /> : (
             <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
             <h2 id="community-results-heading" className="sr-only">Community results</h2>
             {fetchError !== null ? (
@@ -311,10 +311,11 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
           )}
 
           {halls === null && pagination !== null && pagination.total_pages > 1 && (
-            <section className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-              <CommunitiesPager
-                pagination={pagination}
-                pageHref={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
+            <section className="mx-auto max-w-[1440px] px-6 sm:px-8">
+              <PagerNavLinks
+                page={pagination.page}
+                totalPages={pagination.total_pages}
+                hrefFor={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
               />
             </section>
           )}
@@ -388,6 +389,14 @@ const SEARCH_INPUT_ID = "communities-search";
 const TYPE_LABEL_ID = "communities-type";
 
 /**
+ * The API's limit for a name search, in characters (contract §4.7.4 /
+ * §4.7: longer is a 400). The field stops typing at it, and the page cuts a
+ * longer `q` from an edited link down to it, so the search runs on what the
+ * field shows.
+ */
+const SEARCH_MAX_LENGTH = 100;
+
+/**
  * The filter panel. Search and chain share a row, on a phone too (the
  * chain select narrows to 10rem there), so the results start on the first
  * screen. They're a GET form (next/form, which
@@ -434,7 +443,7 @@ function CommunityFilters({
             {/* Not re-keyed by q: replacing the field would drop the focus a
                 search (Enter) or CLEAR FILTERS leaves on it. */}
             <SyncedInput id={SEARCH_INPUT_ID} name="q" type="search" defaultValue={q}
-              maxLength={100} placeholder="By name…" autoComplete="off"
+              maxLength={SEARCH_MAX_LENGTH} placeholder="By name…" autoComplete="off"
               className={FILTER_SEARCH_INPUT_CLASS} />
             {/* The field's right 44px is kept clear for this (pr-11). */}
             <button

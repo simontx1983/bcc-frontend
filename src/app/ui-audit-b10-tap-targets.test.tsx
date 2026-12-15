@@ -73,8 +73,8 @@ describe("components carry a 44px tap target", () => {
   const SCOPES: ReadonlyArray<{ name: string; path: string; tag: "button" | "Link"; pick: RegExp; floor: number }> = [
     { name: "header account menu button", path: "src/components/layout/SiteHeader.tsx", tag: "button", pick: /ref=\{avatarRef\}/, floor: 1 },
     { name: "rank and trust chip buttons", path: "src/components/profile/RankChip.tsx", tag: "button", pick: /./, floor: 2 },
-    { name: "/communities pager", path: "src/components/communities/CommunitiesResults.tsx", tag: "Link", pick: /rel="(?:prev|next)"/, floor: 2 },
-    { name: "Halls tab pager", path: "src/components/communities/HallsTabPanel.tsx", tag: "Link", pick: /rel="(?:prev|next)"/, floor: 2 },
+    // The /communities list, its search and the Halls tab all page with it.
+    { name: "link pager (PagerNavLinks)", path: "src/components/ui/PagerNavLinks.tsx", tag: "Link", pick: /rel="(?:prev|next)"/, floor: 2 },
     { name: "linked avatar", path: "src/components/identity/Avatar.tsx", tag: "Link", pick: /\/u\/\$\{handle\}/, floor: 1 },
   ];
 

@@ -4,7 +4,7 @@ import { KindDirectoryPage } from "../KindDirectoryPage";
 
 /** Explore ▸ Projects. /directory?kind=project forwards here. */
 export const metadata = staticPageMetadata({
-  title: "Projects · Blue Collar Crypto",
+  title: "Explore projects",
   description: "Browse the projects graded on Blue Collar Crypto and find their pages.",
   path: "/explore/projects",
 });

@@ -310,6 +310,16 @@ export interface CardPermissions {
    */
   can_edit_image: CardPermissionEntry;
   /**
+   * bcc-trust page-data P1, page cards only: the page's Team management
+   * entry, its links editor and its notification settings. The owner gets
+   * `allowed: true`; everyone else `{allowed: false, unlock_hint: null}`
+   * (hidden). No control reads these yet. Gate on `.allowed`; a refusal
+   * with an `unlock_hint` is a lock to explain, never hide (§N7).
+   */
+  can_manage_team?: CardPermissionEntry;
+  can_edit_links?: CardPermissionEntry;
+  can_edit_notifications?: CardPermissionEntry;
+  /**
    * §J.6 Trust Attestation Layer permission extensions. Optional on
    * the FE type during the Phase 1 backend rollout; backend ships
    * these gates in Week 2 of the Phase 1 plan. Per §N7 the
@@ -880,6 +890,18 @@ export interface Card {
    * viewer and is the only thing that mounts the page composer.
    */
   page_stream?: { can_post: boolean } | null;
+  /**
+   * PR C1: the verified owner's public verification label. Absent on every
+   * backend before bcc-trust's page-data P1, and then no badge renders.
+   */
+  owner_verification?: PublicOwnerVerification | null;
+  /**
+   * PR C1 (bcc-trust page-data P1): the viewer's role on this page, from
+   * the server's fail-closed role read. Until team members exist it's only
+   * "owner" or null. Display context only: every control is gated by its
+   * own permission entry, never by this.
+   */
+  viewer_page_role?: "owner" | "administrator" | "representative" | null;
   /**
    * F-255 (contract v1.NEXT, §3.2) — is the viewer watching this, and the
    * handle to unwatch it with (`DELETE /me/watching/:follow_id?source=`).
@@ -2558,23 +2580,28 @@ export interface ClearPrimaryHallResponse {
 /**
  * POST /me/halls/:id/membership success shape. Carries the updated
  * viewer_membership block so the detail page can patch its local
- * state without refetching the whole Hall. New joiners are never
- * primary by default (server returns `is_primary: false`).
+ * state without refetching the whole Hall.
+ *
+ * A new join is never primary (`is_primary: false`). The join is
+ * idempotent, though: a member who joins again gets the same 200 with
+ * their current state, so `is_primary` is `true` when this Hall is
+ * already their primary (contract §4.7, F-664).
  */
 export interface JoinHallResponse {
   ok: true;
   group_id: number;
   viewer_membership: {
     is_member: true;
-    is_primary: false;
+    is_primary: boolean;
     joined_at: string | null;
   };
 }
 
 /**
  * DELETE /me/halls/:id/membership success shape. `primary_cleared`
- * is true when the user just left their own primary Hall (the server
- * atomically clears `bcc_primary_hall_group_id` in that case).
+ * is true when the user just left their own primary Hall: the server
+ * clears `bcc_primary_hall_group_id` once PeepSo has accepted the leave.
+ * Idempotent: leaving a Hall you are not in returns the same shape.
  */
 export interface LeaveHallResponse {
   ok: true;
@@ -3408,8 +3435,11 @@ export interface HolderGroupPreferencesUpdateResponse {
 // ─────────────────────────────────────────────────────────────────────
 // Groups Discovery (§4.7.4) — cross-kind community browse.
 //
-// Anonymous OR Bearer. Server filters out `secret` privacy and sorts by
-// (verified DESC, heat_score DESC, member_count DESC). Closed groups
+// Anonymous OR Bearer. Server filters out `secret` privacy and ranks by
+// activity: posts in the last 7 days DESC, member_count DESC, then the
+// newest group (id DESC). Being verified is NOT a sort key (contract
+// §4.7.4 and its v1.NEXT entry; F-631). The client renders the order it
+// is given and never re-sorts. Closed groups
 // appear with name + member_count visible; their content stays private
 // at PeepSo's layer. `verification` is null for non-NFT-gated groups
 // (system/user/hall kinds); when present, render `label` verbatim.
@@ -5125,6 +5155,19 @@ export interface AdminUserRef {
 }
 
 /**
+ * The page owner's verification as the PUBLIC Card carries
+ * it (PR C1). Server copy: render `label` and `description` verbatim, never
+ * text derived from `kind`. It carries no date and no method by design (the
+ * public no-dates rule). A missing or blank `label` means no badge.
+ */
+export interface PublicOwnerVerification {
+  kind: ValidatorOwnerVerificationKind;
+  label: string;
+  description: string;
+}
+
+
+/**
  * Display only — NEVER the staff lock. Whether staff may act on an owner
  * is the server's `locked_for_staff` flag (see {@link AdminValidatorPageOwner}).
  */
@@ -5215,6 +5258,12 @@ export interface AdminValidatorDirectoryResponse {
   items: AdminValidatorDirectoryItem[];
   pagination: { next_cursor: string | null; has_more: boolean };
   chains: AdminValidatorDirectoryChain[];
+  /**
+   * Unique page counts across chains. Always sent. A page with validators on
+   * two chains is in both chains' facets, so "All chains" reads this and
+   * never the facets' sum.
+   */
+  total_counts: AdminValidatorStateCounts;
 }
 
 export type ValidatorRelationshipAction =
@@ -5243,10 +5292,12 @@ export interface ValidatorRelationshipSnapshot {
 }
 
 export interface ValidatorRelationshipHistoryItem {
+  /** Audit history event ID, separate from the canonical claim ID used by link_id. */
   id: number;
   /** ISO 8601 UTC. */
   created_at: string;
-  action: ValidatorRelationshipAction;
+  /** Existing and future log actions are preserved; known actions have display labels. */
+  action: string;
   /** Null when the account no longer exists (e.g. after `account_deleted`). */
   subject: AdminUserRef | null;
   /** Null for SYSTEM events (re-verify sweep, `step_up_expired`, invite expiry, wallet-proof supersede). */
@@ -5288,7 +5339,7 @@ export interface ValidatorRelationshipHealth {
 
 /** The page's current owner, as route 2 returns it. */
 export interface AdminValidatorPageOwner {
-  /** The audit-log id of the link event; the handle for revoke and cancel. */
+  /** Canonical claim ID; the handle for revoke and cancel, separate from history event IDs. */
   link_id: number;
   user: AdminUserRef;
   verification: ValidatorOwnerVerification;
@@ -5373,6 +5424,7 @@ export interface LinkValidatorOwnerRequest extends ValidatorStepUpProof {
 
 /** 201. */
 export interface LinkValidatorOwnerResponse {
+  /** Canonical claim ID, not an audit history event ID. */
   link_id: number;
   owner: AdminValidatorPageOwner;
 }
@@ -5395,7 +5447,7 @@ export interface CancelValidatorOwnerLinkRequest extends ValidatorStepUpProof {
 
 export interface CancelValidatorOwnerLinkResponse {
   cancelled: true;
-  /** The owner the cancelled link had replaced, now restored; null if none. */
+  /** Compatibility field; the current service only removes the staff link and returns null. */
   restored_owner: AdminUserRef | null;
 }
 
@@ -6520,6 +6572,27 @@ export interface MemberProfile {
    */
   viewer_is_watching?: boolean | null;
   viewer_watch?: ViewerWatch | null;
+  /**
+   * Profile section visibility (umbrella #290 / bcc-trust #682), already
+   * resolved for THIS viewer: the owner always gets every key true; for
+   * anyone else a section the owner hid comes back false AND its payload
+   * as the documented empty. Driven by the owner's `show_*_on_profile`
+   * prefs (`halls` ← `show_groups_on_profile`; `reviews`/`disputes` are
+   * the inverted §K2 `reviews_hidden`/`disputes_hidden` flags).
+   *
+   * OPTIONAL — absent on older backends; treat every section as visible.
+   */
+  sections?: MemberProfileSections;
+}
+
+export interface MemberProfileSections {
+  about: boolean;
+  verifications: boolean;
+  halls: boolean;
+  operator: boolean;
+  blogs: boolean;
+  reviews: boolean;
+  disputes: boolean;
 }
 
 // ────────────────────────────────────────────────────────────────────────

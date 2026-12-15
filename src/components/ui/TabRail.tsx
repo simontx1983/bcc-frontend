@@ -69,6 +69,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { stripRevealLeft } from "@/hooks/useScrollActiveIntoView";
+
 /**
  * Read the preference AT THE MOMENT OF SCROLLING.
  *
@@ -171,9 +173,11 @@ export function TabRail({ surface = "theme", activeKey, children }: TabRailProps
   }, [railOf]);
 
   /**
-   * Bring the selected tab into view. Scoped to the rail by scrolling the
-   * rail's own scrollLeft rather than calling scrollIntoView, which walks
-   * every scrollable ancestor and would move the page vertically.
+   * Bring the selected tab into view, centred so its neighbours stay in
+   * view as context (stripRevealLeft, the reveal calculation SectionTabs
+   * and the chip rows share). Scoped to the rail by scrolling the rail's
+   * own scrollLeft rather than calling scrollIntoView, which walks every
+   * scrollable ancestor and would move the page vertically.
    */
   const revealActive = useCallback(() => {
     const rail = railOf();
@@ -185,19 +189,9 @@ export function TabRail({ surface = "theme", activeKey, children }: TabRailProps
     const active = rail.querySelector<HTMLElement>('[aria-selected="true"]');
     if (active === null) return;
 
-    const railBox = rail.getBoundingClientRect();
-    const tabBox = active.getBoundingClientRect();
-    const overshootRight = tabBox.right - railBox.right;
-    const overshootLeft = railBox.left - tabBox.left;
-    if (overshootRight <= 0 && overshootLeft <= 0) return; // already visible
-
-    // Centre it when possible so neighbours stay in view as context.
-    const target =
-      rail.scrollLeft + (tabBox.left - railBox.left) - (railBox.width - tabBox.width) / 2;
-    rail.scrollTo({
-      left: Math.max(0, target),
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
+    const left = stripRevealLeft(rail, active, "center");
+    if (left === null) return; // already visible
+    rail.scrollTo({ left, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, [railOf]);
 
   // Mount + every selection change. `activeKey` in the deps is what makes a

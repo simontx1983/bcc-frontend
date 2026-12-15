@@ -22,6 +22,7 @@ import { useState } from "react";
 
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import type { AccountCredential } from "@/lib/api/account-endpoints";
+import { isAccountSuspended } from "@/lib/api/errors";
 import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import {
@@ -93,22 +94,8 @@ export type AccountConfirm = ReturnType<typeof useAccountConfirm>;
 
 const shortAddress = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
-/**
- * #637: a SUSPENDED member's email change or delete is refused with 403
- * `bcc_forbidden` + `data.reason_code: "account_suspended"`, in either
- * confirmation mode. Checked first: it is not a wallet problem, and no
- * re-read or wallet copy applies.
- */
-export function isAccountSuspended(err: unknown): boolean {
-  if (!(err instanceof BccApiError) || err.code !== "bcc_forbidden") return false;
-  const data = err.data;
-  return (
-    data !== null &&
-    typeof data === "object" &&
-    !Array.isArray(data) &&
-    (data as Record<string, unknown>)["reason_code"] === "account_suspended"
-  );
-}
+/** Moved to lib/api/errors (F-665); re-exported for existing callers. */
+export { isAccountSuspended };
 
 export const ACCOUNT_SUSPENDED_COPY = "Your account is suspended, so you can't make this change.";
 

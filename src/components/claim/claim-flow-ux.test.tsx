@@ -170,7 +170,7 @@ describe("H3 — focus and announcements", () => {
     renderFlow();
     fireEvent.click(screen.getByRole("button", { name: /I AM THE OPERATOR/ }));
     await screen.findByRole("button", { name: "SIGN MESSAGE" });
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sign the challenge" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sign the challenge" })));
   });
 
   it("success is announced as a status and focus lands on it", async () => {

@@ -51,11 +51,11 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     // index "Post temporarily unavailable" as the post's page.
     if (isServiceUnavailable(err)) {
       return {
-        title: "Post temporarily unavailable · Blue Collar Crypto",
+        title: "Post temporarily unavailable",
         robots: { index: false },
       };
     }
-    return { title: "Post not found · Blue Collar Crypto" };
+    return { title: "Post not found" };
   }
 
   const name = presentationTitle({
@@ -64,7 +64,9 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
   });
 
   const blogTitle = item.post_kind === "blog_excerpt" ? readString(item.body, "title") : null;
-  const title = blogTitle !== null ? `${blogTitle} · Blue Collar Crypto` : `${name} on Blue Collar Crypto`;
+  // The root layout's title template appends the site name; the author
+  // title already says it, so that one is absolute.
+  const title = blogTitle !== null ? blogTitle : `${name} on Blue Collar Crypto`;
 
   const description = derivePostDescription(item, name);
 
@@ -73,7 +75,7 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
   const canonical = item.links.self !== "" ? item.links.self : `/post/${encodeURIComponent(id)}`;
 
   return {
-    title,
+    title: blogTitle !== null ? title : { absolute: title },
     description,
     alternates: { canonical },
     openGraph: {
