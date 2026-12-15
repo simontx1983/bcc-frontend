@@ -41,11 +41,9 @@ export function RefreshHoldingsControl() {
       latch.current = false;
     },
     onSuccess: () => {
-      setError(null);
       setNotice("Holdings refreshed.");
     },
     onError: (err) => {
-      setNotice(null);
       setError(humanizeRefreshHoldingsError(err));
     },
   });

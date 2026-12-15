@@ -233,11 +233,9 @@ function GitHubConnectionCard() {
       refreshLatch.current = false;
     },
     onSuccess: () => {
-      setErrorText(null);
       setNoticeText("GitHub details updated.");
     },
     onError: (err) => {
-      setNoticeText(null);
       setErrorText(humanizeGitHubRefreshError(err));
     },
   });

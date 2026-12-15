@@ -170,8 +170,11 @@ describe("GitHub card: Refresh", () => {
     api.refreshGitHub.mockReturnValue(new Promise((r) => (resolve = r)));
     renderWith(<ConnectionsSection />);
     const button = await screen.findByRole("button", { name: "Refresh GitHub details" });
-    fireEvent.click(button);
-    fireEvent.click(button);
+    // Both presses inside one act: no re-render, so no disabled button, in between.
+    act(() => {
+      button.click();
+      button.click();
+    });
 
     await screen.findByText("Refreshing…");
     expect(api.refreshGitHub).toHaveBeenCalledTimes(1);
@@ -234,8 +237,10 @@ describe("Refresh holdings", () => {
     api.refreshNftHoldings.mockReturnValue(new Promise((r) => (resolve = r)));
     renderWith(<RefreshHoldingsControl />);
     const button = screen.getByRole("button", { name: "Refresh holdings" });
-    fireEvent.click(button);
-    fireEvent.click(button);
+    act(() => {
+      button.click();
+      button.click();
+    });
 
     const busy = await screen.findByRole("button", { name: "Refreshing…" });
     expect((busy as HTMLButtonElement).disabled).toBe(true);
