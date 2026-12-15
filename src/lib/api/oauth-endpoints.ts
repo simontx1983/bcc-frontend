@@ -27,6 +27,7 @@ import { bccTrustFetch } from "@/lib/api/bcc-trust-client";
 import type {
   GitHubAuthUrlResponse,
   GitHubDisconnectResponse,
+  GitHubRefreshResponse,
   GitHubStatusResponse,
   XAuthUrlResponse,
   XDisconnectResponse,
@@ -98,6 +99,17 @@ export function getGitHubAuthUrl(returnPath?: string): Promise<GitHubAuthUrlResp
 
 export function disconnectGitHub(): Promise<GitHubDisconnectResponse> {
   return bccTrustFetch<GitHubDisconnectResponse>("/github/disconnect", {
+    method: "POST",
+  });
+}
+
+/**
+ * POST /github/refresh. Re-fetches the connected member's GitHub stats.
+ * The server answers `bcc_internal` (500) when GitHub isn't connected, so
+ * callers offer this only while the status says connected.
+ */
+export function refreshGitHub(): Promise<GitHubRefreshResponse> {
+  return bccTrustFetch<GitHubRefreshResponse>("/github/refresh", {
     method: "POST",
   });
 }

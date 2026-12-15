@@ -257,10 +257,11 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
   // and the account-deletion pair.
   const ROLES: Record<string, Partial<Record<"primary" | "secondary" | "quiet", number>>> = {
     "AccountActivitySection.tsx": { quiet: 1 },
-    "ConnectionsSection.tsx": { quiet: 2, secondary: 1 },
+    "ConnectionsSection.tsx": { quiet: 3, secondary: 1 },
     "HandleSection.tsx": { primary: 1 },
     "MessagesPrefsForm.tsx": { primary: 1 },
     "RecoveryEmail.tsx": { primary: 2, secondary: 1 },
+    "RefreshHoldingsControl.tsx": { quiet: 1 },
     "SessionsRevokeSection.tsx": { quiet: 1 },
     "WalletsSection.tsx": { primary: 1, quiet: 3 },
     "profile/AccountSection.tsx": { primary: 2 },
