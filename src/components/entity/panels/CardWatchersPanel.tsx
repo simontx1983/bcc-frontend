@@ -47,6 +47,8 @@ interface CardWatchersPanelProps {
   cardId: number;
   cardName: string;
   isClaimed: boolean;
+  /** Nobody can ever claim this page (a stopped network): promise no operator. */
+  noOperator?: boolean;
 }
 
 type RosterView = "list" | "grid";
@@ -105,6 +107,7 @@ function CardWatchersPanelData({
   cardId,
   cardName,
   isClaimed,
+  noOperator = false,
   onDenied,
 }: CardWatchersPanelProps & { onDenied: (cause?: unknown) => void }) {
   const [view, setView] = useState<RosterView>("list");
@@ -173,6 +176,7 @@ function CardWatchersPanelData({
         view={view}
         cardName={cardName}
         isClaimed={isClaimed}
+        noOperator={noOperator}
         onLoadMore={() => void query.fetchNextPage()}
         onRetry={retry}
       />
@@ -196,6 +200,7 @@ interface BodyProps {
   view: RosterView;
   cardName: string;
   isClaimed: boolean;
+  noOperator: boolean;
   /** Narrow callbacks rather than the whole query result, so the child
    *  cannot reach any other query — and, now, cannot write any state. */
   onLoadMore: () => void;
@@ -265,7 +270,9 @@ function Body(props: BodyProps) {
         hint={
           isClaimed
             ? `Watchers light up once members start watching this card.`
-            : `${cardName} hasn't been claimed yet — claim anchors the page so members can pull it into their roster.`
+            : props.noOperator
+              ? null
+              : `${cardName} hasn't been claimed yet — claim anchors the page so members can pull it into their roster.`
         }
       />
     );

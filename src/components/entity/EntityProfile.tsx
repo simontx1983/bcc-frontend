@@ -190,8 +190,10 @@ export function EntityProfile({
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
   const stopped        = card.chain_stopped != null;
   // No wallet can be linked on a stopped network, so an unclaimed page there
-  // will never have an operator to deliver a message to.
-  const canMessage     = card.card_kind === "validator" && !(stopped && card.is_claimed === false);
+  // will never have an operator: no message, and no word of one to come.
+  const noOperator     = stopped && card.is_claimed === false;
+  const awaitsClaim    = card.is_claimed === false && !noOperator;
+  const canMessage     = card.card_kind === "validator" && !noOperator;
   // A stopped network sends no current figures, so the On-chain tab stays
   // only while it still has a past one to show (lockouts).
   const signals        = card.onchain_signals ?? null;
@@ -343,6 +345,7 @@ export function EntityProfile({
                   pageId={card.id}
                   validatorName={card.name}
                   capabilities={card.announcements.capabilities}
+                  noOperator={noOperator}
                 />
               ) : null
             }
@@ -354,10 +357,10 @@ export function EntityProfile({
                   pageId={card.id}
                   pageName={card.name}
                   canPost={card.page_stream.can_post}
-                  unclaimed={card.is_claimed === false}
+                  unclaimed={awaitsClaim}
                   emptyState={streamEmptyState}
                 />
-              ) : card.is_claimed === false ? (
+              ) : awaitsClaim ? (
                 <LockedStreamPanel pageName={card.name} />
               ) : (
                 <div className="bcc-panel mx-auto max-w-2xl p-8 text-center">
@@ -377,6 +380,7 @@ export function EntityProfile({
                   cardId={card.id}
                   cardName={card.name}
                   isClaimed={card.is_claimed === true}
+                  noOperator={noOperator}
                 />
               ) : null
             }

@@ -30,7 +30,7 @@ export function PanelEmpty({
   return (
     <div className="py-8 text-center">
       <h4 className="bcc-stencil text-2xl text-bcc-text">{heading}</h4>
-      <p className="mt-2 font-serif text-bcc-text-secondary">{hint}</p>
+      {hint !== null && <p className="mt-2 font-serif text-bcc-text-secondary">{hint}</p>}
       {children}
     </div>
   );

@@ -35,16 +35,27 @@ vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
 vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({
   AnnouncementsTopSection: stub("atop"),
 }));
-vi.mock("@/components/entity/panels/PageStreamPanel", () => ({ PageStreamPanel: stub("pstream") }));
+const panelProps = vi.hoisted(() => ({}) as Record<string, Record<string, unknown>>);
+function spy(name: string) {
+  function Spy(props: Record<string, unknown>) {
+    panelProps[name] = props;
+    return <div data-testid={name} />;
+  }
+  return Spy;
+}
+vi.mock("@/components/entity/panels/PageStreamPanel", () => ({ PageStreamPanel: (p: Record<string, unknown>) => spy("pstream")(p) }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/components/announcements/AnnouncementsPanel", () => ({
-  AnnouncementsPanel: stub("apanel"),
+  AnnouncementsPanel: (p: Record<string, unknown>) => spy("apanel")(p),
 }));
 vi.mock("@/components/entity/EntityTabs", () => ({
-  EntityTabs: ({ backingPanel, reviewsPanel, onchainPanel }: { backingPanel?: React.ReactNode; reviewsPanel?: React.ReactNode; onchainPanel?: React.ReactNode }) => (
+  EntityTabs: ({ backingPanel, reviewsPanel, announcementsPanel, activityPanel, watchersPanel, onchainPanel }: Record<string, React.ReactNode>) => (
     <div data-testid="tabs">
       {backingPanel}
       {reviewsPanel}
+      {announcementsPanel}
+      {activityPanel}
+      {watchersPanel}
       {onchainPanel !== null && <section aria-label="On-chain tab">{onchainPanel}</section>}
     </div>
   ),
@@ -53,7 +64,7 @@ vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({
   CardReviewsPanel: stub("reviews"),
 }));
 vi.mock("@/components/entity/panels/CardWatchersPanel", () => ({
-  CardWatchersPanel: stub("watchers"),
+  CardWatchersPanel: (p: Record<string, unknown>) => spy("watchers")(p),
 }));
 vi.mock("@/components/entity/LockedStreamPanel", () => ({ LockedStreamPanel: stub("locked") }));
 vi.mock("@/components/layout/FileRail", () => ({ FileRail: stub("rail") }));
@@ -251,5 +262,39 @@ describe("a stopped network's page, the parts that spoke of a running one", () =
 
   it("describes a running network's page as before", () => {
     expect(validatorSearchText(card({ chain_stopped: null })).description).not.toMatch(/kept for the record/);
+  });
+});
+
+describe("a stopped network's page promises no operator", () => {
+  const tabs = {
+    page_stream: { can_post: false },
+    announcements: { capabilities: {}, has_any: false },
+  };
+
+  it("tells the Activity, Watchers and Announcements tabs nobody will claim it", () => {
+    render(profile(card(tabs)));
+    expect(panelProps["pstream"]?.["unclaimed"]).toBe(false);
+    expect(panelProps["watchers"]?.["noOperator"]).toBe(true);
+    expect(panelProps["apanel"]?.["noOperator"]).toBe(true);
+  });
+
+  it("shows the plain empty line, not the locked stream, where there is no feed to read", () => {
+    render(profile(card()));
+    expect(screen.queryByTestId("locked")).toBeNull();
+  });
+
+  it.each([
+    ["a running network", { chain_stopped: null }, true],
+    ["a claimed page", { is_claimed: true, messaging: { destination: "operator", operator: null } }, false],
+  ])("leaves %s as it was", (_name, overrides, unclaimed) => {
+    render(profile(card({ ...tabs, ...overrides })));
+    expect(panelProps["pstream"]?.["unclaimed"]).toBe(unclaimed);
+    expect(panelProps["watchers"]?.["noOperator"]).toBe(false);
+    expect(panelProps["apanel"]?.["noOperator"]).toBe(false);
+  });
+
+  it("keeps the locked stream on a running network", () => {
+    render(profile(card({ chain_stopped: null })));
+    expect(screen.getByTestId("locked")).toBeInTheDocument();
   });
 });

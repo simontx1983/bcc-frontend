@@ -1,5 +1,5 @@
 /**
- * A validator page the server keeps out of search (`indexable: false`, contract
+ * A validator or project page the server keeps out of search (`indexable: false`, contract
  * v1.294) sends "noindex, follow". Nothing else does: not a missing field, not
  * a failed read, not another kind of page, not a deployment that is already
  * noindex as a whole.
@@ -42,6 +42,14 @@ describe("buildEntityMetadata robots", () => {
     expect((await build()).robots).toEqual({ index: false, follow: true });
   });
 
+  it("does the same for a project page", async () => {
+    getCardEntity.mockResolvedValue(card({ indexable: false }));
+    expect((await build("project")).robots).toEqual({ index: false, follow: true });
+
+    getCardEntity.mockResolvedValue(card({ indexable: null }));
+    expect(await build("project")).not.toHaveProperty("robots");
+  });
+
   it("changes nothing else: the same title, description, canonical and share tags", async () => {
     getCardEntity.mockResolvedValue(card({ indexable: true }));
     const listed = await build();
@@ -76,10 +84,10 @@ describe("buildEntityMetadata robots", () => {
     expect(await build()).not.toHaveProperty("robots");
   });
 
-  it.each(["project", "creator"] as const)("leaves a %s page alone", async (kind) => {
+  it("leaves a creator page alone: the server judges no creator page", async () => {
     getCardEntity.mockResolvedValue(card({ indexable: false }));
 
-    expect(await build(kind)).not.toHaveProperty("robots");
+    expect(await build("creator")).not.toHaveProperty("robots");
   });
 
   it("leaves the layout's own tag in place off the indexable deployment", async () => {

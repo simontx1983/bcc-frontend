@@ -63,11 +63,11 @@ export async function buildEntityMetadata({
       ? card.links.self
       : `${pathPrefix}/${encodeURIComponent(slug)}`;
 
-  // A validator page the server keeps out of search (contract v1.294) says so
+  // A validator or project page the server keeps out of search (contract v1.294) says so
   // itself; leaving it off the sitemap is not enough. Only an exact `false`:
   // a wrong noindex on a good page is the worse mistake. Off the indexable
   // deployment the root layout's "noindex, nofollow" stands.
-  const keptOut = kind === "validator" && card.indexable === false && isIndexableEnvironment();
+  const keptOut = kind !== "creator" && card.indexable === false && isIndexableEnvironment();
 
   // No image entries — the opengraph-image.tsx / twitter-image.tsx
   // convention routes own them. The generated card is a wide 1200×630
