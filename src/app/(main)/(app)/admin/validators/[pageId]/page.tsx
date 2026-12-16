@@ -10,6 +10,7 @@
  * number is a 404 here; an unknown one is the API's `bcc_not_found`.
  */
 
+import type { Metadata } from "next";
 import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
@@ -21,6 +22,8 @@ import { authOptions } from "@/lib/auth";
 interface PageProps {
   params: Promise<{ pageId: string }>;
 }
+
+export const metadata: Metadata = { title: "Admin: Validator page" };
 
 export default async function AdminValidatorPagePage({ params }: PageProps) {
   const { pageId: raw } = await params;

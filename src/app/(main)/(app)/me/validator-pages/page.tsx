@@ -25,6 +25,7 @@
  * or "not in the current set". Contract §4 states the same constraint.
  */
 
+import type { Metadata } from "next";
 import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
@@ -38,6 +39,8 @@ import {
   getMeValidatorPages,
   type MeValidatorPageRow,
 } from "@/lib/api/me-validator-pages-endpoints";
+
+export const metadata: Metadata = { title: "Your validator pages" };
 
 export default async function ValidatorPagesDashboard() {
   const session = await getServerSession(authOptions);
