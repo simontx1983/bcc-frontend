@@ -31,7 +31,7 @@ import {
   stakingPageHref,
   type StakingChainPage,
 } from "@/lib/staking/chain-pages";
-import type { LongInline } from "@/lib/long-page";
+import { longText, type LongInline } from "@/lib/long-page";
 
 import StakingChainRoute, { dynamicParams, generateMetadata, generateStaticParams } from "./page";
 
@@ -41,7 +41,7 @@ const render = async (chain: string) => renderToStaticMarkup(await StakingChainR
 
 /** Every string a page carries, in reading order. */
 function allText(page: StakingChainPage): string[] {
-  const inline = (parts: readonly LongInline[]) => parts.map((p) => (typeof p === "string" ? p : p.strong)).join("");
+  const inline = (parts: readonly LongInline[]) => longText(parts);
   return [
     page.heading,
     page.description,
@@ -55,7 +55,7 @@ function allText(page: StakingChainPage): string[] {
             ? b.items.map(inline)
             : b.kind === "link"
               ? [b.label]
-              : [...b.head, ...b.rows.flat().map((c) => (typeof c === "string" ? c : c.label))],
+              : [...b.head, ...b.rows.flat().map(longText)],
       ),
     ]),
     ...page.questions.flatMap((q) => [q.question, q.answer]),

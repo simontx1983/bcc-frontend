@@ -14,11 +14,13 @@ import type { Route } from "next";
 
 import { StructuredData } from "@/components/seo/StructuredData";
 import { appOrigin } from "@/lib/app-origin";
-import type { LongBlock, LongInline, LongPage } from "@/lib/long-page";
+import { longText, type LongBlock, type LongInline, type LongPage } from "@/lib/long-page";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 
 const LINK_CLASS =
   "inline-flex min-h-[44px] items-center font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
+/** A link inside a sentence: no minimum height, so it sits on the line. */
+const TEXT_LINK_CLASS = "font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
 const BODY_CLASS = "max-w-3xl text-base leading-relaxed text-bcc-text-secondary";
 /** Half of a section's own padding: the space above a dividing line and below it, equally. */
 const DIVIDER_GAP = "clamp(28px, 4.5vw, 60px)";
@@ -26,15 +28,22 @@ const DIVIDER_GAP = "clamp(28px, 4.5vw, 60px)";
 function Inline({ parts }: { parts: readonly LongInline[] }) {
   return (
     <>
-      {parts.map((part, i) =>
-        typeof part === "string" ? (
-          <span key={i}>{part}</span>
-        ) : (
-          <strong key={i} className="font-semibold text-bcc-text">
-            {part.strong}
-          </strong>
-        ),
-      )}
+      {parts.map((part, i) => {
+        if (typeof part === "string") return <span key={i}>{part}</span>;
+        if ("strong" in part) {
+          return (
+            <strong key={i} className="font-semibold text-bcc-text">
+              {part.strong}
+            </strong>
+          );
+        }
+        if ("em" in part) return <em key={i}>{part.em}</em>;
+        return (
+          <Link key={i} href={part.href as Route} className={TEXT_LINK_CLASS}>
+            {part.label}
+          </Link>
+        );
+      })}
     </>
   );
 }
@@ -71,12 +80,14 @@ function Block({ block }: { block: LongBlock }) {
         <tbody>
           {block.rows.map(([name, ...cells]) => (
             <tr
-              key={typeof name === "string" ? name : name.label}
+              key={longText(name)}
               className="border-b border-dashed border-bcc-border align-top"
             >
               <th scope="row" className="w-[30%] py-3 pr-4 font-semibold text-bcc-text">
                 {typeof name === "string" ? (
                   name
+                ) : !("label" in name) ? (
+                  <Inline parts={name} />
                 ) : (
                   <Link
                     href={name.href as Route}
@@ -155,6 +166,11 @@ export function LongPageView({ page }: { page: LongPage }) {
             <p className="mt-6 max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
               <Inline parts={page.intro} />
             </p>
+            {page.introMore?.map((paragraph, i) => (
+              <p key={i} className="mt-4 max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
+                <Inline parts={paragraph} />
+              </p>
+            ))}
 
             {page.sections.map((section) => (
               <section key={section.heading} className="mt-10" aria-labelledby={sectionId(section.heading)}>

@@ -124,6 +124,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
             [{ strong: "What does its rank mean?" }, " Only how much is staked with it. It isn't a rating."],
           ],
         },
+        { kind: "link", href: "/how-to-choose-a-validator", label: "How to choose a validator" },
       ],
     },
     {
