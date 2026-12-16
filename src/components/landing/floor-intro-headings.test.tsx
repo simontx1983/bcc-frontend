@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("./LandingEmbers", () => ({ LandingEmbers: () => null }));
 vi.mock("./LandingLedger", () => ({ LandingLedger: () => null }));
-vi.mock("./LandingFloorPeek", () => ({ LandingFloorPeek: () => null }));
+vi.mock("./LandingFloorPosts", () => ({ LandingFloorPosts: () => null }));
 
 import { FloorIntro } from "./FloorIntro";
 
