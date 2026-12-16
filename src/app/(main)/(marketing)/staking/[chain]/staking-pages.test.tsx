@@ -64,12 +64,13 @@ function allText(page: StakingChainPage): string[] {
 }
 
 describe("the staking routes", () => {
-  it("exist at the four addresses, and answer 404 for anything else", async () => {
+  it("exist at the five addresses, and answer 404 for anything else", async () => {
     expect(generateStaticParams()).toEqual([
       { chain: "cosmos" },
       { chain: "osmosis" },
       { chain: "akash" },
       { chain: "cronos-pos" },
+      { chain: "polkadot" },
     ]);
     expect(dynamicParams).toBe(false);
     for (const bad of ["injective", "Cosmos", "cosmoshub", "cronos", "cryptoorgchain", "", "constructor", "__proto__", "toString"]) {
@@ -116,11 +117,13 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
     for (const s of page.sections) expect(html).toContain(s.heading);
     for (const q of page.questions) expect(html).toContain(q.question.replace(/'/g, "&#x27;"));
     for (const n of page.next) {
-      expect(html).toContain(`href="${n.href}"`);
+      expect(html).toContain(`href="${n.href.replace(/&/g, "&amp;")}"`);
       expect(html).toContain(n.label);
     }
     expect(html).toContain('href="/for-validators"');
-    expect(html).toContain(`href="/explore?chain=${slug}"`);
+    // Polkadot's link says "active", so it asks the list for those.
+    const list = slug === "polkadot" ? `/explore?chain=${slug}&amp;status=active` : `/explore?chain=${slug}`;
+    expect(html).toContain(`href="${list}"`);
     // Beside the page's own wait.
     expect(html).toContain('href="/unstaking-times"');
   });
@@ -139,7 +142,7 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
     for (const t of allText(page)) {
       expect(t, t).not.toMatch(/[⟨⟩]/);
       expect(t, t).not.toMatch(/ {2}| ,|,\./);
-      expect(t, t).not.toMatch(/at today's speed|active validators|charge the same|places are taken|room for \d+/i);
+      expect(t, t).not.toMatch(/at today's speed|\d+ active validators|of the \d+ |charge the same|places are taken|room for \d+/i);
       // A chain's own rule may be in hours; a time worked out from today's speed may not.
       expect(t, t).not.toMatch(/about [\d.]+ hours/i);
     }
@@ -148,6 +151,16 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
   it("has no FAQ structured data", async () => {
     const html = await render(address);
     expect(html).not.toMatch(/FAQPage|"Question"|acceptedAnswer/);
+  });
+});
+
+describe("token amounts", () => {
+  it("are named once, on the Polkadot page: its two minimums", () => {
+    const amounts = STAKING_CHAIN_SLUGS.flatMap((slug) =>
+      allText(STAKING_CHAIN_PAGES[slug])
+        .flatMap((t) => t.match(/\b[\d,.]+ (?:ATOM|OSMO|AKT|CRO|DOT)\b/g) ?? []),
+    );
+    expect(amounts).toEqual(["250 DOT", "1 DOT"]);
   });
 });
 

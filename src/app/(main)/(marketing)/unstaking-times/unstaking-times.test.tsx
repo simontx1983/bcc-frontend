@@ -61,7 +61,7 @@ describe("/unstaking-times", () => {
       "/explore?chain=juno",
       "/explore?chain=near",
       "/staking/osmosis",
-      "/explore?chain=polkadot",
+      "/staking/polkadot",
       "/explore?chain=solana",
       "/explore?chain=thorchain",
     ]);

@@ -17,7 +17,11 @@
  * stakers from fees, are re-read every three months. So is the number of
  * votes Cronos POS stakers have held to destroy CRO. If that chain stops
  * creating new CRO, "new CRO" comes out of its "Who gets what". How its
- * locks count down is re-read after each major upgrade. The byline's date moves
+ * locks count down is re-read after each major upgrade.
+ * Polkadot votes changed most of its rules in 2026, so re-read them all
+ * monthly: the two minimums in DOT (the one token amount allowed on these
+ * pages), the active places, the wait, commission, the pool limit, the 45% and
+ * 12% split and the 84 days; in January, its planned validator changes. The byline's date moves
  * only when the whole page has been re-checked.
  *
  * Sentences that would need a live figure from our server (how many
@@ -35,7 +39,7 @@ import type { Route } from "next";
 import type { LongBlock, LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
 
 /** The chains with a page: the same slugs as /explore?chain=. */
-export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain"] as const;
+export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot"] as const;
 
 export type StakingChainSlug = (typeof STAKING_CHAIN_SLUGS)[number];
 
@@ -525,11 +529,159 @@ const CRONOS_POS: StakingChainPage = {
   ],
 };
 
+const POLKADOT: StakingChainPage = {
+  slug: "polkadot",
+  address: "polkadot",
+  chainName: "Polkadot",
+  heading: "Staking DOT on Polkadot: the 2-day wait and what changed",
+  description:
+    "Unstaking DOT now takes 1 to 2 days, not 28, and stakers aren't penalised. But Polkadot cut its active validators in November 2026. Are yours still in?",
+  intro: [
+    "Polkadot changed its staking rules in 2026, and many guides still describe the old ones. Unstaking now takes one to two days instead of 28. And under today's rules, you don't lose DOT when a validator misbehaves. The more likely problem is that you earn nothing without noticing.",
+  ],
+  sections: [
+    {
+      heading: "Two ways to stake",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            [
+              { strong: "Choose validators yourself." },
+              " Validators are the operators that run the chain. You can pick up to 16. Each day, the chain decides which of them your DOT backs, and it's usually just one. There's a minimum stake, and it can change.",
+            ],
+            [
+              { strong: "Join a pool." },
+              " A pool puts many people's DOT together and picks the validators for everyone. You can start with much less.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Today the minimum is 250 DOT to choose validators yourself and 1 DOT to join a pool.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "When you earn nothing",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Your DOT earns only while it backs an active validator. In November 2026, Polkadot cut the number of active places from 600 to 320, so many validators lost theirs. If none of your picks is active, your DOT is still yours, but it earns nothing until one of them is, or until you choose others.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "A small stake can also miss out. The amount you need to earn rewards changes from day to day, and it isn't the same as the minimum to start.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Rewards have a deadline too. Someone has to send a transaction to pay them out, and anyone can. Many validators do it for their stakers. Rewards that nobody pays out within about 84 days are lost, or sooner if the validator quits. This covers pools as well, but rewards that have already reached your pool wait for you.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Penalties",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "A validator that breaks the rules can lose part of its own DOT. Since July 2026, the people staking with it don't, whether they chose it themselves or joined a pool. There's one exception: you can still be penalised if you ran a validator yourself in the past 28 days or so. A vote could change these rules again.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "These are the chain's penalties. They aren't the only risk: the market value of DOT can rise or fall while it's locked.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Getting your DOT back",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Once you ask to unstake, your DOT stops earning. The wait is one to two days, depending on when in the day you ask. After that, you withdraw it yourself.",
+          ],
+        },
+        { kind: "p", text: ["To change validators, you don't have to unstake. To change pools, you do."] },
+        UNSTAKING_TIMES_LINK,
+      ],
+    },
+    {
+      heading: "Commission",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Validators on Polkadot can't charge commission. A vote in June 2026 fixed it at 0% for all of them, so comparing rates no longer tells you anything.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Pools are different. They can still charge up to 10% of your rewards. Look at a pool's rate before you join.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Comparing validators",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "With commission out of the picture, look at two things. Is the validator active today? And who runs it? Some operators run many validators, often under one name with a number after it. If all your picks belong to one operator, one problem there can affect them all.",
+          ],
+        },
+        {
+          kind: "p",
+          text: ["Many validators on Polkadot have no name set. They show up as an address, on our list as well."],
+        },
+      ],
+    },
+  ],
+  questions: [
+    {
+      question: "Why did my Polkadot staking rewards stop?",
+      answer:
+        "Often it's because none of the validators you picked is active. That got more likely in November 2026, when Polkadot went from 600 active places to 320. Your stake may also be too small to count that day, or nobody has paid out the rewards. Your staking app should show which of your validators are active.",
+    },
+    {
+      question: "Why are my Polkadot rewards smaller than before?",
+      answer:
+        "Since March 2026, Polkadot has created less than half as much new DOT as before. A vote in June also set how that's divided. Today about 45% goes to people who stake, 12% to validators for the DOT they stake themselves, and the rest to a reserve.",
+    },
+    {
+      question: "Why does my app still say 28 days?",
+      answer:
+        "It may not have been updated, or it's showing an unstake you started before 6 July 2026. Those kept the old 28 days. Validators themselves, and anyone who ran one recently, still wait 28 days.",
+    },
+  ],
+  next: [
+    // The list without a status shows every validator, not the active ones the words promise.
+    { href: "/explore?chain=polkadot&status=active", label: "See all active Polkadot validators" },
+    { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    WHAT_IS_A_VALIDATOR,
+    FOR_VALIDATORS,
+  ],
+};
+
 export const STAKING_CHAIN_PAGES: Readonly<Record<StakingChainSlug, StakingChainPage>> = {
   cosmos: COSMOS,
   osmosis: OSMOSIS,
   akash: AKASH,
   cryptoorgchain: CRONOS_POS,
+  polkadot: POLKADOT,
 };
 
 /** The page for a chain slug, or null for any chain without one. */
