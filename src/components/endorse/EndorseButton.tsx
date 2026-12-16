@@ -9,6 +9,8 @@
  *
  *   anonymous              → "VOUCH" disabled, sign-in tooltip
  *   has endorsed           → "REMOVE VOUCH" enabled, confirm-and-revoke
+ *                            (the house ConfirmDialog, REVOKE_VOUCH_COPY;
+ *                            never the browser's window.confirm)
  *                            (gate intentionally NOT re-checked here —
  *                            removing your own work is always allowed)
  *   can endorse            → "VOUCH" enabled, click-to-confirm-and-post
@@ -28,11 +30,28 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { BUTTON_GATED } from "@/components/ui/button-roles";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
 import { useEndorsePage, useRevokeEndorsement } from "@/hooks/useEndorse";
 import { humanizeCode } from "@/lib/api/errors";
+
+/**
+ * What removing a vouch asks, in the app's own dialog. It was a
+ * `window.confirm`: unstyled, unable to name its buttons. The body is the
+ * old sentence's content (the trust bonus is dropped), now saying it as a
+ * fact. The dialog stays open on a failed removal, with the mapped error
+ * and a retry label (ConfirmDialog).
+ */
+export const REVOKE_VOUCH_COPY = {
+  title: "Remove your vouch?",
+  body: (pageName: string) =>
+    `Your vouch for ${pageName} will be removed and will stop counting toward its trust.`,
+  confirm: "Remove vouch",
+  cancel: "Keep vouch",
+  retry: "Try again",
+} as const;
 
 interface EndorseButtonProps {
   pageId: number;
@@ -62,6 +81,7 @@ export function EndorseButton({
   // its visible reason line (F-321).
   const reasonId = useId();
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [confirmingRevoke, setConfirmingRevoke] = useState(false);
 
   const endorse = useEndorsePage({
     onSuccess: () => {
@@ -74,6 +94,7 @@ export function EndorseButton({
   const revoke = useRevokeEndorsement({
     onSuccess: () => {
       setErrorText(null);
+      setConfirmingRevoke(false);
       router.refresh();
     },
     onError: (err) => setErrorText(humanizeError(err)),
@@ -85,14 +106,22 @@ export function EndorseButton({
     endorse.mutate({ page_id: pageId, context: "general" });
   };
 
+  // The button only asks. Nothing is sent until the dialog's confirm.
   const handleRevoke = () => {
+    if (!viewerAuthed || revoke.isPending) return;
+    setErrorText(null);
+    setConfirmingRevoke(true);
+  };
+
+  const confirmRevoke = () => {
     if (!viewerAuthed) return;
-    const ok = window.confirm(
-      `Remove your vouch for ${pageName}? This drops the trust bonus you contributed.`,
-    );
-    if (!ok) return;
     setErrorText(null);
     revoke.mutate({ page_id: pageId, context: "general" });
+  };
+
+  const cancelRevoke = () => {
+    setConfirmingRevoke(false);
+    setErrorText(null);
   };
 
   // ── Authed + already endorsed → REMOVE VOUCH ────────────────────────
@@ -113,10 +142,25 @@ export function EndorseButton({
         >
           {removing ? "REMOVING…" : "REMOVE VOUCH"}
         </button>
-        {errorText !== null && (
+        {/* While the dialog is open it shows the failure itself; a second
+            alert behind it would be read twice. */}
+        {errorText !== null && !confirmingRevoke && (
           <p role="alert" className="bcc-mono mt-2 text-[11px] text-bcc-text-error">
             {errorText}
           </p>
+        )}
+        {confirmingRevoke && (
+          <ConfirmDialog
+            title={REVOKE_VOUCH_COPY.title}
+            body={REVOKE_VOUCH_COPY.body(pageName)}
+            confirmLabel={REVOKE_VOUCH_COPY.confirm}
+            cancelLabel={REVOKE_VOUCH_COPY.cancel}
+            retryLabel={REVOKE_VOUCH_COPY.retry}
+            errorMessage={errorText}
+            pending={removing}
+            onConfirm={confirmRevoke}
+            onCancel={cancelRevoke}
+          />
         )}
       </>
     );
