@@ -33,6 +33,7 @@ import { redirect } from "next/navigation";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
+import { ScrollToHashOnArrival } from "@/components/profile/about/ScrollToHashOnArrival";
 import { reportedStatusWords } from "@/components/operator/fleet-summary";
 import { ownerRows } from "@/components/operator/owner-rows";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -104,7 +105,11 @@ export default async function ValidatorPagesDashboard() {
 
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-10">
         {rows.length > 0 && (
-          <OperatorDescriptionEditor pageCount={rows.filter((row) => row.page_id !== null).length} />
+          <>
+            <OperatorDescriptionEditor pageCount={rows.filter((row) => row.page_id !== null).length} />
+            {/* The operator's own page links to the editor by its #anchor. */}
+            <ScrollToHashOnArrival />
+          </>
         )}
         <ValidatorFleetStrip rows={rows} />
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">

@@ -89,6 +89,31 @@ it("keeps what was typed when the save fails, without the server's words", async
   expect(save()).toBeEnabled();
 });
 
+// fireEvent's click has detail 0, as Enter or Space on a button does; a mouse's has 1 or more.
+it.each([
+  ["a saved keyboard save", 0, true],
+  ["a failed keyboard save", 0, false],
+])("returns focus to the box after %s", async (_name, detail, succeeds) => {
+  api.mockResolvedValueOnce(answer(""));
+  if (succeeds) api.mockResolvedValueOnce(answer("Hello"));
+  else api.mockRejectedValueOnce(failure("bcc_unavailable", 503));
+  show();
+  await type("Hello");
+  save().focus();
+  fireEvent.click(save(), { detail });
+  const field = await box();
+  await waitFor(() => expect(field).toHaveFocus());
+});
+
+it("leaves focus alone after a save by pointer", async () => {
+  api.mockResolvedValueOnce(answer("")).mockResolvedValueOnce(answer("Hello"));
+  show();
+  await type("Hello");
+  fireEvent.click(save(), { detail: 1 });
+  await screen.findByText(/^Saved\./);
+  expect(await box()).not.toHaveFocus();
+});
+
 it("Cancel puts back the saved text", async () => {
   api.mockResolvedValue(answer("Saved words"));
   show();

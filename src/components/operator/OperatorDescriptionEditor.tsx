@@ -7,7 +7,7 @@
  * what it answers, and keeps what was typed when a save fails.
  */
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
@@ -99,6 +99,18 @@ function DescriptionForm({
   const [draft, setDraft] = useState<string | null>(null);
   const helpId = useId();
   const countId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const byKeyboard = useRef(false);
+
+  // Save disables itself, which drops a keyboard user's focus: put them back in the box.
+  useEffect(() => {
+    // Keyed on the status: a quick answer may never be drawn as pending.
+    if ((save.status !== "success" && save.status !== "error") || !byKeyboard.current) return;
+    byKeyboard.current = false;
+    const at = document.activeElement;
+    if (at === null || at === document.body || formRef.current?.contains(at) === true) boxRef.current?.focus();
+  }, [save.status]);
 
   const saved = readOperatorText(data.profile?.bio);
   const value = draft ?? saved;
@@ -116,7 +128,7 @@ function DescriptionForm({
   };
 
   return (
-    <form onSubmit={submit}>
+    <form ref={formRef} onSubmit={submit}>
       <p id={helpId} className="mt-2 font-serif text-sm text-bcc-text-secondary">
         {hiddenAt === null ? EDITOR_COPY.shows(pageCount) : EDITOR_COPY.showsHidden}
       </p>
@@ -132,6 +144,7 @@ function DescriptionForm({
         </p>
       )}
       <textarea
+        ref={boxRef}
         aria-labelledby={labelledBy}
         aria-describedby={`${helpId} ${countId}`}
         value={value}
@@ -152,6 +165,10 @@ function DescriptionForm({
           type="submit"
           className={BUTTON_ROLE.primary}
           disabled={!dirty || blocked || save.isPending || length > OPERATOR_BIO_MAX}
+          onClick={(event) => {
+            // A click with no pointer behind it: Enter, Space or assistive technology.
+            byKeyboard.current = event.detail === 0;
+          }}
         >
           {save.isPending ? EDITOR_COPY.saving : EDITOR_COPY.save}
         </button>
