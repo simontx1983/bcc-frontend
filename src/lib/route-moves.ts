@@ -143,9 +143,15 @@ const PROFILE_ADDRESS_MOVES: RouteMove[] = [
   { source: "/u/:handle/activity", destination: "/u/:handle", permanent: true },
 ];
 
+/** A staking page whose address is not the chain's slug (lib/staking/chain-pages). */
+const STAKING_MOVES: RouteMove[] = [
+  { source: "/staking/cryptoorgchain", destination: "/staking/cronos-pos", permanent: true },
+];
+
 export const ROUTE_MOVES: readonly RouteMove[] = [
   ...SETTINGS_MOVES,
   ...STRUCTURE_A_MOVES,
   ...OLD_WORDPRESS_MOVES,
   ...PROFILE_ADDRESS_MOVES,
+  ...STAKING_MOVES,
 ];

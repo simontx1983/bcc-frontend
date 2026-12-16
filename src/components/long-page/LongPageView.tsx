@@ -47,6 +47,15 @@ function Block({ block }: { block: LongBlock }) {
       </p>
     );
   }
+  if (block.kind === "link") {
+    return (
+      <p className="mt-2">
+        <Link href={block.href as Route} className={LINK_CLASS}>
+          {block.label}
+        </Link>
+      </p>
+    );
+  }
   if (block.kind === "table") {
     return (
       <table className="mt-4 w-full max-w-3xl border-collapse text-left text-base leading-relaxed text-bcc-text-secondary">
@@ -60,12 +69,28 @@ function Block({ block }: { block: LongBlock }) {
           </tr>
         </thead>
         <tbody>
-          {block.rows.map(([name, text]) => (
-            <tr key={name} className="border-b border-dashed border-bcc-border align-top">
+          {block.rows.map(([name, ...cells]) => (
+            <tr
+              key={typeof name === "string" ? name : name.label}
+              className="border-b border-dashed border-bcc-border align-top"
+            >
               <th scope="row" className="w-[30%] py-3 pr-4 font-semibold text-bcc-text">
-                {name}
+                {typeof name === "string" ? (
+                  name
+                ) : (
+                  <Link
+                    href={name.href as Route}
+                    className="inline-block min-h-[44px] underline underline-offset-4 hover:text-bcc-text-safety"
+                  >
+                    {name.label}
+                  </Link>
+                )}
               </th>
-              <td className="py-3">{text}</td>
+              {cells.map((cell, i) => (
+                <td key={block.head[i + 1]} className="py-3 pr-4 last:pr-0">
+                  {cell}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
