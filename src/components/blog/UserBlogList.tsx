@@ -21,7 +21,7 @@
  * Posting happens through the Blog tab CREATE sub-tab.
  */
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import Image from "next/image";
 
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -188,19 +188,10 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
   const sources = readSources(item.body);
 
   return (
-    <article id={item.id} className="bcc-panel flex flex-col gap-5 px-6 py-6">
-      {coverUrl !== null && (
-        <div className="relative -mx-6 -mt-6 mb-2 aspect-[16/9] overflow-hidden bg-bcc-surface-hover">
-          <Image
-            src={coverUrl}
-            alt=""
-            fill
-            sizes="(max-width: 768px) 100vw, 800px"
-            className="object-cover"
-            unoptimized
-          />
-        </div>
-      )}
+    // break-words is inherited: title, intro, body, sources and disclosure
+    // all wrap a long unbroken word inside the card.
+    <article id={item.id} className="bcc-panel flex min-w-0 flex-col gap-5 break-words px-6 py-6">
+      {coverUrl !== null && <BlogCover key={coverUrl} src={coverUrl} />}
 
       <header className="flex flex-col gap-2 border-b border-bcc-border pb-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -288,6 +279,28 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
         <DisclosureFooter disclosure={disclosure} />
       </footer>
     </article>
+  );
+}
+
+/** The cover, or no picture area at all when it can't be loaded. */
+function BlogCover({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+
+  return (
+    // Bleeds to the panel's edges, so it takes the panel's top corners
+    // (the radius less the 1px border).
+    <div className="relative -mx-6 -mt-6 mb-2 aspect-[16/9] overflow-hidden rounded-t-[calc(var(--bcc-radius-lg)-1px)] bg-bcc-surface-hover">
+      <Image
+        src={src}
+        alt=""
+        fill
+        sizes="(max-width: 768px) 100vw, 800px"
+        className="object-cover"
+        unoptimized
+        onError={() => setFailed(true)}
+      />
+    </div>
   );
 }
 
@@ -386,11 +399,11 @@ function SourceEntry({ value }: { value: string }) {
         href={trimmed}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className="break-all text-blueprint hover:underline underline-offset-2"
+        className="min-w-0 break-all text-blueprint hover:underline underline-offset-2"
       >
         {trimmed}
       </a>
     );
   }
-  return <span className="break-words">{trimmed}</span>;
+  return <span className="min-w-0 break-words">{trimmed}</span>;
 }
