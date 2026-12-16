@@ -31,6 +31,12 @@
  * about February 2027); every three months, that it still takes no stake, the
  * dated fee figures, who could replace a validator's contract, and whether
  * guides still give longer waits.
+ * Solana: monthly, the epoch's length, whether validators now share
+ * transaction fees through the network (a third commission), and whether new
+ * SOL is being cut faster; every three months, that it takes no stake, the
+ * 1 SOL minimum (a token amount, like Polkadot's), the delay on a commission
+ * change, the dated figures and whether guides still give longer waits; when
+ * our pages change, what its page says they show.
  * The byline's date moves only when the whole page has been re-checked.
  *
  * Sentences that would need a live figure from our server (how many
@@ -49,7 +55,7 @@ import type { Route } from "next";
 import type { LongBlock, LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
 
 /** The chains with a page: the same slugs as /explore?chain=. */
-export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot", "injective", "near"] as const;
+export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot", "injective", "near", "solana"] as const;
 
 export type StakingChainSlug = (typeof STAKING_CHAIN_SLUGS)[number];
 
@@ -65,6 +71,8 @@ export interface StakingChainPage {
   readonly description: string;
   /** The opening paragraph, before the first heading. */
   readonly intro: readonly LongInline[];
+  /** Further opening paragraphs, under the first. */
+  readonly introMore?: readonly (readonly LongInline[])[];
   readonly sections: readonly LongSection[];
   readonly questions: readonly LongQuestion[];
   readonly next: readonly LongNextLink[];
@@ -1016,6 +1024,211 @@ const NEAR: StakingChainPage = {
   ],
 };
 
+const SOLANA: StakingChainPage = {
+  slug: "solana",
+  address: "solana",
+  chainName: "Solana",
+  heading: "Staking SOL on Solana: a one-day wait and two commissions",
+  description:
+    "Unstaking SOL takes up to about 26 hours now, not two or three days. See how moving validators works, and the second commission that's easy to miss.",
+  intro: [
+    "Unstaking SOL takes up to about 26 hours. Many guides still say two or three days, because Solana's periods were nearly twice as long until August 2026.",
+  ],
+  introMore: [
+    [
+      "You stake with a validator, one of the operators that run the network. Solana doesn't take stake as a penalty today, so which one you choose is mostly about what you earn. Part of that is easy to miss: validators can charge a second commission.",
+    ],
+  ],
+  sections: [
+    {
+      heading: "Getting your SOL back",
+      blocks: [
+        { kind: "p", text: ["It takes two steps, and the second one is yours to do:"] },
+        {
+          kind: "list",
+          ordered: true,
+          items: [
+            [{ strong: "Unstake." }, " Your SOL keeps earning until the current epoch ends, and then it's free."],
+            [
+              { strong: "Withdraw." },
+              " Send it from your stake account back to your wallet. There's no deadline, but it earns nothing while it sits there.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Solana measures time in epochs, which last about 26 hours at today's speed. Ask early in an epoch and you wait about a day. Ask just before it ends and you wait minutes. Solana explorers, sites that show the network's public records, show how far the current epoch has got.",
+          ],
+        },
+        {
+          kind: "p",
+          text: ["If very many people leave at once, it can take longer. No more than 9% of all staked SOL can leave in one epoch."],
+        },
+        {
+          kind: "p",
+          text: ["If you change your mind before the epoch ends, you can cancel and stay with the same validator."],
+        },
+        UNSTAKING_TIMES_LINK,
+      ],
+    },
+    {
+      heading: "Starting, and moving to another validator",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "A new stake needs at least 1 SOL. It starts to count when the next epoch begins, and the first rewards come when that epoch ends. So it can take up to about two days before you see any.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "To move, you unstake, wait for the epoch to end, and then stake with the new validator. You don't have to withdraw in between. Your SOL misses at least one epoch on the way, so a move costs you about a day of rewards.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Where your SOL goes",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "It goes into a stake account that you own. The validator can't take it or move it. Be careful before you approve anything that changes who can withdraw from that account. Whoever can withdraw controls the SOL.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "What you could lose",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Not your stake, under today's rules: Solana doesn't take it as a penalty. You can lose rewards, though. A validator that misses votes earns less, and so do you. It also has to pay the network a fee for each epoch. If it can't, it sits that epoch out and you earn nothing.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "If a validator hasn't voted for five epochs, anyone can unstake the SOL that's with it. It's still yours, but you'd have to stake it again.",
+          ],
+        },
+        {
+          kind: "p",
+          text: ["Penalties aren't the only risk: the market value of SOL can rise or fall while it's staked."],
+        },
+        RISKS_LINK,
+      ],
+    },
+    {
+      heading: "The two commissions",
+      blocks: [
+        {
+          kind: "p",
+          text: ["Your rewards can come from two places, and a validator sets a separate commission for each:"],
+        },
+        {
+          kind: "list",
+          items: [
+            [
+              { strong: "New SOL." },
+              " This is nearly all of it. The validator takes its ordinary commission, and the rest is added to your stake by itself.",
+            ],
+            [
+              { strong: "Tips from traders," },
+              " often called MEV rewards. Traders pay them to have their transactions handled first. The validator keeps a share, called the MEV commission or Jito commission. Your share lands in your stake account, but it earns nothing until you stake it.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "In the epoch that ended on 16 December 2026, tips were only 2% to 3% of all rewards. So the ordinary commission matters much more. Still, 0% doesn't always mean you keep everything: of the 203 active validators that charged 0%, 24 kept part or all of the tips.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Validators also earn the fees on transactions. The network doesn't share those with you today, though an operator can choose to.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Comparing validators",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "On 16 December 2026, 563 of the 634 active validators charged an ordinary commission of 10% or less, and the middle one was 5%. At the other end, 64 charged 100%. That leaves you none of the new SOL, unless the operator pays you some other way.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "The operator can raise it at any time, up to 100%. But since June 2026, a change only counts after one to two epochs, which is one to two days. If you unstake before then, you normally don't pay the new rate. Nobody has to warn you, though, so it's worth looking again after you've staked. This delay doesn't cover the MEV commission.",
+          ],
+        },
+        { kind: "p", text: ["Here's what to know when you use our pages:"] },
+        {
+          kind: "list",
+          items: [
+            [{ strong: "They show" }, " whether a validator is active, its ordinary commission and its rank by stake."],
+            [
+              { strong: "They don't show" },
+              " the MEV commission yet, or any uptime figure for Solana. For the MEV commission, try a Solana explorer or the operator's own website.",
+            ],
+            [
+              { strong: "A name isn't proof." },
+              " On Solana, operators write their own. If two use the same name, we show part of the address next to each.",
+            ],
+            [
+              { strong: "The address you stake to isn't the one we use." },
+              " A Solana validator has two: you stake to its vote account, while the web address of our page ends with the last six characters of its identity, in lower case. Solana explorers show both, so you can match them there.",
+            ],
+          ],
+        },
+        HOW_TO_CHOOSE_LINK,
+      ],
+    },
+  ],
+  questions: [
+    {
+      question: "How long does it take to unstake Solana on Ledger or Phantom?",
+      answer:
+        "Up to about 26 hours, the same as anywhere else. The wait comes from the network, not from your wallet. After that, you withdraw the SOL yourself. An exchange can take longer, because it can add time of its own.",
+    },
+    {
+      question: "Is there a minimum to stake Solana?",
+      answer:
+        "Yes, 1 SOL for each new stake since 18 June 2026. Smaller stakes from before that date still work. But if you unstake one, you can't cancel, or stake it again, until it holds at least 1 SOL. Staking through a pool or an exchange can have a different minimum.",
+    },
+    {
+      question: "Does Solana have slashing?",
+      answer:
+        "No, not today. Slashing means taking stake as a penalty, and Solana's documentation says the network doesn't have it. It also says it could come in the future.",
+    },
+    {
+      question: "What are the best Solana validators?",
+      answer: [
+        "We don't pick any for you. ",
+        { label: "These seven checks", href: "/how-to-choose-a-validator" },
+        " show what you can compare and where to find it.",
+      ],
+    },
+  ],
+  next: [
+    { href: "/explore?chain=solana&status=active", label: "See all active Solana validators" },
+    { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    HOW_TO_CHOOSE,
+    STAKING_RISKS_NEXT,
+    WHAT_IS_A_VALIDATOR,
+    FOR_VALIDATORS,
+  ],
+};
+
 export const STAKING_CHAIN_PAGES: Readonly<Record<StakingChainSlug, StakingChainPage>> = {
   cosmos: COSMOS,
   osmosis: OSMOSIS,
@@ -1024,6 +1237,7 @@ export const STAKING_CHAIN_PAGES: Readonly<Record<StakingChainSlug, StakingChain
   polkadot: POLKADOT,
   injective: INJECTIVE,
   near: NEAR,
+  solana: SOLANA,
 };
 
 /** The page for a chain slug, or null for any chain without one. */

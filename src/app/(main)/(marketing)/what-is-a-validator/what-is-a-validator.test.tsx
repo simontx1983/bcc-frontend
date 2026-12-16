@@ -42,7 +42,9 @@ describe("/what-is-a-validator", () => {
     expect(html).toContain("On most networks, the validator can keep a share of the rewards");
     expect(html).toContain("Each operator sets its own, and it can change after you stake.");
     expect(html).toContain("<table");
-    for (const network of ["Solana", "NEAR", "Polkadot", "THORChain"]) {
+    // Solana's name leads to its page.
+    expect(html).toMatch(/<th scope="row"[^>]*><a [^>]*href="\/staking\/solana">Solana<\/a><\/th>/);
+    for (const network of ["NEAR", "Polkadot", "THORChain"]) {
       expect(html).toMatch(new RegExp(`<th scope="row"[^>]*>${network}</th>`));
     }
     for (const href of ["/explore", "/for-validators", "/staking/cosmos", "/staking/osmosis", "/staking/akash"]) {

@@ -67,7 +67,7 @@ describe("/staking-risks", () => {
       "/staking/near",
       "/staking/osmosis",
       "/staking/polkadot",
-      "/explore?chain=solana",
+      "/staking/solana",
       "/explore?chain=thorchain",
     ]);
   });

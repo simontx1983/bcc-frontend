@@ -92,7 +92,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
               "The validator can be locked out, and stake with it earns nothing until it returns. On most of these chains, part of the stake behind it can also be taken, yours included.",
             ],
             [
-              "Solana",
+              { label: "Solana", href: "/staking/solana" },
               "A validator that misses votes earns less, and so do the people staking with it. Solana doesn't take stake as a penalty today.",
             ],
             [

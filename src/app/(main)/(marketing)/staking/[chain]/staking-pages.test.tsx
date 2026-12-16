@@ -32,6 +32,7 @@ import {
   type StakingChainPage,
 } from "@/lib/staking/chain-pages";
 import { longText, type LongInline } from "@/lib/long-page";
+import { WHAT_IS_A_VALIDATOR } from "@/lib/validators/what-is-a-validator";
 
 import StakingChainRoute, { dynamicParams, generateMetadata, generateStaticParams } from "./page";
 
@@ -46,6 +47,7 @@ function allText(page: StakingChainPage): string[] {
     page.heading,
     page.description,
     inline(page.intro),
+    ...(page.introMore ?? []).map(inline),
     ...page.sections.flatMap((s) => [
       s.heading,
       ...s.blocks.flatMap((b) =>
@@ -64,7 +66,7 @@ function allText(page: StakingChainPage): string[] {
 }
 
 describe("the staking routes", () => {
-  it("exist at the seven addresses, and answer 404 for anything else", async () => {
+  it("exist at the eight addresses, and answer 404 for anything else", async () => {
     expect(generateStaticParams()).toEqual([
       { chain: "cosmos" },
       { chain: "osmosis" },
@@ -73,6 +75,7 @@ describe("the staking routes", () => {
       { chain: "polkadot" },
       { chain: "injective" },
       { chain: "near" },
+      { chain: "solana" },
     ]);
     expect(dynamicParams).toBe(false);
     for (const bad of ["juno", "Injective", "Cosmos", "cosmoshub", "cronos", "cryptoorgchain", "", "constructor", "__proto__", "toString"]) {
@@ -135,8 +138,8 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
       expect(html).toContain(n.label);
     }
     expect(html).toContain('href="/for-validators"');
-    // Polkadot's and NEAR's links say "active", so they ask the list for those.
-    const active = slug === "polkadot" || slug === "near";
+    // Where the link says "active", it asks the list for those.
+    const active = slug === "polkadot" || slug === "near" || slug === "solana";
     const list = active ? `/explore?chain=${slug}&amp;status=active` : `/explore?chain=${slug}`;
     expect(html).toContain(`href="${list}"`);
     // Beside the page's own wait.
@@ -150,11 +153,13 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
     expect(page.heading).not.toMatch(/market value|price|apy|return/i);
     const sentence = allText(page).filter((t) => t.includes("market value"));
     expect(sentence).toHaveLength(1);
-    // NEAR takes no stake, so its sentence doesn't speak of "the chain's penalties".
+    // NEAR and Solana take no stake, so theirs doesn't speak of "the chain's penalties".
+    const noStakeTaken: Partial<Record<typeof slug, string>> = {
+      near: "Penalties aren't the only risk: the market value of NEAR can rise or fall while you wait.",
+      solana: "Penalties aren't the only risk: the market value of SOL can rise or fall while it's staked.",
+    };
     expect(sentence[0]).toContain(
-      slug === "near"
-        ? "Penalties aren't the only risk: the market value of NEAR can rise or fall while you wait."
-        : "These are the chain's penalties. They aren't the only risk: the market value of ",
+      noStakeTaken[slug] ?? "These are the chain's penalties. They aren't the only risk: the market value of ",
     );
   });
 
@@ -163,12 +168,14 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
       expect(t, t).not.toMatch(/[⟨⟩]/);
       expect(t, t).not.toMatch(/ {2}| ,|,\./);
       expect(t, t).not.toMatch(/charge the same|places are taken|room for \d+/i);
-      // NEAR's approved text states an epoch's length as measured; the file's header has it re-read monthly.
-      if (slug !== "near") expect(t, t).not.toMatch(/at today's speed/i);
       // A count of validators is a snapshot: it has to say its date.
-      if (/\d+ active validators|of the \d+ /i.test(t)) expect(t).toContain("On 16 December 2026, ");
+      if (/\d+ active validators|of the \d+ /i.test(t)) expect(t).toContain("16 December 2026, ");
       // A chain's own rule may be in hours; a time worked out from today's speed may not.
-      expect(t, t).not.toMatch(/about [\d.]+ hours/i);
+      // NEAR's and Solana's approved texts give their measured waits; the file's header
+      // has them re-read monthly.
+      if (slug !== "near" && slug !== "solana") {
+        expect(t, t).not.toMatch(/at today's speed|about [\d.]+ hours/i);
+      }
     }
   });
 
@@ -203,13 +210,32 @@ describe("the NEAR page", () => {
   });
 });
 
+describe("the Solana page", () => {
+  it("has two opening paragraphs, two numbered steps and the two commissions as bullets", async () => {
+    const doc = new DOMParser().parseFromString(await render("solana"), "text/html");
+    expect(doc.body.textContent).toContain("validators can charge a second commission.");
+    expect(doc.querySelectorAll("ol.list-decimal > li")).toHaveLength(2);
+    const bold = [...doc.querySelectorAll("ul.list-disc > li strong")].map((s) => s.textContent);
+    expect(bold.slice(0, 2)).toEqual(["New SOL.", "Tips from traders,"]);
+    expect(bold).toHaveLength(6);
+  });
+
+  it("is where Solana's name leads in the table on what a validator is", () => {
+    const table = WHAT_IS_A_VALIDATOR.sections.flatMap((s) => s.blocks).find((b) => b.kind === "table");
+    expect(table?.kind === "table" && table.rows.map((row) => row[0])).toContainEqual({
+      label: "Solana",
+      href: "/staking/solana",
+    });
+  });
+});
+
 describe("token amounts", () => {
-  it("are named once, on the Polkadot page: its two minimums", () => {
+  it("are two minimums on the Polkadot page and one on the Solana page", () => {
     const amounts = STAKING_CHAIN_SLUGS.flatMap((slug) =>
       allText(STAKING_CHAIN_PAGES[slug])
-        .flatMap((t) => t.match(/\b[\d,.]+ (?:ATOM|OSMO|AKT|CRO|DOT)\b/g) ?? []),
+        .flatMap((t) => t.match(/\b\d(?:[\d,.]*\d)? (?:ATOM|OSMO|AKT|CRO|DOT|INJ|NEAR|SOL)\b/g) ?? []),
     );
-    expect(amounts).toEqual(["250 DOT", "1 DOT"]);
+    expect(amounts).toEqual(["250 DOT", "1 DOT", "1 SOL", "1 SOL", "1 SOL"]);
   });
 });
 
@@ -222,6 +248,7 @@ describe("the page's links in", () => {
     expect(stakingPageHref("akash")).toBe("/staking/akash");
     expect(stakingPageHref("injective")).toBe("/staking/injective");
     expect(stakingPageHref("near")).toBe("/staking/near");
+    expect(stakingPageHref("solana")).toBe("/staking/solana");
     expect(stakingPageHref("juno")).toBeNull();
     expect(stakingPageHref(null)).toBeNull();
     expect(stakingPageHref(undefined)).toBeNull();
