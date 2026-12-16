@@ -130,9 +130,33 @@ describe("what depends on a figure", () => {
     expect(questions(KEPLR, { signals: { voting_power_rank: null } })).not.toContain(asked);
   });
 
-  it("holds the Allnodes answer back until the lockouts block is on the page", () => {
+  it("shows the Allnodes answer beside the sentence about the chain's record", () => {
     expect(LOCKOUTS_BLOCK_IS_LIVE).toBe(false);
-    expect(questions(ALLNODES)).toEqual(["Is this the real Allnodes validator?"]);
+    const view = validatorIntroduction(card(ALLNODES));
+    expect(view?.paragraphs.at(-1)).toBe(
+      "The chain's record shows that this validator was locked out and couldn't return before 3 March 2021. It also shows one stake cut, of 0.01%.",
+    );
+    expect(view?.questions.map((q) => q.question)).toEqual([
+      "Is Allnodes safe to stake with?",
+      "Is this the real Allnodes validator?",
+    ]);
+  });
+
+  it("says something about the record on six pages only, and never in the replacement text", () => {
+    const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
+    expect(withRecord).toEqual([
+      "polkachu.com",
+      "Allnodes",
+      "Cosmos Spaces",
+      "POSTHUMAN",
+      "Lavender.Five Nodes",
+      "The_Cybernetics",
+    ]);
+    for (const e of ENTRIES) {
+      expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
+      const stopped = validatorIntroduction(card(e.path, { signals: { status: "inactive" } }));
+      expect(stopped?.paragraphs.join(" ")).not.toContain("chain's record shows");
+    }
   });
 
   it("fills the served commission, and drops the answer without one", () => {

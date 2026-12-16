@@ -18,6 +18,7 @@
 
 import { cardChainLabel } from "@/components/cards/card-face-stats";
 import { decodeSafely } from "@/lib/format";
+import type { LongQuestion } from "@/lib/long-page";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -25,8 +26,9 @@ export const INTRODUCTION_BYLINE =
   "Written by Blue Collar Crypto from public records, 16 December 2026. The operator didn't write or check it.";
 
 /**
- * Turn on when the "Lockouts and stake cuts" block is on the validator page:
- * one answer points to it and must not be shown before it exists.
+ * Turn on when the "Lockouts and stake cuts" block is on the validator page.
+ * It says from live data what `recordSentence` says by hand, so those
+ * sentences stop showing (they can then be deleted).
  */
 export const LOCKOUTS_BLOCK_IS_LIVE: boolean = false;
 
@@ -41,12 +43,11 @@ export interface IntroductionLinkRow {
   readonly links: readonly IntroductionLink[];
 }
 
-export interface IntroductionQuestion {
-  readonly question: string;
-  /** `{commission}` is the card's commission; without one the question is left out. */
-  readonly answer: string;
+export interface IntroductionQuestion extends LongQuestion {
+  /** In `answer`, `{commission}` is the card's commission; without one the question is left out. */
   readonly onlyAtRankOne?: boolean;
-  readonly needsLockoutsBlock?: boolean;
+  /** Points to the chain's record: shown only beside `recordSentence` or the block. */
+  readonly needsRecord?: boolean;
 }
 
 export interface ValidatorIntroductionEntry {
@@ -64,6 +65,12 @@ export interface ValidatorIntroductionEntry {
    */
   readonly description?: string;
   readonly paragraphs: readonly { readonly text: string; readonly onlyAtFullCommission?: boolean }[];
+  /**
+   * A past lockout or stake cut, read from the chain by hand: the last
+   * paragraph while the introduction shows. Hide it (delete the field) if
+   * the record changes and until the sentence is corrected.
+   */
+  readonly recordSentence?: string;
   readonly questions: readonly IntroductionQuestion[];
   readonly links: readonly IntroductionLinkRow[];
   /** This validator's own text for when it is no longer active. */
@@ -80,6 +87,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     paragraphs: [
       { text: "polkachu.com can't charge more than 10% commission on Cosmos Hub. An operator fixes that ceiling when it creates a validator, and can't raise it later. It can add one percentage point a day at most, so it can't jump straight to the ceiling. The operator is also known as Polkachu. It publishes chain snapshots and public connection points for people who run their own Cosmos Hub nodes." },
     ],
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 29 June 2026.",
     questions: [
       {
         question: "Is this the same Polkachu that publishes chain snapshots?",
@@ -207,11 +215,12 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     paragraphs: [
       { text: "Allnodes' commission ceiling on Cosmos Hub is 100%, the highest there is. At 100%, the people staking would get none of the rewards. Allnodes can't add more than one point a day. It also hosts nodes for people who want to run their own. This validator's address ends in 3vp77d. It's in Allnodes' public address file." },
     ],
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 3 March 2021. It also shows one stake cut, of 0.01%.",
     questions: [
       {
         question: "Is Allnodes safe to stake with?",
         answer: "That isn't something we can answer for you. What this page shows is how far its commission can go, and any lockouts or stake cuts on the chain's record.",
-        needsLockoutsBlock: true,
+        needsRecord: true,
       },
       {
         question: "Is this the real Allnodes validator?",
@@ -301,6 +310,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     paragraphs: [
       { text: "Cosmos Spaces charges 5% commission on Osmosis, and under today's rules that can't change. The chain doesn't allow less than 5%, and this validator's own ceiling is 5%. The team started out hosting audio chats on Twitter, and its website lists this validator, which ends in 2gvyaa." },
     ],
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 13 February 2025.",
     questions: [
       {
         question: "Could Cosmos Spaces ever charge more than 5% on Osmosis?",
@@ -422,7 +432,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
       {
         question: "How long does it take to unstake CRO on Cronos POS?",
-        answer: "28 days. That's the chain's rule, so it's the same with every validator.",
+        answer: "28 days with ordinary staking, whichever validator you use. If you locked your CRO for 1, 2 or 4 years, that time comes first. It starts when you ask to leave.",
       },
     ],
     links: [
@@ -441,6 +451,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       { text: "\"StakeDrop\" in its name is its own programme. POSTHUMAN says people who stake with it can qualify for rewards in its own token, PHMN, handed out twice a quarter, and its staking page marks Osmosis as one of the chains included. PHMN comes from POSTHUMAN, not from Osmosis." },
       { text: "The same page lists this validator's address, which ends in fpaeam." },
     ],
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 21 October 2025.",
     questions: [
       {
         question: "Does StakeDrop cover every chain POSTHUMAN is on?",
@@ -499,6 +510,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     paragraphs: [
       { text: "Lavender.Five Nodes can't take more than 10% commission on Injective. Getting there could be quick: one increase can add five points. It has the same limits on Cosmos Hub, Osmosis and Akash, and its website lists all four validators. The Injective one ends in g3jckk." },
     ],
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 3 February 2023. It also shows five stake cuts, the largest 0.1%.",
     questions: [
       {
         question: "Is this the same Lavender.Five Nodes as on Cosmos Hub, Osmosis and Akash?",
@@ -524,6 +536,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       { text: "The_Cybernetics is allowed to take as much as 50% commission on Juno, adding up to five points a day. Two other validators use this name, and their ceilings are lower: 20% on Osmosis and 10% on Cosmos Hub." },
       { text: "We didn't find this address, which ends in nwfhd8, on an operator site or in a public address file. All three validators give the website thecybernetics.org, which calls itself a \"Group of Investors\"." },
     ],
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 11 August 2024. It also shows one stake cut, of 0.01%.",
     questions: [
       {
         question: "What would a 50% commission mean for me?",
@@ -621,17 +634,23 @@ function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView
   const filled = (text: string): string | null =>
     !text.includes("{commission}") ? text : percent === null ? null : text.replace("{commission}", percent);
 
+  const record = LOCKOUTS_BLOCK_IS_LIVE ? undefined : entry.recordSentence;
+  const recordIsShown = record !== undefined || LOCKOUTS_BLOCK_IS_LIVE;
+
   return {
     state: "introduction",
     shortName: entry.shortName,
     title: entry.title,
     description: entry.description === undefined ? null : filled(entry.description),
-    paragraphs: entry.paragraphs
-      .filter((paragraph) => paragraph.onlyAtFullCommission !== true || rate === 1)
-      .map((paragraph) => paragraph.text),
+    paragraphs: [
+      ...entry.paragraphs
+        .filter((paragraph) => paragraph.onlyAtFullCommission !== true || rate === 1)
+        .map((paragraph) => paragraph.text),
+      ...(record === undefined ? [] : [record]),
+    ],
     questions: entry.questions.flatMap((item) => {
       if (item.onlyAtRankOne === true && rank !== 1) return [];
-      if (item.needsLockoutsBlock === true && !LOCKOUTS_BLOCK_IS_LIVE) return [];
+      if (item.needsRecord === true && !recordIsShown) return [];
       const answer = filled(item.answer);
       return answer === null ? [] : [{ question: item.question, answer }];
     }),
