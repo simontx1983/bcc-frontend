@@ -31,6 +31,7 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
+import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
@@ -99,7 +100,11 @@ export default async function ValidatorPagesDashboard() {
       </header>
 
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-10">
-        <h2 className="bcc-stencil mb-6 text-2xl text-bcc-text">Owned validator pages</h2>
+        <ValidatorFleetStrip rows={rows} />
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="bcc-stencil text-2xl text-bcc-text">Owned validator pages</h2>
+          <Link href={"/me/team-invites" as Route} className={BUTTON_ROLE.secondary}>Team invites</Link>
+        </div>
         {errorMessage !== null ? (
           <p
             role="status"

@@ -63,13 +63,14 @@ async function renderPage() {
 }
 
 describe("/me/validator-pages — Team link", () => {
-  it("lists active teams independently of owner claims", async () => {
+  it("lists active teams independently of owner claims and keeps invites reachable", async () => {
     getMeValidatorPages.mockResolvedValue({ items: [], total: 0 });
     getMyValidatorTeams.mockResolvedValue({ items: [{ membership_id: 99, page: { page_id: 42, title: "Member team", slug: "member-team" }, role: "representative" }], pagination: { next_cursor: null, has_more: false } });
     await renderPage();
     expect(screen.getByRole("heading", { name: "Owned validator pages" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your active teams" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "View team for Member team" })).toHaveAttribute("href", "/me/validator-pages/42/team");
+    expect(screen.getByRole("link", { name: "Team invites" })).toHaveAttribute("href", "/me/team-invites");
   });
   it("each row with a page links to /me/validator-pages/<page_id>/team, beside the public link", async () => {
     getMeValidatorPages.mockResolvedValue({
