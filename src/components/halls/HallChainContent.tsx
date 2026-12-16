@@ -23,6 +23,7 @@ import { FallbackImg } from "@/components/ui/FallbackImg";
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
+import { delegatorCountLabel } from "@/lib/validators/onchain-count-labels";
 
 import type {
   HallCollectionPreview,
@@ -172,7 +173,7 @@ export function HallValidatorsPanel({
                   {[
                     stake !== null ? `${stake} staked` : null,
                     validator.delegator_count !== null
-                      ? `${validator.delegator_count.toLocaleString()} delegators`
+                      ? `${validator.delegator_count.toLocaleString()} ${delegatorCountLabel(chain).toLowerCase()}`
                       : null,
                   ]
                     .filter((part): part is string => part !== null)
