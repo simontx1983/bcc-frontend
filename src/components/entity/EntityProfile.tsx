@@ -79,6 +79,9 @@ import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
 import { entityFacts, OnchainSignalsBlock, onchainTabCells } from "@/components/entity/onchain-signals";
 import { stoppedNetworkLine } from "@/components/entity/stopped-network-line";
 
+/** The Vouches tab's empty line on a stopped network: it invites no message and no claim. */
+const STOPPED_NO_VOUCHES = "No vouches yet.";
+
 /**
  * Map the FE's CardKind to the §J entity tab namespace
  * (`{kind}_card`) used by the new /entities/{kind}/{id}/{tab}
@@ -185,12 +188,16 @@ export function EntityProfile({
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
+  const stopped        = card.chain_stopped != null;
+  // No wallet can be linked on a stopped network, so an unclaimed page there
+  // will never have an operator to deliver a message to.
+  const canMessage     = card.card_kind === "validator" && !(stopped && card.is_claimed === false);
   // A stopped network sends no current figures, so the On-chain tab stays
   // only while it still has a past one to show (lockouts).
   const signals        = card.onchain_signals ?? null;
   const showOnchain    =
     signals !== null &&
-    (card.chain_stopped == null || onchainTabCells(signals, figuresChainSlug(card)).length > 0);
+    (!stopped || onchainTabCells(signals, figuresChainSlug(card)).length > 0);
 
   return (
     <DetailPage>
@@ -245,7 +252,7 @@ export function EntityProfile({
             {/* Validator pages only. Visibility past this kind check is the
                 server's call (messaging.destination + can_message); never
                 card.is_claimed. */}
-            {card.card_kind === "validator" && (
+            {canMessage && (
               <MessageValidatorButton
                 pageId={card.id}
                 permissions={card.permissions}
@@ -302,7 +309,9 @@ export function EntityProfile({
                 emptyState={{
                   // A never-claimed validator can't be vouched for, so the
                   // empty state must not invite it.
-                  body: neverClaimed
+                  body: stopped
+                    ? STOPPED_NO_VOUCHES
+                    : neverClaimed
                     ? ATTESTATION_COPY.unclaimed_validator_backing_empty
                     : ownerless
                       ? ATTESTATION_COPY.unclaimed_page_target

@@ -41,8 +41,9 @@ vi.mock("@/components/announcements/AnnouncementsPanel", () => ({
   AnnouncementsPanel: stub("apanel"),
 }));
 vi.mock("@/components/entity/EntityTabs", () => ({
-  EntityTabs: ({ reviewsPanel, onchainPanel }: { reviewsPanel?: React.ReactNode; onchainPanel?: React.ReactNode }) => (
+  EntityTabs: ({ backingPanel, reviewsPanel, onchainPanel }: { backingPanel?: React.ReactNode; reviewsPanel?: React.ReactNode; onchainPanel?: React.ReactNode }) => (
     <div data-testid="tabs">
+      {backingPanel}
       {reviewsPanel}
       {onchainPanel !== null && <section aria-label="On-chain tab">{onchainPanel}</section>}
     </div>
@@ -78,6 +79,7 @@ vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("revie
 
 const { EntityProfile } = await import("@/components/entity/EntityProfile");
 const { stoppedNetworkLine } = await import("@/components/entity/stopped-network-line");
+const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 
 afterEach(cleanup);
 
@@ -199,5 +201,55 @@ describe("a stopped network's validator page", () => {
     render(profile(card({ chain_stopped: null })));
     expect(screen.queryByText(/kept for the record/)).toBeNull();
     expect(screen.getByRole("region", { name: "On-chain tab" })).toHaveTextContent("No stake figures yet.");
+  });
+});
+
+describe("a stopped network's page, the parts that spoke of a running one", () => {
+  const UNCLAIMED_INVITE = /delivered when the operator claims/;
+
+  it("says only that there are no vouches yet", () => {
+    render(profile(card()));
+    expect(screen.getByTestId("roster")).toHaveTextContent(/^No vouches yet\.$/);
+  });
+
+  it("offers no Message on an unclaimed page", () => {
+    render(profile(card()));
+    expect(screen.queryByTestId("message-validator")).toBeNull();
+  });
+
+  it("keeps Message on a claimed page: its operator can still be reached", () => {
+    render(profile(card({ is_claimed: true, messaging: { destination: "operator", operator: null } })));
+    expect(screen.getByTestId("message-validator")).toBeInTheDocument();
+  });
+
+  it("has no Facts box when the only row would be Status Unknown", () => {
+    render(profile(card()));
+    expect(screen.queryByRole("region", { name: "Facts" })).toBeNull();
+  });
+
+  it("keeps Facts for anything else, without the Status row", () => {
+    render(profile(card({ onchain_signals: signals({ commission_rate: 0.05 }) })));
+    const facts = screen.getByRole("region", { name: "Facts" });
+    expect(facts).toHaveTextContent("5.00%");
+    expect(facts).not.toHaveTextContent(/Status|Unknown/);
+  });
+
+  it("leaves a running network's vouch words, Message and Status as they were", () => {
+    render(profile(card({ chain_stopped: null })));
+    expect(screen.getByTestId("roster").textContent).toMatch(UNCLAIMED_INVITE);
+    expect(screen.getByTestId("message-validator")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Facts" })).toHaveTextContent("Unknown");
+  });
+
+  it.each([
+    ["Stargaze", { chain: STARGAZE, chain_stopped: LISTED }, SHUT_DOWN],
+    ["Kujira", {}, BY_TEAM],
+  ])("describes a %s page to search and shares with the approved sentence alone", (_name, overrides, sentence) => {
+    const bio = "We have run validators since 2019 and we would like you to stake with us today.";
+    expect(validatorSearchText(card({ ...overrides, bio })).description).toBe(sentence);
+  });
+
+  it("describes a running network's page as before", () => {
+    expect(validatorSearchText(card({ chain_stopped: null })).description).not.toMatch(/kept for the record/);
   });
 });
