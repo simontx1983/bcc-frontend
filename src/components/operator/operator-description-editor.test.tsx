@@ -118,11 +118,34 @@ it("says up front when the server does not allow a change", async () => {
   expect(save()).toBeDisabled();
 });
 
-it("says when staff removed the description", async () => {
-  api.mockResolvedValue(answer("", { bio_removed_at: "2026-12-10T12:00:00Z" }));
+const HIDDEN = { ...answer("Who we are"), hidden_at: "2026-12-10T12:00:00Z" };
+
+it("says the description is hidden, and leaves it open to edit", async () => {
+  api.mockResolvedValue(HIDDEN);
+  show();
+  expect(await box()).toHaveValue("Who we are");
+  expect(await box()).toBeEnabled();
+  expect(screen.getByText("Your description is hidden")).toBeInTheDocument();
+  expect(screen.getByText(/^Staff hid it on .*2026.*Staff decide when it shows again\.$/)).toBeInTheDocument();
+  // Nothing may promise it is on the pages.
+  expect(screen.queryByText(/^Shows on/)).toBeNull();
+});
+
+it("after a save while hidden, says it stays hidden and promises no update", async () => {
+  api.mockResolvedValueOnce(HIDDEN).mockResolvedValueOnce({ ...HIDDEN, ...answer("New words") });
+  show();
+  await type("New words");
+  fireEvent.click(save());
+  expect(await screen.findByText("Saved. It stays hidden until staff show it again.")).toBeInTheDocument();
+  expect(screen.queryByText(/public pages update/)).toBeNull();
+  expect(screen.getByText("Your description is hidden")).toBeInTheDocument();
+});
+
+it("says nothing about hiding when nothing is hidden", async () => {
+  api.mockResolvedValue({ ...answer("Who we are"), hidden_at: null });
   show();
   await box();
-  expect(screen.getByText(/^Staff removed your description on .*2026.*You can write a new one\.$/)).toBeInTheDocument();
+  expect(screen.queryByText(/hidden/i)).toBeNull();
 });
 
 it("offers a retry when the profile cannot be read", async () => {

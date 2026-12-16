@@ -34,7 +34,11 @@ export const EDITOR_COPY = {
   cancel: "Cancel",
   saved: "Saved. Your public pages update within about a minute.",
   blocked: "You can't change your description right now.",
-  removed: (date: string) => `Staff removed your description on ${date}. You can write a new one.`,
+  hiddenTitle: "Your description is hidden",
+  hidden: (date: string) =>
+    `Staff hid it on ${date}, so your validator pages don't show it. You can still edit it. Staff decide when it shows again.`,
+  savedHidden: "Saved. It stays hidden until staff show it again.",
+  showsHidden: "Plain text. One description for all your validator pages.",
   shows: (pages: number) =>
     pages > 1
       ? `Shows on all ${pages} of your validator pages. Plain text.`
@@ -101,7 +105,8 @@ function DescriptionForm({
   const dirty = draft !== null && draft !== saved;
   // A backend that sends no permission leaves the server's answer to the save.
   const blocked = data.permissions?.can_edit !== undefined && !isAllowed(data.permissions, "can_edit");
-  const removedAt = data.profile?.bio_removed_at ?? null;
+  // Staff hid it. It can still be edited; nothing said here may promise it shows.
+  const hiddenAt = data.hidden_at ?? null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -112,10 +117,13 @@ function DescriptionForm({
   return (
     <form onSubmit={submit}>
       <p id={helpId} className="mt-2 font-serif text-sm text-bcc-text-secondary">
-        {EDITOR_COPY.shows(pageCount)}
+        {hiddenAt === null ? EDITOR_COPY.shows(pageCount) : EDITOR_COPY.showsHidden}
       </p>
-      {removedAt !== null && (
-        <p className="mt-3 font-serif text-bcc-text">{EDITOR_COPY.removed(formatShortDate(removedAt))}</p>
+      {hiddenAt !== null && (
+        <div className="mt-3 max-w-3xl border-l-4 border-bcc-border pl-4">
+          <p className="font-serif font-semibold text-bcc-text">{EDITOR_COPY.hiddenTitle}</p>
+          <p className="mt-1 font-serif text-bcc-text">{EDITOR_COPY.hidden(formatShortDate(hiddenAt))}</p>
+        </div>
       )}
       {blocked && (
         <p className="mt-3 font-serif text-bcc-text">
@@ -160,7 +168,7 @@ function DescriptionForm({
       </div>
       {save.isSuccess && (
         <p role="status" className="mt-3 text-sm text-bcc-text">
-          {EDITOR_COPY.saved}
+          {hiddenAt === null ? EDITOR_COPY.saved : EDITOR_COPY.savedHidden}
         </p>
       )}
       {save.isError && (

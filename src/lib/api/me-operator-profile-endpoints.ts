@@ -14,13 +14,16 @@ export interface MeOperatorProfile {
   brand_name: string;
   /** Stored text: may carry HTML entities. "" when there is none. */
   bio: string;
-  /** When staff removed the description; a new save clears it. */
-  bio_removed_at?: string | null;
 }
 
 export interface MeOperatorProfileResponse {
   /** null until the operator has saved something. */
   profile: MeOperatorProfile | null;
+  /**
+   * When staff hid what the operator wrote; null when it shows. Saving does
+   * not clear it: only staff do. `profile` still holds the saved values.
+   */
+  hidden_at?: string | null;
   /** Absent on a backend without the take-down half. */
   permissions?: { can_edit?: CardPermissionEntry };
 }
