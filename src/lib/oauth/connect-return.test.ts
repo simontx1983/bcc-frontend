@@ -54,17 +54,15 @@ describe("takeLinkArrival", () => {
     });
   });
 
-  it("reads the legacy outcome parameters", () => {
+  it("reads only the legacy ERROR outcome; a legacy success is nothing to finish", () => {
     expect(take("/connect/return?github_verified=error").arrival).toEqual({
-      kind: "legacy",
+      kind: "legacy-error",
       provider: "github",
-      outcome: "error",
     });
-    expect(take("/connect/return?x_verified=success").arrival).toEqual({
-      kind: "legacy",
-      provider: "x",
-      outcome: "success",
-    });
+    expect(take("/connect/return?x_verified=error").arrival).toEqual({ kind: "legacy-error", provider: "x" });
+    for (const q of ["github_verified=success", "x_verified=success", "x_verified=anything"]) {
+      expect(take(`/connect/return?${q}`).arrival).toEqual({ kind: "none" });
+    }
   });
 
   it("a fragment with no query is still scrubbed from the address", () => {

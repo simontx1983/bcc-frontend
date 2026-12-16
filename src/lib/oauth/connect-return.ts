@@ -7,7 +7,7 @@
  *
  *   ?github_link=ready  #bcc_link=<ticket>      success path
  *   ?x_link=error&reason=<code>                 failure, fixed code only
- *   ?github_verified=… / ?x_verified=…          LEGACY: the redirect an
+ *   ?github_verified=error / ?x_verified=error  LEGACY: the redirect an
  *                                               older backend sent
  *
  * The ticket is a one-time secret (it proves THIS browser came back from the
@@ -30,7 +30,7 @@ export type LinkArrival =
   | { kind: "none" }
   | { kind: "ready"; provider: LinkProvider; ticket: string | null }
   | { kind: "failed"; provider: LinkProvider | null; reason: LinkFailureReason }
-  | { kind: "legacy"; provider: LinkProvider; outcome: "success" | "error" };
+  | { kind: "legacy-error"; provider: LinkProvider };
 
 /** The fixed landing page. The server chooses it too; the client never varies it. */
 export const CONNECT_RETURN_PATH = "/connect/return";
@@ -89,11 +89,11 @@ function readArrival(query: URLSearchParams, ticket: string | null): LinkArrival
       };
     }
   }
+  // The outcome an older backend sent. Only its ERROR is read: a bare
+  // `*_verified=success` proves nothing (no backend that can finish a link
+  // sends it), so it is treated like any address with nothing to finish.
   for (const provider of ["github", "x"] as const) {
-    const legacy = query.get(`${provider}_verified`);
-    if (legacy !== null) {
-      return { kind: "legacy", provider, outcome: legacy === "success" ? "success" : "error" };
-    }
+    if (query.get(`${provider}_verified`) === "error") return { kind: "legacy-error", provider };
   }
   // No provider outcome we know: nothing usable (a ticket alone is ignored).
   return { kind: "none" };

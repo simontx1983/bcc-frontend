@@ -54,6 +54,14 @@ describe("no scrubber lets the ticket through", () => {
     expect(everything(scrubSentryEvent(event))).not.toContain(TICKET);
   });
 
+  it("Sentry positive control: the fragment on an ordinary route is what the scrub removes", () => {
+    const event = { request: { url: ORDINARY_URL }, message: `at ${ORDINARY_URL}` };
+    const scrubbed = everything(scrubSentryEvent(event));
+    expect(everything(event)).toContain(TICKET);
+    expect(scrubbed).not.toContain(TICKET);
+    expect(scrubbed).not.toContain("bcc_link");
+  });
+
   it("PostHog: a URL on a route that is NOT denied is stripped of the ticket (positive control)", () => {
     const out = sanitizeAnalyticsEvent({
       event: "$pageview",

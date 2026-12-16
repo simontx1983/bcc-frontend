@@ -120,17 +120,10 @@ export function ConnectReturn() {
           copy: copyForReason(arrival.reason, arrival.provider),
         });
         return;
-      case "legacy":
-        // An older backend answered with the outcome in the query and
-        // finished (or failed) without a ticket. The status is the truth.
-        void queryClient.invalidateQueries({
-          queryKey: arrival.provider === "x" ? X_STATUS_QUERY_KEY : GITHUB_STATUS_QUERY_KEY,
-        });
-        setView(
-          arrival.outcome === "success"
-            ? { kind: "success", provider: arrival.provider, username: null }
-            : { kind: "failed", provider: arrival.provider, copy: "generic" },
-        );
+      case "legacy-error":
+        // An older backend answered with a failure in the query. (A legacy
+        // success is not read at all: only a successful `complete` says connected.)
+        setView({ kind: "failed", provider: arrival.provider, copy: "generic" });
         return;
       case "ready":
         if (arrival.ticket === null) {

@@ -255,6 +255,14 @@ describe("other arrivals", () => {
     expect(h.completeGitHub).not.toHaveBeenCalled();
   });
 
+  it("a bare legacy success never says connected, and calls nothing", async () => {
+    arriveAt("/connect/return?github_verified=success");
+    mount();
+    expect(await screen.findByText("There is no connection to finish here.")).toBeInTheDocument();
+    expect(screen.queryByText(/connected/)).not.toBeInTheDocument();
+    expect(h.completeGitHub).not.toHaveBeenCalled();
+  });
+
   it("no parameters: nothing to finish", async () => {
     arriveAt("/connect/return");
     mount();
