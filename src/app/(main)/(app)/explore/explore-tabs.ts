@@ -2,7 +2,8 @@ import type { SectionTab } from "@/components/ui/SectionTabs";
 
 /**
  * Explore's section header (Site Structure A §10): the menu word as the
- * title, the same on all three tabs. Collection pages keep the `creator`
+ * title, the same on all three tabs. One chain's validators are headed by
+ * the chain instead (validatorChainListName). Collection pages keep the `creator`
  * wire kind and route; their display label also matches header search.
  */
 export const EXPLORE_SECTION = {

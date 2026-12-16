@@ -88,7 +88,7 @@ describe("3. every section page uses the template, titled with its menu word", (
   });
 
   it.each([
-    `${APP}/explore/page.tsx`,
+    `${APP}/explore/ValidatorDirectoryPage.tsx`,
     `${APP}/explore/KindDirectoryPage.tsx`,
     `${APP}/members/page.tsx`,
     `${APP}/members/mentors/page.tsx`,

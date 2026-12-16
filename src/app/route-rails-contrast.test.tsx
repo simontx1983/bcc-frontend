@@ -67,7 +67,7 @@ const MEMBERS = `${APP}/members/page.tsx`;
 // Explore ▸ Projects + Creators share one component; Explore ▸ Validators
 // is the former /validators page (Site Structure A).
 const EXPLORE_KIND = `${APP}/explore/KindDirectoryPage.tsx`;
-const EXPLORE = `${APP}/explore/page.tsx`;
+const EXPLORE = `${APP}/explore/ValidatorDirectoryPage.tsx`;
 const MENTORS = `${APP}/members/mentors/page.tsx`;
 const MESSAGES = `${APP}/messages/page.tsx`;
 const MESSAGES_NEW = `${APP}/messages/new/page.tsx`;
@@ -458,7 +458,7 @@ describe("E2 — no unaccounted muted text remains in the E2 file set", () => {
     expect([...found].sort()).toEqual(
       [
         'explore/KindDirectoryPage.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
-        'explore/page.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
+        'explore/ValidatorDirectoryPage.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
       ].sort(),
     );
   });
