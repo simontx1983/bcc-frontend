@@ -169,9 +169,7 @@ export function handleIsMachineMade(card: Pick<Card, "handle_is_machine_made">):
  * for a machine-made one when the card names no single chain: then the
  * line is simply left out, never filled with the slug.
  *
- * The chain comes from the card, never from the slug: the crest's chain
- * (`chainSlug`), else the unclaimed page's claim target. A claimed page
- * whose crest is keyed by tier carries no chain, so it shows none.
+ * The chain comes from the card, never from the slug: see `cardChainSlug`.
  */
 export function machineHandleChainLabel(card: Card): string | null {
   return handleIsMachineMade(card) ? cardChainLabel(card) : null;
@@ -179,8 +177,7 @@ export function machineHandleChainLabel(card: Card): string | null {
 
 /**
  * The one chain a page card names ("Cosmos Hub"), or null when it names
- * none: the crest's chain, else the unclaimed page's claim target. For a
- * surface that states the chain whatever kind of handle the card has, such
+ * none (`cardChainSlug`). For a surface that states the chain whatever kind of handle the card has, such
  * as a page title.
  */
 export function cardChainLabel(card: Card): string | null {
@@ -191,11 +188,22 @@ export function cardChainLabel(card: Card): string | null {
 
 /**
  * The one chain a page card names, as a slug ("thorchain"), or null when it
- * names none: the crest's chain, else the unclaimed page's claim target. The
- * label above and every chain-specific word (`onchain-count-labels`) read
- * the chain from here, so they cannot disagree about which chain a card is.
+ * names none: the crest's chain, else the unclaimed page's claim target, else
+ * the chain of its on-chain figures, which a claimed page carries too. A page
+ * on several chains (`chains`) is not named after the one its figures happen
+ * to come from.
  */
 export function cardChainSlug(card: Card): string | null {
-  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
+  const figures = card.chains === null ? card.onchain_signals?.chain?.slug : undefined;
+  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? figures ?? "";
   return slug === "" ? null : slug;
+}
+
+/**
+ * The chain a card's on-chain figures belong to, for the words that name them
+ * (`onchain-count-labels`): the server's own answer, else the card's chain.
+ */
+export function figuresChainSlug(card: Card): string | null {
+  const slug = card.onchain_signals?.chain?.slug ?? "";
+  return slug === "" ? cardChainSlug(card) : slug;
 }
