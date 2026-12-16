@@ -14,6 +14,7 @@ import { notFound } from "next/navigation";
 
 import { PostBackButton } from "@/components/feed/PostBackButton";
 import { PostDetail } from "@/components/feed/PostDetail";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
 import { PostRailRegistrar } from "@/components/feed/PostRailRegistrar";
 import { PostUnavailable } from "@/components/feed/PostUnavailable";
 import { StructuredData } from "@/components/seo/StructuredData";
@@ -80,11 +81,12 @@ export default async function PostPage({ params, searchParams }: PageProps) {
     throw err;
   }
 
+  const identity = readFeedIdentity(item);
   return (
     <div className="mx-auto max-w-2xl px-2 py-4 sm:px-0">
       <PostBackButton />
       <StructuredData graph={blogPostingForFeedItem(appOrigin(), item, `/post/${encodeURIComponent(id)}`)} />
-      <PostRailRegistrar author={item.author} feedId={item.id} />
+      {identity.kind === "member" && <PostRailRegistrar author={identity.author} feedId={item.id} />}
       <PostDetail item={item} focusComposer={intent === "comment"} />
     </div>
   );

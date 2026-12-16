@@ -46,6 +46,7 @@ import { AnnouncementsPanel } from "@/components/announcements/AnnouncementsPane
 import { AnnouncementsTopSection } from "@/components/announcements/AnnouncementsTopSection";
 import { delegatorGroupHasContent } from "@/components/entity/delegator-group-visibility";
 import { EntityTabs } from "@/components/entity/EntityTabs";
+import { ValidatorTeamSection } from "@/components/entity/ValidatorTeamSection";
 import { EntityWatchButton } from "@/components/entity/EntityWatchButton";
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 import { CardWatchersPanel } from "@/components/entity/panels/CardWatchersPanel";
@@ -278,6 +279,8 @@ export function EntityProfile({
           />
         </div>
       )}
+
+      {card.card_kind === "validator" && <ValidatorTeamSection team={card.team} />}
 
       <DetailBody
         main={

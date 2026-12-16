@@ -17,6 +17,9 @@ import { AnnouncementComments } from "@/components/announcements/AnnouncementCom
 import { AnnouncementReportControl } from "@/components/announcements/AnnouncementReportControl";
 import { formatAbsoluteDateTime, formatShortDate } from "@/lib/format";
 import type { AnnouncementDetail } from "@/lib/api/types";
+import { PostedByLine } from "@/components/identity/PostedByLine";
+import { TeamPostBody } from "@/components/common/TeamPostBody";
+import { isTeamPost } from "@/lib/validators/team-posts";
 
 /**
  * An edit shows an "updated" line only when it is materially later than
@@ -140,6 +143,7 @@ export function AnnouncementDetailView({
             </span>
           )}
         </div>
+        <PostedByLine postedBy={announcement.posted_by} surface="panel" />
       </header>
 
       {is_archived && (
@@ -173,7 +177,11 @@ export function AnnouncementDetailView({
         {/* Markdown SOURCE from the server. BlogMarkdownRenderer escapes
             raw HTML (no rehype-raw) and scheme-filters every URL, so an
             operator typing markup gets literal text, never execution. */}
-        <BlogMarkdownRenderer body={body} />
+        {isTeamPost(announcement.posted_by) ? (
+          <p className="whitespace-pre-wrap break-words font-serif text-bcc-text" data-testid="team-post-body">
+            <TeamPostBody body={body} links={announcement.body_links} />
+          </p>
+        ) : <BlogMarkdownRenderer body={body} />}
       </div>
 
       {/* Reporting lives here, below the content it concerns and above the

@@ -14,6 +14,7 @@
 import { metaDescription } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { FeedItem } from "@/lib/api/types";
+import { isTeamFeedPost } from "@/lib/validators/feed-identity";
 
 /** The site logo the headers and auth card already show (700×700 PNG). */
 export const SITE_LOGO_PATH = "/images/Blue_Collar_Crypto_Logo.png";
@@ -150,10 +151,10 @@ function readString(body: Record<string, unknown>, key: string): string | undefi
  */
 export function blogPostingForFeedItem(
   origin: string,
-  item: Pick<FeedItem, "post_kind" | "posted_at" | "author" | "body" | "links">,
+  item: Pick<FeedItem, "post_kind" | "posted_at" | "author" | "body" | "links" | "posted_by" | "author_kind">,
   routePath: string,
 ): Record<string, unknown> | null {
-  if (item.post_kind !== "blog_excerpt") return null;
+  if (item.post_kind !== "blog_excerpt" || isTeamFeedPost(item) || item.author === undefined) return null;
   const headline = readString(item.body, "title");
   if (headline === undefined) return null;
   return buildBlogPosting(origin, {

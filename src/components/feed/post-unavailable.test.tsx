@@ -14,10 +14,12 @@ import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BccApiError } from "@/lib/api/types";
+import { pageTeamItem } from "@/lib/validators/team-reader-fixtures";
 
 const PATH = "/u/anvil/post/ABCDEFGH";
 
 const getFeedItemByIdAsClient = vi.hoisted(() => vi.fn());
+const rail = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
@@ -33,7 +35,7 @@ vi.mock("@/components/feed/PostDetail", () => ({
   ),
 }));
 vi.mock("@/components/feed/PostRailRegistrar", () => ({
-  PostRailRegistrar: () => null,
+  PostRailRegistrar: (props: unknown) => { rail(props); return null; },
 }));
 
 import {
@@ -61,6 +63,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   getFeedItemByIdAsClient.mockReset();
+  rail.mockClear();
 });
 
 afterEach(() => {
@@ -69,6 +72,15 @@ afterEach(() => {
 });
 
 describe("a permalink the server could not read", () => {
+  it("a team post recovered by Retry has no personal-author sidebar", async () => {
+    const item = pageTeamItem();
+    Object.defineProperty(item, "author", { get: () => { throw new Error("Personal author read"); } });
+    getFeedItemByIdAsClient.mockResolvedValue(item);
+    mount();
+    fireEvent.click(retryBtn()!);
+    expect(await screen.findByTestId("post-detail")).toHaveTextContent(item.id);
+    expect(rail).not.toHaveBeenCalled();
+  });
   it("says temporarily unavailable, offers Retry, and never says not found", () => {
     mount();
     expect(screen.getByRole("alert")).toHaveTextContent(POST_UNAVAILABLE_COPY);

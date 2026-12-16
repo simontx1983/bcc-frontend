@@ -14,22 +14,39 @@ import { presentationTitle } from "@/lib/format";
 import { POST_KIND_LABELS } from "@/components/feed/postBody";
 import type { FeedItem } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
+import { readPostedBy } from "@/lib/validators/team-posts";
 
 const POST_ACCENT = "#f98a1c";
 
 export function postCardData(item: FeedItem): OgCardData {
+  const identity = readFeedIdentity(item);
+  if (identity.kind === "page") {
+    const role = readPostedBy(item.posted_by)?.role;
+    return {
+      railLabel: POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase(),
+      name: identity.shareName,
+      handle: "",
+      monogramColor: POST_ACCENT,
+      initials: deriveInitials(identity.name, identity.handle ?? "") || "VT",
+      chips: role ? [{ text: role, accent: false }] : [],
+      tagline: "VALIDATOR TEAM · ON THE FLOOR",
+      fileLine: null,
+    };
+  }
+  const author = identity.author;
   const name = presentationTitle({
-    display_name: item.author.display_name ?? "",
-    handle: item.author.handle,
+    display_name: author.display_name ?? "",
+    handle: author.handle,
   });
-  const showHandle = item.author.handle !== "" && !item.author.handle.includes("@");
-  const initials = deriveInitials(item.author.display_name ?? "", item.author.handle) || "??";
+  const showHandle = author.handle !== "" && !author.handle.includes("@");
+  const initials = deriveInitials(author.display_name ?? "", author.handle) || "??";
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
 
   const chips: OgCardData["chips"] = [];
-  const tierLabel = (item.author.reputation_tier_label ?? "").trim();
+  const tierLabel = (author.reputation_tier_label ?? "").trim();
   if (tierLabel !== "") chips.push({ text: tierLabel, accent: true });
-  const rankLabel = item.author.rank_label;
+  const rankLabel = author.rank_label;
   if (typeof rankLabel === "string" && rankLabel !== "") {
     chips.push({ text: rankLabel, accent: false });
   }
@@ -37,7 +54,7 @@ export function postCardData(item: FeedItem): OgCardData {
   return {
     railLabel: kindLabel,
     name,
-    handle: showHandle ? item.author.handle : "",
+    handle: showHandle ? author.handle : "",
     monogramColor: POST_ACCENT,
     initials,
     chips,

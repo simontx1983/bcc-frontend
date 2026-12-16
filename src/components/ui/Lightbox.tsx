@@ -45,6 +45,9 @@ import Image from "next/image";
 import { Dialog } from "@/components/ui/Dialog";
 import { isWpMediaUrl } from "@/lib/media";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
+import { PagePostHeader } from "@/components/identity/PagePostHeader";
+import { TeamPostBody } from "@/components/common/TeamPostBody";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { readString } from "@/components/feed/postBody";
@@ -72,7 +75,8 @@ export function Lightbox({
   const caption = readString(item.body, "caption");
   const mentions = readMentions(item.body);
   const commentCount = item.comment_count;
-  const shareTitle = `${item.author.display_name ?? item.author.handle} on Blue Collar Crypto`;
+  const identity = readFeedIdentity(item);
+  const shareTitle = `${identity.shareName} on Blue Collar Crypto`;
   const reducedMotion = usePrefersReducedMotion();
 
   // Same jump-to-composer behavior on both surfaces — there's only ever
@@ -150,8 +154,8 @@ export function Lightbox({
           plumbing needed), a fixed-width side aside on desktop. ── */}
       <div className="flex flex-col border-t border-[var(--bcc-border)] bg-[var(--bcc-surface)] md:w-[360px] md:shrink-0 md:border-l md:border-t-0">
         <header className="hidden border-b border-[var(--bcc-border-light)] p-4 md:block">
-          <AuthorBadge
-            author={item.author}
+          {identity.kind === "member" ? <AuthorBadge
+            author={identity.author}
             size="md"
             avatarRingColor="var(--bcc-accent)"
             trailing={
@@ -162,10 +166,10 @@ export function Lightbox({
                 {formatRelativeTime(item.posted_at)}
               </time>
             }
-          />
+          /> : <PagePostHeader identity={identity} postedBy={item.posted_by} />}
           {caption !== null && (
             <p className="mt-3 font-serif text-[var(--bcc-text)] whitespace-pre-line break-words">
-              {renderTextWithMentions(caption, mentions)}
+              {identity.kind === "page" ? <TeamPostBody body={caption} links={item.body_links} /> : renderTextWithMentions(caption, mentions)}
             </p>
           )}
         </header>

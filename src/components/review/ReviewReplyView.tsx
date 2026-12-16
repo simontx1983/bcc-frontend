@@ -18,6 +18,9 @@ import type { Route } from "next";
 import type { ReactNode } from "react";
 
 import { Avatar } from "@/components/identity/Avatar";
+import { PostedByLine } from "@/components/identity/PostedByLine";
+import { TeamPostBody } from "@/components/common/TeamPostBody";
+import { isTeamPost } from "@/lib/validators/team-posts";
 import type { ReviewReply, ReviewReplyPageAuthor } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatRelativeTime } from "@/lib/format";
 
@@ -64,10 +67,11 @@ export function ReviewReplyView({
   children?: ReactNode;
 }) {
   const tone = TONE[surface];
+  const teamPost = isTeamPost(reply.posted_by);
   const from =
     reply.author_kind === "page"
       ? { label: reply.page.name, href: pageReplyHref(reply.page), page: reply.page }
-      : {
+      : teamPost ? { label: "Validator team", href: null, page: null } : {
           label: `@${reply.author.handle.toUpperCase()}`,
           href: `/u/${encodeURIComponent(reply.author.handle)}`,
           page: null,
@@ -114,11 +118,12 @@ export function ReviewReplyView({
           </>
         )}
       </Line>
+      <PostedByLine postedBy={reply.posted_by} surface={surface} as={compact ? "span" : "p"} linked={!compact} />
       <Line
         className={`mt-1 block whitespace-pre-line font-serif ${tone.body} ${compact ? "line-clamp-2" : ""}`}
         style={{ fontSize: "14px", lineHeight: 1.5 }}
       >
-        {reply.body}
+        {teamPost ? <TeamPostBody body={reply.body} links={reply.body_links} linkable={!compact} /> : reply.body}
       </Line>
       {children}
     </Box>

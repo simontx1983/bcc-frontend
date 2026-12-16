@@ -31,6 +31,9 @@ import { formatRelativeTime } from "@/lib/format";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
+import { PagePostHeader } from "@/components/identity/PagePostHeader";
+import { TeamPostBody } from "@/components/common/TeamPostBody";
 
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
 
@@ -178,6 +181,7 @@ interface BlogPostBodyProps {
 }
 
 function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
+  const identity = readFeedIdentity(item);
   const title    = readString(item.body, "title") ?? "";
   const excerpt  = readString(item.body, "excerpt") ?? "";
   const fullText = readString(item.body, "full_text") ?? "";
@@ -186,6 +190,15 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
   const chainTags = readChainTags(item.body);
   const disclosure = readDisclosure(item.body);
   const sources = readSources(item.body);
+
+  if (identity.kind === "page") {
+    return (
+      <article id={item.id} className="bcc-panel flex flex-col gap-5 px-6 py-6">
+        <PagePostHeader identity={identity} postedBy={item.posted_by} />
+        <p className="whitespace-pre-wrap break-words font-serif text-bcc-text"><TeamPostBody body={fullText || excerpt} links={item.body_links} /></p>
+      </article>
+    );
+  }
 
   return (
     <article id={item.id} className="bcc-panel flex flex-col gap-5 px-6 py-6">
@@ -228,7 +241,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
 
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
-            @{item.author.handle}
+            @{identity.author.handle}
           </span>
           <div className="flex items-baseline gap-3">
             {onEdit !== undefined && (

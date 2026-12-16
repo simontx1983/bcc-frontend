@@ -43,6 +43,13 @@ import { ROTATOR_MAX_ITEMS } from "@/lib/api/announcement-endpoints";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useAnnouncementRotator } from "@/hooks/useAnnouncements";
 import type { Announcement } from "@/lib/api/types";
+import { PostedByLine } from "@/components/identity/PostedByLine";
+import { isTeamPost } from "@/lib/validators/team-posts";
+
+export const BAR_SOURCE_COPY = {
+  owner: "Update from the validator operator.",
+  team: "Update from the validator's team.",
+} as const;
 
 /** Contract cadence for automatic advance. */
 export const ROTATE_INTERVAL_MS = 8000;
@@ -392,12 +399,13 @@ function AnnouncementSlide({ announcement }: { announcement: Announcement }) {
         style={{ fontSize: "11px", marginBottom: "6px" }}
         data-testid="announcement-bar-source"
       >
-        Update from the validator operator.
+        {isTeamPost(announcement.posted_by) ? BAR_SOURCE_COPY.team : BAR_SOURCE_COPY.owner}
       </p>
 
       <h3 className="bcc-stencil text-bcc-text" style={{ fontSize: "20px", lineHeight: 1.15 }}>
         {title}
       </h3>
+      <PostedByLine postedBy={announcement.posted_by} surface="panel" />
       <p
         className="font-serif text-bcc-text-secondary"
         style={{ fontSize: "15px", lineHeight: 1.5, marginTop: "6px" }}

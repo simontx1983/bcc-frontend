@@ -17,6 +17,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { BccApiError } from "@/lib/api/types";
 
+// The page-safe blog identity header reuses Avatar's media policy.
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+
 const refetch = { blog: vi.fn(), followers: vi.fn() };
 const fetchNextPage = vi.fn();
 

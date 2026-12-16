@@ -29,6 +29,17 @@ export function safeUrlTransform(url: string): string {
   return ALLOWED_URL_SCHEMES.has(scheme[1].toLowerCase()) ? sanitized : "";
 }
 
+/** Absolute HTTP(S) metadata only; the existing Markdown URL behavior is unchanged. */
+export function isWebUrl(url: string): boolean {
+  if (!/^https?:\/\//i.test(url) || /[\u0000-\u0020\u007f]/.test(url) || safeUrlTransform(url) === "") return false;
+  try {
+    const parsed = new URL(url);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A fixed, never-resolvable base for deciding "is this on our own site".
  * Fixed rather than `location` so the answer is the same in SSR.

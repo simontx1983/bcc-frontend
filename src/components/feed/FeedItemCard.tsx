@@ -30,6 +30,9 @@ import {
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
 import { PageContextLine } from "@/components/feed/PageContextLine";
+import { PagePostHeader } from "@/components/identity/PagePostHeader";
+import { TeamPostBody } from "@/components/common/TeamPostBody";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
 import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
@@ -56,11 +59,13 @@ function FeedItemCardImpl({
   canInteract?: boolean;
 }) {
   const router = useRouter();
+  const identity = readFeedIdentity(item);
+  const teamPost = identity.kind === "page";
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
-  const isReview  = item.post_kind === "review";
-  const isBlog    = item.post_kind === "blog_excerpt";
-  const isPhoto   = item.post_kind === "photo";
-  const isGif     = item.post_kind === "gif";
+  const isReview  = !teamPost && item.post_kind === "review";
+  const isBlog    = !teamPost && item.post_kind === "blog_excerpt";
+  const isPhoto   = !teamPost && item.post_kind === "photo";
+  const isGif     = !teamPost && item.post_kind === "gif";
   // Status / fallback kinds use the generic body-summary derivation.
   // Review / blog / photo / gif have their own structured bodies that
   // render captions inline alongside the media, so we suppress the
@@ -179,15 +184,15 @@ function FeedItemCardImpl({
         avatar render at the same scale/treatment.
       */}
       <header>
-        <AuthorBadge
-          author={item.author}
+        {identity.kind === "member" ? <AuthorBadge
+          author={identity.author}
           size="md"
           avatarRingColor="var(--bcc-accent)"
           nameStyle="caps"
           chip="trust"
           meta={meta}
           trailing={trailing}
-        />
+        /> : <PagePostHeader identity={identity} postedBy={item.posted_by} meta={meta} trailing={trailing} />}
       </header>
 
       {/*
@@ -219,12 +224,12 @@ function FeedItemCardImpl({
         </p>
       )}
 
-      <PageContextLine context={item.page_context} />
+      {!teamPost && <PageContextLine context={item.page_context} />}
 
       <div className="flex flex-col gap-3">
         {isReview && <ReviewBody body={item.body} />}
 
-        {isBlog && <BlogExcerptBody body={item.body} authorHandle={item.author.handle} />}
+        {isBlog && identity.kind === "member" && <BlogExcerptBody body={item.body} authorHandle={identity.author.handle} />}
 
         {isPhoto && <PhotoBody item={item} />}
 
@@ -239,7 +244,7 @@ function FeedItemCardImpl({
               so passing an empty mentions array renders the plain
               text unchanged.
             */}
-            {renderTextWithMentions(summary, readMentions(item.body))}
+            {teamPost ? <TeamPostBody body={summary} links={item.body_links} /> : renderTextWithMentions(summary, readMentions(item.body))}
           </p>
         )}
 
@@ -252,7 +257,7 @@ function FeedItemCardImpl({
         commentCount={commentCount}
         onComment={() => router.push(`${selfHref}?intent=comment` as Route)}
         commentTitle="Open comments, focus the composer"
-        shareTitle={`${item.author.display_name ?? item.author.handle} on Blue Collar Crypto`}
+        shareTitle={`${identity.shareName} on Blue Collar Crypto`}
         timestamp={item.posted_at}
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}
       />

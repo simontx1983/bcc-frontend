@@ -17,8 +17,13 @@ import type React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BccApiError } from "@/lib/api/types";
+import type { FeedItem } from "@/lib/api/types";
+import { legacyMemberItem, pageTeamItem } from "@/lib/validators/team-reader-fixtures";
 
 const getFeedItemById = vi.hoisted(() => vi.fn());
+const rail = vi.hoisted(() => vi.fn());
+const cached = vi.hoisted(() => ({ value: null as FeedItem | null }));
+vi.mock("@/hooks/useCachedFeedItemByPath", () => ({ useCachedFeedItemByPath: () => cached.value }));
 
 vi.mock("next-auth", () => ({ getServerSession: async () => null }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
@@ -33,7 +38,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/components/feed/PostBackButton", () => ({ PostBackButton: () => null }));
-vi.mock("@/components/feed/PostRailRegistrar", () => ({ PostRailRegistrar: () => null }));
+vi.mock("@/components/feed/PostRailRegistrar", () => ({ PostRailRegistrar: (props: unknown) => { rail(props); return null; } }));
 vi.mock("@/components/feed/PostDetail", () => ({
   PostDetail: ({ item }: { item: { id: string } }) => (
     <p data-testid="post-detail">{item.id}</p>
@@ -47,6 +52,8 @@ vi.mock("@/components/feed/PostUnavailable", () => ({
 
 import PostByShortcodePage from "@/app/(main)/(detail)/u/[handle]/post/[shortcode]/page";
 import PostPage from "@/app/(main)/(detail)/post/[id]/page";
+import PostLoading from "@/app/(main)/(detail)/post/[id]/loading";
+import PostByShortcodeLoading from "@/app/(main)/(detail)/u/[handle]/post/[shortcode]/loading";
 
 type Run = (intent?: string) => Promise<React.ReactElement>;
 
@@ -74,9 +81,46 @@ const ROUTES: Array<{ name: string; routeId: string; run: Run }> = [
 afterEach(() => {
   cleanup();
   getFeedItemById.mockReset();
+  rail.mockClear();
+  cached.value = null;
+});
+
+describe.each([PostLoading, PostByShortcodeLoading])("cached permalink shell %s", (Loading) => {
+  it("renders a cached team page without registering a personal author", () => {
+    const item = pageTeamItem();
+    Object.defineProperty(item, "author", { get: () => { throw new Error("Personal author read"); } });
+    cached.value = item;
+    render(<Loading />);
+    expect(screen.getByTestId("post-detail")).toHaveTextContent(item.id);
+    expect(rail).not.toHaveBeenCalled();
+  });
+
+  it("retains the cached legacy member sidebar", () => {
+    const item = legacyMemberItem();
+    cached.value = item;
+    render(<Loading />);
+    expect(rail).toHaveBeenCalledWith({ author: item.author, feedId: item.id });
+  });
+
+  it("does not register a legacy person from malformed cached team metadata", () => {
+    const item = Object.assign(legacyMemberItem(), { posted_by: "malformed" });
+    Object.defineProperty(item, "author", { get: () => { throw new Error("Personal author read"); } });
+    cached.value = item;
+    render(<Loading />);
+    expect(screen.getByTestId("post-detail")).toHaveTextContent(item.id);
+    expect(rail).not.toHaveBeenCalled();
+  });
 });
 
 describe.each(ROUTES)("$name", ({ routeId, run }) => {
+  it("a team page post never registers a personal-author sidebar", async () => {
+    const item = pageTeamItem();
+    Object.defineProperty(item, "author", { get: () => { throw new Error("Personal author read"); } });
+    getFeedItemById.mockResolvedValue(item);
+    render(await run());
+    expect(screen.getByTestId("post-detail")).toHaveTextContent(item.id);
+    expect(rail).not.toHaveBeenCalled();
+  });
   it("a 503 renders the retry state in place, for this route's id", async () => {
     getFeedItemById.mockRejectedValue(
       new BccApiError("bcc_unavailable", "This post is temporarily unavailable.", 503, null),

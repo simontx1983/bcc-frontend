@@ -26,6 +26,8 @@ import { RankChip } from "@/components/profile/RankChip";
 import { useHotFeedPeek, type HotFeedPeekSeed } from "@/hooks/useFeed";
 import { formatRelativeTime } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
+import { readFeedIdentity } from "@/lib/validators/feed-identity";
+import { readPostedBy } from "@/lib/validators/team-posts";
 
 function peekBodyText(item: FeedItem): string {
   const summary = deriveBodySummary(item);
@@ -39,7 +41,10 @@ function peekBodyText(item: FeedItem): string {
 }
 
 function PeekCard({ item }: { item: FeedItem }) {
-  const name = item.author.display_name ?? item.author.handle;
+  const identity = readFeedIdentity(item);
+  const name = identity.kind === "member" ? identity.author.display_name ?? identity.author.handle : identity.name;
+  const avatar = identity.kind === "member" ? identity.author.avatar_url : identity.avatarUrl;
+  const teamRole = identity.kind === "page" ? readPostedBy(item.posted_by)?.role : null;
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   const body = peekBodyText(item);
   const stokeCount = item.reactions.stoke_count ?? 0;
@@ -48,22 +53,22 @@ function PeekCard({ item }: { item: FeedItem }) {
     <Link href={item.links.self as Route} className="bcc-ldg-pcard">
       <div className="bcc-ldg-pc-head">
         <span className="bcc-ldg-pc-av" aria-hidden>
-          {item.author.avatar_url !== undefined && item.author.avatar_url !== "" ? (
+          {avatar !== undefined && avatar !== null && avatar !== "" ? (
             // eslint-disable-next-line @next/next/no-img-element -- remote PeepSo avatar, no per-tenant remotePatterns allow-list
-            <img src={item.author.avatar_url} alt="" className="h-full w-full object-cover" />
+            <img src={avatar} alt="" className="h-full w-full object-cover" />
           ) : (
             initial
           )}
         </span>
         <div className="bcc-ldg-pc-id">
           <div className="bcc-ldg-pc-nm">{name}</div>
-          <div className="bcc-ldg-pc-hd">@{item.author.handle}</div>
+          <div className="bcc-ldg-pc-hd">{identity.kind === "member" ? `@${identity.author.handle}` : teamRole ? `Validator team · ${teamRole}` : "Validator team"}</div>
         </div>
-        {item.author.rank_label !== undefined && item.author.rank_label !== null && item.author.rank_label !== "" && (
+        {identity.kind === "member" && identity.author.rank_label !== undefined && identity.author.rank_label !== null && identity.author.rank_label !== "" && (
           <RankChip
-            reputationTier={item.author.reputation_tier ?? null}
-            tierLabel={item.author.reputation_tier_label ?? null}
-            rankLabel={item.author.rank_label}
+            reputationTier={identity.author.reputation_tier ?? null}
+            tierLabel={identity.author.reputation_tier_label ?? null}
+            rankLabel={identity.author.rank_label}
             size="compact"
             className="bcc-ldg-pc-rank"
           />

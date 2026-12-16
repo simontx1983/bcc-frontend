@@ -12,7 +12,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { FeedItem } from "@/lib/api/types";
+import type { FeedMemberItem } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -32,7 +32,7 @@ vi.mock("@/components/feed/CommentDrawer", () => ({ CommentDrawer: () => null })
 const { PostDetail } = await import("@/components/feed/PostDetail");
 const { AuthorBadge } = await import("@/components/identity/AuthorBadge");
 
-const ITEM = {
+const ITEM: FeedMemberItem = {
   id: "feed_1",
   post_kind: "status",
   external_id: 100,
@@ -56,7 +56,7 @@ const ITEM = {
   comment_count: 0,
   permissions: {},
   links: { self: "/u/anvil/post/ABCDEFGH", author: "/u/anvil" },
-} as unknown as FeedItem;
+};
 
 function mount(node: ReactNode) {
   return render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);

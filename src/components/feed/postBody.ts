@@ -74,9 +74,9 @@ export const POST_KIND_LABELS: Record<string, string> = {
  * currently holds one entry, so every other kind's behaviour is
  * byte-identical.
  *
- * KEPT for announcements: the comment control (it navigates to the
- * permalink, where the discussion lives), Share, the permalink itself and
- * the announcement bar. Only the engagement signals go.
+ * KEPT for announcements: Share, the safe server-supplied canonical notice
+ * link and the announcement bar. Generic post discussion is not a notice
+ * surface (contract §4.32.8).
  */
 export const KINDS_WITHOUT_ENGAGEMENT: readonly string[] = ["announcement"];
 

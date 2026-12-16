@@ -145,11 +145,11 @@ describe("announcement engagement suppression — contract §4.32.15", () => {
     bar.unmount();
   });
 
-  it("keeps the comment control, Share and the permalink for an announcement", () => {
+  it("links to the canonical announcement and keeps Share without generic discussion", () => {
     const bar = renderBar("announcement");
-    // Kept per §4.32.15: the comment control navigates to the permalink,
-    // which is where the discussion lives.
-    expect(bar.q.getByLabelText("Comments")).toBeTruthy();
+    expect(bar.q.queryByLabelText("Comments")).toBeNull();
+    expect(bar.q.getByRole("link", { name: "Read announcement" }))
+      .toHaveAttribute("href", "/v/blacksmith-node/a/4471");
     expect(bar.q.getByLabelText("Share post")).toBeTruthy();
     bar.unmount();
   });
