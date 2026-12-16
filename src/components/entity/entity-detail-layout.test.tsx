@@ -366,8 +366,9 @@ describe("5. tabs", () => {
     renderPage(card());
     fireEvent.click(screen.getByRole("tab", { name: "On-chain" }));
     const panel = screen.getByRole("tabpanel");
-    // The figures Facts does not show (SIGNALS: uptime, total stake, self stake).
-    expect(within(panel).getByText("RECENT UPTIME")).toBeInTheDocument();
+    // The figures Facts does not show (SIGNALS: total stake, self stake). The
+    // uptime cell is hidden while the server's figure is not reliable.
+    expect(within(panel).queryByText("RECENT UPTIME")).toBeNull();
     expect(within(panel).getByText("TOTAL STAKE")).toBeInTheDocument();
     expect(within(panel).getByText("SELF STAKE")).toBeInTheDocument();
     cleanup();
