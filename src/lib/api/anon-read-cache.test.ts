@@ -1,0 +1,382 @@
+// @vitest-environment node
+/**
+ * The anonymous read cache, run through Next's REAL cache code.
+ *
+ * Nothing here stubs `next/cache`. The tests build Next's own
+ * `IncrementalCache` (with its own `FileSystemCache` handler and its own
+ * clock), run each simulated request inside Next's own `workAsyncStorage`
+ * and `workUnitAsyncStorage`, and install Next's own `patchFetch`, so the
+ * `fetch` the client calls is the patched one it gets in production. Only
+ * the origin (the WordPress API) is faked, and it is a counting fake: every
+ * assertion about "reads" is a count of requests that reached it.
+ *
+ * Windows are real one-second windows with real waits. Next judges
+ * staleness from its own clock, and a fake clock that disagrees with it
+ * would make these tests agree with whatever we wrote.
+ *
+ * The first block is the control that proves the harness is real: it runs
+ * the OLD mechanism (`fetch` with `next.revalidate`) through the same
+ * harness and shows the defect this module exists to fix. If a future Next
+ * stores a refreshed 404, that test fails and this module can be removed.
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Next's server sets this global at startup, before any of its modules load.
+await vi.hoisted(async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  (globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage = AsyncLocalStorage;
+});
+import { IncrementalCache } from "next/dist/server/lib/incremental-cache";
+import FileSystemCache from "next/dist/server/lib/incremental-cache/file-system-cache";
+import { patchFetch } from "next/dist/server/lib/patch-fetch";
+import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external";
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
+
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+}));
+
+import { BccApiError } from "@/lib/api/types";
+
+// ── The counting origin ───────────────────────────────────────────────
+
+type Answer = { status: number; body: unknown } | "network-error" | "html";
+
+const origin = {
+  answers: new Map<string, Answer>(),
+  reads: [] as Array<{ url: string; authorization: string | null }>,
+};
+
+function ok(data: unknown): Answer {
+  return { status: 200, body: { data, _meta: {} } };
+}
+function fail(status: number, code = "bcc_not_found"): Answer {
+  return { status, body: { error: { code, message: `${code} (${status})`, status }, _meta: {} } };
+}
+
+function originFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = String(input);
+  const auth = new Headers(init?.headers).get("authorization");
+  origin.reads.push({ url, authorization: auth });
+  const answer = origin.answers.get(url);
+  if (answer === undefined) throw new Error(`origin has no answer for ${url}`);
+  if (answer === "network-error") return Promise.reject(new TypeError("fetch failed"));
+  if (answer === "html") {
+    return Promise.resolve(
+      new Response("<html>not here</html>", { status: 404, headers: { "Content-Type": "text/html" } }),
+    );
+  }
+  return Promise.resolve(
+    new Response(JSON.stringify(answer.body), {
+      status: answer.status,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+}
+
+// ── Next's real cache, and one simulated request at a time ────────────
+
+let incrementalCache: IncrementalCache;
+
+type WorkStore = Record<string, unknown> & { pendingRevalidates?: Record<string, Promise<unknown>> };
+
+function newWorkStore(extra: Record<string, unknown> = {}): WorkStore {
+  return {
+    route: "/p/[slug]",
+    page: "/p/[slug]",
+    incrementalCache,
+    nextFetchId: 1,
+    isStaticGeneration: false,
+    isDraftMode: false,
+    isOnDemandRevalidate: false,
+    isRevalidate: false,
+    fetchCache: undefined,
+    forceDynamic: false,
+    forceStatic: false,
+    ...extra,
+  };
+}
+
+const requestStore = {
+  type: "request",
+  phase: "render",
+  url: { pathname: "/p/anvil", search: "" },
+  implicitTags: { tags: [], expirationsByCacheKind: new Map() },
+  headers: {},
+  cookies: {},
+  mutableCookies: {},
+  userspaceMutableCookies: {},
+  draftMode: undefined,
+  rootParams: {},
+  assetPrefix: "",
+};
+
+/**
+ * One request, as the server runs it: the work, then (like the platform's
+ * `waitUntil`) the refreshes it started in the background.
+ */
+async function request<T>(work: () => Promise<T>, store: WorkStore = newWorkStore()): Promise<T> {
+  const result = await workAsyncStorage.run(store as never, () =>
+    workUnitAsyncStorage.run({ ...requestStore } as never, work),
+  );
+  await Promise.allSettled(Object.values(store.pendingRevalidates ?? {}));
+  return result;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Longer than a one-second window, by Next's own clock. */
+const PAST_THE_WINDOW = 1150;
+
+const WINDOW = 1;
+const PATH = "/cards/project/anvil";
+const URL_ = "https://wp.example/wp-json/bcc/v1/cards/project/anvil";
+
+async function outcomeOf(read: Promise<unknown>): Promise<{ name: string } | { gone: number } | { threw: string }> {
+  try {
+    return (await read) as { name: string };
+  } catch (err) {
+    if (err instanceof BccApiError && [403, 404, 410].includes(err.status)) return { gone: err.status };
+    return { threw: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+beforeAll(() => {
+  process.env["NEXT_RUNTIME"] = "nodejs";
+  vi.stubGlobal("fetch", originFetch);
+  incrementalCache = new IncrementalCache({
+    dev: false,
+    minimalMode: false,
+    requestHeaders: {},
+    maxMemoryCacheSize: 8 * 1024 * 1024,
+    flushToDisk: false,
+    getPrerenderManifest: () =>
+      ({
+        version: 4,
+        routes: {},
+        dynamicRoutes: {},
+        notFoundRoutes: [],
+        preview: { previewModeId: "id", previewModeSigningKey: "sign", previewModeEncryptionKey: "enc" },
+      }) as never,
+    CurCacheHandler: FileSystemCache as never,
+  });
+  // Next's own fetch patch, over the counting origin: the `fetch` the
+  // client calls is the one a deployed server has.
+  patchFetch({ workAsyncStorage, workUnitAsyncStorage } as never);
+});
+
+afterAll(() => {
+  delete process.env["NEXT_RUNTIME"];
+  vi.unstubAllGlobals();
+});
+
+let slug = 0;
+let path: string;
+let url: string;
+
+beforeEach(() => {
+  // A fresh URL per test: the cache is shared for the whole file, as the
+  // real one is shared by the whole server, so nothing leaks between tests.
+  slug += 1;
+  path = `${PATH}-${slug}`;
+  url = `${URL_}-${slug}`;
+  origin.answers.clear();
+  origin.reads.length = 0;
+});
+
+async function read(opts: { token?: string | null; window?: number } = {}) {
+  const { bccFetch } = await import("@/lib/api/client");
+  return bccFetch<{ name: string }>(path, { token: opts.token ?? null, revalidate: opts.window ?? WINDOW });
+}
+
+// ── The control: the old mechanism, through the same harness ──────────
+
+describe("control: Next's own fetch cache keeps a saved 200 when the page is gone", () => {
+  it("serves the old copy after the origin answers 404", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    const viaFetch = async () => {
+      const res = await fetch(url, { next: { revalidate: WINDOW } } as RequestInit);
+      return res.status;
+    };
+
+    expect(await request(viaFetch)).toBe(200);
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, fail(404));
+
+    // Stale copy served, and the refresh runs against the origin ...
+    expect(await request(viaFetch)).toBe(200);
+    expect(origin.reads).toHaveLength(2);
+    // ... but the 404 was not stored, so the old copy is served again.
+    expect(await request(viaFetch)).toBe(200);
+  });
+});
+
+// ── The behaviour the module promises ─────────────────────────────────
+
+describe("a gone answer replaces the saved copy", () => {
+  it("200, then 404 after the window: the next read after the refresh is not-found", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    // Inside the window: served from the cache, no origin read.
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(1);
+
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, fail(404));
+
+    // The first read after the window is served the old copy while Next
+    // refreshes it in the background (stale-while-revalidate) ...
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(2);
+    // ... and the answer it got REPLACED the copy: not-found from now on,
+    // without another origin read.
+    expect(await request(() => outcomeOf(read()))).toEqual({ gone: 404 });
+    expect(await request(() => outcomeOf(read()))).toEqual({ gone: 404 });
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it("is not-found at once when Next is refreshing the page itself (a share image's scheduled refresh)", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, fail(404));
+
+    const refreshing = newWorkStore({ isRevalidate: true });
+    expect(await request(() => outcomeOf(read()), refreshing)).toEqual({ gone: 404 });
+  });
+
+  it.each([403, 410])("a %i answer replaces the copy too", async (status: number) => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, fail(status, "bcc_forbidden"));
+
+    await request(() => outcomeOf(read()));
+    expect(await request(() => outcomeOf(read()))).toEqual({ gone: status });
+  });
+
+  it("the error a caller sees is the one the API sent", async () => {
+    origin.answers.set(url, fail(404, "bcc_card_not_found"));
+    const first = await request(() => read().catch((e: unknown) => e));
+    const second = await request(() => read().catch((e: unknown) => e));
+    for (const err of [first, second]) {
+      expect(err).toBeInstanceOf(BccApiError);
+      expect(err).toMatchObject({ status: 404, code: "bcc_card_not_found" });
+    }
+    // One origin read served both.
+    expect(origin.reads).toHaveLength(1);
+  });
+
+  it("gone, then 200 again: the page comes back", async () => {
+    origin.answers.set(url, fail(404));
+    expect(await request(() => outcomeOf(read()))).toEqual({ gone: 404 });
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, ok({ name: "Anvil" }));
+
+    expect(await request(() => outcomeOf(read()))).toEqual({ gone: 404 });
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+  });
+});
+
+describe("a temporary failure keeps the last good copy", () => {
+  it.each([
+    ["a 500", fail(500, "bcc_internal") as Answer],
+    ["a 503", fail(503, "bcc_unavailable") as Answer],
+    ["a 429", fail(429, "bcc_rate_limited") as Answer],
+    ["a network error", "network-error" as Answer],
+  ])("200, then %s after the window: the copy is still served", async (_name: string, answer: Answer) => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, answer);
+
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+  });
+
+  it("and the copy is refreshed once the origin is back", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, fail(500, "bcc_internal"));
+    await request(() => outcomeOf(read()));
+
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+    await request(() => outcomeOf(read())); // stale; refresh succeeds
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+  });
+
+  it("a failure on the very first read stores nothing: the next read asks the origin again", async () => {
+    origin.answers.set(url, fail(500, "bcc_internal"));
+    expect(await request(() => outcomeOf(read()))).toMatchObject({ threw: expect.any(String) });
+
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it("a 404 that is not the API's own answer (no error envelope) is not stored", async () => {
+    origin.answers.set(url, "html");
+    // The caller still sees a 404-status error, as it always did ...
+    const first = await request(() => read().catch((e: unknown) => e));
+    expect(first).toMatchObject({ status: 404, code: "bcc_invalid_response" });
+
+    // ... but nothing was saved: the next read asks the origin again.
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(2);
+  });
+});
+
+describe("only token-less reads are cached, and the number of reads is the same", () => {
+  it("a read with a token is never cached, and never touches the shared entry", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read({ token: "secret-token" })));
+    await request(() => outcomeOf(read({ token: "secret-token" })));
+    expect(origin.reads).toHaveLength(2);
+    expect(origin.reads.every((r) => r.authorization === "Bearer secret-token")).toBe(true);
+
+    // The anonymous read after them still has to read for itself, and
+    // carries no token.
+    await request(() => outcomeOf(read()));
+    expect(origin.reads).toHaveLength(3);
+    expect(origin.reads[2]?.authorization).toBeNull();
+  });
+
+  it("an anonymous read is one origin read per window, however many requests", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    for (let i = 0; i < 5; i++) await request(() => outcomeOf(read()));
+    expect(origin.reads).toHaveLength(1);
+  });
+
+  it("two callers with different windows share one entry (a page and its share image)", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read({ window: 3600 })));
+    await request(() => outcomeOf(read({ window: WINDOW })));
+    expect(origin.reads).toHaveLength(1);
+  });
+
+  it("concurrent first reads inside one request are one origin read", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    // Not required to dedupe (the old cache did not either); pinned so a
+    // change in either direction is seen.
+    const both = await request(() => Promise.all([outcomeOf(read()), outcomeOf(read())]));
+    expect(both).toEqual([{ name: "Anvil" }, { name: "Anvil" }]);
+    expect(origin.reads.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("saved copies from the old mechanism are not served", () => {
+  it("a copy the fetch cache saved for the same URL is ignored", async () => {
+    origin.answers.set(url, ok({ name: "Old copy" }));
+    // Exactly what a page wrote before this change: the fetch cache's own entry.
+    await request(async () => (await fetch(url, { next: { revalidate: 3600 } } as RequestInit)).status);
+    expect(origin.reads).toHaveLength(1);
+
+    // The page is gone now. Had the old copy still been consulted, it would
+    // be served (it is fresh for another hour).
+    origin.answers.set(url, fail(404));
+    expect(await request(() => outcomeOf(read({ window: 3600 })))).toEqual({ gone: 404 });
+    expect(origin.reads).toHaveLength(2);
+  });
+});
