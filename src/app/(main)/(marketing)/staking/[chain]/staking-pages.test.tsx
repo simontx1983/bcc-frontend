@@ -31,7 +31,7 @@ import {
   stakingPageHref,
   type StakingChainPage,
 } from "@/lib/staking/chain-pages";
-import type { LongInline } from "@/lib/long-page";
+import { longText, type LongInline } from "@/lib/long-page";
 
 import StakingChainRoute, { dynamicParams, generateMetadata, generateStaticParams } from "./page";
 
@@ -41,7 +41,7 @@ const render = async (chain: string) => renderToStaticMarkup(await StakingChainR
 
 /** Every string a page carries, in reading order. */
 function allText(page: StakingChainPage): string[] {
-  const inline = (parts: readonly LongInline[]) => parts.map((p) => (typeof p === "string" ? p : p.strong)).join("");
+  const inline = (parts: readonly LongInline[]) => longText(parts);
   return [
     page.heading,
     page.description,
@@ -55,7 +55,7 @@ function allText(page: StakingChainPage): string[] {
             ? b.items.map(inline)
             : b.kind === "link"
               ? [b.label]
-              : [...b.head, ...b.rows.flat().map((c) => (typeof c === "string" ? c : c.label))],
+              : [...b.head, ...b.rows.flat().map(longText)],
       ),
     ]),
     ...page.questions.flatMap((q) => [q.question, q.answer]),
@@ -86,6 +86,12 @@ describe("the staking routes", () => {
     }
   });
 
+  it("name a page by its address in the breadcrumbs, never by a chain slug that differs", async () => {
+    const html = await render("cronos-pos");
+    expect(html).toContain("https://bluecollarcrypto.io/staking/cronos-pos");
+    expect(html).not.toContain("/staking/cryptoorgchain");
+  });
+
   it("forward a chain's slug to its page wherever the two differ", () => {
     const moved = STAKING_CHAIN_SLUGS.filter((slug) => STAKING_CHAIN_PAGES[slug].address !== slug);
     expect(moved).toEqual(["cryptoorgchain"]);
@@ -112,10 +118,16 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
   it("puts the heading, the byline, the text and the links in the HTML", async () => {
     const html = await render(address);
     expect(html).toContain(`<h1 id="page-title"`);
-    expect(html).toContain(page.heading);
     expect(html).toContain(STAKING_BYLINE);
-    for (const s of page.sections) expect(html).toContain(s.heading);
-    for (const q of page.questions) expect(html).toContain(q.question.replace(/'/g, "&#x27;"));
+    // By their words: a hyphenated one is wrapped so it can't break over two lines.
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const headings = [...doc.querySelectorAll("h1, h2, h3")].map((h) => h.textContent);
+    for (const words of [page.heading, ...page.sections.map((s) => s.heading), ...page.questions.map((q) => q.question)]) {
+      expect(headings).toContain(words);
+    }
+    for (const word of page.heading.match(/\S+-\S+/g) ?? []) {
+      expect(doc.querySelector("h1 span.whitespace-nowrap")?.textContent).toBe(word);
+    }
     for (const n of page.next) {
       expect(html).toContain(`href="${n.href.replace(/&/g, "&amp;")}"`);
       expect(html).toContain(n.label);
