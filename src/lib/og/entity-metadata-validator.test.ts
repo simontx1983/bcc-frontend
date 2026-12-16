@@ -54,6 +54,11 @@ describe("a validator's title", () => {
     expect(meta.title).toBe("Everstake (@everstake): Osmosis validator");
   });
 
+  it("a chain the server has switched off keeps its name on its validators' pages", async () => {
+    const meta = await build({ name: "KujiDAO", claim_target: { ...CLAIM_TARGET, chain_slug: "kujira" } });
+    expect(meta.title).toBe("KujiDAO: Kujira validator");
+  });
+
   it("no chain on the card: the kind alone, never a guess from the slug", async () => {
     const meta = await build({ claim_target: null });
     expect(meta.title).toBe("Everstake: validator");
