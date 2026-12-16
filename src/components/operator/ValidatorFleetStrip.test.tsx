@@ -1,5 +1,5 @@
 /**
- * The "Your fleet" strip: a summary of rows the page already holds. It
+ * The "Your validators" strip: a summary of rows the page already holds. It
  * appears from two validators, is not interactive, and says nothing about
  * current set membership. Fixtures only.
  */
@@ -49,7 +49,7 @@ describe("when it shows", () => {
         ]}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Your fleet" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your validators" })).toBeInTheDocument();
     const tiles = screen.getAllByRole("listitem");
     expect(tiles).toHaveLength(2);
     expect(within(tiles[0]!).getByText("Osmosis")).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("the no-page line", () => {
 
   it("is singular for one", () => {
     render(<ValidatorFleetStrip rows={[row({ page_id: null, page_slug: null }), row()]} />);
-    expect(screen.getByText("1 VALIDATOR HAS NO PUBLIC PAGE YET. NOTHING IS LOST.")).toBeInTheDocument();
+    expect(screen.getByText("1 validator has no public page yet.")).toBeInTheDocument();
   });
 
   it("is plural for several", () => {
@@ -78,7 +78,28 @@ describe("the no-page line", () => {
         rows={[row({ page_id: null, page_slug: null }), row({ page_id: null, page_slug: null }), row()]}
       />,
     );
-    expect(screen.getByText("2 VALIDATORS HAVE NO PUBLIC PAGE YET. NOTHING IS LOST.")).toBeInTheDocument();
+    expect(screen.getByText("2 validators have no public page yet.")).toBeInTheDocument();
+  });
+});
+
+describe("a count and its word stay together", () => {
+  it("joins each count to its word with a non-breaking space, in the tiles, the tally and the no-page line", () => {
+    const { container } = render(
+      <ValidatorFleetStrip
+        rows={[row({ chain: osmosis }), row(), row({ page_id: null, page_slug: null }), row({ chain_reported_status: "jailed" })]}
+      />,
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("1\u00a0VALIDATOR");
+    expect(text).toContain("3\u00a0VALIDATORS");
+    expect(text).toContain("3\u00a0ACTIVE");
+    expect(text).toContain("1\u00a0JAILED");
+    expect(text).toContain("1\u00a0validator has no public page yet.");
+    cleanup();
+    const several = render(
+      <ValidatorFleetStrip rows={[row({ page_id: null, page_slug: null }), row({ page_id: null, page_slug: null })]} />,
+    );
+    expect(several.container.textContent).toContain("2\u00a0validators have no public page yet.");
   });
 });
 
@@ -92,11 +113,10 @@ describe("what it never is", () => {
     expect(container.querySelector("a, button, input, select, textarea, [onclick], [tabindex]")).toBeNull();
   });
 
-  it("makes no claim about the current set: only the required note may name it, and only to deny it", () => {
+  it("says nothing about set membership or health anywhere, and keeps the note", () => {
     const { container } = render(<ValidatorFleetStrip rows={rows()} />);
-    const text = (container.textContent ?? "").replace(FLEET_REPORTED_NOTE, "");
-    expect(text).not.toMatch(/active set|current set|healthy|attention|warning|alert/i);
-    expect(container.textContent).toContain(FLEET_REPORTED_NOTE);
+    expect(container.textContent).not.toMatch(/active set|current set|healthy|attention|warning|alert|nothing is lost/i);
+    expect(container.textContent).toContain("This is what each chain last reported. It may have changed since.");
   });
 
   it("does not colour a status (no good or bad treatment)", () => {

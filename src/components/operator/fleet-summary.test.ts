@@ -1,5 +1,5 @@
 /**
- * summarizeFleet: the numbers behind the "Your fleet" strip, from the rows
+ * summarizeFleet: the numbers behind the "Your validators" strip, from the rows
  * the page already holds. Fixtures only.
  */
 

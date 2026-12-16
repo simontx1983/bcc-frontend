@@ -1,5 +1,5 @@
 /**
- * /me/validator-pages: the "Your fleet" strip appears from two claimed
+ * /me/validator-pages: the "Your validators" strip appears from two claimed
  * validators, sits above the owned-pages list, and never appears on the
  * empty or error states. The page runs for real against a stubbed
  * `getMeValidatorPages`. Fixtures only.
@@ -69,14 +69,14 @@ describe("/me/validator-pages: the fleet strip", () => {
   it("one claimed validator: the page is as it was, with no strip", async () => {
     getMeValidatorPages.mockResolvedValue({ items: [row()], total: 1 });
     await renderPage();
-    expect(screen.queryByRole("heading", { name: "Your fleet" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Your validators" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Owned validator pages" })).toBeInTheDocument();
   });
 
   it("two claimed validators: the strip shows, before the owned-pages heading in document order", async () => {
     getMeValidatorPages.mockResolvedValue({ items: [row(), second()], total: 2 });
     await renderPage();
-    const fleet = screen.getByRole("heading", { name: "Your fleet" });
+    const fleet = screen.getByRole("heading", { name: "Your validators" });
     const owned = screen.getByRole("heading", { name: "Owned validator pages" });
     expect(fleet.compareDocumentPosition(owned) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The strip's tiles and the chain sections below it name the same chains.
@@ -88,13 +88,13 @@ describe("/me/validator-pages: the fleet strip", () => {
     getMeValidatorPages.mockRejectedValue(new Error("boom"));
     await renderPage();
     expect(screen.getByText(/Couldn.t load your validator pages/)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Your fleet" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Your validators" })).toBeNull();
   });
 
   it("no claimed validators: the empty state and no strip", async () => {
     getMeValidatorPages.mockResolvedValue({ items: [], total: 0 });
     await renderPage();
     expect(screen.getByText("You have not claimed a validator page yet.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Your fleet" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Your validators" })).toBeNull();
   });
 });
