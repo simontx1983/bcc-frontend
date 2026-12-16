@@ -15,12 +15,20 @@ const ACTIVE_ITEM = '[aria-current="page"], [aria-pressed="true"]';
  *
  * Never below 0. Only the strip moves: there's no `scrollIntoView`, which
  * would scroll every scrollable ancestor, the page included.
+ *
+ * `inset` keeps that many pixels between the item and either edge (a
+ * focused chip keeps the row's side padding, so its focus ring isn't cut).
  */
-export function stripRevealLeft(strip: HTMLElement, item: HTMLElement, align: "nearest" | "center"): number | null {
+export function stripRevealLeft(
+  strip: HTMLElement,
+  item: HTMLElement,
+  align: "nearest" | "center",
+  inset = 0,
+): number | null {
   const s = strip.getBoundingClientRect();
   const t = item.getBoundingClientRect();
-  const pastRight = t.right - s.right;
-  const pastLeft = s.left - t.left;
+  const pastRight = t.right - (s.right - inset);
+  const pastLeft = s.left + inset - t.left;
   if (pastRight <= 0 && pastLeft <= 0) return null;
   const left =
     align === "center"

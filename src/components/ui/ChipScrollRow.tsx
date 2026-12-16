@@ -8,6 +8,12 @@
  * button) is kept in view inside the row (useScrollActiveIntoView). The
  * chips themselves can be server-rendered links.
  *
+ * A chip focused from the KEYBOARD is brought fully into view too: a
+ * browser leaves a partly visible one where it is, so its label and focus
+ * ring stayed cut off. Only `:focus-visible` focus moves the row, so a
+ * mouse click or a tap never makes it jump. It moves at once (no smooth
+ * scroll, nothing to reduce) and only the row moves, never the page.
+ *
  * On a phone the row bleeds 16px past its container on both sides, into
  * the page's side gutter (DirectoryFilterPanel drops its box there), so
  * chips scroll out to the screen's edge instead of stopping short of it.
@@ -17,9 +23,9 @@
  * anything outside it. A chip shorter than 36px would need more.
  */
 
-import { useRef, type ReactNode } from "react";
+import { useRef, type FocusEvent, type ReactNode } from "react";
 
-import { useScrollActiveIntoView } from "@/hooks/useScrollActiveIntoView";
+import { stripRevealLeft, useScrollActiveIntoView } from "@/hooks/useScrollActiveIntoView";
 
 export const CHIP_SCROLL_ROW_CLASS =
   "flex gap-x-2 gap-y-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden " +
@@ -39,8 +45,24 @@ export function ChipScrollRow({
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   useScrollActiveIntoView(rowRef, selected);
+
+  function revealFocused(event: FocusEvent<HTMLDivElement>) {
+    const row = rowRef.current;
+    const chip: HTMLElement = event.target;
+    if (row === null || chip === row || !chip.matches(":focus-visible")) return;
+    const gutter = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+    const left = stripRevealLeft(row, chip, "nearest", gutter);
+    if (left !== null) row.scrollLeft = left;
+  }
+
   return (
-    <div ref={rowRef} role="group" aria-labelledby={labelledBy} className={CHIP_SCROLL_ROW_CLASS}>
+    <div
+      ref={rowRef}
+      role="group"
+      aria-labelledby={labelledBy}
+      className={CHIP_SCROLL_ROW_CLASS}
+      onFocus={revealFocused}
+    >
       {children}
     </div>
   );
