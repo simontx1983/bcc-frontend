@@ -5,6 +5,7 @@
  */
 
 import type { OnchainSignals } from "@/lib/api/types";
+import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-count-labels";
 
 /**
  * OnchainSignalsStrip — front-face status indicator for a validator
@@ -79,7 +80,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
  * carries status + uptime; this list carries commission, self stake,
  * voting rank, total stake, delegators, and jailed-events count.
  */
-export function OnchainStatsList({ signals }: { signals: OnchainSignals }) {
+export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
   const rows: Array<{ key: string; label: string; value: string }> = [];
 
   if (signals.commission_rate !== null) {
@@ -113,14 +114,14 @@ export function OnchainStatsList({ signals }: { signals: OnchainSignals }) {
   if (signals.delegator_count !== null) {
     rows.push({
       key: "delegators",
-      label: "Delegators",
+      label: delegatorCountLabel(chainSlug),
       value: signals.delegator_count.toLocaleString(),
     });
   }
   if (signals.jailed_count !== null && signals.jailed_count > 0) {
     rows.push({
       key: "jailed",
-      label: "Jailed Events",
+      label: jailedCountLabel(chainSlug),
       value: signals.jailed_count.toLocaleString(),
     });
   }

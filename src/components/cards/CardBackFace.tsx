@@ -17,7 +17,7 @@
  * move it.
  */
 
-import { handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
+import { cardChainSlug, handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
@@ -130,9 +130,11 @@ export function CardBackFace({
             <>
               {/* Stake vocabulary is fixed and not up for debate:
                   Total Stake · Self Delegation · Delegators ·
-                  Commission · Voting Rank. */}
+                  Commission · Voting Rank. One exception: on THORChain
+                  the server's counts are bond providers and slash
+                  points, so those two rows say so (onchain-count-labels). */}
               {card.onchain_signals != null && (
-                <OnchainStatsList signals={card.onchain_signals} />
+                <OnchainStatsList signals={card.onchain_signals} chainSlug={cardChainSlug(card)} />
               )}
 
               {card.social_proof?.headline != null && (
