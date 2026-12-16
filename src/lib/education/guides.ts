@@ -35,6 +35,11 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
         name: "What is a validator?",
         line: "Who these operators are, what they do and how they get paid.",
       },
+      {
+        href: "/how-to-choose-a-validator",
+        name: "How to choose a validator",
+        line: "What to check before you pick one, and where to find the answers.",
+      },
     ],
   },
   {

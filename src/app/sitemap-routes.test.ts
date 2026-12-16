@@ -259,6 +259,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/staking/polkadot",
       "/what-is-a-validator",
       "/unstaking-times",
+      "/how-to-choose-a-validator",
       "/who-we-are",
       "/explore",
       "/explore/creators",

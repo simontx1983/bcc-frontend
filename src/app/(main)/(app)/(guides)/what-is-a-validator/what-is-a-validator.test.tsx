@@ -39,7 +39,8 @@ describe("/what-is-a-validator", () => {
     // Not every Cosmos-type chain takes stake, so the table says "most".
     expect(html).toContain("On most of these chains, part of the stake behind it can also be taken, yours included.");
     // Not every network lets an operator set it: Polkadot voted its commission to 0%.
-    expect(html).toContain("On most networks each operator sets its own, and it can change after you stake.");
+    expect(html).toContain("On most networks, the validator can keep a share of the rewards");
+    expect(html).toContain("Each operator sets its own, and it can change after you stake.");
     expect(html).toContain("<table");
     for (const network of ["Solana", "NEAR", "Polkadot", "THORChain"]) {
       expect(html).toMatch(new RegExp(`<th scope="row"[^>]*>${network}</th>`));
