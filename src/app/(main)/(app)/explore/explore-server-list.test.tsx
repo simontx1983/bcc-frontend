@@ -201,6 +201,13 @@ describe("in the browser", () => {
     expect(wire.browser).not.toHaveBeenCalled();
   });
 
+  it("opens a member's list on the page in the URL", async () => {
+    wire.session = { user: { handle: "anvil" } };
+    render(await page({ page: "3" }));
+    await screen.findAllByText("From the browser");
+    expect(wire.browser.mock.calls[0]?.[0]).toContain("&page=3&");
+  });
+
   it("loads the list when the server's read failed", async () => {
     wire.server.mockRejectedValue(new Error("down"));
     render(await page({}));
