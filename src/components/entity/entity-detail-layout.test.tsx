@@ -315,6 +315,16 @@ describe("4. the side column", () => {
     expect(within(act).getByTestId("dispute")).toBeInTheDocument();
   });
 
+  it("a never-claimed validator has no Act on this page block (no Vouch to offer, no empty box)", () => {
+    renderPage(card({ is_claimed: false, messaging: { destination: "queue", operator: null } }), {
+      side: <section aria-label="Team">team</section>,
+    });
+    const aside = screen.getByRole("complementary");
+    const blocks = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    expect(blocks).toEqual(["Standing", "About", "Facts", "Team"]);
+    expect(within(aside).queryByTestId("endorse")).toBeNull();
+  });
+
   it("Facts: status, commission, rank and delegators; never stake amounts, dates or a chain row", () => {
     renderPage(card());
     const facts = screen.getByRole("region", { name: "Facts" });
