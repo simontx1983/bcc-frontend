@@ -88,7 +88,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
           rows: [
             [
               "Cosmos Hub, Osmosis, Akash and other Cosmos-type chains",
-              "The validator can be locked out, and stake with it earns nothing until it returns. Part of the stake behind it can be taken, yours included. The rules differ by chain.",
+              "The validator can be locked out, and stake with it earns nothing until it returns. On most of these chains, part of the stake behind it can also be taken, yours included.",
             ],
             [
               "Solana",

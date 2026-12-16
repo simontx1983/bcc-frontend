@@ -36,6 +36,8 @@ describe("/what-is-a-validator", () => {
     expect(html).toContain(">What is a validator in crypto?</h1>");
     for (const s of WHAT_IS_A_VALIDATOR.sections) expect(html).toContain(escape(s.heading));
     for (const q of WHAT_IS_A_VALIDATOR.questions) expect(html).toContain(escape(q.question));
+    // Not every Cosmos-type chain takes stake, so the table says "most".
+    expect(html).toContain("On most of these chains, part of the stake behind it can also be taken, yours included.");
     expect(html).toContain("<table");
     for (const network of ["Solana", "NEAR", "Polkadot", "THORChain"]) {
       expect(html).toMatch(new RegExp(`<th scope="row"[^>]*>${network}</th>`));
