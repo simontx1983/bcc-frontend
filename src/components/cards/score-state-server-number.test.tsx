@@ -191,6 +191,43 @@ describe("CardFrontFace: a member's header chip", () => {
     expect(container.querySelector(".bcc-rank-chip")).toBeNull();
   });
 
+  it("new_member with a non-null rank_label: exactly one chip, the NEW MEMBER one", () => {
+    const { container } = renderMember({ member_state: "new_member", rank_label: "New Member" });
+    expect(screen.getAllByText("NEW MEMBER")).toHaveLength(1);
+    expect(screen.queryByText("New Member", { exact: true })).toBeNull();
+    expect(container.querySelector(".bcc-rank-chip")).toBeNull();
+  });
+
+  it.each([
+    ["risky", "Risky"],
+    ["caution", "Caution"],
+    ["neutral", "Neutral"],
+    ["trusted", "Trusted"],
+    ["elite", "Elite"],
+  ] as const)("a new member's %s tier shows beside NEW MEMBER: dot, tooltip, screen-reader text", (tier, label) => {
+    const { container } = renderMember({
+      member_state: "new_member",
+      rank_label: null,
+      reputation_tier: tier,
+      reputation_tier_label: label,
+    });
+    const chip = screen.getByText("NEW MEMBER");
+    expect(chip.getAttribute("title")).toContain(`${label} reputation tier`);
+    expect(chip.textContent).toContain(`${label} reputation tier.`);
+    const dot = chip.querySelector("span[aria-hidden]") as HTMLElement;
+    expect(dot.style.background).toContain(`--bcc-trust-${tier === "elite" ? "proven" : tier}`);
+    expect(container.querySelector(".bcc-rank-chip")).toBeNull();
+  });
+
+  it("an unknown tier band shows no dot on NEW MEMBER, never a neutral fallback", () => {
+    renderMember({
+      member_state: "new_member",
+      rank_label: null,
+      reputation_tier: "from-the-future" as unknown as Card["reputation_tier"],
+    });
+    expect(screen.getByText("NEW MEMBER").querySelector("span[aria-hidden]")).toBeNull();
+  });
+
   it("member_state new_member with a null rank_label: still the NEW MEMBER chip", () => {
     renderMember({ member_state: "new_member", rank_label: null });
     expect(screen.getByText("NEW MEMBER")).toBeInTheDocument();

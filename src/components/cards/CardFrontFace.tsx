@@ -225,7 +225,12 @@ function CardHeader({ card }: { card: Card }) {
       {showNewMember ? (
         // Above the z-5 nav overlay like the rank chip, so its title tooltip
         // shows on hover.
-        <NewMemberChip size="compact" className="relative z-[10]" />
+        <NewMemberChip
+          size="compact"
+          reputationTier={card.reputation_tier}
+          tierLabel={card.reputation_tier_label ?? ""}
+          className="relative z-[10]"
+        />
       ) : showRank ? (
         <RankChip
           reputationTier={card.reputation_tier}
