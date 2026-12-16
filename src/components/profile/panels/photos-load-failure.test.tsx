@@ -154,11 +154,11 @@ describe("AllPhotos — initial-load failure", () => {
     });
   });
 
-  it("renders the paper failure with sanitized copy", () => {
+  it("renders the failure with sanitized copy", () => {
     render(<PhotosPanel handle="ada" />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/photos are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 
@@ -281,13 +281,13 @@ describe("AlbumsGrid — first-load failure", () => {
     });
   });
 
-  it("renders the paper failure with sanitized copy", () => {
+  it("renders the failure with sanitized copy", () => {
     render(<PhotosPanel handle="ada" isOwner />);
     openAlbumsTab();
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/albums are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 
@@ -340,7 +340,7 @@ describe("AlbumDetail — failure, header survival and album switching", () => {
     });
   });
 
-  it("renders the paper failure while keeping header and back navigation", () => {
+  it("renders the failure while keeping header and back navigation", () => {
     state.albumPhotos[11] = plain("albumPhotos", {
       isError: true,
       error: apiErr("bcc_unavailable"),
@@ -349,7 +349,7 @@ describe("AlbumDetail — failure, header survival and album switching", () => {
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/photos are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
 
     // context preserved
@@ -425,11 +425,11 @@ describe("AllPhotos — failed REFRESH of loaded pages", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("shows a sanitized paper recovery control", () => {
+  it("shows a sanitized recovery control", () => {
     render(<PhotosPanel handle="ada" />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/photos are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 

@@ -21,6 +21,7 @@
 import { useState } from "react";
 
 import { ReportModal } from "@/components/feed/ReportButton";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { unlockHint } from "@/lib/permissions";
 import type { AnnouncementCapabilities } from "@/lib/api/types";
 
@@ -83,25 +84,12 @@ export function canReportAnnouncement(announcement: ReportableAnnouncement): boo
 
 interface AnnouncementReportControlProps {
   announcement: ReportableAnnouncement;
-  /**
-   * Which colour family the host surface uses. The two must not be crossed:
-   * list rows are fixed cream/ink paper (`text-ink*`), the detail page is
-   * the theme-aware panel (`text-bcc-*`).
-   */
-  surface?: "panel" | "paper";
 }
 
 export function AnnouncementReportControl({
   announcement,
-  surface = "panel",
 }: AnnouncementReportControlProps) {
   const [open, setOpen] = useState(false);
-
-  const tone =
-    surface === "paper"
-      ? "border-cardstock-edge text-ink"
-      : "border-bcc-border text-bcc-text";
-  const hintTone = surface === "paper" ? "text-ink-ghost" : "text-bcc-text-secondary";
 
   // After the hook, so the hook order is stable whether or not the viewer
   // may report.
@@ -136,8 +124,7 @@ export function AnnouncementReportControl({
           disabled
           aria-describedby={hintId}
           aria-label={`Report ${announcement.title}`}
-          className={`bcc-mono rounded-sm border px-3 py-2 ${tone} disabled:cursor-not-allowed disabled:opacity-50`}
-          style={{ minHeight: "44px", fontSize: "11px" }}
+          className={`${BUTTON_SIZE} ${BUTTON_GATED}`}
           data-testid="announcement-report-denied"
         >
           REPORT
@@ -149,7 +136,7 @@ export function AnnouncementReportControl({
             the rule is that "visible gates teach the system", which a gate
             nobody can reach does not do. Server-authored; never invented
             here. */}
-        <span id={hintId} className={`bcc-mono ${hintTone}`} style={{ fontSize: "11px" }}>
+        <span id={hintId} className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "11px" }}>
           {hint}
         </span>
       </div>
@@ -163,8 +150,7 @@ export function AnnouncementReportControl({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`bcc-mono rounded-sm border px-3 py-2 ${tone}`}
-        style={{ minHeight: "44px", fontSize: "11px" }}
+        className={BUTTON_ROLE.quiet}
         /* The visible word is "REPORT", which is ambiguous when several
            rows are on screen. The accessible name names the notice. */
         aria-label={`Report ${announcement.title}`}
