@@ -588,6 +588,13 @@ export interface OnchainSignals {
   delegator_count: number | null;
   jailed_count: number | null;
   last_fetched_at: string | null;
+  /**
+   * Contract §3.2: the chain these figures belong to, on every validator card
+   * (claimed pages and list cards too). On a page backed by several chains it
+   * is the one they were read from. Null when the server has no slug for it;
+   * absent from a backend before the field.
+   */
+  chain?: { slug: string; name: string } | null;
 }
 
 /** Stored text, entities and all: decode before showing, never as markup. */

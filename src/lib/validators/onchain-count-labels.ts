@@ -15,10 +15,10 @@
  * Nobody who may not be locked out is ever described that way: see
  * `jailedCountRow`.
  *
- * The chain comes from the caller (`cardChainSlug`, or a Hall's own chain),
- * never from the figures. With no chain known (a claimed page's card names
- * none) "Delegators", "Rank by stake" and "Jailed Events" stay, so a claimed
- * THORChain page still reads them until the server sends a chain.
+ * The chain comes from the caller (`figuresChainSlug`, or a Hall's own chain),
+ * never from the size of a figure. With no chain known (a claimed page's card
+ * from a server before `onchain_signals.chain`) "Delegators", "Rank by stake"
+ * and "Jailed Events" stay.
  */
 
 import type { ValidatorOnchainStatus } from "@/lib/api/types";
