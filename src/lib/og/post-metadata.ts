@@ -15,9 +15,14 @@ import type { Metadata } from "next";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
-import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
-import { presentationTitle } from "@/lib/format";
+import { deriveBodySummary } from "@/components/feed/postBody";
+import { presentationTitle, shortenName } from "@/lib/format";
+import { metaDescription, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { FeedItem } from "@/lib/api/types";
+
+/** A title quotes this much of a post. */
+const POST_TITLE_WORDS_MAX = 50;
 
 export async function buildPostMetadata(id: string): Promise<Metadata> {
   let item: FeedItem;
@@ -64,9 +69,14 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
   });
 
   const blogTitle = item.post_kind === "blog_excerpt" ? readString(item.body, "title") : null;
-  // The root layout's title template appends the site name; the author
-  // title already says it, so that one is absolute.
-  const title = blogTitle !== null ? blogTitle : `${name} on Blue Collar Crypto`;
+  // The root layout's title template appends the site name.
+  const words = blogTitle === null ? postWords(item) : "";
+  const title =
+    blogTitle !== null
+      ? blogTitle
+      : words !== ""
+        ? `${name}: “${shortenName(words, POST_TITLE_WORDS_MAX)}”`
+        : `Post by ${name}`;
 
   const description = derivePostDescription(item, name);
 
@@ -75,7 +85,7 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
   const canonical = item.links.self !== "" ? item.links.self : `/post/${encodeURIComponent(id)}`;
 
   return {
-    title: blogTitle !== null ? title : { absolute: title },
+    title,
     description,
     alternates: { canonical },
     openGraph: {
@@ -92,28 +102,28 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
   };
 }
 
+/** The post's own words on one line, or "" when it has none. */
+function postWords(item: FeedItem): string {
+  const words = item.post_kind === "review" ? readString(item.body, "text") ?? "" : deriveBodySummary(item);
+  return words.replace(/\s+/g, " ").trim();
+}
+
 function derivePostDescription(item: FeedItem, authorName: string): string {
   const body = item.body;
 
-  if (item.post_kind === "review") {
-    const text = readString(body, "text");
-    if (text !== null) return text;
-    const pageName = readString(body, "page_name");
-    if (pageName !== null) return `${authorName} reviewed ${pageName} on the Floor.`;
-  }
-
   if (item.post_kind === "blog_excerpt") {
-    const excerpt = readString(body, "excerpt");
-    if (excerpt !== null) return excerpt;
-    const title = readString(body, "title");
-    if (title !== null) return title;
+    const own = readString(body, "excerpt") ?? readString(body, "title");
+    if (own !== null) return metaDescription(own);
   }
 
-  const summary = deriveBodySummary(item);
-  if (summary !== "") return summary;
+  // A post long enough to stand alone does; a short one says where it is.
+  const words = postWords(item);
+  if (words.length >= OWN_WORDS_MIN) return metaDescription(words);
+  if (words !== "") return `${authorName} on ${SITE_NAME}: “${words}” Join to comment.`;
 
-  const kindLabel = (POST_KIND_LABELS[item.post_kind] ?? item.post_kind).toLowerCase();
-  return `${authorName} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`;
+  const pageName = item.post_kind === "review" ? readString(body, "page_name") : null;
+  if (pageName !== null) return metaDescription(`${authorName} reviewed ${pageName} on ${SITE_NAME}.`);
+  return `A post by ${authorName} on ${SITE_NAME}.`;
 }
 
 function readString(body: Record<string, unknown>, key: string): string | null {

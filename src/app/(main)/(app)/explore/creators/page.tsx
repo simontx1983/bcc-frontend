@@ -5,7 +5,7 @@ import { KindDirectoryPage } from "../KindDirectoryPage";
 /** Explore ▸ NFT Collections. /directory?kind=creator forwards here. */
 export const metadata = staticPageMetadata({
   title: "Explore NFT collections",
-  description: "Research NFT collections, the creators behind them and their communities.",
+  description: "NFT collections, who made them, and the holder groups you can join once you prove you own one.",
   path: "/explore/creators",
 });
 

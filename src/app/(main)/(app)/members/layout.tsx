@@ -1,7 +1,5 @@
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
-import { MEMBERS_SECTION } from "./members-tabs";
-
 /**
  * Metadata only: /members and /members/mentors are client pages and can't
  * export their own. Gives a shared link a title, a line and the site's
@@ -9,7 +7,8 @@ import { MEMBERS_SECTION } from "./members-tabs";
  */
 export const metadata = staticPageMetadata({
   title: "Members",
-  description: MEMBERS_SECTION.lede,
+  description:
+    "Look up the people on Blue Collar Crypto. Filter by role, or by who has verified an X account, a GitHub account or a wallet.",
   path: "/members",
 });
 

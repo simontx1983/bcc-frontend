@@ -21,6 +21,13 @@ import { shortenName } from "@/lib/format";
 /** The longest description emitted whole. */
 export const META_DESCRIPTION_MAX = 160;
 
+/**
+ * What a person wrote (a bio, a post, a community's description) is a
+ * description by itself from this length on. A shorter one is quoted inside
+ * a sentence that says whose page it is.
+ */
+export const OWN_WORDS_MIN = 70;
+
 export function metaDescription(text: string, max: number = META_DESCRIPTION_MAX): string {
   // A bio may hold line breaks and runs of spaces; a description is one line.
   const oneLine = text.replace(/\s+/g, " ").trim();

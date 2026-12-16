@@ -166,7 +166,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   if (params.tab === "halls") {
     return staticPageMetadata({
       title: KIND_TAB_COPY.halls.title,
-      description: KIND_TAB_COPY.halls.lede,
+      description:
+        "Halls are open communities, one for each chain from Cosmos Hub to Bitcoin. Ask a question or post your own update.",
       path: HALLS_TAB_HREF,
     });
   }
@@ -179,7 +180,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   }
   return staticPageMetadata({
     title: COMMUNITIES_SECTION.title,
-    description: COMMUNITIES_SECTION.lede,
+    description:
+      "An open Hall for each chain, groups for NFT holders and delegators, and communities members started themselves. Find yours.",
     path: "/communities",
   });
 }

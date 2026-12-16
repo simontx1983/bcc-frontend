@@ -20,6 +20,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { TagFeedView } from "@/components/feed/TagFeedView";
+import { metaDescription } from "@/lib/seo/meta-description";
 
 interface PageProps {
   params: Promise<{ tag: string }>;
@@ -37,6 +38,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   return {
     title: `#${clean}`,
+    description: metaDescription(`Posts tagged #${clean} on the Floor, where Blue Collar Crypto members talk.`),
     alternates: { canonical: `/t/${encodeURIComponent(clean)}` },
   };
 }

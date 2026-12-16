@@ -1,8 +1,8 @@
 /**
  * entity-metadata — shared `generateMetadata` builder for the three
- * entity routes (/v, /p, /c). One source so title/description/canonical/
- * card-type stay identical across kinds; only the kind label + 404
- * fallback copy differ.
+ * entity routes (/v, /p, /c). One source, so canonical and card type stay
+ * identical across kinds. The words differ by kind: a validator's come from
+ * validator-search-text.ts, the others' from entitySearchText below.
  *
  * Mirrors the /u/[handle] pattern: NO og:image / twitter:image entries
  * here — the sibling `opengraph-image.tsx` / `twitter-image.tsx`
@@ -20,9 +20,11 @@ import type { Metadata } from "next";
 
 import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { cardChainLabel, handleIsMachineMade } from "@/components/cards/card-face-stats";
+import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
-import { metaDescription } from "@/lib/seo/meta-description";
+import { validatorSearchText } from "@/lib/og/validator-search-text";
+import { metaDescription, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { Card, CardKind } from "@/lib/api/types";
 
 interface EntityMetadataInput {
@@ -50,31 +52,7 @@ export async function buildEntityMetadata({
     return { title: `${kindLabel} not found` };
   }
 
-  const name = presentationTitle({
-    display_name: card.name,
-    handle: card.handle,
-    handle_is_machine_made: handleIsMachineMade(card),
-  });
-  // A handle the indexer generated is a URL, not a name (contract §3.2):
-  // the title is the name alone, never "Red Lion (@red-lion-cosmos-yjsle0)".
-  const handleSuffix =
-    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@")
-      ? ` (@${displayHandle(card.handle)})`
-      : "";
-  // A validator's title also says what it is and where it runs: people
-  // search for "Everstake Cosmos Hub validator", not for a bare name.
-  const title =
-    kind === "validator"
-      ? `${name}${handleSuffix}: ${validatorTitleKind(card)}`
-      : `${name}${handleSuffix}`;
-
-  const bio = card.bio.trim();
-  const description =
-    bio !== ""
-      ? metaDescription(bio)
-      : kind === "validator"
-        ? metaDescription(validatorDescription(name, card))
-        : `${name} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`;
+  const { title, tabTitle, description } = entitySearchText(kind, kindLabel, card);
 
   // Prefer the server-supplied entity route (`/v/:slug` etc.) read
   // verbatim per §A2; fall back to building from the route prefix + slug.
@@ -87,7 +65,7 @@ export async function buildEntityMetadata({
   // convention routes own them. The generated card is a wide 1200×630
   // PNG, so the twitter card type is summary_large_image.
   return {
-    title,
+    ...(tabTitle === undefined ? { title } : { title: { absolute: tabTitle } }),
     description,
     alternates: { canonical },
     openGraph: {
@@ -104,41 +82,47 @@ export async function buildEntityMetadata({
   };
 }
 
-/** "Cosmos Hub validator", or "validator" when the card names no chain. */
-function validatorTitleKind(card: Card): string {
-  const chain = cardChainLabel(card);
-  return chain === null ? "validator" : `${chain} validator`;
+interface EntitySearchText {
+  title: string;
+  /** The whole <title>, when the page decides itself whether the site's name fits. */
+  tabTitle?: string;
+  description: string;
 }
 
-/**
- * What the chain says about a validator, in one plain line, for a page with
- * no bio. Each fact is left out when the server sends null.
- *
- * Facts only for an ACTIVE validator. A search result can outlive the state
- * it was read in by weeks, so a passing "jailed" or "inactive" is never
- * written into one; the page itself shows the live status.
- *
- * ⛔ No uptime: on Solana it is an estimate, not a measurement.
- */
-function validatorDescription(name: string, card: Card): string {
-  const chain = cardChainLabel(card);
-  const intro = `${name} is a validator${chain === null ? "" : ` on ${chain}`}.`;
+function entitySearchText(kind: EntityMetadataInput["kind"], kindLabel: string, card: Card): EntitySearchText {
+  if (kind === "validator") return validatorSearchText(card);
 
-  const facts: string[] = [];
-  const signals = card.onchain_signals;
-  if (signals != null && signals.status === "active") {
-    if (signals.commission_rate !== null) {
-      facts.push(`${Number((signals.commission_rate * 100).toFixed(2))}% commission`);
-    }
-    if (signals.voting_power_rank !== null) {
-      facts.push(`rank #${signals.voting_power_rank}`);
-    }
-    if (signals.delegator_count !== null) {
-      const count = signals.delegator_count;
-      facts.push(`${count.toLocaleString("en-US")} ${count === 1 ? "delegator" : "delegators"}`);
-    }
+  const name = presentationTitle({
+    display_name: card.name,
+    handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
+  });
+  const bio = card.bio.replace(/\s+/g, " ").trim();
+
+  if (kind === "project") {
+    const intro = `${name} is a crypto project listed on ${SITE_NAME}.`;
+    return {
+      title: `${name}: crypto project`,
+      description:
+        bio.length >= OWN_WORDS_MIN
+          ? metaDescription(bio)
+          : bio !== ""
+            ? metaDescription(`${intro} In its own words: “${bio}”`)
+            : `${intro} Every page here starts at a Trust Score of 50 and moves from there.`,
+    };
   }
-  const record = facts.length === 0 ? "" : ` ${facts.join(", ")}.`;
 
-  return `${intro}${record} Read member reviews and vouches.`;
+  // A handle the indexer generated is a URL, not a name (contract §3.2):
+  // the title is the name alone, never "Name (@name-cosmos-yjsle0)".
+  const handleSuffix =
+    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@")
+      ? ` (@${displayHandle(card.handle)})`
+      : "";
+  return {
+    title: `${name}${handleSuffix}`,
+    description:
+      bio !== ""
+        ? metaDescription(bio)
+        : `${name} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`,
+  };
 }
