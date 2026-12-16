@@ -359,10 +359,12 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
             />
             <span>
               <span className="bcc-mono block text-[11px] tracking-[0.14em] text-bcc-text">
-                Hide me from member search and the directory
+                Hide me from member search and the directory, and keep my profile and post pages off Google
               </span>
               <span className="bcc-mono mt-1 block text-[10px] text-bcc-text-secondary">
-                Direct profile links still work.
+                Direct links to your profile and posts still work. Pages already on Google can take a few weeks to
+                drop out. Your name and posts can still show on other pages, like the home page, hashtag pages, groups,
+                comments and member lists.
               </span>
             </span>
           </label>
