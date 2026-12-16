@@ -212,6 +212,32 @@ describe("Show me publicly", () => {
     expect(sw).toHaveAttribute("aria-checked", "false");
   });
 
+  it("two presses in the same tick send one PATCH", async () => {
+    api.getTeam.mockResolvedValue(asMember());
+    api.visibility.mockReturnValue(new Promise(() => {}));
+    renderScreen();
+    await ready();
+    const sw = screen.getByRole("switch");
+    fireEvent.click(sw);
+    fireEvent.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(sw);
+    expect(api.visibility).toHaveBeenCalledTimes(1);
+  });
+
+  it("once the answer lands, the next press is sent again", async () => {
+    api.getTeam.mockResolvedValue(asMember());
+    api.visibility.mockResolvedValue({ show_publicly: false });
+    renderScreen();
+    await ready();
+    const sw = screen.getByRole("switch");
+    fireEvent.click(sw);
+    await waitFor(() => expect(api.visibility).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sw).toHaveAttribute("aria-busy", "false"));
+    fireEvent.click(sw);
+    await waitFor(() => expect(api.visibility).toHaveBeenCalledTimes(2));
+  });
+
   it("asks for the opposite of the server's value: on turns off", async () => {
     api.getTeam.mockResolvedValue(asMember({ viewer: { role: "administrator", membership_id: 101, show_publicly: true } }));
     api.visibility.mockResolvedValue({ show_publicly: false });

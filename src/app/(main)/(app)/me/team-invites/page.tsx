@@ -6,6 +6,7 @@
  * come back here.
  */
 
+import type { Metadata } from "next";
 import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
@@ -14,6 +15,8 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { MyTeamInvites } from "@/components/validator-team/MyTeamInvites";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Team invites" };
 
 export default async function MyTeamInvitesPage() {
   const session = await getServerSession(authOptions);

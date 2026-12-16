@@ -11,10 +11,16 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useAcceptTeamInvite, useDeclineTeamInvite, useLeaveValidatorTeam } from "@/hooks/useValidatorTeam";
+import {
+  useAcceptTeamInvite,
+  useDeclineTeamInvite,
+  useLeaveValidatorTeam,
+  useSetValidatorTeamVisibility,
+} from "@/hooks/useValidatorTeam";
 import { BccApiError } from "@/lib/api/types";
+import type { ValidatorTeamResponse } from "@/lib/api/types";
 
-const api = vi.hoisted(() => ({ accept: vi.fn(), decline: vi.fn(), leave: vi.fn() }));
+const api = vi.hoisted(() => ({ accept: vi.fn(), decline: vi.fn(), leave: vi.fn(), visibility: vi.fn() }));
 vi.mock("@/lib/api/validator-team-endpoints", () => ({
   acceptTeamInvite: (...a: unknown[]) => api.accept(...a),
   declineTeamInvite: (...a: unknown[]) => api.decline(...a),
@@ -22,7 +28,7 @@ vi.mock("@/lib/api/validator-team-endpoints", () => ({
   getValidatorTeam: vi.fn(),
   getMyValidatorTeams: vi.fn(),
   getMyTeamInvites: vi.fn(),
-  setValidatorTeamVisibility: vi.fn(),
+  setValidatorTeamVisibility: (...a: unknown[]) => api.visibility(...a),
 }));
 
 const INVITES = ["me", "team-invites"];
@@ -111,5 +117,53 @@ describe("leave", () => {
     const { result } = renderHook(() => useLeaveValidatorTeam(40), { wrapper: setup() });
     await expect(result.current.mutateAsync()).rejects.toBeTruthy();
     expect(invalidated).toEqual([TEAM_40]);
+  });
+});
+
+describe("visibility", () => {
+  const cached = (shown: boolean | null): ValidatorTeamResponse =>
+    ({
+      page: { page_id: 40, title: "Example", slug: "example" },
+      viewer: { role: "administrator", membership_id: 101, show_publicly: shown },
+      can: {},
+      items: [
+        { membership_id: 101, show_publicly: shown },
+        { membership_id: 102, show_publicly: false },
+      ],
+    }) as unknown as ValidatorTeamResponse;
+
+  it("writes the SERVER's saved value into the viewer and their own roster row only", async () => {
+    // The server saves `true` although `false` was asked: the cache takes the answer.
+    api.visibility.mockResolvedValue({ show_publicly: true });
+    const wrapper = setup();
+    qc.setQueryData([...TEAM_40, "members"], cached(false));
+    const { result } = renderHook(() => useSetValidatorTeamVisibility(40), { wrapper });
+    await result.current.mutateAsync({ show_publicly: false });
+    expect(api.visibility).toHaveBeenCalledWith(40, { show_publicly: false });
+    const after = qc.getQueryData<ValidatorTeamResponse>([...TEAM_40, "members"]);
+    expect(after?.viewer.show_publicly).toBe(true);
+    expect(after?.items.map((m) => [m.membership_id, m.show_publicly])).toEqual([
+      [101, true],
+      [102, false],
+    ]);
+    expect(invalidated).toEqual([[...TEAM_40, "members"]]);
+  });
+
+  it("with nothing cached, writes nothing and still refreshes", async () => {
+    api.visibility.mockResolvedValue({ show_publicly: true });
+    const { result } = renderHook(() => useSetValidatorTeamVisibility(40), { wrapper: setup() });
+    await result.current.mutateAsync({ show_publicly: true });
+    expect(qc.getQueryData([...TEAM_40, "members"])).toBeUndefined();
+    expect(invalidated).toEqual([[...TEAM_40, "members"]]);
+  });
+
+  it("a refused change writes nothing into the cache", async () => {
+    api.visibility.mockRejectedValue(apiError("bcc_unavailable", 503));
+    const wrapper = setup();
+    qc.setQueryData([...TEAM_40, "members"], cached(false));
+    const { result } = renderHook(() => useSetValidatorTeamVisibility(40), { wrapper });
+    await expect(result.current.mutateAsync({ show_publicly: true })).rejects.toBeTruthy();
+    expect(qc.getQueryData<ValidatorTeamResponse>([...TEAM_40, "members"])?.viewer.show_publicly).toBe(false);
+    expect(invalidated).toEqual([]);
   });
 });

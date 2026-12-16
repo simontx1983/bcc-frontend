@@ -19,7 +19,7 @@
  * Leaving asks first, in the shared ConfirmDialog.
  */
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { ADMIN_FIELD_ERROR_CLASS, ADMIN_OUTLINE_BUTTON_CLASS } from "@/components/admin/validators/form-classes";
 import { teamWriteErrorCopy } from "@/components/validator-team/team-copy";
@@ -75,6 +75,8 @@ export function TeamSelfSection({ pageId, data, onLeft }: TeamSelfSectionProps) 
 function VisibilitySwitch({ pageId, value }: { pageId: number; value: boolean }) {
   const mutation = useSetValidatorTeamVisibility(pageId);
   const [error, setError] = useState<string | null>(null);
+  // A ref, not `isPending`: two presses in one tick both see the same render.
+  const sending = useRef(false);
   const hintId = useId();
   const errorId = useId();
   const pending = mutation.isPending;
@@ -89,11 +91,17 @@ function VisibilitySwitch({ pageId, value }: { pageId: number; value: boolean })
         aria-disabled={pending}
         aria-describedby={error !== null ? `${hintId} ${errorId}` : hintId}
         onClick={() => {
-          if (pending) return;
+          if (sending.current) return;
+          sending.current = true;
           setError(null);
           mutation.mutate(
             { show_publicly: !value },
-            { onError: (err) => setError(teamWriteErrorCopy(err)) },
+            {
+              onError: (err) => setError(teamWriteErrorCopy(err)),
+              onSettled: () => {
+                sending.current = false;
+              },
+            },
           );
         }}
         className="flex min-h-[44px] w-fit items-center gap-3 text-left aria-disabled:cursor-wait"

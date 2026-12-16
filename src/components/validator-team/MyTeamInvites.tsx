@@ -13,6 +13,10 @@
  * refused answer (an expired invite, one no longer pending) is said above
  * the list too: the row it belonged to may be gone after the refresh.
  *
+ * After an answer lands, that row's buttons stay off until the list
+ * re-read lands too (the row can still be on screen in between, and a
+ * second press would only be refused as "not pending any more").
+ *
  * Accept and Decline run through `mutateAsync`, one promise per press,
  * so two rows answered at once each get their own outcome (the F-446
  * pattern in BlocksList).
@@ -61,6 +65,7 @@ export function MyTeamInvites() {
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
   const inFlight = useRef(new Set<number>());
   const [accepted, setAccepted] = useState<Accepted[]>([]);
+  const [awaitingRead, setAwaitingRead] = useState<ReadonlySet<number>>(new Set());
   const [notice, setNotice] = useState<OwnerPanelNotice | null>(null);
   const headingId = useId();
   const acceptButtons = useRef(new Map<number, HTMLButtonElement>());
@@ -73,6 +78,24 @@ export function MyTeamInvites() {
     focusLink.current = null;
     goToTeamLinks.current.get(target)?.focus();
   }, [accepted]);
+
+  const reading = query.isFetching;
+  useEffect(() => {
+    if (awaitingRead.size === 0 || reading) return;
+    for (const id of awaitingRead) {
+      inFlight.current.delete(id);
+    }
+    setBusy((prev) => {
+      const next = new Set(prev);
+      for (const id of awaitingRead) next.delete(id);
+      return next;
+    });
+    setAwaitingRead(new Set());
+  }, [awaitingRead, reading]);
+
+  function answered(id: number) {
+    setAwaitingRead((prev) => new Set(prev).add(id));
+  }
 
   function settle(id: number) {
     inFlight.current.delete(id);
@@ -102,11 +125,13 @@ export function MyTeamInvites() {
             ...prev,
             { membershipId: invite.membership_id, pageId: invite.page.page_id, title: invite.page.title },
           ]);
+          answered(invite.membership_id);
         },
-        (err: unknown) =>
-          setNotice({ tone: "alert", text: `${invite.page.title}: ${teamWriteErrorCopy(err)}` }),
-      )
-      .finally(() => settle(invite.membership_id));
+        (err: unknown) => {
+          setNotice({ tone: "alert", text: `${invite.page.title}: ${teamWriteErrorCopy(err)}` });
+          settle(invite.membership_id);
+        },
+      );
   }
 
   function onDecline(invite: MyTeamInvite, nextId: number | null) {
@@ -118,11 +143,13 @@ export function MyTeamInvites() {
           const next = nextId !== null ? acceptButtons.current.get(nextId) : undefined;
           (next ?? document.getElementById(headingId))?.focus();
           setNotice({ tone: "status", text: INVITES_COPY.declined });
+          answered(invite.membership_id);
         },
-        (err: unknown) =>
-          setNotice({ tone: "alert", text: `${invite.page.title}: ${teamWriteErrorCopy(err)}` }),
-      )
-      .finally(() => settle(invite.membership_id));
+        (err: unknown) => {
+          setNotice({ tone: "alert", text: `${invite.page.title}: ${teamWriteErrorCopy(err)}` });
+          settle(invite.membership_id);
+        },
+      );
   }
 
   if (query.isPending) {

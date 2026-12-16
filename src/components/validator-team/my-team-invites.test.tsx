@@ -212,6 +212,36 @@ describe("My team invites", () => {
     expect(api.decline).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["Accept", "accept", { membership: {} }],
+    ["Decline", "decline", { declined: true }],
+  ] as const)("after %s, the row's buttons stay off until the list re-read lands", async (label, fn, reply) => {
+    let finishReread: (v: unknown) => void = () => {};
+    api.list.mockResolvedValueOnce({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
+    api.list.mockReturnValueOnce(new Promise((resolve) => (finishReread = resolve)));
+    api.list.mockResolvedValue({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
+    api[fn].mockResolvedValue(reply);
+    api.accept.mockResolvedValue({ membership: {} });
+    renderPage();
+    const row = await rowFor("Figment");
+    const accept = within(row).getByRole("button", { name: "Accept the invite to Figment" });
+    const decline = within(row).getByRole("button", { name: "Decline the invite to Figment" });
+    fireEvent.click(label === "Accept" ? accept : decline);
+    await waitFor(() => expect(api[fn]).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    // The answer is in, the list is not: both buttons are still off.
+    await waitFor(() => expect(accept).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(accept);
+    fireEvent.click(decline);
+    expect(api.accept).toHaveBeenCalledTimes(fn === "accept" ? 1 : 0);
+    expect(api.decline).toHaveBeenCalledTimes(fn === "decline" ? 1 : 0);
+    // The re-read lands with the invite still listed: now it can be pressed again.
+    finishReread({ items: [FROM_ADA], pagination: { next_cursor: null, has_more: false } });
+    await waitFor(() => expect(accept).toHaveAttribute("aria-busy", "false"));
+    fireEvent.click(accept);
+    await waitFor(() => expect(api.accept).toHaveBeenCalledTimes(fn === "accept" ? 2 : 1));
+  });
+
   it("no invites: the empty sheet", async () => {
     api.list.mockResolvedValue({ items: [], pagination: { next_cursor: null, has_more: false } });
     renderPage();
