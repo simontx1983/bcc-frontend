@@ -156,3 +156,55 @@ describe("the tab takes the theme's tokens, not the cream cardstock", () => {
     expect(SRC).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });
+
+describe("phone layout: never more than two columns, no empty hairline block, nothing clipped", () => {
+  const ONE: OnchainSignals = { ...BARE, uptime_30d: 0.999 };
+  const TWO: OnchainSignals = { ...ONE, total_stake: "1500000" };
+  const THREE: OnchainSignals = { ...TWO, self_stake: "25000" };
+  const FOUR: OnchainSignals = { ...THREE, jailed_count: 2 };
+
+  function gridOf(signals: OnchainSignals) {
+    const { container } = render(<OnchainSignalsBlock signals={signals} />);
+    const grid = container.querySelector(".bcc-panel") as HTMLElement;
+    return { grid, cells: Array.from(grid.children) as HTMLElement[] };
+  }
+
+  it.each([
+    ["one cell", ONE, 1, "1"],
+    ["two cells", TWO, 2, "2"],
+    ["three cells", THREE, 3, "2"],
+    ["four cells", FOUR, 4, "2"],
+  ] as const)("%s: %s columns from sm, never above %s below it", (_name, signals, count, phone) => {
+    const { grid, cells } = gridOf(signals);
+    expect(cells).toHaveLength(count);
+    expect(grid.style.getPropertyValue("--cols")).toBe(String(count));
+    expect(grid.style.getPropertyValue("--cols-phone")).toBe(phone);
+    // The class that reads the counts: phone first, then from sm.
+    expect(grid.className).toContain("[grid-template-columns:repeat(var(--cols-phone),minmax(0,1fr))]");
+    expect(grid.className).toContain("sm:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]");
+  });
+
+  it("an odd count (three) spans the last cell across both phone columns, so no hairline block shows", () => {
+    const { cells } = gridOf(THREE);
+    expect(cells.map((c) => c.className.includes("col-span-2 sm:col-span-1"))).toEqual([false, false, true]);
+  });
+
+  it("a single cell, and an even count, span nothing", () => {
+    for (const signals of [ONE, TWO, FOUR]) {
+      const { cells } = gridOf(signals);
+      expect(cells.every((c) => !c.className.includes("col-span"))).toBe(true);
+      cleanup();
+    }
+  });
+
+  it("every cell may shrink and its text wraps inside it, so a long value is never cut off", () => {
+    const { cells } = gridOf({ ...FOUR, total_stake: "123456789012345678901234567890.123456" });
+    for (const cell of cells) {
+      expect(cell.className).toContain("min-w-0");
+      for (const text of Array.from(cell.children)) {
+        expect(text.className).toContain("[overflow-wrap:anywhere]");
+        expect(text.className).toContain("max-w-full");
+      }
+    }
+  });
+});

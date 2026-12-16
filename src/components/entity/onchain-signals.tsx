@@ -12,6 +12,8 @@
  * server's view-model.
  */
 
+import type { CSSProperties } from "react";
+
 import type { Card, OnchainSignals } from "@/lib/api/types";
 
 /**
@@ -119,22 +121,42 @@ export function OnchainSignalsBlock({ signals }: { signals: OnchainSignals }) {
         // Theme tokens, as the side cards beside it: the cells are the panel's
         // own surface, the hairlines between them its border colour. `p-0`:
         // the cells fill the panel, so the hairline grid reads as one table.
+        //
+        // Columns: at most two below `sm` (four cells stay four columns on a
+        // 390px screen and a long value was cut off by its neighbour), one per
+        // cell up to four from `sm`. The custom properties carry the counts
+        // because an inline style cannot hold a breakpoint. With an odd count
+        // the last cell spans both phone columns, so the panel's border
+        // colour (the hairlines) never shows through as an empty block.
         <div
-          className="bcc-panel grid gap-px overflow-hidden p-0"
-          style={{
-            gridTemplateColumns: `repeat(${Math.min(cells.length, 4)}, minmax(0,1fr))`,
-            background: "var(--bcc-border)",
-          }}
+          className="bcc-panel grid gap-px overflow-hidden p-0 [grid-template-columns:repeat(var(--cols-phone),minmax(0,1fr))] sm:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+          style={
+            {
+              "--cols": Math.min(cells.length, 4),
+              "--cols-phone": Math.min(cells.length, 2),
+              background: "var(--bcc-border)",
+            } as CSSProperties
+          }
         >
-          {cells.map((cell) => (
+          {cells.map((cell, i) => (
             <div
               key={cell.key}
-              className="flex flex-col items-start gap-1 bg-bcc-surface px-4 py-4"
+              className={[
+                "flex min-w-0 flex-col items-start gap-1 bg-bcc-surface px-4 py-4",
+                cells.length > 1 && cells.length % 2 === 1 && i === cells.length - 1
+                  ? "col-span-2 sm:col-span-1"
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
             >
-              <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+              {/* Long values wrap inside the cell; nothing is clipped. */}
+              <span className="bcc-mono max-w-full text-[10px] tracking-[0.18em] text-bcc-text-secondary [overflow-wrap:anywhere]">
                 {cell.label.toUpperCase()}
               </span>
-              <span className="bcc-stencil text-xl text-bcc-text">{cell.value}</span>
+              <span className="bcc-stencil max-w-full text-xl text-bcc-text [overflow-wrap:anywhere]">
+                {cell.value}
+              </span>
             </div>
           ))}
         </div>
