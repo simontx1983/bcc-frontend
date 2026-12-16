@@ -34,12 +34,22 @@
  *     the route's content has committed and its height is measurable —
  *     React Query serves the cached feed synchronously, so full height is
  *     present immediately).
+ *   - A first visit by a link to a heading (/page#heading) goes to the
+ *     heading: resetting to the top would undo the browser's own jump.
  */
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { usePathname } from "next/navigation";
 
 const positions = new Map<string, number>();
+
+/** The element the address's #fragment names, when it is inside the column. */
+function fragmentTarget(column: HTMLElement): Element | null {
+  const id = window.location.hash.slice(1);
+  if (id === "") return null;
+  const target = document.getElementById(id);
+  return target !== null && column.contains(target) ? target : null;
+}
 
 export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
   const pathname = usePathname();
@@ -72,9 +82,11 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
     currentPath.current = pathname;
     const el = ref.current;
     if (el === null) return undefined;
-    const saved = positions.get(pathname) ?? 0;
+    const saved = positions.get(pathname);
     const raf = requestAnimationFrame(() => {
-      el.scrollTop = saved;
+      const target = saved === undefined ? fragmentTarget(el) : null;
+      if (target !== null) target.scrollIntoView();
+      else el.scrollTop = saved ?? 0;
     });
     return () => cancelAnimationFrame(raf);
   }, [pathname, ref]);
