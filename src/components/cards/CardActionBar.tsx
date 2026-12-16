@@ -683,7 +683,9 @@ export function ActionBar({
   // Report never render on the card row; EntityProfile applies the same
   // predicate to AttestationActionCluster.
   const neverClaimedValidator = isNeverClaimedValidator(card);
-  // Also a validator claimed once and released: no Vouch for it either.
+  // Also a validator claimed once and released: no Vouch for it either. (Only
+  // the signed-in pill below reads this: the signed-out pill's sign-in codes
+  // never include the server's "unclaimed", so it stays on the narrower check.)
   const ownerlessValidator = isOwnerlessValidator(card);
 
   return (
@@ -734,7 +736,7 @@ export function ActionBar({
           below renders Join in this slot instead. */}
       {neverClaimedValidator && <ValidatorMessagePill card={card} onLocked={explainMessage} />}
 
-      {targetKind !== undefined && !ownerlessValidator && vouchNeedsSignIn && (
+      {targetKind !== undefined && !neverClaimedValidator && vouchNeedsSignIn && (
         <SignInPill
           color="var(--bcc-verified)"
           icon={<VouchIcon size={14} strokeWidth={1.9} aria-hidden />}
