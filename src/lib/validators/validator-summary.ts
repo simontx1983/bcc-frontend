@@ -23,8 +23,13 @@ export const NO_GROUP_YET =
 
 type Version = "slashing" | "earn-less" | "polkadot" | "thorchain";
 
-/** Chains where stake behind a validator can be taken. */
-const SLASHING = new Set(["cosmos", "osmosis", "akash", "juno", "jackal", "cryptoorgchain"]);
+/**
+ * Chains where stake behind a validator can be taken. Injective's ordinary
+ * penalties are set to zero, but its bridge module cuts 0.01% of the stake
+ * and locks the validator out when it does not sign in time (the chain's
+ * `peggy` settings), so it belongs here.
+ */
+const SLASHING = new Set(["cosmos", "osmosis", "akash", "juno", "jackal", "cryptoorgchain", "injective"]);
 
 /** No summary: we can't say their validators keep them running. */
 const NO_SUMMARY = new Set(["kujira", "stargaze"]);

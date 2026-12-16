@@ -2,7 +2,7 @@
  * The validator's on-chain figures, split so that nothing shows twice on one
  * screen: the Facts side card (always visible) shows Status, Commission,
  * Rank by stake and Delegators; the On-chain tab shows every cell Facts does
- * not (Total stake, Self stake, Jailed events) and LAST SYNCED. The uptime
+ * not (Total stake, Self stake, the lockout line) and LAST SYNCED. The uptime
  * cell is left out while the server's figure is not reliable enough to show
  * (`SHOW_VALIDATOR_UPTIME`).
  * `FACT_CELL_KEYS` is the one list: the tab is "everything else", so the two
@@ -18,12 +18,12 @@ import type { CSSProperties } from "react";
 
 import { cardChainSlug } from "@/components/cards/card-face-stats";
 import type { Card, OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountRow, rankLabel } from "@/lib/validators/onchain-count-labels";
 import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
 
 /**
  * What the tab says when the server sent none of the figures Facts does not
- * already show (total stake, self stake, jailed events): an honest
+ * already show (total stake, self stake, the lockout line): an honest
  * line, not an empty box, and never a number of its own. It lives here, not
  * in lib/copy/, because the cadence-pressure guard scans src/components and
  * src/lib/copy.ts but not that folder.
@@ -58,7 +58,7 @@ export function onchainTabCells(signals: OnchainSignals, chainSlug: string | nul
 
 // ─────────────────────────────────────────────────────────────────────
 // OnchainSignalsBlock — table-shaped breakdown of the on-chain data Facts
-// does not show (stake, self stake, jailed events, last refresh);
+// does not show (stake, self stake, the lockout line, last refresh);
 // lives in the On-chain tab.
 //
 // Each cell self-hides when its value is null so a partially-enriched
@@ -108,11 +108,9 @@ function onchainCells(signals: OnchainSignals, chainSlug: string | null): Onchai
       value: signals.delegator_count.toLocaleString(),
     });
   }
-  if (signals.jailed_count !== null && signals.jailed_count > 0) {
-    cells.push({
-      key: "jailed", label: jailedCountLabel(chainSlug),
-      value: signals.jailed_count.toLocaleString(),
-    });
+  const lockout = jailedCountRow(chainSlug, signals.jailed_count, signals.status);
+  if (lockout !== null) {
+    cells.push({ key: "jailed", ...lockout });
   }
   return cells;
 }
