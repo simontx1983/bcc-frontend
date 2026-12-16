@@ -119,10 +119,16 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
   it("puts the heading, the byline, the text and the links in the HTML", async () => {
     const html = await render(address);
     expect(html).toContain(`<h1 id="page-title"`);
-    expect(html).toContain(page.heading);
     expect(html).toContain(STAKING_BYLINE);
-    for (const s of page.sections) expect(html).toContain(s.heading);
-    for (const q of page.questions) expect(html).toContain(q.question.replace(/'/g, "&#x27;"));
+    // By their words: a hyphenated one is wrapped so it can't break over two lines.
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const headings = [...doc.querySelectorAll("h1, h2, h3")].map((h) => h.textContent);
+    for (const words of [page.heading, ...page.sections.map((s) => s.heading), ...page.questions.map((q) => q.question)]) {
+      expect(headings).toContain(words);
+    }
+    for (const word of page.heading.match(/\S+-\S+/g) ?? []) {
+      expect(doc.querySelector("h1 span.whitespace-nowrap")?.textContent).toBe(word);
+    }
     for (const n of page.next) {
       expect(html).toContain(`href="${n.href.replace(/&/g, "&amp;")}"`);
       expect(html).toContain(n.label);
