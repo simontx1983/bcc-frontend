@@ -161,6 +161,22 @@ describe("1. a guest's header", () => {
     // It has to come after the phone rule it overrides.
     expect(css.indexOf("@media (max-width: 343px)")).toBeGreaterThan(css.indexOf("@media (max-width: 599px)"));
   });
+
+  it("below 360px only the account button's arrow goes; its name and menu state stay", () => {
+    render(<SiteHeader />);
+    const button = avatar();
+    expect(button).toHaveAttribute("aria-haspopup", "menu");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button.className).toContain("bcc-header-avatar-btn");
+    const arrow = button.querySelector(".bcc-header-avatar-chevron") as Element;
+    expect(arrow).toHaveAttribute("aria-hidden", "true");
+
+    const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
+    const small = /@media \(max-width: 359px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
+    expect(small.replace(/\s+/g, " ").trim()).toBe(".bcc-header-avatar-chevron { display: none; }");
+    const tiny = /@media \(max-width: 343px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
+    expect(tiny).toMatch(/\.bcc-header-avatar-btn \{\s*padding-left: 2px;\s*padding-right: 2px;/);
+  });
 });
 
 describe("2. avatar menu", () => {
