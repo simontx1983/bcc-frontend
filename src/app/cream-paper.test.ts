@@ -19,22 +19,13 @@ const STILL_PAPER: Record<string, number> = {
   "src/app/(main)/(app)/messages/page.tsx": 5,
   "src/components/admin/ModerationQueue.tsx": 1,
   "src/components/admin/validators/AdminListStates.tsx": 1,
-  "src/components/announcements/AnnouncementManagement.tsx": 3,
-  "src/components/announcements/AnnouncementsPanel.tsx": 3,
-  "src/components/disputes/MyDisputesList.tsx": 3,
   "src/components/disputes/OpenDisputeModal.tsx": 4,
-  "src/components/entity/panels/CardWatchersPanel.tsx": 4,
   "src/components/groups/GroupMembershipStrip.tsx": 2,
   "src/components/messages/MessageComposer.tsx": 1,
   "src/components/messages/ThreadView.tsx": 1,
   "src/components/onchain/CollectionStancePanel.tsx": 1,
   "src/components/onchain/NftPickerModal.tsx": 1,
   "src/components/onchain/NftShowcaseSettings.tsx": 1,
-  "src/components/profile/panels/ActivityPanel.tsx": 1,
-  "src/components/profile/panels/DisputesPanel.tsx": 5,
-  "src/components/profile/panels/GroupsPanel.tsx": 4,
-  "src/components/profile/panels/PhotosPanel.tsx": 2,
-  "src/components/profile/panels/WatchingPanel.tsx": 2,
 };
 
 const PAPER_CLASS = /\bbcc-paper(?:-head|-ground)?\b/g;
@@ -60,5 +51,31 @@ describe("the cream paper sheet only shrinks", () => {
     ]) {
       expect(found[file], file).toBeUndefined();
     }
+  });
+
+  it("is gone from the other tabs, and their cream colours with it", () => {
+    const tabs = [
+      "components/announcements/AnnouncementListItem.tsx",
+      "components/announcements/AnnouncementManagement.tsx",
+      "components/announcements/AnnouncementOwnerActions.tsx",
+      "components/announcements/AnnouncementReportControl.tsx",
+      "components/announcements/AnnouncementsPanel.tsx",
+      "components/disputes/MyDisputesList.tsx",
+      "components/entity/panels/CardWatchersPanel.tsx",
+      "components/profile/panels/ActivityPanel.tsx",
+      "components/profile/panels/DisputesPanel.tsx",
+      "components/profile/panels/GroupsPanel.tsx",
+      "components/profile/panels/WatchingPanel.tsx",
+    ];
+    // Fixed cream and ink: unreadable on a panel that follows the theme.
+    const fixed = /(?<![\w-])(?:text-ink|border-ink|divide-ink|bg-cardstock|border-cardstock|text-cardstock|text-weld)(?![a-z])/;
+    let read = 0;
+    for (const f of sourceFiles()) {
+      if (!tabs.includes(f.rel)) continue;
+      read += 1;
+      expect(stripComments(f.code, f.rel).match(fixed)?.[0], f.rel).toBeUndefined();
+      expect(found[`src/${f.rel}`], f.rel).toBeUndefined();
+    }
+    expect(read).toBe(tabs.length);
   });
 });
