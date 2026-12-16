@@ -6,6 +6,8 @@
  *
  * It sits in the site's normal frame and uses the same top strip, heading and
  * panels as the other pages, so a reader never seems to have left the site.
+ * Its edges are Explore's edges; only the running text stops at a readable
+ * line length on a very wide screen.
  * The questions are plain headings and paragraphs, with no FAQ structured
  * data.
  */
@@ -24,6 +26,8 @@ const TEXT_LINK_CLASS = "font-semibold text-bcc-text underline underline-offset-
 const BODY_CLASS = "text-base leading-relaxed text-bcc-text-secondary";
 const PANEL_CLASS = "bcc-panel mt-6 p-5 max-[359px]:p-4 sm:p-6";
 /** A linked-to heading stops below the fixed header, not under it. */
+/** Keeps a line of text readable when the panel is much wider than it. */
+const MEASURE_CLASS = "max-w-3xl";
 const ANCHOR_CLASS = "scroll-mt-[calc(var(--bcc-header-h)+1rem)]";
 const HEADING_CLASS = `${ANCHOR_CLASS} bcc-stencil text-2xl text-bcc-text sm:text-3xl`;
 
@@ -70,7 +74,7 @@ function Unbroken({ text }: { text: string }) {
 function Block({ block }: { block: LongBlock }) {
   if (block.kind === "p") {
     return (
-      <p className={`mt-4 ${BODY_CLASS}`}>
+      <p className={`mt-4 ${MEASURE_CLASS} ${BODY_CLASS}`}>
         <Inline parts={block.text} />
       </p>
     );
@@ -87,7 +91,7 @@ function Block({ block }: { block: LongBlock }) {
   if (block.kind === "table") {
     return (
       // Smaller on the narrowest phones, so three columns fit without sideways scrolling.
-      <table className="mt-4 w-full border-collapse text-left text-base leading-relaxed text-bcc-text-secondary max-[359px]:text-sm">
+      <table className="mt-4 w-full max-w-3xl border-collapse text-left text-base leading-relaxed text-bcc-text-secondary max-[359px]:text-sm">
         <thead>
           <tr className="border-b border-bcc-border">
             {block.head.map((cell) => (
@@ -129,7 +133,7 @@ function Block({ block }: { block: LongBlock }) {
     );
   }
   return (
-    <ul className={`mt-4 list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
+    <ul className={`mt-4 ${MEASURE_CLASS} list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
       {block.items.map((item, i) => (
         <li key={i}>
           <Inline parts={item} />
@@ -141,10 +145,10 @@ function Block({ block }: { block: LongBlock }) {
 
 export function LongPageView({ page }: { page: LongPage }) {
   return (
-    <div className="pb-16">
+    <div className="bcc-page-wide pb-16">
       {/* No words on the right: a guide has no file index to name. */}
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 EDUCATION"} label="" />
-      <div className="mx-auto max-w-3xl break-words px-4 pt-2 sm:px-7">
+      <div className="mx-auto max-w-[1560px] break-words px-4 pt-2 sm:px-7">
         <GuideBreadcrumb guide={{ name: page.crumb, path: page.path }} />
 
         <article aria-labelledby="page-title">
@@ -156,13 +160,13 @@ export function LongPageView({ page }: { page: LongPage }) {
             <Unbroken text={page.heading} />
           </h1>
           {page.byline !== undefined && (
-            <p className="mt-4 font-serif text-sm italic leading-relaxed text-bcc-text-secondary">{page.byline}</p>
+            <p className="mt-4 max-w-3xl font-serif text-sm italic leading-relaxed text-bcc-text-secondary">{page.byline}</p>
           )}
-          <p className="mt-4 text-lg leading-relaxed text-bcc-text-secondary">
+          <p className="mt-4 max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
             <Inline parts={page.intro} />
           </p>
           {page.introMore?.map((paragraph, i) => (
-            <p key={i} className="mt-4 text-lg leading-relaxed text-bcc-text-secondary">
+            <p key={i} className="mt-4 max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
               <Inline parts={paragraph} />
             </p>
           ))}
@@ -192,7 +196,7 @@ export function LongPageView({ page }: { page: LongPage }) {
                 <h3 id={`page-q-${i}`} className={`${ANCHOR_CLASS} bcc-stencil text-xl text-bcc-text sm:text-2xl`}>
                   <Unbroken text={item.question} />
                 </h3>
-                <p className={`mt-2 ${BODY_CLASS}`}>{item.answer}</p>
+                <p className={`mt-2 ${MEASURE_CLASS} ${BODY_CLASS}`}>{item.answer}</p>
               </div>
             ))}
           </div>

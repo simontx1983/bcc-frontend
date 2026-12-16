@@ -40,6 +40,11 @@ describe("/education", () => {
     expect(href("See all validators")).toBe("/explore");
   });
 
+  it("is as wide as Explore, not held to the app shell's narrow column", () => {
+    const { container } = render(<EducationPage />);
+    expect(container.querySelector(".bcc-page-wide")).not.toBeNull();
+  });
+
   it("shows the breadcrumb Home / Education, and no other structured data", () => {
     const { container } = render(<EducationPage />);
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });

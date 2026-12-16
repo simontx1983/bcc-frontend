@@ -42,5 +42,7 @@ describe("a guide in the site's frame", () => {
     expect(screen.getByText(/FLOOR\s+\/\/\s+EDUCATION/)).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(container.querySelector('[class*="bcc-ldg-"]')).toBeNull();
+    // As wide as Explore: without this the app shell holds the page to a narrow column.
+    expect(container.querySelector(".bcc-page-wide")).not.toBeNull();
   });
 });

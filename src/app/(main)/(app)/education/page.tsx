@@ -27,9 +27,9 @@ const LINK_CLASS =
 
 export default function EducationPage() {
   return (
-    <div className="pb-16">
+    <div className="bcc-page-wide pb-16">
       <RouteRail kicker={"FLOOR  //  EDUCATION"} label={"FILE INDEX  //  ALL GUIDES"} />
-      <div className="mx-auto max-w-3xl px-4 pt-2 sm:px-7">
+      <div className="mx-auto max-w-[1560px] px-4 pt-2 sm:px-7">
         <GuideBreadcrumb />
         <h1
           className="bcc-stencil mt-2 leading-[0.95] text-bcc-text"
@@ -37,7 +37,7 @@ export default function EducationPage() {
         >
           {HEADING}
         </h1>
-        <p className="mt-4 font-serif text-base leading-relaxed text-bcc-text-secondary">
+        <p className="mt-4 max-w-3xl font-serif text-base leading-relaxed text-bcc-text-secondary">
           Staking means putting your coins behind an operator who helps run a blockchain, usually to earn
           rewards. These guides explain how it works, how you get your coins back and what can go wrong, so
           you know before you start.
