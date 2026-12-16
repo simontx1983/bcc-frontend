@@ -16,7 +16,7 @@
 
 import type { CSSProperties } from "react";
 
-import { cardChainSlug } from "@/components/cards/card-face-stats";
+import { figuresChainSlug } from "@/components/cards/card-face-stats";
 import type { Card, OnchainSignals } from "@/lib/api/types";
 import { delegatorCountLabel, jailedCountRow, rankLabel } from "@/lib/validators/onchain-count-labels";
 import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
@@ -46,7 +46,7 @@ export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commissio
 
 export function entityFacts(card: Card): Array<{ label: string; value: string }> {
   if (card.onchain_signals == null) return [];
-  return onchainCells(card.onchain_signals, cardChainSlug(card))
+  return onchainCells(card.onchain_signals, figuresChainSlug(card))
     .filter((cell) => FACT_CELL_KEYS.has(cell.key))
     .map((cell) => ({ label: cell.label, value: cell.value }));
 }
