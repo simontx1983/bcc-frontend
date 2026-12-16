@@ -180,7 +180,7 @@ describe("stoppedNetworkLine", () => {
 describe("a stopped network's validator page", () => {
   it("carries the line in the server's HTML, under the name and before the page body", () => {
     const html = renderToStaticMarkup(profile(card()));
-    const line = BY_TEAM.replace("'", "&#x27;");
+    const line = BY_TEAM.replace(/'/g, "&#x27;");
     expect(html).toContain(line);
     expect(html.indexOf(line)).toBeGreaterThan(html.indexOf("</h1>"));
     expect(html.indexOf(line)).toBeLessThan(html.indexOf("</header>"));
