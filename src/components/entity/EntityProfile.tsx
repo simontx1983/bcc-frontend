@@ -49,6 +49,7 @@ import { AnnouncementsTopSection } from "@/components/announcements/Announcement
 import { delegatorGroupHasContent } from "@/components/entity/delegator-group-visibility";
 import { EntityTabs } from "@/components/entity/EntityTabs";
 import { EntityWatchButton } from "@/components/entity/EntityWatchButton";
+import { ValidatorIntroduction } from "@/components/entity/ValidatorIntroduction";
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 import { CardWatchersPanel } from "@/components/entity/panels/CardWatchersPanel";
 import { DelegatorGroupPanel } from "@/components/entity/panels/DelegatorGroupPanel";
@@ -282,6 +283,8 @@ export function EntityProfile({
       )}
 
       <DetailBody
+        // Our own words about a few validators, above the tabs; nothing elsewhere.
+        lead={<ValidatorIntroduction card={card} />}
         main={
           <EntityTabs
             backingPanel={

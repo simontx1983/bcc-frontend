@@ -373,3 +373,30 @@ describe("EntityProfile staking link", () => {
     expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
   });
 });
+
+describe("EntityProfile validator introduction", () => {
+  const introduced = {
+    name: "Everstake",
+    is_claimed: false,
+    links: { self: "/v/everstake-cosmos-6eete3" },
+    crest: { initials: "E", monogram_color: "#777777", background_kind: "chain", background_value: "cosmos", image_url: null },
+    onchain_signals: {
+      status: "active", uptime_30d: null, commission_rate: 0.08, voting_power_rank: 5, total_stake: null,
+      self_stake: null, delegator_count: null, jailed_count: 0, last_fetched_at: null,
+    },
+    messaging: { destination: "queue", operator: null },
+  };
+
+  it("sits above the tabs on a page that has one", () => {
+    renderProfile(card(introduced));
+    const introduction = screen.getByRole("region", { name: "About Everstake" });
+    const tabs = screen.getByTestId("tabs");
+    expect(introduction.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is not on any other page", () => {
+    renderProfile(card({ ...introduced, links: { self: "/v/anvil" } }));
+    expect(screen.queryByRole("region", { name: /^About / })).toBeNull();
+    expect(screen.queryByText(/Written by Blue Collar Crypto/)).toBeNull();
+  });
+});

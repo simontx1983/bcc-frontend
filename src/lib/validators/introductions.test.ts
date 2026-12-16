@@ -1,0 +1,177 @@
+/** Which pages get an introduction, what it may say, and the record behind it. */
+
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+
+const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_IS_LIVE } = await import(
+  "@/lib/validators/introductions"
+);
+const { validatorSearchText } = await import("@/lib/og/validator-search-text");
+const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
+const { STAKING_CHAIN_SLUGS } = await import("@/lib/staking/chain-pages");
+const { META_DESCRIPTION_MAX } = await import("@/lib/seo/meta-description");
+
+const entry = (path: string) => {
+  const found = ENTRIES.find((e) => e.path === path);
+  if (found === undefined) throw new Error(path);
+  return found;
+};
+
+const KRAKEN = "/v/kraken01-cosmos-e0meuw";
+const UPBIT = "/v/upbit-staking-cosmos-wdgw30";
+const CROSNEST = "/v/crosnest-cosmos-ujp9wv";
+const ALLNODES = "/v/allnodes-cosmos-3vp77d";
+const KEPLR = "/v/keplr-osmosis-khr3rs";
+const FIGMENT = "/v/figment-cryptoorgchain-4sr32t";
+
+interface Over {
+  signals?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+/** The card the server sends for an unclaimed, active validator in the list. */
+function card(path: string, { signals, ...over }: Over = {}) {
+  const chain = /-(cosmos|osmosis|akash|juno|cryptoorgchain|injective|dungeon)-[a-z0-9]+$/.exec(path)?.[1];
+  return {
+    card_kind: "validator",
+    name: entry(path).name,
+    handle: path.slice(3),
+    handle_is_machine_made: true,
+    is_claimed: false,
+    bio: "",
+    stats: [],
+    links: { self: encodeURI(path) },
+    crest: { background_kind: "tier", background_value: "neutral" },
+    claim_target: { chain_slug: chain },
+    onchain_signals:
+      signals === null ? null : { status: "active", commission_rate: 0.05, voting_power_rank: 7, ...signals },
+    ...over,
+  } as never;
+}
+
+const questions = (path: string, over: Over = {}) =>
+  (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
+
+describe("the record", () => {
+  it("has twenty entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(20);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(20);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(20);
+  });
+
+  it.each(ENTRIES.map((e) => [e.path, e] as const))("%s is the page of its operator address", (path, e) => {
+    expect(path.endsWith(`-${e.operatorAddress.slice(-6)}`)).toBe(true);
+  });
+
+  it("carries no unfilled figure marks, and links only to pages the site has", () => {
+    expect(JSON.stringify(ENTRIES)).not.toMatch(/[⟨⟩]/u);
+    for (const { href } of ENTRIES.flatMap((e) => e.links.flatMap((row) => row.links))) {
+      if (href.startsWith("/explore?chain=")) expect(validatorChainLabel(href.split("=")[1] ?? "")).not.toBeNull();
+      else if (href.startsWith("/staking/")) expect(STAKING_CHAIN_SLUGS).toContain(href.slice("/staking/".length));
+      else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
+    }
+  });
+});
+
+describe("which pages get one", () => {
+  it.each(ENTRIES.map((e) => e.path))("%s, unclaimed and active", (path) => {
+    expect(validatorIntroduction(card(path))?.state).toBe("introduction");
+  });
+
+  it.each([
+    ["renamed since it was written", { name: "Everstake (copy)" }],
+    ["claimed", { is_claimed: true }],
+    ["not a validator", { card_kind: "project" }],
+    ["status unknown", { signals: { status: "unknown" } }],
+    ["no chain record", { signals: null }],
+  ] as const)("none when %s", (_label, over) => {
+    expect(validatorIntroduction(card("/v/everstake-cosmos-6eete3", over))).toBeNull();
+  });
+
+  it("none for another page, even under the same name", () => {
+    const copy = card("/v/everstake-cosmos-6eete3", { links: { self: "/v/everstake-cosmos-abc123" } });
+    expect(validatorIntroduction(copy)).toBeNull();
+  });
+
+  it.each(["inactive", "jailed"])("replaces the text when %s, naming no reason and no figure", (status) => {
+    const view = validatorIntroduction(card("/v/eco-stake-🌱-restake-app-juno-dmwtrt", { signals: { status } }));
+    expect(view).toMatchObject({ state: "inactive", title: null, description: null, questions: [], links: [] });
+    expect(view?.paragraphs).toEqual([
+      "ECO Stake isn't in the active group on Juno, so stake placed with it earns no rewards. That happens when a validator is locked out, shuts down or has less stake than the others in the group.",
+      "If you have stake here, it's still yours. You can leave it where it is, switch to another validator or unstake.",
+    ]);
+  });
+
+  it("gives the closing Kraken validator its own text, which keeps the pointer", () => {
+    const view = validatorIntroduction(card(KRAKEN, { signals: { status: "inactive" } }));
+    expect(view?.paragraphs[0]).toMatch(/^This validator is no longer active on Cosmos Hub/);
+    expect(view?.paragraphs.join(" ")).toContain("Re-delegate to Kraken03");
+    expect(view?.links[0]?.links[0]?.href).toBe("/v/kraken03-cosmos-a6fas9");
+  });
+});
+
+describe("what depends on a figure", () => {
+  it("shows Upbit's first paragraph only while the commission is 100%", () => {
+    const at = (commission_rate: number | null) =>
+      validatorIntroduction(card(UPBIT, { signals: { commission_rate } }))?.paragraphs ?? [];
+    expect(at(1)).toHaveLength(2);
+    expect(at(1)[0]).toMatch(/^Upbit Staking takes 100% commission/);
+    for (const other of [0.05, 0.99, null]) {
+      expect(at(other)).toHaveLength(1);
+      expect(at(other)[0]).toMatch(/^We didn't find this address/);
+    }
+  });
+
+  it("asks what ranking 1st means only of the validator that is 1st", () => {
+    const asked = "What does ranking 1st mean?";
+    expect(questions(KEPLR, { signals: { voting_power_rank: 1 } })).toContain(asked);
+    expect(questions(KEPLR, { signals: { voting_power_rank: 2 } })).not.toContain(asked);
+    expect(questions(KEPLR, { signals: { voting_power_rank: null } })).not.toContain(asked);
+  });
+
+  it("holds the Allnodes answer back until the lockouts block is on the page", () => {
+    expect(LOCKOUTS_BLOCK_IS_LIVE).toBe(false);
+    expect(questions(ALLNODES)).toEqual(["Is this the real Allnodes validator?"]);
+  });
+
+  it("fills the served commission, and drops the answer without one", () => {
+    const fee = validatorIntroduction(card(FIGMENT, { signals: { commission_rate: 0.1 } }))?.questions[0];
+    expect(fee?.answer).toMatch(/^On this validator, it's 10% of your rewards\./);
+    expect(questions(FIGMENT, { signals: { commission_rate: null } })).not.toContain("What is Figment's staking fee?");
+  });
+});
+
+describe("search text", () => {
+  const describe_ = (path: string, over: Over = {}) => validatorSearchText(card(path, over));
+  const BIO = "We run validators on many chains and publish every fee change before it happens.";
+
+  it("takes the approved title, and keeps the standard description where a figure isn't served", () => {
+    const meta = describe_("/v/polkachu-com-cosmos-qeemx8");
+    expect(meta.title).toBe("polkachu.com: Cosmos Hub validator commission and rank");
+    expect(meta.description).not.toContain("41st of 180");
+    expect(meta.description).toContain("Cosmos Hub");
+  });
+
+  it("uses the approved description with the served commission, over a chain bio too", () => {
+    const wanted =
+      "Two Cosmos Hub validators are called Crosnest. This one ends in ujp9wv, takes 5% commission and can go up to 20%. See how the other one differs.";
+    expect(describe_(CROSNEST).description).toBe(wanted);
+    expect(describe_(CROSNEST, { bio: BIO }).description).toBe(wanted);
+    expect(describe_(CROSNEST, { signals: { commission_rate: null } }).description).not.toBe(wanted);
+  });
+
+  it("leaves a claimed page and a validator that isn't active to the standard text", () => {
+    expect(describe_(CROSNEST, { bio: BIO, is_claimed: true }).description).toBe(BIO);
+    const stopped = describe_(CROSNEST, { signals: { status: "inactive" } });
+    expect(stopped.title).toBe("Crosnest: Cosmos Hub validator");
+    expect(stopped.description).not.toContain("Two Cosmos Hub validators");
+  });
+
+  it.each(ENTRIES.map((e) => e.path))("%s stays inside the title and description limits", (path) => {
+    const meta = describe_(path);
+    expect(meta.title.length).toBeLessThanOrEqual(65);
+    expect(meta.tabTitle.length).toBeLessThanOrEqual(65);
+    expect(meta.description.length).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
+  });
+});

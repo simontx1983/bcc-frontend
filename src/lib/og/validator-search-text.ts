@@ -17,6 +17,10 @@
  *     the clause can come back after that, in the page's own words.
  *   - Stake amounts, prices, or any judgement of the operator.
  *
+ * A validator with an approved introduction (lib/validators/introductions)
+ * takes its title, and its description where that was approved for use with
+ * the server's figures.
+ *
  * Pure and presentation only (§A2): the figures arrive from the server and
  * are only formatted.
  */
@@ -25,6 +29,7 @@ import { cardChainLabel, chainSlug } from "@/components/cards/card-face-stats";
 import { presentationName, shortenName } from "@/lib/format";
 import { META_DESCRIPTION_MAX, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
+import { validatorIntroduction } from "@/lib/validators/introductions";
 import { hasLetters, operatorSearchName } from "@/lib/validators/operator-search-name";
 import type { Card } from "@/lib/api/types";
 
@@ -60,12 +65,13 @@ type Sentences = readonly string[];
 
 export function validatorSearchText(card: Card): ValidatorSearchText {
   const facts = readFacts(card);
-  const title = validatorTitle(facts);
+  const introduction = validatorIntroduction(card);
+  const title = introduction?.title ?? validatorTitle(facts);
   const branded = `${title} · ${SITE_NAME}`;
   return {
     title,
     tabTitle: branded.length <= VALIDATOR_TITLE_MAX ? branded : title,
-    description: validatorDescription(facts, oneLine(card.bio)),
+    description: introduction?.description ?? validatorDescription(facts, oneLine(card.bio)),
   };
 }
 
