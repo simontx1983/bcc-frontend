@@ -20,6 +20,7 @@
  * stores a refreshed 404, that test fails and this module can be removed.
  */
 
+import type * as nextCache from "next/cache";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Next's server sets this global at startup, before any of its modules load.
@@ -33,9 +34,21 @@ import { patchFetch } from "next/dist/server/lib/patch-fetch";
 import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 
-vi.mock("@/lib/env", () => ({
-  clientEnv: { BCC_API_URL: "https://wp.example" },
-}));
+// The API base is mutable so the key test can move the app to another API.
+const env = vi.hoisted(() => ({ BCC_API_URL: "https://wp.example" }));
+vi.mock("@/lib/env", () => ({ clientEnv: env }));
+
+// A spy over the REAL `unstable_cache`: it records the key parts the module
+// builds its cache with, and still runs Next's own implementation.
+const cacheKeyParts = vi.hoisted(() => [] as unknown[][]);
+vi.mock("next/cache", async (importOriginal) => {
+  const real = await importOriginal<typeof nextCache>();
+  const spy: typeof real.unstable_cache = (cb, keyParts, options) => {
+    cacheKeyParts.push([...(keyParts ?? [])]);
+    return real.unstable_cache(cb, keyParts, options);
+  };
+  return { ...real, unstable_cache: spy };
+});
 
 import { BccApiError } from "@/lib/api/types";
 
@@ -183,6 +196,12 @@ beforeEach(() => {
   origin.answers.clear();
   origin.reads.length = 0;
 });
+
+/** Any `bccFetch` options, with the usual window unless one is given. */
+async function readWith(options: Record<string, unknown>) {
+  const { bccFetch } = await import("@/lib/api/client");
+  return bccFetch<{ name: string }>(path, { revalidate: WINDOW, ...options } as never);
+}
 
 async function read(opts: { token?: string | null; window?: number } = {}) {
   const { bccFetch } = await import("@/lib/api/client");
@@ -394,5 +413,125 @@ describe("saved copies from the old mechanism are not served", () => {
     origin.answers.set(url, fail(404));
     expect(await request(() => outcomeOf(read({ window: 3600 })))).toEqual({ gone: 404 });
     expect(origin.reads).toHaveLength(2);
+  });
+});
+
+// ── The guards that keep a read out of the shared cache ───────────────
+//
+// Each test is written so that removing ONE guard fails it: the read it
+// names must reach the origin every time, however often it is repeated.
+
+describe("a request that is not an anonymous GET is never shared", () => {
+  async function readsFor(options: Record<string, unknown>): Promise<number> {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(readWith(options)));
+    await request(() => outcomeOf(readWith(options)));
+    return origin.reads.length;
+  }
+
+  it.each([
+    ["an Authorization header", { headers: { Authorization: "Bearer viewer-token" } }],
+    ["an authorization header in lower case", { headers: { authorization: "Bearer viewer-token" } }],
+    ["a Cookie header", { headers: { Cookie: "session=abc" } }],
+    ["a COOKIE header in capitals", { headers: { COOKIE: "session=abc" } }],
+  ])("%s: every request reads the origin", async (_name: string, options: Record<string, unknown>) => {
+    expect(await readsFor(options)).toBe(2);
+  });
+
+  it("a header that is not a credential does not stop the read being cached", async () => {
+    // The control for the four above: they fail because of the credential,
+    // not because any header at all disables the cache.
+    expect(await readsFor({ headers: { "Accept-Language": "fr" } })).toBe(1);
+  });
+
+  it.each([["POST"], ["PUT"], ["PATCH"], ["DELETE"]])("a %s is never cached", async (method: string) => {
+    expect(await readsFor({ method })).toBe(2);
+  });
+
+  it("a GET that carries a body is refused by the guard itself", async () => {
+    // `fetch` refuses a GET with a body before the origin sees it, so the
+    // guard is pinned directly: were it to let this through, the cache would
+    // quietly drop the body and share the answer.
+    const { isAnonymousRead } = await import("@/lib/api/client");
+    const plain = { method: "GET", body: undefined, token: null, headers: undefined };
+    expect(isAnonymousRead(plain)).toBe(true);
+    expect(isAnonymousRead({ ...plain, body: { anything: 1 } })).toBe(false);
+    expect(isAnonymousRead({ ...plain, body: "" })).toBe(false);
+    expect(isAnonymousRead({ ...plain, method: "POST" })).toBe(false);
+    for (const token of [undefined, null, ""]) expect(isAnonymousRead({ ...plain, token })).toBe(true);
+    expect(isAnonymousRead({ ...plain, token: "t" })).toBe(false);
+    expect(isAnonymousRead({ ...plain, headers: { Authorization: "x" } })).toBe(false);
+    expect(isAnonymousRead({ ...plain, headers: { cookie: "x" } })).toBe(false);
+    expect(isAnonymousRead({ ...plain, headers: { Accept: "x" } })).toBe(true);
+  });
+
+  it("a plain GET with no body, token or credential header is cached (the control)", async () => {
+    expect(await readsFor({})).toBe(1);
+  });
+
+  it("a request the guard refuses still sends its credential to the origin", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(readWith({ headers: { Authorization: "Bearer viewer-token" } })));
+    expect(origin.reads[0]?.authorization).toBe("Bearer viewer-token");
+  });
+});
+
+describe("a window of zero or less is an uncached read, not an error", () => {
+  it.each([[0], [-1], [Number.NaN], [Number.POSITIVE_INFINITY]])(
+    "revalidate %s reads the origin every time and does not throw",
+    async (window: number) => {
+      origin.answers.set(url, ok({ name: "Anvil" }));
+      expect(await request(() => outcomeOf(read({ window })))).toEqual({ name: "Anvil" });
+      expect(await request(() => outcomeOf(read({ window })))).toEqual({ name: "Anvil" });
+      expect(origin.reads).toHaveLength(2);
+    },
+  );
+});
+
+describe("what the cache key is made of", () => {
+  it("the version and the API base are key parts", () => {
+    // `unstable_cache` is made once per window, so by now it has been made.
+    expect(cacheKeyParts.length).toBeGreaterThan(0);
+    for (const parts of cacheKeyParts) expect(parts).toEqual(["bcc-anon-read-v1", "https://wp.example"]);
+  });
+
+  it("the same path under another API base is another entry", async () => {
+    origin.answers.set(url, ok({ name: "From the first API" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "From the first API" });
+
+    // The app is pointed at another API (another environment sharing the
+    // cache). A fresh copy of the module reads the new base, as a new
+    // deployment would; the incremental cache is the same one.
+    vi.resetModules();
+    env.BCC_API_URL = "https://other.example";
+    try {
+      const otherUrl = url.replace("https://wp.example", "https://other.example");
+      origin.answers.set(otherUrl, ok({ name: "From the second API" }));
+      const { bccFetch } = await import("@/lib/api/client");
+      const second = await request(() => bccFetch<{ name: string }>(path, { revalidate: WINDOW }));
+      expect(second).toEqual({ name: "From the second API" });
+      expect(origin.reads.map((r) => r.url)).toEqual([url, otherUrl]);
+    } finally {
+      env.BCC_API_URL = "https://wp.example";
+      vi.resetModules();
+    }
+  });
+
+  it("the same path with different headers is a different entry", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(readWith({ headers: { "Accept-Language": "en" } })));
+    await request(() => outcomeOf(readWith({ headers: { "Accept-Language": "fr" } })));
+    expect(origin.reads).toHaveLength(2);
+    // And each of them is then served from its own entry.
+    await request(() => outcomeOf(readWith({ headers: { "Accept-Language": "en" } })));
+    await request(() => outcomeOf(readWith({ headers: { "Accept-Language": "fr" } })));
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it("the same headers in another order or case are one entry", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(readWith({ headers: { "Accept-Language": "en", "X-Probe": "1" } })));
+    await request(() => outcomeOf(readWith({ headers: { "x-probe": "1", "accept-language": "en" } })));
+    expect(origin.reads).toHaveLength(1);
   });
 });

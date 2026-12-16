@@ -5,13 +5,15 @@
  */
 
 import type { OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
 
 /**
  * OnchainSignalsStrip — front-face status indicator for a validator
- * card. Surfaces only the two signals a viewer needs to size up the
- * operator at a glance: chain status (active / jailed / inactive)
- * and 30-day uptime.
+ * card. Surfaces the one signal a viewer needs to size up the
+ * operator at a glance: chain status (active / jailed / inactive).
+ * The 30-day uptime figure is left out while the server's figure is not
+ * reliable enough to show (`SHOW_VALIDATOR_UPTIME`).
  *
  * The richer data (self stake, commission, rank by stake, delegators,
  * total stake, jailed events) lives on the BACK face of the card —
@@ -19,9 +21,8 @@ import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-
  * /v/[slug] in EntityProfile. This strip is the "should I keep
  * reading?" prompt; the back is the "ok, tell me more."
  *
- * Hides itself entirely when both status and uptime are missing
- * (transient indexer state). Renders status alone when uptime is
- * still null — partial data is still useful.
+ * Hides itself entirely when the status is missing (transient indexer
+ * state).
  */
 export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
   const segments: string[] = [];
@@ -38,7 +39,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
     segments.push(statusLabel);
   }
 
-  if (signals.uptime_30d !== null) {
+  if (SHOW_VALIDATOR_UPTIME && signals.uptime_30d !== null) {
     segments.push(`${(signals.uptime_30d * 100).toFixed(1)}% UPTIME`);
   }
 
@@ -77,7 +78,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
  * a partially-enriched validator doesn't show "—%" placeholders.
  *
  * Sits beneath card.stats on the back face. The front-face strip
- * carries status + uptime; this list carries commission, self stake,
+ * carries the status; this list carries commission, self stake,
  * rank by stake, total stake, delegators, and jailed-events count.
  */
 export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
@@ -100,7 +101,7 @@ export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSigna
   if (signals.voting_power_rank !== null) {
     rows.push({
       key: "rank",
-      label: "Rank by stake",
+      label: rankLabel(chainSlug),
       value: `#${signals.voting_power_rank}`,
     });
   }
