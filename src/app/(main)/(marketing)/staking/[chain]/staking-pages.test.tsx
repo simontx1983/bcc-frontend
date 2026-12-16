@@ -28,8 +28,8 @@ import {
   stakingChainPage,
   stakingPageHref,
   type StakingChainPage,
-  type StakingInline,
 } from "@/lib/staking/chain-pages";
+import type { LongInline } from "@/lib/long-page";
 
 import StakingChainRoute, { dynamicParams, generateMetadata, generateStaticParams } from "./page";
 
@@ -37,14 +37,16 @@ const render = async (chain: string) => renderToStaticMarkup(await StakingChainR
 
 /** Every string a page carries, in reading order. */
 function allText(page: StakingChainPage): string[] {
-  const inline = (parts: readonly StakingInline[]) => parts.map((p) => (typeof p === "string" ? p : p.strong)).join("");
+  const inline = (parts: readonly LongInline[]) => parts.map((p) => (typeof p === "string" ? p : p.strong)).join("");
   return [
     page.heading,
     page.description,
     inline(page.intro),
     ...page.sections.flatMap((s) => [
       s.heading,
-      ...s.blocks.flatMap((b) => (b.kind === "p" ? [inline(b.text)] : b.items.map(inline))),
+      ...s.blocks.flatMap((b) =>
+        b.kind === "p" ? [inline(b.text)] : b.kind === "list" ? b.items.map(inline) : [...b.head, ...b.rows.flat()],
+      ),
     ]),
     ...page.questions.flatMap((q) => [q.question, q.answer]),
     ...page.next.map((n) => n.label),
@@ -83,7 +85,7 @@ describe.each(STAKING_CHAIN_SLUGS)("/staking/%s", (slug) => {
 
   it("puts the heading, the byline, the text and the links in the HTML", async () => {
     const html = await render(slug);
-    expect(html).toContain(`<h1 id="staking-title"`);
+    expect(html).toContain(`<h1 id="page-title"`);
     expect(html).toContain(page.heading);
     expect(html).toContain(STAKING_BYLINE);
     for (const s of page.sections) expect(html).toContain(s.heading);
@@ -147,5 +149,5 @@ describe("the market value sentence stays on these pages", () => {
     };
     walk(join(process.cwd(), "src"));
     expect(hits).toEqual(["src/lib/staking/chain-pages.ts"]);
-  });
+  }, 60_000); // reads every file under src: slow on a cold disk
 });

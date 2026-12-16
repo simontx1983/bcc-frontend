@@ -24,33 +24,12 @@
 
 import type { Route } from "next";
 
+import type { LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
+
 /** The chains with a page: the same slugs as /explore?chain=. */
 export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash"] as const;
 
 export type StakingChainSlug = (typeof STAKING_CHAIN_SLUGS)[number];
-
-/** Text, or text with a bold lead-in. */
-export type StakingInline = string | { readonly strong: string };
-
-export type StakingBlock =
-  | { readonly kind: "p"; readonly text: readonly StakingInline[] }
-  | { readonly kind: "list"; readonly items: readonly (readonly StakingInline[])[] };
-
-export interface StakingSection {
-  readonly heading: string;
-  readonly blocks: readonly StakingBlock[];
-}
-
-export interface StakingQuestion {
-  readonly question: string;
-  readonly answer: string;
-}
-
-/** A link in "Where to go next": a path on this site, and the words on it. */
-export interface StakingNextLink {
-  readonly href: string;
-  readonly label: string;
-}
 
 export interface StakingChainPage {
   readonly slug: StakingChainSlug;
@@ -61,17 +40,18 @@ export interface StakingChainPage {
   /** The meta description (160 characters at most). */
   readonly description: string;
   /** The opening paragraph, before the first heading. */
-  readonly intro: readonly StakingInline[];
-  readonly sections: readonly StakingSection[];
-  readonly questions: readonly StakingQuestion[];
-  readonly next: readonly StakingNextLink[];
+  readonly intro: readonly LongInline[];
+  readonly sections: readonly LongSection[];
+  readonly questions: readonly LongQuestion[];
+  readonly next: readonly LongNextLink[];
 }
 
 /** On every page, under the heading. The date is when the figures were last checked. */
 export const STAKING_BYLINE =
   "Written by Blue Collar Crypto from public records, 16 December 2026. This is information, not advice.";
 
-const FOR_VALIDATORS: StakingNextLink = { href: "/for-validators", label: "Do you run a validator?" };
+const FOR_VALIDATORS: LongNextLink = { href: "/for-validators", label: "Do you run a validator?" };
+const WHAT_IS_A_VALIDATOR: LongNextLink = { href: "/what-is-a-validator", label: "What is a validator?" };
 
 const COSMOS: StakingChainPage = {
   slug: "cosmos",
@@ -174,6 +154,7 @@ const COSMOS: StakingChainPage = {
     { href: "/explore?chain=cosmos", label: "See all Cosmos Hub validators" },
     { href: "/staking/osmosis", label: "Staking OSMO on Osmosis" },
     { href: "/staking/akash", label: "Staking AKT on Akash" },
+    WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
 };
@@ -267,6 +248,7 @@ const OSMOSIS: StakingChainPage = {
   next: [
     { href: "/explore?chain=osmosis", label: "See all Osmosis validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
+    WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
 };
@@ -370,6 +352,7 @@ const AKASH: StakingChainPage = {
   next: [
     { href: "/explore?chain=akash", label: "See all Akash validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
+    WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
 };
