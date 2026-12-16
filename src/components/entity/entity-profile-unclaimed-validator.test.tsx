@@ -144,6 +144,28 @@ describe("EntityProfile claim callout (F-552)", () => {
   });
 });
 
+describe("EntityProfile claim offer: the private group", () => {
+  const option = { validator_id: 9, name: "Anvil", chain_slug: "cosmos", chain_name: "Cosmos Hub", native_token: "ATOM" };
+  const block = (options: unknown[], unavailable_reason: string | null) =>
+    ({ group: null, can_create: false, can_edit_min_stake: false, options, unavailable_reason });
+
+  it.each<[string, unknown, boolean]>([
+    ["the chain has groups", block([option], null), true],
+    ["the server gives a reason against", block([], "Delegator groups aren't available on NEAR Protocol yet."), false],
+    ["there is nothing to open one on", block([], null), false],
+    ["an older backend sends no block", undefined, false],
+  ])("when %s", (_name, delegator_group, offered) => {
+    claimProps.length = 0;
+    renderProfile(card({
+      is_claimed: false,
+      claim_target: { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" },
+      messaging: { destination: "queue", operator: null },
+      ...(delegator_group === undefined ? {} : { delegator_group }),
+    }));
+    expect(claimProps[claimProps.length - 1]?.["offersGroup"]).toBe(offered);
+  });
+});
+
 describe("EntityProfile attestation cluster", () => {
   it("is not rendered for a never-claimed validator; Message stays", () => {
     renderProfile(card({ messaging: { destination: "queue", operator: null } }));

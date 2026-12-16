@@ -44,7 +44,10 @@ import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
 import { AnnouncementsPanel } from "@/components/announcements/AnnouncementsPanel";
 import { AnnouncementsTopSection } from "@/components/announcements/AnnouncementsTopSection";
-import { delegatorGroupHasContent } from "@/components/entity/delegator-group-visibility";
+import {
+  delegatorGroupHasContent,
+  delegatorGroupsSupported,
+} from "@/components/entity/delegator-group-visibility";
 import { EntityTabs } from "@/components/entity/EntityTabs";
 import { EntityWatchButton } from "@/components/entity/EntityWatchButton";
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
@@ -275,6 +278,7 @@ export function EntityProfile({
             target={card.claim_target}
             viewerAuthed={viewerAuthed}
             canClaim={card.permissions.can_claim}
+            offersGroup={delegatorGroupsSupported(card.delegator_group)}
           />
         </div>
       )}
