@@ -1,10 +1,11 @@
 /**
  * Entity reputation appears once, in the header's stat row (cardFaceStats).
  * Standing retains the server's divergence word and badges without repeating
- * the score. `score_state: "unscored"` still displays "No score yet" rather
- * than the baseline number; divergence describes a different server answer.
+ * the score. The header prints the server's number whatever `score_state`
+ * says (Phillip, 2026-12-15); `score_state` only hides the standing verdict
+ * while unscored. Divergence describes a different server answer.
  *
- * The four cases from the review of the word, pinned on the page itself:
+ * The cases from the review of the word, pinned on the page itself:
  *   1. unscored + divergence untested
  *   2. unscored + divergence well_regarded
  *   3. scored   + divergence untested
@@ -15,8 +16,6 @@
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 
 function stub(name: string) {
   function Stub() {
@@ -106,34 +105,38 @@ function renderPage(c: never) {
 }
 
 describe("the entity page agrees with itself about the score", () => {
-  it("1. unscored + untested: No score yet appears once, and Standing keeps Untested", () => {
-    const { headerTrust, standing } = renderPage(card("unscored", "untested"));
-    expect(headerTrust).toBe(CARD_NO_SCORE_YET);
-    expect(within(standing).queryByText(CARD_NO_SCORE_YET)).toBeNull();
+  it("1. unscored + untested: the server's number appears once, and Standing keeps Untested", () => {
+    const { headerTrust, standing } = renderPage(card("unscored", "untested", 61));
+    expect(headerTrust).toBe("61");
+    expect(within(standing).queryByText("61")).toBeNull();
     expect(within(standing).getByText("Untested")).toBeInTheDocument();
-    expect(standing.textContent).not.toMatch(/\b50\b/);
+    expect(screen.queryByText(/no score yet/i)).toBeNull();
   });
 
-  it("2. unscored + well_regarded: one score label, with Well Regarded in Standing", () => {
-    const { headerTrust, standing } = renderPage(card("unscored", "well_regarded"));
-    expect(headerTrust).toBe(CARD_NO_SCORE_YET);
-    expect(within(standing).queryByText(CARD_NO_SCORE_YET)).toBeNull();
+  it("2. unscored + well_regarded: one score, with Well Regarded in Standing", () => {
+    const { headerTrust, standing } = renderPage(card("unscored", "well_regarded", 61));
+    expect(headerTrust).toBe("61");
+    expect(within(standing).queryByText("61")).toBeNull();
     expect(within(standing).getByText("Well Regarded")).toBeInTheDocument();
-    expect(standing.textContent).not.toMatch(/\b50\b/);
   });
 
-  it("3. scored + untested: the number stays in the header, and Standing keeps Untested", () => {
+  it("unscored: no GOOD STANDING verdict until the score moves", () => {
+    const { standing } = renderPage(card("unscored", "untested", 61));
+    expect(within(standing).queryByText(/GOOD STANDING/)).toBeNull();
+  });
+
+  it("3. scored + untested: the number stays in the header, Standing keeps Untested and the verdict", () => {
     const { headerTrust, standing } = renderPage(card("scored", "untested", 62));
     expect(headerTrust).toBe("62");
     expect(within(standing).queryByText("62")).toBeNull();
     expect(within(standing).getByText("Untested")).toBeInTheDocument();
-    expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
+    expect(within(standing).getByText(/GOOD STANDING/)).toBeInTheDocument();
   });
 
-  it("4. null (could not tell): the header retains the number, never No score yet", () => {
-    const { headerTrust, standing } = renderPage(card(null, "untested"));
-    expect(headerTrust).toBe("50");
-    expect(within(standing).queryByText("50")).toBeNull();
-    expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
+  it("4. null (could not tell): the header keeps the number and the verdict", () => {
+    const { headerTrust, standing } = renderPage(card(null, "untested", 63));
+    expect(headerTrust).toBe("63");
+    expect(within(standing).queryByText("63")).toBeNull();
+    expect(within(standing).getByText(/GOOD STANDING/)).toBeInTheDocument();
   });
 });

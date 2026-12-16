@@ -706,9 +706,10 @@ export interface Card {
    * different answers: no such state, could not tell, and nothing has moved
    * the score.
    *
-   * ℹ TYPES ONLY in this change — nothing renders it yet. The "Untested"
-   * rendering lands in a follow-up once the plugin release is out, so the
-   * type can be relied on before any component reads it.
+   * ℹ Read through `scoreIsUnscored` (components/cards/card-face-stats.ts)
+   * for ONE purpose: GOOD STANDING / UNDER REVIEW stays hidden while the
+   * answer is `"unscored"`. Every kind prints the server's number and tier
+   * whatever this says (Phillip, 2026-12-15).
    *
    * ℹ Card only. `MemberProfile` and `MemberSummary` also carry
    * `trust_score`, and the server does NOT yet emit `score_state` on
@@ -762,6 +763,17 @@ export interface Card {
    */
   kicker?: string;
   rank_label: string | null;
+  /**
+   * Rank redesign Phase 5, the C8 disambiguator, as `MemberProfile.member_state`
+   * has it: `new_member` → the card shows the NEW MEMBER chip (the same one
+   * the profile page shows); `ranked` → the rank chip from `rank_label`.
+   * Sent on every member card (contract §3.1, the server emits it from the
+   * same member-state read as `rank_label`); optional only because entity
+   * cards never carry it and an older backend omits it. ABSENT means "no
+   * information": never read it as "new member", and never work "new member"
+   * out of a null `rank_label`, which also means "no data".
+   */
+  member_state?: MemberState;
   is_in_good_standing: boolean;
   flags: string[];
   /** §N8 — true when an operator/creator has verified the page. */

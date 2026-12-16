@@ -7,48 +7,24 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
-import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 import { validatorChainLabel } from "@/lib/validators/chain-catalog";
-
-/** The trust score's stat key, on member and entity cards alike. */
-export const TRUST_STAT_KEY = "trust";
 
 /**
  * Whether nothing has ever moved the card's trust score: the server's
  * answer (`score_state`, contract §3.2), never worked out from
  * `trust_score === 50`. Only `"unscored"` counts. An absent key (a
  * community card, which has no trust score, or a build from before the
- * field) and `null` (the server could not tell) both render the number,
- * as before.
+ * field) and `null` (the server could not tell) both count as "not unscored".
+ *
+ * Every kind shows the server's number and tier from the start, an
+ * unscored page included (Phillip, 2026-12-15), so this answer no longer
+ * changes what the score slot or the tier chip print. Its one use is the
+ * GOOD STANDING / UNDER REVIEW verdict, which stays hidden until the score
+ * moves: while nothing has moved it, the verdict would come from the
+ * starting tier alone.
  */
-export function scoreIsUnscored(card: Pick<Card, "score_state">): boolean {
+export function scoreIsUnscored(card: { score_state?: Card["score_state"] | undefined }): boolean {
   return card.score_state === "unscored";
-}
-
-/**
- * The words "No score yet" stand where the number would be, and the tier
- * stays hidden: unscored and not a member. A member never gets the words:
- * every account starts on the server's neutral score, so a member whose
- * score nothing has moved shows that number under the normal "Trust" label,
- * with the tier chip from the start (Phillip, 2026-12-15). The number is the
- * server's (never written out here); `score_state` stays the server's field.
- * The one place a surface asks whether to print the words or the number, so
- * a card, its page header, the rank chip and its share image cannot disagree.
- */
-export function scoreShowsWords(card: Pick<Card, "score_state" | "card_kind">): boolean {
-  return scoreIsUnscored(card) && card.card_kind !== "member";
-}
-
-/**
- * The trust stat as a face shows it: the server's number (a member's always,
- * with the normal label), or the words for any other unscored kind. `raw`
- * goes with the number, so nothing can read the baseline 50 back off the
- * stat. The format stays `score`: a detail header leaves `text` stats out,
- * and Trust always shows.
- */
-function presentTrust(stat: CardStat, card: Card): CardStat {
-  if (stat.key !== TRUST_STAT_KEY || !scoreShowsWords(card)) return stat;
-  return { key: stat.key, label: stat.label, value: CARD_NO_SCORE_YET, format: stat.format };
 }
 
 /**
@@ -99,8 +75,7 @@ export function splitStats(card: Card): {
   }
   const audience = card.stats.filter((s) => AUDIENCE_STAT_KEYS.has(s.key));
   const grid = card.stats
-    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key))
-    .map((s) => presentTrust(s, card));
+    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key));
 
   const engagement = card.member_dossier?.engagement;
   if (
