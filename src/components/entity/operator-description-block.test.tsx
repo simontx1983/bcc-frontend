@@ -76,6 +76,15 @@ describe("a visitor", () => {
 });
 
 describe("a signed-in member", () => {
+  it("who only helps run the page as a team member is not offered the editor", async () => {
+    claims.mockResolvedValue({ items: [{ page_id: 40, relationship: "team_member" }], total: 1 });
+    show(page(null), true);
+    await waitFor(() => expect(claims).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(region()).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("who operates the page gets the way to edit", async () => {
     holds(40);
     show(page("Our words."), true);

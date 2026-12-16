@@ -4,7 +4,8 @@
  * The operator's own words on their validator page, above the tabs. Visitors
  * see it only when there is text. The operator also gets a way to the editor,
  * and a prompt while there is nothing: the card does not say who operates a
- * page, so that comes from the member's own claims (the nav's query).
+ * page, so that comes from the member's own claims (the nav's query). Only an
+ * owner row counts: a team helper does not operate the page.
  */
 
 import Link from "next/link";
@@ -12,6 +13,7 @@ import type { Route } from "next";
 import { useId, useState } from "react";
 
 import { DETAIL_CONTAINER } from "@/components/detail/DetailLayout";
+import { ownerRows } from "@/components/operator/owner-rows";
 import { useMyValidatorClaims } from "@/hooks/useValidatorTeamsEntry";
 import type { Card } from "@/lib/api/types";
 import {
@@ -37,7 +39,7 @@ export function OperatorDescription({ card, viewerAuthed }: { card: Card; viewer
 
 function ForMember({ pageId, text }: { pageId: number; text: string }) {
   const claims = useMyValidatorClaims(true);
-  const operates = claims.data?.items.some((row) => row.page_id === pageId) ?? false;
+  const operates = ownerRows(claims.data?.items ?? []).some((row) => row.page_id === pageId);
   return <Block text={text} operates={operates} />;
 }
 

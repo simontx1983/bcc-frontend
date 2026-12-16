@@ -10,6 +10,7 @@
 import { useId, useState, type FormEvent } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { useOperatorProfile, useSaveOperatorBio } from "@/hooks/useOperatorProfile";
 import type { MeOperatorProfileResponse } from "@/lib/api/me-operator-profile-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
@@ -141,7 +142,7 @@ function DescriptionForm({
           setDraft(event.target.value);
           if (!save.isIdle) save.reset();
         }}
-        className="mt-3 w-full max-w-3xl rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 font-serif text-base leading-relaxed text-bcc-text disabled:opacity-50"
+        className={`${FIELD_TEXTAREA_CLASS} mt-3 max-w-3xl`}
       />
       <p id={countId} className={`bcc-mono max-w-3xl text-right text-xs ${counterToneClass(length, OPERATOR_BIO_MAX)}`}>
         {length} / {OPERATOR_BIO_MAX}
