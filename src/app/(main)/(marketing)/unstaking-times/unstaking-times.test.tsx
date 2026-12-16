@@ -67,6 +67,11 @@ describe("/unstaking-times", () => {
     ]);
   });
 
+  it("does not say nothing can be taken on Injective", () => {
+    expect(rows[4]?.cells).toEqual(["21 days", "Ordinary penalties are 0% today. See below"]);
+    expect(doc.body.textContent).toContain("Injective can still take a small cut from staked coins");
+  });
+
   it("says in prose the same figures the list holds", () => {
     expect(UNSTAKING_TIMES.heading).toContain(`on ${UNSTAKING_WAITS.length} chains`);
     expect(UNSTAKING_TIMES_DESCRIPTION).toContain(`${wait("cosmos")} on Cosmos Hub`);

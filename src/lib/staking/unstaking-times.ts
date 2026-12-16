@@ -27,7 +27,7 @@ export const UNSTAKING_WAITS: readonly (readonly [string, string, string, string
   ["cosmos", "Cosmos Hub (ATOM)", "21 days", YES],
   ["cryptoorgchain", "Cronos POS (CRO)", "28 days. If you chose a lock, 1, 2 or 4 years come first", YES],
   ["dungeon", "Dungeon Chain (DGN)", "20 days", NOT_TODAY],
-  ["injective", "Injective (INJ)", "21 days", NOT_TODAY],
+  ["injective", "Injective (INJ)", "21 days", "Ordinary penalties are 0% today. See below"],
   ["jackal", "Jackal (JKL)", "14 days", YES],
   ["juno", "Juno (JUNO)", "28 days", YES],
   ["near", "NEAR", "About 21 to 28 hours", NOT_TODAY],
@@ -63,6 +63,12 @@ export const UNSTAKING_TIMES: LongPage = {
           kind: "p",
           text: [
             "On the Akash, Cosmos Hub, Cronos POS, Jackal, Juno and Osmosis rows, \"Yes\" means a penalty for something your validator did before the wait began can still reach your coins. What it does after that can't. If you locked CRO, this wait is only the 28 days: until they start, your coins are still staked.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Injective can still take a small cut from staked coins if a validator misses its duties for the chain's bridge to Ethereum. We couldn't confirm whether that reaches coins already on their way out.",
           ],
         },
         { kind: "p", text: ["Any of these can change. On most of these chains, stakers can vote to change the wait."] },
