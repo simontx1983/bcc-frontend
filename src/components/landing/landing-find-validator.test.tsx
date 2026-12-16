@@ -1,7 +1,8 @@
 /**
  * The landing page leads to the validators and the Halls (owner's ruling,
- * 2026-12-16): a link per chain's list, and the four Halls with the most
- * recent activity, with no counts. It used to link to no list at all.
+ * 2026-12-16): four chains' lists, "Explore more" for the rest, and the four
+ * Halls with the most recent activity, with no counts. It used to link to no
+ * list at all.
  */
 
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -43,17 +44,28 @@ afterEach(() => {
   vi.doUnmock("@/components/landing/LandingHalls");
 });
 
-it("links to every chain's list, and to the list of all validators", async () => {
+const HOME_LINKS = [
+  ["Cosmos Hub", "/explore?chain=cosmos"],
+  ["Solana", "/explore?chain=solana"],
+  ["Polkadot", "/explore?chain=polkadot"],
+  ["Injective", "/explore?chain=injective"],
+];
+const pairs = (links: Element[]) => links.map((a) => [a.textContent, a.getAttribute("href")]);
+
+it("links to four chains' lists, in the owner's order, and to the whole list", async () => {
   vi.resetModules();
   vi.doMock("@/components/landing/LandingHalls", () => ({ LandingHalls: () => null }));
   const { LandingFindValidator } = await import("@/components/landing/LandingFindValidator");
   render(<LandingFindValidator />);
   expect(screen.getByRole("heading", { level: 2, name: "Find a validator" })).toBeInTheDocument();
   const nav = screen.getByRole("navigation", { name: "Validators by chain" });
-  expect(within(nav).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-    ["All chains", "/explore"],
-    ...VALIDATOR_CHAIN_CATALOG.map(({ slug, label }) => [label, `/explore?chain=${slug}`]),
-  ]);
+  expect(pairs(within(nav).getAllByRole("link"))).toEqual(HOME_LINKS);
+  // The button is not one of the chain links, and its name says what it opens.
+  const more = screen.getByRole("link", { name: "Explore more validators" });
+  expect(more).toHaveAttribute("href", "/explore");
+  expect(more).toHaveTextContent("Explore more");
+  expect(more).toHaveClass("bcc-btn", "bcc-btn-ghost");
+  expect(nav).not.toContainElement(more);
 });
 
 it("puts the Halls in the server's HTML, in the server's order", async () => {
@@ -84,18 +96,27 @@ it.each<[string, () => void]>([
   expect((await hallsHtml()).innerHTML).toBe("");
 });
 
-it("the chain links are in the server's HTML, and a switched-off chain is not one of them", async () => {
+it("the chain links and the button are in the server's HTML", async () => {
   vi.resetModules();
   vi.doMock("@/components/landing/LandingHalls", () => ({ LandingHalls: () => null }));
   const { LandingFindValidator } = await import("@/components/landing/LandingFindValidator");
   const root = document.createElement("div");
   root.innerHTML = renderToString(<LandingFindValidator />);
-  const hrefs = [...root.querySelectorAll("nav a")].map((a) => a.getAttribute("href"));
-  // The same list /explore's chain filter uses (VALIDATOR_CHAIN_CATALOG), so Kujira
-  // (switched off on the server, GET /cards refuses it) has no button.
-  expect(hrefs).toEqual(["/explore", ...VALIDATOR_CHAIN_CATALOG.map(({ slug }) => `/explore?chain=${slug}`)]);
-  expect(hrefs).not.toContain("/explore?chain=kujira");
-  expect(root.textContent).not.toMatch(/kujira/i);
+  expect(pairs([...root.querySelectorAll("nav a")])).toEqual(HOME_LINKS);
+  expect(root.querySelector('a[href="/explore"]')?.textContent).toBe("Explore more");
+});
+
+it("drops a chain that has left the catalog, such as one switched off on the server", async () => {
+  vi.resetModules();
+  vi.doMock("@/components/landing/LandingHalls", () => ({ LandingHalls: () => null }));
+  vi.doMock("@/lib/validators/chain-catalog", () => ({
+    VALIDATOR_CHAIN_CATALOG: VALIDATOR_CHAIN_CATALOG.filter(({ slug }) => slug !== "polkadot"),
+  }));
+  const { LandingFindValidator } = await import("@/components/landing/LandingFindValidator");
+  const root = document.createElement("div");
+  root.innerHTML = renderToString(<LandingFindValidator />);
+  vi.doUnmock("@/lib/validators/chain-catalog");
+  expect(pairs([...root.querySelectorAll("nav a")])).toEqual(HOME_LINKS.filter(([label]) => label !== "Polkadot"));
 });
 
 it("the chain buttons do not wait on the Halls read: the section is not async", async () => {
