@@ -361,3 +361,38 @@ describe("EntityProfile PR C1 public verification", () => {
     expect(badge).toHaveTextContent("Wallet Verified");
   });
 });
+
+/**
+ * A validator page that names its chain links to the chain's staking page,
+ * when the chain has one. A claimed page names no chain yet, so it gets none.
+ */
+describe("EntityProfile staking link", () => {
+  const UNCLAIMED = { is_claimed: false, messaging: { destination: "queue", operator: null } };
+  const onChain = (slug: string) => ({ claim_target: { entity_type: "validator", entity_id: 9, chain_slug: slug } });
+  const link = (name: string) => screen.queryByRole("link", { name });
+
+  it.each([
+    ["cosmos", "Staking on Cosmos Hub"],
+    ["osmosis", "Staking on Osmosis"],
+    ["akash", "Staking on Akash"],
+  ])("an unclaimed %s page links to its staking page", (slug, name) => {
+    renderProfile(card({ ...UNCLAIMED, ...onChain(slug) }));
+    expect(link(name)).toHaveAttribute("href", `/staking/${slug}`);
+  });
+
+  it("a chain-keyed crest names the chain too", () => {
+    renderProfile(card({ crest: { initials: "AV", monogram_color: "#777777", background_kind: "chain", background_value: "akash", image_url: null } }));
+    expect(link("Staking on Akash")).toHaveAttribute("href", "/staking/akash");
+  });
+
+  it("no link for a chain without a page, a claimed page with no chain, or a page that is not a validator", () => {
+    renderProfile(card({ ...UNCLAIMED, ...onChain("juno") }));
+    expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
+    cleanup();
+    renderProfile(card({ is_claimed: true, claim_target: null }));
+    expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
+    cleanup();
+    renderProfile(card({ ...onChain("cosmos"), card_kind: "project" }));
+    expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
+  });
+});
