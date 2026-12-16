@@ -69,7 +69,7 @@ function onchainCells(signals: OnchainSignals): OnchainCell[] {
 
   if (signals.uptime_30d !== null) {
     cells.push({
-      key: "uptime", label: "Uptime · 30d",
+      key: "uptime", label: "Recent uptime",
       value: `${(signals.uptime_30d * 100).toFixed(2)}%`,
     });
   }

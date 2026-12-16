@@ -93,7 +93,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
 describe("the On-chain tab block", () => {
   it("shows its cells with the server's figures, formatted only, and LAST SYNCED", () => {
     render(<OnchainSignalsBlock signals={FULL} />);
-    expect(screen.getByText("UPTIME · 30D")).toBeInTheDocument();
+    expect(screen.getByText("RECENT UPTIME")).toBeInTheDocument();
     expect(screen.getByText("99.90%")).toBeInTheDocument();
     expect(screen.getByText("1.5M")).toBeInTheDocument();
     expect(screen.getByText("25K")).toBeInTheDocument();
@@ -141,9 +141,9 @@ describe("the tab takes the theme's tokens, not the cream cardstock", () => {
 
   it("the cells are theme surface and theme text, the hairlines the theme border", () => {
     render(<OnchainSignalsBlock signals={FULL} />);
-    const cell = screen.getByText("UPTIME · 30D").parentElement as HTMLElement;
+    const cell = screen.getByText("RECENT UPTIME").parentElement as HTMLElement;
     expect(cell.className).toContain("bg-bcc-surface");
-    expect(screen.getByText("UPTIME · 30D").className).toContain("text-bcc-text-secondary");
+    expect(screen.getByText("RECENT UPTIME").className).toContain("text-bcc-text-secondary");
     expect(screen.getByText("99.90%").className).toContain("text-bcc-text");
     const grid = cell.parentElement as HTMLElement;
     expect(grid.getAttribute("style") ?? "").toContain("var(--bcc-border)");
