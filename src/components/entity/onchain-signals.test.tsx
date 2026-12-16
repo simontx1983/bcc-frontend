@@ -19,13 +19,13 @@ import type { Card, OnchainSignals } from "@/lib/api/types";
  * card and the tab stop repeating the same numbers on one screen.
  *
  *   Facts (always visible):  Status · Commission · Rank by stake · Delegators
- *   On-chain tab:            Total stake · Self stake · Jailed events
- *                            (+ LAST SYNCED); never a figure Facts shows
+ *   On-chain tab:            Block figure · Total stake · Self stake ·
+ *                            Jailed events (+ LAST SYNCED); never a figure
+ *                            Facts shows
  *
- * The uptime cell is hidden for every chain while the server's figure is not
- * reliable enough to show (`SHOW_VALIDATOR_UPTIME`, Phillip 2026-12-16); the
- * cases that need it are in `onchain-uptime-switch.test.tsx` and
- * `cards/validator-uptime-hidden.test.tsx`.
+ * The block figure's own words and cases are in
+ * `cards/validator-block-figure.test.tsx`; the payloads here carry no block
+ * counts, so it stays out of them.
  *   Nothing to show in the tab → one honest line, not an empty box.
  */
 
@@ -169,11 +169,10 @@ describe("the tab takes the theme's tokens, not the cream cardstock", () => {
 });
 
 describe("phone layout: never more than two columns, no empty hairline block, nothing clipped", () => {
-  // Three cells are the most the tab can show while the uptime cell is
-  // hidden; the four-cell layout is pinned in `onchain-uptime-switch.test.tsx`.
   const ONE: OnchainSignals = { ...BARE, total_stake: "1500000" };
   const TWO: OnchainSignals = { ...ONE, self_stake: "25000" };
   const THREE: OnchainSignals = { ...TWO, jailed_count: 2 };
+  const FOUR: OnchainSignals = { ...THREE, uptime_30d: 0.999, uptime_window_blocks: 80000, uptime_missed_blocks: 80 };
 
   function gridOf(signals: OnchainSignals) {
     const { container } = render(<OnchainSignalsBlock signals={signals} chainSlug={null} />);
@@ -185,6 +184,7 @@ describe("phone layout: never more than two columns, no empty hairline block, no
     ["one cell", ONE, 1, "1"],
     ["two cells", TWO, 2, "2"],
     ["three cells", THREE, 3, "2"],
+    ["four cells", FOUR, 4, "2"],
   ] as const)("%s: %s columns from sm, never above %s below it", (_name, signals, count, phone) => {
     const { grid, cells } = gridOf(signals);
     expect(cells).toHaveLength(count);

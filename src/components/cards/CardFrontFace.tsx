@@ -29,6 +29,7 @@ import Link from "next/link";
 
 import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar";
 import {
+  cardChainSlug,
   cardHeaderWord,
   chainSlug,
   handleIsMachineMade,
@@ -130,7 +131,7 @@ export function CardFrontFace({
           chain, shown claimed or unclaimed so the card communicates real
           data even before a human owns the page. Null for other kinds. */}
       {card.onchain_signals != null && (
-        <OnchainSignalsStrip signals={card.onchain_signals} />
+        <OnchainSignalsStrip signals={card.onchain_signals} chainSlug={cardChainSlug(card)} />
       )}
       {/* No community signals strip here. It said the gate and the
           verification, which is exactly what the standing strip's T2 and

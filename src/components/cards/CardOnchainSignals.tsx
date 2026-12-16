@@ -6,14 +6,14 @@
 
 import type { OnchainSignals } from "@/lib/api/types";
 import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
-import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
+import { blockFigure } from "@/lib/validators/block-figure";
 
 /**
  * OnchainSignalsStrip — front-face status indicator for a validator
  * card. Surfaces the one signal a viewer needs to size up the
  * operator at a glance: chain status (active / jailed / inactive).
- * The 30-day uptime figure is left out while the server's figure is not
- * reliable enough to show (`SHOW_VALIDATOR_UPTIME`).
+ * The block figure follows the status, in the words the page uses
+ * (`blockFigure`).
  *
  * The richer data (self stake, commission, rank by stake, delegators,
  * total stake, jailed events) lives on the BACK face of the card —
@@ -24,7 +24,7 @@ import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
  * Hides itself entirely when the status is missing (transient indexer
  * state).
  */
-export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
+export function OnchainSignalsStrip({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
   const segments: string[] = [];
 
   const statusLabel =
@@ -39,8 +39,9 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
     segments.push(statusLabel);
   }
 
-  if (SHOW_VALIDATOR_UPTIME && signals.uptime_30d !== null) {
-    segments.push(`${(signals.uptime_30d * 100).toFixed(1)}% UPTIME`);
+  const figure = blockFigure(signals, chainSlug);
+  if (figure !== null) {
+    segments.push(`${figure.percent} ${figure.label.toUpperCase()}`);
   }
 
   if (segments.length === 0) {
