@@ -19,6 +19,11 @@ vi.mock("next-auth", () => ({ getServerSession: async () => session.value }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({ getMeValidatorPages }));
 vi.mock("@/lib/api/validator-team-endpoints", () => ({ getMyValidatorTeams }));
+// The dashboard's description editor has its own tests; here it stays loading.
+vi.mock("@/lib/api/me-operator-profile-endpoints", () => ({
+  getMeOperatorProfileAsClient: () => new Promise(() => {}),
+  updateMeOperatorBioAsClient: vi.fn(),
+}));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
@@ -92,6 +97,17 @@ describe("/me/validator-pages: the fleet strip", () => {
     // The strip's tiles and the chain sections below it name the same chains.
     expect(screen.getAllByText("Cosmos Hub").length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText("Osmosis").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("an owner gets the description editor; a member who only helps run a page does not", async () => {
+    const editor = () => screen.queryByRole("heading", { name: "Your description" });
+    getMeValidatorPages.mockResolvedValue({ items: [row()], total: 1 });
+    await renderPage();
+    expect(editor()).toBeInTheDocument();
+    cleanup();
+    getMeValidatorPages.mockResolvedValue({ items: [row({ relationship: "team_member" })], total: 1 });
+    await renderPage();
+    expect(editor()).toBeNull();
   });
 
   it("a read failure shows the error line and no strip", async () => {
