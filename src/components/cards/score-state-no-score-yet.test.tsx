@@ -227,6 +227,27 @@ describe("CardFrontFace: the stats row", () => {
     expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
   });
 
+  it("a new member's row gives the Starting score column room; every other card keeps equal columns", () => {
+    // Below 380px a column is 82-88px, narrower than the 87px label, so its
+    // column is `minmax(max-content, 1fr)`: still an equal share wherever
+    // the label fits, and wide enough where it does not.
+    const grid = (label: string) => column(label).parentElement as HTMLElement;
+    const memberStats: CardStat[] = [
+      { ...TRUST, value: "61", raw: 61 },
+      { key: "vouches", label: "Vouches", value: "12", raw: 12, format: "count" },
+      { key: "reviews", label: "Reviews", value: "3", raw: 3, format: "count" },
+    ];
+    const { unmount } = renderFace(makeCard("unscored", { card_kind: "member", rank_label: "Apprentice", stats: memberStats }));
+    const style = grid(CARD_STARTING_SCORE_LABEL).getAttribute("style") ?? "";
+    expect(style).toContain("grid-template-columns: minmax(max-content, 1fr) 1fr 1fr");
+    unmount();
+    for (const other of [makeCard("scored", { card_kind: "member", stats: memberStats }), makeCard("unscored")]) {
+      const { unmount: done } = renderFace(other);
+      expect(grid("Trust").getAttribute("style") ?? "").not.toContain("grid-template-columns");
+      done();
+    }
+  });
+
   it("a new member: the server's number under Starting score, no words", () => {
     const member = makeCard("unscored", {
       card_kind: "member",
@@ -235,11 +256,13 @@ describe("CardFrontFace: the stats row", () => {
     });
     const { container } = renderFace(member);
     expect(within(column(CARD_STARTING_SCORE_LABEL)).getByText("61")).toBeInTheDocument();
-    // 14 characters in a 94px column: tighter tracking and no wrap, or the
-    // label breaks onto two lines and the row grows taller than its neighbours.
+    // 14 characters in a column that is 82-88px on a narrow phone: tighter
+    // tracking and no wrap, or the label breaks onto two lines and the row
+    // grows taller than its neighbours.
     const label = screen.getByText(CARD_STARTING_SCORE_LABEL);
     expect(label.style.whiteSpace).toBe("nowrap");
-    expect(label.style.letterSpacing).toBe("0.04em");
+    expect(label.style.letterSpacing).toBe("normal");
+    expect(column(CARD_STARTING_SCORE_LABEL).getAttribute("style") ?? "").toContain("padding-inline: 2px");
     expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
     expect(container.textContent).not.toMatch(/\b50\b/);
   });

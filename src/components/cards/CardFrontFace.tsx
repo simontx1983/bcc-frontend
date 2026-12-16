@@ -224,12 +224,9 @@ function CardHeader({ card }: { card: Card }) {
           tierLabel={card.reputation_tier_label ?? ""}
           rankLabel={card.rank_label ?? ""}
           size="card"
-          // No tier dot while the card says "No score yet": the tier is
-          // only the starting tier then (Phillip, 2026-12-03). The rank
-          // word still shows: the ruling is about the tier. A member shows
-          // the tier from the start (Phillip, 2026-12-15), so this is the
-          // words rule, not the unscored one.
-          showTier={!scoreShowsWords(card)}
+          // The chip is a member's (showRank), and a member shows the tier
+          // from the start (Phillip, 2026-12-15; the "No score yet" words
+          // that hid it belong to the other kinds), so the dot always shows.
           // Above the z-5 nav overlay so the chip receives hover and its
           // title tooltip actually shows (interactive/hover affordances
           // live at 10+ per the globals.css z-order comment).
@@ -610,11 +607,23 @@ function StatsPanel({
   const visible = stats.slice(0, STATS_ROW_MAX);
   if (visible.length === 0) return null;
   const cols = STATS_COLS[visible.length] ?? "grid-cols-3";
+  // Three equal columns, except under a "Starting score" label: below 380px
+  // the card is at most 296px wide and a column is 82-88px, narrower than
+  // the label (84px with no tracking). That cell has 2px of padding each
+  // side, and its column is as wide as the label plus that needs
+  // (`max-content`) and no narrower than an equal share: wherever the label
+  // fits the columns stay equal and line up with the neighbouring cards, and
+  // on a narrow phone the label keeps 2px clear of each hairline. The other
+  // columns share what is left.
+  const isStartingCell = (key: string) => starting && key === TRUST_STAT_KEY;
+  const startingTemplate = starting
+    ? visible.map((s) => (s.key === TRUST_STAT_KEY ? "minmax(max-content, 1fr)" : "1fr")).join(" ")
+    : undefined;
 
   return (
     <div
       className={`relative z-[1] grid shrink-0 ${cols} border-t px-4 py-2.5`}
-      style={{ borderColor: "var(--bcc-glass-border)" }}
+      style={{ borderColor: "var(--bcc-glass-border)", gridTemplateColumns: startingTemplate }}
     >
       {visible.map((stat, i) => (
         <div
@@ -624,18 +633,22 @@ function StatsPanel({
             fontVariantNumeric: "tabular-nums",
             // Hairline gutters BETWEEN columns only.
             borderLeft: i > 0 ? "1px solid var(--bcc-glass-border)" : undefined,
+            paddingInline: isStartingCell(stat.key) ? 2 : undefined,
           }}
         >
           <span
             className="bcc-mono"
             style={{
               fontSize: 10,
-              // "Starting score" is 14 characters in a column 94px wide at
-              // every viewport; at the usual 0.12em tracking it is about
-              // 101px and would wrap, making this card's row taller than
-              // its neighbours'. At 0.04em it is about 90px.
-              letterSpacing: starting && stat.key === TRUST_STAT_KEY ? "0.04em" : "0.12em",
-              whiteSpace: starting && stat.key === TRUST_STAT_KEY ? "nowrap" : undefined,
+              // "Starting score" is 14 characters. A column is 94px on a
+              // wide card but 82-88px on a phone narrower than 380px. At the
+              // usual 0.12em tracking the label is about 101px and would
+              // wrap, making this card's row taller than its neighbours';
+              // with no tracking it is 84px, and the grid gives its column
+              // that much (plus the cell's padding) on a narrow phone (see
+              // startingTemplate).
+              letterSpacing: isStartingCell(stat.key) ? "normal" : "0.12em",
+              whiteSpace: isStartingCell(stat.key) ? "nowrap" : undefined,
               color: "var(--bcc-text-secondary)",
             }}
           >
