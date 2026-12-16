@@ -20,10 +20,10 @@ import type { Metadata } from "next";
 
 import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { handleIsMachineMade } from "@/components/cards/card-face-stats";
+import { cardChainLabel, handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
 import { metaDescription } from "@/lib/seo/meta-description";
-import type { CardKind } from "@/lib/api/types";
+import type { Card, CardKind } from "@/lib/api/types";
 
 interface EntityMetadataInput {
   kind: Extract<CardKind, "validator" | "project" | "creator">;
@@ -61,13 +61,20 @@ export async function buildEntityMetadata({
     !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@")
       ? ` (@${displayHandle(card.handle)})`
       : "";
-  const title = `${name}${handleSuffix}`;
+  // A validator's title also says what it is and where it runs: people
+  // search for "Everstake Cosmos Hub validator", not for a bare name.
+  const title =
+    kind === "validator"
+      ? `${name}${handleSuffix}: ${validatorTitleKind(card)}`
+      : `${name}${handleSuffix}`;
 
   const bio = card.bio.trim();
   const description =
     bio !== ""
       ? metaDescription(bio)
-      : `${name} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`;
+      : kind === "validator"
+        ? metaDescription(validatorDescription(name, card))
+        : `${name} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`;
 
   // Prefer the server-supplied entity route (`/v/:slug` etc.) read
   // verbatim per §A2; fall back to building from the route prefix + slug.
@@ -95,4 +102,43 @@ export async function buildEntityMetadata({
       description,
     },
   };
+}
+
+/** "Cosmos Hub validator", or "validator" when the card names no chain. */
+function validatorTitleKind(card: Card): string {
+  const chain = cardChainLabel(card);
+  return chain === null ? "validator" : `${chain} validator`;
+}
+
+/**
+ * What the chain says about a validator, in one plain line, for a page with
+ * no bio. Each fact is left out when the server sends null.
+ *
+ * Facts only for an ACTIVE validator. A search result can outlive the state
+ * it was read in by weeks, so a passing "jailed" or "inactive" is never
+ * written into one; the page itself shows the live status.
+ *
+ * ⛔ No uptime: on Solana it is an estimate, not a measurement.
+ */
+function validatorDescription(name: string, card: Card): string {
+  const chain = cardChainLabel(card);
+  const intro = `${name} is a validator${chain === null ? "" : ` on ${chain}`}.`;
+
+  const facts: string[] = [];
+  const signals = card.onchain_signals;
+  if (signals != null && signals.status === "active") {
+    if (signals.commission_rate !== null) {
+      facts.push(`${Number((signals.commission_rate * 100).toFixed(2))}% commission`);
+    }
+    if (signals.voting_power_rank !== null) {
+      facts.push(`rank #${signals.voting_power_rank}`);
+    }
+    if (signals.delegator_count !== null) {
+      const count = signals.delegator_count;
+      facts.push(`${count.toLocaleString("en-US")} ${count === 1 ? "delegator" : "delegators"}`);
+    }
+  }
+  const record = facts.length === 0 ? "" : ` ${facts.join(", ")}.`;
+
+  return `${intro}${record} Read member reviews and vouches.`;
 }
