@@ -12,13 +12,13 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 export function MarketingHeaderCta() {
   if (usePathname() === "/for-validators") {
     return (
-      <a href="#find" className={`${HIT_AREA_44} bcc-btn bcc-btn-sm bcc-btn-primary`}>
+      <a href="#find" className={`${HIT_AREA_44} bcc-btn bcc-btn-sm bcc-btn-primary max-[343px]:px-2`}>
         Find your validator
       </a>
     );
   }
   return (
-    <Link href="/signup" className={`${HIT_AREA_44} bcc-btn bcc-btn-sm bcc-btn-primary`}>
+    <Link href="/signup" className={`${HIT_AREA_44} bcc-btn bcc-btn-sm bcc-btn-primary max-[343px]:px-2`}>
       Join the Floor
     </Link>
   );
