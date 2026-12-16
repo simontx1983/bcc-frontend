@@ -69,7 +69,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
         {
           kind: "p",
           text: [
-            "The network pays rewards for the work. The validator keeps a share of the rewards, called its commission or fee, and passes the rest to the people staking with it. On most networks each operator sets its own, and it can change after you stake. Some networks send part of the rewards to a shared fund first.",
+            "The network pays rewards for the work. On most networks, the validator can keep a share of the rewards, called its commission or fee, and the rest goes to the people staking with it. Each operator sets its own, and it can change after you stake. Some networks send part of the rewards to a shared fund first.",
           ],
         },
       ],
