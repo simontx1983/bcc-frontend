@@ -55,6 +55,35 @@ function servedPaths(): string[] {
 
 const EMOJI_SLUG = "perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno-9dgnc2";
 
+describe("profile addresses with no page behind them", () => {
+  it.each([
+    ["/u/anvil/blog", "/u/anvil/blogs"],
+    ["/u/anvil/watching", "/u/anvil"],
+    ["/u/anvil/disputes", "/u/anvil"],
+    ["/u/anvil/network", "/u/anvil"],
+    ["/u/anvil/activity", "/u/anvil"],
+    ["/u/me/activity", "/u/me"],
+  ])("%s → %s", (from, to) => {
+    expect(forward(from)).toMatchObject({ pathname: to, query: {} });
+  });
+
+  it("leaves the real profile pages and the member's own pages alone", () => {
+    for (const path of [
+      "/u/anvil", "/u/anvil/blogs", "/u/anvil/reviews", "/u/anvil/about", "/u/anvil/about/edit",
+      "/u/anvil/post/abc", "/u/blog", "/u/activity", "/watching", "/disputes",
+    ]) {
+      expect(forward(path), path).toBeNull();
+    }
+  });
+
+  it.each(["(main)/(app)/u/[handle]/page.tsx", "(main)/(app)/u/[handle]/blogs/page.tsx"])(
+    "the destination %s exists",
+    (file) => {
+      expect(existsSync(resolve(APP, file))).toBe(true);
+    },
+  );
+});
+
 describe("old WordPress addresses", () => {
   it.each([
     ["/activity", "/"],
@@ -124,7 +153,7 @@ describe("old WordPress addresses", () => {
 
   it("no forward lands on another forward: one hop each", () => {
     for (const { source, destination } of ROUTE_MOVES) {
-      const path = (destination.split("?")[0] ?? "").replace(":slug", "some-slug");
+      const path = (destination.split("?")[0] ?? "").replace(":slug", "some-slug").replace(":handle", "some-member");
       expect(forward(path), `${source} → ${destination}`).toBeNull();
     }
   });
