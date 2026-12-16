@@ -1997,7 +1997,10 @@ export type NotificationKind =
   | "bcc_validator_owner_revoked"
   | "bcc_validator_owner_link_cancelled"
   | "bcc_validator_ownership_granted"
-  | "bcc_validator_ownership_removed";
+  | "bcc_validator_ownership_removed"
+  // Validator team. To the invitee: a member or BCC staff invited them to
+  // join a validator page's team. Bell only; the link opens their validator pages.
+  | "bcc_validator_team_invited";
 
 export interface NotificationActor {
   id: number;
@@ -6934,7 +6937,10 @@ export type BellEventType =
   | "bcc_validator_owner_revoked"
   | "bcc_validator_owner_link_cancelled"
   | "bcc_validator_ownership_granted"
-  | "bcc_validator_ownership_removed";
+  | "bcc_validator_ownership_removed"
+  // Validator team. To the invitee: a member or BCC staff invited them to
+  // join a validator page's team. Bell only; the link opens their validator pages.
+  | "bcc_validator_team_invited";
 
 export interface NotificationPrefs {
   email_digest: boolean;
