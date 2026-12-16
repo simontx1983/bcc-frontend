@@ -56,7 +56,7 @@ describe("when it shows", () => {
     expect(within(tiles[0]!).getByText("1 VALIDATOR")).toBeInTheDocument();
     expect(within(tiles[1]!).getByText("Cosmos Hub")).toBeInTheDocument();
     expect(within(tiles[1]!).getByText("3 VALIDATORS")).toBeInTheDocument();
-    expect(screen.getByText(/CHAIN REPORTED:/)).toHaveTextContent("CHAIN REPORTED: 3 ACTIVE // 1 JAILED");
+    expect(screen.getByText(/CHAIN REPORTED:/)).toHaveTextContent("CHAIN REPORTED: 3 ACTIVE // 1 LOCKED OUT");
     expect(screen.getByText(FLEET_REPORTED_NOTE)).toBeInTheDocument();
   });
 });
@@ -93,7 +93,7 @@ describe("a count and its word stay together", () => {
     expect(text).toContain("1\u00a0VALIDATOR");
     expect(text).toContain("3\u00a0VALIDATORS");
     expect(text).toContain("3\u00a0ACTIVE");
-    expect(text).toContain("1\u00a0JAILED");
+    expect(text).toContain("1\u00a0LOCKED\u00a0OUT");
     expect(text).toContain("1\u00a0validator has no public page yet.");
     cleanup();
     const several = render(

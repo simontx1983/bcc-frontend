@@ -73,6 +73,16 @@ describe("/me/validator-pages: the fleet strip", () => {
     expect(screen.getByRole("heading", { name: "Owned validator pages" })).toBeInTheDocument();
   });
 
+  it("a lockout reads LOCKED OUT, on the row and in the strip", async () => {
+    getMeValidatorPages.mockResolvedValue({
+      items: [row({ chain_reported_status: "jailed" }), second()],
+      total: 2,
+    });
+    await renderPage();
+    expect(screen.getByText("CHAIN REPORTED: LOCKED OUT")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/jailed/i);
+  });
+
   it("two claimed validators: the strip shows, before the owned-pages heading in document order", async () => {
     getMeValidatorPages.mockResolvedValue({ items: [row(), second()], total: 2 });
     await renderPage();

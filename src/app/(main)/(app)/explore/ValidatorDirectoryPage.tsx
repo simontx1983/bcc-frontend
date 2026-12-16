@@ -186,7 +186,8 @@ function ActiveFiltersStrip({
     // panel's SEARCH field on short result sets.
     <div className="sticky top-[var(--bcc-header-h)] z-10 mt-5 border-y border-dashed border-bcc-border bg-[var(--bcc-bg)]">
       <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-4 py-2 sm:px-7">
-        <span className="bcc-mono shrink-0 text-bcc-text-secondary">FILTER //</span>
+        {/* Gives way on a phone, so one filter and its ✕ fit on the line. */}
+        <span className="bcc-mono hidden shrink-0 text-bcc-text-secondary min-[400px]:inline">FILTER //</span>
 
         <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {filters.chain !== null && (
