@@ -262,7 +262,7 @@ describe("EntityProfile validator claimed once and released (reason_code unclaim
   it("its Backing tab does not invite a vouch, and does not promise a queued message either", () => {
     renderProfile(card({ messaging: UNAVAILABLE, permissions: RELEASED }));
     const text = screen.getByTestId("roster").textContent ?? "";
-    expect(text).toBe("This page hasn't been claimed yet, so it can't be vouched for or backed.");
+    expect(text).toBe("Nobody has claimed this page right now, so it can't be vouched for or backed.");
     expect(text).not.toMatch(/first to vouch|send a message/i);
   });
 
