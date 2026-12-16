@@ -12,6 +12,9 @@
  *
  * Graceful-degrade: loading shows lean skeletons, but an empty/error
  * result omits the section entirely rather than showing a broken feed.
+ *
+ * `LandingFloorPosts` (server) mounts this and, for a signed-out visitor,
+ * passes the posts it read, so they are in the page's HTML.
  */
 
 import Link from "next/link";
@@ -20,11 +23,9 @@ import type { Route } from "next";
 import { FlameIcon, ReplyIcon } from "@/components/feed/actionIcons";
 import { deriveBodySummary, readString } from "@/components/feed/postBody";
 import { RankChip } from "@/components/profile/RankChip";
-import { useHotFeedPeek } from "@/hooks/useFeed";
+import { useHotFeedPeek, type HotFeedPeekSeed } from "@/hooks/useFeed";
 import { formatRelativeTime } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
-
-const PEEK_COUNT = 3;
 
 function peekBodyText(item: FeedItem): string {
   const summary = deriveBodySummary(item);
@@ -76,7 +77,8 @@ function PeekCard({ item }: { item: FeedItem }) {
         <span>
           <ReplyIcon size={14} /> {item.comment_count}
         </span>
-        <span>{formatRelativeTime(item.posted_at)}</span>
+        {/* Reads the clock, so the server's text and the browser's can differ. */}
+        <span suppressHydrationWarning>{formatRelativeTime(item.posted_at)}</span>
       </div>
     </Link>
   );
@@ -98,27 +100,33 @@ function PeekSkeleton() {
   );
 }
 
-export function LandingFloorPeek() {
-  const query = useHotFeedPeek(PEEK_COUNT);
+export function LandingFloorPeekSkeleton({ count }: { count: number }) {
+  return (
+    <div className="bcc-ldg-peek">
+      {Array.from({ length: count }).map((_, idx) => (
+        <PeekSkeleton key={idx} />
+      ))}
+    </div>
+  );
+}
+
+export function LandingFloorPeek({ count, seed }: { count: number; seed?: HotFeedPeekSeed }) {
+  const query = useHotFeedPeek(count, seed);
 
   if (query.isLoading) {
-    return (
-      <div className="bcc-ldg-peek">
-        {Array.from({ length: PEEK_COUNT }).map((_, idx) => (
-          <PeekSkeleton key={idx} />
-        ))}
-      </div>
-    );
+    return <LandingFloorPeekSkeleton count={count} />;
   }
 
+  // A failed first read has no data, so it is empty too. A failed refresh
+  // keeps the posts already on the page.
   const items = query.data?.items ?? [];
-  if (query.isError || items.length === 0) {
+  if (items.length === 0) {
     return null;
   }
 
   return (
     <div className="bcc-ldg-peek">
-      {items.slice(0, PEEK_COUNT).map((item) => (
+      {items.slice(0, count).map((item) => (
         <PeekCard key={item.id} item={item} />
       ))}
     </div>

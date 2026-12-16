@@ -44,6 +44,25 @@ export function getHotFeed(
   return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
 }
 
+/** The landing page's peek: a first page of posts people wrote, no cursor. */
+function hotFeedPeekPath(count: number): string {
+  return `feed/hot${buildQueryString({ limit: count, authored_only: true })}`;
+}
+
+/** The peek, read in the browser as whoever is signed in. */
+export function getHotFeedPeek(count: number, signal?: AbortSignal): Promise<FeedResponse> {
+  return bccFetchAsClient<FeedResponse>(hotFeedPeekPath(count), { method: "GET", signal });
+}
+
+/**
+ * ANONYMOUS server-side read of the same peek, so the posts are in the
+ * landing page's HTML. It takes no token: the answer goes into a Data Cache
+ * entry every signed-out reader shares.
+ */
+export function getHotFeedPeekAnon(count: number, revalidate: number): Promise<FeedResponse> {
+  return bccFetch<FeedResponse>(hotFeedPeekPath(count), { method: "GET", token: null, revalidate });
+}
+
 /**
  * GET /feed — auth-required personalized feed across the three §N6
  * scopes (for_you / following / signals). Server applies the §F1
