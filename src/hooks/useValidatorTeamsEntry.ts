@@ -4,41 +4,68 @@
  * useValidatorTeamsEntry — whether to show "Validator teams" in the You
  * menu (avatar menu and phone Menu).
  *
- * True for a member who holds a verified validator claim OR sits on an
- * active team. No new route and no flag on the session or the badges
- * poll: it asks the two existing routes the dashboard already reads,
- * `me/validator-pages` (claims) and `me/validator-teams` (teams).
+ * True for a member who holds a verified validator claim, sits on an
+ * active team, OR has a waiting invitation to one. No new route and no
+ * flag on the session or the badges poll: it asks three existing routes,
+ * the ones the dashboard and the invites page already read:
+ *   - `me/validator-pages` (claims),
+ *   - `me/validator-teams` (active teams),
+ *   - `me/team-invites` (pending, unexpired invitations).
  *
  * Any row of `me/validator-pages` is a claim: the server lists only
  * verified operator claims (ClaimRepository::listVerifiedValidatorPagesForUser
  * filters on role `operator` and status `verified`), so there is nothing
- * left to filter here.
+ * left to filter here. Any row of `me/team-invites` is a waiting invite:
+ * the server lists only the viewer's pending, unexpired invitations
+ * (contract §4.37).
  *
- * A teams page can come back empty with `has_more` true (page privacy
- * can hide rows from a page; contract §4.37), so while the pages loaded
- * so far are all empty the next one is fetched, up to MAX_EMPTY_PAGES.
+ * A teams or invites page can come back empty with `has_more` true (page
+ * privacy can hide rows from a page; contract §4.37), so while every page
+ * loaded so far is empty, and nothing else has already shown the entry,
+ * the next page of that list is fetched: at most MAX_EMPTY_PAGES pages
+ * per list, and never after an error. The two lists follow independently,
+ * so the worst case is ten pages of each, one at a time, after the three
+ * first reads.
  *
  * Cost: nothing until `enabled` is true, and the menus pass the moment
- * they open, so no page load pays for it. After that, one GET of each
- * route per menu open, the claims one cached for five minutes and the
- * teams one for the shared 15 s, and the teams read is the same cached
- * query the dashboard uses. While either answer is pending, or if a read
- * fails, the entry stays hidden: it is never shown on a guess.
+ * they open, so no page load pays for it. After that, one GET of each of
+ * the three routes per menu open: claims cached for five minutes, teams
+ * and invites for the shared 15 s, and the teams and invites reads are
+ * the same cached queries the dashboard and the invites page use. While
+ * any answer is pending, or if a read fails, the entry is decided by the
+ * answers that did arrive: it is never shown on a guess.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { getMeValidatorPagesAsClient, type MeValidatorPagesResponse } from "@/lib/api/me-validator-pages-endpoints";
 import type { BccApiError } from "@/lib/api/types";
-import { useMyValidatorTeams } from "@/hooks/useValidatorTeam";
+import { useMyTeamInvites, useMyValidatorTeams } from "@/hooks/useValidatorTeam";
 
 const CLAIMS_STALE_MS = 5 * 60_000;
 /** A stop for a server that keeps sending empty pages. */
 const MAX_EMPTY_PAGES = 10;
 
+type RowPage = { items: readonly unknown[] };
+
+function hasRows(query: UseInfiniteQueryResult<InfiniteData<RowPage>, BccApiError>): boolean {
+  return (query.data?.pages ?? []).some(page => page.items.length > 0);
+}
+
+/** While `active`, fetch the next page of a list whose loaded pages are all empty. */
+function useFollowEmptyPages(query: UseInfiniteQueryResult<InfiniteData<RowPage>, BccApiError>, active: boolean): void {
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query;
+  const pageCount = query.data?.pages.length ?? 0;
+  const keepLooking = active && hasNextPage && !isFetchingNextPage && !isError && pageCount < MAX_EMPTY_PAGES;
+  useEffect(() => {
+    if (keepLooking) void fetchNextPage();
+  // `pageCount` re-runs this after each page lands, even if a batched render
+  // never showed `isFetchingNextPage` flip.
+  }, [keepLooking, pageCount, fetchNextPage]);
+}
+
 export function useValidatorTeamsEntry(enabled: boolean): boolean {
-  const teams = useMyValidatorTeams({ enabled });
   const claims = useQuery<MeValidatorPagesResponse, BccApiError>({
     queryKey: ["me", "validator-pages", "claims"],
     queryFn: ({ signal }) => getMeValidatorPagesAsClient(signal),
@@ -46,17 +73,16 @@ export function useValidatorTeamsEntry(enabled: boolean): boolean {
     staleTime: CLAIMS_STALE_MS,
     retry: false,
   });
+  const teams = useMyValidatorTeams({ enabled });
+  const invites = useMyTeamInvites({ enabled });
 
-  const loadedPages = teams.data?.pages ?? [];
-  const pageCount = loadedPages.length;
-  const onATeam = loadedPages.some(page => page.items.length > 0);
-  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = teams;
-  const keepLooking = enabled && !onATeam && hasNextPage && !isFetchingNextPage && !isError && loadedPages.length < MAX_EMPTY_PAGES;
-  useEffect(() => {
-    if (keepLooking) void fetchNextPage();
-  // `pageCount` re-runs this after each page lands, even if a batched render
-  // never showed `isFetchingNextPage` flip.
-  }, [keepLooking, pageCount, fetchNextPage]);
   const holdsAClaim = (claims.data?.items.length ?? 0) > 0;
-  return enabled && (onATeam || holdsAClaim);
+  const onATeam = hasRows(teams);
+  const hasAnInvite = hasRows(invites);
+  const shown = enabled && (holdsAClaim || onATeam || hasAnInvite);
+
+  // Once any source has shown the entry, no list is followed further.
+  useFollowEmptyPages(teams, enabled && !shown);
+  useFollowEmptyPages(invites, enabled && !shown);
+  return shown;
 }
