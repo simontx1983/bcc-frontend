@@ -71,6 +71,10 @@ const WHAT_IS_A_VALIDATOR: LongNextLink = { href: "/what-is-a-validator", label:
 const UNSTAKING_TIMES_LINK_LABEL = "How long unstaking takes on each chain";
 const UNSTAKING_TIMES_LINK: LongBlock = { kind: "link", href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL };
 
+/** Where a page compares validators. Osmosis has no such part, so it is among its links on. */
+const HOW_TO_CHOOSE: LongNextLink = { href: "/how-to-choose-a-validator", label: "How to choose a validator" };
+const HOW_TO_CHOOSE_LINK: LongBlock = { kind: "link", ...HOW_TO_CHOOSE };
+
 const COSMOS: StakingChainPage = {
   slug: "cosmos",
   address: "cosmos",
@@ -88,7 +92,7 @@ const COSMOS: StakingChainPage = {
         {
           kind: "p",
           text: [
-            "When you unstake, your ATOM goes into a 21-day wait. It earns nothing during that time, and you can't send or sell it. If you change your mind, you can cancel the unstaking and put it back with the same validator.",
+            "When you unstake, your ATOM goes into a 21-day wait. It earns nothing during that time, and you can't send or sell it. If you change your mind, you can cancel the unstaking and put it back with the same validator, unless it has been locked out.",
           ],
         },
         {
@@ -150,6 +154,7 @@ const COSMOS: StakingChainPage = {
             "Check how high the commission could go, and whether the operator's own website lists that exact address. Rank only tells you how much is staked with a validator.",
           ],
         },
+        HOW_TO_CHOOSE_LINK,
       ],
     },
   ],
@@ -248,7 +253,7 @@ const OSMOSIS: StakingChainPage = {
         {
           kind: "p",
           text: [
-            "Unstaking takes 14 days. Until it's finished, your OSMO earns nothing and can't be moved. You can cancel part-way and go back to the same validator.",
+            "Unstaking takes 14 days. Until it's finished, your OSMO earns nothing and can't be moved. You can cancel part-way and go back to the same validator, unless it has been locked out.",
           ],
         },
         UNSTAKING_TIMES_LINK,
@@ -270,6 +275,7 @@ const OSMOSIS: StakingChainPage = {
   next: [
     { href: "/explore?chain=osmosis", label: "See all Osmosis validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
+    HOW_TO_CHOOSE,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -349,7 +355,7 @@ const AKASH: StakingChainPage = {
         {
           kind: "p",
           text: [
-            "Plan for 21 days to unstake. You can't use that AKT in the meantime, and it earns nothing. You can call it off and return to the same validator. Moving straight to a different validator has no wait, but you can only do it once every 21 days with the same stake.",
+            "Plan for 21 days to unstake. You can't use that AKT in the meantime, and it earns nothing. You can call it off and return to the same validator, unless it has been locked out. Moving straight to a different validator has no wait, but you can only do it once every 21 days with the same stake.",
           ],
         },
         UNSTAKING_TIMES_LINK,
@@ -364,6 +370,7 @@ const AKASH: StakingChainPage = {
             "Commission starts at 5%, the lowest Akash allows. Check how high the commission could go, and whether the operator's own website lists that exact address.",
           ],
         },
+        HOW_TO_CHOOSE_LINK,
       ],
     },
   ],
@@ -501,6 +508,7 @@ const CRONOS_POS: StakingChainPage = {
             "Look at the ceiling, the most a validator can ever charge. On Cronos POS some ceilings are 100%, and at that rate you'd get no ordinary rewards at all. Then check that the operator's own website lists the exact address you're about to use.",
           ],
         },
+        HOW_TO_CHOOSE_LINK,
       ],
     },
   ],
@@ -647,6 +655,7 @@ const POLKADOT: StakingChainPage = {
           kind: "p",
           text: ["Many validators on Polkadot have no name set. They show up as an address, on our list as well."],
         },
+        HOW_TO_CHOOSE_LINK,
       ],
     },
   ],

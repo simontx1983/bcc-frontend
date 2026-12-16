@@ -54,7 +54,7 @@ interface Props {
 export const STATUS_OPTIONS: { value: ValidatorStatusFilter | null; label: string }[] = [
   { value: null,       label: "Any" },
   { value: "active",   label: "Active" },
-  { value: "jailed",   label: "Jailed" },
+  { value: "jailed",   label: "Locked out" },
   { value: "inactive", label: "Inactive" },
 ];
 
