@@ -26,6 +26,8 @@ const ON_CREAM = [
 ];
 
 const SRC = join(process.cwd(), "src");
+/** These two read every source file, which is slow on a busy machine. */
+const SCAN_TIMEOUT = 30_000;
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -46,7 +48,7 @@ describe("navy link ink stays on cream", () => {
       .map((file) => relative(SRC, file).split(sep).join("/"))
       .sort();
     expect(users).toEqual(ON_CREAM);
-  });
+  }, SCAN_TIMEOUT);
 });
 
 describe("the verification badge on cream", () => {
@@ -71,7 +73,7 @@ describe("the verification badge on cream", () => {
     }
     // The Groups tab. Drop this line, with `onPaper`, when it leaves cream.
     expect(onCream).toBe(1);
-  });
+  }, SCAN_TIMEOUT);
 });
 
 describe('the "warm" heat badge', () => {
