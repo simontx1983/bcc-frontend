@@ -208,8 +208,10 @@ export function DetailHeader({
             the actions drop to their own row rather than squeeze it, and the
             column is a size container: the name's size follows its width. */}
         <div className="min-w-0 flex-1 basis-[14rem] md:basis-[26rem]" style={{ containerType: "inline-size" }}>
-          {/* Share sits on the kind line, never beside the name. */}
-          <div className="flex items-center justify-between gap-3">
+          {/* Share sits on the kind line, never beside the name. The margin
+              keeps the name's capitals, which rise above its tight line box,
+              clear of the button. */}
+          <div className={`flex items-center justify-between gap-3 ${share !== undefined ? "mb-1.5" : ""}`}>
             <p
               className="bcc-mono min-w-0"
               style={{ fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: kindColor }}
