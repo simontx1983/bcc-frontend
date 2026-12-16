@@ -11,7 +11,7 @@
  */
 
 import type { LongPage } from "@/lib/long-page";
-import { stakingPageHref } from "@/lib/staking/chain-pages";
+import { chainPageOrListHref } from "@/lib/staking/chain-pages";
 
 export const UNSTAKING_TIMES_PATH = "/unstaking-times";
 
@@ -54,7 +54,7 @@ export const UNSTAKING_TIMES: LongPage = {
           head: ["Chain", "How long unstaking takes", "Can you still be penalised while you wait?"],
           // A chain's name leads to its staking page, or to its validators while it has none.
           rows: UNSTAKING_WAITS.map(([slug, name, wait, penalised]) => [
-            { label: name, href: stakingPageHref(slug) ?? `/explore?chain=${slug}` },
+            { label: name, href: chainPageOrListHref(slug) },
             wait,
             penalised,
           ]),

@@ -203,8 +203,8 @@ describe("the page's links in", () => {
   });
 });
 
-describe("the market value sentence stays on these pages", () => {
-  it("is written in one source file under src, and nowhere else", () => {
+describe("the market value sentence stays on these pages and /staking-risks", () => {
+  it("is written in their two source files under src, and nowhere else", () => {
     const hits: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
@@ -216,6 +216,6 @@ describe("the market value sentence stays on these pages", () => {
       }
     };
     walk(join(process.cwd(), "src"));
-    expect(hits).toEqual(["src/lib/staking/chain-pages.ts"]);
+    expect(hits.sort()).toEqual(["src/lib/staking/chain-pages.ts", "src/lib/staking/staking-risks.ts"]);
   }, 60_000); // reads every file under src: slow on a cold disk
 });
