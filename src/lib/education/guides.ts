@@ -50,6 +50,11 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
         name: "How long does unstaking take?",
         line: "Your wait on 12 chains, side by side.",
       },
+      {
+        href: "/staking-risks",
+        name: "Can you lose crypto by staking?",
+        line: "What 12 chains can take, how often it happens on eight of them, and other ways people lose coins.",
+      },
     ],
   },
   {
@@ -79,6 +84,11 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
         href: staking("polkadot"),
         name: "Staking DOT on Polkadot",
         line: "What changed in 2026. Many guides still describe the old rules.",
+      },
+      {
+        href: staking("injective"),
+        name: "Staking INJ on Injective",
+        line: "The one penalty that still takes INJ, and what fewer validator places mean for you.",
       },
     ],
   },

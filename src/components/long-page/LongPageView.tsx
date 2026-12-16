@@ -25,9 +25,9 @@ const LINK_CLASS =
 const TEXT_LINK_CLASS = "font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
 const BODY_CLASS = "text-base leading-relaxed text-bcc-text-secondary";
 const PANEL_CLASS = "bcc-panel mt-6 p-5 max-[359px]:p-4 sm:p-6";
-/** A linked-to heading stops below the fixed header, not under it. */
 /** Keeps a line of text readable when the panel is much wider than it. */
 const MEASURE_CLASS = "max-w-3xl";
+/** A linked-to heading stops below the fixed header, not under it. */
 const ANCHOR_CLASS = "scroll-mt-[calc(var(--bcc-header-h)+1rem)]";
 const HEADING_CLASS = `${ANCHOR_CLASS} bcc-stencil text-2xl text-bcc-text sm:text-3xl`;
 
@@ -196,7 +196,9 @@ export function LongPageView({ page }: { page: LongPage }) {
                 <h3 id={`page-q-${i}`} className={`${ANCHOR_CLASS} bcc-stencil text-xl text-bcc-text sm:text-2xl`}>
                   <Unbroken text={item.question} />
                 </h3>
-                <p className={`mt-2 ${MEASURE_CLASS} ${BODY_CLASS}`}>{item.answer}</p>
+                <p className={`mt-2 ${MEASURE_CLASS} ${BODY_CLASS}`}>
+                  {typeof item.answer === "string" ? item.answer : <Inline parts={item.answer} />}
+                </p>
               </div>
             ))}
           </div>

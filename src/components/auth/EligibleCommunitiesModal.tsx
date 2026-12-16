@@ -161,7 +161,7 @@ function ModalContent({ items, onSkip }: ModalContentProps) {
   return (
     <>
       <header className="mb-6 pr-10">
-        <p className="bcc-mono mb-2 text-[10px] tracking-[0.24em] text-blueprint">
+        <p className="bcc-mono mb-2 text-[10px] tracking-[0.24em] text-bcc-accent-text">
           ELIGIBLE COMMUNITIES
         </p>
         <h2 className="bcc-stencil text-2xl text-bcc-text md:text-3xl">

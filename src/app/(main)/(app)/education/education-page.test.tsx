@@ -35,7 +35,9 @@ describe("/education", () => {
     expect(href("Staking AKT on Akash")).toBe("/staking/akash");
     expect(href("Staking CRO on Cronos POS")).toBe("/staking/cronos-pos");
     expect(href("Staking DOT on Polkadot")).toBe("/staking/polkadot");
+    expect(href("Staking INJ on Injective")).toBe("/staking/injective");
     expect(href("How long does unstaking take?")).toBe("/unstaking-times");
+    expect(href("Can you lose crypto by staking?")).toBe("/staking-risks");
     expect(href("Do you run a validator?")).toBe("/for-validators");
     expect(href("See all validators")).toBe("/explore");
   });
