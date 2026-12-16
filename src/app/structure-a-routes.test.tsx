@@ -46,11 +46,10 @@ import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const pathname = vi.hoisted(() => ({ value: "/explore" }));
 const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
-const nav = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname.value,
   useSearchParams: () => search.params,
-  useRouter: () => ({ replace: nav.replace, push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
 }));
 // Capture what the Explore tabs ask the data layer for; the grid itself
 // is not under test.
@@ -65,7 +64,7 @@ vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
 
 const { ROUTE_MOVES } = await import("@/lib/route-moves");
 const { KindDirectoryPage } = await import("@/app/(main)/(app)/explore/KindDirectoryPage");
-const { default: ExploreValidatorsPage } = await import("@/app/(main)/(app)/explore/page");
+const { ValidatorDirectoryPage } = await import("@/app/(main)/(app)/explore/ValidatorDirectoryPage");
 const { SectionTabs } = await import("@/components/ui/SectionTabs");
 const { EXPLORE_TABS } = await import("@/app/(main)/(app)/explore/explore-tabs");
 const { HALLS_TAB_HREF } = await import("@/components/communities/halls-tab-href");
@@ -222,7 +221,7 @@ describe("3a. Explore ▸ Validators honours tier", () => {
     pathname.value = "/explore";
     search.params = new URLSearchParams("kind=validator&tier=elite&chain=cosmos");
     sent.filters = [];
-    render(<ExploreValidatorsPage />);
+    render(<ValidatorDirectoryPage />);
     expect(sent.filters.at(-1)).toMatchObject({ kind: "validator", tier: "elite", chain: "cosmos" });
     expect(screen.getByRole("button", { name: "Clear filter ELITE" })).toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "ELITE" })).toHaveAttribute("aria-pressed", "true");
@@ -231,17 +230,18 @@ describe("3a. Explore ▸ Validators honours tier", () => {
   it("writes a tier picked in the panel to the URL", () => {
     pathname.value = "/explore";
     search.params = new URLSearchParams("chain=cosmos");
-    nav.replace.mockClear();
-    render(<ExploreValidatorsPage />);
+    const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    render(<ValidatorDirectoryPage />);
     fireEvent.click(within(screen.getByRole("group", { name: "TRUST" })).getByRole("button", { name: "ELITE" }));
-    expect(nav.replace).toHaveBeenLastCalledWith("/explore?chain=cosmos&tier=elite", { scroll: false });
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/explore?chain=cosmos&tier=elite");
+    replaceState.mockRestore();
   });
 
   it("drops an unknown tier rather than sending it", () => {
     pathname.value = "/explore";
     search.params = new URLSearchParams("tier=legendary");
     sent.filters = [];
-    render(<ExploreValidatorsPage />);
+    render(<ValidatorDirectoryPage />);
     expect(sent.filters.at(-1)).toMatchObject({ tier: null });
   });
 });

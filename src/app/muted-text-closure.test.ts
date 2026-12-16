@@ -206,7 +206,7 @@ function mechanismFor(hit: Hit): Mechanism | null {
  */
 const APPROVED_SURVIVORS: readonly string[] = [
     "src/app/(main)/(app)/explore/KindDirectoryPage.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
-    "src/app/(main)/(app)/explore/page.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
+    "src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
     "src/app/(main)/(marketing)/who-we-are/page.tsx :: <li aria-hidden=\"true\" className=\"text-bcc-text-muted\">/</li>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
@@ -326,7 +326,7 @@ describe("closure — E2's remaining exclusions survive", () => {
   // pagers are PagerNavLinks now, with no muted text.
   const E2: ReadonlyArray<readonly [string, string, string]> = [
     [`${APP}/explore/KindDirectoryPage.tsx`, CHIP, "aria-hidden ✕ chip"],
-    [`${APP}/explore/page.tsx`, CHIP, "aria-hidden ✕ chip"],
+    [`${APP}/explore/ValidatorDirectoryPage.tsx`, CHIP, "aria-hidden ✕ chip"],
   ];
   for (const [file, text, why] of E2) {
     it(`${file.split("/").pop()} — ${why}`, () => {

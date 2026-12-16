@@ -259,7 +259,6 @@ describe("fixed pages carry share tags", () => {
     ["src/app/(auth)/login/page.tsx", "Sign in", "/login"],
     ["src/app/(auth)/signup/page.tsx", "Create an account", "/signup"],
     // The Explore titles agree with the section's h1, "Explore" (EXPLORE_SECTION.title).
-    ["src/app/(main)/(app)/explore/layout.tsx", "Explore validators", "/explore"],
     ["src/app/(main)/(app)/explore/projects/page.tsx", "Explore projects", "/explore/projects"],
     ["src/app/(main)/(app)/explore/creators/page.tsx", "Explore NFT collections", "/explore/creators"],
   ];
@@ -331,7 +330,6 @@ describe("one title template, no double brand (F-673)", () => {
   // #567). Every layout that sets a title must carry the template on.
   const TITLED_LAYOUTS: ReadonlyArray<[string, () => Promise<{ metadata: Metadata }>]> = [
     ["src/app/(main)/(app)/communities/new/layout.tsx", () => import("@/app/(main)/(app)/communities/new/layout")],
-    ["src/app/(main)/(app)/explore/layout.tsx", () => import("@/app/(main)/(app)/explore/layout")],
     ["src/app/(main)/(app)/members/layout.tsx", () => import("@/app/(main)/(app)/members/layout")],
     ["src/app/(main)/(app)/members/mentors/layout.tsx", () => import("@/app/(main)/(app)/members/mentors/layout")],
     ["src/app/(auth)/auth-error/layout.tsx", () => import("@/app/(auth)/auth-error/layout")],
@@ -379,7 +377,7 @@ describe("one title template, no double brand (F-673)", () => {
     "src/app/(legal)/terms/page.tsx",
     "src/app/(main)/(app)/page.tsx",
     "src/app/(main)/(app)/communities/page.tsx",
-    "src/app/(main)/(app)/explore/layout.tsx",
+    "src/app/(main)/(app)/explore/page.tsx",
     "src/app/(main)/(app)/explore/projects/page.tsx",
     "src/app/(main)/(app)/explore/creators/page.tsx",
     "src/app/(main)/(app)/members/layout.tsx",
