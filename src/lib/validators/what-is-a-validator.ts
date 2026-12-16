@@ -99,15 +99,15 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
               "The validator can be locked out, and stake with it earns nothing until it returns. On most of these chains, part of the stake behind it can also be taken, yours included.",
             ],
             [
-              { label: "Solana", href: "/staking/solana" },
+              [{ label: "Solana", href: "/staking/solana" }],
               "A validator that misses votes earns less, and so do the people staking with it. Solana doesn't take stake as a penalty today.",
             ],
             [
-              { label: "NEAR", href: "/staking/near" },
+              [{ label: "NEAR", href: "/staking/near" }],
               "It can lose rewards, so you can earn less. It can also be dropped from the active group. NEAR doesn't take stake as a penalty.",
             ],
             [
-              { label: "Polkadot", href: "/staking/polkadot" },
+              [{ label: "Polkadot", href: "/staking/polkadot" }],
               "It can be switched off, and part of its own stake can be taken. Under today's rules, its stakers' DOT isn't cut.",
             ],
             [
