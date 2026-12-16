@@ -75,7 +75,7 @@ export type ReviewCalloutTarget =
 export const REMOVE_REVIEW_COPY = {
   title: "Remove your review?",
   body: (pageName: string) =>
-    `This removes your review of ${pageName}. It drops your trust signal and deletes the body.`,
+    `Your review of ${pageName} will be deleted, including what you wrote, and will stop counting toward its trust.`,
   confirm: "Remove review",
   cancel: "Keep review",
   retry: "Try again",

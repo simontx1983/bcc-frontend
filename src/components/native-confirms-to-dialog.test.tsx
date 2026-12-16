@@ -349,3 +349,40 @@ describe("no browser confirm / alert / prompt under src (comments aside)", () =>
     expect(hits).toEqual([]);
   });
 });
+
+/** The owner-approved wording, word for word (2026-12-15). */
+describe("the dialogs' approved wording", () => {
+  it("vouch", () => {
+    expect(REVOKE_VOUCH_COPY.title).toBe("Remove your vouch?");
+    expect(REVOKE_VOUCH_COPY.body("{page}")).toBe(
+      "Your vouch for {page} will be removed and will stop counting toward its trust.",
+    );
+    expect([REVOKE_VOUCH_COPY.cancel, REVOKE_VOUCH_COPY.confirm, REVOKE_VOUCH_COPY.retry]).toEqual([
+      "Keep vouch",
+      "Remove vouch",
+      "Try again",
+    ]);
+  });
+
+  it("review", () => {
+    expect(REMOVE_REVIEW_COPY.title).toBe("Remove your review?");
+    expect(REMOVE_REVIEW_COPY.body("{page}")).toBe(
+      "Your review of {page} will be deleted, including what you wrote, and will stop counting toward its trust.",
+    );
+    expect([REMOVE_REVIEW_COPY.cancel, REMOVE_REVIEW_COPY.confirm, REMOVE_REVIEW_COPY.retry]).toEqual([
+      "Keep review",
+      "Remove review",
+      "Try again",
+    ]);
+  });
+
+  it("finding", () => {
+    expect(REQUEST_REVIEW_COPY.title).toBe("Request a review?");
+    expect(REQUEST_REVIEW_COPY.body).toBe("You can request one review per finding.");
+    expect([REQUEST_REVIEW_COPY.cancel, REQUEST_REVIEW_COPY.confirm, REQUEST_REVIEW_COPY.retry]).toEqual([
+      "Not now",
+      "Request review",
+      "Try again",
+    ]);
+  });
+});

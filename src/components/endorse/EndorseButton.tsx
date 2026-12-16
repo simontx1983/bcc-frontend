@@ -47,7 +47,7 @@ import { humanizeCode } from "@/lib/api/errors";
 export const REVOKE_VOUCH_COPY = {
   title: "Remove your vouch?",
   body: (pageName: string) =>
-    `This removes your vouch for ${pageName} and drops the trust bonus you contributed.`,
+    `Your vouch for ${pageName} will be removed and will stop counting toward its trust.`,
   confirm: "Remove vouch",
   cancel: "Keep vouch",
   retry: "Try again",
