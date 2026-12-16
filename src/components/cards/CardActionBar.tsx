@@ -340,7 +340,7 @@ const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: st
     lockedClassName: "bcc-card-pill bcc-card-pill-message",
     style: pillStyle(PILL_ACCENT),
   },
-  // Locked, the shared gated look (readable text, a dashed edge), as on the
+  // Locked, the shared gated look (readable text, a solid edge on a grey fill), as on the
   // Vouch / Back / Report cluster beside it in the header. It was the
   // allowed button's accent outline, which read as live.
   button: { className: BUTTON_ROLE.secondary, lockedClassName: `${BUTTON_SIZE} ${BUTTON_GATED}` },

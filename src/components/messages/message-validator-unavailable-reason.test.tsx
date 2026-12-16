@@ -86,7 +86,7 @@ describe("MessageValidatorButton — signed out", () => {
     const button = screen.getByRole("button", { name: "Message Validator" });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription(MESSAGE_AUTH_REQUIRED_HINT);
-    expect(button.className).toContain("border-dashed");
+    expect(button.className).toContain("bg-bcc-surface-hover");
   });
 
   it("the sentence is text, not a control: only Sign in is a link, on to the composer", () => {

@@ -35,7 +35,6 @@
  * broken in the meantime.
  */
 
-import { scoreIsUnscored } from "@/components/cards/card-face-stats";
 import { holdingRequirement } from "@/components/cards/community-access";
 import { standingAlarm } from "@/components/cards/standing-alarm";
 import type { Card, ReputationTier } from "@/lib/api/types";
@@ -95,16 +94,12 @@ const TIER_FACT_DOT: Partial<Record<ReputationTier, string>> = {
 /**
  * Shared guard: the server's tier label on a non-member card, or null.
  *
- * Null too while nothing has moved the card's score (`score_state:
- * "unscored"`, the same scoreIsUnscored the stats row reads). Its tier is
- * then only the starting tier, and "NEUTRAL" under "No score yet" reads
- * like a verdict (Phillip, 2026-12-03). Both rungs go: a tier warning
- * can't come from a score that doesn't exist yet. Real alarms (T1) are
- * not tier rows and still show.
+ * The tier shows from the start, an unscored page included (Phillip,
+ * 2026-12-15): the number it sits beside is the server's, so the pair reads
+ * as one. Real alarms (T1) are not tier rows and show either way.
  */
 function entityTierLabel(card: Card): string | null {
   if (card.card_kind === "member") return null;
-  if (scoreIsUnscored(card)) return null;
   const label = card.reputation_tier_label;
   return label !== null && label !== "" ? label : null;
 }

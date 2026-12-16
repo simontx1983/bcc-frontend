@@ -7,33 +7,24 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
-import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 import { validatorChainLabel } from "@/lib/validators/chain-catalog";
-
-/** The trust score's stat key, on member and entity cards alike. */
-export const TRUST_STAT_KEY = "trust";
 
 /**
  * Whether nothing has ever moved the card's trust score: the server's
  * answer (`score_state`, contract §3.2), never worked out from
  * `trust_score === 50`. Only `"unscored"` counts. An absent key (a
  * community card, which has no trust score, or a build from before the
- * field) and `null` (the server could not tell) both render the number,
- * as before.
+ * field) and `null` (the server could not tell) both count as "not unscored".
+ *
+ * Every kind shows the server's number and tier from the start, an
+ * unscored page included (Phillip, 2026-12-15), so this answer no longer
+ * changes what the score slot or the tier chip print. Its one use is the
+ * GOOD STANDING / UNDER REVIEW verdict, which stays hidden until the score
+ * moves: while nothing has moved it, the verdict would come from the
+ * starting tier alone.
  */
-export function scoreIsUnscored(card: Pick<Card, "score_state">): boolean {
+export function scoreIsUnscored(card: { score_state?: Card["score_state"] | undefined }): boolean {
   return card.score_state === "unscored";
-}
-
-/**
- * The trust stat as a face shows it: the server's number, or the words
- * while nothing has moved it. `raw` goes with the number, so nothing can
- * read the baseline 50 back off the stat. The format stays `score`: a
- * detail header leaves `text` stats out, and Trust always shows.
- */
-function presentTrust(stat: CardStat, card: Card): CardStat {
-  if (stat.key !== TRUST_STAT_KEY || !scoreIsUnscored(card)) return stat;
-  return { key: stat.key, label: stat.label, value: CARD_NO_SCORE_YET, format: stat.format };
 }
 
 /**
@@ -84,8 +75,7 @@ export function splitStats(card: Card): {
   }
   const audience = card.stats.filter((s) => AUDIENCE_STAT_KEYS.has(s.key));
   const grid = card.stats
-    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key))
-    .map((s) => presentTrust(s, card));
+    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key));
 
   const engagement = card.member_dossier?.engagement;
   if (

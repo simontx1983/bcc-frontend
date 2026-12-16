@@ -25,13 +25,13 @@ describe("the chips' screen-reader text ends with a full stop, never a dash", ()
     expect(srText(bare.container)).toBe("Trusted reputation tier. ");
   });
 
-  it("RankChip, with and without a tier", () => {
+  it("RankChip, with a tier and on a band this bundle does not know", () => {
     const { container, unmount } = render(
       <RankChip reputationTier="trusted" tierLabel="Trusted" rankLabel="Journeyman" />,
     );
     expect(srText(container)).toBe("Journeyman rank, Trusted reputation tier. ");
     unmount();
-    const plain = render(<RankChip reputationTier="trusted" tierLabel="Trusted" rankLabel="Journeyman" showTier={false} />);
+    const plain = render(<RankChip reputationTier={"unmapped" as never} tierLabel="Trusted" rankLabel="Journeyman" />);
     expect(srText(plain.container)).not.toContain("—");
     expect(srText(plain.container).trimEnd()).toMatch(/\.$/);
   });

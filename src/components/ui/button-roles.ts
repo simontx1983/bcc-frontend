@@ -64,12 +64,15 @@ export function buttonRoleClass(role: ButtonRole, locked = false): string {
  * ("Saving…"). A gated button can stay locked for a whole visit, and dimmed
  * to 0.45 a signed-out visitor read Vouch / Back / Report as empty grey
  * boxes (credibility audit 2026-12-03, #4). So the label stays in secondary
- * text, and a dashed --bcc-border-strong edge (the doctrine's "locked"
- * motif) on no fill says "locked", not "empty".
+ * text, on a solid --bcc-border-strong edge AND a light grey fill
+ * (--bcc-surface-hover): the fill is what reads "switched off". A working quiet
+ * button (Share) stays an empty outline, so the two no longer look alike.
+ * No lock glyph, no dashes (owner ruling 2026-12-15, option C). The label on
+ * the fill is 6.87:1 light and 4.95:1 dark.
  *
  * Put it on `.bcc-btn` with the size the button has when it unlocks, so
  * unlocking doesn't move the row. On `.bcc-btn`:
- *   - `border border-dashed`: `.bcc-btn` sets `border: none`, so a width
+ *   - `border border-solid`: `.bcc-btn` sets `border: none`, so a width
  *     alone would draw nothing; the style is set too;
  *   - `disabled:opacity-100` undoes `.bcc-btn:disabled`'s 0.45. Both are
  *     (0,2,0), and Tailwind emits its variants after the custom CSS;
@@ -78,4 +81,4 @@ export function buttonRoleClass(role: ButtonRole, locked = false): string {
  *     A disabled button fires no click either way.
  */
 export const BUTTON_GATED =
-  "cursor-not-allowed border border-dashed border-bcc-border-strong text-bcc-text-secondary disabled:pointer-events-auto disabled:opacity-100";
+  "cursor-not-allowed border border-solid border-bcc-border-strong bg-bcc-surface-hover text-bcc-text-secondary disabled:pointer-events-auto disabled:opacity-100";

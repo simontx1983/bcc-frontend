@@ -8,7 +8,7 @@
  *     divergence_state. Heuristic #1: no naked numbers — the phrase
  *     always pairs with the number when divergence_state is known.
  *   - Chip row: standing chip (GOOD STANDING / UNDER REVIEW, the tier's
- *     verdict; neither while the score is unscored) +
+ *     verdict; hidden while the score is unscored) +
  *     Trust Tier chip (via existing RankChip — rank flavored by tier) +
  *     Reliability Standing badge (positive-only per §J.3.2) +
  *     moderation flags.
@@ -46,6 +46,7 @@
  * the number separately. This panel shows public badges only.
  */
 
+import { scoreIsUnscored } from "@/components/cards/card-face-stats";
 import { RankChip } from "@/components/profile/RankChip";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
 import type {
@@ -54,7 +55,6 @@ import type {
   DivergenceState,
   ReliabilityStandingPublic,
 } from "@/lib/api/types";
-import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 
 interface ReputationSummaryPanelProps {
   /** Omit the repeated score when the detail header already presents it. */
@@ -91,21 +91,18 @@ interface ReputationSummaryPanelProps {
   /** §J.6 derived signal — open dispute + content-report total. */
   unresolvedClaimsCount: number | undefined;
   /**
-   * The card's `score_state` (contract §3.2). `"unscored"` puts the words
-   * "No score yet" where the number goes, so the page never shows a 50 in
-   * one place and "No score yet" in its header (Phillip, 2026-12-03). The
-   * divergence phrase still sits beside it: it answers a different question
-   * (how many attestations), and the two can disagree. Absent and `null`
-   * render the number, as before.
-   *
-   * `"unscored"` also drops the standing chip and the rank chip's tier.
-   * The chip is the tier's verdict: `is_in_good_standing` is the
+   * The card's `score_state` (contract §3.2), read for ONE purpose: while it
+   * is `"unscored"` the standing chip (GOOD STANDING / UNDER REVIEW) is
+   * hidden. The chip is the tier's verdict: `is_in_good_standing` is the
    * reputation tier alone, GOOD STANDING when it's true and UNDER REVIEW
-   * when it's false. While nothing has moved the score the tier is only
-   * the starting tier, so either verdict beside "No score yet" says
-   * something nobody established (Phillip, 2026-12-03, the same rule as
-   * the cards' tier). A real review still shows: `underReview` drives the
-   * strap below, not this chip.
+   * when it's false. While nothing has moved the score the tier is only the
+   * starting tier, so either verdict says something nobody established. A
+   * real review still shows: `underReview` drives the strap below, not this
+   * chip.
+   *
+   * The number and the rank chip's tier always show, the server's, an
+   * unscored page included (Phillip, 2026-12-15). Absent and `null` count as
+   * not unscored.
    */
   scoreState?: Card["score_state"];
 }
@@ -130,7 +127,7 @@ function isLoudDivergence(state: DivergenceState | null | undefined): boolean {
 }
 
 export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
-  const unscored = props.scoreState === "unscored";
+  const unscored = scoreIsUnscored({ score_state: props.scoreState });
   const loudNegative =
     (props.underReview ?? false) || isLoudDivergence(props.divergenceState);
 
@@ -144,7 +141,6 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
         <ReputationHeadline
           score={props.reputationScore}
           divergenceState={props.divergenceState ?? null}
-          unscored={unscored}
         />
       ) : props.divergenceState != null ? (
         <p className="bcc-mono text-bcc-text-secondary">
@@ -154,14 +150,13 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
 
       {/* `empty:hidden`: unscored, with no rank, badge or flag, every chip
           renders nothing, and an empty row would still take the section's
-          gap. */}
+          gap. (Unscored hides the standing chip only.) */}
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         <StandingChip isInGoodStanding={props.isInGoodStanding} unscored={unscored} />
         <RankChip
           reputationTier={props.reputationTier}
           tierLabel={props.tierLabel}
           rankLabel={props.rankLabel}
-          showTier={!unscored}
         />
         {props.reliabilityStanding !== undefined &&
           props.reliabilityStanding !== null && (
@@ -202,12 +197,9 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
 function ReputationHeadline({
   score,
   divergenceState,
-  unscored,
 }: {
   score: number | undefined;
   divergenceState: DivergenceState | null;
-  /** Nothing has moved the score yet: the words replace the number. */
-  unscored: boolean;
 }) {
   if (score === undefined) {
     return (
@@ -231,22 +223,12 @@ function ReputationHeadline({
         REPUTATION
       </span>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        {unscored ? (
-          // Smaller than the number: three words in the side column's width.
-          <span
-            className="bcc-stencil text-bcc-text leading-none"
-            style={{ fontSize: "clamp(1.25rem, 2.2vw, 1.75rem)" }}
-          >
-            {CARD_NO_SCORE_YET}
-          </span>
-        ) : (
-          <span
-            className="bcc-stencil text-bcc-text leading-none"
-            style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
-          >
-            {score}
-          </span>
-        )}
+        <span
+          className="bcc-stencil text-bcc-text leading-none"
+          style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
+        >
+          {score}
+        </span>
         {phrase !== null && (
           <span className="bcc-mono text-bcc-text-secondary">{phrase}</span>
         )}

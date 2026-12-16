@@ -1524,9 +1524,21 @@
     color: var(--bcc-text-secondary);
     border: 1px solid var(--bcc-border);
   }
-  .bcc-btn-ghost:hover {
-    background: var(--bcc-surface-hover);
+  /* Hover on a WORKING quiet button strengthens the EDGE; it never fills.
+     Grey (--bcc-surface-hover) means a button is locked, under the pointer
+     too (owner ruling 2026-12-15), so the hover fill is gone. The edge goes
+     to full-strength text and a 1px inset ring thickens it, with no layout
+     shift: border-width is untouched and the ring is an inset box-shadow,
+     which takes no space. Keyboard focus keeps its own ring (the global
+     :focus-visible outline, a different property). A locked button
+     (:disabled / aria-disabled) answers no hover. The :where() keeps the
+     rule at the (0,2,0) a plain :hover had, so a call site's own hover
+     utility (Disconnect's safety edge) still wins. Guarded by
+     src/app/button-roles.test.ts. */
+  .bcc-btn-ghost:where(:not(:disabled):not([aria-disabled="true"])):hover {
     color: var(--bcc-text);
+    border-color: var(--bcc-text);
+    box-shadow: inset 0 0 0 1px var(--bcc-text);
     opacity: 1;
   }
 
@@ -1606,8 +1618,9 @@
      the portal. Every fill below is an opaque hex in both themes, so the
      numbers are backdrop-invariant:
 
-       un-cast rest   text/fill  16.12 light · 12.88 dark
-       un-cast hover  text/fill  15.54 light · 11.90 dark
+       un-cast rest   text/fill  17.74 light · 14.64 dark
+       un-cast hover  text/fill  17.74 light · 14.64 dark (the plate does
+                      not change; the edge goes to --bcc-text)
        cast rest      text/fill   5.38 light ·  5.04 dark
        cast hover     text/fill   5.11 light ·  4.72 dark
 
@@ -1615,18 +1628,25 @@
      0.5 alpha: its fill equals the panel's on the matching theme, so the
      border is the component's only boundary and must clear 1.4.11 — it
      reads 5.38/5.11 light and 5.04/4.72 dark against its own fill. The
-     un-cast border is --bcc-border and reads 1.13–1.25, deliberately
-     decorative: the chip is identified by its own "VOUCH" label and by
-     the Follow pill beside it, exactly as the canonical neutral Vouch in
-     AttestationActionCluster (border-bcc-border bg-bcc-surface-hover
-     text-bcc-text hover:bg-bcc-surface-active) already ships it. */
+     un-cast border is --bcc-border-strong (1.47 light · 2.09 dark on the
+     panel): a working button is an EMPTY outline with its strong label,
+     the plate being --bcc-surface (the panel's own colour, opaque for the
+     reason above). The grey --bcc-surface-hover fill is for a LOCKED button
+     only (BUTTON_GATED in button-roles.ts): grey means locked (owner
+     ruling 2026-12-15). The canonical neutral Vouch in
+     AttestationActionCluster is the same outline, without a plate
+     (border-bcc-border-strong text-bcc-text hover:bg-bcc-surface-active). */
   .bcc-btn-vouch {
-    background: var(--bcc-surface-hover);
+    background: var(--bcc-surface);
     color: var(--bcc-text);
-    border: 1.5px solid var(--bcc-border);
+    border: 1.5px solid var(--bcc-border-strong);
   }
-  .bcc-btn-vouch:hover {
-    background: var(--bcc-surface-active);
+  /* Hover: the same edge treatment as .bcc-btn-ghost (see there), and the
+     plate stays --bcc-surface, so the label's contrast does not move under
+     the pointer and no grey appears on a working button. */
+  .bcc-btn-vouch:where(:not(:disabled):not([aria-disabled="true"])):hover {
+    border-color: var(--bcc-text);
+    box-shadow: inset 0 0 0 1px var(--bcc-text);
     opacity: 1;
   }
   /* Still no verified TINT behind the verified label — the 2026-08-14

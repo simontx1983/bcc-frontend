@@ -517,7 +517,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           // Quiet, with a safety-orange hover that warns before the click
           // (the owner's call, 2026-12-03): the text-safe safety token, AA
           // on the quiet hover fill in both themes.
-          className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}
+          className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}
         >
           Unlink
         </button>

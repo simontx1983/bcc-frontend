@@ -316,8 +316,8 @@ describe("E3 — separators classified by meaning, not by being punctuation", ()
 describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
   // Lifted out of E3 on 2026-12-03 (credibility audit #4, the coordinator's
   // call): signed out, the three locked Vouch / Back / Report buttons read as
-  // empty grey boxes. Their label is readable now, with a dashed edge for
-  // "locked", and the unlock hint is guidance in secondary text, not orange.
+  // empty grey boxes. Their label is readable now, with a solid edge and a grey
+  // fill for "locked", and the unlock hint is guidance in secondary text, not orange.
   it("AttestationActionCluster's locked button is readable, not muted", () => {
     const src = read(CLUSTER);
     const i = src.indexOf("if (isDisabled)");
@@ -326,7 +326,7 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     // The shared gated look (button-roles, A9 phase 1b), whose own classes
     // are pinned in button-roles.test.ts.
     expect(branch).toContain("${BUTTON_GATED}");
-    expect(BUTTON_GATED).toContain("border-dashed border-bcc-border-strong text-bcc-text-secondary");
+    expect(BUTTON_GATED).toContain("border-solid border-bcc-border-strong bg-bcc-surface-hover text-bcc-text-secondary");
     expect(branch).not.toContain("text-bcc-text-muted");
     // The hint is the shared visible reason (F-321), tied to the button,
     // not a hand-styled safety-orange line.
