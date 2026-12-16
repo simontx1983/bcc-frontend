@@ -13,7 +13,9 @@
  * Non-responsibilities:
  *   - Token storage / refresh (NextAuth owns the session JWT).
  *   - Retry logic (React Query owns retries via defaultOptions).
- *   - Caching (React Query owns the query cache).
+ *   - Caching in the browser (React Query owns the query cache). The one
+ *     server-side exception is an anonymous read that passes `revalidate`:
+ *     see `anon-read-cache.ts`.
  *
  * Error contract: every non-2xx returns a BccApiError. UI components
  * branch on `err.code` (stable) not `err.message` (humanizable text

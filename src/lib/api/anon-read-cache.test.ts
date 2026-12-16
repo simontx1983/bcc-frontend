@@ -267,6 +267,22 @@ describe("a gone answer replaces the saved copy", () => {
     expect(origin.reads).toHaveLength(1);
   });
 
+  it("a 403 keeps the reason the page needs to show a private profile", async () => {
+    origin.answers.set(url, {
+      status: 403,
+      body: {
+        error: { code: "bcc_forbidden", message: "private", status: 403, data: { reason: "profile_private" } },
+        _meta: {},
+      },
+    });
+    for (let i = 0; i < 2; i++) {
+      const err = await request(() => read().catch((e: unknown) => e));
+      expect(err).toBeInstanceOf(BccApiError);
+      expect((err as BccApiError).data).toEqual({ reason: "profile_private" });
+    }
+    expect(origin.reads).toHaveLength(1);
+  });
+
   it("gone, then 200 again: the page comes back", async () => {
     origin.answers.set(url, fail(404));
     expect(await request(() => outcomeOf(read()))).toEqual({ gone: 404 });
