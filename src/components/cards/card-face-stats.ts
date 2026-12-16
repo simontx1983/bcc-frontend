@@ -7,7 +7,7 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
-import { validatorChainLabel } from "@/lib/validators/chain-catalog";
+import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
 
 /**
  * Whether nothing has ever moved the card's trust score: the server's
@@ -186,5 +186,5 @@ export function machineHandleChainLabel(card: Card): string | null {
 export function cardChainLabel(card: Card): string | null {
   const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
   if (slug === "") return null;
-  return validatorChainLabel(slug) ?? slug.toUpperCase();
+  return validatorPageChainLabel(slug) ?? slug.toUpperCase();
 }

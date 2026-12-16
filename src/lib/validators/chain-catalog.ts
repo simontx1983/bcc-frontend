@@ -41,7 +41,6 @@ export const VALIDATOR_CHAIN_CATALOG: ReadonlyArray<ValidatorChainOption> = [
   { slug: "injective",      label: "Injective" },
   { slug: "jackal",         label: "Jackal" },
   { slug: "juno",           label: "Juno" },
-  { slug: "kujira",         label: "Kujira" },
   { slug: "osmosis",        label: "Osmosis" },
   { slug: "thorchain",      label: "THORChain" },
 
@@ -50,6 +49,23 @@ export const VALIDATOR_CHAIN_CATALOG: ReadonlyArray<ValidatorChainOption> = [
   { slug: "polkadot", label: "Polkadot" },
   { slug: "solana",   label: "Solana" },
 ];
+
+/**
+ * Chains the server has switched off: GET /cards refuses them, so they have
+ * no filter option, no list and no list title. Their validators' pages are
+ * still up and still name the chain. If the server switches one back on,
+ * move its row into the catalog above.
+ */
+const SWITCHED_OFF_CHAIN_LABELS: Readonly<Record<string, string>> = { kujira: "Kujira" };
+
+/**
+ * The name of the chain a validator's own page is on, listed or switched
+ * off, or null when neither has it. For a list or a filter use
+ * `validatorChainLabel`.
+ */
+export function validatorPageChainLabel(slug: string): string | null {
+  return validatorChainLabel(slug) ?? SWITCHED_OFF_CHAIN_LABELS[slug] ?? null;
+}
 
 /**
  * A chain slug's display label from this catalog ("cosmos" → "Cosmos Hub"),
