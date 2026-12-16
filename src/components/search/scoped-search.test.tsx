@@ -133,7 +133,7 @@ describe("Explore: the /validators filter panel", () => {
   it("names validators and is capped at 100", () => {
     render(<ValidatorFilters value={{ ...FILTERS, kind: "validator" }} onChange={vi.fn()} />);
     const input = screen.getByRole("searchbox", { name: "SEARCH" });
-    expect(input).toHaveAttribute("placeholder", "Search validators by moniker or @handle…");
+    expect(input).toHaveAttribute("placeholder", "Search validators…");
     expect(input).toHaveAttribute("maxLength", "100");
   });
 });

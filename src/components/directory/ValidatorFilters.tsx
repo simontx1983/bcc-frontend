@@ -78,7 +78,7 @@ export function ValidatorFilters({ value, onChange }: Props) {
         <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
           <ScopedSearchField
             label="SEARCH"
-            placeholder="Search validators by moniker or @handle…"
+            placeholder="Search validators…"
             value={value.q}
             onChange={(q) => update({ q })}
             onClear={() => update({ q: "" })}

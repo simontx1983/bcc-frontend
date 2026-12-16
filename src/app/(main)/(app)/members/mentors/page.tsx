@@ -151,7 +151,7 @@ function MentorsPageContent() {
           <DirectoryFilterPanel label="Mentor filters">
             <ScopedSearchField
               label="SEARCH"
-              placeholder="Search mentors by name or @handle…"
+              placeholder="Search mentors…"
               value={localQ}
               onChange={setLocalQ}
               onClear={() => setLocalQ("")}
