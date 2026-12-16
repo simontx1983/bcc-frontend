@@ -18,6 +18,7 @@ import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { deriveBodySummary } from "@/components/feed/postBody";
 import { presentationTitle, shortenName } from "@/lib/format";
 import { readMentions, textWithMentions } from "@/lib/format/stored-text";
+import { postIsIndexable } from "@/lib/seo/indexing";
 import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { FeedItem } from "@/lib/api/types";
@@ -64,7 +65,8 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
         robots: { index: false },
       };
     }
-    return { title: "Post not found" };
+    // noindex like every failure head: nothing here says the author allows it.
+    return { title: "Post not found", robots: { index: false, follow: false } };
   }
 
   const name = presentationTitle({
@@ -92,6 +94,9 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     title,
     description,
     alternates: { canonical },
+    // The server's own answer. Never `index: true`: the root layout keeps
+    // non-production out, and this must not override it.
+    ...(postIsIndexable(item) ? {} : { robots: { index: false, follow: false } }),
     openGraph: {
       title,
       description,

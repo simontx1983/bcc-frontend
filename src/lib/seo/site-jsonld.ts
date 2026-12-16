@@ -11,6 +11,7 @@
  * are listed yet), and any rating or interaction count (see person-jsonld).
  */
 
+import { postIsIndexable } from "@/lib/seo/indexing";
 import { metaDescription } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { FeedItem } from "@/lib/api/types";
@@ -145,15 +146,16 @@ function readString(body: Record<string, unknown>, key: string): string | undefi
 
 /**
  * The BlogPosting for a feed item already on the page, or null when it is
- * not a blog post (`post_kind` other than `blog_excerpt`) or lacks a title.
+ * not a blog post (`post_kind` other than `blog_excerpt`), lacks a title, or
+ * may not be indexed: it names the author, so it follows the robots tag.
  * `routePath` is the page's own path, used only when `links.self` is empty.
  */
 export function blogPostingForFeedItem(
   origin: string,
-  item: Pick<FeedItem, "post_kind" | "posted_at" | "author" | "body" | "links">,
+  item: Pick<FeedItem, "post_kind" | "posted_at" | "author" | "body" | "links" | "indexable">,
   routePath: string,
 ): Record<string, unknown> | null {
-  if (item.post_kind !== "blog_excerpt") return null;
+  if (item.post_kind !== "blog_excerpt" || !postIsIndexable(item)) return null;
   const headline = readString(item.body, "title");
   if (headline === undefined) return null;
   return buildBlogPosting(origin, {
