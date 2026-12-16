@@ -1799,6 +1799,8 @@ export interface CardsListQueryParams {
 export interface CardsListPagination {
   page: number;
   per_page: number;
+  /** How many cards match the filters, across all pages. */
+  total: number;
   total_pages: number;
   has_more: boolean;
 }

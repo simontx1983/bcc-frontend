@@ -2,9 +2,11 @@
 
 import { describe, expect, it } from "vitest";
 
+import type { MemberProfile } from "@/lib/api/types";
 import { memberDescription, memberSubpageDescription, memberTitle } from "@/lib/profile/member-search-text";
 
-const member = (extra: Record<string, unknown> = {}) => ({ display_name: "Sam", handle: "nodesam", bio: "", joined_at: "2026-11-01T00:00:00Z", ...extra });
+const member = (extra: Record<string, unknown> = {}) =>
+  ({ display_name: "Sam", handle: "nodesam", bio: "", joined_at: "2026-11-01T00:00:00Z", ...extra }) as unknown as MemberProfile;
 
 describe("memberTitle", () => {
   it("adds the handle, unless it only repeats the name", () => {
@@ -23,6 +25,13 @@ describe("memberDescription", () => {
     const text = memberDescription(member());
     expect(text).toBe("Sam joined Blue Collar Crypto in November 2026. See their Trust Score and any reviews or vouches from other members.");
     expect(text).not.toMatch(/rank/i);
+  });
+
+  it("names every month in full", () => {
+    const months = Array.from({ length: 12 }, (_, i) =>
+      memberDescription(member({ joined_at: `2026-${String(i + 1).padStart(2, "0")}-01T00:00:00Z` })).match(/ in (\w+) 2026\./)?.[1],
+    );
+    expect(months).toEqual(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
   });
 
   it("the month is the one in UTC, and is left out when unknown", () => {

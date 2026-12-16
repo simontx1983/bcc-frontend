@@ -7,12 +7,10 @@
  * Hall, and no rank (a new member's page shows none).
  */
 
-import { presentationTitle } from "@/lib/format";
+import { formatJoinDate, presentationTitle } from "@/lib/format";
 import { metaDescription, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { MemberProfile } from "@/lib/api/types";
-
-type Member = Pick<MemberProfile, "display_name" | "handle" | "bio" | "joined_at">;
 
 /** A bio shorter than this ("Watch.") says nothing quoted on its own. */
 const QUOTABLE_BIO_MIN = 20;
@@ -23,33 +21,32 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ] as const;
 
-/** "November 2026": the month a profile already shows, in words. UTC, as formatJoinDate. */
-function joinMonth(iso: string | null | undefined): string | null {
-  if (iso === null || iso === undefined || iso === "") return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+/** "NOV 2026" (formatJoinDate) as a sentence has it: "November 2026". Null for its dash. */
+function inWords(joined: string): string | null {
+  const [short = "", year] = joined.split(" ");
+  const month = MONTHS.find((name) => name.slice(0, 3).toUpperCase() === short);
+  return month === undefined || year === undefined ? null : `${month} ${year}`;
 }
 
 /** "Betty (@bettycook87)"; the name alone when the handle only repeats it. */
-function nameWithHandle(member: Member): string {
+function nameWithHandle(member: MemberProfile): string {
   const name = presentationTitle(member);
   const repeats = name.toLowerCase() === member.handle.toLowerCase();
   return repeats || member.handle === "" || member.handle.includes("@") ? name : `${name} (@${member.handle})`;
 }
 
 /** The profile's title names the site itself, so it is used whole (`title: { absolute }`). */
-export function memberTitle(member: Member): string {
+export function memberTitle(member: MemberProfile): string {
   const full = `${nameWithHandle(member)} on ${SITE_NAME}`;
   return full.length <= TITLE_MAX ? full : `${presentationTitle(member)} on ${SITE_NAME}`;
 }
 
-export function memberDescription(member: Member): string {
+export function memberDescription(member: MemberProfile): string {
   const bio = member.bio.replace(/\s+/g, " ").trim();
   if (bio.length >= OWN_WORDS_MIN) return metaDescription(bio);
 
   const name = presentationTitle(member);
-  const month = joinMonth(member.joined_at);
+  const month = inWords(formatJoinDate(member.joined_at));
   const intro = month === null ? `${name} is a member of ${SITE_NAME}.` : `${name} joined ${SITE_NAME} in ${month}.`;
   return metaDescription(
     bio.length >= QUOTABLE_BIO_MIN
@@ -58,11 +55,11 @@ export function memberDescription(member: Member): string {
   );
 }
 
-export function memberSubpageDescription(member: Member, subpage: "about" | "blogs" | "reviews"): string {
+export function memberSubpageDescription(member: MemberProfile, subpage: "about" | "blogs" | "reviews"): string {
   const name = presentationTitle(member);
   if (subpage === "reviews") return `Reviews of ${nameWithHandle(member)}, written by other members of ${SITE_NAME}.`;
   if (subpage === "blogs") return `Blogs by ${nameWithHandle(member)}, a member of ${SITE_NAME}.`;
   if (member.bio.trim() !== "") return `About ${name}, a member of ${SITE_NAME}, in their own words.`;
-  const month = joinMonth(member.joined_at);
+  const month = inWords(formatJoinDate(member.joined_at));
   return `About ${name}, a member of ${SITE_NAME}${month === null ? "" : ` who joined in ${month}`}.`;
 }
