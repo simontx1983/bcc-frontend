@@ -63,6 +63,7 @@ import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { SIGN_IN_REASON_CODES, isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import {
   isNeverClaimedValidator,
+  isOwnerlessValidator,
   resolveValidatorMessageAction,
 } from "@/lib/validators/messaging";
 
@@ -682,6 +683,8 @@ export function ActionBar({
   // Report never render on the card row; EntityProfile applies the same
   // predicate to AttestationActionCluster.
   const neverClaimedValidator = isNeverClaimedValidator(card);
+  // Also a validator claimed once and released: no Vouch for it either.
+  const ownerlessValidator = isOwnerlessValidator(card);
 
   return (
     <div
@@ -731,7 +734,7 @@ export function ActionBar({
           below renders Join in this slot instead. */}
       {neverClaimedValidator && <ValidatorMessagePill card={card} onLocked={explainMessage} />}
 
-      {targetKind !== undefined && !neverClaimedValidator && vouchNeedsSignIn && (
+      {targetKind !== undefined && !ownerlessValidator && vouchNeedsSignIn && (
         <SignInPill
           color="var(--bcc-verified)"
           icon={<VouchIcon size={14} strokeWidth={1.9} aria-hidden />}
@@ -742,7 +745,7 @@ export function ActionBar({
         />
       )}
 
-      {targetKind !== undefined && !neverClaimedValidator && !vouchNeedsSignIn && (
+      {targetKind !== undefined && !ownerlessValidator && !vouchNeedsSignIn && (
         <ActionPill
           color="var(--bcc-verified)"
           active={hasVouched}

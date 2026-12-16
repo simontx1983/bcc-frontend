@@ -227,6 +227,78 @@ describe("EntityProfile \"Act on this page\" block", () => {
 });
 
 
+/**
+ * A validator claimed once and released has no owner now. The server marks it
+ * with `can_vouch.reason_code: "unclaimed"` (contract v1.102); its messaging
+ * destination is "unavailable", the same value as competing claims, so that
+ * value is not what the rule reads. Same rule as a never-claimed page:
+ * no header cluster, no Vouch, no "Act on this page" block. Validators only.
+ */
+describe("EntityProfile validator claimed once and released (reason_code unclaimed)", () => {
+  const actBlock = () => screen.queryByRole("region", { name: "Act on this page" });
+  const UNAVAILABLE = { destination: "unavailable", operator: null };
+  const UNCLAIMED = { allowed: false, unlock_hint: null, reason_code: "unclaimed" };
+  const RELEASED = {
+    can_vouch: UNCLAIMED,
+    can_stand_behind: UNCLAIMED,
+    can_report: UNCLAIMED,
+  };
+
+  it.each([true, false])("viewerAuthed %s: no cluster, no Vouch, no empty block", (authed) => {
+    render(
+      <EntityProfile
+        card={card({ messaging: UNAVAILABLE, permissions: RELEASED })}
+        kindLabel="VALIDATOR"
+        streamEmptyState={{ title: "", body: "" }}
+        viewerAuthed={authed}
+      />,
+    );
+    expect(screen.queryByTestId("attestation-cluster")).toBeNull();
+    expect(screen.queryByTestId("endorse")).toBeNull();
+    expect(actBlock()).toBeNull();
+    expect(screen.queryByText("Act on this page")).toBeNull();
+  });
+
+  it("its Backing tab does not invite a vouch, and does not promise a queued message either", () => {
+    renderProfile(card({ messaging: UNAVAILABLE, permissions: RELEASED }));
+    const text = screen.getByTestId("roster").textContent ?? "";
+    expect(text).toBe("This page hasn't been claimed yet, so it can't be vouched for or backed.");
+    expect(text).not.toMatch(/first to vouch|send a message/i);
+  });
+
+  it("competing claims (destination unavailable, no reason code) keep Vouch and the cluster", () => {
+    renderProfile(card({ messaging: UNAVAILABLE }));
+    expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
+    expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
+  });
+
+  it("a project or creator with the same reason code is left as it is", () => {
+    for (const kind of ["project", "creator"]) {
+      const { unmount } = render(
+        <EntityProfile
+          card={card({ card_kind: kind, messaging: UNAVAILABLE, permissions: RELEASED })}
+          kindLabel="PROJECT"
+          streamEmptyState={{ title: "", body: "" }}
+          viewerAuthed
+        />,
+      );
+      expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
+      expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("released validator that somehow can open a dispute: the block stays, with the dispute entry only", () => {
+    renderProfile(
+      card({ messaging: UNAVAILABLE, permissions: { ...RELEASED, can_open_dispute: { allowed: true, unlock_hint: null } } }),
+    );
+    const block = actBlock();
+    expect(block?.querySelector("[data-testid='endorse']")).toBeNull();
+    expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+  });
+});
+
+
 describe("EntityProfile Backing empty state", () => {
   it("on a never-claimed validator explains the queue instead of inviting a vouch", () => {
     renderProfile(card({ messaging: { destination: "queue", operator: null } }));
