@@ -68,7 +68,7 @@ import type {
 } from "@/lib/api/types";
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
-import { isNeverClaimedValidator } from "@/lib/validators/messaging";
+import { isNeverClaimedValidator, isOwnerlessValidator } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
 
@@ -163,6 +163,10 @@ export function EntityProfile({
   const targetKind     = cardKindToAttestationTargetKind(card.card_kind);
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
+  // No owner: never claimed, or claimed once and released (the server's
+  // `can_vouch.reason_code === "unclaimed"`). Vouch, Back and Report are
+  // not offered on any surface of such a page.
+  const ownerless      = isOwnerlessValidator(card);
   // The owner-only vote-dispute gate: the sole dispute entry point. A page
   // nobody owns never has it, so for a never-claimed validator the "Act on
   // this page" block below would hold nothing once Vouch is withheld.
@@ -241,7 +245,7 @@ export function EntityProfile({
                 Message: it is a two-column grid with a hint under each
                 button, and inline beside Watch it sprawled across the header
                 at every width (local render, 2026-12-02). */}
-            {!neverClaimed && (
+            {!ownerless && (
               <div className="basis-full">
                 <AttestationActionCluster
                   targetKind={targetKind}
@@ -286,7 +290,9 @@ export function EntityProfile({
                   // empty state must not invite it.
                   body: neverClaimed
                     ? ATTESTATION_COPY.unclaimed_validator_backing_empty
-                    : "No attestations on file yet. Be the first to vouch.",
+                    : ownerless
+                      ? ATTESTATION_COPY.unclaimed_page_target
+                      : "No attestations on file yet. Be the first to vouch.",
                 }}
                 seed={rosterSeed}
               />
@@ -418,10 +424,10 @@ export function EntityProfile({
                 offered anywhere on its page (the header cluster and the card
                 already say so). The block goes with it unless something is
                 left to act on: no empty titled box. */}
-            {(!neverClaimed || canDispute) && (
+            {(!ownerless || canDispute) && (
               <SideBlock title="Act on this page">
                 <div className="flex flex-col gap-3">
-                  {!neverClaimed && (
+                  {!ownerless && (
                     <EndorseButton
                       pageId={card.id}
                       pageName={card.name}

@@ -63,6 +63,7 @@ import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { SIGN_IN_REASON_CODES, isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import {
   isNeverClaimedValidator,
+  isOwnerlessValidator,
   resolveValidatorMessageAction,
 } from "@/lib/validators/messaging";
 
@@ -682,6 +683,10 @@ export function ActionBar({
   // Report never render on the card row; EntityProfile applies the same
   // predicate to AttestationActionCluster.
   const neverClaimedValidator = isNeverClaimedValidator(card);
+  // Also a validator claimed once and released: no Vouch for it either. (Only
+  // the signed-in pill below reads this: the signed-out pill's sign-in codes
+  // never include the server's "unclaimed", so it stays on the narrower check.)
+  const ownerlessValidator = isOwnerlessValidator(card);
 
   return (
     <div
@@ -742,7 +747,7 @@ export function ActionBar({
         />
       )}
 
-      {targetKind !== undefined && !neverClaimedValidator && !vouchNeedsSignIn && (
+      {targetKind !== undefined && !ownerlessValidator && !vouchNeedsSignIn && (
         <ActionPill
           color="var(--bcc-verified)"
           active={hasVouched}
