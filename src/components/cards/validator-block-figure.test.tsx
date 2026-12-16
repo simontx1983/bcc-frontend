@@ -77,7 +77,6 @@ describe("blockFigure", () => {
     [0.9999, "99.99%"],
     [0.999999, "99.99%"],
     [0.99996, "99.99%"],
-    [1, "100.00%"],
     [0.57, "57.00%"],
     [0.99875, "99.87%"],
     [0, "0.00%"],
@@ -106,6 +105,38 @@ describe("On-chain tab", () => {
   it("a server with no count fields leaves the figure out altogether", () => {
     const { container } = render(<OnchainSignalsBlock signals={OLD_SERVER} chainSlug="cosmos" />);
     expect(container.textContent).not.toMatch(/blocks|uptime|99\.8/i);
+  });
+});
+
+describe("the percentage", () => {
+  const percentOf = (signals: OnchainSignals, chain: string) => blockFigure(signals, chain)?.percent;
+
+  it("the server's 99.99% arrives a hair low and still reads 99.99%", () => {
+    expect(percentOf({ ...COSMOS, uptime_30d: 0.9998999999999999 }, "cosmos")).toBe("99.99%");
+    expect(percentOf({ ...NEAR, uptime_30d: 0.9998999999999999 }, "near")).toBe("99.99%");
+  });
+
+  it("every two-decimal percentage the server can send reads as sent", () => {
+    // The server holds a percentage with two decimals and sends it divided by 100.
+    const wrong: string[] = [];
+    for (let hundredths = 0; hundredths <= 10_000; hundredths++) {
+      const sent = hundredths / 100;
+      const missed = hundredths === 10_000 ? 0 : 1;
+      const shown = percentOf({ ...COSMOS, uptime_30d: sent / 100, uptime_missed_blocks: missed }, "cosmos");
+      if (shown !== `${sent.toFixed(2)}%`) wrong.push(`${sent.toFixed(2)} read ${shown}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("reads 100.00% when nothing was missed", () => {
+    expect(percentOf({ ...COSMOS, uptime_30d: 1, uptime_missed_blocks: 0 }, "cosmos")).toBe("100.00%");
+    expect(percentOf({ ...NEAR, uptime_30d: 1 }, "near")).toBe("100.00%");
+  });
+
+  it("never reads 100.00% when a block was missed", () => {
+    expect(percentOf({ ...COSMOS, uptime_30d: 1, uptime_missed_blocks: 1 }, "cosmos")).toBe("99.99%");
+    expect(percentOf({ ...COSMOS, uptime_30d: 0.99999999999, uptime_missed_blocks: 1 }, "cosmos")).toBe("99.99%");
+    expect(percentOf({ ...NEAR, uptime_30d: 0.99999999999 }, "near")).toBe("99.99%");
   });
 });
 
