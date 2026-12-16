@@ -37,6 +37,7 @@ vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
 vi.mock("@/components/directory/DirectoryResults", () => ({ DirectoryResults: () => null }));
 // The landing's animated and data-backed parts: only the link under test matters.
 vi.mock("@/components/landing/LandingFloorPosts", () => ({ LandingFloorPosts: () => null }));
+vi.mock("@/components/landing/LandingHalls", () => ({ LandingHalls: () => null }));
 vi.mock("@/components/landing/LandingLedger", () => ({ LandingLedger: () => null }));
 vi.mock("@/components/landing/LandingEmbers", () => ({ LandingEmbers: () => null }));
 vi.mock("@/components/landing/LandingReveal", () => ({

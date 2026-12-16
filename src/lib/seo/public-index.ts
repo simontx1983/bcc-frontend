@@ -47,6 +47,10 @@ export const STATIC_SECTION = "static";
 export const STATIC_PATHS: readonly Route[] = [
   "/",
   "/for-validators",
+  // One dynamic route, /staking/[chain]: a typed Route needs the cast.
+  "/staking/cosmos" as Route,
+  "/staking/osmosis" as Route,
+  "/staking/akash" as Route,
   "/who-we-are",
   "/explore",
   "/explore/creators",
