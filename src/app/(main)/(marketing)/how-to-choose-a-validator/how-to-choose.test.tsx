@@ -50,6 +50,12 @@ describe("/how-to-choose-a-validator", () => {
     expect(HOW_TO_CHOOSE.heading).toContain(`${checks.length} checks`);
   });
 
+  it("names THORChain alone as the chain without a commission figure", () => {
+    const text = doc.body.textContent ?? "";
+    expect(text).toContain("We don't show it for THORChain yet.");
+    expect(text).not.toContain("NEAR and THORChain");
+  });
+
   it("never says Status shows Jailed, and sends the reader to the lockout line", () => {
     const text = doc.body.textContent ?? "";
     expect(text).toContain("\"Inactive\" covers both a validator that's locked out");
