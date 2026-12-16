@@ -22,7 +22,7 @@ import type { GroupActivity } from "@/lib/api/types";
 
 const COLOR_BY_HEAT: Record<NonNullable<GroupActivity["heat"]>, string> = {
   hot:  "text-bcc-text-safety",
-  warm: "text-blueprint",
+  warm: "text-bcc-accent-text",
   cold: "text-bcc-text-secondary",
 };
 

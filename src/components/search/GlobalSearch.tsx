@@ -550,7 +550,7 @@ export function GlobalSearch({
             <button
               type="button"
               onClick={() => submitFreeText(trimmed)}
-              className="bcc-mono bg-bcc-surface-raised px-4 py-2.5 text-left text-[10px] tracking-[0.18em] text-blueprint hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
+              className="bcc-mono bg-bcc-surface-raised px-4 py-2.5 text-left text-[10px] tracking-[0.18em] text-bcc-accent-text hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
             >
               VIEW ALL RESULTS →
             </button>
@@ -620,7 +620,7 @@ function PreSearchSurface({
               <button
                 type="button"
                 onClick={onClearRecents}
-                className="bcc-mono text-[9px] tracking-[0.18em] text-blueprint hover:underline"
+                className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-accent-text hover:underline"
               >
                 CLEAR
               </button>
