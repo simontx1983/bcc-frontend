@@ -198,5 +198,6 @@ describe("ChipScrollRow: keyboard focus", () => {
     focus("RIGHT");
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(scrollTo).not.toHaveBeenCalled();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 });
