@@ -83,3 +83,31 @@ it.each<[string, () => void]>([
   arrange();
   expect((await hallsHtml()).innerHTML).toBe("");
 });
+
+it("the chain links are in the server's HTML, and a switched-off chain is not one of them", async () => {
+  vi.resetModules();
+  vi.doMock("@/components/landing/LandingHalls", () => ({ LandingHalls: () => null }));
+  const { LandingFindValidator } = await import("@/components/landing/LandingFindValidator");
+  const root = document.createElement("div");
+  root.innerHTML = renderToString(<LandingFindValidator />);
+  const hrefs = [...root.querySelectorAll("nav a")].map((a) => a.getAttribute("href"));
+  // The same list /explore's chain filter uses (VALIDATOR_CHAIN_CATALOG), so Kujira
+  // (switched off on the server, GET /cards refuses it) has no button.
+  expect(hrefs).toEqual(["/explore", ...VALIDATOR_CHAIN_CATALOG.map(({ slug }) => `/explore?chain=${slug}`)]);
+  expect(hrefs).not.toContain("/explore?chain=kujira");
+  expect(root.textContent).not.toMatch(/kujira/i);
+});
+
+it("the chain buttons do not wait on the Halls read: the section is not async", async () => {
+  const { LandingFindValidator } = await import("@/components/landing/LandingFindValidator");
+  expect(LandingFindValidator.constructor.name).toBe("Function");
+});
+
+it("says nothing ranked or counted", async () => {
+  vi.resetModules();
+  vi.doMock("@/components/landing/LandingHalls", () => ({ LandingHalls: () => null }));
+  const { LandingFindValidator } = await import("@/components/landing/LandingFindValidator");
+  const root = document.createElement("div");
+  root.innerHTML = renderToString(<LandingFindValidator />);
+  expect(root.textContent).not.toMatch(/\d|\b(best|top|trusted|leading)\b/i);
+});
