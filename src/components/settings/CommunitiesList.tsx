@@ -187,7 +187,7 @@ function AutoJoinPreference() {
       {reconciledHint !== null && (
         <p
           role="status"
-          className="bcc-mono mt-3 text-[11px] tracking-[0.16em] text-blueprint"
+          className="bcc-mono mt-3 text-[11px] tracking-[0.16em] text-bcc-accent-text"
         >
           {reconciledHint}
         </p>

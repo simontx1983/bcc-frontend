@@ -175,6 +175,11 @@ function item(overrides: Record<string, unknown> = {}, body: Record<string, unkn
 }
 
 describe("blogPostingForFeedItem", () => {
+  it("emits nothing for a post that may not be indexed", () => {
+    expect(blogPostingForFeedItem(ORIGIN, item({ indexable: false }), "/post/1")).toBeNull();
+    expect(blogPostingForFeedItem(ORIGIN, item({ indexable: true }), "/post/1")).not.toBeNull();
+  });
+
   it("maps a blog post's title, excerpt, cover and canonical link", () => {
     const g = blogPostingForFeedItem(ORIGIN, item({}, { cover_image_url: "https://cdn.example.test/c.png" }), "/post/1");
     expect(g?.["headline"]).toBe("A title");

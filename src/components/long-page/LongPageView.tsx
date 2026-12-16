@@ -14,11 +14,13 @@ import type { Route } from "next";
 
 import { StructuredData } from "@/components/seo/StructuredData";
 import { appOrigin } from "@/lib/app-origin";
-import type { LongBlock, LongInline, LongPage } from "@/lib/long-page";
+import { longText, type LongBlock, type LongInline, type LongPage } from "@/lib/long-page";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 
 const LINK_CLASS =
   "inline-flex min-h-[44px] items-center font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
+/** A link inside a sentence: no minimum height, so it sits on the line. */
+const TEXT_LINK_CLASS = "font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
 const BODY_CLASS = "max-w-3xl text-base leading-relaxed text-bcc-text-secondary";
 /** Half of a section's own padding: the space above a dividing line and below it, equally. */
 const DIVIDER_GAP = "clamp(28px, 4.5vw, 60px)";
@@ -26,13 +28,37 @@ const DIVIDER_GAP = "clamp(28px, 4.5vw, 60px)";
 function Inline({ parts }: { parts: readonly LongInline[] }) {
   return (
     <>
-      {parts.map((part, i) =>
-        typeof part === "string" ? (
-          <span key={i}>{part}</span>
+      {parts.map((part, i) => {
+        if (typeof part === "string") return <span key={i}>{part}</span>;
+        if ("strong" in part) {
+          return (
+            <strong key={i} className="font-semibold text-bcc-text">
+              {part.strong}
+            </strong>
+          );
+        }
+        if ("em" in part) return <em key={i}>{part.em}</em>;
+        return (
+          <Link key={i} href={part.href as Route} className={TEXT_LINK_CLASS}>
+            {part.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+/** A heading's words, with a hyphenated one such as "21-day" kept on one line. The text is unchanged. */
+function Unbroken({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\S+-\S+)/).map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="whitespace-nowrap">
+            {part}
+          </span>
         ) : (
-          <strong key={i} className="font-semibold text-bcc-text">
-            {part.strong}
-          </strong>
+          part
         ),
       )}
     </>
@@ -44,6 +70,15 @@ function Block({ block }: { block: LongBlock }) {
     return (
       <p className={`mt-4 ${BODY_CLASS}`}>
         <Inline parts={block.text} />
+      </p>
+    );
+  }
+  if (block.kind === "link") {
+    return (
+      <p className="mt-2">
+        <Link href={block.href as Route} className={LINK_CLASS}>
+          {block.label}
+        </Link>
       </p>
     );
   }
@@ -60,12 +95,30 @@ function Block({ block }: { block: LongBlock }) {
           </tr>
         </thead>
         <tbody>
-          {block.rows.map(([name, text]) => (
-            <tr key={name} className="border-b border-dashed border-bcc-border align-top">
+          {block.rows.map(([name, ...cells]) => (
+            <tr
+              key={longText(name)}
+              className="border-b border-dashed border-bcc-border align-top"
+            >
               <th scope="row" className="w-[30%] py-3 pr-4 font-semibold text-bcc-text">
-                {name}
+                {typeof name === "string" ? (
+                  name
+                ) : !("label" in name) ? (
+                  <Inline parts={name} />
+                ) : (
+                  <Link
+                    href={name.href as Route}
+                    className="inline-block min-h-[44px] underline underline-offset-4 hover:text-bcc-text-safety"
+                  >
+                    {name.label}
+                  </Link>
+                )}
               </th>
-              <td className="py-3">{text}</td>
+              {cells.map((cell, i) => (
+                <td key={block.head[i + 1]} className="py-3 pr-4 last:pr-0">
+                  {cell}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -120,7 +173,7 @@ export function LongPageView({ page }: { page: LongPage }) {
             </nav>
 
             <h1 id="page-title" className="bcc-ldg-disp text-4xl text-bcc-text sm:text-6xl">
-              {page.heading}
+              <Unbroken text={page.heading} />
             </h1>
             {page.byline !== undefined && (
               <p className="mt-6 max-w-3xl font-serif text-sm italic leading-relaxed text-bcc-text-secondary">
@@ -130,6 +183,11 @@ export function LongPageView({ page }: { page: LongPage }) {
             <p className="mt-6 max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
               <Inline parts={page.intro} />
             </p>
+            {page.introMore?.map((paragraph, i) => (
+              <p key={i} className="mt-4 max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
+                <Inline parts={paragraph} />
+              </p>
+            ))}
 
             {page.sections.map((section) => (
               <section key={section.heading} className="mt-10" aria-labelledby={sectionId(section.heading)}>
@@ -137,7 +195,7 @@ export function LongPageView({ page }: { page: LongPage }) {
                   id={sectionId(section.heading)}
                   className="bcc-ldg-disp text-2xl text-bcc-text sm:text-3xl"
                 >
-                  {section.heading}
+                  <Unbroken text={section.heading} />
                 </h2>
                 {section.blocks.map((block, i) => (
                   <Block key={i} block={block} />
@@ -161,7 +219,7 @@ export function LongPageView({ page }: { page: LongPage }) {
                   className="border-t border-dashed border-bcc-border py-6 first:border-t-0 first:pt-0 last:pb-0"
                 >
                   <h3 id={`page-q-${i}`} className="bcc-ldg-disp text-2xl text-bcc-text sm:text-3xl">
-                    {item.question}
+                    <Unbroken text={item.question} />
                   </h3>
                   <p className="mt-3 text-base leading-relaxed text-bcc-text-secondary">{item.answer}</p>
                 </div>

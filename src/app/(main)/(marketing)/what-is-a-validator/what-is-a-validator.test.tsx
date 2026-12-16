@@ -12,7 +12,7 @@ vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.
 vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: () => true }));
 
 import { STATIC_PATHS } from "@/lib/seo/public-index";
-import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS } from "@/lib/staking/chain-pages";
+import { STAKING_CHAIN_PAGES } from "@/lib/staking/chain-pages";
 import { WHAT_IS_A_VALIDATOR } from "@/lib/validators/what-is-a-validator";
 
 import WhatIsAValidatorPage, { metadata } from "./page";
@@ -38,6 +38,9 @@ describe("/what-is-a-validator", () => {
     for (const q of WHAT_IS_A_VALIDATOR.questions) expect(html).toContain(escape(q.question));
     // Not every Cosmos-type chain takes stake, so the table says "most".
     expect(html).toContain("On most of these chains, part of the stake behind it can also be taken, yours included.");
+    // Not every network lets an operator set it: Polkadot voted its commission to 0%.
+    expect(html).toContain("On most networks, the validator can keep a share of the rewards");
+    expect(html).toContain("Each operator sets its own, and it can change after you stake.");
     expect(html).toContain("<table");
     for (const network of ["Solana", "NEAR", "Polkadot", "THORChain"]) {
       expect(html).toMatch(new RegExp(`<th scope="row"[^>]*>${network}</th>`));
@@ -57,8 +60,8 @@ describe("/what-is-a-validator", () => {
     expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\d+%|\d+[- ]days?\b|market value/);
   });
 
-  it("is linked from each staking page", () => {
-    for (const slug of STAKING_CHAIN_SLUGS) {
+  it("is linked from the staking pages whose link list names it", () => {
+    for (const slug of ["cosmos", "osmosis", "akash"] as const) {
       expect(STAKING_CHAIN_PAGES[slug].next).toContainEqual({ href: "/what-is-a-validator", label: "What is a validator?" });
     }
   });

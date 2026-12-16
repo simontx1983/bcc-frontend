@@ -162,6 +162,8 @@ interface PanelCase {
   message: RegExp;
   /** Bespoke empty state that must survive the migration. */
   emptyCopy: RegExp;
+  /** Moved off the paper sheet onto the theme panel. */
+  theme?: boolean;
 }
 
 const PANELS: PanelCase[] = [
@@ -203,6 +205,7 @@ const PANELS: PanelCase[] = [
       (state.userReviews = ok({ hidden: false, items: [] }, "userReviews")),
     message: /reviews are temporarily unavailable|couldn't load reviews/i,
     emptyCopy: /no reviews/i,
+    theme: true,
   },
 ];
 
@@ -215,12 +218,13 @@ for (const p of PANELS) {
       expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
     });
 
-    it("uses the PAPER palette, not the theme palette", () => {
+    it("uses the palette of the surface it sits on", () => {
       p.setFailed("bcc_unavailable");
       wrap(p.ui);
       const alert = screen.getByRole("alert");
-      expect(alert.className).toContain("text-ink-soft");
-      expect(alert.className).not.toContain("--bcc-text");
+      // The Reviews panel is a theme panel; the rest are still paper.
+      expect(alert.className).toContain(p.theme ? "--bcc-text-secondary" : "text-ink-soft");
+      expect(alert.className.includes("--bcc-text")).toBe(p.theme === true);
     });
 
     it("preserves the existing error copy", () => {

@@ -1454,6 +1454,12 @@ export interface FeedSocialProof {
 }
 
 export interface FeedItem {
+  /**
+   * Whether a search engine may index this post's page. Sent by the
+   * single-post read only (`GET /feed/{id}`), never by a list feed.
+   * Read it through `postIsIndexable()`.
+   */
+  indexable?: boolean;
   id: string;
   post_kind: string;
   external_id: number;

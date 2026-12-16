@@ -1,21 +1,39 @@
 /**
  * The shape of a long public explainer page (the "Staking on ..." pages and
- * /what-is-a-validator). A page's data module fills it in; LongPageView lays
+ * the question pages, such as /what-is-a-validator). A page's data module fills it in; LongPageView lays
  * it out. Words only: no page computes anything from it.
  */
 
-/** Text, or text with a bold lead-in. */
-export type LongInline = string | { readonly strong: string };
+/** Text, text set off in bold or italics, or a link to a page on this site inside a sentence. */
+export type LongInline =
+  | string
+  | { readonly strong: string }
+  | { readonly em: string }
+  | { readonly label: string; readonly href: string };
 
 export type LongBlock =
   | { readonly kind: "p"; readonly text: readonly LongInline[] }
   | { readonly kind: "list"; readonly items: readonly (readonly LongInline[])[] }
-  /** A two-column table; the first cell of each row names the row. */
+  /** A table; the first cell of each row names the row, and may link on. */
   | {
       readonly kind: "table";
-      readonly head: readonly [string, string];
-      readonly rows: readonly (readonly [string, string])[];
-    };
+      readonly head: readonly string[];
+      readonly rows: readonly (readonly [LongCell, ...string[]])[];
+    }
+  /** A link on its own line, inside a section. */
+  | { readonly kind: "link"; readonly href: string; readonly label: string };
+
+/** A row's name: on its own, as a link to a page on this site, or several names with some linked. */
+export type LongCell = string | { readonly label: string; readonly href: string } | readonly LongInline[];
+
+/** The words of one piece of a page, without its markup. */
+export function longText(part: LongInline | LongCell): string {
+  if (typeof part === "string") return part;
+  if ("strong" in part) return part.strong;
+  if ("em" in part) return part.em;
+  if ("label" in part) return part.label;
+  return part.map((inner) => longText(inner)).join("");
+}
 
 export interface LongSection {
   readonly heading: string;
@@ -43,6 +61,8 @@ export interface LongPage {
   readonly byline?: string;
   /** The opening paragraph, before the first heading. */
   readonly intro: readonly LongInline[];
+  /** Further opening paragraphs, when there is more than one. */
+  readonly introMore?: readonly (readonly LongInline[])[];
   readonly sections: readonly LongSection[];
   readonly questions: readonly LongQuestion[];
   readonly next: readonly LongNextLink[];

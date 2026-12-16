@@ -39,12 +39,12 @@ describe("validatorSummary: the version for the chain", () => {
     ["juno", "Juno"],
     ["jackal", "Jackal"],
     ["cryptoorgchain", "Cronos POS"],
+    ["injective", "Injective"],
   ])("%s can lose stake", (slug, name) => {
     expect(validatorSummary(on(slug))?.text).toBe(`${open(name)} ${LOSE}`);
   });
 
   it.each([
-    ["injective", "Injective"],
     ["dungeon", "Dungeon Chain"],
     ["solana", "Solana"],
     ["near", "NEAR Protocol"],
@@ -74,14 +74,15 @@ describe("validatorSummary: pages that don't name one chain", () => {
   });
 
   it("a claimed Cosmos-type page reads its chain from the group block", () => {
-    expect(validatorSummary(claimed({ delegator_group: block(["injective"]) }))?.text).toBe(`${open("Injective")} ${LESS}`);
+    expect(validatorSummary(claimed({ delegator_group: block(["injective"]) }))?.text).toBe(`${open("Injective")} ${LOSE}`);
   });
 
   it("several chains: shown only when all share one version", () => {
     const chains = (...slugs: string[]) => claimed({ chains: slugs.map((slug) => ({ slug, name: slug })) });
     expect(validatorSummary(chains("cosmos", "osmosis"))?.text).toBe(`${open("Cosmos Hub and Osmosis")} ${LOSE}`);
     expect(validatorSummary(chains("cosmos", "osmosis", "akash"))?.text).toContain("keep Cosmos Hub, Osmosis and Akash running");
-    expect(validatorSummary(chains("cosmos", "injective"))).toBeNull();
+    expect(validatorSummary(chains("cosmos", "injective"))?.text).toBe(`${open("Cosmos Hub and Injective")} ${LOSE}`);
+    expect(validatorSummary(chains("cosmos", "dungeon"))).toBeNull();
     expect(validatorSummary(chains("cosmos", "solana"))).toBeNull();
     expect(validatorSummary(chains("cosmos", "kujira"))).toBeNull();
   });
