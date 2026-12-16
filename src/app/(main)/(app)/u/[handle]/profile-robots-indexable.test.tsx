@@ -118,6 +118,44 @@ describe.each(surfaces)("%s", (_label, meta) => {
   });
 });
 
+// A member's Reviews and Blogs pages are real pages, empty for most members.
+describe.each([
+  ["reviews", "Reviews of", "reviews_received"],
+  ["blogs", "Blogs by", "blog_posts_written"],
+] as const)("the %s page leaves search while it is empty", (subpage, prefix, count) => {
+  const robots = async (over: Record<string, unknown>) => {
+    getUser.mockResolvedValue(profile({ indexable: true, ...over }));
+    return (await memberSubpageMetadata("alice", subpage, prefix)).robots;
+  };
+
+  it("a count of 0 → out of search, links still followed", async () => {
+    expect(await robots({ counts: { [count]: 0 } })).toEqual({ index: false, follow: true });
+  });
+
+  it("one or more → indexed", async () => {
+    expect(await robots({ counts: { [count]: 1 } })).toBeUndefined();
+  });
+
+  it("no count (an older backend) → indexed", async () => {
+    expect(await robots({ counts: {} })).toBeUndefined();
+    expect(await robots({})).toBeUndefined();
+  });
+
+  it("a member who may not be indexed keeps the stricter tag", async () => {
+    expect(await robots({ indexable: false, counts: { [count]: 0 } })).toEqual({ index: false, follow: false });
+  });
+
+  it("no extra read", async () => {
+    await robots({ counts: { [count]: 0 } });
+    expect(getUser).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("About stays in search whatever the counts are", async () => {
+  getUser.mockResolvedValue(profile({ indexable: true, counts: { reviews_received: 0, blog_posts_written: 0 } }));
+  expect((await memberSubpageMetadata("alice", "about", "About")).robots).toBeUndefined();
+});
+
 describe("the profile page's title", () => {
   it("names the site itself, so the template doesn't add it a second time", async () => {
     getUser.mockResolvedValue(profile({ indexable: true }));

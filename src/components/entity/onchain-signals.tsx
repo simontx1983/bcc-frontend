@@ -2,9 +2,9 @@
  * The validator's on-chain figures, split so that nothing shows twice on one
  * screen: the Facts side card (always visible) shows Status, Commission,
  * Rank by stake and Delegators; the On-chain tab shows every cell Facts does
- * not (the block figure, Total stake, Self stake, Jailed events) and LAST SYNCED.
+ * not (the block figure, Total stake, Self stake, the lockout line) and LAST SYNCED.
  * `FACT_CELL_KEYS` is the one list: the tab is "everything else", so the two
- * can never drift into repeating a figure. The "Jailed on-chain" warning chip
+ * can never drift into repeating a figure. The "Locked out by its network" warning chip
  * links to Facts, which holds the Status cell.
  *
  * Every figure is the server's, formatted only. Nothing is derived here
@@ -14,14 +14,14 @@
 
 import type { CSSProperties } from "react";
 
-import { cardChainSlug } from "@/components/cards/card-face-stats";
+import { figuresChainSlug } from "@/components/cards/card-face-stats";
 import type { Card, OnchainSignals } from "@/lib/api/types";
 import { blockFigure } from "@/lib/validators/block-figure";
-import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountRow, rankLabel } from "@/lib/validators/onchain-count-labels";
 
 /**
  * What the tab says when the server sent none of the figures Facts does not
- * already show (block figure, total stake, self stake, jailed events): an honest
+ * already show (block figure, total stake, self stake, the lockout line): an honest
  * line, not an empty box, and never a number of its own. It lives here, not
  * in lib/copy/, because the cadence-pressure guard scans src/components and
  * src/lib/copy.ts but not that folder.
@@ -46,7 +46,7 @@ export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commissio
 
 export function entityFacts(card: Card): Array<{ label: string; value: string }> {
   if (card.onchain_signals == null) return [];
-  return onchainCells(card.onchain_signals, cardChainSlug(card))
+  return onchainCells(card.onchain_signals, figuresChainSlug(card))
     .filter((cell) => FACT_CELL_KEYS.has(cell.key))
     .map((cell) => ({ label: cell.label, value: cell.value }));
 }
@@ -58,7 +58,7 @@ export function onchainTabCells(signals: OnchainSignals, chainSlug: string | nul
 
 // ─────────────────────────────────────────────────────────────────────
 // OnchainSignalsBlock — table-shaped breakdown of the on-chain data Facts
-// does not show (stake, self stake, jailed events, last refresh);
+// does not show (stake, self stake, the lockout line, last refresh);
 // lives in the On-chain tab.
 //
 // Each cell self-hides when its value is null so a partially-enriched
@@ -106,11 +106,9 @@ function onchainCells(signals: OnchainSignals, chainSlug: string | null): Onchai
       value: signals.delegator_count.toLocaleString(),
     });
   }
-  if (signals.jailed_count !== null && signals.jailed_count > 0) {
-    cells.push({
-      key: "jailed", label: jailedCountLabel(chainSlug),
-      value: signals.jailed_count.toLocaleString(),
-    });
+  const lockout = jailedCountRow(chainSlug, signals.jailed_count, signals.status);
+  if (lockout !== null) {
+    cells.push({ key: "jailed", ...lockout });
   }
   return cells;
 }
@@ -189,7 +187,7 @@ function formatStatus(status: OnchainSignals["status"]): string {
     case "inactive":
       return "Inactive";
     case "jailed":
-      return "Jailed";
+      return "Locked out";
     default:
       return "Unknown";
   }

@@ -8,23 +8,30 @@
  *
  * What is never written here:
  *   - Uptime: on Solana it is an estimate, not a measurement.
- *   - "Jailed" or "inactive". A search result can outlive the state it was
+ *   - "Locked out" or "inactive". A search result can outlive the state it was
  *     read in by weeks, so a page that isn't active says what to check; the
  *     page itself shows the live status.
  *   - A commission we read while the status is unknown: it can be months old.
  *   - How many delegators it has (THORChain: bond providers). The stored
  *     counts can be out of date until the server's refresh fix is released;
  *     the clause can come back after that, in the page's own words.
+ *   - A rank on NEAR or Solana, for now: the stored one can be wrong between
+ *     the server's index runs until its fix is released (RANK_NOT_READY).
  *   - Stake amounts, prices, or any judgement of the operator.
+ *
+ * A validator with an approved introduction (lib/validators/introductions)
+ * takes its title, and its description where that was approved for use with
+ * the server's figures.
  *
  * Pure and presentation only (§A2): the figures arrive from the server and
  * are only formatted.
  */
 
-import { cardChainLabel, chainSlug } from "@/components/cards/card-face-stats";
+import { cardChainLabel, cardChainSlug } from "@/components/cards/card-face-stats";
 import { presentationName, shortenName } from "@/lib/format";
 import { META_DESCRIPTION_MAX, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
+import { validatorIntroduction } from "@/lib/validators/introductions";
 import { hasLetters, operatorSearchName } from "@/lib/validators/operator-search-name";
 import type { Card } from "@/lib/api/types";
 
@@ -32,6 +39,9 @@ import type { Card } from "@/lib/api/types";
 export const VALIDATOR_TITLE_MAX = 65;
 /** Reviews are mentioned from this many on, so one removed review doesn't make a result wrong. */
 export const REVIEWS_MENTIONED_FROM = 3;
+
+/** Chains whose stored rank isn't reliable yet. Empty this once the server's rank fix is live in production. */
+const RANK_NOT_READY: ReadonlySet<string> = new Set(["near", "solana"]);
 
 const TITLE_NAME_MAX = 42;
 const QUOTED_TITLE_NAME_MAX = 38;
@@ -60,12 +70,13 @@ type Sentences = readonly string[];
 
 export function validatorSearchText(card: Card): ValidatorSearchText {
   const facts = readFacts(card);
-  const title = validatorTitle(facts);
+  const introduction = validatorIntroduction(card);
+  const title = introduction?.title ?? validatorTitle(facts);
   const branded = `${title} · ${SITE_NAME}`;
   return {
     title,
     tabTitle: branded.length <= VALIDATOR_TITLE_MAX ? branded : title,
-    description: validatorDescription(facts, oneLine(card.bio)),
+    description: introduction?.description ?? validatorDescription(facts, oneLine(card.bio)),
   };
 }
 
@@ -77,7 +88,7 @@ function readFacts(card: Card): Facts {
       handle_is_machine_made: card.handle_is_machine_made === true,
     }),
   );
-  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? null;
+  const slug = cardChainSlug(card);
   const signals = card.onchain_signals ?? null;
   return {
     // A bare account id is written as every other address is.
@@ -87,7 +98,7 @@ function readFacts(card: Card): Facts {
     chain: slug === "near" ? "NEAR" : cardChainLabel(card),
     slug,
     status: signals?.status ?? null,
-    rank: signals?.voting_power_rank ?? null,
+    rank: slug !== null && RANK_NOT_READY.has(slug) ? null : (signals?.voting_power_rank ?? null),
     commission: signals?.commission_rate ?? null,
     reviews: card.stats.find((stat) => stat.key === "reviews")?.raw ?? 0,
   };

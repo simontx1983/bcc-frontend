@@ -341,7 +341,7 @@ describe("EntityProfile PR C1 public verification", () => {
 
 /**
  * A validator page that names its chain links to the chain's staking page,
- * when the chain has one. A claimed page names no chain yet, so it gets none.
+ * when the chain has one. A claimed page whose card names no chain gets none.
  */
 describe("EntityProfile staking link", () => {
   const UNCLAIMED = { is_claimed: false, messaging: { destination: "queue", operator: null } };
@@ -371,5 +371,53 @@ describe("EntityProfile staking link", () => {
     cleanup();
     renderProfile(card({ ...onChain("cosmos"), card_kind: "project" }));
     expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
+  });
+});
+
+describe("EntityProfile validator introduction", () => {
+  const introduced = {
+    name: "Everstake",
+    is_claimed: false,
+    links: { self: "/v/everstake-cosmos-6eete3" },
+    crest: { initials: "E", monogram_color: "#777777", background_kind: "chain", background_value: "cosmos", image_url: null },
+    onchain_signals: {
+      status: "active", uptime_30d: null, commission_rate: 0.08, voting_power_rank: 5, total_stake: null,
+      self_stake: null, delegator_count: null, jailed_count: 0, last_fetched_at: null,
+    },
+    messaging: { destination: "queue", operator: null },
+  };
+
+  it("sits above both columns on a page that has one", () => {
+    const { container } = renderProfile(card(introduced));
+    const introduction = screen.getByRole("region", { name: "About Everstake" });
+    const tabs = screen.getByTestId("tabs");
+    // Beside the two columns, not inside the one that holds the tabs.
+    expect(introduction.parentElement).toBe(container.querySelector("aside")?.parentElement);
+    expect(introduction.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is not on any other page", () => {
+    renderProfile(card({ ...introduced, links: { self: "/v/anvil" } }));
+    expect(screen.queryByRole("region", { name: /^About / })).toBeNull();
+    expect(screen.queryByText(/Written by Blue Collar Crypto/)).toBeNull();
+  });
+});
+
+/** The summary block is mounted on validator pages, claimed or not, below Facts. */
+describe("EntityProfile validator summary", () => {
+  const block = () => screen.queryByRole("region", { name: "What does a validator do?" });
+
+  it.each([true, false])("claimed %s: the summary and its link", (claimed) => {
+    renderProfile(card({
+      is_claimed: claimed,
+      crest: { initials: "AV", monogram_color: "#777777", background_kind: "chain", background_value: "cosmos", image_url: null },
+    }));
+    expect(block()).toHaveTextContent("Validators keep Cosmos Hub running");
+    expect(screen.getByRole("link", { name: "What is a validator?" })).toHaveAttribute("href", "/what-is-a-validator");
+  });
+
+  it("is absent from a page that is not a validator", () => {
+    renderProfile(card({ card_kind: "project" }));
+    expect(block()).toBeNull();
   });
 });

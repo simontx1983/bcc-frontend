@@ -258,14 +258,14 @@ describe("2. the header", () => {
     expect(document.getElementById("standing")).toBe(screen.getByRole("region", { name: "Standing" }));
   });
 
-  it("a jailed validator's chip jumps to Facts, the block that says Jailed (Standing never does)", () => {
+  it("a locked-out validator's chip jumps to Facts, the block that says Locked out (Standing never does)", () => {
     renderPage(card({ onchain_signals: { ...SIGNALS, status: "jailed" }, flags: [] }));
-    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Jailed on-chain: see Facts" });
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Locked out by its network: see Facts" });
     expect(chip).toHaveAttribute("href", "#facts");
-    expect(chip.textContent).toBe("Jailed on-chain");
+    expect(chip.textContent).toBe("Locked out by its network");
     const facts = screen.getByRole("region", { name: "Facts" });
     expect(document.getElementById("facts")).toBe(facts);
-    expect(within(facts).getByText("Jailed")).toBeInTheDocument();
+    expect(within(facts).getByText("Locked out")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Standing" })).queryByText(/jailed/i)).toBeNull();
   });
 

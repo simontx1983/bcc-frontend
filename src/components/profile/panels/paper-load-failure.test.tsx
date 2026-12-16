@@ -172,7 +172,7 @@ const PANELS: PanelCase[] = [
     setFailed: (c) => (state.myDisputes = failed(c, "myDisputes")),
     setEmpty: () => (state.myDisputes = ok([], "myDisputes")),
     message: /disputes are temporarily unavailable/i,
-    emptyCopy: /clean record/i,
+    emptyCopy: /haven.t filed any disputes/i,
   },
   {
     name: "DisputesPanel",
@@ -207,7 +207,7 @@ const PANELS: PanelCase[] = [
 ];
 
 for (const p of PANELS) {
-  describe(`${p.name} — paper load failure`, () => {
+  describe(`${p.name} — load failure on the theme panel`, () => {
     it("renders the shared failure state with a Retry", () => {
       p.setFailed("bcc_unavailable");
       wrap(p.ui);
@@ -215,12 +215,12 @@ for (const p of PANELS) {
       expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
     });
 
-    it("uses the PAPER palette, not the theme palette", () => {
+    it("uses the palette of the surface it sits on", () => {
       p.setFailed("bcc_unavailable");
       wrap(p.ui);
       const alert = screen.getByRole("alert");
-      expect(alert.className).toContain("text-ink-soft");
-      expect(alert.className).not.toContain("--bcc-text");
+      expect(alert.className).toContain("--bcc-text-secondary");
+      expect(alert.className).not.toContain("text-ink");
     });
 
     it("preserves the existing error copy", () => {

@@ -131,6 +131,18 @@ describe("card strip", () => {
     }
   });
 
+  it("names each status, and draws nothing for one it has no word for", () => {
+    for (const [status, label] of [["active", "ACTIVE"], ["inactive", "INACTIVE"], ["jailed", "LOCKED OUT"]] as const) {
+      const { container } = render(<OnchainSignalsStrip signals={{ ...NO_FIGURE, status }} chainSlug="cosmos" />);
+      expect(container.textContent).toBe(label);
+      cleanup();
+    }
+    // A figure the page would not show is not a reason to draw a strip.
+    const unnamed = "syncing" as unknown as OnchainSignals["status"];
+    const { container } = render(<OnchainSignalsStrip signals={{ ...OLD_SERVER, status: unnamed }} chainSlug="cosmos" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("the card front hands the strip its chain", () => {
     const card = {
       id: 42,

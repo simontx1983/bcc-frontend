@@ -176,6 +176,11 @@ describe("the file line comes from the record, as the page's FileRail shows it",
     expect(texts).not.toContain("No score yet");
   });
 
+  it("a locked-out validator's chip says so", () => {
+    const texts = chipTexts(card({ onchain_signals: { status: "jailed" } as NonNullable<Card["onchain_signals"]> }));
+    expect(texts).toContain("LOCKED OUT");
+  });
+
   it("absent (an older build): the same", () => {
     expect(chipTexts(card({}))).toEqual(["Neutral", "REP 50"]);
   });
@@ -271,7 +276,9 @@ describe("fixed pages carry share tags", () => {
   for (const [file, title, path] of PAGES) {
     it(`${path}: its own title, through staticPageMetadata`, () => {
       const src = read(file);
-      expect(src).toMatch(/export const metadata = staticPageMetadata\(\{/);
+      // METADATA: the pages that leave search while they're empty hand it on
+      // from generateMetadata (lib/seo/empty-pages).
+      expect(src).toMatch(/(export const metadata|const METADATA) = staticPageMetadata\(\{/);
       expect(src).toContain(`title: "${title}",`);
       expect(src).toContain(`path: "${path}",`);
     });
@@ -286,7 +293,7 @@ describe("fixed pages carry share tags", () => {
   });
 
   it("/members/mentors has its own metadata, not /members'", async () => {
-    const { metadata } = await import("@/app/(main)/(app)/members/mentors/layout");
+    const metadata = await (await import("@/app/(main)/(app)/members/mentors/layout")).generateMetadata();
     expect(metadata.alternates?.canonical).toBe("/members/mentors");
     expect(metadata.openGraph?.url).toBe("/members/mentors");
     expect(metadata.title).toEqual({ default: "Mentors", template: SITE_TITLE_TEMPLATE });
@@ -336,7 +343,7 @@ describe("one title template, no double brand (F-673)", () => {
   const TITLED_LAYOUTS: ReadonlyArray<[string, () => Promise<{ metadata: Metadata }>]> = [
     ["src/app/(main)/(app)/communities/new/layout.tsx", () => import("@/app/(main)/(app)/communities/new/layout")],
     ["src/app/(main)/(app)/members/layout.tsx", () => import("@/app/(main)/(app)/members/layout")],
-    ["src/app/(main)/(app)/members/mentors/layout.tsx", () => import("@/app/(main)/(app)/members/mentors/layout")],
+    ["src/app/(main)/(app)/members/mentors/layout.tsx", async () => ({ metadata: await (await import("@/app/(main)/(app)/members/mentors/layout")).generateMetadata() })],
     ["src/app/(auth)/auth-error/layout.tsx", () => import("@/app/(auth)/auth-error/layout")],
     ["src/app/(auth)/login/two-factor/layout.tsx", () => import("@/app/(auth)/login/two-factor/layout")],
     ["src/app/(auth)/reset-password/layout.tsx", () => import("@/app/(auth)/reset-password/layout")],

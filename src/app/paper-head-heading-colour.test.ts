@@ -56,7 +56,8 @@ describe("F-544: a paper head's heading takes the bar's cardstock", () => {
       }
     }
     // The scan must find the heads it's guarding, or it passes over nothing.
-    expect(heads).toBeGreaterThanOrEqual(8);
+    // Few are left: the tabs moved to the theme panel (cream-paper.test.ts).
+    expect(heads).toBeGreaterThanOrEqual(1);
     expect(offenders).toEqual([]);
   });
 });

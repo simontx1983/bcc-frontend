@@ -497,11 +497,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/admin/validators/Evidence.tsx": 1,
   "src/components/announcements/AnnouncementBar.tsx": 1,
   "src/components/announcements/AnnouncementComments.tsx": 1,
-  "src/components/announcements/AnnouncementComposer.tsx": 2,
-  "src/components/announcements/AnnouncementManagement.tsx": 2,
-  "src/components/announcements/AnnouncementOwnerActions.tsx": 1,
-  "src/components/announcements/AnnouncementReportControl.tsx": 2,
-  "src/components/announcements/AnnouncementsPanel.tsx": 1,
+  "src/components/announcements/AnnouncementComposer.tsx": 2,
   "src/components/announcements/AnnouncementsTopSection.tsx": 1,
   "src/components/auth/EligibleCommunitiesModal.tsx": 1,
   "src/components/auth/WalletOwnershipPrompt.tsx": 1,
@@ -520,7 +516,6 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/disputes/DisputeCallout.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 2,
-  "src/components/entity/panels/CardWatchersPanel.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).
   "src/components/feed/CommentDrawer.tsx": 1,
@@ -544,9 +539,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/onchain/NftPickerModal.tsx": 3,
   "src/components/onchain/NftShowcaseSettings.tsx": 4,
   "src/components/profile/ReportMemberModal.tsx": 2,
-  "src/components/profile/SlotHoldersPicker.tsx": 1,
-  "src/components/profile/panels/PhotosPanel.tsx": 2,
-  "src/components/profile/panels/WatchingPanel.tsx": 1,
+  "src/components/profile/SlotHoldersPicker.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,
   // Chips: the activity list's pager (NEWER / OLDER, and NEWER in the error state).
   "src/components/settings/AccountActivitySection.tsx": 3,

@@ -60,7 +60,8 @@ describe("a validator's title", () => {
     ["not active", signals({ status: "inactive" }), "Everstake: Cosmos Hub validator · Blue Collar Crypto"],
     ["no chain record", { onchain_signals: null }, "Everstake: Cosmos Hub validator · Blue Collar Crypto"],
     ["no rank", signals({ voting_power_rank: null }), "Everstake: Cosmos Hub validator commission · Blue Collar Crypto"],
-    ["NEAR, which sends no commission", { ...onChain("near"), ...signals({ commission_rate: null }) }, "Everstake: NEAR validator rank · Blue Collar Crypto"],
+    ["NEAR, which sends no commission", { ...onChain("near"), ...signals({ commission_rate: null }) }, "Everstake: NEAR validator · Blue Collar Crypto"],
+    ["Solana, whose rank isn't ready", onChain("solana"), "Everstake: Solana validator commission · Blue Collar Crypto"],
     ["Polkadot, where a rank says nothing", onChain("polkadot"), "Everstake: Polkadot validator commission · Blue Collar Crypto"],
     ["THORChain", { name: "thor1xrg...xqx2", ...onChain("thorchain") }, "thor1xrg...xqx2: THORChain validator node · Blue Collar Crypto"],
     ["a name that is only a symbol", { name: "." }, "Unnamed Cosmos Hub validator · Blue Collar Crypto"],
@@ -104,8 +105,9 @@ describe("a validator's description", () => {
     ["neither", signals({ commission_rate: null, voting_power_rank: null }), "Everstake is a Cosmos Hub validator."],
     ["no chain record", { onchain_signals: null }, "Everstake has a validator page on Blue Collar Crypto, but we have no chain record for it right now."],
     ["a claimed page, whose card names no chain", { claim_target: null }, "Everstake is a validator that takes 8% commission on staking rewards."],
-    ["no name on file", { name: "mLoWNN...NRfW", ...onChain("solana"), ...signals({ voting_power_rank: 491 }) }, "mLoWNN...NRfW is a Solana validator with no name on file. It ranks 491st by stake and takes 8% commission on staking rewards."],
-    ["NEAR", { name: "steak", ...onChain("near"), ...signals({ commission_rate: null, voting_power_rank: 312 }) }, "NEAR validator steak ranks 312th by stake. NEAR staking pools set their own fee, so check it before you stake."],
+    ["no name on file", { name: "mLoWNN...NRfW", ...onChain("solana"), ...signals({ voting_power_rank: 491 }) }, "mLoWNN...NRfW is a Solana validator with no name on file. It takes 8% commission on staking rewards."],
+    ["Solana, with a name", { ...onChain("solana"), ...signals({ voting_power_rank: 1 }) }, "Everstake is a Solana validator that takes 8% commission on staking rewards."],
+    ["NEAR", { name: "steak", ...onChain("near"), ...signals({ commission_rate: null, voting_power_rank: 312 }) }, "steak is a NEAR validator. NEAR staking pools set their own fee, so check it before you stake."],
     ["Polkadot gives no rank", { ...onChain("polkadot"), ...signals({ commission_rate: 0 }) }, "Everstake is a Polkadot validator that takes no commission. Commission can change, so check it before you stake."],
     ["THORChain uses its own words", { name: "thor1xrg...xqx2", ...onChain("thorchain"), ...signals({ commission_rate: null, voting_power_rank: 65 }) }, "thor1xrg...xqx2 ranks 65th by bond among THORChain’s nodes. THORChain nodes go by an address, not a name."],
     ["a bare account id is shortened", { name: "a".repeat(60) + "beef", ...signals({ voting_power_rank: 20 }) }, "aaaaaa...beef is a Cosmos Hub validator with no name on file. It ranks 20th by stake and takes 8% commission on staking rewards."],
@@ -156,6 +158,23 @@ describe("a validator's description", () => {
       }
     },
   );
+
+  /** A claimed page has no claim target: its chain comes with its figures. */
+  const claimed = (slug: string, extra: Record<string, unknown> = {}) => ({
+    is_claimed: true, claim_target: null, chains: null, ...signals({ chain: { slug, name: slug }, ...extra }),
+  });
+
+  it("a claimed page names its chain as an unclaimed one does", async () => {
+    expect(await describeCard(claimed("cosmos"))).toBe(await describeCard());
+    expect((await build(claimed("cosmos"))).title).toEqual((await build()).title);
+  });
+
+  it.each(["near", "solana"])("a claimed %s page leaves its rank out too", async (chain) => {
+    const extra = { commission_rate: null, voting_power_rank: 5 };
+    const meta = await build(claimed(chain, extra));
+    expect(`${JSON.stringify(meta.title)} ${String(meta.description)}`).not.toMatch(/rank|5th|biggest/i);
+    expect(meta.description).toBe(await describeCard({ ...onChain(chain), ...signals(extra) }));
+  });
 
   it("an owner's own words win; a short line is followed by the facts", async () => {
     const long = "We have run validators since 2018, on seventy networks, with a team in three time zones.";

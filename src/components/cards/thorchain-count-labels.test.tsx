@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * providers and `jailed_count` with its slash points (bcc-trust
  * ThorchainFetcher). Slash points are not jailings and a bond provider is not
  * a delegator, so on THORChain the page says "Bond providers" and "Slash
- * points"; every other chain keeps "Delegators" and "Jailed Events". Its nodes
+ * points"; every other chain keeps "Delegators", and a Cosmos lockout reads "Locked out now: Yes". Its nodes
  * are ranked by bond: "Rank by bond" there, "Rank by stake" elsewhere.
  *
  * The chain is read from the card the way the chain line already is
@@ -77,11 +77,11 @@ vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummar
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("review") }));
 
 import { CardBackFace } from "@/components/cards/CardBackFace";
-import { cardChainSlug } from "@/components/cards/card-face-stats";
+import { cardChainLabel, cardChainSlug, figuresChainSlug } from "@/components/cards/card-face-stats";
 import { EntityProfile } from "@/components/entity/EntityProfile";
 import { HallValidatorsPanel } from "@/components/halls/HallChainContent";
 import type { Card, CardPermissionEntry, HallValidatorPreview, OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountRow, rankLabel } from "@/lib/validators/onchain-count-labels";
 
 afterEach(cleanup);
 
@@ -102,9 +102,11 @@ const THOR_SIGNALS: OnchainSignals = {
 /** A Cosmos validator: the same shape, the words as before. */
 const COSMOS_SIGNALS: OnchainSignals = {
   ...THOR_SIGNALS,
+  // A locked-out validator is never active.
+  status: "inactive",
   uptime_30d: 0.998,
   delegator_count: 340,
-  jailed_count: 2,
+  jailed_count: 1,
 };
 
 function makeCard(chain: string | null, signals: OnchainSignals, over: Partial<Card> = {}): Card {
@@ -154,18 +156,64 @@ function makeCard(chain: string | null, signals: OnchainSignals, over: Partial<C
 
 const THOR = () => makeCard("thorchain", THOR_SIGNALS);
 const COSMOS = () => makeCard("cosmos", COSMOS_SIGNALS);
-/** A claimed page: no claim target, a tier crest, so the card names no chain. */
+/** A claimed page: no claim target, a tier crest. A server before `onchain_signals.chain` names no chain on it. */
 const CLAIMED_THOR = () => makeCard(null, THOR_SIGNALS, { is_claimed: true });
+/** The same pages once the server names the chain of the figures. */
+const named = (signals: OnchainSignals, slug: string, over: Partial<Card> = {}) =>
+  makeCard(null, { ...signals, chain: { slug, name: slug } }, { is_claimed: true, ...over });
+const NAMED_THOR = () => named(THOR_SIGNALS, "thorchain");
+const NAMED_LOCKED_OUT = () => named({ ...COSMOS_SIGNALS, status: "jailed", jailed_count: 1 }, "cosmos");
+/** One operator on two chains: the figures are THORChain's. */
+const TWO_CHAINS = () =>
+  named(THOR_SIGNALS, "thorchain", {
+    chains: [
+      { slug: "cosmos", name: "Cosmos Hub", operator_verified: true },
+      { slug: "thorchain", name: "THORChain", operator_verified: true },
+    ],
+  });
 
 describe("the shared words", () => {
   it("THORChain: bond providers and slash points; any other chain, or none: the Cosmos words", () => {
     expect(delegatorCountLabel("thorchain")).toBe("Bond providers");
-    expect(jailedCountLabel("thorchain")).toBe("Slash points");
+    expect(jailedCountRow("thorchain", 150, "active")).toEqual({ label: "Slash points", value: "150" });
     expect(rankLabel("thorchain")).toBe("Rank by bond");
     for (const slug of ["cosmos", "osmosis", "near", "", null]) {
       expect(delegatorCountLabel(slug)).toBe("Delegators");
-      expect(jailedCountLabel(slug)).toBe("Jailed Events");
       expect(rankLabel(slug)).toBe("Rank by stake");
+    }
+  });
+
+  it("a Cosmos lockout is a yes, never a count; nothing to say draws no line", () => {
+    for (const slug of ["cosmos", "osmosis", "akash", "juno", "injective", "jackal", "cryptoorgchain", "dungeon"]) {
+      expect(jailedCountRow(slug, 1, "inactive")).toEqual({ label: "Locked out now", value: "Yes" });
+    }
+    for (const count of [0, null]) {
+      expect(jailedCountRow("cosmos", count, "inactive")).toBeNull();
+      expect(jailedCountRow("thorchain", count, "active")).toBeNull();
+      expect(jailedCountRow(null, count, null)).toBeNull();
+    }
+  });
+
+  it("with no chain named, a lockout is never claimed, not even for a 1", () => {
+    // It could be one slash point on a claimed THORChain page.
+    for (const status of ["inactive", "jailed", "active", "unknown", null] as const) {
+      expect(jailedCountRow(null, 1, status)).toEqual({ label: "Jailed Events", value: "1" });
+    }
+    expect(jailedCountRow(null, 150, "inactive")).toEqual({ label: "Jailed Events", value: "150" });
+  });
+
+  it("an unknown status never claims a lockout: the stored figure may be old", () => {
+    for (const slug of ["cosmos", "osmosis", "injective"]) {
+      expect(jailedCountRow(slug, 1, "unknown")).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, null)).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, "active")).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, "jailed")).toEqual({ label: "Locked out now", value: "Yes" });
+    }
+  });
+
+  it("only a Cosmos-type chain can claim one", () => {
+    for (const slug of ["near", "polkadot", "solana", "a-new-chain", ""]) {
+      expect(jailedCountRow(slug, 1, "inactive")).toEqual({ label: "Jailed Events", value: "1" });
     }
   });
 
@@ -174,6 +222,28 @@ describe("the shared words", () => {
     expect(cardChainSlug(CLAIMED_THOR())).toBeNull();
     const crest = { initials: "AN", monogram_color: "#8a8a8a", background_kind: "chain", background_value: "osmosis", image_url: null } as Card["crest"];
     expect(cardChainSlug(makeCard("thorchain", THOR_SIGNALS, { crest }))).toBe("osmosis");
+  });
+
+  it("a claimed page's chain comes from its figures", () => {
+    expect(cardChainSlug(NAMED_THOR())).toBe("thorchain");
+    expect(cardChainLabel(NAMED_THOR())).toBe("THORChain");
+    expect(figuresChainSlug(NAMED_THOR())).toBe("thorchain");
+  });
+
+  it("a page on several chains is not named after one of them, but its figures are", () => {
+    expect(cardChainSlug(TWO_CHAINS())).toBeNull();
+    expect(figuresChainSlug(TWO_CHAINS())).toBe("thorchain");
+  });
+
+  it("the figures' own chain wins over the card's", () => {
+    const card = makeCard("cosmos", { ...THOR_SIGNALS, chain: { slug: "thorchain", name: "THORChain" } });
+    expect(figuresChainSlug(card)).toBe("thorchain");
+  });
+
+  it.each([null, undefined, { slug: "", name: "" }])("a missing chain (%s) falls back to the card's", (chain) => {
+    const signals = { ...THOR_SIGNALS, chain } as OnchainSignals;
+    expect(figuresChainSlug(makeCard("cosmos", signals))).toBe("cosmos");
+    expect(figuresChainSlug(makeCard(null, signals))).toBeNull();
   });
 });
 
@@ -188,18 +258,32 @@ describe("the entity page: Facts and the On-chain tab", () => {
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("SLASH POINTS")).toBeInTheDocument();
     expect(screen.getByText("150")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|JAILED EVENTS|Rank by stake/);
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|JAILED EVENTS|Locked out now|LOCKED OUT NOW|Rank by stake/);
   });
 
-  it("a Cosmos chain keeps Delegators and Jailed Events", () => {
+  it("a Cosmos chain keeps Delegators and says Locked out now", () => {
     const { container } = page(COSMOS());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();
-    expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
+    expect(screen.getByText("LOCKED OUT NOW")).toBeInTheDocument();
+    expect(screen.getByText("Yes")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Bond providers|Slash points|SLASH POINTS|Rank by bond/);
   });
 
-  it("a claimed THORChain page names no chain on its card, so it keeps the Cosmos words for now", () => {
+  it.each([["one chain", NAMED_THOR], ["several chains", TWO_CHAINS]])("a claimed THORChain page, %s: slash points, never a lockout", (_label, card) => {
+    const { container } = page(card());
+    expect(screen.getByText("Bond providers")).toBeInTheDocument();
+    expect(screen.getByText("SLASH POINTS")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Jailed Events|JAILED EVENTS|LOCKED OUT NOW/);
+  });
+
+  it("a claimed Cosmos page that is locked out says so", () => {
+    page(NAMED_LOCKED_OUT());
+    expect(screen.getByText("LOCKED OUT NOW")).toBeInTheDocument();
+    expect(screen.queryByText("JAILED EVENTS")).toBeNull();
+  });
+
+  it("a claimed THORChain page from a server that names no chain keeps the Cosmos words", () => {
     page(CLAIMED_THOR());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();
@@ -216,18 +300,26 @@ describe("the card's back face", () => {
     expect(screen.getByText("Bond providers")).toBeInTheDocument();
     expect(screen.getByText("Rank by bond")).toBeInTheDocument();
     expect(screen.getByText("Slash points")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|Rank by stake/);
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|Locked out now|Rank by stake/);
   });
 
-  it("a Cosmos chain keeps Delegators and Jailed Events", () => {
+  it("a Cosmos chain keeps Delegators and says Locked out now", () => {
     const { container } = back(COSMOS());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();
-    expect(screen.getByText("Jailed Events")).toBeInTheDocument();
+    expect(screen.getByText("Locked out now")).toBeInTheDocument();
+    expect(screen.getByText("Yes")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Bond providers|Slash points|Rank by bond/);
   });
 
-  it("a claimed THORChain page keeps the Cosmos words for now", () => {
+  it("a claimed THORChain page: Bond providers and Slash points", () => {
+    const { container } = back(NAMED_THOR());
+    expect(screen.getByText("Bond providers")).toBeInTheDocument();
+    expect(screen.getByText("Slash points")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|Locked out now/);
+  });
+
+  it("a claimed THORChain page from a server that names no chain keeps the Cosmos words", () => {
     back(CLAIMED_THOR());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();

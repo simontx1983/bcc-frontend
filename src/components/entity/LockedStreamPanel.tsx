@@ -27,43 +27,43 @@ export function LockedStreamPanel({ pageName }: LockedStreamPanelProps) {
       <ul aria-hidden className="space-y-4 opacity-30">
         <li>
           <div className="flex items-center gap-2">
-            <span className="bcc-stencil text-ink">{pageName}</span>
+            <span className="bcc-stencil text-bcc-text">{pageName}</span>
             <span
               className="bcc-mono rounded px-1.5 py-0.5 text-[9px]"
-              style={{ background: "rgb(var(--ink-rgb) / 0.06)", color: "var(--ink-soft)" }}
+              style={{ background: "var(--bcc-surface-raised)", color: "var(--bcc-text-secondary)" }}
             >
               POSTED
             </span>
           </div>
-          <p className="mt-1 font-serif text-ink">
+          <p className="mt-1 font-serif text-bcc-text">
             ████████ █████ ██ ████ ██████ ███ ████.
           </p>
         </li>
         <li>
           <div className="flex items-center gap-2">
-            <span className="bcc-stencil text-ink">{pageName}</span>
+            <span className="bcc-stencil text-bcc-text">{pageName}</span>
             <span
               className="bcc-mono rounded px-1.5 py-0.5 text-[9px]"
-              style={{ background: "rgb(var(--ink-rgb) / 0.06)", color: "var(--ink-soft)" }}
+              style={{ background: "var(--bcc-surface-raised)", color: "var(--bcc-text-secondary)" }}
             >
               ANNOUNCED
             </span>
           </div>
-          <p className="mt-1 font-serif text-ink">
+          <p className="mt-1 font-serif text-bcc-text">
             █████ ██████ ███████ █████ ██ ███████ ████ ███.
           </p>
         </li>
         <li>
           <div className="flex items-center gap-2">
-            <span className="bcc-stencil text-ink">{pageName}</span>
+            <span className="bcc-stencil text-bcc-text">{pageName}</span>
             <span
               className="bcc-mono rounded px-1.5 py-0.5 text-[9px]"
-              style={{ background: "rgb(var(--ink-rgb) / 0.06)", color: "var(--ink-soft)" }}
+              style={{ background: "var(--bcc-surface-raised)", color: "var(--bcc-text-secondary)" }}
             >
               REVIEWED
             </span>
           </div>
-          <p className="mt-1 font-serif text-ink">
+          <p className="mt-1 font-serif text-bcc-text">
             ███████████ █████ ████████ ███ ██ ███ ████.
           </p>
         </li>
@@ -77,7 +77,7 @@ export function LockedStreamPanel({ pageName }: LockedStreamPanelProps) {
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at center, rgb(var(--paper-pale-rgb) / 0.55) 0%, rgb(var(--paper-pale-rgb) / 0.92) 80%)",
+            "radial-gradient(ellipse at center, color-mix(in srgb, var(--bcc-surface) 55%, transparent) 0%, color-mix(in srgb, var(--bcc-surface) 92%, transparent) 80%)",
         }}
       />
 
@@ -90,10 +90,10 @@ export function LockedStreamPanel({ pageName }: LockedStreamPanelProps) {
         >
           STREAM LOCKED
         </p>
-        <h2 className="bcc-stencil text-2xl text-ink md:text-3xl">
+        <h2 className="bcc-stencil text-2xl text-bcc-text md:text-3xl">
           {pageName} hasn&apos;t claimed this page.
         </h2>
-        <p className="max-w-md font-serif text-ink-soft">
+        <p className="max-w-md font-serif text-bcc-text-secondary">
           The operator&apos;s posts appear here once they claim the page
           by signing with their on-chain keys. Until then, this slot
           stays quiet.
