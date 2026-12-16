@@ -1,7 +1,7 @@
 /**
  * The validator's on-chain figures, split so that nothing shows twice on one
  * screen: the Facts side card (always visible) shows Status, Commission,
- * Voting rank and Delegators; the On-chain tab shows every cell Facts does
+ * Rank by stake and Delegators; the On-chain tab shows every cell Facts does
  * not (Total stake, Self stake, Jailed events) and LAST SYNCED. The uptime
  * cell is left out while the server's figure is not reliable enough to show
  * (`SHOW_VALIDATOR_UPTIME`).
@@ -18,7 +18,7 @@ import type { CSSProperties } from "react";
 
 import { cardChainSlug } from "@/components/cards/card-face-stats";
 import type { Card, OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
 import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
 
 /**
@@ -37,7 +37,7 @@ interface OnchainCell {
 }
 
 /**
- * The Facts block: a validator's status, commission, voting rank and
+ * The Facts block: a validator's status, commission, rank by stake and
  * delegator count, formatted as every on-chain cell is (onchainCells). Never
  * stake amounts or dates. No chain row until page cards carry a chain field
  * (see the header chips).
@@ -86,7 +86,7 @@ function onchainCells(signals: OnchainSignals, chainSlug: string | null): Onchai
   }
   if (signals.voting_power_rank !== null) {
     cells.push({
-      key: "rank", label: "Voting Rank",
+      key: "rank", label: rankLabel(chainSlug),
       value: `#${signals.voting_power_rank}`,
     });
   }
