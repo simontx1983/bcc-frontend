@@ -284,8 +284,6 @@ export function EntityProfile({
       )}
 
       <DetailBody
-        // Our own words about a few validators, across both columns; nothing elsewhere.
-        lead={<ValidatorIntroduction card={card} />}
         main={
           <EntityTabs
             backingPanel={
@@ -382,6 +380,8 @@ export function EntityProfile({
             }
           />
         }
+        // Our own words about a few validators, across both columns; nothing elsewhere.
+        lead={<ValidatorIntroduction card={card} />}
         side={
           <>
             <SideBlock title="Standing" id="standing">
