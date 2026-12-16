@@ -221,7 +221,7 @@ describe("former phosphor consumers moved to owning semantics", () => {
 
   it("the conviction border follows its neutral text, with no dead alpha", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    expect(src).toContain("border border-bcc-text bg-bcc-surface-hover text-bcc-text");
+    expect(src).toContain("border border-bcc-text text-bcc-text");
     // `bcc-text` is a bare var(): an alpha modifier would emit NO rule.
     // Comment-stripped — the note explaining that trap necessarily spells
     // the broken form out, and must not fail the assertion it documents.
@@ -451,9 +451,9 @@ describe("verified text is never composited over a verified tint", () => {
    */
   const REVIEWED_CO_OCCURRENCE: Readonly<Record<string, { why: string; verified: number; ground: number }>> = {
     "app/globals.css": {
-      why: "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (.bcc-btn-vouch's un-cast plate, menus, swatches)",
+      why: "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (menus, swatches); the un-cast Vouch plate is --bcc-surface now, grey being for a locked button only",
       verified: 1,
-      ground: 7,
+      ground: 6,
     },
     "components/communities/HallsTabPanel.tsx": {
       why: "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
@@ -465,15 +465,10 @@ describe("verified text is never composited over a verified tint", () => {
       verified: 2,
       ground: 2,
     },
-    "components/identity/AuthorVouchButton.tsx": {
-      why: "the cast pill is verified text on --bcc-surface; surface-hover fills the un-cast pill, whose text is --bcc-text",
+    "components/profile/AttestationActionCluster.tsx": {
+      why: "the cast state is verified text hovering to --bcc-surface-raised; the one surface-hover left is the Report tone's hover, with a secondary label; Vouch and Back are empty outlines (grey is for a locked button only)",
       verified: 1,
       ground: 1,
-    },
-    "components/profile/AttestationActionCluster.tsx": {
-      why: "the cast state is verified text hovering to --bcc-surface-raised; surface-hover is the other tones' plate or hover, with --bcc-text / secondary labels",
-      verified: 1,
-      ground: 3,
     },
     "components/settings/ConnectionsSection.tsx": {
       why: "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",

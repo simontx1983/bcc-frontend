@@ -86,6 +86,21 @@ describe("1. the roles stay on the button system", () => {
     expect(MECHANISM.test(classesOf("<button className={`${x} mt-4`}>", ""))).toBe(false);
   });
 
+  it("grey means locked: a working Vouch or Back is an empty outline, never on the grey fill", () => {
+    // Owner ruling 2026-12-15: only a locked button rests on --bcc-surface-hover.
+    const cluster = stripComments(read("src/components/profile/AttestationActionCluster.tsx"), "AttestationActionCluster.tsx");
+    const tones = /case "conviction":[\s\S]*?case "positive":[\s\S]*?return `[^`]*`;/.exec(cluster)?.[0] ?? "";
+    expect(tones).toContain("border-bcc-text text-bcc-text");
+    expect(tones).toContain("border-bcc-border-strong text-bcc-text");
+    expect(tones).not.toMatch(/(?<![:\w-])bg-bcc-surface-hover/);
+    // The card/side-column Vouch plate is the panel's own colour (opaque, for the hovercards).
+    const vouch = /\.bcc-btn-vouch\s*\{[^}]*\}/.exec(read("src/app/globals.css"))?.[0] ?? "";
+    expect(vouch).toContain("background: var(--bcc-surface);");
+    expect(vouch).not.toContain("surface-hover");
+    // The locked look is the only one that carries the grey fill.
+    expect(BUTTON_GATED).toContain("bg-bcc-surface-hover");
+  });
+
   it("a gated button stays readable: secondary text on a solid edge and a grey fill, never dimmed or muted", () => {
     const classes = BUTTON_GATED.split(" ");
     expect(classes).toEqual(

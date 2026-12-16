@@ -1606,7 +1606,7 @@
      the portal. Every fill below is an opaque hex in both themes, so the
      numbers are backdrop-invariant:
 
-       un-cast rest   text/fill  16.12 light · 12.88 dark
+       un-cast rest   text/fill  17.74 light · 14.64 dark
        un-cast hover  text/fill  15.54 light · 11.90 dark
        cast rest      text/fill   5.38 light ·  5.04 dark
        cast hover     text/fill   5.11 light ·  4.72 dark
@@ -1615,15 +1615,18 @@
      0.5 alpha: its fill equals the panel's on the matching theme, so the
      border is the component's only boundary and must clear 1.4.11 — it
      reads 5.38/5.11 light and 5.04/4.72 dark against its own fill. The
-     un-cast border is --bcc-border and reads 1.13–1.25, deliberately
-     decorative: the chip is identified by its own "VOUCH" label and by
-     the Follow pill beside it, exactly as the canonical neutral Vouch in
-     AttestationActionCluster (border-bcc-border bg-bcc-surface-hover
-     text-bcc-text hover:bg-bcc-surface-active) already ships it. */
+     un-cast border is --bcc-border-strong (1.47 light · 2.09 dark on the
+     panel): a working button is an EMPTY outline with its strong label,
+     the plate being --bcc-surface (the panel's own colour, opaque for the
+     reason above). The grey --bcc-surface-hover fill is for a LOCKED button
+     only (BUTTON_GATED in button-roles.ts): grey means locked (owner
+     ruling 2026-12-15). The canonical neutral Vouch in
+     AttestationActionCluster is the same outline, without a plate
+     (border-bcc-border-strong text-bcc-text hover:bg-bcc-surface-active). */
   .bcc-btn-vouch {
-    background: var(--bcc-surface-hover);
+    background: var(--bcc-surface);
     color: var(--bcc-text);
-    border: 1.5px solid var(--bcc-border);
+    border: 1.5px solid var(--bcc-border-strong);
   }
   .bcc-btn-vouch:hover {
     background: var(--bcc-surface-active);

@@ -696,7 +696,7 @@ function buttonClassFor(
       //
       // This stays distinct from the cast state above, which is verified
       // border + verified tint + verified text.
-      return `${base} border border-bcc-text bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-text text-bcc-text hover:bg-bcc-surface-active`;
     case "utility":
       // Report — least prominent. Functional moderation surface,
       // not a primary trust signal.
@@ -705,7 +705,7 @@ function buttonClassFor(
     default:
       // Vouch — primary positive action. Always available to
       // eligible viewers.
-      return `${base} border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-border-strong text-bcc-text hover:bg-bcc-surface-active`;
   }
 }
 
