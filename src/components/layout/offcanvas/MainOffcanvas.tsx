@@ -13,9 +13,10 @@ import { Fragment, useState, useEffect, useRef, type RefObject } from "react";
 import { Avatar } from "@/components/identity/Avatar";
 import { CopyrightMark } from "@/components/layout/CopyrightMark";
 import {
-  LEGAL_LINKS,
+  MENU_FOOT_LINKS,
   NavIcon,
   OpenCasesPill,
+  isNavActive,
   navGroupsFor,
   youItemHref,
   youItemsFor,
@@ -83,8 +84,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
     return () => document.removeEventListener("mousedown", handler);
   }, [themeOpen]);
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isActive = (href: string) => isNavActive(href, pathname);
 
   function handleThemeChange(t: Theme) {
     setCurrentTheme(t);
@@ -336,7 +336,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
             </>
           )}
 
-          {/* Copyright + legal links */}
+          {/* Copyright + the menu's small links */}
           <div className="bcc-nav-divider" />
           <div style={{ padding: "0 16px 4px" }}>
             <CopyrightMark />
@@ -345,7 +345,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
               wrapped row overlapped each other and reached up over the
               copyright line (#386 review). */}
           <div style={{ padding: "0 16px 8px", display: "flex", columnGap: 12, flexWrap: "wrap" }}>
-            {LEGAL_LINKS.map(item => (
+            {MENU_FOOT_LINKS.map(item => (
               <Link
                 key={item.href}
                 href={item.href as Route}

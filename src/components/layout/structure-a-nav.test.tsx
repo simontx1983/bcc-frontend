@@ -109,17 +109,17 @@ function subLabel(nav: HTMLElement, label: string): string | null {
 const MOVED = /^\/(halls|directory|validators|mentors)(?=[/?#]|$)/;
 
 function expectGroupsWithRule(nav: HTMLElement) {
-  expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Messages", "Watching"]);
+  expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Education", "Messages", "Watching"]);
   const rules = nav.querySelectorAll("hr");
   expect(rules).toHaveLength(1);
   const rule = rules[0] as HTMLElement;
   expect(rule.className).toContain("border-dashed");
-  expect(rule.previousElementSibling?.getAttribute("href")).toBe("/communities");
+  expect(rule.previousElementSibling?.getAttribute("href")).toBe("/education");
   expect(rule.nextElementSibling?.getAttribute("href")).toBe("/messages");
 }
 
 function expectPlainLabels(nav: HTMLElement) {
-  for (const [name, href] of [["Home", "/"], ["Explore", "/explore"], ["Members", "/members"], ["Communities", "/communities"]] as const) {
+  for (const [name, href] of [["Home", "/"], ["Explore", "/explore"], ["Members", "/members"], ["Communities", "/communities"], ["Education", "/education"]] as const) {
     expect(subLabel(nav, name)).toBeNull();
     expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", href);
   }
@@ -143,7 +143,7 @@ describe("1. desktop sidebar", () => {
     state.session = null;
     render(<LeftSidebar collapsed={false} onToggle={() => {}} />);
     const nav = primaryNav();
-    expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities"]);
+    expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
     expect(nav.querySelector("hr")).toBeNull();
     expectPlainLabels(nav);
     expect(screen.queryByRole("link", { name: /Messages|Watching/ })).toBeNull();
@@ -294,7 +294,7 @@ describe("3. phone Menu", () => {
   it("guest: only the public sections and the legal links", () => {
     state.session = null;
     render(<MainOffcanvas open onClose={() => {}} />);
-    expect(rowLabels(primaryNav())).toEqual(["Home", "Explore", "Members", "Communities"]);
+    expect(rowLabels(primaryNav())).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
     expect(screen.queryByRole("navigation", { name: "You" })).toBeNull();
     expect(screen.queryByRole("link", { name: /My cases|My profile|Standing|Settings/ })).toBeNull();
     for (const name of ["Terms", "Privacy", "Cookies"]) {
