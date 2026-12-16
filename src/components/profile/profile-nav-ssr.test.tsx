@@ -47,7 +47,6 @@ const stub = (id: string) => {
 };
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("reviews") }));
 vi.mock("./panels/ActivityPanel", () => ({ ActivityPanel: stub("activity") }));
-vi.mock("./panels/ComingSoonPanel", () => ({ ComingSoonPanel: stub("soon") }));
 vi.mock("./panels/DisputesPanel", () => ({ DisputesPanel: stub("disputes") }));
 vi.mock("./panels/GroupsPanel", () => ({ GroupsPanel: stub("groups") }));
 vi.mock("./panels/PhotosPanel", () => ({ PhotosPanel: stub("photos") }));

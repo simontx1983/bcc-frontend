@@ -75,17 +75,14 @@ const MIGRATED = [
   "src/components/onchain/NftPickerModal.tsx",
 ] as const;
 
-/** The nine that stay — all on fixed-dark grounds, all already passing. */
+/** The six that stay — all on fixed-dark grounds, all already passing. */
 const FIXED_DARK_WELD = [
   ["src/app/globals.css", ".bcc-caution-tape gradient"],
   ["src/app/globals.css", ".bcc-grade"],
   ["src/app/globals.css", '.bcc-pill[data-status="open"]'],
   ["src/components/disputes/CaseBody.tsx", "EXHIBIT A stamp"],
-  ["src/components/entity/panels/CardReviewsPanel.tsx", "eyebrow"],
-  ["src/components/profile/panels/ComingSoonPanel.tsx", "eyebrow"],
   ["src/components/profile/panels/DisputesPanel.tsx", "eyebrow"],
   ["src/components/profile/panels/GroupsPanel.tsx", "eyebrow"],
-  ["src/components/profile/panels/ReviewsPanel.tsx", "eyebrow"],
 ] as const;
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -105,10 +102,10 @@ describe("weld confinement — preconditions", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 2. Exactly two migrated, exactly nine remaining
+// 2. Exactly two migrated, exactly six remaining
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("the consumer split is exactly 2 migrated / 9 remaining", () => {
+describe("the consumer split is exactly 2 migrated / 6 remaining", () => {
   it("neither migrated file references weld any more", () => {
     for (const f of MIGRATED) {
       expect(read(f), `${f} still uses weld`).not.toMatch(
@@ -117,19 +114,19 @@ describe("the consumer split is exactly 2 migrated / 9 remaining", () => {
     }
   });
 
-  it("repo-wide, weld survives in exactly the nine known sites", () => {
-    // Nine textual sites across seven files: globals.css holds three
-    // (tape gradient, .bcc-grade, the open pill) and the five component
+  it("repo-wide, weld survives in exactly the six known sites", () => {
+    // Six textual sites across four files: globals.css holds three
+    // (tape gradient, .bcc-grade, the open pill) and the two component
     // eyebrows plus CaseBody make up the rest.
     const hits = FILES.flatMap((f) =>
       [...f.code.matchAll(/text-weld|bg-weld|border-weld|var\(--weld\)/g)].map(() => f.path),
     );
-    expect(hits).toHaveLength(9);
+    expect(hits).toHaveLength(6);
     const files = [...new Set(hits)].sort();
     expect(files).toEqual([...new Set(FIXED_DARK_WELD.map(([p]) => p.replace("src/", "")))].sort());
   });
 
-  it("every surviving consumer is one of the nine audited fixed-dark sites", () => {
+  it("every surviving consumer is one of the six audited fixed-dark sites", () => {
     for (const [file] of FIXED_DARK_WELD) {
       expect(read(file)).toMatch(/text-weld|bg-weld|border-weld|var\(--weld\)/);
     }
