@@ -55,7 +55,7 @@ describe("ProfileMessageButton (Message entry on the redesigned profile)", () =>
     const locked = screen.getByRole("button", { name: /message/i });
     expect(locked).toHaveAttribute("aria-disabled", "true");
     expect(locked.className).toBe(`${BUTTON_SIZE} ${BUTTON_GATED}`);
-    expect(locked.className).toContain("border-dashed");
+    expect(locked.className).toContain("bg-bcc-surface-hover");
     // Not on top of the outline role: its `:hover` accent fill would still
     // answer the pointer on a locked button.
     expect(locked.className).not.toContain("bcc-btn-outline");

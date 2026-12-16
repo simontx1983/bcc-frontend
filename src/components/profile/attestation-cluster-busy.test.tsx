@@ -1,7 +1,7 @@
 /**
  * The cluster's busy and locked states are different looks (A9 phase 2,
  * from #519's review). Locked (not allowed, with the server's hint) is the
- * shared gated look: readable, dashed. Busy (the viewer just pressed it and
+ * shared gated look: readable, solid edge on a grey fill. Busy (the viewer just pressed it and
  * a request is in flight) keeps its tone and dims with BUTTON_LOCKED, as
  * BUTTON_GATED's docblock says. Before, busy drew the gated look too, so
  * VOUCH flashed "locked" at the viewer who had just pressed it.
@@ -42,7 +42,7 @@ describe("AttestationActionCluster: busy is not locked", () => {
     expect(vouch).toBeDisabled();
     expect(vouch).toHaveAttribute("aria-busy", "true");
     for (const c of BUTTON_LOCKED.split(" ")) expect(vouch.className).toContain(c);
-    expect(vouch.className).not.toContain("border-dashed");
+    expect(vouch.className).not.toContain(BUTTON_GATED);
     expect(vouch.className).toContain("border-solid");
   });
 
@@ -58,7 +58,7 @@ describe("AttestationActionCluster: busy is not locked", () => {
       <AttestationActionCluster targetKind="user_profile" targetId={7} canVouch={allow} canReport={allow} />,
     );
     const vouch = screen.getByRole("button", { name: /^vouch$/i });
-    expect(vouch.className).not.toContain("border-dashed");
+    expect(vouch.className).not.toContain(BUTTON_GATED);
     expect(vouch.className).not.toContain("aria-disabled:opacity-[0.45]");
     const dot = container.querySelector(".bcc-rail-dot");
     expect(dot).not.toBeNull();
