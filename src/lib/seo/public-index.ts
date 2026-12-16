@@ -48,6 +48,7 @@ export const STATIC_PATHS: readonly Route[] = [
   "/staking/cosmos" as Route,
   "/staking/osmosis" as Route,
   "/staking/akash" as Route,
+  "/what-is-a-validator",
   "/who-we-are",
   "/explore",
   "/explore/creators",

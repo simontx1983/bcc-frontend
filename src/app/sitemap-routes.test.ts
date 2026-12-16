@@ -245,6 +245,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/staking/cosmos",
       "/staking/osmosis",
       "/staking/akash",
+      "/what-is-a-validator",
       "/who-we-are",
       "/explore",
       "/explore/creators",

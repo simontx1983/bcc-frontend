@@ -400,3 +400,22 @@ describe("EntityProfile validator introduction", () => {
     expect(screen.queryByText(/Written by Blue Collar Crypto/)).toBeNull();
   });
 });
+
+/** The summary block is mounted on validator pages, claimed or not, below Facts. */
+describe("EntityProfile validator summary", () => {
+  const block = () => screen.queryByRole("region", { name: "What does a validator do?" });
+
+  it.each([true, false])("claimed %s: the summary and its link", (claimed) => {
+    renderProfile(card({
+      is_claimed: claimed,
+      crest: { initials: "AV", monogram_color: "#777777", background_kind: "chain", background_value: "cosmos", image_url: null },
+    }));
+    expect(block()).toHaveTextContent("Validators keep Cosmos Hub running");
+    expect(screen.getByRole("link", { name: "What is a validator?" })).toHaveAttribute("href", "/what-is-a-validator");
+  });
+
+  it("is absent from a page that is not a validator", () => {
+    renderProfile(card({ card_kind: "project" }));
+    expect(block()).toBeNull();
+  });
+});

@@ -38,6 +38,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
+import { ValidatorSummaryBlock } from "@/components/entity/ValidatorSummaryBlock";
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
@@ -431,6 +432,8 @@ export function EntityProfile({
                 <StakingPageLink chain={cardChainSlug(card)} />
               </SideBlock>
             )}
+            {/* Below the page's own facts, not first: the same words are on thousands of pages. */}
+            <ValidatorSummaryBlock card={card} />
             {side}
             {/* A never-claimed validator has no operator, so Vouch is not
                 offered anywhere on its page (the header cluster and the card
