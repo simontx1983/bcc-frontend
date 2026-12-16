@@ -19,7 +19,7 @@ import type { Card, OnchainSignals } from "@/lib/api/types";
  * card and the tab stop repeating the same numbers on one screen.
  *
  *   Facts (always visible):  Status · Commission · Rank by stake · Delegators
- *   On-chain tab:            Total stake · Self stake · Jailed events
+ *   On-chain tab:            Total stake · Self stake · Locked out now
  *                            (+ LAST SYNCED); never a figure Facts shows
  *
  * The uptime cell is hidden for every chain while the server's figure is not
@@ -39,7 +39,7 @@ const FULL: OnchainSignals = {
   total_stake: "1500000",
   self_stake: "25000",
   delegator_count: 340,
-  jailed_count: 2,
+  jailed_count: 1,
   last_fetched_at: "2026-11-30T10:00:00Z",
 };
 
@@ -74,7 +74,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
     ]);
   });
 
-  it("the tab: total stake, self stake, jailed events", () => {
+  it("the tab: total stake, self stake, the lockout line", () => {
     expect(onchainTabCells(FULL, null).map((c) => c.key)).toEqual([
       "total_stake",
       "self_stake",
@@ -103,12 +103,12 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
 
 describe("the On-chain tab block", () => {
   it("shows its cells with the server's figures, formatted only, and LAST SYNCED", () => {
-    render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
+    render(<OnchainSignalsBlock signals={FULL} chainSlug="cosmos" />);
     expect(screen.queryByText("RECENT UPTIME")).toBeNull();
     expect(screen.queryByText("99.90%")).toBeNull();
     expect(screen.getByText("1.5M")).toBeInTheDocument();
     expect(screen.getByText("25K")).toBeInTheDocument();
-    expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
+    expect(screen.getByText("LOCKED OUT NOW")).toBeInTheDocument();
     expect(screen.getByText(/LAST SYNCED/)).toBeInTheDocument();
   });
 
@@ -122,7 +122,7 @@ describe("the On-chain tab block", () => {
   it("a hidden null cell leaves no placeholder", () => {
     render(<OnchainSignalsBlock signals={{ ...FULL, self_stake: null, jailed_count: 0 }} chainSlug={null} />);
     expect(screen.queryByText("SELF STAKE")).toBeNull();
-    expect(screen.queryByText("JAILED EVENTS")).toBeNull();
+    expect(screen.queryByText("LOCKED OUT NOW")).toBeNull();
   });
 
   it("every tab cell is null: one honest line, no empty box", () => {
