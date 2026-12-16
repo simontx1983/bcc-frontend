@@ -263,7 +263,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
     // reading-width cap (see globals.css escape hatch) — the trading-
     // card grid needs the full viewport to go multi-column.
     <div className="bcc-page-wide min-h-screen pb-24">
-      <CommunitiesHeader isAnon={isAnon} />
+      <CommunitiesHeader isAnon={isAnon} title={kindTab === "halls" ? KIND_TAB_COPY.halls.title : COMMUNITIES_SECTION.title} />
       <SectionTabs
         label="Communities sections"
         tabs={withActiveCount(scopeTabs, currentTab, filtered ? undefined : pagination?.total)}
@@ -330,13 +330,13 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 // ─────────────────────────────────────────────────────────────────────
 
 /** Both membership scopes share one section header; creating a community is its action. */
-function CommunitiesHeader({ isAnon }: { isAnon: boolean }) {
+function CommunitiesHeader({ isAnon, title }: { isAnon: boolean; title: string }) {
   return (
     <>
       <RouteRail kicker={"FLOOR \u00a0//\u00a0 COMMUNITIES"} label={"FILE INDEX \u00a0//\u00a0 ALL COMMUNITIES"} />
       <SectionHeader
         eyebrow={COMMUNITIES_SECTION.eyebrow}
-        title={COMMUNITIES_SECTION.title}
+        title={title}
         lede={COMMUNITIES_SECTION.lede}
         action={<CreateCommunityCta isAnon={isAnon} />}
         // The communities grid runs at 1440px; the header lines up with it.

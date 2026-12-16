@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * providers and `jailed_count` with its slash points (bcc-trust
  * ThorchainFetcher). Slash points are not jailings and a bond provider is not
  * a delegator, so on THORChain the page says "Bond providers" and "Slash
- * points"; every other chain keeps "Delegators" and "Jailed Events".
+ * points"; every other chain keeps "Delegators" and "Jailed Events". Its nodes
+ * are ranked by bond: "Rank by bond" there, "Rank by stake" elsewhere.
  *
  * The chain is read from the card the way the chain line already is
  * (crest, else claim target), in every place the two words appear: the
@@ -80,7 +81,7 @@ import { cardChainSlug } from "@/components/cards/card-face-stats";
 import { EntityProfile } from "@/components/entity/EntityProfile";
 import { HallValidatorsPanel } from "@/components/halls/HallChainContent";
 import type { Card, CardPermissionEntry, HallValidatorPreview, OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
 
 afterEach(cleanup);
 
@@ -160,9 +161,11 @@ describe("the shared words", () => {
   it("THORChain: bond providers and slash points; any other chain, or none: the Cosmos words", () => {
     expect(delegatorCountLabel("thorchain")).toBe("Bond providers");
     expect(jailedCountLabel("thorchain")).toBe("Slash points");
+    expect(rankLabel("thorchain")).toBe("Rank by bond");
     for (const slug of ["cosmos", "osmosis", "near", "", null]) {
       expect(delegatorCountLabel(slug)).toBe("Delegators");
       expect(jailedCountLabel(slug)).toBe("Jailed Events");
+      expect(rankLabel(slug)).toBe("Rank by stake");
     }
   });
 
@@ -181,22 +184,25 @@ describe("the entity page: Facts and the On-chain tab", () => {
   it("THORChain: Bond providers in Facts, Slash points in the tab, the Cosmos words nowhere", () => {
     const { container } = page(THOR());
     expect(screen.getByText("Bond providers")).toBeInTheDocument();
+    expect(screen.getByText("Rank by bond")).toBeInTheDocument();
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("SLASH POINTS")).toBeInTheDocument();
     expect(screen.getByText("150")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|JAILED EVENTS/);
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|JAILED EVENTS|Rank by stake/);
   });
 
   it("a Cosmos chain keeps Delegators and Jailed Events", () => {
     const { container } = page(COSMOS());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
+    expect(screen.getByText("Rank by stake")).toBeInTheDocument();
     expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Bond providers|Slash points|SLASH POINTS/);
+    expect(container.textContent).not.toMatch(/Bond providers|Slash points|SLASH POINTS|Rank by bond/);
   });
 
   it("a claimed THORChain page names no chain on its card, so it keeps the Cosmos words for now", () => {
     page(CLAIMED_THOR());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
+    expect(screen.getByText("Rank by stake")).toBeInTheDocument();
     expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
   });
 });
@@ -208,20 +214,23 @@ describe("the card's back face", () => {
   it("THORChain: Bond providers and Slash points", () => {
     const { container } = back(THOR());
     expect(screen.getByText("Bond providers")).toBeInTheDocument();
+    expect(screen.getByText("Rank by bond")).toBeInTheDocument();
     expect(screen.getByText("Slash points")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Delegators|Jailed Events/);
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|Rank by stake/);
   });
 
   it("a Cosmos chain keeps Delegators and Jailed Events", () => {
     const { container } = back(COSMOS());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
+    expect(screen.getByText("Rank by stake")).toBeInTheDocument();
     expect(screen.getByText("Jailed Events")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Bond providers|Slash points/);
+    expect(container.textContent).not.toMatch(/Bond providers|Slash points|Rank by bond/);
   });
 
   it("a claimed THORChain page keeps the Cosmos words for now", () => {
     back(CLAIMED_THOR());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
+    expect(screen.getByText("Rank by stake")).toBeInTheDocument();
     expect(screen.getByText("Jailed Events")).toBeInTheDocument();
   });
 });

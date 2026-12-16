@@ -18,7 +18,7 @@ import type { Card, OnchainSignals } from "@/lib/api/types";
  * cream cardstock cells and takes the theme's own tokens; and the Facts side
  * card and the tab stop repeating the same numbers on one screen.
  *
- *   Facts (always visible):  Status · Commission · Voting rank · Delegators
+ *   Facts (always visible):  Status · Commission · Rank by stake · Delegators
  *   On-chain tab:            Total stake · Self stake · Jailed events
  *                            (+ LAST SYNCED); never a figure Facts shows
  *
@@ -69,7 +69,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
     expect(entityFacts(asCard(FULL)).map((f) => f.label)).toEqual([
       "Status",
       "Commission",
-      "Voting Rank",
+      "Rank by stake",
       "Delegators",
     ]);
   });
@@ -114,7 +114,7 @@ describe("the On-chain tab block", () => {
 
   it("repeats nothing Facts shows", () => {
     const { container } = render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
-    for (const word of ["STATUS", "COMMISSION", "VOTING RANK", "DELEGATORS"]) {
+    for (const word of ["STATUS", "COMMISSION", "RANK BY STAKE", "DELEGATORS"]) {
       expect(within(container).queryByText(word)).toBeNull();
     }
   });

@@ -126,7 +126,7 @@ function MentorsPageContent() {
 
       <SectionHeader
         eyebrow={MEMBERS_SECTION.eyebrow}
-        title={MEMBERS_SECTION.title}
+        title="Mentors"
         lede={MEMBERS_SECTION.lede}
       />
 
