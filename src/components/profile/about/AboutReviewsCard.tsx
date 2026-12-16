@@ -82,7 +82,7 @@ export function AboutReviewsCard({
                   {/* F-345: read-only preview — the row is a link, so no
                       controls here; replying happens on /reviews. */}
                   {review.reply != null && (
-                    <ReviewReplyView reply={review.reply} surface="panel" compact />
+                    <ReviewReplyView reply={review.reply} compact />
                   )}
                 </span>
               </Link>
