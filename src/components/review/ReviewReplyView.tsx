@@ -22,17 +22,6 @@ import type { ReviewReply, ReviewReplyPageAuthor } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatRelativeTime } from "@/lib/format";
 
 /**
- * Which colour family the host uses. Never crossed: the review panels are
- * fixed cream paper (`text-ink*`); the About card is the theme panel.
- */
-export type ReplySurface = "paper" | "panel";
-
-const TONE: Record<ReplySurface, { rule: string; body: string; meta: string }> = {
-  paper: { rule: "border-ink/20", body: "text-ink", meta: "text-ink-ghost" },
-  panel: { rule: "border-bcc-border", body: "text-bcc-text", meta: "text-bcc-text-secondary" },
-};
-
-/**
  * A page links like any card: by card_kind + handle (the card routes).
  * null for a kind this build doesn't know, so the name renders unlinked.
  */
@@ -49,13 +38,11 @@ export function pageReplyHref(page: ReviewReplyPageAuthor): string | null {
 
 export function ReviewReplyView({
   reply,
-  surface,
   compact = false,
   stale = false,
   children,
 }: {
   reply: ReviewReply;
-  surface: ReplySurface;
   /** About preview: clamped body, no author link (the row is already a link). */
   compact?: boolean;
   /** v1.174: the viewer's own reply after the page changed hands. */
@@ -63,7 +50,6 @@ export function ReviewReplyView({
   /** Controls row (ReviewReplySection only). */
   children?: ReactNode;
 }) {
-  const tone = TONE[surface];
   const from =
     reply.author_kind === "page"
       ? { label: reply.page.name, href: pageReplyHref(reply.page), page: reply.page }
@@ -81,8 +67,8 @@ export function ReviewReplyView({
   const Line = compact ? "span" : "p";
 
   return (
-    <Box className={`mt-3 block border-l-2 pl-3 ${tone.rule}`} data-testid="review-reply">
-      <Line className={`block bcc-mono ${tone.meta}`} style={{ fontSize: "10px", letterSpacing: "0.16em" }}>
+    <Box className={"mt-3 block border-l-2 border-bcc-border pl-3"} data-testid="review-reply">
+      <Line className="block bcc-mono text-bcc-text-secondary" style={{ fontSize: "10px", letterSpacing: "0.16em" }}>
         {stale ? "YOUR EARLIER REPLY · NO LONGER SHOWN PUBLICLY" : "REPLY FROM"}
         {!stale && (
           <>
@@ -115,7 +101,7 @@ export function ReviewReplyView({
         )}
       </Line>
       <Line
-        className={`mt-1 block whitespace-pre-line font-serif ${tone.body} ${compact ? "line-clamp-2" : ""}`}
+        className={`mt-1 block whitespace-pre-line font-serif text-bcc-text ${compact ? "line-clamp-2" : ""}`}
         style={{ fontSize: "14px", lineHeight: 1.5 }}
       >
         {reply.body}

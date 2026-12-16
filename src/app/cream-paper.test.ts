@@ -1,0 +1,64 @@
+/**
+ * The cream "paper" sheet (`.bcc-paper`, its ink head bar and its ground)
+ * is being replaced by the theme panel (`.bcc-panel`) everywhere (owner
+ * ruling, 2026-12-16), a step at a time: the Reviews tabs first.
+ *
+ * This is the list of what is still cream. A new use fails; moving a file
+ * to the theme panel means lowering or removing its line.
+ */
+
+import { describe, expect, it } from "vitest";
+
+import { stripComments } from "@/app/source-comments.testing";
+import { isTestFile, sourceFiles } from "@/app/source-tree.testing";
+
+const STILL_PAPER: Record<string, number> = {
+  "src/app/(main)/(app)/members/mentors/page.tsx": 3,
+  "src/app/(main)/(app)/members/page.tsx": 5,
+  "src/app/(main)/(app)/messages/[id]/page.tsx": 2,
+  "src/app/(main)/(app)/messages/page.tsx": 5,
+  "src/components/admin/ModerationQueue.tsx": 1,
+  "src/components/admin/validators/AdminListStates.tsx": 1,
+  "src/components/announcements/AnnouncementManagement.tsx": 3,
+  "src/components/announcements/AnnouncementsPanel.tsx": 3,
+  "src/components/disputes/MyDisputesList.tsx": 3,
+  "src/components/disputes/OpenDisputeModal.tsx": 4,
+  "src/components/entity/panels/CardWatchersPanel.tsx": 4,
+  "src/components/groups/GroupMembershipStrip.tsx": 2,
+  "src/components/messages/MessageComposer.tsx": 1,
+  "src/components/messages/ThreadView.tsx": 1,
+  "src/components/onchain/CollectionStancePanel.tsx": 1,
+  "src/components/onchain/NftPickerModal.tsx": 1,
+  "src/components/onchain/NftShowcaseSettings.tsx": 1,
+  "src/components/profile/panels/ActivityPanel.tsx": 1,
+  "src/components/profile/panels/DisputesPanel.tsx": 5,
+  "src/components/profile/panels/GroupsPanel.tsx": 4,
+  "src/components/profile/panels/PhotosPanel.tsx": 2,
+  "src/components/profile/panels/WatchingPanel.tsx": 2,
+};
+
+const PAPER_CLASS = /\bbcc-paper(?:-head|-ground)?\b/g;
+
+describe("the cream paper sheet only shrinks", () => {
+  const found: Record<string, number> = {};
+  for (const f of sourceFiles()) {
+    if (!f.rel.endsWith(".tsx") || isTestFile(f.rel)) continue;
+    const n = stripComments(f.code, f.rel).match(PAPER_CLASS)?.length ?? 0;
+    if (n > 0) found[`src/${f.rel}`] = n;
+  }
+
+  it("is used in exactly the files still to be moved", () => {
+    expect(found).toEqual(STILL_PAPER);
+  });
+
+  it("is gone from the Reviews tabs", () => {
+    for (const file of [
+      "src/components/entity/panels/CardReviewsPanel.tsx",
+      "src/components/profile/panels/ReviewsPanel.tsx",
+      "src/components/review/ReviewReplySection.tsx",
+      "src/components/review/ReviewReplyView.tsx",
+    ]) {
+      expect(found[file], file).toBeUndefined();
+    }
+  });
+});

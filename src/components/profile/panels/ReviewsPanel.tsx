@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ReviewsPanel — paper sheet listing the member's WRITTEN reviews
+ * ReviewsPanel — theme panel listing the member's WRITTEN reviews
  * (the "Written" tab since the v1.48 split; received reviews live on
  * the sibling Reviews tab via CardReviewsPanel kind="user_profile").
  * Letter-grade boxes anchor each row; subject + scope + line-clamped
@@ -24,6 +24,8 @@ import type { MemberReview } from "@/lib/api/types";
 
 interface ReviewsPanelProps {
   handle: string;
+  /** The viewer is looking at their own profile. */
+  isSelf?: boolean;
 }
 
 /** Initial visible row count before the SHOW MORE cap reveals the rest.
@@ -32,15 +34,15 @@ interface ReviewsPanelProps {
  *  scanning eye breathe before committing to read more. */
 const INITIAL_VISIBLE_REVIEWS = 5;
 
-export function ReviewsPanel({ handle }: ReviewsPanelProps) {
+export function ReviewsPanel({ handle, isSelf = false }: ReviewsPanelProps) {
   const query = useUserReviews(handle);
 
   if (query.isPending) {
     return (
-      <article className="bcc-paper">
+      <article className="bcc-panel">
         <Header />
-        <div className="px-8 py-12">
-          <p className="bcc-mono text-ink-soft">Loading reviews…</p>
+        <div className="py-8 text-center">
+          <p className="bcc-mono text-bcc-text-secondary">Loading reviews…</p>
         </div>
       </article>
     );
@@ -49,7 +51,6 @@ export function ReviewsPanel({ handle }: ReviewsPanelProps) {
   const failure = query.isError ? (
     <ProfileReadFailure
       error={query.error}
-      surface="paper"
       /* §γ — copy is keyed on err.code; never render err.message. */
       message={humanizeCode(
         query.error,
@@ -70,22 +71,22 @@ export function ReviewsPanel({ handle }: ReviewsPanelProps) {
   // refused refresh keeps the old whole-panel state rather than stale rows.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
     return (
-      <article className="bcc-paper">
+      <article className="bcc-panel">
         <Header />
-        <div className="px-8 py-12">{failure}</div>
+        {failure}
       </article>
     );
   }
 
   // A failed REFRESH keeps what loaded; the recovery sits under the header.
-  const notice = query.isRefetchError ? <div className="px-8">{failure}</div> : null;
+  const notice = query.isRefetchError ? <div>{failure}</div> : null;
 
   if (query.data.hidden) {
     return (
-      <article className="bcc-paper">
+      <article className="bcc-panel">
         <Header />
         {notice}
-        <div className="px-8 py-12">
+        <div className="py-8 text-center">
           <p
             className="bcc-mono mb-3 text-bcc-text-safety"
             style={{ fontSize: "10px", letterSpacing: "0.24em" }}
@@ -93,15 +94,11 @@ export function ReviewsPanel({ handle }: ReviewsPanelProps) {
             PRIVATE
           </p>
           <h4
-            className="bcc-stencil text-ink"
-            style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
+            className="bcc-stencil text-2xl text-bcc-text"
           >
             Reviews are hidden.
           </h4>
-          <p
-            className="font-serif italic text-ink-soft"
-            style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-          >
+          <p className="mt-2 font-serif text-bcc-text-secondary">
             This member has chosen to keep their reviews off the public
             page. Their grades still inform the trust system.
           </p>
@@ -110,7 +107,7 @@ export function ReviewsPanel({ handle }: ReviewsPanelProps) {
     );
   }
 
-  return <ReviewsPanelStatic reviews={query.data.items} notice={notice} />;
+  return <ReviewsPanelStatic reviews={query.data.items} notice={notice} isSelf={isSelf} />;
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -121,8 +118,10 @@ export function ReviewsPanel({ handle }: ReviewsPanelProps) {
 function ReviewsPanelStatic({
   reviews,
   notice,
+  isSelf,
 }: {
   reviews: MemberReview[];
+  isSelf: boolean;
   /** A failed-refresh notice. While present, the empty state is withheld:
    *  "no reviews" is a claim a failed read does not support. */
   notice: ReactNode;
@@ -135,35 +134,35 @@ function ReviewsPanelStatic({
   const showCap = hiddenCount > 0 && !expanded;
 
   return (
-    <article className="bcc-paper">
+    <article className="bcc-panel">
       <Header />
       {notice}
 
       {reviews.length === 0 ? (
-        notice === null ? <ReviewsEmpty /> : null
+        notice === null ? <ReviewsEmpty isSelf={isSelf} /> : null
       ) : (
-        <ul>
+        <ul className="mt-3 border-t border-bcc-border">
           {visible.map((review) => (
             <li
               key={review.id}
-              className="grid grid-cols-[62px_1fr] gap-4 border-b border-dashed border-ink/20 px-5 py-4 last:border-b-0"
+              className="grid grid-cols-[62px_1fr] gap-4 border-b border-bcc-border py-4 last:border-b-0 last:pb-0"
             >
               <span className="bcc-grade">{review.grade}</span>
               <div>
                 <div
-                  className="bcc-mono text-ink-ghost"
+                  className="bcc-mono text-bcc-text-secondary"
                   style={{ fontSize: "9px", letterSpacing: "0.18em", marginBottom: "2px" }}
                 >
                   {review.scope_label}
                 </div>
                 <div
-                  className="bcc-stencil text-ink"
+                  className="bcc-stencil text-bcc-text"
                   style={{ fontSize: "17px", letterSpacing: "0.02em", lineHeight: 1.1 }}
                 >
                   {review.subject}
                 </div>
                 <p
-                  className="font-serif italic text-ink"
+                  className="font-serif italic text-bcc-text"
                   style={{
                     fontSize: "13.5px",
                     lineHeight: 1.45,
@@ -177,7 +176,7 @@ function ReviewsPanelStatic({
                   &ldquo;{review.text}&rdquo;
                 </p>
                 <div
-                  className="bcc-mono mt-2 flex flex-wrap gap-3 text-ink-ghost"
+                  className="bcc-mono mt-2 flex flex-wrap gap-3 text-bcc-text-secondary"
                   style={{ fontSize: "9px", letterSpacing: "0.14em" }}
                 >
                   {review.subject_handle !== "" && (
@@ -188,12 +187,12 @@ function ReviewsPanelStatic({
                   <span>{review.subject_handle !== "" ? "· " : ""}{review.posted_at_label}</span>
                 </div>
                 {/* F-345: the reviewed party's reply, read-only here. */}
-                {review.reply != null && <ReviewReplyView reply={review.reply} surface="paper" />}
+                {review.reply != null && <ReviewReplyView reply={review.reply} />}
               </div>
             </li>
           ))}
           {showCap && (
-            <li className="border-t border-dashed border-ink/20 px-5 py-3 text-center">
+            <li className="border-t border-bcc-border pt-3 text-center">
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
@@ -213,44 +212,23 @@ function ReviewsPanelStatic({
 
 function Header() {
   return (
-    <header className="bcc-paper-head">
-      <h3 className="bcc-stencil" style={{ fontSize: "16px", letterSpacing: "0.18em" }}>
-        Reviews written
-      </h3>
-      <span className="bcc-mono text-weld" style={{ fontSize: "9px" }}>
-        MOST RECENT FIRST
-      </span>
-    </header>
+    <h3
+      className="bcc-mono text-bcc-text-secondary"
+      style={{ fontSize: "10px", letterSpacing: "0.2em" }}
+    >
+      REVIEWS WRITTEN · MOST RECENT FIRST
+    </h3>
   );
 }
 
-// ──────────────────────────────────────────────────────────────────────
-// ReviewsEmpty — paper-sheet empty state. Stencil headline + a single
-// editorial line; deliberately neutral on owner-vs-other since the
-// panel doesn't know which is loaded.
-// ──────────────────────────────────────────────────────────────────────
-
-function ReviewsEmpty() {
+function ReviewsEmpty({ isSelf }: { isSelf: boolean }) {
   return (
-    <div className="px-8 py-12">
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        NOTHING ON FILE
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        No reviews written.
+    <div className="py-8 text-center">
+      <h4 className="bcc-stencil text-2xl text-bcc-text">
+        No reviews written yet
       </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        When a review goes on the wall, it lives here &mdash; letter grade,
-        full text, signed and stuck. The chain remembers every grade.
+      <p className="mt-2 font-serif text-bcc-text-secondary">
+        {isSelf ? "Your reviews will show up here." : "Their reviews will show up here."}
       </p>
     </div>
   );
