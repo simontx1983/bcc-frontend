@@ -247,7 +247,7 @@ function ActivityEmpty() {
   return (
     <div className="bcc-panel mx-auto max-w-2xl">
       <PanelEmpty
-        heading="Nothing on file yet."
+        heading="Nothing here yet."
         hint="Reviews, blog posts, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
       />
     </div>

@@ -67,7 +67,7 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
   if (query.isPending) {
     return (
       <article className="bcc-panel">
-        <PanelTitle>Groups on file</PanelTitle>
+        <PanelTitle>Communities</PanelTitle>
         <div className="py-8 text-center">
           <p className="bcc-mono text-bcc-text-secondary">Loading groups…</p>
         </div>
@@ -100,7 +100,7 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
     return (
       <article className="bcc-panel">
-        <PanelTitle>Groups on file</PanelTitle>
+        <PanelTitle>Communities</PanelTitle>
         <div className="py-8">{failure}</div>
       </article>
     );
@@ -110,7 +110,7 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
 
   return (
     <article className="bcc-panel">
-      <PanelTitle>Groups on file</PanelTitle>
+      <PanelTitle>Communities</PanelTitle>
       {/* A failed REFRESH keeps the rows; the recovery sits above them. */}
       {query.isRefetchError && <div>{failure}</div>}
       {items.length === 0 ? (
