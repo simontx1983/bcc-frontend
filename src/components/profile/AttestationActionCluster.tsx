@@ -696,16 +696,16 @@ function buttonClassFor(
       //
       // This stays distinct from the cast state above, which is verified
       // border + verified tint + verified text.
-      return `${base} border border-bcc-text text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-text text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
     case "utility":
       // Report — least prominent. Functional moderation surface,
       // not a primary trust signal.
-      return `${base} border border-bcc-border text-bcc-text-secondary hover:bg-bcc-surface-hover`;
+      return `${base} border border-bcc-border text-bcc-text-secondary hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
     case "positive":
     default:
       // Vouch — primary positive action. Always available to
       // eligible viewers.
-      return `${base} border border-bcc-border-strong text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-border-strong text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
   }
 }
 

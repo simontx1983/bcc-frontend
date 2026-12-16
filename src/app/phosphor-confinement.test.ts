@@ -453,7 +453,7 @@ describe("verified text is never composited over a verified tint", () => {
     "app/globals.css": {
       why: "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (menus, swatches); the un-cast Vouch plate is --bcc-surface now, grey being for a locked button only",
       verified: 1,
-      ground: 6,
+      ground: 5,
     },
     "components/communities/HallsTabPanel.tsx": {
       why: "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
@@ -464,11 +464,6 @@ describe("verified text is never composited over a verified tint", () => {
       why: "the ACCEPTED pill and the ACCEPTED verdict stamp are verified text with no fill; surface-hover fills the VOTE OPEN and TIMED OUT pills, whose text is --bcc-text / secondary",
       verified: 2,
       ground: 2,
-    },
-    "components/profile/AttestationActionCluster.tsx": {
-      why: "the cast state is verified text hovering to --bcc-surface-raised; the one surface-hover left is the Report tone's hover, with a secondary label; Vouch and Back are empty outlines (grey is for a locked button only)",
-      verified: 1,
-      ground: 1,
     },
     "components/settings/ConnectionsSection.tsx": {
       why: "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",
