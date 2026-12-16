@@ -52,7 +52,10 @@ describe("/how-to-choose-a-validator", () => {
 
   it("never says Status shows Jailed, and sends the reader to the lockout line", () => {
     const text = doc.body.textContent ?? "";
-    expect(text).toContain("\"Inactive\" covers both a validator that's locked out");
+    expect(text).toContain(
+      "Status shows what we saw when we last checked. On Cosmos-type chains, \"Locked out\" means the chain had shut the validator out, for a while or for good. \"Inactive\" means it was outside the active group.",
+    );
+    expect(text).not.toContain("covers both");
     expect(text).toContain("the On-chain tab shows Locked out now: Yes");
     expect(text).not.toMatch(/Status shows .?Jailed/);
   });
