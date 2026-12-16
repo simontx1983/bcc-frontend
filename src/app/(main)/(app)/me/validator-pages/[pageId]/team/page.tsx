@@ -9,7 +9,7 @@
  * screen.
  */
 
-import type { Route } from "next";
+import type { Metadata, Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -18,6 +18,8 @@ import { ValidatorTeamScreen } from "@/components/validator-team/ValidatorTeamSc
 import { authOptions } from "@/lib/auth";
 
 import { positiveId } from "./team-route";
+
+export const metadata: Metadata = { title: "Team" };
 
 interface PageProps {
   params: Promise<{ pageId: string }>;

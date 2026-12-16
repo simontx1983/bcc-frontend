@@ -334,6 +334,13 @@ describe("one title template, no double brand (F-673)", () => {
     ["src/app/(main)/(app)/explore/layout.tsx", () => import("@/app/(main)/(app)/explore/layout")],
     ["src/app/(main)/(app)/members/layout.tsx", () => import("@/app/(main)/(app)/members/layout")],
     ["src/app/(main)/(app)/members/mentors/layout.tsx", () => import("@/app/(main)/(app)/members/mentors/layout")],
+    ["src/app/(auth)/auth-error/layout.tsx", () => import("@/app/(auth)/auth-error/layout")],
+    ["src/app/(auth)/login/two-factor/layout.tsx", () => import("@/app/(auth)/login/two-factor/layout")],
+    ["src/app/(auth)/reset-password/layout.tsx", () => import("@/app/(auth)/reset-password/layout")],
+    ["src/app/(auth)/signout/layout.tsx", () => import("@/app/(auth)/signout/layout")],
+    ["src/app/(auth)/signup/complete-profile/layout.tsx", () => import("@/app/(auth)/signup/complete-profile/layout")],
+    ["src/app/(auth)/verify-email/layout.tsx", () => import("@/app/(auth)/verify-email/layout")],
+    ["src/app/(main)/(app)/messages/layout.tsx", () => import("@/app/(main)/(app)/messages/layout")],
   ];
   it.each(TITLED_LAYOUTS)("%s hands the title template on to its children", async (_file, load) => {
     const { metadata } = await load();
