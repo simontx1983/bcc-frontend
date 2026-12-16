@@ -49,6 +49,17 @@ export function decodeHtmlEntities(text: string): string {
 /** The markup PeepSo can leave in stored text: a link it made from an address, a line break. */
 const STORED_TAG_RE = /<\/?(a|br|p|span|b|i|em|strong)\b[^>]*>/gi;
 
+/** Repeated until nothing changes: taking a tag out can join the text around it into another one. */
+function withoutStoredTags(text: string): string {
+  let out = text;
+  let before: string;
+  do {
+    before = out;
+    out = out.replace(STORED_TAG_RE, (_tag, name: string) => (/^(br|p)$/i.test(name) ? " " : ""));
+  } while (out !== before);
+  return out;
+}
+
 /**
  * The text as a reader sees it, as one plain string: each mention is "@" and
  * the member's name today, and stored markup is dropped but not the words
@@ -56,13 +67,8 @@ const STORED_TAG_RE = /<\/?(a|br|p|span|b|i|em|strong)\b[^>]*>/gi;
  * dropped whole: the name written inside it is the one they had then.
  */
 export function textWithMentions(text: string, mentions: Mention[]): string {
-  const plain = (part: string) =>
-    decodeHtmlEntities(
-      part
-        .replace(MENTION_TOKEN_RE, "")
-        // Before the entities: a "<b>" somebody typed is stored as "&lt;b&gt;" and stays.
-        .replace(STORED_TAG_RE, (_tag, name: string) => (/^(br|p)$/i.test(name) ? " " : "")),
-    );
+  // Markup goes before the entities: a "<b>" somebody typed is stored as "&lt;b&gt;" and stays.
+  const plain = (part: string) => decodeHtmlEntities(withoutStoredTags(part.replace(MENTION_TOKEN_RE, "")));
   let out = "";
   let cursor = 0;
   for (const { range, display_name } of [...mentions].sort((a, b) => a.range[0] - b.range[0])) {

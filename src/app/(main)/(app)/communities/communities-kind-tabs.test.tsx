@@ -128,6 +128,19 @@ it.each([{}, { tab: "gated" }, { tab: "delegators" }])("keeps a named results se
   }
 });
 
+// The Halls list is named for itself, as its tab title is (Phillip, 2026-12-16).
+it.each([
+  [{ tab: "halls" }, "Halls"],
+  [{ tab: "halls", chain: "akash" }, "Halls"],
+  [{}, "Communities"],
+  [{ mine: "1" }, "Communities"],
+  [{ tab: "gated" }, "Communities"],
+])("%j is headed %s", async (params, heading) => {
+  discovery.fn.mockResolvedValue(listPage(1, 0));
+  await show(params as Record<string, string>);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(new RegExp(`^${heading}$`));
+});
+
 describe("the group-type URL helper (community-kind-tabs.ts)", () => {
   it("keeps existing type URLs, with optional chain, query, membership and page", () => {
     expect(kinds.GATED_TAB_HREF).toBe("/communities?tab=gated");

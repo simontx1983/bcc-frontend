@@ -5,7 +5,7 @@
  */
 
 import type { OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
 import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
 
 /**
@@ -15,7 +15,7 @@ import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
  * The 30-day uptime figure is left out while the server's figure is not
  * reliable enough to show (`SHOW_VALIDATOR_UPTIME`).
  *
- * The richer data (self stake, commission, voting rank, delegators,
+ * The richer data (self stake, commission, rank by stake, delegators,
  * total stake, jailed events) lives on the BACK face of the card —
  * a flip surfaces it inline, and the full breakdown also renders on
  * /v/[slug] in EntityProfile. This strip is the "should I keep
@@ -79,7 +79,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
  *
  * Sits beneath card.stats on the back face. The front-face strip
  * carries the status; this list carries commission, self stake,
- * voting rank, total stake, delegators, and jailed-events count.
+ * rank by stake, total stake, delegators, and jailed-events count.
  */
 export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
   const rows: Array<{ key: string; label: string; value: string }> = [];
@@ -101,7 +101,7 @@ export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSigna
   if (signals.voting_power_rank !== null) {
     rows.push({
       key: "rank",
-      label: "Voting Rank",
+      label: rankLabel(chainSlug),
       value: `#${signals.voting_power_rank}`,
     });
   }

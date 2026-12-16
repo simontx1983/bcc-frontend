@@ -79,6 +79,8 @@ describe("buildPostMetadata", () => {
     expect((await post("photo", { caption: `Our latest stream ${link}` })).title).toBe("Dianna: “Our latest stream”");
     expect((await post("status", { text: 'See <a href="https://example.com">our notes</a><br>what&#039;s new' })).title).toBe("Dianna: “See our notes what's new”");
     expect((await post("status", { text: "Typed: &lt;b&gt; and 3 < 5 > 2" })).title).toBe("Dianna: “Typed: <b> and 3 < 5 > 2”");
+    // Taking the inner tag out leaves another one behind.
+    expect((await post("status", { text: "Good <<b>b>morning<<b>/b> all" })).title).toBe("Dianna: “Good morning all”");
   });
 
   it("hashtags stay as written; a web address is left out, and alone is no words", async () => {
