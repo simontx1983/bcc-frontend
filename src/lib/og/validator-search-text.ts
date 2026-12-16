@@ -27,7 +27,7 @@
  * are only formatted.
  */
 
-import { cardChainLabel, chainSlug } from "@/components/cards/card-face-stats";
+import { cardChainLabel, cardChainSlug } from "@/components/cards/card-face-stats";
 import { presentationName, shortenName } from "@/lib/format";
 import { META_DESCRIPTION_MAX, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
@@ -88,7 +88,7 @@ function readFacts(card: Card): Facts {
       handle_is_machine_made: card.handle_is_machine_made === true,
     }),
   );
-  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? null;
+  const slug = cardChainSlug(card);
   const signals = card.onchain_signals ?? null;
   return {
     // A bare account id is written as every other address is.

@@ -77,7 +77,7 @@ vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummar
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("review") }));
 
 import { CardBackFace } from "@/components/cards/CardBackFace";
-import { cardChainSlug } from "@/components/cards/card-face-stats";
+import { cardChainLabel, cardChainSlug, figuresChainSlug } from "@/components/cards/card-face-stats";
 import { EntityProfile } from "@/components/entity/EntityProfile";
 import { HallValidatorsPanel } from "@/components/halls/HallChainContent";
 import type { Card, CardPermissionEntry, HallValidatorPreview, OnchainSignals } from "@/lib/api/types";
@@ -156,8 +156,21 @@ function makeCard(chain: string | null, signals: OnchainSignals, over: Partial<C
 
 const THOR = () => makeCard("thorchain", THOR_SIGNALS);
 const COSMOS = () => makeCard("cosmos", COSMOS_SIGNALS);
-/** A claimed page: no claim target, a tier crest, so the card names no chain. */
+/** A claimed page: no claim target, a tier crest. A server before `onchain_signals.chain` names no chain on it. */
 const CLAIMED_THOR = () => makeCard(null, THOR_SIGNALS, { is_claimed: true });
+/** The same pages once the server names the chain of the figures. */
+const named = (signals: OnchainSignals, slug: string, over: Partial<Card> = {}) =>
+  makeCard(null, { ...signals, chain: { slug, name: slug } }, { is_claimed: true, ...over });
+const NAMED_THOR = () => named(THOR_SIGNALS, "thorchain");
+const NAMED_LOCKED_OUT = () => named({ ...COSMOS_SIGNALS, status: "jailed", jailed_count: 1 }, "cosmos");
+/** One operator on two chains: the figures are THORChain's. */
+const TWO_CHAINS = () =>
+  named(THOR_SIGNALS, "thorchain", {
+    chains: [
+      { slug: "cosmos", name: "Cosmos Hub", operator_verified: true },
+      { slug: "thorchain", name: "THORChain", operator_verified: true },
+    ],
+  });
 
 describe("the shared words", () => {
   it("THORChain: bond providers and slash points; any other chain, or none: the Cosmos words", () => {
@@ -210,6 +223,28 @@ describe("the shared words", () => {
     const crest = { initials: "AN", monogram_color: "#8a8a8a", background_kind: "chain", background_value: "osmosis", image_url: null } as Card["crest"];
     expect(cardChainSlug(makeCard("thorchain", THOR_SIGNALS, { crest }))).toBe("osmosis");
   });
+
+  it("a claimed page's chain comes from its figures", () => {
+    expect(cardChainSlug(NAMED_THOR())).toBe("thorchain");
+    expect(cardChainLabel(NAMED_THOR())).toBe("THORChain");
+    expect(figuresChainSlug(NAMED_THOR())).toBe("thorchain");
+  });
+
+  it("a page on several chains is not named after one of them, but its figures are", () => {
+    expect(cardChainSlug(TWO_CHAINS())).toBeNull();
+    expect(figuresChainSlug(TWO_CHAINS())).toBe("thorchain");
+  });
+
+  it("the figures' own chain wins over the card's", () => {
+    const card = makeCard("cosmos", { ...THOR_SIGNALS, chain: { slug: "thorchain", name: "THORChain" } });
+    expect(figuresChainSlug(card)).toBe("thorchain");
+  });
+
+  it.each([null, undefined, { slug: "", name: "" }])("a missing chain (%s) falls back to the card's", (chain) => {
+    const signals = { ...THOR_SIGNALS, chain } as OnchainSignals;
+    expect(figuresChainSlug(makeCard("cosmos", signals))).toBe("cosmos");
+    expect(figuresChainSlug(makeCard(null, signals))).toBeNull();
+  });
 });
 
 describe("the entity page: Facts and the On-chain tab", () => {
@@ -235,7 +270,20 @@ describe("the entity page: Facts and the On-chain tab", () => {
     expect(container.textContent).not.toMatch(/Bond providers|Slash points|SLASH POINTS|Rank by bond/);
   });
 
-  it("a claimed THORChain page names no chain on its card, so it keeps the Cosmos words for now", () => {
+  it.each([["one chain", NAMED_THOR], ["several chains", TWO_CHAINS]])("a claimed THORChain page, %s: slash points, never a lockout", (_label, card) => {
+    const { container } = page(card());
+    expect(screen.getByText("Bond providers")).toBeInTheDocument();
+    expect(screen.getByText("SLASH POINTS")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Jailed Events|JAILED EVENTS|LOCKED OUT NOW/);
+  });
+
+  it("a claimed Cosmos page that is locked out says so", () => {
+    page(NAMED_LOCKED_OUT());
+    expect(screen.getByText("LOCKED OUT NOW")).toBeInTheDocument();
+    expect(screen.queryByText("JAILED EVENTS")).toBeNull();
+  });
+
+  it("a claimed THORChain page from a server that names no chain keeps the Cosmos words", () => {
     page(CLAIMED_THOR());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();
@@ -264,7 +312,14 @@ describe("the card's back face", () => {
     expect(container.textContent).not.toMatch(/Bond providers|Slash points|Rank by bond/);
   });
 
-  it("a claimed THORChain page keeps the Cosmos words for now", () => {
+  it("a claimed THORChain page: Bond providers and Slash points", () => {
+    const { container } = back(NAMED_THOR());
+    expect(screen.getByText("Bond providers")).toBeInTheDocument();
+    expect(screen.getByText("Slash points")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|Locked out now/);
+  });
+
+  it("a claimed THORChain page from a server that names no chain keeps the Cosmos words", () => {
     back(CLAIMED_THOR());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();
