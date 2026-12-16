@@ -15,6 +15,8 @@
  *   - How many delegators it has (THORChain: bond providers). The stored
  *     counts can be out of date until the server's refresh fix is released;
  *     the clause can come back after that, in the page's own words.
+ *   - A rank on NEAR or Solana, for now: the stored one can be wrong between
+ *     the server's index runs until its fix is released (RANK_NOT_READY).
  *   - Stake amounts, prices, or any judgement of the operator.
  *
  * Pure and presentation only (§A2): the figures arrive from the server and
@@ -32,6 +34,9 @@ import type { Card } from "@/lib/api/types";
 export const VALIDATOR_TITLE_MAX = 65;
 /** Reviews are mentioned from this many on, so one removed review doesn't make a result wrong. */
 export const REVIEWS_MENTIONED_FROM = 3;
+
+/** Chains whose stored rank isn't reliable yet. Empty this once the server's rank fix is live in production. */
+const RANK_NOT_READY: ReadonlySet<string> = new Set(["near", "solana"]);
 
 const TITLE_NAME_MAX = 42;
 const QUOTED_TITLE_NAME_MAX = 38;
@@ -87,7 +92,7 @@ function readFacts(card: Card): Facts {
     chain: slug === "near" ? "NEAR" : cardChainLabel(card),
     slug,
     status: signals?.status ?? null,
-    rank: signals?.voting_power_rank ?? null,
+    rank: slug !== null && RANK_NOT_READY.has(slug) ? null : (signals?.voting_power_rank ?? null),
     commission: signals?.commission_rate ?? null,
     reviews: card.stats.find((stat) => stat.key === "reviews")?.raw ?? 0,
   };
