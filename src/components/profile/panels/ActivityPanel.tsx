@@ -26,6 +26,7 @@ import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { LivingHeader } from "@/components/profile/LivingHeader";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
+import { PanelEmpty } from "@/components/ui/PanelParts";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { USER_ACTIVITY_QUERY_KEY_ROOT, useUserActivity } from "@/hooks/useUserActivity";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
@@ -244,16 +245,11 @@ function ActivityPanelData({
 
 function ActivityEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET WALL</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        Nothing on file yet.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Reviews, blog posts, claimed pages, and pulled batches all show
-        up here. Once this member posts on the floor, it lands on this
-        wall.
-      </p>
+    <div className="bcc-panel mx-auto max-w-2xl">
+      <PanelEmpty
+        heading="Nothing on file yet."
+        hint="Reviews, blog posts, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
+      />
     </div>
   );
 }
