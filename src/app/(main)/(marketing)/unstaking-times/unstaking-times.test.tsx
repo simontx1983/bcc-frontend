@@ -56,7 +56,7 @@ describe("/unstaking-times", () => {
       "/staking/cosmos",
       "/staking/cronos-pos",
       "/explore?chain=dungeon",
-      "/explore?chain=injective",
+      "/staking/injective",
       "/explore?chain=jackal",
       "/explore?chain=juno",
       "/explore?chain=near",

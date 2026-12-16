@@ -72,7 +72,13 @@ describe("/how-to-choose-a-validator", () => {
       "Polkadot",
       "THORChain",
     ]);
-    expect(rows[0]?.links).toEqual(["/staking/cosmos", "/staking/osmosis", "/staking/akash", "/staking/cronos-pos"]);
+    expect(rows[0]?.links).toEqual([
+      "/staking/cosmos",
+      "/staking/osmosis",
+      "/staking/akash",
+      "/staking/cronos-pos",
+      "/staking/injective",
+    ]);
     expect(rows[4]?.links).toEqual(["/staking/polkadot"]);
     expect(rows[1]?.links).toEqual([]);
     expect(rows[1]?.what).toContain("no stake is taken");
@@ -86,6 +92,7 @@ describe("/how-to-choose-a-validator", () => {
       "/staking/akash",
       "/staking/cronos-pos",
       "/staking/polkadot",
+      "/staking/injective",
       "/unstaking-times",
       "/what-is-a-validator",
     ]);
