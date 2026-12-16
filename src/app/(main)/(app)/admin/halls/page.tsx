@@ -11,6 +11,7 @@
  * Next 15 requires to sit inside a <Suspense> boundary.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -19,6 +20,8 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { HallAdmin } from "@/components/admin/halls/HallAdmin";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Admin: Halls" };
 
 export default async function AdminHallsPage() {
   const session = await getServerSession(authOptions);

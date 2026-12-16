@@ -165,6 +165,68 @@ describe("EntityProfile attestation cluster", () => {
 });
 
 
+/**
+ * The side column's "Act on this page" block: Vouch (EndorseButton) and the
+ * owner-only dispute entry. A never-claimed validator has no operator, so the
+ * header cluster and the card already withhold Vouch / Back / Report; the
+ * side block used to offer a locked VOUCH anyway ("Sign in to vouch.") and
+ * contradicted them. Now it offers none, and the block goes with it unless
+ * something is left to act on. Validators only: projects and every other
+ * kind are untouched.
+ */
+describe("EntityProfile \"Act on this page\" block", () => {
+  const actBlock = () => screen.queryByRole("region", { name: "Act on this page" });
+  const QUEUE = { destination: "queue", operator: null };
+  const OPERATOR = { destination: "operator", operator: null };
+  const OWNER_CAN_DISPUTE = {
+    can_vouch: { allowed: true, unlock_hint: null },
+    can_stand_behind: { allowed: true, unlock_hint: null },
+    can_report: { allowed: true, unlock_hint: null },
+    can_open_dispute: { allowed: true, unlock_hint: null },
+  };
+
+  it.each([true, false])("never-claimed validator, viewerAuthed %s: no Vouch and no empty block", (authed) => {
+    render(
+      <EntityProfile
+        card={card({ is_claimed: false, messaging: QUEUE })}
+        kindLabel="VALIDATOR"
+        streamEmptyState={{ title: "", body: "" }}
+        viewerAuthed={authed}
+      />,
+    );
+    expect(screen.queryByTestId("endorse")).toBeNull();
+    expect(actBlock()).toBeNull();
+    expect(screen.queryByText("Act on this page")).toBeNull();
+  });
+
+  it("claimed validator: the block is there with Vouch and the dispute entry, as before", () => {
+    renderProfile(card({ messaging: OPERATOR }));
+    const block = actBlock();
+    expect(block).not.toBeNull();
+    expect(block?.querySelector("[data-testid='endorse']")).toBeTruthy();
+    expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+  });
+
+  it.each(["project", "creator"])("a %s with a queue-shaped messaging block keeps its Vouch block", (kind) => {
+    renderProfile(card({ card_kind: kind, messaging: QUEUE }));
+    expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
+  });
+
+  it("a validator with no messaging block (absent) is not treated as never-claimed", () => {
+    renderProfile(card({}));
+    expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
+  });
+
+  it("never-claimed validator that somehow can open a dispute: the block stays, with the dispute entry only", () => {
+    renderProfile(card({ is_claimed: false, messaging: QUEUE, permissions: OWNER_CAN_DISPUTE }));
+    const block = actBlock();
+    expect(block).not.toBeNull();
+    expect(block?.querySelector("[data-testid='endorse']")).toBeNull();
+    expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+  });
+});
+
+
 describe("EntityProfile Backing empty state", () => {
   it("on a never-claimed validator explains the queue instead of inviting a vouch", () => {
     renderProfile(card({ messaging: { destination: "queue", operator: null } }));

@@ -19,7 +19,7 @@
  * account-endpoints, auth-endpoints, endorse-endpoints).
  */
 
-import { bccFetch } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 
 /** Chain identity for one claimed page. Values may be null when the
  *  validator row's chain row is absent. */
@@ -92,4 +92,13 @@ export function getMeValidatorPages(
     token,
     ...(signal !== undefined ? { signal } : {}),
   });
+}
+
+/**
+ * The same route from the browser, for the one client-side question the
+ * nav asks: does this member hold any claim? Not a second dashboard: the
+ * page itself still renders on the server.
+ */
+export function getMeValidatorPagesAsClient(signal?: AbortSignal): Promise<MeValidatorPagesResponse> {
+  return bccFetchAsClient<MeValidatorPagesResponse>("me/validator-pages", { method: "GET", signal });
 }

@@ -238,6 +238,15 @@ const BELL_ROWS: ReadonlyArray<BellRow> = [
     blurb: "BCC staff removed you as the owner of a validator page.",
     requiresServerKey: true,
   },
+  {
+    // Validator team. Bell-only: no push variant. Rendered only once the
+    // server's prefs carry the key (see `requiresServerKey`), so an older
+    // server never shows a toggle it would drop on save.
+    key: "bcc_validator_team_invited",
+    label: "Validator team invitation",
+    blurb: "Someone invited you to join a validator page's team. The notice links to your validator pages.",
+    requiresServerKey: true,
+  },
 ];
 
 // V2 Phase 1: push event taxonomy is a deliberate subset of the bell.

@@ -42,6 +42,9 @@ interface PageProps {
  * (F-673). Lift this when the creator-slug resolver route exists.
  */
 export const metadata: Metadata = {
+  // A fixed word: the piece's name and token id stay out of the tab and the
+  // history entry, like the other pages with no record to name.
+  title: "NFT piece",
   robots: { index: false, follow: false },
 };
 

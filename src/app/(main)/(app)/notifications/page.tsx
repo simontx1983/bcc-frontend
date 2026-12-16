@@ -9,11 +9,14 @@
  * there's no loading-flash + bounce.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { NotificationsPageBody } from "@/components/notifications/NotificationsPageBody";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
   const session = await getServerSession(authOptions);

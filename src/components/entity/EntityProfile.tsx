@@ -13,7 +13,7 @@
  *   DetailBody      EntityTabs beside the side column:
  *                     Standing (the trust panel) · About · Facts ·
  *                     the page's own blocks (`side`, e.g. a validator's
- *                     team) · Act on this page (endorse, dispute)
+ *                     team) · Act on this page (endorse, dispute; not on a never-claimed validator)
  *
  * The trading card is not in the header (option B); it stays on every list.
  * Delegators and the creator's Gallery are tabs. Tab order and the default
@@ -163,6 +163,10 @@ export function EntityProfile({
   const targetKind     = cardKindToAttestationTargetKind(card.card_kind);
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
+  // The owner-only vote-dispute gate: the sole dispute entry point. A page
+  // nobody owns never has it, so for a never-claimed validator the "Act on
+  // this page" block below would hold nothing once Vouch is withheld.
+  const canDispute     = isAllowed(card.permissions, "can_open_dispute");
   const warning        = standingWarning(card);
   // PR C1: the owner's public verification label (server copy). Null when
   // the field is absent, null or blank, so no chips row appears for it.
@@ -410,25 +414,33 @@ export function EntityProfile({
               </SideBlock>
             )}
             {side}
-            <SideBlock title="Act on this page">
-              <div className="flex flex-col gap-3">
-                <EndorseButton
-                  pageId={card.id}
-                  pageName={card.name}
-                  canEndorse={isAllowed(card.permissions, "can_endorse")}
-                  unlockHint={card.endorse_unlock_hint}
-                  hasEndorsed={card.viewer_has_endorsed}
-                  viewerAuthed={viewerAuthed}
-                />
-                <DisputeCallout
-                  pageId={card.id}
-                  pageName={card.name}
-                  // can_open_dispute is the owner-only vote-dispute gate —
-                  // the sole dispute entry point.
-                  canDispute={isAllowed(card.permissions, "can_open_dispute")}
-                />
-              </div>
-            </SideBlock>
+            {/* A never-claimed validator has no operator, so Vouch is not
+                offered anywhere on its page (the header cluster and the card
+                already say so). The block goes with it unless something is
+                left to act on: no empty titled box. */}
+            {(!neverClaimed || canDispute) && (
+              <SideBlock title="Act on this page">
+                <div className="flex flex-col gap-3">
+                  {!neverClaimed && (
+                    <EndorseButton
+                      pageId={card.id}
+                      pageName={card.name}
+                      canEndorse={isAllowed(card.permissions, "can_endorse")}
+                      unlockHint={card.endorse_unlock_hint}
+                      hasEndorsed={card.viewer_has_endorsed}
+                      viewerAuthed={viewerAuthed}
+                    />
+                  )}
+                  <DisputeCallout
+                    pageId={card.id}
+                    pageName={card.name}
+                    // can_open_dispute is the owner-only vote-dispute gate —
+                    // the sole dispute entry point.
+                    canDispute={canDispute}
+                  />
+                </div>
+              </SideBlock>
+            )}
           </>
         }
       />

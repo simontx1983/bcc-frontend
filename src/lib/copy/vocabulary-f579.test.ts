@@ -41,7 +41,7 @@ const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   // The avatar menu and the phone Menu both draw nav-items' YOU_ITEMS
   // since Site Structure A; SiteHeader keeps no copy of its own.
   ["src/components/layout/nav-items.tsx", 'label: "Standing"', '"My Progression"'],
-  ["src/components/layout/SiteHeader.tsx", "YOU_ITEMS.map", '"My Progression"'],
+  ["src/components/layout/SiteHeader.tsx", "youItemsFor(showValidatorTeams).map", '"My Progression"'],
   ["src/app/(main)/(app)/me/progression/page.tsx", "MEMBER &nbsp;//&nbsp; STANDING", "OPERATOR &nbsp;//&nbsp; STANDING"],
   ["src/app/(main)/(app)/me/reliability/page.tsx", "MEMBER &nbsp;//&nbsp; RELIABILITY", "OPERATOR &nbsp;//&nbsp; RELIABILITY"],
   ["src/app/(main)/(app)/members/mentors/page.tsx", "Veteran members in Trusted standing", "Veteran operators"],
