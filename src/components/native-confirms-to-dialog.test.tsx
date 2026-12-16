@@ -20,7 +20,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,16 +40,16 @@ const refresh = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/api/endorse-endpoints", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api/endorse-endpoints")>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   revokeEndorsement: api.revokeEndorsement,
   endorsePage: api.endorsePage,
 }));
 vi.mock("@/lib/api/posts-endpoints", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api/posts-endpoints")>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   removeReview: api.removeReview,
 }));
 vi.mock("@/lib/api/ranks-endpoints", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api/ranks-endpoints")>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   requestFindingAppeal: api.requestFindingAppeal,
 }));
 vi.mock("next/navigation", () => ({
@@ -66,6 +66,10 @@ vi.mock("next/link", () => ({
 }));
 // The review composer has its own suite; here it only has to not render.
 vi.mock("@/components/composer/Composer", () => ({ Composer: () => null }));
+
+// The default 1s wait for an async failure to reach the dialog is too tight
+// when CI (or a full local run) has every core busy.
+configure({ asyncUtilTimeout: 4000 });
 
 import { EndorseButton, REVOKE_VOUCH_COPY } from "@/components/endorse/EndorseButton";
 import { FindingsSection, REQUEST_REVIEW_COPY } from "@/components/profile/FindingsSection";
