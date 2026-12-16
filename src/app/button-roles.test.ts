@@ -86,12 +86,74 @@ describe("1. the roles stay on the button system", () => {
     expect(MECHANISM.test(classesOf("<button className={`${x} mt-4`}>", ""))).toBe(false);
   });
 
-  it("a gated button stays readable: secondary text and a dashed edge, never dimmed or muted", () => {
+  it("grey means locked: a working Vouch or Back is an empty outline, never on the grey fill", () => {
+    // Owner ruling 2026-12-15: only a locked button rests on --bcc-surface-hover.
+    const cluster = stripComments(read("src/components/profile/AttestationActionCluster.tsx"), "AttestationActionCluster.tsx");
+    const tones = /case "conviction":[\s\S]*?case "positive":[\s\S]*?return `[^`]*`;/.exec(cluster)?.[0] ?? "";
+    expect(tones).toContain("border-bcc-text text-bcc-text");
+    expect(tones).toContain("border-bcc-border-strong text-bcc-text");
+    expect(tones).not.toMatch(/(?<![:\w-])bg-bcc-surface-hover/);
+    // The card/side-column Vouch plate is the panel's own colour (opaque, for the hovercards).
+    const vouch = /\.bcc-btn-vouch\s*\{[^}]*\}/.exec(read("src/app/globals.css"))?.[0] ?? "";
+    expect(vouch).toContain("background: var(--bcc-surface);");
+    expect(vouch).not.toContain("surface-hover");
+    // The locked look is the only one that carries the grey fill.
+    expect(BUTTON_GATED).toContain("bg-bcc-surface-hover");
+  });
+
+  // Owner ruling 2026-12-15 (night): grey always means locked, under the mouse
+  // too. A WORKING quiet button (Vouch, Back, Report, Watch, Share, the byline
+  // pill) answers the pointer with a stronger EDGE, never a fill.
+  it("grey means locked, on hover too: a working quiet button gets a stronger edge, never a grey fill", () => {
+    const css = read("src/app/globals.css");
+    const GREY = /surface-(hover|active|raised)/;
+    const RING = "box-shadow: inset 0 0 0 1px var(--bcc-text);";
+    const ruleFor = (sel: string): string => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`${esc}\\s*\\{[^}]*\\}`).exec(css)?.[0] ?? "";
+    };
+    // The quiet role (Share, Watch when watching, every BUTTON_ROLE.quiet) and
+    // the Vouch plate (side column, hovercards, the byline pill).
+    for (const sel of [
+      '.bcc-btn-ghost:where(:not(:disabled):not([aria-disabled="true"])):hover',
+      '.bcc-btn-vouch:where(:not(:disabled):not([aria-disabled="true"])):hover',
+    ]) {
+      const rule = ruleFor(sel);
+      expect(rule, `${sel} was not found`).not.toBe("");
+      // No fill of any kind on hover.
+      expect(rule).not.toMatch(/background/);
+      expect(rule).not.toMatch(GREY);
+      // The edge goes to full-strength text, thickened by an inset ring.
+      expect(rule).toContain("border-color: var(--bcc-text);");
+      expect(rule).toContain(RING);
+      // No layout shift: nothing that takes space changes.
+      expect(rule).not.toMatch(/border(-\w+)?-width|\bborder\s*:|padding|margin|\bwidth|\bheight/);
+      // Keyboard focus keeps its own ring: hover sets no outline.
+      expect(rule).not.toMatch(/outline/);
+    }
+    // A locked button answers no hover at all, and the old plain rules are gone.
+    expect(css).not.toMatch(/\.bcc-btn-ghost:hover\s*\{/);
+    expect(css).not.toMatch(/\.bcc-btn-vouch:hover\s*\{/);
+    expect(css).toMatch(/:focus-visible\s*\{[^}]*outline: 2px solid var\(--bcc-accent\)/);
+    // The cluster's working tones (Back, Report, Vouch): the same edge, no hover fill.
+    const cluster = stripComments(read("src/components/profile/AttestationActionCluster.tsx"), "AttestationActionCluster.tsx");
+    const tones = /case "conviction":[\s\S]*?case "positive":[\s\S]*?return `[^`]*`;/.exec(cluster)?.[0] ?? "";
+    expect(tones.match(/hover:border-bcc-text hover:shadow-\[inset_0_0_0_1px_var\(--bcc-text\)\]/g)).toHaveLength(3);
+    expect(tones).not.toMatch(/hover:bg-/);
+    // What keeps its hover: a given (green) vouch, and the filled primary.
+    expect(cluster).toContain("text-verified hover:bg-bcc-surface-raised");
+    expect(ruleFor(".bcc-btn-vouch-on:hover")).toContain("background: var(--bcc-surface-raised);");
+    expect(ruleFor(".bcc-btn-primary:hover")).toContain("background: var(--bcc-accent-light);");
+  });
+
+  it("a gated button stays readable: secondary text on a solid edge and a grey fill, never dimmed or muted", () => {
     const classes = BUTTON_GATED.split(" ");
     expect(classes).toEqual(
-      expect.arrayContaining(["cursor-not-allowed", "border", "border-dashed", "border-bcc-border-strong", "text-bcc-text-secondary"]),
+      expect.arrayContaining(["cursor-not-allowed", "border", "border-solid", "border-bcc-border-strong", "bg-bcc-surface-hover", "text-bcc-text-secondary"]),
     );
     expect(BUTTON_GATED).not.toMatch(/text-bcc-text-muted|opacity-\[0\.45\]/);
+    // No dashes (owner ruling 2026-12-15): the fill, not a dashed edge, says locked.
+    expect(BUTTON_GATED).not.toContain("dashed");
     // On `.bcc-btn` (which carries `disabled`), the override must beat
     // `.bcc-btn:disabled`'s dimming and its pointer-events: none.
     expect(classes).toEqual(expect.arrayContaining(["disabled:opacity-100", "disabled:pointer-events-auto"]));
@@ -307,24 +369,26 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
   // The owner's call (2026-12-03): Disconnect and Unlink stay quiet, but
   // keep a safety-orange hover that warns before the click. Those two only.
   it("Disconnect and Unlink keep a safety-orange hover, AA in both themes", () => {
-    const WARN = "className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}";
+    const WARN =
+      "className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}";
     const warns = (f: string) => read(`src/components/settings/${f}`).split(WARN).length - 1;
     expect(warns("ConnectionsSection.tsx")).toBe(1);
     expect(warns("WalletsSection.tsx")).toBe(1);
     expect(read("src/components/settings/ConnectionsSection.tsx")).toMatch(
-      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
+      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
     );
     expect(read("src/components/settings/WalletsSection.tsx")).toMatch(
-      /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety`\}\s*>\s*Unlink/,
+      /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*Unlink/,
     );
-    // Its ground is the quiet role's hover fill, and the label and edge read on it.
-    expect(read("src/app/globals.css")).toMatch(/\.bcc-btn-ghost:hover \{[^}]*background: var\(--bcc-surface-hover\)/);
+    // Its ground is the panel: the quiet role no longer fills on hover (grey
+    // means locked), so the label and edge read on --bcc-surface.
+    expect(read("src/app/globals.css")).not.toMatch(/\.bcc-btn-ghost[^{]*:hover \{[^}]*background/);
     for (const theme of ["light", "dark"] as const) {
-      expect(tokenContrast("var(--bcc-text-safety)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(4.5);
-      expect(tokenContrast("var(--safety)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(3);
+      expect(tokenContrast("var(--bcc-text-safety)", "var(--bcc-surface)", theme)).toBeGreaterThanOrEqual(4.5);
+      expect(tokenContrast("var(--safety)", "var(--bcc-surface)", theme)).toBeGreaterThanOrEqual(3);
     }
     // The raw hue as text would not have been AA in light (the reason for the text-safe token).
-    expect(tokenContrast("var(--safety)", "var(--bcc-surface-hover)", "light")).toBeLessThan(4.5);
+    expect(tokenContrast("var(--safety)", "var(--bcc-surface)", "light")).toBeLessThan(4.5);
   });
 });
 

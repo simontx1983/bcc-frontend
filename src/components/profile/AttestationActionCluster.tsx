@@ -655,7 +655,7 @@ function buttonClassFor(
   if (isDisabled) {
     // Locked: visible but disabled (§N7), with the unlock_hint below
     // carrying the path forward. The shared gated look (button-roles):
-    // readable secondary text and a dashed edge that says "locked", not
+    // readable secondary text and a grey fill and solid edge that say "locked", not
     // "empty", at the size the button has when it unlocks. It was muted
     // text on the faint app border, which a signed-out visitor read as
     // three empty grey boxes (credibility audit 2026-12-03, #4). The
@@ -696,16 +696,16 @@ function buttonClassFor(
       //
       // This stays distinct from the cast state above, which is verified
       // border + verified tint + verified text.
-      return `${base} border border-bcc-text bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-text text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
     case "utility":
       // Report — least prominent. Functional moderation surface,
       // not a primary trust signal.
-      return `${base} border border-bcc-border text-bcc-text-secondary hover:bg-bcc-surface-hover`;
+      return `${base} border border-bcc-border text-bcc-text-secondary hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
     case "positive":
     default:
       // Vouch — primary positive action. Always available to
       // eligible viewers.
-      return `${base} border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-border-strong text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
   }
 }
 
