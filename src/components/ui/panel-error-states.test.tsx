@@ -649,7 +649,7 @@ describe("withdrawal reaches FeedBody and DirectoryGrid via their owners", () =>
     const fs = await import("node:fs/promises");
     for (const f of [
       "src/app/(main)/(app)/explore/KindDirectoryPage.tsx",
-      "src/app/(main)/(app)/explore/page.tsx",
+      "src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx",
     ]) {
       const src = await fs.readFile(f, "utf8");
       expect(src, f + " still owns the query").not.toContain("useDirectory(");

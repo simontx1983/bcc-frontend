@@ -214,7 +214,7 @@ export function ForValidators() {
           <ul className="mt-6 max-w-3xl space-y-3 text-bcc-text-secondary">
             <li>Scores run from 0 to 100 and every page starts at 50. That isn&rsquo;t an average or a bad rating. It means nobody has weighed in yet.</li>
             <li>It moves with what people on the platform say about you and with on-chain signals, and it can go down as well as up. The tiers are {TIERS}.</li>
-            <li>It isn&rsquo;t an uptime rating. Uptime and commission appear separately on your page.</li>
+            <li>It isn&rsquo;t an uptime rating. Commission appears separately on your page.</li>
             <li>It can&rsquo;t be bought. There&rsquo;s no way to pay for a score, a tier or a badge.</li>
           </ul>
         </section>

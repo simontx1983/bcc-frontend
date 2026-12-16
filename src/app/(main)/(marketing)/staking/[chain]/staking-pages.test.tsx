@@ -1,0 +1,151 @@
+/**
+ * The three staking pages: which slugs exist, what the head says, what the
+ * HTML holds, and the rules their words live under (the byline on every
+ * page, the market value sentence exactly once per page and nowhere else,
+ * no figure our server doesn't send, no FAQ structured data).
+ */
+
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+const NOT_FOUND = vi.hoisted(() => new Error("NEXT_NOT_FOUND"));
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw NOT_FOUND;
+  },
+}));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
+vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.io" }));
+vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: () => true }));
+
+import { STATIC_PATHS } from "@/lib/seo/public-index";
+import {
+  STAKING_BYLINE,
+  STAKING_CHAIN_PAGES,
+  STAKING_CHAIN_SLUGS,
+  stakingChainPage,
+  stakingPageHref,
+  type StakingChainPage,
+  type StakingInline,
+} from "@/lib/staking/chain-pages";
+
+import StakingChainRoute, { dynamicParams, generateMetadata, generateStaticParams } from "./page";
+
+const render = async (chain: string) => renderToStaticMarkup(await StakingChainRoute({ params: Promise.resolve({ chain }) }));
+
+/** Every string a page carries, in reading order. */
+function allText(page: StakingChainPage): string[] {
+  const inline = (parts: readonly StakingInline[]) => parts.map((p) => (typeof p === "string" ? p : p.strong)).join("");
+  return [
+    page.heading,
+    page.description,
+    inline(page.intro),
+    ...page.sections.flatMap((s) => [
+      s.heading,
+      ...s.blocks.flatMap((b) => (b.kind === "p" ? [inline(b.text)] : b.items.map(inline))),
+    ]),
+    ...page.questions.flatMap((q) => [q.question, q.answer]),
+    ...page.next.map((n) => n.label),
+  ];
+}
+
+describe("the staking routes", () => {
+  it("exist for cosmos, osmosis and akash, and answer 404 for anything else", async () => {
+    expect(generateStaticParams()).toEqual([{ chain: "cosmos" }, { chain: "osmosis" }, { chain: "akash" }]);
+    expect(dynamicParams).toBe(false);
+    for (const bad of ["injective", "Cosmos", "cosmoshub", "", "constructor", "__proto__", "toString"]) {
+      expect(stakingChainPage(bad), bad).toBeNull();
+      await expect(render(bad), bad).rejects.toBe(NOT_FOUND);
+      await expect(generateMetadata({ params: Promise.resolve({ chain: bad }) }), bad).rejects.toBe(NOT_FOUND);
+    }
+  });
+
+  it("are in the static sitemap, once each", () => {
+    for (const slug of STAKING_CHAIN_SLUGS) {
+      expect(STATIC_PATHS.filter((p) => p === `/staking/${slug}`)).toHaveLength(1);
+    }
+  });
+});
+
+describe.each(STAKING_CHAIN_SLUGS)("/staking/%s", (slug) => {
+  const page = STAKING_CHAIN_PAGES[slug];
+
+  it("has a tab title equal to its heading, its own canonical and its description", async () => {
+    const m = await generateMetadata({ params: Promise.resolve({ chain: slug }) });
+    expect(m.title).toEqual({ absolute: page.heading });
+    expect(m.alternates?.canonical).toBe(`/staking/${slug}`);
+    expect(m.description).toBe(page.description);
+    expect(page.heading.length).toBeLessThanOrEqual(65);
+    expect(page.description.length).toBeLessThanOrEqual(160);
+  });
+
+  it("puts the heading, the byline, the text and the links in the HTML", async () => {
+    const html = await render(slug);
+    expect(html).toContain(`<h1 id="staking-title"`);
+    expect(html).toContain(page.heading);
+    expect(html).toContain(STAKING_BYLINE);
+    for (const s of page.sections) expect(html).toContain(s.heading);
+    for (const q of page.questions) expect(html).toContain(q.question.replace(/'/g, "&#x27;"));
+    for (const n of page.next) {
+      expect(html).toContain(`href="${n.href}"`);
+      expect(html).toContain(n.label);
+    }
+    expect(html).toContain('href="/for-validators"');
+    expect(html).toContain(`href="/explore?chain=${slug}"`);
+  });
+
+  it("says the market value sentence once, and no other price talk", async () => {
+    const html = await render(slug);
+    expect(html.match(/market value/g)).toHaveLength(1);
+    expect(page.description).not.toMatch(/market value|price|apy|return/i);
+    expect(page.heading).not.toMatch(/market value|price|apy|return/i);
+    const sentence = allText(page).filter((t) => t.includes("market value"));
+    expect(sentence).toHaveLength(1);
+    expect(sentence[0]).toContain("These are the chain's penalties. They aren't the only risk: the market value of ");
+  });
+
+  it("carries no figure that needs live data, and no stray punctuation where one was left out", () => {
+    for (const t of allText(page)) {
+      expect(t, t).not.toMatch(/[⟨⟩]/);
+      expect(t, t).not.toMatch(/ {2}| ,|,\./);
+      expect(t, t).not.toMatch(/at today's speed|active validators|charge the same|places are taken|room for \d+/i);
+      expect(t, t).not.toMatch(/\bhours?\b/i);
+    }
+  });
+
+  it("has no FAQ structured data", async () => {
+    const html = await render(slug);
+    expect(html).not.toMatch(/FAQPage|"Question"|acceptedAnswer/);
+  });
+});
+
+describe("the page's links in", () => {
+  it("name a page only for the three chains", () => {
+    expect(stakingPageHref("cosmos")).toBe("/staking/cosmos");
+    expect(stakingPageHref("osmosis")).toBe("/staking/osmosis");
+    expect(stakingPageHref("akash")).toBe("/staking/akash");
+    expect(stakingPageHref("juno")).toBeNull();
+    expect(stakingPageHref(null)).toBeNull();
+    expect(stakingPageHref(undefined)).toBeNull();
+    expect(stakingPageHref("")).toBeNull();
+  });
+});
+
+describe("the market value sentence stays on these pages", () => {
+  it("is written in one source file under src, and nowhere else", () => {
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) {
+          if (readFileSync(p, "utf8").includes("the market value of ")) hits.push(relative(process.cwd(), p).replace(/\\/g, "/"));
+        }
+      }
+    };
+    walk(join(process.cwd(), "src"));
+    expect(hits).toEqual(["src/lib/staking/chain-pages.ts"]);
+  });
+});

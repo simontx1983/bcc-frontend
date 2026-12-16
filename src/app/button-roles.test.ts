@@ -482,7 +482,7 @@ const HAND_ROLLED: Record<string, number> = {
   // A chip: the clear-filter token.
   "src/app/(main)/(app)/explore/KindDirectoryPage.tsx": 1,
   // A chip: the clear-filter token.
-  "src/app/(main)/(app)/explore/page.tsx": 1,
+  "src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx": 1,
   "src/app/(main)/(app)/me/validator-pages/page.tsx": 2,
   // Paper: SHOW ALL MEMBERS and CLEAR REFINEMENT in the empty states; a chip: the refine FilterChip.
   "src/app/(main)/(app)/members/page.tsx": 3,

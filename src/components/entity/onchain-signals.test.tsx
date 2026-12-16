@@ -18,9 +18,14 @@ import type { Card, OnchainSignals } from "@/lib/api/types";
  * cream cardstock cells and takes the theme's own tokens; and the Facts side
  * card and the tab stop repeating the same numbers on one screen.
  *
- *   Facts (always visible):  Status · Commission · Voting rank · Delegators
- *   On-chain tab:            Uptime · Total stake · Self stake · Jailed events
+ *   Facts (always visible):  Status · Commission · Rank by stake · Delegators
+ *   On-chain tab:            Total stake · Self stake · Jailed events
  *                            (+ LAST SYNCED); never a figure Facts shows
+ *
+ * The uptime cell is hidden for every chain while the server's figure is not
+ * reliable enough to show (`SHOW_VALIDATOR_UPTIME`, Phillip 2026-12-16); the
+ * cases that need it are in `onchain-uptime-switch.test.tsx` and
+ * `cards/validator-uptime-hidden.test.tsx`.
  *   Nothing to show in the tab → one honest line, not an empty box.
  */
 
@@ -50,21 +55,27 @@ const BARE: OnchainSignals = {
   last_fetched_at: null,
 };
 
-const asCard = (signals: OnchainSignals | null) => ({ onchain_signals: signals }) as unknown as Card;
+/** A page card as the server sends it for a validator: tier crest, and the chain only on an unclaimed page's claim target. */
+const asCard = (signals: OnchainSignals | null) =>
+  ({
+    onchain_signals: signals,
+    card_kind: "validator",
+    crest: { background_kind: "tier", background_value: "neutral" },
+    claim_target: null,
+  }) as unknown as Card;
 
 describe("Facts and the On-chain tab never repeat a figure", () => {
   it("Facts: status, commission, rank, delegators, in that order", () => {
     expect(entityFacts(asCard(FULL)).map((f) => f.label)).toEqual([
       "Status",
       "Commission",
-      "Voting Rank",
+      "Rank by stake",
       "Delegators",
     ]);
   });
 
-  it("the tab: uptime, total stake, self stake, jailed events", () => {
-    expect(onchainTabCells(FULL).map((c) => c.key)).toEqual([
-      "uptime",
+  it("the tab: total stake, self stake, jailed events", () => {
+    expect(onchainTabCells(FULL, null).map((c) => c.key)).toEqual([
       "total_stake",
       "self_stake",
       "jailed",
@@ -74,7 +85,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
   it("no cell is in both lists, for a full and for a partial payload", () => {
     for (const signals of [FULL, BARE]) {
       const factLabels = new Set(entityFacts(asCard(signals)).map((f) => f.label));
-      for (const cell of onchainTabCells(signals)) {
+      for (const cell of onchainTabCells(signals, null)) {
         expect(factLabels.has(cell.label), `${cell.label} is in both`).toBe(false);
         expect(FACT_CELL_KEYS.has(cell.key), `${cell.key} is a Facts key`).toBe(false);
       }
@@ -92,9 +103,9 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
 
 describe("the On-chain tab block", () => {
   it("shows its cells with the server's figures, formatted only, and LAST SYNCED", () => {
-    render(<OnchainSignalsBlock signals={FULL} />);
-    expect(screen.getByText("RECENT UPTIME")).toBeInTheDocument();
-    expect(screen.getByText("99.90%")).toBeInTheDocument();
+    render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
+    expect(screen.queryByText("RECENT UPTIME")).toBeNull();
+    expect(screen.queryByText("99.90%")).toBeNull();
     expect(screen.getByText("1.5M")).toBeInTheDocument();
     expect(screen.getByText("25K")).toBeInTheDocument();
     expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
@@ -102,33 +113,33 @@ describe("the On-chain tab block", () => {
   });
 
   it("repeats nothing Facts shows", () => {
-    const { container } = render(<OnchainSignalsBlock signals={FULL} />);
-    for (const word of ["STATUS", "COMMISSION", "VOTING RANK", "DELEGATORS"]) {
+    const { container } = render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
+    for (const word of ["STATUS", "COMMISSION", "RANK BY STAKE", "DELEGATORS"]) {
       expect(within(container).queryByText(word)).toBeNull();
     }
   });
 
   it("a hidden null cell leaves no placeholder", () => {
-    render(<OnchainSignalsBlock signals={{ ...FULL, self_stake: null, jailed_count: 0 }} />);
+    render(<OnchainSignalsBlock signals={{ ...FULL, self_stake: null, jailed_count: 0 }} chainSlug={null} />);
     expect(screen.queryByText("SELF STAKE")).toBeNull();
     expect(screen.queryByText("JAILED EVENTS")).toBeNull();
   });
 
   it("every tab cell is null: one honest line, no empty box", () => {
-    const { container } = render(<OnchainSignalsBlock signals={BARE} />);
+    const { container } = render(<OnchainSignalsBlock signals={BARE} chainSlug={null} />);
     expect(screen.getByText(ONCHAIN_TAB_EMPTY)).toBeInTheDocument();
     expect(container.querySelector(".bcc-panel")).toBeNull();
     expect(screen.queryByText(/LAST SYNCED/)).toBeNull();
   });
 
   it("empty but synced: the line, and LAST SYNCED still says when", () => {
-    render(<OnchainSignalsBlock signals={{ ...BARE, last_fetched_at: "2026-11-30T10:00:00Z" }} />);
+    render(<OnchainSignalsBlock signals={{ ...BARE, last_fetched_at: "2026-11-30T10:00:00Z" }} chainSlug={null} />);
     expect(screen.getByText(ONCHAIN_TAB_EMPTY)).toBeInTheDocument();
     expect(screen.getByText(/LAST SYNCED/)).toBeInTheDocument();
   });
 
   it("the empty line is a statement of absence: no figure and no pressure", () => {
-    expect(ONCHAIN_TAB_EMPTY).toBe("No stake or uptime figures yet.");
+    expect(ONCHAIN_TAB_EMPTY).toBe("No stake figures yet.");
     expect(ONCHAIN_TAB_EMPTY).not.toMatch(/\d/);
   });
 });
@@ -140,11 +151,11 @@ describe("the tab takes the theme's tokens, not the cream cardstock", () => {
   );
 
   it("the cells are theme surface and theme text, the hairlines the theme border", () => {
-    render(<OnchainSignalsBlock signals={FULL} />);
-    const cell = screen.getByText("RECENT UPTIME").parentElement as HTMLElement;
+    render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
+    const cell = screen.getByText("TOTAL STAKE").parentElement as HTMLElement;
     expect(cell.className).toContain("bg-bcc-surface");
-    expect(screen.getByText("RECENT UPTIME").className).toContain("text-bcc-text-secondary");
-    expect(screen.getByText("99.90%").className).toContain("text-bcc-text");
+    expect(screen.getByText("TOTAL STAKE").className).toContain("text-bcc-text-secondary");
+    expect(screen.getByText("1.5M").className).toContain("text-bcc-text");
     const grid = cell.parentElement as HTMLElement;
     expect(grid.getAttribute("style") ?? "").toContain("var(--bcc-border)");
   });
@@ -158,13 +169,14 @@ describe("the tab takes the theme's tokens, not the cream cardstock", () => {
 });
 
 describe("phone layout: never more than two columns, no empty hairline block, nothing clipped", () => {
-  const ONE: OnchainSignals = { ...BARE, uptime_30d: 0.999 };
-  const TWO: OnchainSignals = { ...ONE, total_stake: "1500000" };
-  const THREE: OnchainSignals = { ...TWO, self_stake: "25000" };
-  const FOUR: OnchainSignals = { ...THREE, jailed_count: 2 };
+  // Three cells are the most the tab can show while the uptime cell is
+  // hidden; the four-cell layout is pinned in `onchain-uptime-switch.test.tsx`.
+  const ONE: OnchainSignals = { ...BARE, total_stake: "1500000" };
+  const TWO: OnchainSignals = { ...ONE, self_stake: "25000" };
+  const THREE: OnchainSignals = { ...TWO, jailed_count: 2 };
 
   function gridOf(signals: OnchainSignals) {
-    const { container } = render(<OnchainSignalsBlock signals={signals} />);
+    const { container } = render(<OnchainSignalsBlock signals={signals} chainSlug={null} />);
     const grid = container.querySelector(".bcc-panel") as HTMLElement;
     return { grid, cells: Array.from(grid.children) as HTMLElement[] };
   }
@@ -173,7 +185,6 @@ describe("phone layout: never more than two columns, no empty hairline block, no
     ["one cell", ONE, 1, "1"],
     ["two cells", TWO, 2, "2"],
     ["three cells", THREE, 3, "2"],
-    ["four cells", FOUR, 4, "2"],
   ] as const)("%s: %s columns from sm, never above %s below it", (_name, signals, count, phone) => {
     const { grid, cells } = gridOf(signals);
     expect(cells).toHaveLength(count);
@@ -190,7 +201,7 @@ describe("phone layout: never more than two columns, no empty hairline block, no
   });
 
   it("a single cell, and an even count, span nothing", () => {
-    for (const signals of [ONE, TWO, FOUR]) {
+    for (const signals of [ONE, TWO]) {
       const { cells } = gridOf(signals);
       expect(cells.every((c) => !c.className.includes("col-span"))).toBe(true);
       cleanup();
@@ -198,7 +209,7 @@ describe("phone layout: never more than two columns, no empty hairline block, no
   });
 
   it("every cell may shrink and its text wraps inside it, so a long value is never cut off", () => {
-    const { cells } = gridOf({ ...FOUR, total_stake: "123456789012345678901234567890.123456" });
+    const { cells } = gridOf({ ...THREE, total_stake: "123456789012345678901234567890.123456" });
     for (const cell of cells) {
       expect(cell.className).toContain("min-w-0");
       for (const text of Array.from(cell.children)) {

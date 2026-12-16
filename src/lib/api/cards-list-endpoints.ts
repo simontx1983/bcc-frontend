@@ -12,13 +12,10 @@
  * back, just with permissions locked.
  */
 
-import { bccFetchAsClient } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import type { CardsListQueryParams, CardsListResponse } from "@/lib/api/types";
 
-export function getCardsList(
-  params: CardsListQueryParams,
-  signal?: AbortSignal
-): Promise<CardsListResponse> {
+function cardsListPath(params: CardsListQueryParams): string {
   const search = new URLSearchParams();
 
   if (params.kind !== undefined) {
@@ -53,10 +50,24 @@ export function getCardsList(
   }
 
   const qs = search.toString();
-  const path = qs === "" ? "cards" : `cards?${qs}`;
+  return qs === "" ? "cards" : `cards?${qs}`;
+}
 
-  return bccFetchAsClient<CardsListResponse>(path, {
+export function getCardsList(
+  params: CardsListQueryParams,
+  signal?: AbortSignal
+): Promise<CardsListResponse> {
+  return bccFetchAsClient<CardsListResponse>(cardsListPath(params), {
     method: "GET",
     ...(signal !== undefined ? { signal } : {}),
   });
+}
+
+/**
+ * ANONYMOUS server-side read of the same list, so its cards are in the
+ * page's HTML. It takes no token: the answer goes into a Data Cache entry
+ * every signed-out reader shares.
+ */
+export function getCardsListAnon(params: CardsListQueryParams, revalidate: number): Promise<CardsListResponse> {
+  return bccFetch<CardsListResponse>(cardsListPath(params), { method: "GET", token: null, revalidate });
 }

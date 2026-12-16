@@ -5,22 +5,24 @@
  */
 
 import type { OnchainSignals } from "@/lib/api/types";
+import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
 
 /**
  * OnchainSignalsStrip — front-face status indicator for a validator
- * card. Surfaces only the two signals a viewer needs to size up the
- * operator at a glance: chain status (active / jailed / inactive)
- * and 30-day uptime.
+ * card. Surfaces the one signal a viewer needs to size up the
+ * operator at a glance: chain status (active / jailed / inactive).
+ * The 30-day uptime figure is left out while the server's figure is not
+ * reliable enough to show (`SHOW_VALIDATOR_UPTIME`).
  *
- * The richer data (self stake, commission, voting rank, delegators,
+ * The richer data (self stake, commission, rank by stake, delegators,
  * total stake, jailed events) lives on the BACK face of the card —
  * a flip surfaces it inline, and the full breakdown also renders on
  * /v/[slug] in EntityProfile. This strip is the "should I keep
  * reading?" prompt; the back is the "ok, tell me more."
  *
- * Hides itself entirely when both status and uptime are missing
- * (transient indexer state). Renders status alone when uptime is
- * still null — partial data is still useful.
+ * Hides itself entirely when the status is missing (transient indexer
+ * state).
  */
 export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
   const segments: string[] = [];
@@ -37,7 +39,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
     segments.push(statusLabel);
   }
 
-  if (signals.uptime_30d !== null) {
+  if (SHOW_VALIDATOR_UPTIME && signals.uptime_30d !== null) {
     segments.push(`${(signals.uptime_30d * 100).toFixed(1)}% UPTIME`);
   }
 
@@ -76,10 +78,10 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
  * a partially-enriched validator doesn't show "—%" placeholders.
  *
  * Sits beneath card.stats on the back face. The front-face strip
- * carries status + uptime; this list carries commission, self stake,
- * voting rank, total stake, delegators, and jailed-events count.
+ * carries the status; this list carries commission, self stake,
+ * rank by stake, total stake, delegators, and jailed-events count.
  */
-export function OnchainStatsList({ signals }: { signals: OnchainSignals }) {
+export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
   const rows: Array<{ key: string; label: string; value: string }> = [];
 
   if (signals.commission_rate !== null) {
@@ -99,7 +101,7 @@ export function OnchainStatsList({ signals }: { signals: OnchainSignals }) {
   if (signals.voting_power_rank !== null) {
     rows.push({
       key: "rank",
-      label: "Voting Rank",
+      label: rankLabel(chainSlug),
       value: `#${signals.voting_power_rank}`,
     });
   }
@@ -113,14 +115,14 @@ export function OnchainStatsList({ signals }: { signals: OnchainSignals }) {
   if (signals.delegator_count !== null) {
     rows.push({
       key: "delegators",
-      label: "Delegators",
+      label: delegatorCountLabel(chainSlug),
       value: signals.delegator_count.toLocaleString(),
     });
   }
   if (signals.jailed_count !== null && signals.jailed_count > 0) {
     rows.push({
       key: "jailed",
-      label: "Jailed Events",
+      label: jailedCountLabel(chainSlug),
       value: signals.jailed_count.toLocaleString(),
     });
   }

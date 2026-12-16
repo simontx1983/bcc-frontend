@@ -1,8 +1,10 @@
 /**
  * The validator's on-chain figures, split so that nothing shows twice on one
  * screen: the Facts side card (always visible) shows Status, Commission,
- * Voting rank and Delegators; the On-chain tab shows every cell Facts does
- * not (Uptime, Total stake, Self stake, Jailed events) and LAST SYNCED.
+ * Rank by stake and Delegators; the On-chain tab shows every cell Facts does
+ * not (Total stake, Self stake, Jailed events) and LAST SYNCED. The uptime
+ * cell is left out while the server's figure is not reliable enough to show
+ * (`SHOW_VALIDATOR_UPTIME`).
  * `FACT_CELL_KEYS` is the one list: the tab is "everything else", so the two
  * can never drift into repeating a figure. The "Jailed on-chain" warning chip
  * links to Facts, which holds the Status cell.
@@ -14,16 +16,19 @@
 
 import type { CSSProperties } from "react";
 
+import { cardChainSlug } from "@/components/cards/card-face-stats";
 import type { Card, OnchainSignals } from "@/lib/api/types";
+import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
 
 /**
  * What the tab says when the server sent none of the figures Facts does not
- * already show (uptime, total stake, self stake, jailed events): an honest
+ * already show (total stake, self stake, jailed events): an honest
  * line, not an empty box, and never a number of its own. It lives here, not
  * in lib/copy/, because the cadence-pressure guard scans src/components and
  * src/lib/copy.ts but not that folder.
  */
-export const ONCHAIN_TAB_EMPTY = "No stake or uptime figures yet.";
+export const ONCHAIN_TAB_EMPTY = "No stake figures yet.";
 
 interface OnchainCell {
   key: string;
@@ -32,7 +37,7 @@ interface OnchainCell {
 }
 
 /**
- * The Facts block: a validator's status, commission, voting rank and
+ * The Facts block: a validator's status, commission, rank by stake and
  * delegator count, formatted as every on-chain cell is (onchainCells). Never
  * stake amounts or dates. No chain row until page cards carry a chain field
  * (see the header chips).
@@ -41,19 +46,19 @@ export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commissio
 
 export function entityFacts(card: Card): Array<{ label: string; value: string }> {
   if (card.onchain_signals == null) return [];
-  return onchainCells(card.onchain_signals)
+  return onchainCells(card.onchain_signals, cardChainSlug(card))
     .filter((cell) => FACT_CELL_KEYS.has(cell.key))
     .map((cell) => ({ label: cell.label, value: cell.value }));
 }
 
-/** The On-chain tab's cells: every cell Facts does not show. */
-export function onchainTabCells(signals: OnchainSignals): OnchainCell[] {
-  return onchainCells(signals).filter((cell) => !FACT_CELL_KEYS.has(cell.key));
+/** The On-chain tab's cells: every cell Facts does not show. `chainSlug` picks the chain's own words for the counts. */
+export function onchainTabCells(signals: OnchainSignals, chainSlug: string | null): OnchainCell[] {
+  return onchainCells(signals, chainSlug).filter((cell) => !FACT_CELL_KEYS.has(cell.key));
 }
 
 // ─────────────────────────────────────────────────────────────────────
 // OnchainSignalsBlock — table-shaped breakdown of the on-chain data Facts
-// does not show (uptime, stake, self stake, jailed events, last refresh);
+// does not show (stake, self stake, jailed events, last refresh);
 // lives in the On-chain tab.
 //
 // Each cell self-hides when its value is null so a partially-enriched
@@ -62,12 +67,12 @@ export function onchainTabCells(signals: OnchainSignals): OnchainCell[] {
 // ─────────────────────────────────────────────────────────────────────
 
 /** Every on-chain cell, keyed, in display order. Facts takes `FACT_CELL_KEYS`; the tab takes the rest. */
-function onchainCells(signals: OnchainSignals): OnchainCell[] {
+function onchainCells(signals: OnchainSignals, chainSlug: string | null): OnchainCell[] {
   const cells: OnchainCell[] = [];
 
   cells.push({ key: "status", label: "Status", value: formatStatus(signals.status) });
 
-  if (signals.uptime_30d !== null) {
+  if (SHOW_VALIDATOR_UPTIME && signals.uptime_30d !== null) {
     cells.push({
       key: "uptime", label: "Recent uptime",
       value: `${(signals.uptime_30d * 100).toFixed(2)}%`,
@@ -81,7 +86,7 @@ function onchainCells(signals: OnchainSignals): OnchainCell[] {
   }
   if (signals.voting_power_rank !== null) {
     cells.push({
-      key: "rank", label: "Voting Rank",
+      key: "rank", label: rankLabel(chainSlug),
       value: `#${signals.voting_power_rank}`,
     });
   }
@@ -99,21 +104,21 @@ function onchainCells(signals: OnchainSignals): OnchainCell[] {
   }
   if (signals.delegator_count !== null) {
     cells.push({
-      key: "delegators", label: "Delegators",
+      key: "delegators", label: delegatorCountLabel(chainSlug),
       value: signals.delegator_count.toLocaleString(),
     });
   }
   if (signals.jailed_count !== null && signals.jailed_count > 0) {
     cells.push({
-      key: "jailed", label: "Jailed Events",
+      key: "jailed", label: jailedCountLabel(chainSlug),
       value: signals.jailed_count.toLocaleString(),
     });
   }
   return cells;
 }
 
-export function OnchainSignalsBlock({ signals }: { signals: OnchainSignals }) {
-  const cells = onchainTabCells(signals);
+export function OnchainSignalsBlock({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
+  const cells = onchainTabCells(signals, chainSlug);
 
   return (
     <>

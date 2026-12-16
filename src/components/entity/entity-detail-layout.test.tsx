@@ -330,7 +330,7 @@ describe("4. the side column", () => {
     const facts = screen.getByRole("region", { name: "Facts" });
     const text = facts.textContent ?? "";
     for (const fact of ["Active", "5.00%", "#12", "340"]) expect(text).toContain(fact);
-    expect(text).not.toMatch(/Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
+    expect(text).not.toMatch(/(Total|Self) Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
   });
 
   it("no About block for an empty bio; no Facts for a page with no on-chain data", () => {
@@ -366,8 +366,9 @@ describe("5. tabs", () => {
     renderPage(card());
     fireEvent.click(screen.getByRole("tab", { name: "On-chain" }));
     const panel = screen.getByRole("tabpanel");
-    // The figures Facts does not show (SIGNALS: uptime, total stake, self stake).
-    expect(within(panel).getByText("RECENT UPTIME")).toBeInTheDocument();
+    // The figures Facts does not show (SIGNALS: total stake, self stake). The
+    // uptime cell is hidden while the server's figure is not reliable.
+    expect(within(panel).queryByText("RECENT UPTIME")).toBeNull();
     expect(within(panel).getByText("TOTAL STAKE")).toBeInTheDocument();
     expect(within(panel).getByText("SELF STAKE")).toBeInTheDocument();
     cleanup();
