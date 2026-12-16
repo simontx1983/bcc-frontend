@@ -17,7 +17,7 @@ import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { deriveBodySummary } from "@/components/feed/postBody";
 import { presentationTitle, shortenName } from "@/lib/format";
-import { readMentions, textWithMentions } from "@/lib/format/mentions";
+import { readMentions, textWithMentions } from "@/lib/format/stored-text";
 import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { FeedItem } from "@/lib/api/types";

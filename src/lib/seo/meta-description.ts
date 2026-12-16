@@ -17,7 +17,7 @@
  */
 
 import { shortenName, stripUnshowable } from "@/lib/format";
-import { decodeHtmlEntities } from "@/lib/format/mentions";
+import { decodeHtmlEntities } from "@/lib/format/stored-text";
 
 /** The longest description emitted whole. */
 export const META_DESCRIPTION_MAX = 160;
