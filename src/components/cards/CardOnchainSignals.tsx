@@ -63,7 +63,7 @@ export function OnchainSignalsStrip({ signals, chainSlug }: { signals: OnchainSi
         }
       />
       <span
-        className="bcc-mono overflow-hidden text-ellipsis whitespace-nowrap text-[10px] tracking-[0.18em]"
+        className="bcc-mono overflow-hidden text-ellipsis whitespace-nowrap text-[10px] tracking-[0.12em]"
         style={{ color: "var(--bcc-text-secondary)" }}
       >
         {segments.join(" · ")}
