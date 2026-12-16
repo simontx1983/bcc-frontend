@@ -37,6 +37,19 @@ describe("buildPostMetadata", () => {
     expect(await post("photo", {})).toEqual({ title: "Post by Dianna", description: "A post by Dianna on Blue Collar Crypto." });
   });
 
+  it("our own line for an automatic post is never quoted as the member's words", async () => {
+    expect(await post("watch_batch", { card_count: 2 })).toEqual({
+      title: "Post by Dianna",
+      description: "Dianna on Blue Collar Crypto: Started watching 2 cards.",
+    });
+    expect((await post("dispute_signed", {})).description).toBe("Dianna on Blue Collar Crypto: Signed a dispute.");
+    expect((await post("dispute_signed", { reason: "The review is about another page." })).title).toBe("Dianna: “The review is about another page.”");
+  });
+
+  it("a photo's caption is the member's words", async () => {
+    expect((await post("photo", { caption: "New rack." })).title).toBe("Dianna: “New rack.”");
+  });
+
   it("a review quotes the review, or names the page", async () => {
     expect((await post("review", { text: "Solid.", page_name: "Anvil" })).title).toBe("Dianna: “Solid.”");
     expect((await post("review", { page_name: "Anvil" })).description).toBe("Dianna reviewed Anvil on Blue Collar Crypto.");

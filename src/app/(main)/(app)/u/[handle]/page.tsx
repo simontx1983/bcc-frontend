@@ -156,7 +156,8 @@ export async function generateMetadata({
     isIndexableEnvironment() && profileIsIndexable(profile);
 
   return {
-    title,
+    // Whole: it names the site, so the root template must not add it again.
+    title: { absolute: title },
     description,
     alternates: { canonical },
     ...(indexable ? {} : { robots: { index: false, follow: false } }),

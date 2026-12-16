@@ -102,10 +102,15 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
   };
 }
 
-/** The post's own words on one line, or "" when it has none. */
-function postWords(item: FeedItem): string {
-  const words = item.post_kind === "review" ? readString(item.body, "text") ?? "" : deriveBodySummary(item);
-  return words.replace(/\s+/g, " ").trim();
+/**
+ * The words its author wrote, on one line, or "" when there are none. Never
+ * our own line for an automatic post ("Started watching 2 cards."), which in
+ * quotation marks would read as theirs.
+ */
+function postWords({ post_kind, body }: FeedItem): string {
+  const words =
+    readString(body, "text") ?? readString(body, "caption") ?? (post_kind === "dispute_signed" ? readString(body, "reason") : null);
+  return (words ?? "").replace(/\s+/g, " ").trim();
 }
 
 function derivePostDescription(item: FeedItem, authorName: string): string {
@@ -123,7 +128,8 @@ function derivePostDescription(item: FeedItem, authorName: string): string {
 
   const pageName = item.post_kind === "review" ? readString(body, "page_name") : null;
   if (pageName !== null) return metaDescription(`${authorName} reviewed ${pageName} on ${SITE_NAME}.`);
-  return `A post by ${authorName} on ${SITE_NAME}.`;
+  const ours = deriveBodySummary(item);
+  return ours !== "" ? metaDescription(`${authorName} on ${SITE_NAME}: ${ours}`) : `A post by ${authorName} on ${SITE_NAME}.`;
 }
 
 function readString(body: Record<string, unknown>, key: string): string | null {
