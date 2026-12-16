@@ -97,7 +97,6 @@ function mainTags(file: string): Array<Record<string, string>> {
 }
 
 const SHELLS = [
-  "src/app/(legal)/layout.tsx",
   "src/app/(main)/(detail)/layout.tsx",
   "src/app/(main)/(marketing)/layout.tsx",
   "src/components/errors/AppErrorPage.tsx",

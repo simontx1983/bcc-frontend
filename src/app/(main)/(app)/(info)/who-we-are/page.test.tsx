@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/landing/MarketingHeaderCta", () => ({ MarketingHeaderCta: () => null }));
 vi.mock("@/components/layout/ThemeSwitcher", () => ({ ThemeSwitcher: () => null }));
+vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.io" }));
 vi.mock("@/components/seo/StructuredData", () => ({ StructuredData: () => null }));
 
-import MarketingLayout from "../layout";
+import MarketingLayout from "@/app/(main)/(marketing)/layout";
 import WhoWeArePage, { metadata } from "./page";
 
 afterEach(cleanup);

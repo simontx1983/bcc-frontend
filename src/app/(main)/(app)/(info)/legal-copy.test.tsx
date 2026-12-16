@@ -19,6 +19,8 @@ import CookiesPage from "./cookies/page";
 import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
 
+vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.io" }));
+vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: () => true }));
 vi.mock("@/components/analytics/AnalyticsConsentControl", () => ({
   AnalyticsConsentControl: () => null,
 }));

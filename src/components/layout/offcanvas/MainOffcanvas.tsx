@@ -350,6 +350,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
                 key={item.href}
                 href={item.href as Route}
                 onClick={onClose}
+                aria-current={pathname === item.href ? "page" : undefined}
                 className="bcc-legal-link inline-flex min-h-[44px] items-center"
               >
                 {item.label}

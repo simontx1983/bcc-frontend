@@ -1,15 +1,15 @@
-import type { Metadata } from "next";
-
 import { AnalyticsConsentControl } from "@/components/analytics/AnalyticsConsentControl";
 import { LegalDoc, LegalSection, LegalP, LegalUL } from "@/components/legal/LegalDoc";
+import { BODY_CLASS, MEASURE_CLASS, TEXT_LINK_CLASS } from "@/components/long-page/frame";
 import { LEGAL } from "@/lib/legal/config";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = staticPageMetadata({
   title: "Cookie Policy",
-  description: 
+  description:
     "The cookies and browser storage Blue Collar Crypto uses, what each kind is for, and how to manage them.",
-  alternates: { canonical: "/cookies" },
-};
+  path: "/cookies",
+});
 
 interface StorageRow {
   name: string;
@@ -21,12 +21,19 @@ interface StorageRow {
 const STORAGE: StorageRow[] = [
   { name: "Session token", type: "Cookie (HttpOnly)", purpose: "Keeps you signed in and secures authenticated requests.", category: "Strictly necessary" },
   { name: "CSRF token", type: "Cookie", purpose: "Protects sign-in and session actions against cross-site request forgery.", category: "Strictly necessary" },
+  { name: "Sign-in return address", type: "Cookie", purpose: "Set while you sign in: remembers which page to return to and, with Google or X, checks that the reply matches your request.", category: "Strictly necessary" },
+  { name: "Sign-in and email steps", type: "Session storage", purpose: "Holds a short-lived code during two-step sign-in, or your email address while you confirm it. Gone when you close the tab.", category: "Strictly necessary" },
   { name: "Theme preference", type: "Local storage", purpose: "Remembers your light/dark theme choice.", category: "Functional" },
   { name: "Sidebar state", type: "Local storage", purpose: "Remembers whether you collapsed the navigation sidebar.", category: "Functional" },
   { name: "Fraud-check flag", type: "Session storage", purpose: "Records that this session already ran the once-per-session fraud-prevention device check, so it is not repeated.", category: "Functional" },
   { name: "Intro animation flag", type: "Session storage", purpose: "Records that this browser tab already showed the opening logo animation, so it isn't shown again.", category: "Functional" },
   { name: "Draft autosave", type: "Local storage", purpose: "Temporarily saves long-form drafts you are writing so you don't lose them.", category: "Functional" },
   { name: "Analytics choice", type: "Local storage", purpose: "Remembers whether you allowed or declined product analytics on this browser.", category: "Functional" },
+  { name: "Recent searches", type: "Local storage", purpose: "Your last 5 searches, so you can run one again.", category: "Functional" },
+  { name: "Tours and setup progress", type: "Local and session storage", purpose: "Which tips and setup steps you have seen, finished or dismissed, so they aren't shown again.", category: "Functional" },
+  { name: "Account setup notes", type: "Session storage", purpose: "The recovery email you entered during setup, and the page to take you to afterwards. Gone when you close the tab.", category: "Functional" },
+  { name: "View choices", type: "Local and session storage", purpose: "Whether you view watcher lists as a list or a grid, and that you closed the communities window.", category: "Functional" },
+  { name: "Notification ID", type: "Local storage", purpose: "Set only if you turn on push notifications: identifies this browser's subscription so it can be removed.", category: "Functional" },
   { name: "Sign-up analytics marker", type: "Session storage", purpose: "Set only if you allow product analytics, when you create an account: holds which sign-up method you used (password, Google, X or wallet) until the next page, which reports it and deletes it. Also deleted when you sign out.", category: "Analytics (opt-in)" },
   { name: "PostHog analytics (ph_…)", type: "Cookie and local storage", purpose: "Set only if you allow product analytics: an analytics identifier and session state used by PostHog. Cleared when you turn analytics off, apart from a small marker PostHog keeps to record that analytics is off.", category: "Analytics (opt-in)" },
 ];
@@ -57,33 +64,18 @@ export default function CookiesPage() {
       </LegalSection>
 
       <LegalSection n={3} heading="Storage we use">
-        <div className="overflow-x-auto">
-          <table className="mt-1 w-full border-collapse text-left" style={{ fontSize: "13px" }}>
-            <thead>
-              <tr className="border-b border-[var(--bcc-border)]">
-                {["Name", "Type", "Purpose", "Category"].map((h) => (
-                  <th
-                    key={h}
-                    className="bcc-mono py-2 pr-4 text-[var(--bcc-text-secondary)]"
-                    style={{ fontSize: "10px", letterSpacing: "0.16em", verticalAlign: "bottom" }}
-                  >
-                    {h.toUpperCase()}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {STORAGE.map((row) => (
-                <tr key={row.name} className="border-b border-dashed border-[var(--bcc-border-light)] align-top">
-                  <td className="py-3 pr-4 text-[var(--bcc-text)]" style={{ lineHeight: 1.5 }}>{row.name}</td>
-                  <td className="py-3 pr-4 text-[var(--bcc-text-secondary)]" style={{ lineHeight: 1.5 }}>{row.type}</td>
-                  <td className="py-3 pr-4 text-[var(--bcc-text-secondary)]" style={{ lineHeight: 1.5, minWidth: 220 }}>{row.purpose}</td>
-                  <td className="py-3 pr-2 text-[var(--bcc-text-secondary)]" style={{ lineHeight: 1.5 }}>{row.category}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {/* A list, not a table: four columns do not fit a phone. */}
+        <ul className={MEASURE_CLASS}>
+          {STORAGE.map((row) => (
+            <li key={row.name} className="border-t border-dashed border-bcc-border py-4 first:border-t-0 first:pt-0 last:pb-0">
+              <h3 className="font-semibold text-bcc-text">{row.name}</h3>
+              <p className={`mt-1 ${BODY_CLASS}`}>{row.purpose}</p>
+              <p className="bcc-mono mt-1 text-[12px] text-bcc-text-secondary">
+                {row.type} · {row.category}
+              </p>
+            </li>
+          ))}
+        </ul>
       </LegalSection>
 
       <LegalSection n={4} heading="Third-party services">
@@ -117,7 +109,7 @@ export default function CookiesPage() {
         <LegalP>
           We may update this Cookie Policy as the Service evolves. We will update
           the effective date when we do. Questions? Contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className={TEXT_LINK_CLASS}>{LEGAL.privacyEmail}</a>.
         </LegalP>
       </LegalSection>
     </LegalDoc>
