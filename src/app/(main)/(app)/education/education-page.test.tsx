@@ -1,0 +1,49 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.io" }));
+vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: () => true }));
+
+const { default: EducationPage, metadata } = await import("./page");
+
+afterEach(cleanup);
+
+const href = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+
+describe("/education", () => {
+  it("has the approved heading once, as the page heading and the search title", () => {
+    render(<EducationPage />);
+    const heading = "Crypto staking guides: start here, then pick your chain";
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
+    expect(metadata.title).toEqual({ absolute: heading });
+    expect(metadata.alternates?.canonical).toBe("/education");
+  });
+
+  it("groups the guides under second-level headings, each whole name a link", () => {
+    render(<EducationPage />);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Start here",
+      "Staking on each chain",
+      "For operators",
+    ]);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    expect(href("What is a validator?")).toBe("/what-is-a-validator");
+    expect(href("Staking ATOM on Cosmos Hub")).toBe("/staking/cosmos");
+    expect(href("Staking OSMO on Osmosis")).toBe("/staking/osmosis");
+    expect(href("Staking AKT on Akash")).toBe("/staking/akash");
+    expect(href("Do you run a validator?")).toBe("/for-validators");
+    expect(href("See all validators")).toBe("/explore");
+  });
+
+  it("shows the breadcrumb Home / Education, and no other structured data", () => {
+    const { container } = render(<EducationPage />);
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(within(crumbs).getByText("Education")).toHaveAttribute("aria-current", "page");
+    const scripts = container.querySelectorAll('script[type="application/ld+json"]');
+    expect(scripts).toHaveLength(1);
+    const data = JSON.parse(scripts[0]!.textContent ?? "") as { "@type": string; itemListElement: { name: string }[] };
+    expect(data["@type"]).toBe("BreadcrumbList");
+    expect(data.itemListElement.map((c) => c.name)).toEqual(["Home", "Education"]);
+  });
+});
