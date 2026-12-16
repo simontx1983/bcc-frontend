@@ -103,7 +103,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
 
 describe("the On-chain tab block", () => {
   it("shows its cells with the server's figures, formatted only, and LAST SYNCED", () => {
-    render(<OnchainSignalsBlock signals={FULL} chainSlug="cosmos" />);
+    render(<OnchainSignalsBlock signals={{ ...FULL, status: "inactive" }} chainSlug="cosmos" />);
     expect(screen.queryByText("RECENT UPTIME")).toBeNull();
     expect(screen.queryByText("99.90%")).toBeNull();
     expect(screen.getByText("1.5M")).toBeInTheDocument();

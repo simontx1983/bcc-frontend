@@ -102,6 +102,8 @@ const THOR_SIGNALS: OnchainSignals = {
 /** A Cosmos validator: the same shape, the words as before. */
 const COSMOS_SIGNALS: OnchainSignals = {
   ...THOR_SIGNALS,
+  // A locked-out validator is never active.
+  status: "inactive",
   uptime_30d: 0.998,
   delegator_count: 340,
   jailed_count: 1,
@@ -169,7 +171,7 @@ describe("the shared words", () => {
   });
 
   it("a Cosmos lockout is a yes, never a count; nothing to say draws no line", () => {
-    for (const slug of ["cosmos", "osmosis"]) {
+    for (const slug of ["cosmos", "osmosis", "akash", "juno", "injective", "jackal", "cryptoorgchain", "dungeon"]) {
       expect(jailedCountRow(slug, 1, "inactive")).toEqual({ label: "Locked out now", value: "Yes" });
     }
     for (const count of [0, null]) {
@@ -179,11 +181,27 @@ describe("the shared words", () => {
     }
   });
 
-  it("with no chain known, a lockout is claimed only when the figure can be one", () => {
-    expect(jailedCountRow(null, 1, "inactive")).toEqual({ label: "Locked out now", value: "Yes" });
-    // Slash points on a claimed THORChain page: never called a lockout.
-    expect(jailedCountRow(null, 1, "active")).toEqual({ label: "Jailed Events", value: "1" });
+  it("with no chain named, a lockout is never claimed, not even for a 1", () => {
+    // It could be one slash point on a claimed THORChain page.
+    for (const status of ["inactive", "jailed", "active", "unknown", null] as const) {
+      expect(jailedCountRow(null, 1, status)).toEqual({ label: "Jailed Events", value: "1" });
+    }
     expect(jailedCountRow(null, 150, "inactive")).toEqual({ label: "Jailed Events", value: "150" });
+  });
+
+  it("an unknown status never claims a lockout: the stored figure may be old", () => {
+    for (const slug of ["cosmos", "osmosis", "injective"]) {
+      expect(jailedCountRow(slug, 1, "unknown")).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, null)).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, "active")).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, "jailed")).toEqual({ label: "Locked out now", value: "Yes" });
+    }
+  });
+
+  it("only a Cosmos-type chain can claim one", () => {
+    for (const slug of ["near", "polkadot", "solana", "a-new-chain", ""]) {
+      expect(jailedCountRow(slug, 1, "inactive")).toEqual({ label: "Jailed Events", value: "1" });
+    }
   });
 
   it("the card's chain slug: the crest first, else the claim target, else none", () => {

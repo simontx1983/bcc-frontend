@@ -132,7 +132,7 @@ describe("a card whose payload carries an uptime figure", () => {
   });
 
   it("On-chain tab: stake and the lockout line stay, the uptime cell is gone", () => {
-    const { container } = render(<OnchainSignalsBlock signals={SIGNALS} chainSlug="cosmos" />);
+    const { container } = render(<OnchainSignalsBlock signals={{ ...SIGNALS, status: "inactive" }} chainSlug="cosmos" />);
     expect(screen.getByText("TOTAL STAKE")).toBeInTheDocument();
     expect(screen.getByText("SELF STAKE")).toBeInTheDocument();
     expect(screen.getByText("LOCKED OUT NOW")).toBeInTheDocument();
