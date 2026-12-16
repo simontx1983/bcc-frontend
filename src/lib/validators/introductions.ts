@@ -44,6 +44,8 @@ export interface IntroductionLinkRow {
 }
 
 export interface IntroductionQuestion extends LongQuestion {
+  /** Words only: `{commission}` is filled into the string. */
+  readonly answer: string;
   /** In `answer`, `{commission}` is the card's commission; without one the question is left out. */
   readonly onlyAtRankOne?: boolean;
   /** Points to the chain's record: shown only beside `recordSentence` or the block. */
