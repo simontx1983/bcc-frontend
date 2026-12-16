@@ -41,6 +41,9 @@ export const ANALYTICS_DENIED_ROUTES: readonly string[] = [
   "/signout",
   "/api/auth",
   "/messages",
+  // The GitHub / X link flow returns here with a one-time ticket in the
+  // fragment (components/oauth/ConnectReturn): no event, vital or URL leaves.
+  "/connect/return",
 ];
 
 /** Properties PostHog fills with a URL or a path. Always stripped. */
