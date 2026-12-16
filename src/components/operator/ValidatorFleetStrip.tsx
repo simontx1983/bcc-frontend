@@ -13,7 +13,7 @@
  */
 
 import type { MeValidatorPageRow } from "@/lib/api/me-validator-pages-endpoints";
-import { summarizeFleet } from "@/components/operator/fleet-summary";
+import { reportedStatusWords, summarizeFleet } from "@/components/operator/fleet-summary";
 
 export const FLEET_REPORTED_NOTE = "This is what each chain last reported. It may have changed since.";
 
@@ -53,7 +53,7 @@ export function ValidatorFleetStrip({ rows }: { rows: readonly MeValidatorPageRo
             {index > 0 && <>&nbsp;//&nbsp;</>}
             {entry.count}
             {NBSP}
-            {entry.status}
+            {reportedStatusWords(entry.status)}
           </span>
         ))}
       </p>
