@@ -142,6 +142,17 @@ describe("what depends on a figure", () => {
     ]);
   });
 
+  it("hides the Allnodes answer if its record sentence is taken out to be corrected", () => {
+    const allnodes = entry(ALLNODES) as { recordSentence?: string };
+    const sentence = allnodes.recordSentence ?? "";
+    delete allnodes.recordSentence;
+    try {
+      expect(questions(ALLNODES)).toEqual(["Is this the real Allnodes validator?"]);
+    } finally {
+      allnodes.recordSentence = sentence;
+    }
+  });
+
   it("says something about the record on six pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
