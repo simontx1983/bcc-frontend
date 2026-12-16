@@ -34,8 +34,12 @@
  *     the route's content has committed and its height is measurable —
  *     React Query serves the cached feed synchronously, so full height is
  *     present immediately).
+ *   - A column that has only just mounted is never reset to the top. It
+ *     starts there already, so any other position is the reader's own
+ *     scroll (made before the scripts loaded) or the browser's jump to a
+ *     #heading.
  *   - A first visit by a link to a heading (/page#heading) goes to the
- *     heading: resetting to the top would undo the browser's own jump.
+ *     heading, if the column is still at the top.
  */
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
@@ -57,6 +61,8 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
   // Kept in sync via the layout effect below so it's correct BEFORE any
   // post-navigation scroll event fires.
   const currentPath = useRef(pathname);
+  // The path the last run below was for; null until the column's first run.
+  const restoredPath = useRef<string | null>(null);
 
   // Continuously record the active path's scroll position.
   useEffect(() => {
@@ -83,10 +89,22 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
     const el = ref.current;
     if (el === null) return undefined;
     const saved = positions.get(pathname);
+    // The same path again is development's double run of the first one.
+    const justMounted = restoredPath.current === null || restoredPath.current === pathname;
+    restoredPath.current = pathname;
     const raf = requestAnimationFrame(() => {
-      const target = saved === undefined ? fragmentTarget(el) : null;
+      if (saved !== undefined) {
+        el.scrollTop = saved;
+        return;
+      }
+      if (justMounted && el.scrollTop > 0) {
+        // No scroll event will record a scroll made before the listener.
+        positions.set(pathname, el.scrollTop);
+        return;
+      }
+      const target = fragmentTarget(el);
       if (target !== null) target.scrollIntoView();
-      else el.scrollTop = saved ?? 0;
+      else if (!justMounted) el.scrollTop = 0;
     });
     return () => cancelAnimationFrame(raf);
   }, [pathname, ref]);
