@@ -1997,7 +1997,10 @@ export type NotificationKind =
   | "bcc_validator_owner_revoked"
   | "bcc_validator_owner_link_cancelled"
   | "bcc_validator_ownership_granted"
-  | "bcc_validator_ownership_removed";
+  | "bcc_validator_ownership_removed"
+  // Validator team. To the invitee: a member or BCC staff invited them to
+  // join a validator page's team. Bell only; the link opens their validator pages.
+  | "bcc_validator_team_invited";
 
 export interface NotificationActor {
   id: number;
@@ -5543,10 +5546,23 @@ export interface ValidatorTeamPageRef {
 }
 
 /**
- * GET /me/validator-pages/:pageId/team. This read-only screen renders the
- * page, the viewer's role and the roster. `can`, `requires_password_to_invite`
- * and `recovery` are part of the response but belong to the write screens;
- * they are left out of this type until those screens read them.
+ * What the viewer may do to their OWN membership on the team screen. Route
+ * 5's `can` also carries the power booleans and the invite and remove
+ * permissions; they belong to the management screens and are left out of
+ * this type until those screens read them. Each key is a permission
+ * triple: read it through `readPermission`, never object truthiness.
+ */
+export interface ValidatorTeamSelfCan {
+  leave: CardPermissionEntry;
+  set_visibility: CardPermissionEntry;
+}
+
+/**
+ * GET /me/validator-pages/:pageId/team. The screen renders the page, the
+ * viewer's role, the roster and the viewer's own membership controls.
+ * `requires_password_to_invite` and `recovery` are part of the response
+ * but belong to the management screens; they are left out of this type
+ * until those screens read them.
  */
 export interface ValidatorTeamResponse {
   page: ValidatorTeamPageRef;
@@ -5556,12 +5572,53 @@ export interface ValidatorTeamResponse {
     membership_id: number | null;
     show_publicly: boolean | null;
   };
+  can: ValidatorTeamSelfCan;
   /**
    * Representatives get the active members only (their own membership is
    * one of them); pending invites go to the owner and administrators
    * only. Rendered as sent.
    */
   items: ValidatorTeamMembership[];
+}
+
+/** Accept (and the management screens' re-confirm): the membership as it now stands. */
+export interface ValidatorTeamMembershipResponse {
+  membership: ValidatorTeamMembership;
+}
+
+/** POST /me/validator-pages/:pageId/team/leave. */
+export interface LeaveValidatorTeamResponse {
+  left: true;
+}
+
+/** PATCH /me/validator-pages/:pageId/team/visibility: body and response (the saved value). */
+export interface ValidatorTeamVisibility {
+  show_publicly: boolean;
+}
+
+/** One pending invite to the viewer (GET /me/team-invites). */
+export interface MyTeamInvite {
+  membership_id: number;
+  page: ValidatorTeamPageRef;
+  role: ValidatorTeamRole;
+  /** Null when staff added them (`added_by_staff`) or the account is gone. */
+  invited_by: AdminUserRef | null;
+  added_by_staff: boolean;
+  /** ISO 8601 UTC. */
+  invited_at: string;
+  /** ISO 8601 UTC. */
+  expires_at: string;
+}
+
+/** GET /me/team-invites; an empty page can carry `has_more: true`. */
+export interface MyTeamInvitesResponse {
+  items: MyTeamInvite[];
+  pagination: FeedPagination;
+}
+
+/** POST /me/team-invites/:membershipId/decline. */
+export interface DeclineTeamInviteResponse {
+  declined: true;
 }
 
 interface MyValidatorTeam {
@@ -6934,7 +6991,10 @@ export type BellEventType =
   | "bcc_validator_owner_revoked"
   | "bcc_validator_owner_link_cancelled"
   | "bcc_validator_ownership_granted"
-  | "bcc_validator_ownership_removed";
+  | "bcc_validator_ownership_removed"
+  // Validator team. To the invitee: a member or BCC staff invited them to
+  // join a validator page's team. Bell only; the link opens their validator pages.
+  | "bcc_validator_team_invited";
 
 export interface NotificationPrefs {
   email_digest: boolean;
