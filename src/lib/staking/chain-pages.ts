@@ -25,8 +25,13 @@
  * Injective: monthly, also the votes on the number of places (they have come
  * more often) and the bridge's 0.01% cut; every three months, the dated
  * validator figures and Injective Hub's address, where a wrong one could send
- * people to a fake site. The byline's date moves only when the whole page has
- * been re-checked.
+ * people to a fake site.
+ * NEAR: monthly, the epoch's length and the wait in hours (both measured from
+ * the network's speed), and whether the cut in new NEAR is in force yet (due
+ * about February 2027); every three months, that it still takes no stake, the
+ * dated fee figures, who could replace a validator's contract, and whether
+ * guides still give longer waits.
+ * The byline's date moves only when the whole page has been re-checked.
  *
  * Sentences that would need a live figure from our server (how many
  * validators are active, how many charge the same rate, hours offline) are
@@ -44,7 +49,7 @@ import type { Route } from "next";
 import type { LongBlock, LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
 
 /** The chains with a page: the same slugs as /explore?chain=. */
-export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot", "injective"] as const;
+export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot", "injective", "near"] as const;
 
 export type StakingChainSlug = (typeof STAKING_CHAIN_SLUGS)[number];
 
@@ -81,7 +86,8 @@ const HOW_TO_CHOOSE: LongNextLink = { href: "/how-to-choose-a-validator", label:
 const HOW_TO_CHOOSE_LINK: LongBlock = { kind: "link", ...HOW_TO_CHOOSE };
 
 /** At the end of each page's part on penalties. */
-const RISKS_LINK: LongBlock = { kind: "link", href: "/staking-risks", label: "Can you lose crypto by staking?" };
+const STAKING_RISKS_NEXT: LongNextLink = { href: "/staking-risks", label: "Can you lose crypto by staking?" };
+const RISKS_LINK: LongBlock = { kind: "link", ...STAKING_RISKS_NEXT };
 
 const COSMOS: StakingChainPage = {
   slug: "cosmos",
@@ -848,6 +854,168 @@ const INJECTIVE: StakingChainPage = {
   ],
 };
 
+const NEAR: StakingChainPage = {
+  slug: "near",
+  address: "near",
+  chainName: "NEAR",
+  heading: "Staking on NEAR: how long unstaking takes, and what to check",
+  description:
+    "Unstaking NEAR takes about 21 to 28 hours, not the two or three days many guides give. See how moving validators works, and why to check the fee again.",
+  intro: [
+    "Unstaking NEAR takes about a day, much less than many guides say. NEAR doesn't take stake as a penalty today, so your choice of validator is mostly about what you earn.",
+  ],
+  sections: [
+    {
+      heading: "Getting your NEAR back",
+      blocks: [
+        { kind: "p", text: ["It takes two steps, and the second one is yours to do:"] },
+        {
+          kind: "list",
+          ordered: true,
+          items: [
+            [{ strong: "Unstake." }, " Your NEAR stops earning, and a wait of about 21 to 28 hours begins."],
+            [
+              { strong: "Withdraw." },
+              " When the wait is over, send the NEAR back to your account. Until you do, it stays with the validator and earns nothing.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "NEAR measures time in epochs, which last about seven hours at today's speed. The wait is four epochs, counting the one you're in. Guides that give two or three days usually still count 12 hours for each.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Take care with a second request. If you unstake more from the same validator before you've withdrawn the first part, the wait starts again for all of it.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "If you change your mind, you can stake the waiting NEAR again with the same validator. You don't have to withdraw it first.",
+          ],
+        },
+        UNSTAKING_TIMES_LINK,
+      ],
+    },
+    {
+      heading: "Moving to another validator",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "There's no shortcut on NEAR. You unstake, wait, withdraw, and then stake with the new validator. Your NEAR earns nothing on the way, so it costs you about a day of rewards.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Where your NEAR goes",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Validators are the operators that run the network. On NEAR, each one has its own staking contract, a program that holds the coins of everyone staking with it. So staking means sending your NEAR to an exact address, usually one that ends in .poolv1.near or .pool.near. Check the whole address before you send, because the name at the front is chosen by whoever set it up.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "With NEAR's standard contract, the operator can't withdraw what you staked. That promise doesn't cover contracts written by someone else.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "What you could lose",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Not your stake, under today's rules: NEAR doesn't take it as a penalty. You can lose rewards, though. A validator that does too little of its work earns less or nothing, and NEAR can drop it from the active group. The operator can also pause staking, for maintenance for example. In either case you stop earning, but you can still unstake and withdraw.",
+          ],
+        },
+        {
+          kind: "p",
+          text: ["Penalties aren't the only risk: the market value of NEAR can rise or fall while you wait."],
+        },
+        RISKS_LINK,
+      ],
+    },
+    {
+      heading: "Who gets what",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Rewards come from new NEAR. One tenth goes to the network's treasury, a shared fund, and the rest is for validators and the people who stake with them. Your validator takes its commission, often called the fee. What's left is added to your stake by itself, so there's nothing to claim.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "In November 2026, NEAR holders voted to create less new NEAR. That will lower rewards bit by bit over two years. It isn't in force yet: validators first have to adopt the change in an upgrade.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Comparing validators",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "On 16 December 2026, 276 of the 318 active validators charged 10% or less, and the middle fee was 7%. At the other end, 24 charged 100%, which leaves nothing for the people staking with them.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "The operator can change the fee at any time, to anything up to 100%. The standard contract sets no lower ceiling and gives no warning period. So a low fee today isn't a promise, and it's worth looking again after you've staked.",
+          ],
+        },
+        HOW_TO_CHOOSE_LINK,
+      ],
+    },
+  ],
+  questions: [
+    {
+      question: "How long does it take to unstake NEAR on a Ledger?",
+      answer:
+        "About 21 to 28 hours, the same as anywhere else. The wait comes from the validator's staking contract, not from your wallet. An exchange can take longer, because it can add time of its own.",
+    },
+    {
+      question: "Does NEAR have slashing?",
+      answer:
+        "No, not today. NEAR's documentation says it doesn't slash staked tokens. The idea is in NEAR's original design, so it could still come, and some guides describe it as if it were already there.",
+    },
+    {
+      question: "Is there a minimum to stake NEAR?",
+      answer:
+        "NEAR's standard staking contract doesn't set one. Keep a little NEAR in your account, though: you need it to pay for transactions, and the network requires some for the data your account stores.",
+    },
+    {
+      question: "What are the best NEAR validators?",
+      answer: [
+        "We don't pick any for you. ",
+        { label: "These seven checks", href: "/how-to-choose-a-validator" },
+        " show what you can compare and where to find it.",
+      ],
+    },
+  ],
+  next: [
+    { href: "/explore?chain=near&status=active", label: "See all active NEAR validators" },
+    { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    HOW_TO_CHOOSE,
+    STAKING_RISKS_NEXT,
+    WHAT_IS_A_VALIDATOR,
+    FOR_VALIDATORS,
+  ],
+};
+
 export const STAKING_CHAIN_PAGES: Readonly<Record<StakingChainSlug, StakingChainPage>> = {
   cosmos: COSMOS,
   osmosis: OSMOSIS,
@@ -855,6 +1023,7 @@ export const STAKING_CHAIN_PAGES: Readonly<Record<StakingChainSlug, StakingChain
   cryptoorgchain: CRONOS_POS,
   polkadot: POLKADOT,
   injective: INJECTIVE,
+  near: NEAR,
 };
 
 /** The page for a chain slug, or null for any chain without one. */

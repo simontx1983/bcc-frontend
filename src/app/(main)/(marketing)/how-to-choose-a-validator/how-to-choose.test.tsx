@@ -79,6 +79,7 @@ describe("/how-to-choose-a-validator", () => {
       "/staking/cronos-pos",
       "/staking/injective",
     ]);
+    expect(rows[3]?.links).toEqual(["/staking/near"]);
     expect(rows[4]?.links).toEqual(["/staking/polkadot"]);
     expect(rows[1]?.links).toEqual([]);
     expect(rows[1]?.what).toContain("no stake is taken");
@@ -93,6 +94,7 @@ describe("/how-to-choose-a-validator", () => {
       "/staking/cronos-pos",
       "/staking/polkadot",
       "/staking/injective",
+      "/staking/near",
       "/unstaking-times",
       "/what-is-a-validator",
     ]);

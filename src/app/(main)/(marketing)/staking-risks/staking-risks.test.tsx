@@ -64,7 +64,7 @@ describe("/staking-risks", () => {
       "/staking/injective",
       "/explore?chain=jackal",
       "/explore?chain=juno",
-      "/explore?chain=near",
+      "/staking/near",
       "/staking/osmosis",
       "/staking/polkadot",
       "/explore?chain=solana",

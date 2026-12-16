@@ -13,7 +13,8 @@ export type LongInline =
 
 export type LongBlock =
   | { readonly kind: "p"; readonly text: readonly LongInline[] }
-  | { readonly kind: "list"; readonly items: readonly (readonly LongInline[])[] }
+  /** Bullets, or numbers when the items are steps to take in order. */
+  | { readonly kind: "list"; readonly ordered?: true; readonly items: readonly (readonly LongInline[])[] }
   /** A table; the first cell of each row names the row, and may link on. */
   | {
       readonly kind: "table";
