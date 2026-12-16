@@ -1,7 +1,10 @@
 /**
  * ValidatorIntroduction — Blue Collar Crypto's own words about one
- * validator, above the tabs of its page: the text, the questions, the
- * links, and who wrote it. Server-rendered, so it is in the page's HTML.
+ * validator: the text, the questions, the links, and who wrote it.
+ * Server-rendered, so it is in the page's HTML.
+ *
+ * It spans both columns of the page on a computer, above them; the box is
+ * full width and the lines inside it are capped, so they stay readable.
  *
  * Which pages get one, and when, is decided in
  * `lib/validators/introductions.ts`. Anything else renders nothing.
@@ -20,7 +23,7 @@ export function ValidatorIntroduction({ card }: { card: Card }) {
   if (view === null) return null;
 
   return (
-    <section aria-labelledby="validator-introduction" className="bcc-panel mb-8 break-words p-5 sm:p-6">
+    <section aria-labelledby="validator-introduction" className="bcc-panel min-w-0 break-words p-5 sm:p-6 lg:col-span-2">
       <h2 id="validator-introduction" className="bcc-stencil text-2xl text-bcc-text">
         About {view.shortName}
       </h2>

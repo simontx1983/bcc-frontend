@@ -284,7 +284,7 @@ export function EntityProfile({
       )}
 
       <DetailBody
-        // Our own words about a few validators, above the tabs; nothing elsewhere.
+        // Our own words about a few validators, across both columns; nothing elsewhere.
         lead={<ValidatorIntroduction card={card} />}
         main={
           <EntityTabs

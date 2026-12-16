@@ -387,10 +387,12 @@ describe("EntityProfile validator introduction", () => {
     messaging: { destination: "queue", operator: null },
   };
 
-  it("sits above the tabs on a page that has one", () => {
-    renderProfile(card(introduced));
+  it("sits above both columns on a page that has one", () => {
+    const { container } = renderProfile(card(introduced));
     const introduction = screen.getByRole("region", { name: "About Everstake" });
     const tabs = screen.getByTestId("tabs");
+    // Beside the two columns, not inside the one that holds the tabs.
+    expect(introduction.parentElement).toBe(container.querySelector("aside")?.parentElement);
     expect(introduction.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
