@@ -80,7 +80,7 @@ describe("2. tab counts", () => {
   });
 });
 
-describe("3. every section page uses the template, titled with its menu word", () => {
+describe("3. every section page uses the template, titled with its menu word (two sub-pages with their own)", () => {
   it("the section words", () => {
     expect(EXPLORE_SECTION.title).toBe("Explore");
     expect(MEMBERS_SECTION.title).toBe("Members");
@@ -100,7 +100,7 @@ describe("3. every section page uses the template, titled with its menu word", (
   });
 });
 
-describe("4. Mentors counts only real mentors", () => {
+describe("4. Mentors: its own heading, and a count only of real mentors", () => {
   const wrap = (ui: ReactNode) => (
     <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
   );
@@ -116,9 +116,10 @@ describe("4. Mentors counts only real mentors", () => {
     },
   });
 
-  it("rows carry is_mentor → the tab shows the total", () => {
+  it("rows carry is_mentor → the tab shows the total, under the heading Mentors", () => {
     members.value = page(true);
     render(wrap(<MentorsPage />));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Mentors$/);
     expect(screen.getByRole("link", { name: /Mentors\s*14/ })).toHaveAttribute("aria-current", "page");
   });
 
