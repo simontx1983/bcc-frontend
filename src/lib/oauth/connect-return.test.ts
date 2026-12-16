@@ -67,6 +67,12 @@ describe("takeLinkArrival", () => {
     });
   });
 
+  it("a fragment with no query is still scrubbed from the address", () => {
+    const { arrival, replace } = take(`/connect/return#bcc_link=${TICKET}`);
+    expect(arrival).toEqual({ kind: "none" });
+    expect(replace).toHaveBeenCalledWith("/connect/return");
+  });
+
   it("no parameters: nothing to finish, and the address is left alone", () => {
     const { arrival, replace } = take("/connect/return");
     expect(arrival).toEqual({ kind: "none" });

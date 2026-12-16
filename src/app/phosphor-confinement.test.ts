@@ -300,13 +300,12 @@ const VERIFIED_TEXT_CHIPS: readonly string[] = [
   // header does (TrustHeader was deleted, 2026-12-03).
   "src/components/profile/MemberDetailHeader.tsx",
   "src/components/reliability/ReliabilityStandingBadge.tsx",
-  "src/components/settings/ConnectionsSection.tsx",
 ];
 
 describe("verified text is never composited over a verified tint", () => {
-  it("the enumeration covers all eleven chips", () => {
-    expect(VERIFIED_TEXT_CHIPS).toHaveLength(11);
-    expect(new Set(VERIFIED_TEXT_CHIPS).size).toBe(11);
+  it("the enumeration covers all ten chips", () => {
+    expect(VERIFIED_TEXT_CHIPS).toHaveLength(10);
+    expect(new Set(VERIFIED_TEXT_CHIPS).size).toBe(10);
   });
 
   for (const file of VERIFIED_TEXT_CHIPS) {
@@ -464,11 +463,6 @@ describe("verified text is never composited over a verified tint", () => {
       why: "the ACCEPTED pill and the ACCEPTED verdict stamp are verified text with no fill; surface-hover fills the VOTE OPEN and TIMED OUT pills, whose text is --bcc-text / secondary",
       verified: 2,
       ground: 2,
-    },
-    "components/settings/ConnectionsSection.tsx": {
-      why: "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",
-      verified: 1,
-      ground: 1,
     },
     "components/profile/about/AboutSections.tsx": {
       why: "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
@@ -820,7 +814,7 @@ describe("verified tints repo-wide — exactly two, both decorative", () => {
 });
 
 describe("closing the loop on section 4b", () => {
-  it("the eleven text chips are still tint-free under the hardened detector", () => {
+  it("the ten text chips are still tint-free under the hardened detector", () => {
     for (const file of VERIFIED_TEXT_CHIPS) {
       const code = stripComments(read(file), file);
       expect(findVerifiedTints(file, code), `${file} re-grew a tint`).toEqual([]);

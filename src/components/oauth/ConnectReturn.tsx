@@ -32,6 +32,7 @@ import {
 } from "@/hooks/useOAuthConnections";
 import { completeGitHub, completeX } from "@/lib/api/oauth-endpoints";
 import { BccApiError } from "@/lib/api/types";
+import { signInHref } from "@/lib/auth/sign-in-link";
 import {
   CONNECT_BACK_HREF,
   providerLabel,
@@ -54,8 +55,6 @@ type FailureCopy =
   | "linked-elsewhere"
   | "no-account"
   | "too-many";
-
-const SIGN_IN_HREF = `/login?callbackUrl=${encodeURIComponent(CONNECT_BACK_HREF)}`;
 
 function copyForReason(reason: LinkFailureReason, provider: LinkProvider | null): FailureCopy {
   if (reason === "invalid_state") return "expired";
@@ -178,11 +177,11 @@ export function ConnectReturn() {
   }, [view, status, queryClient]);
 
   return (
-    <main className="mx-auto w-full max-w-md p-6">
+    <section className="mx-auto w-full max-w-md p-6">
       <div role="status" aria-live="polite" className="bcc-panel flex flex-col gap-4 p-6">
         <p className="bcc-mono text-[12px] leading-relaxed">{message(view)}</p>
         {view.kind === "signed-out" ? (
-          <Link href={SIGN_IN_HREF} className="bcc-mono text-[11px] underline">
+          <Link href={signInHref(CONNECT_BACK_HREF)} className="bcc-mono text-[11px] underline">
             Sign in
           </Link>
         ) : null}
@@ -192,7 +191,7 @@ export function ConnectReturn() {
           </Link>
         ) : null}
       </div>
-    </main>
+    </section>
   );
 }
 

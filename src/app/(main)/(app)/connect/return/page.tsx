@@ -11,7 +11,7 @@ import { ConnectReturn } from "@/components/oauth/ConnectReturn";
  * thin server shell; everything happens in <ConnectReturn>.
  */
 export const metadata: Metadata = {
-  title: "Connecting your account",
+  title: "Finishing your connection",
   robots: { index: false, follow: false },
 };
 

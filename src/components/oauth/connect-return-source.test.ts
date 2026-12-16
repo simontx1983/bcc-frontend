@@ -11,8 +11,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const SRC = path.resolve(__dirname, "../..");
 const read = (rel: string) => readFileSync(path.join(SRC, rel), "utf8");
+const code = (rel: string) => stripComments(read(rel), rel);
 
 const ROUTE_FILES = [
   "app/layout.tsx",
@@ -22,21 +25,16 @@ const ROUTE_FILES = [
   "components/oauth/ConnectReturn.tsx",
 ];
 
-/** Strip comments so prose that mentions `redirect()` does not trip the guard. */
-function code(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-}
-
 describe("the return route chain has no server redirect", () => {
   it.each(ROUTE_FILES.filter((f) => f !== "app/layout.tsx"))("%s", (file) => {
-    const src = code(read(file));
+    const src = code(file);
     expect(src).not.toMatch(/\bredirect\(/);
     expect(src).not.toMatch(/\bpermanentRedirect\(/);
     expect(src).not.toMatch(/getServerSession/);
   });
 
   it("the guard can see a redirect (control): /u/me redirects, which is why it is not the return page", () => {
-    expect(code(read("app/(main)/(app)/u/me/page.tsx"))).toMatch(/\bredirect\(/);
+    expect(code("app/(main)/(app)/u/me/page.tsx")).toMatch(/\bredirect\(/);
   });
 });
 
@@ -67,7 +65,7 @@ describe("the link flow starts with the fixed return page", () => {
   });
 
   it("ConnectionsSection no longer parses the old outcome parameters", () => {
-    const src = code(read("components/settings/ConnectionsSection.tsx"));
+    const src = code("components/settings/ConnectionsSection.tsx");
     expect(src).not.toMatch(/x_verified|github_verified/);
   });
 });

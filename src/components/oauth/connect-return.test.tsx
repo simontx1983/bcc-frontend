@@ -211,6 +211,10 @@ describe("signed out", () => {
     ).toBeInTheDocument();
     expect(h.completeGitHub).not.toHaveBeenCalled();
     expect(h.completeX).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login?callbackUrl=%2Fu%2Fme%3Ftab%3Daccount",
+    );
     for (const link of screen.getAllByRole("link")) {
       expect(link.getAttribute("href") ?? "").not.toContain(TICKET);
     }
