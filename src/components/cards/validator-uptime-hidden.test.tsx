@@ -110,7 +110,7 @@ describe("a card whose payload carries an uptime figure", () => {
   });
 
   it("the strip on its own: status only, for each status, and nothing when there is no status", () => {
-    for (const [status, label] of [["active", "ACTIVE"], ["inactive", "INACTIVE"], ["jailed", "JAILED"]] as const) {
+    for (const [status, label] of [["active", "ACTIVE"], ["inactive", "INACTIVE"], ["jailed", "LOCKED OUT"]] as const) {
       const { container } = render(<OnchainSignalsStrip signals={{ ...SIGNALS, status }} />);
       expect(container.textContent).toBe(label);
       cleanup();

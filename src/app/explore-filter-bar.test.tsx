@@ -131,7 +131,7 @@ describe("Validators' filter panel: fields in one row, chips in the next", () =>
   it("status and trust chips keep the other filters, and Any clears the tier", () => {
     const onChange = vi.fn();
     render(<ValidatorFilters value={{ ...FILTERS, q: "node", chain: "cosmos", tier: "elite" }} onChange={onChange} />);
-    fireEvent.click(within(screen.getByRole("group", { name: "STATUS" })).getByRole("button", { name: "JAILED" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "STATUS" })).getByRole("button", { name: "LOCKED OUT" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: "elite", status: "jailed" });
     const trust = screen.getByRole("group", { name: "TRUST" });
     expect(within(trust).getByRole("button", { name: "ELITE" })).toHaveAttribute("aria-pressed", "true");

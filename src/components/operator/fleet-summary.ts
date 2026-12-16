@@ -68,3 +68,13 @@ export function summarizeFleet(rows: readonly MeValidatorPageRow[]): FleetSummar
     noPageCount,
   };
 }
+
+/**
+ * The chain's reported status as a screen shows it: the server's word in
+ * upper case, except a lockout, which the site calls "locked out". The
+ * value itself stays `jailed`.
+ */
+export function reportedStatusWords(status: string): string {
+  const upper = status.toUpperCase();
+  return upper === "JAILED" ? "LOCKED OUT" : upper;
+}

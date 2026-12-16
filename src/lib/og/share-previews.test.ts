@@ -176,6 +176,11 @@ describe("the file line comes from the record, as the page's FileRail shows it",
     expect(texts).not.toContain("No score yet");
   });
 
+  it("a locked-out validator's chip says so", () => {
+    const texts = chipTexts(card({ onchain_signals: { status: "jailed" } as NonNullable<Card["onchain_signals"]> }));
+    expect(texts).toContain("LOCKED OUT");
+  });
+
   it("absent (an older build): the same", () => {
     expect(chipTexts(card({}))).toEqual(["Neutral", "REP 50"]);
   });

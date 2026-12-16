@@ -33,7 +33,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
       : signals.status === "inactive"
       ? "INACTIVE"
       : signals.status === "jailed"
-      ? "JAILED"
+      ? "LOCKED OUT"
       : null;
   if (statusLabel !== null) {
     segments.push(statusLabel);

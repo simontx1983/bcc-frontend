@@ -6,7 +6,7 @@
  * cell is left out while the server's figure is not reliable enough to show
  * (`SHOW_VALIDATOR_UPTIME`).
  * `FACT_CELL_KEYS` is the one list: the tab is "everything else", so the two
- * can never drift into repeating a figure. The "Jailed on-chain" warning chip
+ * can never drift into repeating a figure. The "Locked out by its network" warning chip
  * links to Facts, which holds the Status cell.
  *
  * Every figure is the server's, formatted only. Nothing is derived here
@@ -186,7 +186,7 @@ function formatStatus(status: OnchainSignals["status"]): string {
     case "inactive":
       return "Inactive";
     case "jailed":
-      return "Jailed";
+      return "Locked out";
     default:
       return "Unknown";
   }
