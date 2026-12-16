@@ -19,6 +19,7 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () 
 vi.mock("./LandingEmbers", () => ({ LandingEmbers: () => null }));
 vi.mock("./LandingLedger", () => ({ LandingLedger: () => null }));
 vi.mock("./LandingFloorPosts", () => ({ LandingFloorPosts: () => null }));
+vi.mock("./LandingHalls", () => ({ LandingHalls: () => null }));
 
 import { FloorIntro, MARQUEE_ITEMS, MARQUEE_REPEATS } from "./FloorIntro";
 

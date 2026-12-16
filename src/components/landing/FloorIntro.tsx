@@ -24,6 +24,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { LandingEmbers } from "@/components/landing/LandingEmbers";
+import { LandingFindValidator } from "@/components/landing/LandingFindValidator";
 import { LandingFloorPosts } from "@/components/landing/LandingFloorPosts";
 import { LandingLedger } from "@/components/landing/LandingLedger";
 import { LandingMagneticLink } from "@/components/landing/LandingMagneticLink";
@@ -51,6 +52,10 @@ export function FloorIntro() {
 
         <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
           <Loop />
+        </section>
+
+        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
+          <LandingFindValidator />
         </section>
 
         <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
