@@ -162,8 +162,6 @@ interface PanelCase {
   message: RegExp;
   /** Bespoke empty state that must survive the migration. */
   emptyCopy: RegExp;
-  /** Moved off the paper sheet onto the theme panel. */
-  theme?: boolean;
 }
 
 const PANELS: PanelCase[] = [
@@ -174,7 +172,7 @@ const PANELS: PanelCase[] = [
     setFailed: (c) => (state.myDisputes = failed(c, "myDisputes")),
     setEmpty: () => (state.myDisputes = ok([], "myDisputes")),
     message: /disputes are temporarily unavailable/i,
-    emptyCopy: /clean record/i,
+    emptyCopy: /haven.t filed any disputes/i,
   },
   {
     name: "DisputesPanel",
@@ -205,12 +203,11 @@ const PANELS: PanelCase[] = [
       (state.userReviews = ok({ hidden: false, items: [] }, "userReviews")),
     message: /reviews are temporarily unavailable|couldn't load reviews/i,
     emptyCopy: /no reviews/i,
-    theme: true,
   },
 ];
 
 for (const p of PANELS) {
-  describe(`${p.name} — paper load failure`, () => {
+  describe(`${p.name} — load failure on the theme panel`, () => {
     it("renders the shared failure state with a Retry", () => {
       p.setFailed("bcc_unavailable");
       wrap(p.ui);
@@ -222,9 +219,8 @@ for (const p of PANELS) {
       p.setFailed("bcc_unavailable");
       wrap(p.ui);
       const alert = screen.getByRole("alert");
-      // The Reviews panel is a theme panel; the rest are still paper.
-      expect(alert.className).toContain(p.theme ? "--bcc-text-secondary" : "text-ink-soft");
-      expect(alert.className.includes("--bcc-text")).toBe(p.theme === true);
+      expect(alert.className).toContain("--bcc-text-secondary");
+      expect(alert.className).not.toContain("text-ink");
     });
 
     it("preserves the existing error copy", () => {

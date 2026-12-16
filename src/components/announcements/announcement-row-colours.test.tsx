@@ -1,32 +1,13 @@
 /**
- * The announcement row stays inside the paper palette.
+ * The announcement row follows the theme.
  *
- * ## What this pins
+ * It sits on `.bcc-panel`, so its text takes the `--bcc-*` tokens. The fixed
+ * cream-sheet inks would disappear on the dark panel. The title's colour has
+ * to sit on the <a> itself: an unclassed link takes the global link colour.
  *
- * This row renders on surface family B — fixed cream/ink paper — and its
- * own docblock already says text tokens here are `text-ink*` and never the
- * theme-aware ones. Two places crossed it anyway, both measured in a
- * browser against the real surface:
- *
- *   title      the colour is set on the inner <a>, which carried no class
- *              and inherited the global theme link colour.  2.08:1
- *              (22px/800 needs 3:1)
- *   PINNED     theme accent on cream.                        2.95:1
- *   READ MORE  theme accent on cream.                        2.95:1
- *
- * `text-ink` on the same surface measures 16.92:1, `text-ink-ghost` 5.17:1.
- *
- * ## Why these are class assertions
- *
- * jsdom computes no colours from Tailwind utilities, so a contrast number
- * cannot be derived here. The browser measurements above are the evidence;
- * these cases pin the class contract that produces them — the same shape
- * as the existing token-discipline scan in this folder, which catches raw
- * hex but cannot catch a theme-family utility on a paper surface.
- *
- * The sweep at the end is the part that generalises: no element in the
- * rendered row may carry the theme accent, so a future addition inherits
- * the rule without anyone remembering it.
+ * jsdom computes no colours from Tailwind utilities, so these pin the class
+ * contract; the token values are held to their contrast elsewhere
+ * (b03-text-safe-tokens.test.ts).
  */
 
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -67,13 +48,11 @@ afterEach(cleanup);
 
 const row = () => screen.getByTestId("announcement-row");
 
-describe("the title is readable on paper", () => {
+describe("the title follows the theme", () => {
   it("colours the LINK, not just the heading around it", () => {
-    // The heading's own `text-ink` never reached the text: colour is set
-    // on the <a>, and an unclassed <a> takes the global theme link colour.
     render(<AnnouncementListItem announcement={ann()} />);
     const link = within(row()).getByRole("link", { name: /Upgrade to v18/ });
-    expect(link.className).toContain("text-ink");
+    expect(link.className).toContain("text-bcc-text");
   });
 
   it("keeps the hover affordance", () => {
@@ -83,11 +62,11 @@ describe("the title is readable on paper", () => {
   });
 });
 
-describe("PINNED is readable, and not colour alone", () => {
-  it("uses the paper family's own ink", () => {
+describe("PINNED follows the theme, and is not colour alone", () => {
+  it("uses the panel's text colour", () => {
     render(<AnnouncementListItem announcement={ann({ is_pinned: true })} />);
     const pinned = screen.getByTestId("announcement-row-pinned");
-    expect(pinned.className).toContain("text-ink");
+    expect(pinned.className).toContain("text-bcc-text");
     expect(pinned.className).not.toContain("text-safety");
   });
 
@@ -114,23 +93,23 @@ describe("PINNED is readable, and not colour alone", () => {
   });
 });
 
-describe("READ MORE is readable", () => {
-  it("uses ink rather than the theme accent", () => {
+describe("READ MORE reads as a link", () => {
+  it("uses the text-safe accent ink", () => {
     render(<AnnouncementListItem announcement={ann()} />);
     const cta = within(row()).getByRole("link", { name: /READ MORE/i });
-    expect(cta.className).toContain("text-ink");
+    expect(cta.className).toContain("text-bcc-accent-text");
     expect(cta.className).not.toContain("text-safety");
   });
 });
 
-describe("nothing in the row crosses into the theme palette", () => {
+describe("nothing in the row keeps a fixed cream-sheet colour", () => {
   // The generalising control: a future addition inherits the rule.
   it.each([
     ["plain", {}],
     ["pinned", { is_pinned: true }],
     ["archived", { is_archived: true, archived_at: "2026-10-02T09:00:00Z" }],
     ["no comments", { comment_count: 0 }],
-  ])("%s row uses no theme-aware text token", (_label, over) => {
+  ])("%s row uses no fixed ink or cardstock class", (_label, over) => {
     render(<AnnouncementListItem announcement={ann(over)} />);
     const offenders: string[] = [];
     row()
@@ -138,8 +117,10 @@ describe("nothing in the row crosses into the theme palette", () => {
       .forEach((el) => {
         const cls = el.className;
         if (typeof cls !== "string") return;
-        for (const bad of ["text-safety", "text-bcc-text", "text-bcc-primary", "text-weld"]) {
-          if (cls.split(/\s+/).includes(bad)) offenders.push(bad + " on " + el.tagName.toLowerCase());
+        for (const token of cls.split(/\s+/)) {
+          if (/^(?:text|border)-(?:ink|cardstock|weld)/.test(token)) {
+            offenders.push(token + " on " + el.tagName.toLowerCase());
+          }
         }
       });
     expect(offenders).toEqual([]);
