@@ -3343,6 +3343,7 @@
     align-items: center;
     gap: 8px;
     padding: 0 12px 10px;
+    container: bcc-standing / inline-size;
   }
   .bcc-card-standing-row {
     flex: 1;
@@ -3371,6 +3372,13 @@
   .bcc-card-standing-row[data-tone="alarm"] {
     background: var(--bcc-trust-caution);
     color: var(--bcc-night);
+  }
+  /* A phone's card is too narrow for the longest warning ("Locked out by
+     its network") at the usual spacing, and a warning must not be cut off. */
+  @container bcc-standing (max-width: 283px) {
+    .bcc-card-standing-row[data-tone="alarm"] {
+      letter-spacing: 0.08em;
+    }
   }
   /* T2 Barrier / T4 Identity — the DOT carries the colour, the WORD stays
      ash. Same rule the rank chip follows: colour the mark, not the text,
