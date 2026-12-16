@@ -45,6 +45,8 @@ import {
   validatorListTitle,
 } from "@/lib/directory/validator-list-url";
 import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
+import { StakingPageLink } from "@/components/staking/StakingPageLink";
+import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { VALIDATOR_CHAIN_CATALOG } from "@/lib/validators/chain-catalog";
 
 import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
@@ -113,6 +115,13 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
       />
 
       <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} />
+
+      {/* A chain list that has a "Staking on ..." page says so. */}
+      {stakingPageHref(filtersFromUrl.chain) !== null && (
+        <div className="mx-auto mt-3 max-w-[1560px] px-4 sm:px-7">
+          <StakingPageLink chain={filtersFromUrl.chain} />
+        </div>
+      )}
 
       <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
 

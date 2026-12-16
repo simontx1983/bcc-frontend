@@ -22,6 +22,7 @@
 
 import Image from "next/image";
 
+import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { isWpMediaUrl } from "@/lib/media";
 import type { ChainProfile } from "@/lib/api/types";
 
@@ -172,6 +173,8 @@ export function HallChainProfile({
             </div>
           </div>
         </div>
+
+        <StakingPageLink chain={chainProfile.slug} className="bcc-mono inline-flex min-h-[44px] items-center self-start text-xs text-bcc-text-secondary hover:text-bcc-text hover:underline motion-safe:transition-colors" />
 
         {explorer !== null && (
           <a
