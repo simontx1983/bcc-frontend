@@ -262,7 +262,7 @@ function MembersPageContent() {
           <div className="w-full">
             <ScopedSearchField
               label="SEARCH"
-              placeholder="Search members by name or @handle…"
+              placeholder="Search members…"
               value={localQ}
               onChange={setLocalQ}
               onClear={() => setLocalQ("")}
