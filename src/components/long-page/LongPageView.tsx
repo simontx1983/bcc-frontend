@@ -48,6 +48,23 @@ function Inline({ parts }: { parts: readonly LongInline[] }) {
   );
 }
 
+/** A heading's words, with a hyphenated one such as "21-day" kept on one line. The text is unchanged. */
+function Unbroken({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\S+-\S+)/).map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="whitespace-nowrap">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 function Block({ block }: { block: LongBlock }) {
   if (block.kind === "p") {
     return (
@@ -156,7 +173,7 @@ export function LongPageView({ page }: { page: LongPage }) {
             </nav>
 
             <h1 id="page-title" className="bcc-ldg-disp text-4xl text-bcc-text sm:text-6xl">
-              {page.heading}
+              <Unbroken text={page.heading} />
             </h1>
             {page.byline !== undefined && (
               <p className="mt-6 max-w-3xl font-serif text-sm italic leading-relaxed text-bcc-text-secondary">
@@ -178,7 +195,7 @@ export function LongPageView({ page }: { page: LongPage }) {
                   id={sectionId(section.heading)}
                   className="bcc-ldg-disp text-2xl text-bcc-text sm:text-3xl"
                 >
-                  {section.heading}
+                  <Unbroken text={section.heading} />
                 </h2>
                 {section.blocks.map((block, i) => (
                   <Block key={i} block={block} />
@@ -202,7 +219,7 @@ export function LongPageView({ page }: { page: LongPage }) {
                   className="border-t border-dashed border-bcc-border py-6 first:border-t-0 first:pt-0 last:pb-0"
                 >
                   <h3 id={`page-q-${i}`} className="bcc-ldg-disp text-2xl text-bcc-text sm:text-3xl">
-                    {item.question}
+                    <Unbroken text={item.question} />
                   </h3>
                   <p className="mt-3 text-base leading-relaxed text-bcc-text-secondary">{item.answer}</p>
                 </div>
