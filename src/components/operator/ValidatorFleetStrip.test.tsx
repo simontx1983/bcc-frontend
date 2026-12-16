@@ -93,7 +93,7 @@ describe("a count and its word stay together", () => {
     expect(text).toContain("1\u00a0VALIDATOR");
     expect(text).toContain("3\u00a0VALIDATORS");
     expect(text).toContain("3\u00a0ACTIVE");
-    expect(text).toContain("1\u00a0LOCKED OUT");
+    expect(text).toContain("1\u00a0LOCKED\u00a0OUT");
     expect(text).toContain("1\u00a0validator has no public page yet.");
     cleanup();
     const several = render(

@@ -3380,6 +3380,13 @@
       letter-spacing: 0.08em;
     }
   }
+  /* The narrowest phones: less room again, and the back face's "Front"
+     button takes more of it than "Flip" does. */
+  @container bcc-standing (max-width: 269px) {
+    .bcc-card-standing-row[data-tone="alarm"] {
+      letter-spacing: 0.04em;
+    }
+  }
   /* T2 Barrier / T4 Identity — the DOT carries the colour, the WORD stays
      ash. Same rule the rank chip follows: colour the mark, not the text,
      so legibility never depends on where a given hue happens to sit

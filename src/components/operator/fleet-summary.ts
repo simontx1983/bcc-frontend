@@ -76,5 +76,6 @@ export function summarizeFleet(rows: readonly MeValidatorPageRow[]): FleetSummar
  */
 export function reportedStatusWords(status: string): string {
   const upper = status.toUpperCase();
-  return upper === "JAILED" ? "LOCKED OUT" : upper;
+  // Unbroken, so a count never ends a line between the two words.
+  return upper === "JAILED" ? "LOCKED\u00a0OUT" : upper;
 }

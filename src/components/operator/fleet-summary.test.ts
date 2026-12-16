@@ -121,8 +121,8 @@ describe("rows with no public page", () => {
 
 describe("the words a reported status is shown in", () => {
   it.each([
-    ["jailed", "LOCKED OUT"],
-    ["JAILED", "LOCKED OUT"],
+    ["jailed", "LOCKED\u00a0OUT"],
+    ["JAILED", "LOCKED\u00a0OUT"],
     ["active", "ACTIVE"],
     ["tombstoned", "TOMBSTONED"],
   ])("%s reads %s", (reported, shown) => {
