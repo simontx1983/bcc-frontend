@@ -56,6 +56,7 @@ describe("the permalink title on a failed read", () => {
     );
     const meta = await buildPostMetadata("ABCDEFGH");
     expect(meta.title).toBe("Post not found");
-    expect(meta.robots).toBeUndefined();
+    // Fails closed like a profile: no failure head says the author allows it.
+    expect(meta.robots).toEqual({ index: false, follow: false });
   });
 });

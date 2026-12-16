@@ -299,9 +299,12 @@ export function DetailChip({ children }: { children: ReactNode }) {
  * 300px side column of facts; on a phone the side blocks follow the main
  * column, so the tabs and first content come first.
  */
-export function DetailBody({ main, side }: { main: ReactNode; side?: ReactNode }) {
+export function DetailBody({ lead, main, side }: { lead?: ReactNode; main: ReactNode; side?: ReactNode }) {
   return (
     <div className={`${DETAIL_CONTAINER} mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]`}>
+      {/* Before both columns. It is a grid child itself, so it sets its own
+          `lg:col-span-2`; one that renders nothing leaves no gap. */}
+      {lead}
       <div className="min-w-0">{main}</div>
       {side !== undefined && <aside className="flex min-w-0 flex-col gap-4">{side}</aside>}
     </div>

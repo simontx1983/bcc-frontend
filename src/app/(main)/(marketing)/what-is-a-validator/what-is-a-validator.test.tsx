@@ -1,0 +1,65 @@
+/**
+ * /what-is-a-validator: the head, what the HTML holds, and its links to and
+ * from the staking pages. No number that belongs to a staking page, and no
+ * link to the delegator-groups tab while it is empty.
+ */
+
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
+vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.io" }));
+vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: () => true }));
+
+import { STATIC_PATHS } from "@/lib/seo/public-index";
+import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS } from "@/lib/staking/chain-pages";
+import { WHAT_IS_A_VALIDATOR } from "@/lib/validators/what-is-a-validator";
+
+import WhatIsAValidatorPage, { metadata } from "./page";
+
+const escape = (s: string) => s.replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
+
+describe("/what-is-a-validator", () => {
+  const html = renderToStaticMarkup(<WhatIsAValidatorPage />);
+
+  it("has its title, canonical and a description of 160 characters or fewer", () => {
+    expect(metadata.title).toMatchObject({ default: "What is a validator in crypto?" });
+    expect(metadata.alternates?.canonical).toBe("/what-is-a-validator");
+    expect((metadata.description ?? "").length).toBeLessThanOrEqual(160);
+  });
+
+  it("is in the static sitemap once", () => {
+    expect(STATIC_PATHS.filter((p) => p === "/what-is-a-validator")).toHaveLength(1);
+  });
+
+  it("puts the headings, the table, the questions and the links in the HTML", () => {
+    expect(html).toContain(">What is a validator in crypto?</h1>");
+    for (const s of WHAT_IS_A_VALIDATOR.sections) expect(html).toContain(escape(s.heading));
+    for (const q of WHAT_IS_A_VALIDATOR.questions) expect(html).toContain(escape(q.question));
+    // Not every Cosmos-type chain takes stake, so the table says "most".
+    expect(html).toContain("On most of these chains, part of the stake behind it can also be taken, yours included.");
+    expect(html).toContain("<table");
+    for (const network of ["Solana", "NEAR", "Polkadot", "THORChain"]) {
+      expect(html).toMatch(new RegExp(`<th scope="row"[^>]*>${network}</th>`));
+    }
+    for (const href of ["/explore", "/for-validators", "/staking/cosmos", "/staking/osmosis", "/staking/akash"]) {
+      expect(html).toContain(`href="${href}"`);
+    }
+  });
+
+  it("leaves out the delegator-groups tab, byline and FAQ structured data", () => {
+    expect(html).not.toContain("/communities?tab=delegators");
+    expect(html).not.toContain("Written by Blue Collar Crypto");
+    expect(html).not.toMatch(/FAQPage|acceptedAnswer/);
+  });
+
+  it("carries none of the staking pages' numbers", () => {
+    expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\d+%|\d+[- ]days?\b|market value/);
+  });
+
+  it("is linked from each staking page", () => {
+    for (const slug of STAKING_CHAIN_SLUGS) {
+      expect(STAKING_CHAIN_PAGES[slug].next).toContainEqual({ href: "/what-is-a-validator", label: "What is a validator?" });
+    }
+  });
+});
