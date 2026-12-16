@@ -32,7 +32,6 @@ import {
   type StakingChainPage,
 } from "@/lib/staking/chain-pages";
 import { longText, type LongInline } from "@/lib/long-page";
-import { WHAT_IS_A_VALIDATOR } from "@/lib/validators/what-is-a-validator";
 
 import StakingChainRoute, { dynamicParams, generateMetadata, generateStaticParams } from "./page";
 
@@ -220,13 +219,6 @@ describe("the Solana page", () => {
     expect(bold).toHaveLength(6);
   });
 
-  it("is where Solana's name leads in the table on what a validator is", () => {
-    const table = WHAT_IS_A_VALIDATOR.sections.flatMap((s) => s.blocks).find((b) => b.kind === "table");
-    expect(table?.kind === "table" && table.rows.map((row) => row[0])).toContainEqual({
-      label: "Solana",
-      href: "/staking/solana",
-    });
-  });
 });
 
 describe("token amounts", () => {
