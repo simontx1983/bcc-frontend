@@ -32,6 +32,7 @@ import { type CSSProperties, useId, useState } from "react";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { RankInfoModal } from "@/components/identity/RankInfoModal";
 import type { ReputationTier } from "@/lib/api/types";
+import { DOT_BY_REPUTATION_TIER } from "@/components/profile/tier-dot";
 
 type RankChipSize = "default" | "compact" | "micro" | "card";
 
@@ -85,39 +86,7 @@ interface RankChipProps {
    * unchanged from before.
    */
   onOpenRankInfo?: () => void;
-  /**
-   * False → the chip shows the rank only: no tier dot or tint, and the
-   * tooltip and screen-reader text name no tier, the same output as an
-   * unknown band. A member card passes `!scoreIsUnscored(card)`. While
-   * nothing has moved the score, the tier is only the starting tier, and
-   * it reads like a verdict next to "No score yet" (Phillip, 2026-12-03).
-   * The caller decides; the chip has no rule of its own. Default true.
-   */
-  showTier?: boolean;
 }
-
-// Tier DOT — overrides the Sprint-4 "no per-tier color" decision (read
-// docs/Sprint-4-audit). That pass removed color because it imported
-// NFT-rarity / collectible-scarcity reading ("we don't rank people").
-// This dot is a DIFFERENT signal: a trust/RISK band (red = be cautious
-// of this user/page → gold = elite), not a scarcity palette. The colors
-// are the semantic --bcc-trust-* ramp (the rarity set is retired).
-//
-// Keyed directly by reputation_tier — the only tier axis as of v1.57.
-//
-// A `cardTier` fallback used to sit beside this for card-only view-models
-// that shipped no reputation_tier. It is gone: the rarity slugs it consumed
-// are retired, and it was structurally incapable of showing `risky` (the
-// server mapped risky → card_tier:null), so any surface that fell back to
-// it rendered the product's most safety-relevant state as neutral grey.
-// The server now emits reputation_tier on every author and card surface.
-const DOT_BY_REPUTATION_TIER: Record<ReputationTier, { color: string; glow: boolean }> = {
-  risky:   { color: "var(--bcc-trust-risky)",   glow: true  },
-  caution: { color: "var(--bcc-trust-caution)", glow: true  },
-  neutral: { color: "var(--bcc-trust-neutral)", glow: false },
-  trusted: { color: "var(--bcc-trust-trusted)", glow: true  },
-  elite:   { color: "var(--bcc-trust-proven)",  glow: true  },
-};
 
 // Mono at these sizes with wide tracking reads thin at the default weight,
 // so every size carries font-semibold.
@@ -142,7 +111,6 @@ export function RankChip({
   className,
   handle,
   onOpenRankInfo,
-  showTier = true,
 }: RankChipProps) {
   const [open, setOpen] = useState(false);
   const helpId = useId();
@@ -164,10 +132,9 @@ export function RankChip({
   // the chip. On an unknown band we render the rank word with NO dot:
   // showing no tier is honest, and defaulting to neutral grey is exactly
   // the v1.57 defect (a risky member reading as safe). Never reintroduce a
-  // colored fallback here. `showTier` false takes the same no-tier path.
-  const dot: { color: string; glow: boolean } | undefined = showTier
-    ? DOT_BY_REPUTATION_TIER[reputationTier]
-    : undefined;
+  // colored fallback here.
+  const dot: { color: string; glow: boolean } | undefined =
+    DOT_BY_REPUTATION_TIER[reputationTier];
 
   // Both axes, same order as the chip reads. The `!== null` guards these
   // replaced were dead — tierLabel is typed `string`, never null.
@@ -279,7 +246,7 @@ export function RankChip({
         <RankInfoModal
           handle={handle}
           reputationTier={reputationTier}
-          tierLabel={showTier ? tierLabel : null}
+          tierLabel={tierLabel}
           rankLabel={rankLabel}
           onClose={() => setOpen(false)}
         />

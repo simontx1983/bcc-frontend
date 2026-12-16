@@ -155,27 +155,23 @@ describe("the file line comes from the record, as the page's FileRail shows it",
     expect(entityCardData(card({ id: 42, is_claimed: true }), "VALIDATOR").fileLine).toBe("FILE 0042 // OPEN");
   });
 
-  // score_state (credibility audit item 2): the share card agrees with the
-  // page. One builder serves /v, /p and /c, so this covers all three.
+  // The share card prints what the page prints: the server's number and
+  // tier, whatever `score_state` says (Phillip, 2026-12-15). One builder
+  // serves /v, /p and /c, so this covers all three.
   const chipTexts = (c: Card) => entityCardData(c, "VALIDATOR").chips.map((chip) => chip.text);
 
-  it("an unscored entity's share card says No score yet, with no REP 50", () => {
-    const texts = chipTexts(card({ score_state: "unscored" }));
-    expect(texts).toContain("No score yet");
-    expect(texts.some((t) => t.startsWith("REP"))).toBe(false);
-  });
-
   it.each([
+    ["unscored", "unscored"],
     ["scored", "scored"],
     ["null (could not tell)", null],
-  ] as const)("%s: the share card keeps REP and the number", (_label, state) => {
-    const texts = chipTexts(card({ score_state: state }));
-    expect(texts).toContain("REP 50");
+  ] as const)("%s: the tier chip, then REP and the server's number", (_label, state) => {
+    const texts = chipTexts(card({ score_state: state, trust_score: 61, reputation_score: 61 }));
+    expect(texts).toEqual(["Neutral", "REP 61"]);
     expect(texts).not.toContain("No score yet");
   });
 
-  it("absent (an older build): REP and the number", () => {
-    expect(chipTexts(card({}))).toContain("REP 50");
+  it("absent (an older build): the same", () => {
+    expect(chipTexts(card({}))).toEqual(["Neutral", "REP 50"]);
   });
 
   it("a community's share card: its number and privacy", () => {
