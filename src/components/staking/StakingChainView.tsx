@@ -26,6 +26,8 @@ import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 const LINK_CLASS =
   "inline-flex min-h-[44px] items-center font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
 const BODY_CLASS = "max-w-3xl text-base leading-relaxed text-bcc-text-secondary";
+/** Half of a section's own padding: the space above a dividing line and below it, equally. */
+const DIVIDER_GAP = "clamp(28px, 4.5vw, 60px)";
 
 function Inline({ parts }: { parts: readonly StakingInline[] }) {
   return (
@@ -81,7 +83,7 @@ export function StakingChainView({ page }: { page: StakingChainPage }) {
         </div>
 
         <div className="bcc-ldg-wrap">
-          <article className="bcc-ldg-section" aria-labelledby="staking-title">
+          <article className="bcc-ldg-section" style={{ paddingBottom: DIVIDER_GAP }} aria-labelledby="staking-title">
             <nav aria-label="Breadcrumb" className="mb-8 bcc-mono text-[11px] tracking-[0.16em]">
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
@@ -99,7 +101,6 @@ export function StakingChainView({ page }: { page: StakingChainPage }) {
               </ol>
             </nav>
 
-            <p className="bcc-ldg-eyebrow">Staking on {page.chainName}</p>
             <h1 id="staking-title" className="bcc-ldg-disp text-4xl text-bcc-text sm:text-6xl">
               {page.heading}
             </h1>
@@ -127,7 +128,7 @@ export function StakingChainView({ page }: { page: StakingChainPage }) {
 
           <section
             className="bcc-ldg-section border-t border-dashed border-bcc-border"
-            style={{ paddingTop: 0 }}
+            style={{ paddingTop: DIVIDER_GAP, paddingBottom: DIVIDER_GAP }}
             aria-labelledby="staking-questions"
           >
             <h2 id="staking-questions" className="bcc-ldg-disp text-3xl text-bcc-text sm:text-4xl">
@@ -150,7 +151,7 @@ export function StakingChainView({ page }: { page: StakingChainPage }) {
 
           <nav
             className="bcc-ldg-section border-t border-dashed border-bcc-border"
-            style={{ paddingTop: 0 }}
+            style={{ paddingTop: DIVIDER_GAP }}
             aria-labelledby="staking-next"
           >
             <h2 id="staking-next" className="bcc-ldg-disp text-3xl text-bcc-text sm:text-4xl">
