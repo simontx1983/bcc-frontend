@@ -207,13 +207,13 @@ const offsetOk = (items: unknown[], key: keyof typeof refetch, offset: number, h
 describe("CardReviewsPanel — accumulated reviews", () => {
   const ui = () => <CardReviewsPanel kind="validator_card" cardId={1} cardName="Ada" />;
 
-  it("first-load failure renders the paper failure with a Retry", () => {
+  it("first-load failure renders the theme failure with a Retry", () => {
     cardState.reviews = infFailed("bcc_unavailable", [], "reviews", false);
     render(ui());
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/reviews are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
