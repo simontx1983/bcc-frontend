@@ -131,8 +131,9 @@ const OLD_WORDPRESS_MOVES: RouteMove[] = [
  *
  *   - `/blog` was the member's blog list until 2026-05-14. That list is now
  *     at `/blogs`.
- *   - The other four never had a page, so they go to the profile. `/watching` and `/disputes` without `/u/:handle` are the
- *     signed-in member's own pages and are not touched.
+ *   - The other four never had a page, so they go to the profile.
+ *     `/watching` and `/disputes` without `/u/:handle` are the signed-in
+ *     member's own pages and are not touched.
  */
 const PROFILE_ADDRESS_MOVES: RouteMove[] = [
   { source: "/u/:handle/blog", destination: "/u/:handle/blogs", permanent: true },
