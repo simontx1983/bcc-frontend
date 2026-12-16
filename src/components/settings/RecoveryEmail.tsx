@@ -115,7 +115,7 @@ export function RecoveryEmailPanel({
             <button
               type="button"
               onClick={onLinkAnotherWallet}
-              className="bcc-mono text-[11px] tracking-[0.14em] text-blueprint hover:underline"
+              className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-accent-text hover:underline"
             >
               {availability.kind === "open" ? "or link another wallet" : "Link another wallet"}
             </button>
