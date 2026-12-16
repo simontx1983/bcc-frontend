@@ -63,7 +63,7 @@ describe("Reviews written, empty", () => {
   it("speaks to the member on their own profile", () => {
     const { container } = render(<ReviewsPanel handle="ada" isSelf />);
 
-    expect(container.textContent).toContain("You haven’t written a review yet");
+    expect(container.textContent).toContain("No reviews written yet");
     expect(container.textContent).toContain("Your reviews will show up here.");
   });
 });
