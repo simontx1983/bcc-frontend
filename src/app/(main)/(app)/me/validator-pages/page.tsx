@@ -33,6 +33,7 @@ import { redirect } from "next/navigation";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
+import { ownerRows } from "@/components/operator/owner-rows";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
@@ -55,7 +56,7 @@ export default async function ValidatorPagesDashboard() {
 
   try {
     const payload = await getMeValidatorPages(session.bccToken);
-    rows = payload.items;
+    rows = ownerRows(payload.items);
   } catch (err) {
     // A failed read must not look like "you have claimed nothing" —
     // those two states say opposite things to an operator.

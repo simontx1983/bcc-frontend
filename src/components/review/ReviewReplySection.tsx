@@ -25,6 +25,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ReportModal } from "@/components/feed/ReportButton";
 import { ReviewReplyView } from "@/components/review/ReviewReplyView";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import {
   useCreateReviewReply,
   useDeleteReviewReply,
@@ -50,7 +51,7 @@ export function replyReportTargetId(feedId: string): number {
 }
 
 const ACTION_CLASS =
-  "bcc-mono inline-flex min-h-[44px] items-center px-2 text-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50";
+  "bcc-mono inline-flex min-h-[44px] items-center px-2 text-bcc-text hover:underline disabled:cursor-not-allowed disabled:opacity-50";
 const ACTION_STYLE = { fontSize: "10px", letterSpacing: "0.18em" } as const;
 
 // Shared by create + edit; each adds its own 403/404/409 meaning below.
@@ -79,7 +80,7 @@ function StaleReply({ reviewId, reply }: { reviewId: number; reply: ReviewReply 
   const canDelete = reply.permissions.can_delete.allowed === true;
   return (
     <>
-      <ReviewReplyView reply={reply} surface="paper" stale>
+      <ReviewReplyView reply={reply} stale>
         {canDelete && (
           <div className="mt-1 flex flex-wrap items-center gap-x-2">
             <button
@@ -142,7 +143,7 @@ function CurrentReply({ review }: { review: CardReview }) {
 
   return (
     <>
-      <ReviewReplyView reply={reply} surface="paper">
+      <ReviewReplyView reply={reply}>
         {hasControls && (
           <div className="mt-1 flex flex-wrap items-center gap-x-2">
             {canEdit && (
@@ -183,7 +184,7 @@ function CurrentReply({ review }: { review: CardReview }) {
                 >
                   REPORT
                 </button>
-                <span id={hintId} className="bcc-mono text-ink-ghost" style={{ fontSize: "10px" }}>
+                <span id={hintId} className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "10px" }}>
                   {reportHint}
                 </span>
               </>
@@ -361,7 +362,7 @@ function ReplyComposer({
   };
 
   return (
-    <form onSubmit={submit} className="mt-3 border-l-2 border-ink/20 pl-3">
+    <form onSubmit={submit} className="mt-3 border-l-2 border-bcc-border pl-3">
       <label htmlFor={fieldId} className="sr-only">
         Your reply
       </label>
@@ -377,8 +378,7 @@ function ReplyComposer({
         aria-invalid={tooLong || errorMessage !== null}
         aria-describedby={errorMessage !== null ? errorId : undefined}
         placeholder="Write your reply…"
-        className="w-full rounded-[4px] border border-ink/25 bg-transparent px-4 py-3 font-serif text-ink placeholder:text-ink-ghost"
-        style={{ fontSize: "16px", lineHeight: 1.5 }}
+        className={FIELD_TEXTAREA_CLASS}
       />
       <div className="mt-1 flex flex-wrap items-center gap-x-2">
         <button type="submit" disabled={!canSubmit} className={ACTION_CLASS} style={ACTION_STYLE}>
@@ -388,7 +388,7 @@ function ReplyComposer({
           CANCEL
         </button>
         <span
-          className={`bcc-mono ml-auto ${tooLong ? "text-ink" : "text-ink-ghost"}`}
+          className={`bcc-mono ml-auto ${tooLong ? "text-bcc-text" : "text-bcc-text-secondary"}`}
           style={{ fontSize: "10px" }}
           aria-live="polite"
         >
@@ -396,7 +396,7 @@ function ReplyComposer({
         </span>
       </div>
       {errorMessage !== null && (
-        <p id={errorId} role="alert" className="mt-1 font-serif text-ink" style={{ fontSize: "13px" }}>
+        <p id={errorId} role="alert" className="mt-1 font-serif text-bcc-text" style={{ fontSize: "13px" }}>
           {errorMessage}
         </p>
       )}

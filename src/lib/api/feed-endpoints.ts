@@ -79,6 +79,12 @@ export function getFeed(
   return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
 }
 
+function tagFeedPath(tag: string, params: FeedQueryParams): string {
+  const search = paramSearch(params);
+  search.set("tag", tag);
+  return `feed/tag?${search.toString()}`;
+}
+
 /**
  * GET /feed/tag — posts carrying a given PeepSo hashtag. Same response
  * shape as /feed (FeedResponse + cursor pagination). The `tag` carries
@@ -89,10 +95,16 @@ export function getTagFeed(
   params: FeedQueryParams = {},
   signal?: AbortSignal
 ): Promise<FeedResponse> {
-  const search = paramSearch(params);
-  search.set("tag", tag);
-  const path = `feed/tag?${search.toString()}`;
-  return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
+  return bccFetchAsClient<FeedResponse>(tagFeedPath(tag, params), { method: "GET", signal });
+}
+
+/**
+ * ANONYMOUS server-side read of the same feed's first posts. It takes no
+ * token: the answer goes into a Data Cache entry every signed-out reader
+ * shares.
+ */
+export function getTagFeedAnon(tag: string, limit: number, revalidate: number): Promise<FeedResponse> {
+  return bccFetch<FeedResponse>(tagFeedPath(tag, { limit }), { method: "GET", token: null, revalidate });
 }
 
 /**
