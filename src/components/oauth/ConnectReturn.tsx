@@ -98,11 +98,11 @@ export function ConnectReturn() {
 
   // The one-time ticket and provider, taken from the URL exactly once. A ref,
   // not state: it must not render, and StrictMode runs effects twice while
-  // the second run would find the address already scrubbed.
+  // the second run would find the address already scrubbed. It is emptied the
+  // moment `complete` is called (or the session is found missing), so a later
+  // session change can never send it a second time.
   const taken = useRef(false);
   const pending = useRef<{ provider: LinkProvider; ticket: string } | null>(null);
-  // `complete` is called at most once per page load.
-  const called = useRef(false);
 
   useEffect(() => {
     if (taken.current) return;
@@ -145,19 +145,17 @@ export function ConnectReturn() {
   }, [queryClient]);
 
   useEffect(() => {
-    if (view.kind !== "finishing" || called.current) return;
+    if (view.kind !== "finishing") return;
     if (status === "loading") return;
     const held = pending.current;
     if (held === null) return;
     if (status === "unauthenticated") {
       // Nothing is sent, and the ticket is dropped here: it cannot be carried
       // through a sign-in.
-      called.current = true;
       pending.current = null;
       setView({ kind: "signed-out" });
       return;
     }
-    called.current = true;
     pending.current = null;
     const run =
       held.provider === "x" ? completeX(held.ticket) : completeGitHub(held.ticket);

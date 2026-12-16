@@ -109,6 +109,28 @@ describe("a ready arrival", () => {
     expect(h.completeGitHub).toHaveBeenCalledTimes(1);
   });
 
+  it("a session that flickers while complete is in flight never sends the ticket twice", async () => {
+    arriveAt(`/connect/return?github_link=ready#bcc_link=${TICKET}`);
+    let resolve: (v: { connected: true; username: string }) => void = () => {};
+    h.completeGitHub.mockReturnValue(new Promise((r) => (resolve = r)));
+    const client = new QueryClient();
+    // A fresh element each time: re-rendering the same element object is a no-op.
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <ConnectReturn />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    await waitFor(() => expect(h.completeGitHub).toHaveBeenCalledTimes(1));
+    h.status = "loading";
+    view.rerender(tree());
+    h.status = "authenticated";
+    view.rerender(tree());
+    resolve({ connected: true, username: "octo" });
+    await screen.findByText(/GitHub account octo connected/);
+    expect(h.completeGitHub).toHaveBeenCalledTimes(1);
+  });
+
   it("waits for the session, then calls", async () => {
     h.status = "loading";
     arriveAt(`/connect/return?github_link=ready#bcc_link=${TICKET}`);
