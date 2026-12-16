@@ -1,5 +1,5 @@
 /**
- * The three staking pages: which slugs exist, what the head says, what the
+ * The staking pages: which addresses exist, what the head says, what the
  * HTML holds, and the rules their words live under (the byline on every
  * page, the market value sentence exactly once per page and nowhere else,
  * no figure our server doesn't send, no FAQ structured data).
@@ -20,18 +20,22 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-jso
 vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.io" }));
 vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: () => true }));
 
+import { ROUTE_MOVES } from "@/lib/route-moves";
 import { STATIC_PATHS } from "@/lib/seo/public-index";
 import {
   STAKING_BYLINE,
   STAKING_CHAIN_PAGES,
   STAKING_CHAIN_SLUGS,
   stakingChainPage,
+  stakingPageAt,
   stakingPageHref,
   type StakingChainPage,
 } from "@/lib/staking/chain-pages";
 import type { LongInline } from "@/lib/long-page";
 
 import StakingChainRoute, { dynamicParams, generateMetadata, generateStaticParams } from "./page";
+
+const ADDRESSES = STAKING_CHAIN_SLUGS.map((slug) => STAKING_CHAIN_PAGES[slug].address);
 
 const render = async (chain: string) => renderToStaticMarkup(await StakingChainRoute({ params: Promise.resolve({ chain }) }));
 
@@ -45,7 +49,13 @@ function allText(page: StakingChainPage): string[] {
     ...page.sections.flatMap((s) => [
       s.heading,
       ...s.blocks.flatMap((b) =>
-        b.kind === "p" ? [inline(b.text)] : b.kind === "list" ? b.items.map(inline) : [...b.head, ...b.rows.flat()],
+        b.kind === "p"
+          ? [inline(b.text)]
+          : b.kind === "list"
+            ? b.items.map(inline)
+            : b.kind === "link"
+              ? [b.label]
+              : [...b.head, ...b.rows.flat().map((c) => (typeof c === "string" ? c : c.label))],
       ),
     ]),
     ...page.questions.flatMap((q) => [q.question, q.answer]),
@@ -54,37 +64,52 @@ function allText(page: StakingChainPage): string[] {
 }
 
 describe("the staking routes", () => {
-  it("exist for cosmos, osmosis and akash, and answer 404 for anything else", async () => {
-    expect(generateStaticParams()).toEqual([{ chain: "cosmos" }, { chain: "osmosis" }, { chain: "akash" }]);
+  it("exist at the four addresses, and answer 404 for anything else", async () => {
+    expect(generateStaticParams()).toEqual([
+      { chain: "cosmos" },
+      { chain: "osmosis" },
+      { chain: "akash" },
+      { chain: "cronos-pos" },
+    ]);
     expect(dynamicParams).toBe(false);
-    for (const bad of ["injective", "Cosmos", "cosmoshub", "", "constructor", "__proto__", "toString"]) {
-      expect(stakingChainPage(bad), bad).toBeNull();
+    for (const bad of ["injective", "Cosmos", "cosmoshub", "cronos", "cryptoorgchain", "", "constructor", "__proto__", "toString"]) {
+      expect(stakingPageAt(bad), bad).toBeNull();
       await expect(render(bad), bad).rejects.toBe(NOT_FOUND);
       await expect(generateMetadata({ params: Promise.resolve({ chain: bad }) }), bad).rejects.toBe(NOT_FOUND);
     }
   });
 
   it("are in the static sitemap, once each", () => {
-    for (const slug of STAKING_CHAIN_SLUGS) {
-      expect(STATIC_PATHS.filter((p) => p === `/staking/${slug}`)).toHaveLength(1);
+    for (const address of ADDRESSES) {
+      expect(STATIC_PATHS.filter((p) => p === `/staking/${address}`)).toHaveLength(1);
     }
+  });
+
+  it("forward a chain's slug to its page wherever the two differ", () => {
+    const moved = STAKING_CHAIN_SLUGS.filter((slug) => STAKING_CHAIN_PAGES[slug].address !== slug);
+    expect(moved).toEqual(["cryptoorgchain"]);
+    expect(ROUTE_MOVES.filter((m) => m.source.startsWith("/staking/"))).toEqual([
+      { source: "/staking/cryptoorgchain", destination: "/staking/cronos-pos", permanent: true },
+    ]);
+    expect(stakingChainPage("cronos-pos")).toBeNull();
   });
 });
 
-describe.each(STAKING_CHAIN_SLUGS)("/staking/%s", (slug) => {
+describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
   const page = STAKING_CHAIN_PAGES[slug];
+  const { address } = page;
 
   it("has a tab title equal to its heading, its own canonical and its description", async () => {
-    const m = await generateMetadata({ params: Promise.resolve({ chain: slug }) });
+    const m = await generateMetadata({ params: Promise.resolve({ chain: address }) });
     expect(m.title).toEqual({ absolute: page.heading });
-    expect(m.alternates?.canonical).toBe(`/staking/${slug}`);
+    expect(m.alternates?.canonical).toBe(`/staking/${address}`);
     expect(m.description).toBe(page.description);
     expect(page.heading.length).toBeLessThanOrEqual(65);
     expect(page.description.length).toBeLessThanOrEqual(160);
   });
 
   it("puts the heading, the byline, the text and the links in the HTML", async () => {
-    const html = await render(slug);
+    const html = await render(address);
     expect(html).toContain(`<h1 id="page-title"`);
     expect(html).toContain(page.heading);
     expect(html).toContain(STAKING_BYLINE);
@@ -96,10 +121,12 @@ describe.each(STAKING_CHAIN_SLUGS)("/staking/%s", (slug) => {
     }
     expect(html).toContain('href="/for-validators"');
     expect(html).toContain(`href="/explore?chain=${slug}"`);
+    // Beside the page's own wait.
+    expect(html).toContain('href="/unstaking-times"');
   });
 
   it("says the market value sentence once, and no other price talk", async () => {
-    const html = await render(slug);
+    const html = await render(address);
     expect(html.match(/market value/g)).toHaveLength(1);
     expect(page.description).not.toMatch(/market value|price|apy|return/i);
     expect(page.heading).not.toMatch(/market value|price|apy|return/i);
@@ -113,18 +140,21 @@ describe.each(STAKING_CHAIN_SLUGS)("/staking/%s", (slug) => {
       expect(t, t).not.toMatch(/[⟨⟩]/);
       expect(t, t).not.toMatch(/ {2}| ,|,\./);
       expect(t, t).not.toMatch(/at today's speed|active validators|charge the same|places are taken|room for \d+/i);
-      expect(t, t).not.toMatch(/\bhours?\b/i);
+      // A chain's own rule may be in hours; a time worked out from today's speed may not.
+      expect(t, t).not.toMatch(/about [\d.]+ hours/i);
     }
   });
 
   it("has no FAQ structured data", async () => {
-    const html = await render(slug);
+    const html = await render(address);
     expect(html).not.toMatch(/FAQPage|"Question"|acceptedAnswer/);
   });
 });
 
 describe("the page's links in", () => {
-  it("name a page only for the three chains", () => {
+  it("name a page only for the chains that have one", () => {
+    expect(stakingPageHref("cryptoorgchain")).toBe("/staking/cronos-pos");
+    expect(stakingPageHref("cronos-pos")).toBeNull();
     expect(stakingPageHref("cosmos")).toBe("/staking/cosmos");
     expect(stakingPageHref("osmosis")).toBe("/staking/osmosis");
     expect(stakingPageHref("akash")).toBe("/staking/akash");

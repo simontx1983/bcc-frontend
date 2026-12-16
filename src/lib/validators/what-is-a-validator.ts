@@ -8,15 +8,16 @@
  */
 
 import type { LongNextLink, LongPage } from "@/lib/long-page";
-import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS, stakingPageLinkLabel } from "@/lib/staking/chain-pages";
+import { STAKING_CHAIN_PAGES, stakingPageLinkLabel, stakingPagePath } from "@/lib/staking/chain-pages";
 
 export const WHAT_IS_A_VALIDATOR_PATH = "/what-is-a-validator";
 
 export const WHAT_IS_A_VALIDATOR_DESCRIPTION =
   "A validator helps run a blockchain by checking its transactions. See what validators do, how they get paid, and what happens to your stake if one fails.";
 
-const STAKING_LINKS: readonly LongNextLink[] = STAKING_CHAIN_SLUGS.map((slug) => ({
-  href: `/staking/${slug}`,
+/** The staking pages this page's wording names; a new one is added when its text says so. */
+const STAKING_LINKS: readonly LongNextLink[] = (["cosmos", "osmosis", "akash"] as const).map((slug) => ({
+  href: stakingPagePath(STAKING_CHAIN_PAGES[slug]),
   label: stakingPageLinkLabel(STAKING_CHAIN_PAGES[slug]),
 }));
 
@@ -68,7 +69,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
         {
           kind: "p",
           text: [
-            "The network pays rewards for the work. The validator keeps a share of the rewards, called its commission or fee, and passes the rest to the people staking with it. Each operator sets its own, and it can change after you stake. Some networks send part of the rewards to a shared fund first.",
+            "The network pays rewards for the work. The validator keeps a share of the rewards, called its commission or fee, and passes the rest to the people staking with it. On most networks each operator sets its own, and it can change after you stake. Some networks send part of the rewards to a shared fund first.",
           ],
         },
       ],
@@ -171,6 +172,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
   next: [
     { href: "/explore", label: "Find a validator" },
     ...STAKING_LINKS,
+    { href: "/unstaking-times", label: "How long unstaking takes on each chain" },
     { href: "/for-validators", label: "Do you run a validator?" },
   ],
 };

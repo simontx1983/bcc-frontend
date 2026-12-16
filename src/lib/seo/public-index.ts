@@ -29,6 +29,7 @@ import { retryAfterSeconds } from "@/lib/api/errors";
 import { getSitemapPage, SITEMAP_SECTIONS, type SitemapSection } from "@/lib/api/sitemap-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import { LEGAL_ROUTES } from "@/lib/legal/config";
+import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS, stakingPagePath } from "@/lib/staking/chain-pages";
 
 /** How long a good section (and the index probe) is reused. */
 export const SITEMAP_CACHE_SECONDS = 300;
@@ -44,11 +45,9 @@ export const STATIC_SECTION = "static";
 export const STATIC_PATHS: readonly Route[] = [
   "/",
   "/for-validators",
-  // One dynamic route, /staking/[chain]: a typed Route needs the cast.
-  "/staking/cosmos" as Route,
-  "/staking/osmosis" as Route,
-  "/staking/akash" as Route,
+  ...STAKING_CHAIN_SLUGS.map((slug) => stakingPagePath(STAKING_CHAIN_PAGES[slug])),
   "/what-is-a-validator",
+  "/unstaking-times",
   "/who-we-are",
   "/explore",
   "/explore/creators",
