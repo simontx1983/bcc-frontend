@@ -204,7 +204,9 @@ export function LongPageView({ page }: { page: LongPage }) {
                   <h3 id={`page-q-${i}`} className="bcc-ldg-disp text-2xl text-bcc-text sm:text-3xl">
                     {item.question}
                   </h3>
-                  <p className="mt-3 text-base leading-relaxed text-bcc-text-secondary">{item.answer}</p>
+                  <p className="mt-3 text-base leading-relaxed text-bcc-text-secondary">
+                    {typeof item.answer === "string" ? item.answer : <Inline parts={item.answer} />}
+                  </p>
                 </div>
               ))}
             </div>
