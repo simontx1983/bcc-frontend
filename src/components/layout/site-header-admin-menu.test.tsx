@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ user: { handle: "welder" } as Record<string, unknown> }));
 
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({ useValidatorTeamsEntry: () => false }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: state.user }, status: "authenticated" }),
 }));
