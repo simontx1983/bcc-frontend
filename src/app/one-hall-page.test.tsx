@@ -61,7 +61,10 @@ const { CommunityDetail } = await import("@/app/(main)/(app)/communities/[slug]/
 const { GroupTabs } = await import("@/components/groups/GroupTabs");
 const { buildGroupMetadata } = await import("@/lib/og/group-metadata");
 
-const group = (type: string) => ({ id: 7, slug: "akash-hall", name: "Akash Hall", type, description: null });
+const group = (type: string) => ({
+  id: 7, slug: "akash-hall", name: "Akash Hall", type, description: null,
+  privacy: "open", chain_tag: "akash", collection_stats: null, card: { stats: [] },
+});
 const hall = (over: Record<string, unknown> = {}) => ({
   id: 7,
   name: "Akash Hall",
@@ -237,8 +240,8 @@ describe("5. GroupTabs in URL mode", () => {
 
 describe("6. metadata names a Hall a Hall", () => {
   it.each([
-    ["hall", "Akash Hall · Hall on the Floor"],
-    ["user", "Akash Hall · Community on the Floor"],
+    ["hall", "Akash Hall: open community for Akash"],
+    ["user", "Akash Hall"],
   ])("%s", async (type, title) => {
     api.getGroup.mockResolvedValue(group(type));
     const meta = await buildGroupMetadata({ slug: "akash-hall", pathPrefix: "/communities" });

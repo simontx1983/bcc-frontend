@@ -10,7 +10,7 @@ import type { Route } from "next";
 
 import type { DirectoryFilters } from "@/hooks/useDirectory";
 import type { DirectorySort, DirectoryTier, ValidatorStatusFilter } from "@/lib/api/types";
-import { validatorChainLabel } from "@/lib/validators/chain-catalog";
+import { VALIDATOR_CHAIN_CATALOG, validatorChainLabel } from "@/lib/validators/chain-catalog";
 
 // `self_stake` IS offered here (unlike the shared directory): every row is
 // a validator, so the validator-only sort is always meaningful.
@@ -103,9 +103,30 @@ export function validatorChainListName(filters: DirectoryFilters): string | null
 
 /** The tab title of a list, without the site name. Page 2 and later say so, in the title only. */
 export function validatorListTitle(filters: DirectoryFilters): string {
-  const title = validatorChainListName(filters) ?? "Explore validators";
+  const chainList = validatorChainListName(filters);
   const page = isPlainValidatorList(filters) ? filters.startPage ?? 1 : 1;
-  return page > 1 ? `${title}, page ${page}` : title;
+  if (chainList !== null) return page > 1 ? `${chainList} list, page ${page}` : `${chainList} list`;
+  return page > 1 ? `Explore validators, page ${page}` : "Explore validators: every chain we cover";
+}
+
+/**
+ * A round number the catalog's chains are safely above: 3,445 validators on
+ * 2026-12-16. Not the list's own total, which also counts pages on none of
+ * these chains. Raise it when the chains pass the next hundred.
+ */
+const VALIDATORS_AT_LEAST = 3400;
+
+/**
+ * A list's search description. `total` is how many validators the chain's
+ * list has, or null when it wasn't read: the sentence then has no number.
+ */
+export function validatorListDescription(filters: DirectoryFilters, total: number | null): string {
+  const chainList = validatorChainListName(filters);
+  if (chainList === null) {
+    return `Over ${VALIDATORS_AT_LEAST.toLocaleString("en-US")} validators on ${VALIDATOR_CHAIN_CATALOG.length} chains, from Cosmos Hub to Solana, each with its own page. Filter by chain and status. Trust Scores can’t be bought.`;
+  }
+  const count = total !== null && total > 1 ? `${total.toLocaleString("en-US")} ` : "";
+  return `${count}${chainList}, each with its own page. Filter by status, or sort by trust, vouches or self stake. Trust Scores can’t be bought.`;
 }
 
 /**

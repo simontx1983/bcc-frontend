@@ -16,13 +16,29 @@
  * Presentation only (§A2): nothing here reads or derives trust data.
  */
 
-import { shortenName } from "@/lib/format";
+import { shortenName, stripUnshowable } from "@/lib/format";
+import { decodeHtmlEntities } from "@/lib/format/stored-text";
 
 /** The longest description emitted whole. */
 export const META_DESCRIPTION_MAX = 160;
 
+/**
+ * What a person wrote (a bio, a post, a community's description) is a
+ * description by itself from this length on. A shorter one is quoted inside
+ * a sentence that says whose page it is.
+ */
+export const OWN_WORDS_MIN = 70;
+
+/**
+ * Text a person wrote, ready to quote: one line, its stored "&amp;" read as
+ * "&", without the characters that don't show or that reorder the text after
+ * them. "" when nothing is left.
+ */
+export function oneLine(text: string): string {
+  // Line breaks become spaces before the control characters are dropped.
+  return stripUnshowable(decodeHtmlEntities(text).replace(/\s+/g, " ")).replace(/\s+/g, " ").trim();
+}
+
 export function metaDescription(text: string, max: number = META_DESCRIPTION_MAX): string {
-  // A bio may hold line breaks and runs of spaces; a description is one line.
-  const oneLine = text.replace(/\s+/g, " ").trim();
-  return shortenName(oneLine, max);
+  return shortenName(oneLine(text), max);
 }

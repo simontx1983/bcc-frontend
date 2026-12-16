@@ -77,16 +77,16 @@ describe("other non-content 200s", () => {
 });
 
 describe("the landing at /welcome is the same page as /", () => {
-  it("uses search-focused metadata, the root canonical, and the site's share card", async () => {
+  it("uses the page's own heading as its title, the root canonical, and the site's share card", async () => {
     const { metadata } = await import("@/app/(main)/(marketing)/welcome/page");
     expect(metadata.alternates?.canonical).toBe("/");
     expect(metadata.openGraph?.url).toBe("/");
-    expect(metadata.title).toEqual({ absolute: "Crypto validator reviews and reputation | Blue Collar Crypto" });
+    expect(metadata.title).toEqual({ absolute: "Reputation you can’t buy · Blue Collar Crypto" });
     expect(metadata.description).toBe(
-      "Research crypto operators and validators. Read public reviews and attestations, explore on-chain signals, and assess reputation built on verifiable work.",
+      "Look up crypto validators and see their public chain records, such as rank and commission. Then add your own review. Nobody here can buy a better score.",
     );
     expect(String(metadata.description).length).toBeLessThanOrEqual(160);
-    expect(metadata.openGraph?.title).toBe("Crypto validator reviews and reputation | Blue Collar Crypto");
+    expect(metadata.openGraph?.title).toBe("Reputation you can’t buy · Blue Collar Crypto");
     expect(metadata.openGraph?.images).toEqual([
       { url: "/opengraph-image", width: 1200, height: 630, alt: "Blue Collar Crypto: the Floor" },
     ]);
@@ -117,7 +117,11 @@ describe("/t/[tag] has one canonical for its spellings", () => {
 describe("a community's tab routes canonicalise to the community", () => {
   beforeEach(() => {
     getGroup.mockReset();
-    getGroup.mockResolvedValue({ name: "Akash Hall", type: "hall", description: "Operators on Akash." });
+    getGroup.mockResolvedValue({
+      name: "Akash Hall", type: "hall", privacy: "open", chain_tag: "akash", collection_stats: null,
+      description: "The Akash union hall — an open floor for everyone on Akash. Auto-managed.",
+      card: { stats: [{ key: "validators", label: "Validators", value: "101", raw: 101, format: "count" }] },
+    });
   });
   afterEach(() => getGroup.mockReset());
 
@@ -129,8 +133,10 @@ describe("a community's tab routes canonicalise to the community", () => {
     const meta = await generateMetadata({ params: Promise.resolve({ slug: "akash-hall" }) });
     expect(meta.alternates?.canonical).toBe("/communities/akash-hall");
     expect(meta.openGraph?.url).toBe("/communities/akash-hall");
-    expect(meta.title).toBe("Akash Hall · Hall on the Floor");
-    expect(meta.description).toBe("Operators on Akash.");
+    expect(meta.title).toBe("Akash Hall: open community for Akash");
+    expect(meta.description).toBe(
+      "Akash Hall is the open community for Akash. Look up the chain’s 101 validators, ask a question or post your own update. Anyone can join.",
+    );
     // The anonymous read, the one a crawler gets.
     expect(getGroup.mock.calls[0]?.[1]).toBeNull();
   });

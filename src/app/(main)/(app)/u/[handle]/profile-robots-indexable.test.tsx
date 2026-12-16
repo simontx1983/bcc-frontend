@@ -117,3 +117,12 @@ describe.each(surfaces)("%s", (_label, meta) => {
     expect(noindexed(await meta())).toBe(true);
   });
 });
+
+describe("the profile page's title", () => {
+  it("names the site itself, so the template doesn't add it a second time", async () => {
+    getUser.mockResolvedValue(profile({ indexable: true }));
+    const meta = await generateMetadata({ params: Promise.resolve({ handle: "alice" }) });
+    expect(meta.title).toEqual({ absolute: "Alice on Blue Collar Crypto" });
+    expect(meta.openGraph?.title).toBe("Alice on Blue Collar Crypto");
+  });
+});

@@ -6,7 +6,8 @@ import { LEGAL } from "@/lib/legal/config";
 
 export const metadata: Metadata = {
   title: "Cookie Policy",
-  description: "How Blue Collar Crypto uses cookies and browser storage.",
+  description: 
+    "The cookies and browser storage Blue Collar Crypto uses, what each kind is for, and how to manage them.",
   alternates: { canonical: "/cookies" },
 };
 

@@ -68,11 +68,11 @@ import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
-import { metaDescription } from "@/lib/seo/meta-description";
+import { memberDescription, memberTitle } from "@/lib/profile/member-search-text";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
+import { formatJoinDate, presentationName, stripUnshowable } from "@/lib/format";
 import {
   BccApiError,
   type MemberProfile,
@@ -133,17 +133,8 @@ export async function generateMetadata({
     };
   }
 
-  const name = presentationTitle(profile);
-  const handleSuffix = profile.handle.includes("@")
-    ? ""
-    : ` (@${profile.handle})`;
-  const title = `${name}${handleSuffix}`;
-
-  const bio = profile.bio.trim();
-  const description =
-    bio !== ""
-      ? metaDescription(bio)
-      : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
+  const title = memberTitle(profile);
+  const description = memberDescription(profile);
 
   const canonical = `/u/${encodeURIComponent(profile.handle)}`;
 
@@ -165,7 +156,8 @@ export async function generateMetadata({
     isIndexableEnvironment() && profileIsIndexable(profile);
 
   return {
-    title,
+    // Whole: it names the site, so the root template must not add it again.
+    title: { absolute: title },
     description,
     alternates: { canonical },
     ...(indexable ? {} : { robots: { index: false, follow: false } }),

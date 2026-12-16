@@ -1799,6 +1799,8 @@ export interface CardsListQueryParams {
 export interface CardsListPagination {
   page: number;
   per_page: number;
+  /** How many cards match the filters, across all pages. */
+  total: number;
   total_pages: number;
   has_more: boolean;
 }
@@ -4161,6 +4163,12 @@ export const MENTIONS_PER_POST_MAX = 10;
 export function buildMentionToken(userId: number, displayName: string): string {
   return `@peepso_user_${userId}(${displayName})`;
 }
+
+/**
+ * Reads those tokens: every one in a text, as PeepSo's parser finds them
+ * (peepso/classes/tags.php). Captures the user id and the name literal.
+ */
+export const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
 /**
  * §3.3.12 Mention overlay row.

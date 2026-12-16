@@ -7,7 +7,7 @@ import { staticPageMetadata } from "@/lib/seo/page-metadata";
  */
 export const metadata = staticPageMetadata({
   title: "Mentors",
-  description: "The directory of members actively listed as mentors on BCC.",
+  description: "These Blue Collar Crypto members have put their hand up to help others. See their Trust Score before you ask.",
   path: "/members/mentors",
 });
 

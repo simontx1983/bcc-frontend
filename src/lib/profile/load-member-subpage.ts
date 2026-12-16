@@ -26,7 +26,7 @@ import { BccApiError, type MemberProfile } from "@/lib/api/types";
 import { presentationTitle } from "@/lib/format";
 import { canonicalProfilePath } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
-import { metaDescription } from "@/lib/seo/meta-description";
+import { memberSubpageDescription } from "@/lib/profile/member-search-text";
 
 /** "about/edit" is owner-only; its page does the gating (see that page). */
 export type MemberSubpage = "about" | "about/edit" | "blogs" | "reviews";
@@ -112,11 +112,9 @@ export async function memberSubpageMetadata(
 
   const name = presentationTitle(profile);
   const title = `${titlePrefix} ${name}`;
-  const bio = profile.bio.trim();
-  const description =
-    bio !== ""
-      ? metaDescription(bio)
-      : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
+  // The owner's edit form is no page of its own to a search engine: it
+  // reads as the page it edits.
+  const description = memberSubpageDescription(profile, subpage === "about/edit" ? "about" : subpage);
   const canonical = `/u/${encodeURIComponent(profile.handle)}/${subpage}`;
   // The server's own answer (v1.228), never `flags` (empty for non-owners).
   const indexable =
