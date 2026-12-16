@@ -57,6 +57,19 @@ export function getGroupsDiscovery(
 }
 
 /**
+ * The Halls with the most recent activity, as a signed-out visitor sees
+ * them, for the landing page. Token-less, so the cached answer holds
+ * nothing about a viewer and every visitor can share it.
+ */
+export function getActiveHallsAnon(count: number, revalidate: number): Promise<GroupsDiscoveryResponse> {
+  return bccFetch<GroupsDiscoveryResponse>(groupsDiscoveryPath({ kind: "hall", page_size: count }), {
+    method: "GET",
+    token: null,
+    revalidate,
+  });
+}
+
+/**
  * The same read from the browser, with the viewer's own session. The
  * Communities name search uses it (useGroupsDiscoverySearch): a search is
  * rate-limited per viewer, and the server's requests all come from the
