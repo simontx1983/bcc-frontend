@@ -733,7 +733,6 @@ function AlbumDetailData({
         <div className="mt-6">
           <ProfileReadFailure
             error={query.error}
-           
             /* §γ — copy is keyed on err.code; never render err.message. */
             message={humanizeCode(
               query.error,

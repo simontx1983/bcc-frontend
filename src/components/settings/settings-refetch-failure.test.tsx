@@ -304,14 +304,14 @@ for (const c of CASES) {
 }
 
 describe("a failed refresh does not assert an empty server", () => {
-  it("BlocksList withholds NONE ON FILE when the empty list may be stale", () => {
+  it("BlocksList withholds its empty state when the empty list may be stale", () => {
     state.results.blocks = result("blocks", "refetch", {
       ...BLOCKS,
       items: [],
     });
     render(<BlocksList />);
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByText(/none on file/i)).toBeNull();
+    expect(screen.queryByText(/haven't blocked anyone/i)).toBeNull();
   });
 
   it("ProfileFieldsList withholds 'nothing configured' when the list may be stale", () => {

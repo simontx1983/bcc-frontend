@@ -245,12 +245,6 @@ export function CommunitiesSection<T extends { group_id: number }>({
 
       {items.length === 0 ? (
         <div className="bcc-panel mt-4 p-6">
-          <p
-            className="bcc-mono mb-3 text-bcc-text-safety"
-            style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-          >
-            NONE ON FILE
-          </p>
           <p className="font-serif italic text-bcc-text-secondary">{emptyCopy}</p>
         </div>
       ) : (

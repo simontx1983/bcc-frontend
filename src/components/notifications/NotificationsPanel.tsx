@@ -220,16 +220,9 @@ export function NotificationsPanel({
           <Skeleton className="h-14" count={3} />
         </div>
       ) : items.length === 0 && !list.isError ? (
-        // Sprint 5 empty-state hygiene: "No notifications yet. We'll
-        // let you know when something happens." was the SaaS-dashboard
-        // inbox-notify framing ("we'll notify you"). Replaced with
-        // "Nothing on file." — the workshop/ledger vocabulary the
-        // rest of the product uses (FILE 01-07 frames on profile,
-        // "on the books" on halls empty). Observational; no
-        // promise; no system-speaking-at-you.
         // M-no5: not a dead end. Where to choose what arrives here.
         <div className="bcc-mono flex flex-col items-center gap-2 px-4 py-6 text-center text-[11px] text-[var(--bcc-text-secondary)]">
-          <span>Nothing on file.</span>
+          <span>No notifications yet.</span>
           <Link
             href={NOTIFICATION_SETTINGS_HREF}
             onClick={onNavigate}

@@ -343,7 +343,7 @@ function ManagementRow({
   const actionError = update.error ?? publish.error;
 
   return (
-    <div className="flex flex-col gap-2 border-b border-bcc-border py-4 last:border-b-0 last:pb-0">
+    <div className="flex flex-col gap-2 pt-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           className="bcc-mono text-bcc-text-safety"

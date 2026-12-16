@@ -2,7 +2,7 @@
  * BlocksList: the empty-page overflow guard (#222) and the refetch-error
  * split (#223) both branch on an empty page. They must compose. When a
  * page-N refresh FAILS with no rows, the failure shows: it is never
- * hidden behind the overflow skeleton, and never read as "none on file".
+ * hidden behind the overflow skeleton, and never read as the empty state.
  * The overflow guard only acts on a SUCCESSFUL empty page.
  */
 
@@ -51,6 +51,6 @@ describe("BlocksList — overflow guard vs a failed page-N refresh", () => {
 
     expect(screen.queryByLabelText("Loading blocks")).toBeNull();
     expect(screen.getByText(/temporarily unavailable/i)).toBeInTheDocument();
-    expect(screen.queryByText(/none on file/i)).toBeNull();
+    expect(screen.queryByText(/haven't blocked anyone/i)).toBeNull();
   });
 });

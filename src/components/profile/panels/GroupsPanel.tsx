@@ -69,7 +69,7 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
       <article className="bcc-panel">
         <PanelTitle>Communities</PanelTitle>
         <div className="py-8 text-center">
-          <p className="bcc-mono text-bcc-text-secondary">Loading groups…</p>
+          <p className="bcc-mono text-bcc-text-secondary">Loading communities…</p>
         </div>
       </article>
     );
@@ -118,7 +118,7 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
         // does not support it.
         query.isError ? null : (
           <PanelEmpty
-            heading="No groups joined."
+            heading="No communities joined."
             hint="When this member joins a community — Hall, holder group, or otherwise — it lands here as a record of where they show up."
           />
         )

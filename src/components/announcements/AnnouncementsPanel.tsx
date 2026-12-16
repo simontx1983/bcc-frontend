@@ -381,7 +381,6 @@ function ActiveSectionData({
             rowCaps !== undefined ? (
               <AnnouncementReportControl
                 announcement={{ id: item.id, title: item.title, capabilities: rowCaps }}
-               
               />
             ) : null;
 

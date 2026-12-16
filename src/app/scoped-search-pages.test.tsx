@@ -100,7 +100,7 @@ describe("Members", () => {
   it("an empty roster with no search offers no hand-off", async () => {
     getMembers.mockResolvedValue(membersPage([]));
     withClient(<MembersPage />);
-    expect(await screen.findByText("No members on file yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
   });
 });
