@@ -86,6 +86,12 @@ describe("the staking routes", () => {
     }
   });
 
+  it("name a page by its address in the breadcrumbs, never by a chain slug that differs", async () => {
+    const html = await render("cronos-pos");
+    expect(html).toContain("https://bluecollarcrypto.io/staking/cronos-pos");
+    expect(html).not.toContain("/staking/cryptoorgchain");
+  });
+
   it("forward a chain's slug to its page wherever the two differ", () => {
     const moved = STAKING_CHAIN_SLUGS.filter((slug) => STAKING_CHAIN_PAGES[slug].address !== slug);
     expect(moved).toEqual(["cryptoorgchain"]);
