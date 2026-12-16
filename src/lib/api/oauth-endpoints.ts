@@ -11,12 +11,13 @@
  *   helper rejects responses without `_meta`, so this file uses a
  *   dedicated `bccTrustFetch` that understands the older shape.
  *
- * Return-URL flow (post-V1.5 backend update):
+ * Return flow:
  *   Connect-init endpoints accept a `return_to` query parameter on the
- *   BCC_FRONTEND_ORIGIN allowlist. The backend persists it in user meta
- *   and uses it for the OAuth callback redirect, so the user lands back
- *   on the Next.js page that initiated the flow. We pass NEXTAUTH_URL +
- *   the supplied path; backend rejects anything off-allowlist silently.
+ *   BCC_FRONTEND_ORIGIN allowlist. The callback redirects to the fixed
+ *   `/connect/return` page (the server chooses the path), which reads a
+ *   one-time ticket from the URL fragment and calls `/{x,github}/complete`
+ *   with the bearer. The provider redirect carries no bearer, so nothing
+ *   can be finished on the callback itself.
  *
  * Disconnect: bearer JWT alone is sufficient (the wp_verify_nonce check
  * was removed when this file landed — it was incompatible with headless
@@ -24,29 +25,31 @@
  */
 
 import { bccTrustFetch } from "@/lib/api/bcc-trust-client";
+import { CONNECT_RETURN_PATH } from "@/lib/oauth/connect-return";
 import type {
   GitHubAuthUrlResponse,
+  GitHubCompleteResponse,
   GitHubDisconnectResponse,
   GitHubRefreshResponse,
   GitHubStatusResponse,
   XAuthUrlResponse,
+  XCompleteResponse,
   XDisconnectResponse,
   XStatusResponse,
   XVerifyShareResponse,
 } from "@/lib/api/types";
 
 /**
- * Build a `?return_to=...` query suffix from the supplied path. Defaults
- * to /settings/account — the surface that actually hosts the OAuth
- * Connections section, so the operator lands back where they started.
- * (It previously defaulted to /settings/identity, a bare redirect to
- * /settings/profile, which bounced connect flows onto the wrong page.)
- * The path is composed against `window.location.origin` so it always
- * lands on the active Next.js host — the backend rejects anything
- * outside its BCC_FRONTEND_ORIGIN allowlist.
+ * Build the `?return_to=...` query suffix. The link flows always return to
+ * the fixed `/connect/return` page (CONNECT_RETURN_PATH): the page that reads
+ * the one-time ticket and runs `complete`. The path is NOT a free choice any
+ * more, so no caller can pick another landing page; only the origin varies
+ * (it is `window.location.origin`, so the active Next.js host), and the
+ * backend rejects anything outside its BCC_FRONTEND_ORIGIN allowlist. The
+ * server also ignores the path and lands on the same page itself.
  */
-function returnToQuery(path: string = "/u/me?tab=account"): string {
-  const target = `${window.location.origin}${path}`;
+function returnToQuery(): string {
+  const target = `${window.location.origin}${CONNECT_RETURN_PATH}`;
   return `?return_to=${encodeURIComponent(target)}`;
 }
 
@@ -66,9 +69,21 @@ export function getXStatus(signal?: AbortSignal): Promise<XStatusResponse> {
  * supplied return_to under the current user, then uses it for the
  * post-callback redirect.
  */
-export function getXAuthUrl(returnPath?: string): Promise<XAuthUrlResponse> {
-  return bccTrustFetch<XAuthUrlResponse>(`/x/auth${returnToQuery(returnPath)}`, {
+export function getXAuthUrl(): Promise<XAuthUrlResponse> {
+  return bccTrustFetch<XAuthUrlResponse>(`/x/auth${returnToQuery()}`, {
     method: "GET",
+  });
+}
+
+/**
+ * POST /x/complete. Finishes a link the callback parked: needs the bearer of
+ * the member who started it AND the one-time ticket the returning browser
+ * received in the URL fragment. The ticket goes in the body, never the URL.
+ */
+export function completeX(ticket: string): Promise<XCompleteResponse> {
+  return bccTrustFetch<XCompleteResponse>("/x/complete", {
+    method: "POST",
+    body: { ticket },
   });
 }
 
@@ -90,11 +105,19 @@ export function getGitHubStatus(signal?: AbortSignal): Promise<GitHubStatusRespo
   return bccTrustFetch<GitHubStatusResponse>("/github/status", init);
 }
 
-export function getGitHubAuthUrl(returnPath?: string): Promise<GitHubAuthUrlResponse> {
+export function getGitHubAuthUrl(): Promise<GitHubAuthUrlResponse> {
   return bccTrustFetch<GitHubAuthUrlResponse>(
-    `/github/auth${returnToQuery(returnPath)}`,
+    `/github/auth${returnToQuery()}`,
     { method: "GET" },
   );
+}
+
+/** POST /github/complete. Same contract as `completeX`. */
+export function completeGitHub(ticket: string): Promise<GitHubCompleteResponse> {
+  return bccTrustFetch<GitHubCompleteResponse>("/github/complete", {
+    method: "POST",
+    body: { ticket },
+  });
 }
 
 export function disconnectGitHub(): Promise<GitHubDisconnectResponse> {

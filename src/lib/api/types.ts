@@ -6707,6 +6707,20 @@ export type XStatusResponse =
       last_synced: string | null;
     };
 
+/**
+ * POST /x/complete and POST /github/complete (contract §4.25, v1.NEXT).
+ * Bearer required. The ticket is a one-time secret (64 hex) the returning
+ * browser received in the URL fragment; it is sent in the body only.
+ */
+export interface LinkCompleteRequest {
+  ticket: string;
+}
+
+export interface XCompleteResponse {
+  connected: true;
+  username: string;
+}
+
 /** POST /x/disconnect. */
 export interface XDisconnectResponse {
   disconnected: true;
@@ -6737,6 +6751,11 @@ export type GitHubStatusResponse =
       repos: number;
       orgs: number;
     };
+
+export interface GitHubCompleteResponse {
+  connected: true;
+  username: string;
+}
 
 /** POST /github/disconnect. */
 export interface GitHubDisconnectResponse {
