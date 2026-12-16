@@ -7,7 +7,7 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
-import { CARD_NO_SCORE_YET, CARD_STARTING_SCORE_LABEL } from "@/lib/copy/card";
+import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 import { validatorChainLabel } from "@/lib/validators/chain-catalog";
 
 /** The trust score's stat key, on member and entity cards alike. */
@@ -26,37 +26,28 @@ export function scoreIsUnscored(card: Pick<Card, "score_state">): boolean {
 }
 
 /**
- * A member whose score nothing has moved yet: they show the server's
- * starting number, labelled "Starting score", with the rank chip and its
- * tier, instead of the words (Phillip, 2026-12-15; the 12-03 ruling stays
- * for every other kind). Still the server's `score_state`, never worked out
- * from the number.
- */
-export function scoreIsStarting(card: Pick<Card, "score_state" | "card_kind">): boolean {
-  return card.card_kind === "member" && scoreIsUnscored(card);
-}
-
-/**
  * The words "No score yet" stand where the number would be, and the tier
- * stays hidden: unscored and not a member. The one place a surface asks
- * whether to print the words or the number, so a card, its page header, the
- * rank chip and its share image cannot disagree.
+ * stays hidden: unscored and not a member. A member never gets the words:
+ * every account starts on the server's neutral score, so a member whose
+ * score nothing has moved shows that number under the normal "Trust" label,
+ * with the tier chip from the start (Phillip, 2026-12-15). The number is the
+ * server's (never written out here); `score_state` stays the server's field.
+ * The one place a surface asks whether to print the words or the number, so
+ * a card, its page header, the rank chip and its share image cannot disagree.
  */
 export function scoreShowsWords(card: Pick<Card, "score_state" | "card_kind">): boolean {
-  return scoreIsUnscored(card) && !scoreIsStarting(card);
+  return scoreIsUnscored(card) && card.card_kind !== "member";
 }
 
 /**
- * The trust stat as a face shows it: the server's number, the starting
- * label over that number for a new member, or the words for any other
- * unscored kind. `raw` goes with the number, so nothing can read the
- * baseline 50 back off the stat. The format stays `score`: a detail header
- * leaves `text` stats out, and Trust always shows.
+ * The trust stat as a face shows it: the server's number (a member's always,
+ * with the normal label), or the words for any other unscored kind. `raw`
+ * goes with the number, so nothing can read the baseline 50 back off the
+ * stat. The format stays `score`: a detail header leaves `text` stats out,
+ * and Trust always shows.
  */
 function presentTrust(stat: CardStat, card: Card): CardStat {
-  if (stat.key !== TRUST_STAT_KEY) return stat;
-  if (scoreIsStarting(card)) return { ...stat, label: CARD_STARTING_SCORE_LABEL };
-  if (!scoreShowsWords(card)) return stat;
+  if (stat.key !== TRUST_STAT_KEY || !scoreShowsWords(card)) return stat;
   return { key: stat.key, label: stat.label, value: CARD_NO_SCORE_YET, format: stat.format };
 }
 

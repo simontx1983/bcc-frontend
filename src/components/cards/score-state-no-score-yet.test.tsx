@@ -1,7 +1,4 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 
@@ -43,15 +40,13 @@ vi.mock("next/link", () => ({
 import { CardFrontFace } from "@/components/cards/CardFrontFace";
 import {
   cardFaceStats,
-  scoreIsStarting,
   scoreIsUnscored,
   scoreShowsWords,
   splitStats,
 } from "@/components/cards/card-face-stats";
 import { ReputationSummaryPanel } from "@/components/profile/ReputationSummaryPanel";
 import type { Card, CardPermissionEntry, CardStat } from "@/lib/api/types";
-import { removeComments } from "@/app/source-comments.testing";
-import { CARD_NO_SCORE_YET, CARD_STARTING_SCORE_LABEL } from "@/lib/copy/card";
+import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 
 afterEach(cleanup);
 
@@ -125,36 +120,18 @@ describe("scoreIsUnscored: only the server's \"unscored\" counts", () => {
   });
 });
 
-describe("scoreIsStarting / scoreShowsWords: one rule for a card, its page and its share image", () => {
+describe("scoreShowsWords: one rule for a card, its page and its share image", () => {
   it.each([
-    ["member", "unscored", true, false],
-    ["member", "scored", false, false],
-    ["member", null, false, false],
-    ["member", "absent", false, false],
-    ["validator", "unscored", false, true],
-    ["project", "unscored", false, true],
-    ["creator", "unscored", false, true],
-    ["validator", "scored", false, false],
-  ] as const)("%s %s → starting %s, words %s", (kind, state, starting, words) => {
-    const card = makeCard(state, { card_kind: kind });
-    expect(scoreIsStarting(card)).toBe(starting);
-    expect(scoreShowsWords(card)).toBe(words);
-  });
-
-  it("the label is one constant, not a literal in a component", () => {
-    expect(CARD_STARTING_SCORE_LABEL).toBe("Starting score");
-    // Found, not listed: any other source file spelling the words out would
-    // let a surface drift from the card face. Case-insensitive, so the share
-    // image's upper-cased chip is caught too (it builds from the constant).
-    const hits = execFileSync("git", ["grep", "-l", "-i", "--untracked", "starting score", "--", "src"], {
-      encoding: "utf-8",
-      cwd: process.cwd(),
-    })
-      .split(/\r?\n/)
-      .filter((f) => f !== "" && !f.includes(".test.") && f !== "src/lib/copy/card.ts")
-      // A comment may name the ruling; only code spelling the words is a drift.
-      .filter((f) => /starting score/i.test(removeComments(readFileSync(resolve(process.cwd(), f), "utf-8"), f)));
-    expect(hits).toEqual([]);
+    ["member", "unscored", false],
+    ["member", "scored", false],
+    ["member", null, false],
+    ["member", "absent", false],
+    ["validator", "unscored", true],
+    ["project", "unscored", true],
+    ["creator", "unscored", true],
+    ["validator", "scored", false],
+  ] as const)("%s %s → words %s", (kind, state, words) => {
+    expect(scoreShowsWords(makeCard(state, { card_kind: kind }))).toBe(words);
   });
 });
 
@@ -176,27 +153,21 @@ describe("card-face-stats: the Trust stat a face and a detail header show", () =
     );
   });
 
-  it.each(["validator", "project", "creator"] as const)("a %s card unscored: the words, not a starting score", (kind) => {
+  it.each(["validator", "project", "creator"] as const)("a %s card unscored: the words", (kind) => {
     const trust = trustOf(cardFaceStats(makeCard("unscored", { card_kind: kind })));
     expect(trust?.value).toBe(CARD_NO_SCORE_YET);
     expect(trust?.label).toBe("Trust");
   });
 
-  it("a member card unscored: the server's number under the Starting score label", () => {
+  it("a member card unscored: the server's number under the normal Trust label", () => {
     const member = makeCard("unscored", {
       card_kind: "member",
       stats: [{ ...TRUST, value: "61", raw: 61 }, { key: "reviews_written", label: "Reviews", value: "0", raw: 0, format: "count" }],
     });
-    expect(trustOf(cardFaceStats(member))).toEqual({
-      key: "trust",
-      label: CARD_STARTING_SCORE_LABEL,
-      value: "61",
-      raw: 61,
-      format: "score",
-    });
+    expect(trustOf(cardFaceStats(member))).toEqual({ key: "trust", label: "Trust", value: "61", raw: 61, format: "score" });
   });
 
-  it.each(["scored", null, "absent"] as const)("a member card %s: the server's stat, untouched", (state) => {
+  it.each(["unscored", "scored", null, "absent"] as const)("a member card %s: the server's stat, untouched", (state) => {
     const member = makeCard(state, { card_kind: "member", stats: [TRUST] });
     expect(trustOf(cardFaceStats(member))).toBe(TRUST);
   });
@@ -227,44 +198,23 @@ describe("CardFrontFace: the stats row", () => {
     expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
   });
 
-  it("a new member's row gives the Starting score column room; every other card keeps equal columns", () => {
-    // Below 380px a column is 82-88px, narrower than the 87px label, so its
-    // column is `minmax(max-content, 1fr)`: still an equal share wherever
-    // the label fits, and wide enough where it does not.
-    const grid = (label: string) => column(label).parentElement as HTMLElement;
+  it("a new member: the server's number under Trust, no words, and the same equal columns", () => {
     const memberStats: CardStat[] = [
       { ...TRUST, value: "61", raw: 61 },
       { key: "vouches", label: "Vouches", value: "12", raw: 12, format: "count" },
       { key: "reviews", label: "Reviews", value: "3", raw: 3, format: "count" },
     ];
-    const { unmount } = renderFace(makeCard("unscored", { card_kind: "member", rank_label: "Apprentice", stats: memberStats }));
-    const style = grid(CARD_STARTING_SCORE_LABEL).getAttribute("style") ?? "";
-    expect(style).toContain("grid-template-columns: minmax(max-content, 1fr) 1fr 1fr");
-    unmount();
-    for (const other of [makeCard("scored", { card_kind: "member", stats: memberStats }), makeCard("unscored")]) {
-      const { unmount: done } = renderFace(other);
-      expect(grid("Trust").getAttribute("style") ?? "").not.toContain("grid-template-columns");
-      done();
-    }
-  });
-
-  it("a new member: the server's number under Starting score, no words", () => {
-    const member = makeCard("unscored", {
-      card_kind: "member",
-      rank_label: "Apprentice",
-      stats: [{ ...TRUST, value: "61", raw: 61 }],
-    });
+    const member = makeCard("unscored", { card_kind: "member", rank_label: "Apprentice", stats: memberStats });
     const { container } = renderFace(member);
-    expect(within(column(CARD_STARTING_SCORE_LABEL)).getByText("61")).toBeInTheDocument();
-    // 14 characters in a column that is 82-88px on a narrow phone: tighter
-    // tracking and no wrap, or the label breaks onto two lines and the row
-    // grows taller than its neighbours.
-    const label = screen.getByText(CARD_STARTING_SCORE_LABEL);
-    expect(label.style.whiteSpace).toBe("nowrap");
-    expect(label.style.letterSpacing).toBe("normal");
-    expect(column(CARD_STARTING_SCORE_LABEL).getAttribute("style") ?? "").toContain("padding-inline: 2px");
+    expect(within(column("Trust")).getByText("61")).toBeInTheDocument();
     expect(screen.queryByText(CARD_NO_SCORE_YET)).toBeNull();
-    expect(container.textContent).not.toMatch(/\b50\b/);
+    expect(screen.queryByText(/starting score/i)).toBeNull();
+    // No special grid, padding or tracking: the column is an ordinary one.
+    const grid = column("Trust").parentElement as HTMLElement;
+    expect(grid.getAttribute("style") ?? "").not.toContain("grid-template-columns");
+    expect(column("Trust").getAttribute("style") ?? "").not.toContain("padding-inline");
+    // The tier chip shows from the start for a member.
+    expect(container.textContent).toContain("Apprentice");
   });
 });
 

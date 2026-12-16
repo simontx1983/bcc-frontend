@@ -12,10 +12,10 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
  *   - the /v, /p and /c share image (its tier chip).
  * "scored", null (could not tell) and an absent key keep the tier.
  *
- * Phillip, 2026-12-15: a MEMBER is the exception. A new member shows the
- * server's number as their "Starting score" and keeps the tier from the
- * start, so the member cases below pin the tier STAYING while the validator
- * (and project, creator) cases pin it still going.
+ * Phillip, 2026-12-15: a MEMBER is the exception. Every account starts at the
+ * server's number (50), so a new member shows it under the normal "Trust"
+ * label and keeps the tier from the start. The member cases below pin the tier
+ * STAYING while the validator (and project, creator) cases pin it still going.
  */
 
 vi.mock("@/components/cards/CardActionBar", () => ({
@@ -222,15 +222,15 @@ describe("the /v, /p and /c share image: no tier chip while unscored", () => {
   });
 });
 
-describe("a member's share image: STARTING SCORE with the tier chip (2026-12-15)", () => {
+describe("a member's share image: the server's number with the tier chip (2026-12-15)", () => {
   const member = (state: ScoreStateCase, over: Partial<Card> = {}) =>
     makeCard(state, { card_kind: "member", links: { self: "/u/anvil" }, ...over });
   const chips = (c: Card) => entityCardData(c, "MEMBER").chips;
 
-  it("unscored: the tier chip leads, then STARTING SCORE with the server's number", () => {
+  it("unscored: the tier chip leads, then REP with the server's number", () => {
     const out = chips(member("unscored", { trust_score: 61 }));
     expect(out[0]).toEqual({ text: "Neutral", accent: true });
-    expect(out[1]?.text).toBe("STARTING SCORE 61");
+    expect(out[1]?.text).toBe("REP 61");
     expect(out.map((c) => c.text)).not.toContain(CARD_NO_SCORE_YET);
   });
 

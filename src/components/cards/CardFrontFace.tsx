@@ -33,7 +33,6 @@ import {
   chainSlug,
   handleIsMachineMade,
   machineHandleChainLabel,
-  scoreIsStarting,
   scoreShowsWords,
   splitStats,
   STATS_ROW_MAX,
@@ -139,7 +138,7 @@ export function CardFrontFace({
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreShowsWords(card)} starting={scoreIsStarting(card)} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreShowsWords(card)} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -588,18 +587,7 @@ function NoScoreYetValue({ text }: { text: string }) {
   );
 }
 
-function StatsPanel({
-  stats,
-  kind,
-  unscored,
-  starting,
-}: {
-  stats: CardStat[];
-  kind: CardKind;
-  unscored: boolean;
-  /** A new member: the Trust column is labelled "Starting score" over the server's number. */
-  starting: boolean;
-}) {
+function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKind; unscored: boolean }) {
   // The server may return more than three; we slice for layout and
   // never re-derive the values (§A2 — `value` is used verbatim). The one
   // exception is Trust while nothing has moved it: splitStats swaps in the
@@ -607,23 +595,11 @@ function StatsPanel({
   const visible = stats.slice(0, STATS_ROW_MAX);
   if (visible.length === 0) return null;
   const cols = STATS_COLS[visible.length] ?? "grid-cols-3";
-  // Three equal columns, except under a "Starting score" label: below 380px
-  // the card is at most 296px wide and a column is 82-88px, narrower than
-  // the label (84px with no tracking). That cell has 2px of padding each
-  // side, and its column is as wide as the label plus that needs
-  // (`max-content`) and no narrower than an equal share: wherever the label
-  // fits the columns stay equal and line up with the neighbouring cards, and
-  // on a narrow phone the label keeps 2px clear of each hairline. The other
-  // columns share what is left.
-  const isStartingCell = (key: string) => starting && key === TRUST_STAT_KEY;
-  const startingTemplate = starting
-    ? visible.map((s) => (s.key === TRUST_STAT_KEY ? "minmax(max-content, 1fr)" : "1fr")).join(" ")
-    : undefined;
 
   return (
     <div
       className={`relative z-[1] grid shrink-0 ${cols} border-t px-4 py-2.5`}
-      style={{ borderColor: "var(--bcc-glass-border)", gridTemplateColumns: startingTemplate }}
+      style={{ borderColor: "var(--bcc-glass-border)" }}
     >
       {visible.map((stat, i) => (
         <div
@@ -633,24 +609,11 @@ function StatsPanel({
             fontVariantNumeric: "tabular-nums",
             // Hairline gutters BETWEEN columns only.
             borderLeft: i > 0 ? "1px solid var(--bcc-glass-border)" : undefined,
-            paddingInline: isStartingCell(stat.key) ? 2 : undefined,
           }}
         >
           <span
             className="bcc-mono"
-            style={{
-              fontSize: 10,
-              // "Starting score" is 14 characters. A column is 94px on a
-              // wide card but 82-88px on a phone narrower than 380px. At the
-              // usual 0.12em tracking the label is about 101px and would
-              // wrap, making this card's row taller than its neighbours';
-              // with no tracking it is 84px, and the grid gives its column
-              // that much (plus the cell's padding) on a narrow phone (see
-              // startingTemplate).
-              letterSpacing: isStartingCell(stat.key) ? "normal" : "0.12em",
-              whiteSpace: isStartingCell(stat.key) ? "nowrap" : undefined,
-              color: "var(--bcc-text-secondary)",
-            }}
+            style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
           >
             {stat.label}
           </span>
