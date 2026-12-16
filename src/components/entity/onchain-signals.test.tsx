@@ -7,11 +7,11 @@ import { removeComments } from "@/app/source-comments.testing";
 import {
   FACT_CELL_KEYS,
   entityFacts,
+  ONCHAIN_TAB_EMPTY,
   OnchainSignalsBlock,
   onchainTabCells,
 } from "@/components/entity/onchain-signals";
 import type { Card, OnchainSignals } from "@/lib/api/types";
-import { ONCHAIN_TAB_EMPTY } from "@/lib/copy/entity";
 
 /**
  * Phillip's rulings on BRIEF-4 (2026-12-15): the On-chain tab stops using the

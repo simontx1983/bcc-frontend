@@ -13,7 +13,15 @@
  */
 
 import type { Card, OnchainSignals } from "@/lib/api/types";
-import { ONCHAIN_TAB_EMPTY } from "@/lib/copy/entity";
+
+/**
+ * What the tab says when the server sent none of the figures Facts does not
+ * already show (uptime, total stake, self stake, jailed events): an honest
+ * line, not an empty box, and never a number of its own. It lives here, not
+ * in lib/copy/, because the cadence-pressure guard scans src/components and
+ * src/lib/copy.ts but not that folder.
+ */
+export const ONCHAIN_TAB_EMPTY = "No stake or uptime figures yet.";
 
 interface OnchainCell {
   key: string;
