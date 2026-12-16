@@ -23,6 +23,8 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
 import { validatorSearchText } from "@/lib/og/validator-search-text";
+import { EMPTY_PAGE_ROBOTS } from "@/lib/seo/empty-pages";
+import { isIndexableEnvironment } from "@/lib/seo/indexing";
 import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { Card, CardKind } from "@/lib/api/types";
@@ -61,12 +63,19 @@ export async function buildEntityMetadata({
       ? card.links.self
       : `${pathPrefix}/${encodeURIComponent(slug)}`;
 
+  // A validator page the server keeps out of search (contract v1.294) says so
+  // itself; leaving it off the sitemap is not enough. Only an exact `false`:
+  // a wrong noindex on a good page is the worse mistake. Off the indexable
+  // deployment the root layout's "noindex, nofollow" stands.
+  const keptOut = kind === "validator" && card.indexable === false && isIndexableEnvironment();
+
   // No image entries — the opengraph-image.tsx / twitter-image.tsx
   // convention routes own them. The generated card is a wide 1200×630
   // PNG, so the twitter card type is summary_large_image.
   return {
     ...(tabTitle === undefined ? { title } : { title: { absolute: tabTitle } }),
     description,
+    ...(keptOut ? { robots: EMPTY_PAGE_ROBOTS } : {}),
     alternates: { canonical },
     openGraph: {
       title,

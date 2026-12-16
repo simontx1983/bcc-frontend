@@ -815,6 +815,13 @@ export interface Card {
    */
   onchain_signals?: OnchainSignals | null;
   /**
+   * v1.294, SINGLE validator and project cards only: whether a search engine
+   * may index the page. Only an exact `false` is an instruction; `null` (the
+   * server's read failed) and an absent key (list reads, older backend) say
+   * nothing.
+   */
+  indexable?: boolean | null;
+  /**
    * §D2 — true when the current viewer has already cast a review on
    * this page. Drives ReviewCallout's "WRITE A REVIEW" → "REMOVE
    * YOUR REVIEW" CTA swap. Always false for anonymous viewers.
