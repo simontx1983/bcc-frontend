@@ -1181,6 +1181,42 @@
     }
   }
 
+  /* The signed-in account button. Below 360px its arrow goes: with search,
+     messages and the bell beside it the button ran off the screen. It is
+     decoration only; the button keeps its name and menu state. */
+  .bcc-header-avatar-btn {
+    padding: 4px 6px;
+  }
+  @media (max-width: 359px) {
+    .bcc-header-avatar-chevron {
+      display: none;
+    }
+  }
+
+  /* Below 344px (a 320px phone) even that isn't enough: the header is too
+     wide, and Sign In or the account button runs off the screen. So spacing
+     tightens too: the header's own gap and side padding, the plate behind
+     the brand, the guest pair's padding and the account button's. */
+  @media (max-width: 343px) {
+    .bcc-header {
+      gap: 4px;
+      padding-left: calc(4px + env(safe-area-inset-left, 0px));
+      padding-right: calc(6px + env(safe-area-inset-right, 0px));
+    }
+    .bcc-header .bcc-brand-wordmark {
+      padding-left: 3px;
+      padding-right: 3px;
+    }
+    .bcc-header-guest-actions .bcc-btn-sm {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+    .bcc-header-avatar-btn {
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+  }
+
   /* bcc-header-actions — right-side icon cluster */
   .bcc-header-actions {
     display: flex;
