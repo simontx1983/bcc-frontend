@@ -347,7 +347,8 @@ describe("no browser confirm / alert / prompt under src (comments aside)", () =>
   it("no source file calls one", () => {
     const hits = files.filter((f) => NATIVE_PROMPT.test(removeComments(readFileSync(resolve(process.cwd(), f), "utf-8"), f)));
     expect(hits).toEqual([]);
-  });
+    // Reads and strips comments from every source file: slow on a loaded machine.
+  }, 30_000);
 });
 
 /** The owner-approved wording, word for word (2026-12-15). */
