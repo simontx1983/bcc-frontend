@@ -43,12 +43,13 @@ describe("UserBlogList cover picture", () => {
     const { container } = render(<UserBlogList handle="ada" />);
     const article = container.querySelector("article")!;
     const image = article.querySelector("img")!;
-    const area = image.parentElement!;
+    // The picture is the area: no box around it to be left empty.
+    expect(image.parentElement).toBe(article);
 
     fireEvent.error(image);
 
     expect(article.querySelector("img")).toBeNull();
-    expect(area.isConnected).toBe(false);
+    expect(article.firstElementChild?.tagName).toBe("HEADER");
     expect(article.textContent).toContain("A post");
   });
 

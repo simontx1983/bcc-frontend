@@ -21,9 +21,9 @@
  * Posting happens through the Blog tab CREATE sub-tab.
  */
 
-import { Fragment, useState } from "react";
-import Image from "next/image";
+import { Fragment } from "react";
 
+import { FallbackImg } from "@/components/ui/FallbackImg";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useUserBlog } from "@/hooks/useUserBlog";
@@ -191,7 +191,16 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
     // break-words is inherited: title, intro, body, sources and disclosure
     // all wrap a long unbroken word inside the card.
     <article id={item.id} className="bcc-panel flex min-w-0 flex-col gap-5 break-words px-6 py-6">
-      {coverUrl !== null && <BlogCover key={coverUrl} src={coverUrl} />}
+      {/* The picture is its own area, so one that can't be loaded leaves
+          nothing behind. It bleeds to the panel's edges and takes its top
+          corners (the radius less the 1px border). */}
+      {coverUrl !== null && (
+        <FallbackImg
+          src={coverUrl}
+          loading="lazy"
+          className="-mx-6 -mt-6 mb-2 aspect-[16/9] w-[calc(100%+3rem)] max-w-none rounded-t-[calc(var(--bcc-radius-lg)-1px)] bg-bcc-surface-hover object-cover"
+        />
+      )}
 
       <header className="flex flex-col gap-2 border-b border-bcc-border pb-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -279,28 +288,6 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
         <DisclosureFooter disclosure={disclosure} />
       </footer>
     </article>
-  );
-}
-
-/** The cover, or no picture area at all when it can't be loaded. */
-function BlogCover({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-
-  return (
-    // Bleeds to the panel's edges, so it takes the panel's top corners
-    // (the radius less the 1px border).
-    <div className="relative -mx-6 -mt-6 mb-2 aspect-[16/9] overflow-hidden rounded-t-[calc(var(--bcc-radius-lg)-1px)] bg-bcc-surface-hover">
-      <Image
-        src={src}
-        alt=""
-        fill
-        sizes="(max-width: 768px) 100vw, 800px"
-        className="object-cover"
-        unoptimized
-        onError={() => setFailed(true)}
-      />
-    </div>
   );
 }
 
