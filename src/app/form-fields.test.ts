@@ -139,7 +139,6 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/onboarding/SecureAccountStep.tsx": 1,
   "src/components/profile/ReportMemberModal.tsx": 1,
   "src/components/profile/about-edit/EditAboutForm.tsx": 1,
-  "src/components/review/ReviewReplySection.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 2,
   "src/components/search/ScopedSearchField.tsx": 1,
   "src/components/settings/HandleSection.tsx": 1,

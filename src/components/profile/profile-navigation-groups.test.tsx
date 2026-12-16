@@ -60,11 +60,6 @@ vi.mock("./panels/PhotosPanel", () => ({ PhotosPanel: stub("panel-photos") }));
 vi.mock("./panels/ProfileEditPanel", () => ({ ProfileEditPanel: stub("panel-profile") }));
 vi.mock("./panels/ReviewsPanel", () => ({ ReviewsPanel: stub("panel-written") }));
 
-vi.mock("./panels/ComingSoonPanel", () => ({
-  ComingSoonPanel: ({ label }: { label: string }) => (
-    <div data-testid="panel-soon" data-label={label} />
-  ),
-}));
 
 // The two flattened panels expose the prop that chooses which half renders.
 vi.mock("./panels/SetupPanel", () => ({
@@ -524,14 +519,14 @@ describe("?tab=network cannot bypass leaf selection", () => {
   it("an owner gets the ordinary fallback and no placeholder", () => {
     renderTabs({ isOwner: true, tab: "network" });
     expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
-    expect(screen.queryByTestId("panel-soon"), "a stale placeholder rendered").toBeNull();
+    expect(screen.queryByTestId("profile-private"), "a stale placeholder rendered").toBeNull();
     expect(selectedGroupLabel()).toBe("Activity");
   });
 
   it("a visitor gets the ordinary fallback and no placeholder", () => {
     renderTabs({ isOwner: false, tab: "network" });
     expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
-    expect(screen.queryByTestId("panel-soon")).toBeNull();
+    expect(screen.queryByTestId("profile-private")).toBeNull();
     expect(selectedGroupLabel()).toBe("Activity");
   });
 
@@ -722,7 +717,7 @@ describe("the optional `tabs` metadata decorates, it does not restructure", () =
       tabs: [meta({ key: "written", hidden: true })],
     });
     expect(screen.queryByTestId("panel-written")).toBeNull();
-    expect(screen.getByTestId("panel-soon")).toHaveAttribute("data-label", "Reviews Written");
+    expect(screen.getByTestId("profile-private")).toHaveTextContent("This tab is hidden.");
   });
 
   it("hiding an owner-only leaf cannot make it a visitor's default", () => {
@@ -795,7 +790,7 @@ describe("manifest integrity, observed through the DOM", () => {
     // other outcome, and it is a manifest leaf too.
     renderTabs({ isOwner: true, tab: "totally-invented" });
     expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
-    expect(screen.queryByTestId("panel-soon")).toBeNull();
+    expect(screen.queryByTestId("profile-private")).toBeNull();
   });
 });
 

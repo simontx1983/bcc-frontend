@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * providers and `jailed_count` with its slash points (bcc-trust
  * ThorchainFetcher). Slash points are not jailings and a bond provider is not
  * a delegator, so on THORChain the page says "Bond providers" and "Slash
- * points"; every other chain keeps "Delegators" and "Jailed Events". Its nodes
+ * points"; every other chain keeps "Delegators", and a Cosmos lockout reads "Locked out now: Yes". Its nodes
  * are ranked by bond: "Rank by bond" there, "Rank by stake" elsewhere.
  *
  * The chain is read from the card the way the chain line already is
@@ -81,7 +81,7 @@ import { cardChainSlug } from "@/components/cards/card-face-stats";
 import { EntityProfile } from "@/components/entity/EntityProfile";
 import { HallValidatorsPanel } from "@/components/halls/HallChainContent";
 import type { Card, CardPermissionEntry, HallValidatorPreview, OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountRow, rankLabel } from "@/lib/validators/onchain-count-labels";
 
 afterEach(cleanup);
 
@@ -102,9 +102,11 @@ const THOR_SIGNALS: OnchainSignals = {
 /** A Cosmos validator: the same shape, the words as before. */
 const COSMOS_SIGNALS: OnchainSignals = {
   ...THOR_SIGNALS,
+  // A locked-out validator is never active.
+  status: "inactive",
   uptime_30d: 0.998,
   delegator_count: 340,
-  jailed_count: 2,
+  jailed_count: 1,
 };
 
 function makeCard(chain: string | null, signals: OnchainSignals, over: Partial<Card> = {}): Card {
@@ -160,12 +162,45 @@ const CLAIMED_THOR = () => makeCard(null, THOR_SIGNALS, { is_claimed: true });
 describe("the shared words", () => {
   it("THORChain: bond providers and slash points; any other chain, or none: the Cosmos words", () => {
     expect(delegatorCountLabel("thorchain")).toBe("Bond providers");
-    expect(jailedCountLabel("thorchain")).toBe("Slash points");
+    expect(jailedCountRow("thorchain", 150, "active")).toEqual({ label: "Slash points", value: "150" });
     expect(rankLabel("thorchain")).toBe("Rank by bond");
     for (const slug of ["cosmos", "osmosis", "near", "", null]) {
       expect(delegatorCountLabel(slug)).toBe("Delegators");
-      expect(jailedCountLabel(slug)).toBe("Jailed Events");
       expect(rankLabel(slug)).toBe("Rank by stake");
+    }
+  });
+
+  it("a Cosmos lockout is a yes, never a count; nothing to say draws no line", () => {
+    for (const slug of ["cosmos", "osmosis", "akash", "juno", "injective", "jackal", "cryptoorgchain", "dungeon"]) {
+      expect(jailedCountRow(slug, 1, "inactive")).toEqual({ label: "Locked out now", value: "Yes" });
+    }
+    for (const count of [0, null]) {
+      expect(jailedCountRow("cosmos", count, "inactive")).toBeNull();
+      expect(jailedCountRow("thorchain", count, "active")).toBeNull();
+      expect(jailedCountRow(null, count, null)).toBeNull();
+    }
+  });
+
+  it("with no chain named, a lockout is never claimed, not even for a 1", () => {
+    // It could be one slash point on a claimed THORChain page.
+    for (const status of ["inactive", "jailed", "active", "unknown", null] as const) {
+      expect(jailedCountRow(null, 1, status)).toEqual({ label: "Jailed Events", value: "1" });
+    }
+    expect(jailedCountRow(null, 150, "inactive")).toEqual({ label: "Jailed Events", value: "150" });
+  });
+
+  it("an unknown status never claims a lockout: the stored figure may be old", () => {
+    for (const slug of ["cosmos", "osmosis", "injective"]) {
+      expect(jailedCountRow(slug, 1, "unknown")).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, null)).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, "active")).toEqual({ label: "Jailed Events", value: "1" });
+      expect(jailedCountRow(slug, 1, "jailed")).toEqual({ label: "Locked out now", value: "Yes" });
+    }
+  });
+
+  it("only a Cosmos-type chain can claim one", () => {
+    for (const slug of ["near", "polkadot", "solana", "a-new-chain", ""]) {
+      expect(jailedCountRow(slug, 1, "inactive")).toEqual({ label: "Jailed Events", value: "1" });
     }
   });
 
@@ -188,14 +223,15 @@ describe("the entity page: Facts and the On-chain tab", () => {
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("SLASH POINTS")).toBeInTheDocument();
     expect(screen.getByText("150")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|JAILED EVENTS|Rank by stake/);
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|JAILED EVENTS|Locked out now|LOCKED OUT NOW|Rank by stake/);
   });
 
-  it("a Cosmos chain keeps Delegators and Jailed Events", () => {
+  it("a Cosmos chain keeps Delegators and says Locked out now", () => {
     const { container } = page(COSMOS());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();
-    expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
+    expect(screen.getByText("LOCKED OUT NOW")).toBeInTheDocument();
+    expect(screen.getByText("Yes")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Bond providers|Slash points|SLASH POINTS|Rank by bond/);
   });
 
@@ -216,14 +252,15 @@ describe("the card's back face", () => {
     expect(screen.getByText("Bond providers")).toBeInTheDocument();
     expect(screen.getByText("Rank by bond")).toBeInTheDocument();
     expect(screen.getByText("Slash points")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|Rank by stake/);
+    expect(container.textContent).not.toMatch(/Delegators|Jailed Events|Locked out now|Rank by stake/);
   });
 
-  it("a Cosmos chain keeps Delegators and Jailed Events", () => {
+  it("a Cosmos chain keeps Delegators and says Locked out now", () => {
     const { container } = back(COSMOS());
     expect(screen.getByText("Delegators")).toBeInTheDocument();
     expect(screen.getByText("Rank by stake")).toBeInTheDocument();
-    expect(screen.getByText("Jailed Events")).toBeInTheDocument();
+    expect(screen.getByText("Locked out now")).toBeInTheDocument();
+    expect(screen.getByText("Yes")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Bond providers|Slash points|Rank by bond/);
   });
 

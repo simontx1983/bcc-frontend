@@ -262,14 +262,14 @@ describe("F-345 review replies", () => {
   });
 
   it("the view shows the replier and marks an edited reply", () => {
-    render(<ReviewReplyView reply={reply({ edited_at: "2026-11-11T12:00:00Z" })} surface="paper" />);
+    render(<ReviewReplyView reply={reply({ edited_at: "2026-11-11T12:00:00Z" })} />);
     expect(screen.getByText("@ACME")).toBeInTheDocument();
     expect(screen.getByText(/^EDITED /)).toBeInTheDocument();
     expect(screen.getByText("Thanks — fixed the signing gap.")).toBeInTheDocument();
   });
 
   it("compact view has no links (it sits inside the About row link)", () => {
-    const { container } = render(<ReviewReplyView reply={reply()} surface="panel" compact />);
+    const { container } = render(<ReviewReplyView reply={reply()} compact />);
     expect(container.querySelector("a")).toBeNull();
     expect(container.querySelector("div, p")).toBeNull();
   });
@@ -284,7 +284,7 @@ describe("F-345 review replies", () => {
 
 describe("SA5 page-attributed replies", () => {
   it("shows the page as the responder, linked by card_kind + handle, with no person fields", () => {
-    const { container } = render(<ReviewReplyView reply={pageReply()} surface="paper" />);
+    const { container } = render(<ReviewReplyView reply={pageReply()} />);
     expect(screen.getByRole("link", { name: "Acme Validator" })).toHaveAttribute("href", "/v/acme-validator");
     expect(container.querySelector('a[href^="/u/"]')).toBeNull();
     expect(container.textContent).not.toContain("@");
@@ -296,14 +296,14 @@ describe("SA5 page-attributed replies", () => {
     expect(pageReplyHref({ ...PAGE, card_kind: "project" })).toBe("/p/acme-validator");
     expect(pageReplyHref({ ...PAGE, card_kind: "creator" })).toBe("/c/acme-validator");
     expect(pageReplyHref({ ...PAGE, card_kind: "hall" as never })).toBeNull();
-    render(<ReviewReplyView reply={pageReply({ page: { ...PAGE, card_kind: "hall" as never } })} surface="paper" />);
+    render(<ReviewReplyView reply={pageReply({ page: { ...PAGE, card_kind: "hall" as never } })} />);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("Acme Validator")).toBeInTheDocument();
   });
 
   it("shows the page's crest beside its name", () => {
     const { container } = render(
-      <ReviewReplyView reply={pageReply({ page: { ...PAGE, avatar_url: "https://cdn.example.test/crest.png" } })} surface="paper" />,
+      <ReviewReplyView reply={pageReply({ page: { ...PAGE, avatar_url: "https://cdn.example.test/crest.png" } })} />,
     );
     const img = container.querySelector("img");
     expect(img).not.toBeNull();
@@ -311,12 +311,12 @@ describe("SA5 page-attributed replies", () => {
   });
 
   it("no author_kind (today's backend) reads as a member reply", () => {
-    render(<ReviewReplyView reply={reply()} surface="paper" />);
+    render(<ReviewReplyView reply={reply()} />);
     expect(screen.getByRole("link", { name: "@ACME" })).toHaveAttribute("href", "/u/acme");
   });
 
   it("compact page reply has no links either", () => {
-    const { container } = render(<ReviewReplyView reply={pageReply()} surface="panel" compact />);
+    const { container } = render(<ReviewReplyView reply={pageReply()} compact />);
     expect(container.querySelector("a")).toBeNull();
     expect(container.querySelector("div, p")).toBeNull();
     expect(screen.getByText("Acme Validator")).toBeInTheDocument();
