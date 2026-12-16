@@ -42,7 +42,7 @@ export interface LongSection {
 
 export interface LongQuestion {
   readonly question: string;
-  readonly answer: string;
+  readonly answer: string | readonly LongInline[];
 }
 
 /** A link in "Where to go next": a path on this site, and the words on it. */
