@@ -141,9 +141,9 @@ describe("ChipScrollRow: keyboard focus", () => {
   function mount() {
     render(
       <ChipScrollRow selected="">
-        <a href="/a">LEFT</a>
-        <a href="/b">MIDDLE</a>
-        <a href="/c">RIGHT</a>
+        <a href="#left">LEFT</a>
+        <a href="#middle">MIDDLE</a>
+        <a href="#right">RIGHT</a>
       </ChipScrollRow>,
     );
     return screen.getByRole("group");
