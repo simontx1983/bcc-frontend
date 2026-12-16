@@ -242,6 +242,9 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
     expect([...STATIC_PATHS]).toEqual([
       "/",
       "/for-validators",
+      "/staking/cosmos",
+      "/staking/osmosis",
+      "/staking/akash",
       "/who-we-are",
       "/explore",
       "/explore/creators",

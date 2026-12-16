@@ -44,6 +44,9 @@ export const STATIC_SECTION = "static";
 export const STATIC_PATHS: readonly Route[] = [
   "/",
   "/for-validators",
+  "/staking/cosmos",
+  "/staking/osmosis",
+  "/staking/akash",
   "/who-we-are",
   "/explore",
   "/explore/creators",

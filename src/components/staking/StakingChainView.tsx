@@ -1,0 +1,178 @@
+/**
+ * One "Staking on ..." page: the heading, the byline, the text, the
+ * questions and the links on. Every word comes from lib/staking/chain-pages;
+ * nothing here is a number or a rule. Server-rendered, no hooks, no state:
+ * the text and the links are in the HTML.
+ *
+ * The shell is who-we-are's (the same marketing layout, eyebrow, display
+ * heading and question blocks): no new visual language. The questions are
+ * plain headings and paragraphs, with no FAQ structured data.
+ */
+
+import Link from "next/link";
+import type { Route } from "next";
+
+import { StructuredData } from "@/components/seo/StructuredData";
+import { appOrigin } from "@/lib/app-origin";
+import {
+  STAKING_BYLINE,
+  stakingPageLinkLabel,
+  type StakingBlock,
+  type StakingChainPage,
+  type StakingInline,
+} from "@/lib/staking/chain-pages";
+import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
+
+const LINK_CLASS =
+  "inline-flex min-h-[44px] items-center font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
+const BODY_CLASS = "max-w-3xl text-base leading-relaxed text-bcc-text-secondary";
+
+function Inline({ parts }: { parts: readonly StakingInline[] }) {
+  return (
+    <>
+      {parts.map((part, i) =>
+        typeof part === "string" ? (
+          <span key={i}>{part}</span>
+        ) : (
+          <strong key={i} className="font-semibold text-bcc-text">
+            {part.strong}
+          </strong>
+        ),
+      )}
+    </>
+  );
+}
+
+function Block({ block }: { block: StakingBlock }) {
+  if (block.kind === "p") {
+    return (
+      <p className={`mt-4 ${BODY_CLASS}`}>
+        <Inline parts={block.text} />
+      </p>
+    );
+  }
+  return (
+    <ul className={`mt-4 list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
+      {block.items.map((item, i) => (
+        <li key={i}>
+          <Inline parts={item} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function StakingChainView({ page }: { page: StakingChainPage }) {
+  const path = `/staking/${page.slug}`;
+  const crumb = stakingPageLinkLabel(page);
+  const breadcrumbs = buildBreadcrumbList(appOrigin(), [
+    { name: "Home", path: "/" },
+    { name: crumb, path },
+  ]);
+
+  return (
+    <>
+      <StructuredData graph={breadcrumbs} />
+      <div className="bcc-ldg-root">
+        <div className="bcc-ldg-field" aria-hidden="true">
+          <div className="bcc-ldg-field-grid" />
+          <div className="bcc-ldg-field-glow bcc-ldg-field-g1" />
+          <div className="bcc-ldg-field-glow bcc-ldg-field-g2" />
+        </div>
+
+        <div className="bcc-ldg-wrap">
+          <article className="bcc-ldg-section" aria-labelledby="staking-title">
+            <nav aria-label="Breadcrumb" className="mb-8 bcc-mono text-[11px] tracking-[0.16em]">
+              <ol className="flex flex-wrap items-center gap-2">
+                <li>
+                  <Link
+                    className="inline-flex min-h-[44px] items-center text-bcc-text-secondary underline underline-offset-4 hover:text-bcc-text-safety"
+                    href="/"
+                  >
+                    Home
+                  </Link>
+                </li>
+                <li aria-hidden="true" className="text-bcc-text-secondary">/</li>
+                <li aria-current="page" className="inline-flex min-h-[44px] items-center text-bcc-text">
+                  {crumb.toUpperCase()}
+                </li>
+              </ol>
+            </nav>
+
+            <p className="bcc-ldg-eyebrow">Staking on {page.chainName}</p>
+            <h1 id="staking-title" className="bcc-ldg-disp text-4xl text-bcc-text sm:text-6xl">
+              {page.heading}
+            </h1>
+            <p className="mt-6 max-w-3xl font-serif text-sm italic leading-relaxed text-bcc-text-secondary">
+              {STAKING_BYLINE}
+            </p>
+            <p className="mt-6 max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
+              <Inline parts={page.intro} />
+            </p>
+
+            {page.sections.map((section) => (
+              <section key={section.heading} className="mt-10" aria-labelledby={sectionId(page, section.heading)}>
+                <h2
+                  id={sectionId(page, section.heading)}
+                  className="bcc-ldg-disp text-2xl text-bcc-text sm:text-3xl"
+                >
+                  {section.heading}
+                </h2>
+                {section.blocks.map((block, i) => (
+                  <Block key={i} block={block} />
+                ))}
+              </section>
+            ))}
+          </article>
+
+          <section
+            className="bcc-ldg-section border-t border-dashed border-bcc-border"
+            style={{ paddingTop: 0 }}
+            aria-labelledby="staking-questions"
+          >
+            <h2 id="staking-questions" className="bcc-ldg-disp text-3xl text-bcc-text sm:text-4xl">
+              Questions
+            </h2>
+            <div className="mt-8 max-w-4xl">
+              {page.questions.map((item, i) => (
+                <div
+                  key={item.question}
+                  className="border-t border-dashed border-bcc-border py-6 first:border-t-0 first:pt-0 last:pb-0"
+                >
+                  <h3 id={`staking-q-${i}`} className="bcc-ldg-disp text-2xl text-bcc-text sm:text-3xl">
+                    {item.question}
+                  </h3>
+                  <p className="mt-3 text-base leading-relaxed text-bcc-text-secondary">{item.answer}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <nav
+            className="bcc-ldg-section border-t border-dashed border-bcc-border"
+            style={{ paddingTop: 0 }}
+            aria-labelledby="staking-next"
+          >
+            <h2 id="staking-next" className="bcc-ldg-disp text-3xl text-bcc-text sm:text-4xl">
+              Where to go next
+            </h2>
+            <ul className="mt-6 flex flex-col">
+              {page.next.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href as Route} className={LINK_CLASS}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** A stable id for a section's heading, from its text. */
+function sectionId(page: StakingChainPage, heading: string): string {
+  return `staking-${page.slug}-${heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+}

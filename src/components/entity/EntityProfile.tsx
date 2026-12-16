@@ -38,6 +38,8 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
+import { StakingPageLink } from "@/components/staking/StakingPageLink";
+import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
@@ -418,6 +420,12 @@ export function EntityProfile({
                     </div>
                   ))}
                 </dl>
+              </SideBlock>
+            )}
+            {/* A validator page that names its chain links to that chain's staking page (a claimed page names none yet). */}
+            {card.card_kind === "validator" && stakingPageHref(cardChainSlug(card)) !== null && (
+              <SideBlock title="Staking">
+                <StakingPageLink chain={cardChainSlug(card)} />
               </SideBlock>
             )}
             {side}
