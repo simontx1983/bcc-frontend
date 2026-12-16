@@ -91,7 +91,7 @@ const QUESTIONS = [
         <Link className="font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety" href="/explore">
           validator pages
         </Link>{" "}
-        show uptime separately.
+        show commission separately.
       </p>
     ),
   },
