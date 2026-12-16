@@ -136,7 +136,7 @@ describe("3. filter chips print the option labels", () => {
     search.params = new URLSearchParams("sort=self_stake&status=jailed");
     withQuery(<ValidatorDirectoryPage />);
     expect(screen.getByRole("button", { name: "Clear filter SORT · SELF STAKE" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Clear filter STATUS · JAILED" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear filter STATUS · LOCKED OUT" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /SELF_STAKE/ })).toBeNull();
   });
 

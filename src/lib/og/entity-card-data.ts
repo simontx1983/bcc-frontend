@@ -34,7 +34,7 @@ function statusLabel(status: ValidatorOnchainStatus): string {
     case "inactive":
       return "INACTIVE";
     case "jailed":
-      return "JAILED";
+      return "LOCKED OUT";
     default:
       return "";
   }
