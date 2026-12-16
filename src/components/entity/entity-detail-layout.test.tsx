@@ -362,6 +362,19 @@ describe("5. tabs", () => {
     expect(screen.getByTestId("delegators")).toBeInTheDocument();
   });
 
+  it("the On-chain tab holds the on-chain block, and no tab without the data", () => {
+    renderPage(card());
+    fireEvent.click(screen.getByRole("tab", { name: "On-chain" }));
+    const panel = screen.getByRole("tabpanel");
+    // The figures Facts does not show (SIGNALS: uptime, total stake, self stake).
+    expect(within(panel).getByText("RECENT UPTIME")).toBeInTheDocument();
+    expect(within(panel).getByText("TOTAL STAKE")).toBeInTheDocument();
+    expect(within(panel).getByText("SELF STAKE")).toBeInTheDocument();
+    cleanup();
+    renderPage(card({ onchain_signals: null }));
+    expect(screen.queryByRole("tab", { name: "On-chain" })).toBeNull();
+  });
+
   it("Gallery only when the creator route passes one", () => {
     renderPage(card({ card_kind: "creator" }));
     expect(screen.queryByRole("tab", { name: "Gallery" })).toBeNull();
