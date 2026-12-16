@@ -16,8 +16,10 @@
  * A failure throws inside the cache and so is never cached.
  *
  * One more section is the app's own (F-674): its fixed public pages, read
- * from STATIC_PATHS below. It never asks the backend, so it costs no
- * `sitemap_index` throttle and is never "not deployed" or unavailable.
+ * from STATIC_PATHS below. It leaves out a list page that is empty right now
+ * (lib/seo/empty-pages, the rule that page's own robots tag follows). It never
+ * reads the public index, so it costs no `sitemap_index` throttle, and a
+ * failed count keeps the page in, so it is never unavailable.
  * The routes' indexable-environment gate applies to it as to the rest.
  */
 
@@ -29,6 +31,7 @@ import { retryAfterSeconds } from "@/lib/api/errors";
 import { getSitemapPage, SITEMAP_SECTIONS, type SitemapSection } from "@/lib/api/sitemap-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import { LEGAL_ROUTES } from "@/lib/legal/config";
+import { isEmptyListPage } from "@/lib/seo/empty-pages";
 
 /** How long a good section (and the index probe) is reused. */
 export const SITEMAP_CACHE_SECONDS = 300;
@@ -166,9 +169,15 @@ async function settle<T>(read: () => Promise<T>): Promise<IndexRead<T>> {
   }
 }
 
+/** The fixed pages that have something on them. */
+async function staticPaths(): Promise<string[]> {
+  const empty = await Promise.all(STATIC_PATHS.map((path) => isEmptyListPage(path)));
+  return STATIC_PATHS.filter((_path, i) => empty[i] !== true);
+}
+
 /** Every path in one section, or why there is none to give. */
 export function readSection(section: SitemapFile): Promise<IndexRead<string[]>> {
-  if (section === STATIC_SECTION) return Promise.resolve({ kind: "ok", value: [...STATIC_PATHS] });
+  if (section === STATIC_SECTION) return settle(staticPaths);
   return settle(() => cachedSection(section));
 }
 
