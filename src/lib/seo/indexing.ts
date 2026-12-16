@@ -79,3 +79,18 @@ export function isIndexableEnvironment(): boolean {
 export function profileIsIndexable(profile: { indexable?: unknown }): boolean {
   return profile.indexable === true;
 }
+
+/**
+ * True when this post's page may be indexed: the server's own answer on the
+ * single-post read, `indexable`. It follows the profile's rule for the
+ * post's author, and for a quote or repost the original's author too, so a
+ * member who opts out of search engines has their posts kept out.
+ *
+ * ⚠ An ABSENT field still indexes, unlike a profile's: a server that does
+ * not send it yet must not drop every post from search. Tighten to
+ * `=== true` once the server sends it in production. Any value that is
+ * present and is not `true` does not index.
+ */
+export function postIsIndexable(item: { indexable?: unknown }): boolean {
+  return item.indexable === undefined || item.indexable === true;
+}
