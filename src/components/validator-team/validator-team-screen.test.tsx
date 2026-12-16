@@ -5,8 +5,9 @@
  * next/navigation and lib/env are stand-ins. Pinned:
  *   - the page title, the viewer's role and the roster render as route 5
  *     sends them (nothing filtered, added or inferred);
- *   - no action renders from this screen, whatever `can` says (the write
- *     screens are separate);
+ *   - no MANAGEMENT action renders from this screen, whatever `can` says
+ *     (those screens are separate); the viewer's own controls are pinned
+ *     in team-self-section.test.tsx;
  *   - each read failure's line, with a Retry only where one can succeed;
  *   - (security) no evidence, history or wallet data renders, and no
  *     other endpoint is called.
@@ -31,6 +32,11 @@ const api = vi.hoisted(() => ({ getTeam: vi.fn() }));
 vi.mock("@/lib/api/validator-team-endpoints", () => ({
   getValidatorTeam: (...a: unknown[]) => api.getTeam(...a),
   getMyValidatorTeams: vi.fn(),
+  getMyTeamInvites: vi.fn(),
+  acceptTeamInvite: vi.fn(),
+  declineTeamInvite: vi.fn(),
+  leaveValidatorTeam: vi.fn(),
+  setValidatorTeamVisibility: vi.fn(),
 }));
 
 // Staff-only reads. The team screen must never reach any of them.
@@ -100,6 +106,7 @@ function team(over: Partial<ValidatorTeamResponse> = {}): ValidatorTeamResponse 
   return {
     page: { page_id: PAGE_ID, title: "Example validator", slug: "example-validator" },
     viewer: { role: "owner", membership_id: null, show_publicly: null },
+    can: { leave: { allowed: false, unlock_hint: null, reason_code: null }, set_visibility: { allowed: false, unlock_hint: null, reason_code: null } },
     items: [ADA_ADMIN, LIN_REP, GRACE_INVITE, KAI_REP],
     ...over,
   };
@@ -210,8 +217,8 @@ describe("Members — rendered as sent", () => {
   });
 });
 
-describe("Read only — no action renders, whatever the server's `can` says", () => {
-  it("shows no button or action link even for an owner whose can allows everything", async () => {
+describe("Roster — no management action renders, whatever the server's `can` says", () => {
+  it("shows no button or action link even for an owner whose can allows every management action", async () => {
     const allowed = { allowed: true, unlock_hint: null, reason_code: null };
     const payload = {
       ...team(),
@@ -219,8 +226,8 @@ describe("Read only — no action renders, whatever the server's `can` says", ()
         invite_administrator: allowed,
         invite_representative: allowed,
         remove: { administrator: allowed, representative: allowed },
-        leave: allowed,
-        set_visibility: allowed,
+        leave: { allowed: false, unlock_hint: null, reason_code: "owner_claim" },
+        set_visibility: { allowed: false, unlock_hint: null, reason_code: "owner_claim" },
       },
       requires_password_to_invite: { administrator: true, representative: false },
       recovery: { status: "available", items: [] },
