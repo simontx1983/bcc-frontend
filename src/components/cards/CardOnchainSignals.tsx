@@ -13,7 +13,7 @@ import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-
  * operator at a glance: chain status (active / jailed / inactive)
  * and 30-day uptime.
  *
- * The richer data (self stake, commission, voting rank, delegators,
+ * The richer data (self stake, commission, rank by stake, delegators,
  * total stake, jailed events) lives on the BACK face of the card —
  * a flip surfaces it inline, and the full breakdown also renders on
  * /v/[slug] in EntityProfile. This strip is the "should I keep
@@ -78,7 +78,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
  *
  * Sits beneath card.stats on the back face. The front-face strip
  * carries status + uptime; this list carries commission, self stake,
- * voting rank, total stake, delegators, and jailed-events count.
+ * rank by stake, total stake, delegators, and jailed-events count.
  */
 export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
   const rows: Array<{ key: string; label: string; value: string }> = [];
@@ -100,7 +100,7 @@ export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSigna
   if (signals.voting_power_rank !== null) {
     rows.push({
       key: "rank",
-      label: "Voting Rank",
+      label: "Rank by stake",
       value: `#${signals.voting_power_rank}`,
     });
   }

@@ -330,7 +330,7 @@ describe("4. the side column", () => {
     const facts = screen.getByRole("region", { name: "Facts" });
     const text = facts.textContent ?? "";
     for (const fact of ["Active", "5.00%", "#12", "340"]) expect(text).toContain(fact);
-    expect(text).not.toMatch(/Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
+    expect(text).not.toMatch(/(Total|Self) Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
   });
 
   it("no About block for an empty bio; no Facts for a page with no on-chain data", () => {

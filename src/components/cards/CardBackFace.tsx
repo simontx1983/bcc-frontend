@@ -130,7 +130,7 @@ export function CardBackFace({
             <>
               {/* Stake vocabulary is fixed and not up for debate:
                   Total Stake · Self Delegation · Delegators ·
-                  Commission · Voting Rank. One exception: on THORChain
+                  Commission · Rank by stake. One exception: on THORChain
                   the server's counts are bond providers and slash
                   points, so those two rows say so (onchain-count-labels). */}
               {card.onchain_signals != null && (

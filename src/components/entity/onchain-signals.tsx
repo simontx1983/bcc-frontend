@@ -1,7 +1,7 @@
 /**
  * The validator's on-chain figures, split so that nothing shows twice on one
  * screen: the Facts side card (always visible) shows Status, Commission,
- * Voting rank and Delegators; the On-chain tab shows every cell Facts does
+ * Rank by stake and Delegators; the On-chain tab shows every cell Facts does
  * not (Uptime, Total stake, Self stake, Jailed events) and LAST SYNCED.
  * `FACT_CELL_KEYS` is the one list: the tab is "everything else", so the two
  * can never drift into repeating a figure. The "Jailed on-chain" warning chip
@@ -34,7 +34,7 @@ interface OnchainCell {
 }
 
 /**
- * The Facts block: a validator's status, commission, voting rank and
+ * The Facts block: a validator's status, commission, rank by stake and
  * delegator count, formatted as every on-chain cell is (onchainCells). Never
  * stake amounts or dates. No chain row until page cards carry a chain field
  * (see the header chips).
@@ -83,7 +83,7 @@ function onchainCells(signals: OnchainSignals, chainSlug: string | null): Onchai
   }
   if (signals.voting_power_rank !== null) {
     cells.push({
-      key: "rank", label: "Voting Rank",
+      key: "rank", label: "Rank by stake",
       value: `#${signals.voting_power_rank}`,
     });
   }
