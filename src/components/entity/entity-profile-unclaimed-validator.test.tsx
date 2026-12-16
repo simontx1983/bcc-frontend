@@ -152,6 +152,7 @@ describe("EntityProfile claim offer: the private group", () => {
   it.each<[string, unknown, boolean]>([
     ["the chain has groups", block([option], null), true],
     ["the server gives a reason against", block([], "Delegator groups aren't available on NEAR Protocol yet."), false],
+    ["there is a reason against, with a validator listed", block([option], "Not on this chain yet."), false],
     ["there is nothing to open one on", block([], null), false],
     ["an older backend sends no block", undefined, false],
   ])("when %s", (_name, delegator_group, offered) => {
