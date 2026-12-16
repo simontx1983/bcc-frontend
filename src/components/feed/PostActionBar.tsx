@@ -8,6 +8,9 @@
  * row). The comment action differs per surface — navigate to the
  * permalink on a feed card, focus the always-open composer on the detail
  * page — so it arrives as an `onComment` callback.
+ *
+ * At the right it shows the post's public view count when the server
+ * sends one (F-324, contract §3.3), on every surface that uses this bar.
  */
 
 import { ActionRailButton } from "@/components/feed/ActionRailButton";
@@ -16,8 +19,25 @@ import { PostHelpfulButton } from "@/components/feed/HelpfulButton";
 import { hasEngagementControls } from "@/components/feed/postBody";
 import { ReactionRail } from "@/components/feed/ReactionRail";
 import { ShareButton } from "@/components/feed/ShareButton";
-import { formatRelativeTime } from "@/lib/format";
+import { ViewsIcon } from "@/components/icons/registry";
+import { formatCount, formatRelativeTime } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
+
+/**
+ * Contract §3.3 `view_count`: the post's public view count, or null for
+ * "show nothing".
+ *
+ * The server sends the key only when the figure may be shown (from ten
+ * views) and otherwise leaves it out: never 0, never null. An absent key
+ * is deliberately ambiguous (under the floor, unreadable, not visible to
+ * this viewer, or a kind that carries none), and every case renders
+ * nothing. Anything that is not a positive whole number is treated as
+ * absent too, so a server regression can't publish "0 views". The floor
+ * itself is the server's: nothing here compares with ten.
+ */
+function publicViewCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
 
 export function PostActionBar({
   item,
@@ -67,6 +87,7 @@ export function PostActionBar({
   // populated. See `KINDS_WITHOUT_ENGAGEMENT` for why a reaction grammar
   // cannot express this and why the server half is not sufficient alone.
   const showEngagement = hasEngagementControls(item.post_kind);
+  const viewCount = publicViewCount(item.view_count);
 
   return (
     <footer className={"flex flex-wrap items-center gap-x-3 gap-y-1" + (topBorder ? " border-t border-[var(--bcc-border)] pt-2" : "")}>
@@ -90,11 +111,23 @@ export function PostActionBar({
         selfHref={item.links.self}
         {...(shareTitle !== undefined ? { shareTitle } : {})}
       />
+      {/* The public view count (F-324) and the time sit together at the
+          right; whichever comes first takes the auto margin. */}
+      {viewCount !== null && (
+        <span className="bcc-mono ml-auto inline-flex shrink-0 items-center gap-1 pl-1 text-[12px] text-[var(--bcc-text-secondary)]">
+          {/* Sized and weighted like ClockIcon beside it. */}
+          <ViewsIcon size={13} strokeWidth={1.8} aria-hidden />
+          {formatCount(viewCount)} {viewCount === 1 ? "view" : "views"}
+        </span>
+      )}
       {timestamp !== undefined && (
         <time
           dateTime={timestamp}
           title={absoluteTitle}
-          className="bcc-mono ml-auto inline-flex shrink-0 items-center gap-1 pl-1 text-[12px] text-[var(--bcc-text-secondary)]"
+          className={
+            "bcc-mono inline-flex shrink-0 items-center gap-1 pl-1 text-[12px] text-[var(--bcc-text-secondary)]" +
+            (viewCount === null ? " ml-auto" : "")
+          }
         >
           <ClockIcon />
           {formatRelativeTime(timestamp)}

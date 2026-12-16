@@ -166,7 +166,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
           <BlockSection label="WHAT'S BEEN HAPPENING" viewAllHref={null}>
             <div className="flex flex-col gap-3">
               {data.hot_posts.map((item) => (
-                <FeedItemCard key={item.id} item={item} />
+                <FeedItemCard key={item.id} item={item} viewSource="feed" />
               ))}
             </div>
             <div className="mt-3 flex justify-end">

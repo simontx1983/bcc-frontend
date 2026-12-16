@@ -22,6 +22,23 @@ export function formatWaitDuration(seconds: number): string {
 }
 
 /**
+ * A count as shown on a post: as written below 10,000 ("9,999"), then
+ * compact with one decimal ("12.4k", "1.2M"). Rounds DOWN, so a count is
+ * never overstated. One format for the author's stats panel and the public
+ * view count, so the same post never shows a figure two ways.
+ *
+ * The locale is fixed ("en-US"), not the runtime's: a post card renders on
+ * the server and again in the browser, and two locales would disagree on
+ * the separator ("9,999" against "9.999") and break hydration.
+ */
+export function formatCount(n: number): string {
+  if (n < 10_000) return n.toLocaleString("en-US");
+  const [value, unit] = n < 1_000_000 ? [n / 1_000, "k"] : [n / 1_000_000, "M"];
+  const oneDecimal = Math.floor(value * 10) / 10;
+  return `${Number.isInteger(oneDecimal) ? oneDecimal.toFixed(0) : oneDecimal.toFixed(1)}${unit}`;
+}
+
+/**
  * Format an ISO 8601 UTC timestamp as a relative phrase like "2d" /
  * "3h" / "just now". Bounded resolution — no calendar math beyond
  * 7 days; older shows "Mmm dd".

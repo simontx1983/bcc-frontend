@@ -18,7 +18,7 @@
  *   - Inline reaction rail (Solid / Vouch / Back buttons)
  */
 
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useMemo, useRef } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,15 +36,24 @@ import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReactorStack } from "@/components/feed/ReactorStack";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
+import { usePostProfileVisit, usePostViewBeacon } from "@/hooks/usePostViewBeacon";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
-import type { FeedItem } from "@/lib/api/types";
+import type { FeedItem, PostViewSource } from "@/lib/api/types";
 
 function FeedItemCardImpl({
   item,
   canInteract = true,
+  viewSource,
 }: {
   item: FeedItem;
+  /**
+   * F-324: the surface this card is read on, for the post's view beacon
+   * (`POST /posts/:id/view`). Omitted → the card sends no view and no
+   * profile visit (a surface that does not count). A plain string keeps
+   * the memo() shallow-compare stable.
+   */
+  viewSource?: PostViewSource | undefined;
   /**
    * Gates the WRITE affordances only. When false (§4.7.6 non-member
    * group teaser): the reaction rail's buttons are disabled and the
@@ -56,6 +65,9 @@ function FeedItemCardImpl({
   canInteract?: boolean;
 }) {
   const router = useRouter();
+  const articleRef = useRef<HTMLElement>(null);
+  usePostViewBeacon(articleRef, item.id, viewSource);
+  const onHeaderClick = usePostProfileVisit(item.id, item.author.handle, viewSource);
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
   const isReview  = item.post_kind === "review";
   const isBlog    = item.post_kind === "blog_excerpt";
@@ -162,6 +174,7 @@ function FeedItemCardImpl({
 
   return (
     <article
+      ref={articleRef}
       onClick={handleBodyClick}
       onMouseEnter={prefetchSelf}
       data-bcc-tour="feed.item"
@@ -178,7 +191,9 @@ function FeedItemCardImpl({
         header so a viewer's own posting avatar and every author's feed
         avatar render at the same scale/treatment.
       */}
-      <header>
+      {/* A click on the author's avatar or name is a profile visit from
+          this post (F-324); the handler ignores every other link. */}
+      <header onClick={onHeaderClick}>
         <AuthorBadge
           author={item.author}
           size="md"

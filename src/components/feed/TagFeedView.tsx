@@ -60,7 +60,7 @@ function TagFeedViewData({ tag, onDenied }: { tag: string; onDenied: () => void 
         </h1>
       </header>
 
-      <FeedBody {...query} emptyState={<TagFeedEmpty tag={tag} />} />
+      <FeedBody {...query} emptyState={<TagFeedEmpty tag={tag} />} viewSource="tag" />
     </section>
   );
 }

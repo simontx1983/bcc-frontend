@@ -35,8 +35,12 @@ export const LEGAL = {
   /** Privacy / data-protection contact (data subject requests). */
   privacyEmail: "privacy@bluecollarcrypto.io",
 
-  /** Effective + last-updated date shown on every document. */
-  effectiveDate: "2 December 2026",
+  /**
+   * Effective + last-updated date shown on every document ("D Month
+   * YYYY"). On a material change to any of them, it becomes the day the
+   * change goes live.
+   */
+  effectiveDate: "[launch date: set at merge]",
 
   /** Public site origin, used in copy. */
   siteUrl: "https://bluecollarcrypto.io",

@@ -22,7 +22,8 @@ export default function PostByShortcodeLoading() {
       {cachedItem !== null ? (
         <>
           <PostRailRegistrar author={cachedItem.author} feedId={cachedItem.id} />
-          <PostDetail item={cachedItem} />
+          {/* A preview: the page mount that replaces it counts the view (F-324). */}
+          <PostDetail item={cachedItem} viewSource={null} />
         </>
       ) : (
         <PostDetailSkeleton />
