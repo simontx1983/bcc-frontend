@@ -76,7 +76,8 @@ import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator, isOwnerlessValidator } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
-import { entityFacts, OnchainSignalsBlock } from "@/components/entity/onchain-signals";
+import { entityFacts, OnchainSignalsBlock, onchainTabCells } from "@/components/entity/onchain-signals";
+import { stoppedNetworkLine } from "@/components/entity/stopped-network-line";
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -184,6 +185,12 @@ export function EntityProfile({
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
+  // A stopped network sends no current figures, so the On-chain tab stays
+  // only while it still has a past one to show (lockouts).
+  const signals        = card.onchain_signals ?? null;
+  const showOnchain    =
+    signals !== null &&
+    (card.chain_stopped == null || onchainTabCells(signals, figuresChainSlug(card)).length > 0);
 
   return (
     <DetailPage>
@@ -219,6 +226,7 @@ export function EntityProfile({
         name={card.name}
         handle={handleIsMachineMade(card) ? "" : card.handle}
         subline={machineHandleChainLabel(card)}
+        note={stoppedNetworkLine(card)}
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
@@ -371,8 +379,8 @@ export function EntityProfile({
               ) : null
             }
             onchainPanel={
-              card.onchain_signals !== null && card.onchain_signals !== undefined
-                ? <OnchainSignalsBlock signals={card.onchain_signals} chainSlug={figuresChainSlug(card)} />
+              showOnchain
+                ? <OnchainSignalsBlock signals={signals} chainSlug={figuresChainSlug(card)} />
                 : null
             }
             galleryPanel={galleryPanel ?? null}

@@ -821,6 +821,13 @@ export interface Card {
   onchain_signals?: OnchainSignals | null;
 
   /**
+   * v1.294, SINGLE validator card only: the validator's network. For a
+   * stopped network it is named even where the chain record is gone. Absent
+   * on list reads and on an older backend.
+   */
+  chain?: { slug: string; name: string } | null;
+
+  /**
    * v1.NEXT (stopped networks): the validator's network has stopped for
    * good, so no chain figure is current. SINGLE validator card only;
    * `null` on a running network. Optional: absent on list reads and on an

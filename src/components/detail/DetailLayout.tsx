@@ -140,6 +140,7 @@ export function DetailHeader({
   name,
   handle,
   subline,
+  note,
   chips,
   actions,
   share,
@@ -162,6 +163,8 @@ export function DetailHeader({
    * (`machineHandleChainLabel`, contract §3.2). Null or absent: no line.
    */
   subline?: string | null;
+  /** A plain sentence about the subject, under the name; wraps in full. Null or absent: nothing. */
+  note?: string | null;
   /** Badges and facts that read at a glance (privacy, chain, verification). */
   chips?: ReactNode;
   /** The page's primary actions (Join / Watch / Vouch / Message …). */
@@ -237,6 +240,7 @@ export function DetailHeader({
               </p>
             )
           )}
+          {(note ?? "") !== "" && <p className="mt-2 text-[15px] leading-relaxed text-bcc-text-secondary">{note}</p>}
           {chips !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>}
         </div>
 
