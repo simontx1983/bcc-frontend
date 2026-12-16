@@ -1,0 +1,200 @@
+/**
+ * The validator's on-chain figures, split so that nothing shows twice on one
+ * screen: the Facts side card (always visible) shows Status, Commission,
+ * Voting rank and Delegators; the On-chain tab shows every cell Facts does
+ * not (Uptime, Total stake, Self stake, Jailed events) and LAST SYNCED.
+ * `FACT_CELL_KEYS` is the one list: the tab is "everything else", so the two
+ * can never drift into repeating a figure. The "Jailed on-chain" warning chip
+ * links to Facts, which holds the Status cell.
+ *
+ * Every figure is the server's, formatted only. Nothing is derived here
+ * (§A2): a ratio such as self-stake over total stake would belong on the
+ * server's view-model.
+ */
+
+import type { Card, OnchainSignals } from "@/lib/api/types";
+import { ONCHAIN_TAB_EMPTY } from "@/lib/copy/entity";
+
+interface OnchainCell {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/**
+ * The Facts block: a validator's status, commission, voting rank and
+ * delegator count, formatted as every on-chain cell is (onchainCells). Never
+ * stake amounts or dates. No chain row until page cards carry a chain field
+ * (see the header chips).
+ */
+export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commission", "rank", "delegators"]);
+
+export function entityFacts(card: Card): Array<{ label: string; value: string }> {
+  if (card.onchain_signals == null) return [];
+  return onchainCells(card.onchain_signals)
+    .filter((cell) => FACT_CELL_KEYS.has(cell.key))
+    .map((cell) => ({ label: cell.label, value: cell.value }));
+}
+
+/** The On-chain tab's cells: every cell Facts does not show. */
+export function onchainTabCells(signals: OnchainSignals): OnchainCell[] {
+  return onchainCells(signals).filter((cell) => !FACT_CELL_KEYS.has(cell.key));
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// OnchainSignalsBlock — table-shaped breakdown of the on-chain data Facts
+// does not show (uptime, stake, self stake, jailed events, last refresh);
+// lives in the On-chain tab.
+//
+// Each cell self-hides when its value is null so a partially-enriched
+// validator doesn't render "—%" placeholders that look like missing UI. When
+// every cell is null the tab says so in one line, not an empty box.
+// ─────────────────────────────────────────────────────────────────────
+
+/** Every on-chain cell, keyed, in display order. Facts takes `FACT_CELL_KEYS`; the tab takes the rest. */
+function onchainCells(signals: OnchainSignals): OnchainCell[] {
+  const cells: OnchainCell[] = [];
+
+  cells.push({ key: "status", label: "Status", value: formatStatus(signals.status) });
+
+  if (signals.uptime_30d !== null) {
+    cells.push({
+      key: "uptime", label: "Uptime · 30d",
+      value: `${(signals.uptime_30d * 100).toFixed(2)}%`,
+    });
+  }
+  if (signals.commission_rate !== null) {
+    cells.push({
+      key: "commission", label: "Commission",
+      value: `${(signals.commission_rate * 100).toFixed(2)}%`,
+    });
+  }
+  if (signals.voting_power_rank !== null) {
+    cells.push({
+      key: "rank", label: "Voting Rank",
+      value: `#${signals.voting_power_rank}`,
+    });
+  }
+  if (signals.total_stake !== null) {
+    cells.push({
+      key: "total_stake", label: "Total Stake",
+      value: formatStake(signals.total_stake),
+    });
+  }
+  if (signals.self_stake !== null) {
+    cells.push({
+      key: "self_stake", label: "Self Stake",
+      value: formatStake(signals.self_stake),
+    });
+  }
+  if (signals.delegator_count !== null) {
+    cells.push({
+      key: "delegators", label: "Delegators",
+      value: signals.delegator_count.toLocaleString(),
+    });
+  }
+  if (signals.jailed_count !== null && signals.jailed_count > 0) {
+    cells.push({
+      key: "jailed", label: "Jailed Events",
+      value: signals.jailed_count.toLocaleString(),
+    });
+  }
+  return cells;
+}
+
+export function OnchainSignalsBlock({ signals }: { signals: OnchainSignals }) {
+  const cells = onchainTabCells(signals);
+
+  return (
+    <>
+      {cells.length > 0 ? (
+        // Theme tokens, as the side cards beside it: the cells are the panel's
+        // own surface, the hairlines between them its border colour. `p-0`:
+        // the cells fill the panel, so the hairline grid reads as one table.
+        <div
+          className="bcc-panel grid gap-px overflow-hidden p-0"
+          style={{
+            gridTemplateColumns: `repeat(${Math.min(cells.length, 4)}, minmax(0,1fr))`,
+            background: "var(--bcc-border)",
+          }}
+        >
+          {cells.map((cell) => (
+            <div
+              key={cell.key}
+              className="flex flex-col items-start gap-1 bg-bcc-surface px-4 py-4"
+            >
+              <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+                {cell.label.toUpperCase()}
+              </span>
+              <span className="bcc-stencil text-xl text-bcc-text">{cell.value}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="font-serif italic text-bcc-text-secondary">
+          {ONCHAIN_TAB_EMPTY}
+        </p>
+      )}
+      {signals.last_fetched_at !== null && (
+        <p className="bcc-mono mt-3 text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+          LAST SYNCED · {formatLastFetched(signals.last_fetched_at)}
+        </p>
+      )}
+    </>
+  );
+}
+
+function formatStatus(status: OnchainSignals["status"]): string {
+  switch (status) {
+    case "active":
+      return "Active";
+    case "inactive":
+      return "Inactive";
+    case "jailed":
+      return "Jailed";
+    default:
+      return "Unknown";
+  }
+}
+
+// Stake values arrive as strings to preserve Cosmos token precision.
+// Render with thousands separators and trim trailing zeros after the
+// decimal. Chain-aware token-unit formatting is V1.7; today we surface
+// the raw number so operators can sanity-check what the indexer captured.
+function formatStake(raw: string): string {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) {
+    return raw;
+  }
+  if (num >= 1_000_000) {
+    return `${(num / 1_000_000).toLocaleString(undefined, {
+      maximumFractionDigits: 2,
+    })}M`;
+  }
+  if (num >= 1_000) {
+    return `${(num / 1_000).toLocaleString(undefined, {
+      maximumFractionDigits: 1,
+    })}K`;
+  }
+  return num.toLocaleString(undefined, { maximumFractionDigits: 4 });
+}
+
+function formatLastFetched(iso: string): string {
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) {
+    return iso;
+  }
+  const minutesAgo = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
+  if (minutesAgo < 1) {
+    return "just now";
+  }
+  if (minutesAgo < 60) {
+    return `${minutesAgo}m ago`;
+  }
+  const hoursAgo = Math.floor(minutesAgo / 60);
+  if (hoursAgo < 24) {
+    return `${hoursAgo}h ago`;
+  }
+  const daysAgo = Math.floor(hoursAgo / 24);
+  return `${daysAgo}d ago`;
+}

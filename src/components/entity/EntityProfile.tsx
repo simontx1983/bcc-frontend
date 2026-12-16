@@ -64,13 +64,13 @@ import type {
   Card,
   CardKind,
   EntityCardKind,
-  OnchainSignals,
 } from "@/lib/api/types";
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
+import { entityFacts, OnchainSignalsBlock } from "@/components/entity/onchain-signals";
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -489,171 +489,4 @@ function WarningChip({ warning }: { warning: StandingWarning }) {
       {text}
     </a>
   );
-}
-
-/**
- * The Facts block: a validator's status, commission, voting rank and
- * delegator count, formatted exactly as the On-chain tab formats them
- * (onchainCells). Never stake amounts or dates. No chain row until page
- * cards carry a chain field (see the header chips).
- */
-const FACT_CELL_KEYS = new Set(["status", "commission", "rank", "delegators"]);
-
-function entityFacts(card: Card): Array<{ label: string; value: string }> {
-  const facts: Array<{ label: string; value: string }> = [];
-  if (card.onchain_signals != null) {
-    for (const cell of onchainCells(card.onchain_signals)) {
-      if (FACT_CELL_KEYS.has(cell.key)) facts.push({ label: cell.label, value: cell.value });
-    }
-  }
-  return facts;
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// OnchainSignalsBlock — table-shaped breakdown of the validator's
-// on-chain data (status, uptime, commission, voting rank, stake,
-// delegators, last refresh). Same shape as the legacy linear-section
-// version; lives in the On-chain tab now.
-//
-// Each cell self-hides when its value is null so a partially-enriched
-// validator doesn't render "—%" placeholders that look like missing UI.
-// ─────────────────────────────────────────────────────────────────────
-
-/** Every on-chain cell, keyed, in display order. The On-chain tab shows them all; Facts picks a few. */
-function onchainCells(signals: OnchainSignals): Array<{ key: string; label: string; value: string }> {
-  const cells: Array<{ key: string; label: string; value: string }> = [];
-
-  cells.push({ key: "status", label: "Status", value: formatStatus(signals.status) });
-
-  if (signals.uptime_30d !== null) {
-    cells.push({
-      key: "uptime", label: "Uptime · 30d",
-      value: `${(signals.uptime_30d * 100).toFixed(2)}%`,
-    });
-  }
-  if (signals.commission_rate !== null) {
-    cells.push({
-      key: "commission", label: "Commission",
-      value: `${(signals.commission_rate * 100).toFixed(2)}%`,
-    });
-  }
-  if (signals.voting_power_rank !== null) {
-    cells.push({
-      key: "rank", label: "Voting Rank",
-      value: `#${signals.voting_power_rank}`,
-    });
-  }
-  if (signals.total_stake !== null) {
-    cells.push({
-      key: "total_stake", label: "Total Stake",
-      value: formatStake(signals.total_stake),
-    });
-  }
-  if (signals.self_stake !== null) {
-    cells.push({
-      key: "self_stake", label: "Self Stake",
-      value: formatStake(signals.self_stake),
-    });
-  }
-  if (signals.delegator_count !== null) {
-    cells.push({
-      key: "delegators", label: "Delegators",
-      value: signals.delegator_count.toLocaleString(),
-    });
-  }
-  if (signals.jailed_count !== null && signals.jailed_count > 0) {
-    cells.push({
-      key: "jailed", label: "Jailed Events",
-      value: signals.jailed_count.toLocaleString(),
-    });
-  }
-  return cells;
-}
-
-function OnchainSignalsBlock({ signals }: { signals: OnchainSignals }) {
-  const cells = onchainCells(signals);
-
-  return (
-    <>
-      <div
-        className="bcc-panel grid gap-px overflow-hidden"
-        style={{
-          gridTemplateColumns: `repeat(${Math.min(cells.length, 4)}, minmax(0,1fr))`,
-          background: "rgb(var(--ink-rgb) / 0.08)",
-        }}
-      >
-        {cells.map((cell) => (
-          <div
-            key={cell.key}
-            className="flex flex-col items-start gap-1 bg-cardstock px-4 py-4"
-          >
-            <span className="bcc-mono text-[10px] tracking-[0.18em] text-ink-soft">
-              {cell.label.toUpperCase()}
-            </span>
-            <span className="bcc-stencil text-xl text-ink">{cell.value}</span>
-          </div>
-        ))}
-      </div>
-      {signals.last_fetched_at !== null && (
-        <p className="bcc-mono mt-3 text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-          LAST SYNCED · {formatLastFetched(signals.last_fetched_at)}
-        </p>
-      )}
-    </>
-  );
-}
-
-function formatStatus(status: OnchainSignals["status"]): string {
-  switch (status) {
-    case "active":
-      return "Active";
-    case "inactive":
-      return "Inactive";
-    case "jailed":
-      return "Jailed";
-    default:
-      return "Unknown";
-  }
-}
-
-// Stake values arrive as strings to preserve Cosmos token precision.
-// Render with thousands separators and trim trailing zeros after the
-// decimal. Chain-aware token-unit formatting is V1.7; today we surface
-// the raw number so operators can sanity-check what the indexer captured.
-function formatStake(raw: string): string {
-  const num = Number(raw);
-  if (!Number.isFinite(num)) {
-    return raw;
-  }
-  if (num >= 1_000_000) {
-    return `${(num / 1_000_000).toLocaleString(undefined, {
-      maximumFractionDigits: 2,
-    })}M`;
-  }
-  if (num >= 1_000) {
-    return `${(num / 1_000).toLocaleString(undefined, {
-      maximumFractionDigits: 1,
-    })}K`;
-  }
-  return num.toLocaleString(undefined, { maximumFractionDigits: 4 });
-}
-
-function formatLastFetched(iso: string): string {
-  const ts = Date.parse(iso);
-  if (!Number.isFinite(ts)) {
-    return iso;
-  }
-  const minutesAgo = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
-  if (minutesAgo < 1) {
-    return "just now";
-  }
-  if (minutesAgo < 60) {
-    return `${minutesAgo}m ago`;
-  }
-  const hoursAgo = Math.floor(minutesAgo / 60);
-  if (hoursAgo < 24) {
-    return `${hoursAgo}h ago`;
-  }
-  const daysAgo = Math.floor(hoursAgo / 24);
-  return `${daysAgo}d ago`;
 }

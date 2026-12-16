@@ -1,0 +1,158 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { removeComments } from "@/app/source-comments.testing";
+import {
+  FACT_CELL_KEYS,
+  entityFacts,
+  OnchainSignalsBlock,
+  onchainTabCells,
+} from "@/components/entity/onchain-signals";
+import type { Card, OnchainSignals } from "@/lib/api/types";
+import { ONCHAIN_TAB_EMPTY } from "@/lib/copy/entity";
+
+/**
+ * Phillip's rulings on BRIEF-4 (2026-12-15): the On-chain tab stops using the
+ * cream cardstock cells and takes the theme's own tokens; and the Facts side
+ * card and the tab stop repeating the same numbers on one screen.
+ *
+ *   Facts (always visible):  Status · Commission · Voting rank · Delegators
+ *   On-chain tab:            Uptime · Total stake · Self stake · Jailed events
+ *                            (+ LAST SYNCED); never a figure Facts shows
+ *   Nothing to show in the tab → one honest line, not an empty box.
+ */
+
+afterEach(cleanup);
+
+const FULL: OnchainSignals = {
+  status: "active",
+  uptime_30d: 0.999,
+  commission_rate: 0.05,
+  voting_power_rank: 12,
+  total_stake: "1500000",
+  self_stake: "25000",
+  delegator_count: 340,
+  jailed_count: 2,
+  last_fetched_at: "2026-11-30T10:00:00Z",
+};
+
+const BARE: OnchainSignals = {
+  status: "active",
+  uptime_30d: null,
+  commission_rate: 0.05,
+  voting_power_rank: 12,
+  total_stake: null,
+  self_stake: null,
+  delegator_count: 340,
+  jailed_count: 0,
+  last_fetched_at: null,
+};
+
+const asCard = (signals: OnchainSignals | null) => ({ onchain_signals: signals }) as unknown as Card;
+
+describe("Facts and the On-chain tab never repeat a figure", () => {
+  it("Facts: status, commission, rank, delegators, in that order", () => {
+    expect(entityFacts(asCard(FULL)).map((f) => f.label)).toEqual([
+      "Status",
+      "Commission",
+      "Voting Rank",
+      "Delegators",
+    ]);
+  });
+
+  it("the tab: uptime, total stake, self stake, jailed events", () => {
+    expect(onchainTabCells(FULL).map((c) => c.key)).toEqual([
+      "uptime",
+      "total_stake",
+      "self_stake",
+      "jailed",
+    ]);
+  });
+
+  it("no cell is in both lists, for a full and for a partial payload", () => {
+    for (const signals of [FULL, BARE]) {
+      const factLabels = new Set(entityFacts(asCard(signals)).map((f) => f.label));
+      for (const cell of onchainTabCells(signals)) {
+        expect(factLabels.has(cell.label), `${cell.label} is in both`).toBe(false);
+        expect(FACT_CELL_KEYS.has(cell.key), `${cell.key} is a Facts key`).toBe(false);
+      }
+    }
+  });
+
+  it("every Facts key is a cell the payload can produce (the list cannot silently go stale)", () => {
+    expect(entityFacts(asCard(FULL))).toHaveLength(FACT_CELL_KEYS.size);
+  });
+
+  it("no on-chain payload: no Facts at all", () => {
+    expect(entityFacts(asCard(null))).toEqual([]);
+  });
+});
+
+describe("the On-chain tab block", () => {
+  it("shows its cells with the server's figures, formatted only, and LAST SYNCED", () => {
+    render(<OnchainSignalsBlock signals={FULL} />);
+    expect(screen.getByText("UPTIME · 30D")).toBeInTheDocument();
+    expect(screen.getByText("99.90%")).toBeInTheDocument();
+    expect(screen.getByText("1.5M")).toBeInTheDocument();
+    expect(screen.getByText("25K")).toBeInTheDocument();
+    expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
+    expect(screen.getByText(/LAST SYNCED/)).toBeInTheDocument();
+  });
+
+  it("repeats nothing Facts shows", () => {
+    const { container } = render(<OnchainSignalsBlock signals={FULL} />);
+    for (const word of ["STATUS", "COMMISSION", "VOTING RANK", "DELEGATORS"]) {
+      expect(within(container).queryByText(word)).toBeNull();
+    }
+  });
+
+  it("a hidden null cell leaves no placeholder", () => {
+    render(<OnchainSignalsBlock signals={{ ...FULL, self_stake: null, jailed_count: 0 }} />);
+    expect(screen.queryByText("SELF STAKE")).toBeNull();
+    expect(screen.queryByText("JAILED EVENTS")).toBeNull();
+  });
+
+  it("every tab cell is null: one honest line, no empty box", () => {
+    const { container } = render(<OnchainSignalsBlock signals={BARE} />);
+    expect(screen.getByText(ONCHAIN_TAB_EMPTY)).toBeInTheDocument();
+    expect(container.querySelector(".bcc-panel")).toBeNull();
+    expect(screen.queryByText(/LAST SYNCED/)).toBeNull();
+  });
+
+  it("empty but synced: the line, and LAST SYNCED still says when", () => {
+    render(<OnchainSignalsBlock signals={{ ...BARE, last_fetched_at: "2026-11-30T10:00:00Z" }} />);
+    expect(screen.getByText(ONCHAIN_TAB_EMPTY)).toBeInTheDocument();
+    expect(screen.getByText(/LAST SYNCED/)).toBeInTheDocument();
+  });
+
+  it("the empty line is a statement of absence: no figure and no pressure", () => {
+    expect(ONCHAIN_TAB_EMPTY).toBe("No stake or uptime figures yet.");
+    expect(ONCHAIN_TAB_EMPTY).not.toMatch(/\d/);
+  });
+});
+
+describe("the tab takes the theme's tokens, not the cream cardstock", () => {
+  const SRC = removeComments(
+    readFileSync(resolve(process.cwd(), "src/components/entity/onchain-signals.tsx"), "utf8"),
+    "onchain-signals.tsx",
+  );
+
+  it("the cells are theme surface and theme text, the hairlines the theme border", () => {
+    render(<OnchainSignalsBlock signals={FULL} />);
+    const cell = screen.getByText("UPTIME · 30D").parentElement as HTMLElement;
+    expect(cell.className).toContain("bg-bcc-surface");
+    expect(screen.getByText("UPTIME · 30D").className).toContain("text-bcc-text-secondary");
+    expect(screen.getByText("99.90%").className).toContain("text-bcc-text");
+    const grid = cell.parentElement as HTMLElement;
+    expect(grid.getAttribute("style") ?? "").toContain("var(--bcc-border)");
+  });
+
+  it("no cardstock, ink or ink-rgb spelling is left in the block's source", () => {
+    expect(SRC).not.toMatch(/cardstock/);
+    expect(SRC).not.toMatch(/\btext-ink(-soft)?\b/);
+    expect(SRC).not.toMatch(/ink-rgb/);
+    expect(SRC).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
