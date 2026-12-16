@@ -1184,6 +1184,26 @@
     }
   }
 
+  /* Below 344px (a 320px phone) even that isn't enough: the header is about
+     23px too wide and Sign In runs off the screen. Only spacing tightens,
+     by 24px in all: the header's own gap and side padding, the plate behind
+     the brand, and the pair's padding. */
+  @media (max-width: 343px) {
+    .bcc-header {
+      gap: 4px;
+      padding-left: calc(4px + env(safe-area-inset-left, 0px));
+      padding-right: calc(6px + env(safe-area-inset-right, 0px));
+    }
+    .bcc-header .bcc-brand-wordmark {
+      padding-left: 3px;
+      padding-right: 3px;
+    }
+    .bcc-header-guest-actions .bcc-btn-sm {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+  }
+
   /* bcc-header-actions — right-side icon cluster */
   .bcc-header-actions {
     display: flex;

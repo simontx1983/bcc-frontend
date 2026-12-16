@@ -149,6 +149,18 @@ describe("1. a guest's header", () => {
     // Neither button is hidden at that width.
     expect(narrow).not.toMatch(/display:\s*none/);
   });
+
+  /** A 320px phone: the 390px rule alone still left Sign In off the screen. */
+  it("tightens spacing again below 344px, and hides nothing", () => {
+    const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
+    const tiny = /@media \(max-width: 343px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
+    expect(tiny).toMatch(/\.bcc-header \{\s*gap: 4px;/);
+    expect(tiny).toMatch(/\.bcc-header \.bcc-brand-wordmark \{\s*padding-left: 3px;\s*padding-right: 3px;/);
+    expect(tiny).toMatch(/\.bcc-header-guest-actions \.bcc-btn-sm \{\s*padding-left: 6px;\s*padding-right: 6px;/);
+    expect(tiny).not.toMatch(/display:\s*none/);
+    // It has to come after the phone rule it overrides.
+    expect(css.indexOf("@media (max-width: 343px)")).toBeGreaterThan(css.indexOf("@media (max-width: 599px)"));
+  });
 });
 
 describe("2. avatar menu", () => {
