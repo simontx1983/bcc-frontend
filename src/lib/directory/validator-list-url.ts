@@ -92,6 +92,23 @@ export function validatorListHref(filters: DirectoryFilters, page = 1): Route {
 }
 
 /**
+ * A chain list's name ("Cosmos Hub validators"): its heading, and what its
+ * tab title starts with. Null for the list of every validator, and for a
+ * chain the catalog doesn't know.
+ */
+export function validatorChainListName(filters: DirectoryFilters): string | null {
+  const label = filters.chain !== null ? validatorChainLabel(filters.chain) : null;
+  return label !== null ? `${label} validators` : null;
+}
+
+/** The tab title of a list, without the site name. Page 2 and later say so, in the title only. */
+export function validatorListTitle(filters: DirectoryFilters): string {
+  const title = validatorChainListName(filters) ?? "Explore validators";
+  const page = isPlainValidatorList(filters) ? filters.startPage ?? 1 : 1;
+  return page > 1 ? `${title}, page ${page}` : title;
+}
+
+/**
  * Is this one of the lists search engines should keep: every validator, or
  * one known chain's, in the default order? A search, sort, trust or status
  * view is the same validators again.

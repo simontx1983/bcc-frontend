@@ -19,6 +19,7 @@ import {
   isPlainValidatorList,
   parseValidatorFilters,
   validatorListHref,
+  validatorListTitle,
 } from "@/lib/directory/validator-list-url";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { validatorChainLabel } from "@/lib/validators/chain-catalog";
@@ -43,9 +44,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   const filters = await readFilters(searchParams);
   const chainLabel = filters.chain !== null ? validatorChainLabel(filters.chain) : null;
   const page = isPlainValidatorList(filters) ? filters.startPage ?? 1 : 1;
-  const title = chainLabel !== null ? `${chainLabel} validators` : "Explore validators";
   return staticPageMetadata({
-    title: page > 1 ? `${title}, page ${page}` : title,
+    title: validatorListTitle(filters),
     description:
       chainLabel !== null
         ? `Search ${chainLabel} validators and find their pages on Blue Collar Crypto.`

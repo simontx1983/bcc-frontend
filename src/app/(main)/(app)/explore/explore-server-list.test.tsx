@@ -242,6 +242,53 @@ describe("in the browser", () => {
   });
 });
 
+// The house rule of share-previews.test.ts: a page's tab title and its
+// visible heading name the same thing.
+describe("the heading and the tab title name the same list", () => {
+  const SITE = " · Blue Collar Crypto";
+  const heading = (root: ParentNode) => root.querySelector("h1")?.textContent;
+
+  it.each<[Query, string, string]>([
+    [{}, "Explore", "Explore validators"],
+    [{ page: "2" }, "Explore", "Explore validators, page 2"],
+    [{ chain: "cosmos" }, "Cosmos Hub validators", "Cosmos Hub validators"],
+    [{ chain: "cosmos", page: "2" }, "Cosmos Hub validators", "Cosmos Hub validators, page 2"],
+    [{ chain: "cosmos", status: "jailed" }, "Cosmos Hub validators", "Cosmos Hub validators"],
+    [{ q: "node" }, "Explore", "Explore validators"],
+    [{ chain: "made-up" }, "Explore", "Explore validators"],
+  ])("%j", async (query, h1, title) => {
+    const server = await generateMetadata({ searchParams: Promise.resolve(query) });
+    expect((server.title as { default: string }).default).toBe(title);
+    expect(title.startsWith(h1)).toBe(true);
+
+    expect(heading(await html(query))).toBe(h1);
+
+    // The browser keeps what the server wrote.
+    document.title = "";
+    const { container } = render(await page(query));
+    expect(heading(container)).toBe(h1);
+    expect(document.title).toBe(title + SITE);
+  });
+
+  it("both follow the chain filter without a reload, and back again", async () => {
+    // Next keeps useSearchParams in step with history.replaceState; so does this.
+    const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation((_state, _unused, url) => {
+      wire.search = new URL(String(url), "https://bcc.example").searchParams;
+    });
+    const { container } = render(await page({ page: "2" }));
+    expect(document.title).toBe("Explore validators, page 2" + SITE);
+
+    const chain = screen.getByRole("combobox", { name: /chain/i });
+    fireEvent.change(chain, { target: { value: "cosmos" } });
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/explore?chain=cosmos");
+    expect([heading(container), document.title]).toEqual(["Cosmos Hub validators", "Cosmos Hub validators" + SITE]);
+
+    fireEvent.click(screen.getByRole("button", { name: "CLEAR ALL" }));
+    expect([heading(container), document.title]).toEqual(["Explore", "Explore validators" + SITE]);
+    replaceState.mockRestore();
+  });
+});
+
 describe("title and canonical", () => {
   const meta = async (query: Query) => {
     const m = await generateMetadata({ searchParams: Promise.resolve(query) });

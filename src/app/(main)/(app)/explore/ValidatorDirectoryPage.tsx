@@ -40,8 +40,11 @@ import type { DirectoryFilters as Filters, DirectorySeed } from "@/hooks/useDire
 import {
   DEFAULT_VALIDATOR_FILTERS,
   parseValidatorFilters,
+  validatorChainListName,
   validatorListHref,
+  validatorListTitle,
 } from "@/lib/directory/validator-list-url";
+import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { VALIDATOR_CHAIN_CATALOG } from "@/lib/validators/chain-catalog";
 
 import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
@@ -88,6 +91,14 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
     pushFiltersToUrl(DEFAULT_VALIDATOR_FILTERS);
   };
 
+  // The server titled the tab for the address it was opened on. A filter
+  // change rewrites the URL without asking the server (pushFiltersToUrl), so
+  // the tab follows here, from the same function generateMetadata uses.
+  const listTitle = validatorListTitle(filtersFromUrl);
+  useEffect(() => {
+    document.title = SITE_TITLE_TEMPLATE.replace("%s", listTitle);
+  }, [listTitle]);
+
   // Drive the query off URL-derived filters so a typing user doesn't burn
   // API calls per keystroke. `kind` is always "validator" here.
 
@@ -97,7 +108,7 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
 
       <SectionHeader
         eyebrow={EXPLORE_SECTION.eyebrow}
-        title={EXPLORE_SECTION.title}
+        title={validatorChainListName(filtersFromUrl) ?? EXPLORE_SECTION.title}
         lede={EXPLORE_SECTION.lede}
       />
 
