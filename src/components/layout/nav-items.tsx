@@ -177,10 +177,11 @@ export const LEGAL_LINKS = [
 ] as const;
 
 /**
- * The small links at the foot of the menu. "Who We Are" leads: the pages
- * inside this frame have no other link to it.
+ * The small links at the foot of the menu. "Who We Are" is here because the
+ * pages inside this frame have no other link to it; it comes last, so the
+ * legal three stay together when the row wraps.
  */
 export const MENU_FOOT_LINKS = [
-  { label: "Who We Are", href: "/who-we-are" },
   ...LEGAL_LINKS,
+  { label: "Who We Are", href: "/who-we-are" },
 ] as const;

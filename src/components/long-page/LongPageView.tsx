@@ -20,7 +20,7 @@ import type { LongBlock, LongInline, LongPage } from "@/lib/long-page";
 const LINK_CLASS =
   "inline-flex min-h-[44px] items-center font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
 const BODY_CLASS = "text-base leading-relaxed text-bcc-text-secondary";
-const PANEL_CLASS = "bcc-panel mt-6 p-5 sm:p-6";
+const PANEL_CLASS = "bcc-panel mt-6 p-5 max-[359px]:p-4 sm:p-6";
 /** A linked-to heading stops below the fixed header, not under it. */
 const ANCHOR_CLASS = "scroll-mt-[calc(var(--bcc-header-h)+1rem)]";
 const HEADING_CLASS = `${ANCHOR_CLASS} bcc-stencil text-2xl text-bcc-text sm:text-3xl`;
@@ -60,11 +60,12 @@ function Block({ block }: { block: LongBlock }) {
   }
   if (block.kind === "table") {
     return (
-      <table className="mt-4 w-full border-collapse text-left text-base leading-relaxed text-bcc-text-secondary">
+      // Smaller on the narrowest phones, so three columns fit without sideways scrolling.
+      <table className="mt-4 w-full border-collapse text-left text-base leading-relaxed text-bcc-text-secondary max-[359px]:text-sm">
         <thead>
           <tr className="border-b border-bcc-border">
             {block.head.map((cell) => (
-              <th key={cell} scope="col" className="py-2 pr-4 align-bottom font-semibold text-bcc-text last:pr-0">
+              <th key={cell} scope="col" className="py-2 pr-4 align-bottom font-semibold text-bcc-text last:pr-0 max-[359px]:pr-2">
                 {cell}
               </th>
             ))}
@@ -76,7 +77,7 @@ function Block({ block }: { block: LongBlock }) {
               key={typeof name === "string" ? name : name.label}
               className="border-b border-dashed border-bcc-border align-top"
             >
-              <th scope="row" className="w-[30%] py-3 pr-4 font-semibold text-bcc-text">
+              <th scope="row" className="w-[30%] py-3 pr-4 font-semibold text-bcc-text max-[359px]:pr-2">
                 {typeof name === "string" ? (
                   name
                 ) : (
@@ -89,7 +90,7 @@ function Block({ block }: { block: LongBlock }) {
                 )}
               </th>
               {cells.map((cell, i) => (
-                <td key={block.head[i + 1]} className="py-3 pr-4 last:pr-0">
+                <td key={block.head[i + 1]} className="py-3 pr-4 last:pr-0 max-[359px]:pr-2">
                   {cell}
                 </td>
               ))}
