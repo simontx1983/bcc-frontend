@@ -184,7 +184,18 @@ export function machineHandleChainLabel(card: Card): string | null {
  * as a page title.
  */
 export function cardChainLabel(card: Card): string | null {
-  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
-  if (slug === "") return null;
+  const slug = cardChainSlug(card);
+  if (slug === null) return null;
   return validatorChainLabel(slug) ?? slug.toUpperCase();
+}
+
+/**
+ * The one chain a page card names, as a slug ("thorchain"), or null when it
+ * names none: the crest's chain, else the unclaimed page's claim target. The
+ * label above and every chain-specific word (`onchain-count-labels`) read
+ * the chain from here, so they cannot disagree about which chain a card is.
+ */
+export function cardChainSlug(card: Card): string | null {
+  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
+  return slug === "" ? null : slug;
 }

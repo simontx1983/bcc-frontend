@@ -26,6 +26,7 @@
 import type { ReactNode } from "react";
 
 import {
+  cardChainSlug,
   cardFaceStats,
   cardHeaderWord,
   handleIsMachineMade,
@@ -366,7 +367,7 @@ export function EntityProfile({
             }
             onchainPanel={
               card.onchain_signals !== null && card.onchain_signals !== undefined
-                ? <OnchainSignalsBlock signals={card.onchain_signals} />
+                ? <OnchainSignalsBlock signals={card.onchain_signals} chainSlug={cardChainSlug(card)} />
                 : null
             }
             galleryPanel={galleryPanel ?? null}

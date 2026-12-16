@@ -14,7 +14,9 @@
 
 import type { CSSProperties } from "react";
 
+import { cardChainSlug } from "@/components/cards/card-face-stats";
 import type { Card, OnchainSignals } from "@/lib/api/types";
+import { delegatorCountLabel, jailedCountLabel } from "@/lib/validators/onchain-count-labels";
 
 /**
  * What the tab says when the server sent none of the figures Facts does not
@@ -41,14 +43,14 @@ export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commissio
 
 export function entityFacts(card: Card): Array<{ label: string; value: string }> {
   if (card.onchain_signals == null) return [];
-  return onchainCells(card.onchain_signals)
+  return onchainCells(card.onchain_signals, cardChainSlug(card))
     .filter((cell) => FACT_CELL_KEYS.has(cell.key))
     .map((cell) => ({ label: cell.label, value: cell.value }));
 }
 
-/** The On-chain tab's cells: every cell Facts does not show. */
-export function onchainTabCells(signals: OnchainSignals): OnchainCell[] {
-  return onchainCells(signals).filter((cell) => !FACT_CELL_KEYS.has(cell.key));
+/** The On-chain tab's cells: every cell Facts does not show. `chainSlug` picks the chain's own words for the counts. */
+export function onchainTabCells(signals: OnchainSignals, chainSlug: string | null): OnchainCell[] {
+  return onchainCells(signals, chainSlug).filter((cell) => !FACT_CELL_KEYS.has(cell.key));
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -62,7 +64,7 @@ export function onchainTabCells(signals: OnchainSignals): OnchainCell[] {
 // ─────────────────────────────────────────────────────────────────────
 
 /** Every on-chain cell, keyed, in display order. Facts takes `FACT_CELL_KEYS`; the tab takes the rest. */
-function onchainCells(signals: OnchainSignals): OnchainCell[] {
+function onchainCells(signals: OnchainSignals, chainSlug: string | null): OnchainCell[] {
   const cells: OnchainCell[] = [];
 
   cells.push({ key: "status", label: "Status", value: formatStatus(signals.status) });
@@ -99,21 +101,21 @@ function onchainCells(signals: OnchainSignals): OnchainCell[] {
   }
   if (signals.delegator_count !== null) {
     cells.push({
-      key: "delegators", label: "Delegators",
+      key: "delegators", label: delegatorCountLabel(chainSlug),
       value: signals.delegator_count.toLocaleString(),
     });
   }
   if (signals.jailed_count !== null && signals.jailed_count > 0) {
     cells.push({
-      key: "jailed", label: "Jailed Events",
+      key: "jailed", label: jailedCountLabel(chainSlug),
       value: signals.jailed_count.toLocaleString(),
     });
   }
   return cells;
 }
 
-export function OnchainSignalsBlock({ signals }: { signals: OnchainSignals }) {
-  const cells = onchainTabCells(signals);
+export function OnchainSignalsBlock({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
+  const cells = onchainTabCells(signals, chainSlug);
 
   return (
     <>

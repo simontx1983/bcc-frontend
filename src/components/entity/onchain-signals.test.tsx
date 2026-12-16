@@ -50,7 +50,14 @@ const BARE: OnchainSignals = {
   last_fetched_at: null,
 };
 
-const asCard = (signals: OnchainSignals | null) => ({ onchain_signals: signals }) as unknown as Card;
+/** A page card as the server sends it for a validator: tier crest, and the chain only on an unclaimed page's claim target. */
+const asCard = (signals: OnchainSignals | null) =>
+  ({
+    onchain_signals: signals,
+    card_kind: "validator",
+    crest: { background_kind: "tier", background_value: "neutral" },
+    claim_target: null,
+  }) as unknown as Card;
 
 describe("Facts and the On-chain tab never repeat a figure", () => {
   it("Facts: status, commission, rank, delegators, in that order", () => {
@@ -63,7 +70,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
   });
 
   it("the tab: uptime, total stake, self stake, jailed events", () => {
-    expect(onchainTabCells(FULL).map((c) => c.key)).toEqual([
+    expect(onchainTabCells(FULL, null).map((c) => c.key)).toEqual([
       "uptime",
       "total_stake",
       "self_stake",
@@ -74,7 +81,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
   it("no cell is in both lists, for a full and for a partial payload", () => {
     for (const signals of [FULL, BARE]) {
       const factLabels = new Set(entityFacts(asCard(signals)).map((f) => f.label));
-      for (const cell of onchainTabCells(signals)) {
+      for (const cell of onchainTabCells(signals, null)) {
         expect(factLabels.has(cell.label), `${cell.label} is in both`).toBe(false);
         expect(FACT_CELL_KEYS.has(cell.key), `${cell.key} is a Facts key`).toBe(false);
       }
@@ -92,7 +99,7 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
 
 describe("the On-chain tab block", () => {
   it("shows its cells with the server's figures, formatted only, and LAST SYNCED", () => {
-    render(<OnchainSignalsBlock signals={FULL} />);
+    render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
     expect(screen.getByText("RECENT UPTIME")).toBeInTheDocument();
     expect(screen.getByText("99.90%")).toBeInTheDocument();
     expect(screen.getByText("1.5M")).toBeInTheDocument();
@@ -102,27 +109,27 @@ describe("the On-chain tab block", () => {
   });
 
   it("repeats nothing Facts shows", () => {
-    const { container } = render(<OnchainSignalsBlock signals={FULL} />);
+    const { container } = render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
     for (const word of ["STATUS", "COMMISSION", "VOTING RANK", "DELEGATORS"]) {
       expect(within(container).queryByText(word)).toBeNull();
     }
   });
 
   it("a hidden null cell leaves no placeholder", () => {
-    render(<OnchainSignalsBlock signals={{ ...FULL, self_stake: null, jailed_count: 0 }} />);
+    render(<OnchainSignalsBlock signals={{ ...FULL, self_stake: null, jailed_count: 0 }} chainSlug={null} />);
     expect(screen.queryByText("SELF STAKE")).toBeNull();
     expect(screen.queryByText("JAILED EVENTS")).toBeNull();
   });
 
   it("every tab cell is null: one honest line, no empty box", () => {
-    const { container } = render(<OnchainSignalsBlock signals={BARE} />);
+    const { container } = render(<OnchainSignalsBlock signals={BARE} chainSlug={null} />);
     expect(screen.getByText(ONCHAIN_TAB_EMPTY)).toBeInTheDocument();
     expect(container.querySelector(".bcc-panel")).toBeNull();
     expect(screen.queryByText(/LAST SYNCED/)).toBeNull();
   });
 
   it("empty but synced: the line, and LAST SYNCED still says when", () => {
-    render(<OnchainSignalsBlock signals={{ ...BARE, last_fetched_at: "2026-11-30T10:00:00Z" }} />);
+    render(<OnchainSignalsBlock signals={{ ...BARE, last_fetched_at: "2026-11-30T10:00:00Z" }} chainSlug={null} />);
     expect(screen.getByText(ONCHAIN_TAB_EMPTY)).toBeInTheDocument();
     expect(screen.getByText(/LAST SYNCED/)).toBeInTheDocument();
   });
@@ -140,7 +147,7 @@ describe("the tab takes the theme's tokens, not the cream cardstock", () => {
   );
 
   it("the cells are theme surface and theme text, the hairlines the theme border", () => {
-    render(<OnchainSignalsBlock signals={FULL} />);
+    render(<OnchainSignalsBlock signals={FULL} chainSlug={null} />);
     const cell = screen.getByText("RECENT UPTIME").parentElement as HTMLElement;
     expect(cell.className).toContain("bg-bcc-surface");
     expect(screen.getByText("RECENT UPTIME").className).toContain("text-bcc-text-secondary");
@@ -164,7 +171,7 @@ describe("phone layout: never more than two columns, no empty hairline block, no
   const FOUR: OnchainSignals = { ...THREE, jailed_count: 2 };
 
   function gridOf(signals: OnchainSignals) {
-    const { container } = render(<OnchainSignalsBlock signals={signals} />);
+    const { container } = render(<OnchainSignalsBlock signals={signals} chainSlug={null} />);
     const grid = container.querySelector(".bcc-panel") as HTMLElement;
     return { grid, cells: Array.from(grid.children) as HTMLElement[] };
   }
