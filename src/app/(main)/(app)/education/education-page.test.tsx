@@ -23,6 +23,7 @@ describe("/education", () => {
     render(<EducationPage />);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Start here",
+      "Before you stake",
       "Staking on each chain",
       "For operators",
     ]);
@@ -31,6 +32,9 @@ describe("/education", () => {
     expect(href("Staking ATOM on Cosmos Hub")).toBe("/staking/cosmos");
     expect(href("Staking OSMO on Osmosis")).toBe("/staking/osmosis");
     expect(href("Staking AKT on Akash")).toBe("/staking/akash");
+    expect(href("Staking CRO on Cronos POS")).toBe("/staking/cronos-pos");
+    expect(href("Staking DOT on Polkadot")).toBe("/staking/polkadot");
+    expect(href("How long does unstaking take?")).toBe("/unstaking-times");
     expect(href("Do you run a validator?")).toBe("/for-validators");
     expect(href("See all validators")).toBe("/explore");
   });

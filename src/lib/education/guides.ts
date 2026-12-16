@@ -38,6 +38,16 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
     ],
   },
   {
+    heading: "Before you stake",
+    guides: [
+      {
+        href: "/unstaking-times",
+        name: "How long does unstaking take?",
+        line: "Your wait on 12 chains, side by side.",
+      },
+    ],
+  },
+  {
     heading: "Staking on each chain",
     guides: [
       {
@@ -54,6 +64,16 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
         href: staking("akash"),
         name: "Staking AKT on Akash",
         line: "Why most of the rewards go to a shared fund first.",
+      },
+      {
+        href: staking("cronos-pos"),
+        name: "Staking CRO on Cronos POS",
+        line: "Ordinary staking, or a lock for years: what each one ties you to.",
+      },
+      {
+        href: staking("polkadot"),
+        name: "Staking DOT on Polkadot",
+        line: "What changed in 2026. Many guides still describe the old rules.",
       },
     ],
   },

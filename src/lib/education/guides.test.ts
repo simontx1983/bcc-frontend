@@ -2,11 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { isNavActive, MENU_FOOT_LINKS, PHONE_BAR_GUEST, PHONE_BAR_SIGNED_IN } from "@/components/layout/nav-items";
 import { GUIDE_GROUPS, GUIDE_PATHS, isEducationPath } from "@/lib/education/guides";
+import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS, stakingPagePath } from "@/lib/staking/chain-pages";
 
 describe("the guide list", () => {
   it("lists each guide once, and no group without one", () => {
     expect(new Set(GUIDE_PATHS).size).toBe(GUIDE_PATHS.length);
     for (const group of GUIDE_GROUPS) expect(group.guides.length, group.heading).toBeGreaterThan(0);
+  });
+
+  it("has a row for every staking page, so a new one can't go unlisted", () => {
+    for (const slug of STAKING_CHAIN_SLUGS) {
+      expect(GUIDE_PATHS).toContain(stakingPagePath(STAKING_CHAIN_PAGES[slug]));
+    }
   });
 
   it("marks Education on the page and its guides, and nowhere else", () => {
