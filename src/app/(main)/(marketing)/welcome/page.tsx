@@ -16,7 +16,7 @@ import { buildSiteGraph } from "@/lib/seo/site-jsonld";
  * (vibe audit #3).
  */
 export const metadata = staticPageMetadata({
-  title: "Crypto operator reputation | Blue Collar Crypto",
+  title: "Crypto validator reviews and reputation | Blue Collar Crypto",
   description:
     "Research crypto operators and validators. Read public reviews and attestations, explore on-chain signals, and assess reputation built on verifiable work.",
   path: "/",
