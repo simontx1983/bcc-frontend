@@ -341,7 +341,7 @@ describe("EntityProfile PR C1 public verification", () => {
 
 /**
  * A validator page that names its chain links to the chain's staking page,
- * when the chain has one. A claimed page names no chain yet, so it gets none.
+ * when the chain has one. A claimed page whose card names no chain gets none.
  */
 describe("EntityProfile staking link", () => {
   const UNCLAIMED = { is_claimed: false, messaging: { destination: "queue", operator: null } };

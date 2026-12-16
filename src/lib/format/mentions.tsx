@@ -16,7 +16,7 @@
  * (UTF-16 code units, matching JS `String.prototype.substring`).
  * No markdown / emoji / format passes are allowed before this step.
  *
- * Visual treatment is intentionally minimal: a `text-blueprint` link
+ * Visual treatment is intentionally minimal: a `--bcc-accent-text` link
  * with hover underline. The pill UX (rounded-full background, etc.)
  * is a v2 refinement — keeping V1d "just a link" matches the rest of
  * BCC's prose surfaces (author handles in headers, etc.) and avoids

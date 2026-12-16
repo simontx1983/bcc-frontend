@@ -10,7 +10,7 @@
  *
  * Per-slot accent: a thin colored bar on the left edge. Slot 1
  * (negative) uses safety-orange; slot 2 (positive) uses verified-green;
- * slot 3 (external) uses blueprint-blue. Color carries meaning even
+ * slot 3 (external) uses the accent ink. Color carries meaning even
  * before the title is read.
  *
  * Empty/loading/error states:
@@ -54,7 +54,7 @@ import type { HighlightItem, HighlightSlot } from "@/lib/api/types";
 const SLOT_ACCENT: Record<HighlightSlot, { bar: string; label: string }> = {
   negative: { bar: "var(--safety)",    label: "WATCH" },
   positive: { bar: "var(--verified)",  label: "WORTH KNOWING" },
-  external: { bar: "var(--blueprint)", label: "ON THE FLOOR" },
+  external: { bar: "var(--bcc-accent-text)", label: "ON THE FLOOR" },
 };
 
 // Match the CSS transition window below; the cache update fires after
@@ -199,7 +199,7 @@ function HighlightCard({
 
         <Link
           href={item.cta.href as Route}
-          className="bcc-mono mt-1 self-start text-[10px] text-blueprint hover:underline"
+          className="bcc-mono mt-1 self-start text-[10px] text-bcc-accent-text hover:underline"
         >
           {item.cta.label} →
         </Link>

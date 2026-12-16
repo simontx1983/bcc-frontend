@@ -27,6 +27,7 @@ import type { ReactNode } from "react";
 
 import {
   cardChainSlug,
+  figuresChainSlug,
   cardFaceStats,
   cardHeaderWord,
   handleIsMachineMade,
@@ -371,7 +372,7 @@ export function EntityProfile({
             }
             onchainPanel={
               card.onchain_signals !== null && card.onchain_signals !== undefined
-                ? <OnchainSignalsBlock signals={card.onchain_signals} chainSlug={cardChainSlug(card)} />
+                ? <OnchainSignalsBlock signals={card.onchain_signals} chainSlug={figuresChainSlug(card)} />
                 : null
             }
             galleryPanel={galleryPanel ?? null}
@@ -426,7 +427,7 @@ export function EntityProfile({
                 </dl>
               </SideBlock>
             )}
-            {/* A validator page that names its chain links to that chain's staking page (a claimed page names none yet). */}
+            {/* A validator page that names its chain links to that chain's staking page. */}
             {card.card_kind === "validator" && stakingPageHref(cardChainSlug(card)) !== null && (
               <SideBlock title="Staking">
                 <StakingPageLink chain={cardChainSlug(card)} />
