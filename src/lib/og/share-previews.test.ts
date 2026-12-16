@@ -59,7 +59,14 @@ describe("names: full on the page, shortened in titles and cards, never replaced
     for (const f of ["src/components/profile/MemberDetailHeader.tsx", "src/app/(main)/(app)/u/[handle]/about/page.tsx", "src/app/(main)/(app)/u/[handle]/blogs/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
       expect(read(f), f).toMatch(/const name = presentationName\(profile\);/);
     }
-    for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/og/post-metadata.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
+    // A validator's search text and the entity card shorten the name after
+    // taking an operator's slogan out (operator-search-name.ts), not before.
+    for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/validator-search-text.ts"]) {
+      const src = read(f);
+      expect(src, f).toContain("operatorSearchName(");
+      expect(src, f).toContain("shortenName(");
+    }
+    for (const f of ["src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/og/post-metadata.ts", "src/lib/profile/member-search-text.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
       const src = read(f);
       expect(src, f).toContain("presentationTitle(");
       expect(src, f).not.toContain("presentationName(");
@@ -113,12 +120,11 @@ describe("names: full on the page, shortened in titles and cards, never replaced
     expect(presentationName({ display_name: "", handle: "" })).toBe("MEMBER");
   });
 
-  it("an entity's title and share title use the shortened name, not the slug", async () => {
-    getCardEntity.mockResolvedValue({ name: RED_LION, handle: "red-lion-cosmos-yjsle0", bio: "", crest: { background_kind: "tier", background_value: "neutral" }, links: { self: "/v/red-lion-cosmos-yjsle0" } });
+  it("a validator's title and share title use its name without the slogan, never the slug", async () => {
+    getCardEntity.mockResolvedValue({ name: RED_LION, handle: "red-lion-cosmos-yjsle0", bio: "", crest: { background_kind: "tier", background_value: "neutral" }, stats: [], links: { self: "/v/red-lion-cosmos-yjsle0" } });
     const meta = await buildEntityMetadata({ kind: "validator", slug: "red-lion-cosmos-yjsle0", kindLabel: "Validator", pathPrefix: "/v" });
-    expect(meta.title).toBe("Red Lion | Daily autocompound… (@red-lion-cosmos-yjsle0): validator");
-    expect(meta.openGraph?.title).toBe(meta.title);
-    expect(String(meta.title)).not.toContain("RED-LION");
+    expect(meta.title).toEqual({ absolute: "Red Lion: validator · Blue Collar Crypto" });
+    expect(meta.openGraph?.title).toBe("Red Lion: validator");
   });
 });
 
@@ -251,7 +257,7 @@ describe("fixed pages carry share tags", () => {
 
   const PAGES: ReadonlyArray<[string, string, string]> = [
     // Guests and link previews get /welcome at "/" (middleware rewrite).
-    ["src/app/(main)/(marketing)/welcome/page.tsx", "Crypto validator reviews and reputation | Blue Collar Crypto", "/"],
+    ["src/app/(main)/(marketing)/welcome/page.tsx", "Reputation you can’t buy · Blue Collar Crypto", "/"],
     ["src/app/(main)/(app)/page.tsx", "The Floor", "/"],
     ["src/app/(main)/(app)/members/layout.tsx", "Members", "/members"],
     // A nested route under a metadata layout needs its own, or it inherits the parent's canonical.
@@ -276,7 +282,7 @@ describe("fixed pages carry share tags", () => {
     expect(src).toMatch(/export async function generateMetadata\(\{ searchParams \}: PageProps\): Promise<Metadata>/);
     expect(src).toMatch(/if \(params\.tab === "halls"\) \{\s+return staticPageMetadata\(\{\s+title: KIND_TAB_COPY\.halls\.title,/);
     expect(src).toContain("path: HALLS_TAB_HREF,");
-    expect(src).toMatch(/title: COMMUNITIES_SECTION\.title,\s+description: COMMUNITIES_SECTION\.lede,\s+path: "\/communities",/);
+    expect(src).toMatch(/title: COMMUNITIES_SECTION\.title,\s+description:\s+"An open Hall for each chain, [^"]+",\s+path: "\/communities",/);
   });
 
   it("/members/mentors has its own metadata, not /members'", async () => {
@@ -286,10 +292,9 @@ describe("fixed pages carry share tags", () => {
     expect(metadata.title).toEqual({ default: "Mentors", template: SITE_TITLE_TEMPLATE });
   });
 
-  it("the members metadata is the members page's own lede", async () => {
+  it("the members metadata names the filters the page has", async () => {
     const { metadata } = await import("@/app/(main)/(app)/members/layout");
-    const { MEMBERS_SECTION } = await import("@/app/(main)/(app)/members/members-tabs");
-    expect(metadata.description).toBe(MEMBERS_SECTION.lede);
+    expect(metadata.description).toContain("Filter by role, or by who has verified an X account, a GitHub account or a wallet.");
     expect(metadata.openGraph?.title).toBe("Members");
   });
 
@@ -360,9 +365,9 @@ describe("one title template, no double brand (F-673)", () => {
     expect(titled).toEqual(TITLED_LAYOUTS.map(([file]) => file).sort());
   });
 
-  it("the landing keeps its search-focused title whole without the template suffix", () => {
+  it("the landing's title names the site itself, so the template adds no second brand", () => {
     const src = read("src/app/(main)/(marketing)/welcome/page.tsx");
-    expect(src).toContain('title: "Crypto validator reviews and reputation | Blue Collar Crypto",');
+    expect(src).toContain('title: "Reputation you can’t buy · Blue Collar Crypto",');
     expect(src).toContain("absoluteTitle: true,");
   });
 

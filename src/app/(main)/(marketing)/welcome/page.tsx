@@ -16,9 +16,10 @@ import { buildSiteGraph } from "@/lib/seo/site-jsonld";
  * (vibe audit #3).
  */
 export const metadata = staticPageMetadata({
-  title: "Crypto validator reviews and reputation | Blue Collar Crypto",
+  // The page's own heading, word for word (Phillip, 2026-12-16).
+  title: "Reputation you can’t buy · Blue Collar Crypto",
   description:
-    "Research crypto operators and validators. Read public reviews and attestations, explore on-chain signals, and assess reputation built on verifiable work.",
+    "Look up crypto validators and see their public chain records, such as rank and commission. Then add your own review. Nobody here can buy a better score.",
   path: "/",
   absoluteTitle: true,
 });

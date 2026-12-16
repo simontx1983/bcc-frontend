@@ -329,7 +329,9 @@ describe("the group-type filter", () => {
     await show({ tab: "halls" });
     expect(screen.getByText(/^Official communities for a chain or a shared subject\. Open a Hall to join it, and set one as your primary from that Hall.s page; you can hold membership in many\.$/)).toBeInTheDocument();
     const meta = await generateMetadata({ searchParams: Promise.resolve({ tab: "halls" }) });
-    expect(meta.description).toBe("Official communities for a chain or a shared subject.");
+    expect(meta.description).toBe(
+      "Halls are open communities, one for each chain from Cosmos Hub to Bitcoin. Ask a question or post your own update.",
+    );
   });
 
   it("uses the existing Hall listing for All, and the membership-aware listing for My Halls", async () => {

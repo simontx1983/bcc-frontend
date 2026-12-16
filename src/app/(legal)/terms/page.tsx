@@ -5,7 +5,8 @@ import { LEGAL } from "@/lib/legal/config";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "The terms governing your use of Blue Collar Crypto.",
+  description: 
+    "The terms for using Blue Collar Crypto: your account, your wallets, your content, how Trust Scores and disputes work, and what isn’t allowed.",
   alternates: { canonical: "/terms" },
 };
 
