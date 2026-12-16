@@ -89,6 +89,8 @@ const ChevronDownIcon = ({ open }: { open: boolean }) => (
   <ChevronDown
     size={12}
     aria-hidden
+    // Hidden below 360px so the account button fits (globals.css).
+    className="bcc-header-avatar-chevron"
     strokeWidth={2}
     style={{ transition: "transform 200ms ease", transform: open ? "rotate(180deg)" : "rotate(0deg)" }}
   />
@@ -872,7 +874,7 @@ export function SiteHeader() {
             ref={avatarRef}
             // 36px tall with its padding; HIT_AREA_44 makes the tap area 44
             // (B-10). It's the cluster's last control, so nothing follows it.
-            className={HIT_AREA_44}
+            className={`bcc-header-avatar-btn ${HIT_AREA_44}`}
             onClick={() => avatarOpen ? setAvatarOpen(false) : openAvatar()}
             aria-label={
               openCases !== null
@@ -889,7 +891,6 @@ export function SiteHeader() {
               background: "transparent",
               border: "none",
               cursor: "pointer",
-              padding: "4px 6px",
               borderRadius: "var(--bcc-radius-md)",
               transition: "background 120ms ease",
               color: "var(--bcc-text-secondary)",
