@@ -159,6 +159,23 @@ describe("a validator's description", () => {
     },
   );
 
+  /** A claimed page has no claim target: its chain comes with its figures. */
+  const claimed = (slug: string, extra: Record<string, unknown> = {}) => ({
+    is_claimed: true, claim_target: null, chains: null, ...signals({ chain: { slug, name: slug }, ...extra }),
+  });
+
+  it("a claimed page names its chain as an unclaimed one does", async () => {
+    expect(await describeCard(claimed("cosmos"))).toBe(await describeCard());
+    expect((await build(claimed("cosmos"))).title).toEqual((await build()).title);
+  });
+
+  it.each(["near", "solana"])("a claimed %s page leaves its rank out too", async (chain) => {
+    const extra = { commission_rate: null, voting_power_rank: 5 };
+    const meta = await build(claimed(chain, extra));
+    expect(`${JSON.stringify(meta.title)} ${String(meta.description)}`).not.toMatch(/rank|5th|biggest/i);
+    expect(meta.description).toBe(await describeCard({ ...onChain(chain), ...signals(extra) }));
+  });
+
   it("an owner's own words win; a short line is followed by the facts", async () => {
     const long = "We have run validators since 2018, on seventy networks, with a team in three time zones.";
     expect(await describeCard({ bio: long })).toBe(long);

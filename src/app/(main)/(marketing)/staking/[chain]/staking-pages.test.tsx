@@ -58,22 +58,23 @@ function allText(page: StakingChainPage): string[] {
               : [...b.head, ...b.rows.flat().map(longText)],
       ),
     ]),
-    ...page.questions.flatMap((q) => [q.question, q.answer]),
+    ...page.questions.flatMap((q) => [q.question, longText(q.answer)]),
     ...page.next.map((n) => n.label),
   ];
 }
 
 describe("the staking routes", () => {
-  it("exist at the five addresses, and answer 404 for anything else", async () => {
+  it("exist at the six addresses, and answer 404 for anything else", async () => {
     expect(generateStaticParams()).toEqual([
       { chain: "cosmos" },
       { chain: "osmosis" },
       { chain: "akash" },
       { chain: "cronos-pos" },
       { chain: "polkadot" },
+      { chain: "injective" },
     ]);
     expect(dynamicParams).toBe(false);
-    for (const bad of ["injective", "Cosmos", "cosmoshub", "cronos", "cryptoorgchain", "", "constructor", "__proto__", "toString"]) {
+    for (const bad of ["juno", "Injective", "Cosmos", "cosmoshub", "cronos", "cryptoorgchain", "", "constructor", "__proto__", "toString"]) {
       expect(stakingPageAt(bad), bad).toBeNull();
       await expect(render(bad), bad).rejects.toBe(NOT_FOUND);
       await expect(generateMetadata({ params: Promise.resolve({ chain: bad }) }), bad).rejects.toBe(NOT_FOUND);
@@ -154,7 +155,9 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
     for (const t of allText(page)) {
       expect(t, t).not.toMatch(/[⟨⟩]/);
       expect(t, t).not.toMatch(/ {2}| ,|,\./);
-      expect(t, t).not.toMatch(/at today's speed|\d+ active validators|of the \d+ |charge the same|places are taken|room for \d+/i);
+      expect(t, t).not.toMatch(/at today's speed|charge the same|places are taken|room for \d+/i);
+      // A count of validators is a snapshot: it has to say its date.
+      if (/\d+ active validators|of the \d+ /i.test(t)) expect(t).toContain("On 16 December 2026, ");
       // A chain's own rule may be in hours; a time worked out from today's speed may not.
       expect(t, t).not.toMatch(/about [\d.]+ hours/i);
     }
@@ -163,6 +166,15 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
   it("has no FAQ structured data", async () => {
     const html = await render(address);
     expect(html).not.toMatch(/FAQPage|"Question"|acceptedAnswer/);
+  });
+});
+
+describe("the Injective page", () => {
+  it("links its third answer to the seven checks, and prints the Hub address as text only", async () => {
+    const html = await render("injective");
+    expect(html).toContain('href="/how-to-choose-a-validator">These seven checks</a>');
+    expect(html).toContain("injhub.com");
+    expect(html).not.toMatch(/href="[^"]*injhub/);
   });
 });
 
@@ -183,6 +195,7 @@ describe("the page's links in", () => {
     expect(stakingPageHref("cosmos")).toBe("/staking/cosmos");
     expect(stakingPageHref("osmosis")).toBe("/staking/osmosis");
     expect(stakingPageHref("akash")).toBe("/staking/akash");
+    expect(stakingPageHref("injective")).toBe("/staking/injective");
     expect(stakingPageHref("juno")).toBeNull();
     expect(stakingPageHref(null)).toBeNull();
     expect(stakingPageHref(undefined)).toBeNull();
@@ -190,8 +203,8 @@ describe("the page's links in", () => {
   });
 });
 
-describe("the market value sentence stays on these pages", () => {
-  it("is written in one source file under src, and nowhere else", () => {
+describe("the market value sentence stays on these pages and /staking-risks", () => {
+  it("is written in their two source files under src, and nowhere else", () => {
     const hits: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
@@ -203,6 +216,6 @@ describe("the market value sentence stays on these pages", () => {
       }
     };
     walk(join(process.cwd(), "src"));
-    expect(hits).toEqual(["src/lib/staking/chain-pages.ts"]);
+    expect(hits.sort()).toEqual(["src/lib/staking/chain-pages.ts", "src/lib/staking/staking-risks.ts"]);
   }, 60_000); // reads every file under src: slow on a cold disk
 });

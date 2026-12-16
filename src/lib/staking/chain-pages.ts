@@ -1,7 +1,7 @@
 /**
  * The words of the "Staking on ..." pages, and nothing else: the route and
  * the view only lay them out. A changed chain rule is a one-file edit here
- * (the waits are also listed in lib/questions/unstaking-times).
+ * (the waits are also listed in lib/staking/unstaking-times).
  *
  * A page is keyed by the CHAIN's slug, as the directory, the Halls and the
  * cards name it; `address` is its place under /staking. The two differ for
@@ -21,8 +21,12 @@
  * Polkadot votes changed most of its rules in 2026, so re-read them all
  * monthly: the two minimums in DOT (the one token amount allowed on these
  * pages), the active places, the wait, commission, the pool limit, the 45% and
- * 12% split and the 84 days; in January, its planned validator changes. The byline's date moves
- * only when the whole page has been re-checked.
+ * 12% split and the 84 days; in January, its planned validator changes.
+ * Injective: monthly, also the votes on the number of places (they have come
+ * more often) and the bridge's 0.01% cut; every three months, the dated
+ * validator figures and Injective Hub's address, where a wrong one could send
+ * people to a fake site. The byline's date moves only when the whole page has
+ * been re-checked.
  *
  * Sentences that would need a live figure from our server (how many
  * validators are active, how many charge the same rate, hours offline) are
@@ -31,7 +35,8 @@
  *
  * The market value sentence ("the market value of ... can rise or fall")
  * is on each page exactly once, right after its penalties, and is approved
- * for these pages only. staking-chain-pages.test.ts holds both rules.
+ * for these pages and /staking-risks only. staking-pages.test.tsx holds both
+ * rules.
  */
 
 import type { Route } from "next";
@@ -39,7 +44,7 @@ import type { Route } from "next";
 import type { LongBlock, LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
 
 /** The chains with a page: the same slugs as /explore?chain=. */
-export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot"] as const;
+export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot", "injective"] as const;
 
 export type StakingChainSlug = (typeof STAKING_CHAIN_SLUGS)[number];
 
@@ -74,6 +79,9 @@ const UNSTAKING_TIMES_LINK: LongBlock = { kind: "link", href: "/unstaking-times"
 /** Where a page compares validators. Osmosis has no such part, so it is among its links on. */
 const HOW_TO_CHOOSE: LongNextLink = { href: "/how-to-choose-a-validator", label: "How to choose a validator" };
 const HOW_TO_CHOOSE_LINK: LongBlock = { kind: "link", ...HOW_TO_CHOOSE };
+
+/** At the end of each page's part on penalties. */
+const RISKS_LINK: LongBlock = { kind: "link", href: "/staking-risks", label: "Can you lose crypto by staking?" };
 
 const COSMOS: StakingChainPage = {
   slug: "cosmos",
@@ -132,6 +140,7 @@ const COSMOS: StakingChainPage = {
             "Leaving a validator doesn't get you out of a penalty for something it did while you were staked with it. That's true whether you unstake or switch, and the penalty can still be taken during the 21 days that follow.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -245,6 +254,7 @@ const OSMOSIS: StakingChainPage = {
             "You can't avoid a penalty by leaving after the event. If the validator did it while you were staked there, your OSMO can still be cut for 14 days after you unstake or switch.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -347,6 +357,7 @@ const AKASH: StakingChainPage = {
             "Moving out doesn't clear the past. For 21 days after you unstake or switch, you can still be charged for something your old validator did while your AKT was with it.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -480,6 +491,7 @@ const CRONOS_POS: StakingChainPage = {
             "Unstaking or changing validators doesn't wipe the slate clean. For the next 28 days, you can still lose CRO for something your old validator did while you were with it.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -610,6 +622,7 @@ const POLKADOT: StakingChainPage = {
             "These are the chain's penalties. They aren't the only risk: the market value of DOT can rise or fall while it's locked.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -685,12 +698,163 @@ const POLKADOT: StakingChainPage = {
   ],
 };
 
+const INJECTIVE: StakingChainPage = {
+  slug: "injective",
+  address: "injective",
+  chainName: "Injective",
+  heading: "Staking INJ on Injective: 21-day wait, and what you can lose",
+  description:
+    "Unstaking INJ takes 21 days. Most penalties on Injective are 0% today, but one can still cost you part of your stake. See which, and compare validators.",
+  intro: [
+    "Unstaking INJ takes 21 days. Before you stake, it's also worth knowing what happens when a validator does its job badly. On Injective, that depends on which job.",
+  ],
+  sections: [
+    {
+      heading: "What you could lose",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Validators are the operators that run the chain. On Injective they have a second job: looking after a bridge, which moves tokens between Injective and Ethereum.",
+          ],
+        },
+        {
+          kind: "list",
+          items: [
+            [
+              { strong: "If your validator neglects the bridge," },
+              " you can lose 0.01% of your stake, one part in 10,000. That happens when it doesn't sign the bridge's messages in time, or signs a false one. The chain also locks it out, and you earn nothing until it returns. It can happen more than once.",
+            ],
+            [
+              { strong: "If it goes offline," },
+              " you lose rewards but no INJ. The limit is missing more than half of the last 100,000 blocks. Blocks are batches of transactions.",
+            ],
+            [
+              { strong: "If it approves two conflicting blocks" },
+              " for the same place in the chain, you don't lose INJ either, under today's rules. Many chains take 5% for that. The validator is locked out for good, though, so you earn nothing until you move.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: ["The people who stake INJ can vote to change any of this. In 2024 they cut the bridge penalty from 0.1% to 0.01%."],
+        },
+        {
+          kind: "p",
+          text: [
+            "These are the chain's penalties. They aren't the only risk: the market value of INJ can rise or fall while it's locked.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "On 16 December 2026, 20 of the 43 active validators had at least one stake cut on record. Some of those cuts can be years old, and the chain doesn't record why they happened.",
+          ],
+        },
+        RISKS_LINK,
+      ],
+    },
+    {
+      heading: "There are fewer places for validators now",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Only 43 validators can be active at once. It was 60 until May 2025. Since then, stakers have voted it down three times: to 50, to 45 and, on 7 December 2026, to 43. If your validator loses its place, you stop earning until it gets back in or you move to another one.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Places go to the validators with the most stake, so the lower a validator ranks, the closer it is to losing its place.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Getting your INJ back",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "When you unstake, your INJ stops earning and stays out of reach for 21 days. You can cancel during that time and go back to the same validator, unless it has been locked out.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "You can also move to another validator without waiting. After that, you can't switch away from the new one for 21 days, but you can still unstake.",
+          ],
+        },
+        UNSTAKING_TIMES_LINK,
+      ],
+    },
+    {
+      heading: "Who gets what",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Rewards come from new INJ and from a share of the transaction fees. First, 5% goes to the community pool, a shared fund that stakers vote on how to spend. Then your validator takes its commission, the share of your rewards it keeps. The rest is yours, and it builds up until you claim it.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Comparing validators",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Commission is at least 5% here. On 16 December 2026, 20 of the 43 active validators charged that, and two charged 100%, which leaves nothing for the people staking with them. Check how high a rate can go too: 15 of the 43 are allowed to go to 100%.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Validators also vote on changes to the chain. If you don't vote on a proposal yourself and your validator does, your stake counts with its vote.",
+          ],
+        },
+        HOW_TO_CHOOSE_LINK,
+      ],
+    },
+  ],
+  questions: [
+    {
+      question: "Does unstaking INJ take 7 days or 21?",
+      answer: "21 days. That's the chain's own setting. At least one guide shows both numbers on the same page.",
+    },
+    {
+      question: "What is Injective Hub?",
+      // The address is text on purpose: a reader types it rather than follows it.
+      answer:
+        "It's the website that Injective's own documentation sends people to for staking INJ. The address it gives is injhub.com. Type it yourself instead of following an ad or a message, and never enter your recovery phrase on a website.",
+    },
+    {
+      question: "Which Injective validator is the best one to stake with?",
+      answer: [
+        "We don't pick one for you. ",
+        { label: "These seven checks", href: "/how-to-choose-a-validator" },
+        " show what you can compare and where to find it.",
+      ],
+    },
+  ],
+  next: [
+    { href: "/explore?chain=injective", label: "See all Injective validators" },
+    { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    HOW_TO_CHOOSE,
+    WHAT_IS_A_VALIDATOR,
+    FOR_VALIDATORS,
+  ],
+};
+
 export const STAKING_CHAIN_PAGES: Readonly<Record<StakingChainSlug, StakingChainPage>> = {
   cosmos: COSMOS,
   osmosis: OSMOSIS,
   akash: AKASH,
   cryptoorgchain: CRONOS_POS,
   polkadot: POLKADOT,
+  injective: INJECTIVE,
 };
 
 /** The page for a chain slug, or null for any chain without one. */
@@ -714,6 +878,11 @@ export function stakingPageHref(slug: string | null | undefined): Route | null {
   if (slug === null || slug === undefined) return null;
   const page = stakingChainPage(slug);
   return page === null ? null : stakingPagePath(page);
+}
+
+/** Where a chain's name in a table leads: its page, or its validators while it has none. */
+export function chainPageOrListHref(slug: string): string {
+  return stakingPageHref(slug) ?? `/explore?chain=${slug}`;
 }
 
 /** The words on a link to a chain's page: short, as the chain's name. */
