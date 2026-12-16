@@ -108,11 +108,16 @@ describe("the anonymous metadata read is cacheable", () => {
 });
 
 describe("getFeedItemById forwards the options it is given", () => {
-  it("forwards revalidate and leaves it off when absent", async () => {
+  it("routes an anonymous read with a window through the shared cache, and nothing else", async () => {
     // Exercised through the real module, not the mock, so the wrapper's
-    // own forwarding is covered rather than assumed.
+    // own forwarding is covered rather than assumed. The cache itself is
+    // tested against Next's real cache in `api/anon-read-cache.test.ts`;
+    // here only the routing decision is observed.
     vi.resetModules();
     vi.doUnmock("@/lib/api/feed-endpoints");
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    const cached = vi.fn().mockResolvedValue(ITEM);
+    vi.doMock("@/lib/api/anon-read-cache", () => ({ readAnonCached: cached }));
     // A FRESH Response per call: a Response body can only be read once,
     // so a single shared object makes the second call look non-JSON.
     const fetchMock = vi.fn().mockImplementation(
@@ -126,16 +131,26 @@ describe("getFeedItemById forwards the options it is given", () => {
     const real = await import("@/lib/api/feed-endpoints");
 
     await real.getFeedItemById("f1", null, { revalidate: 60 });
-    const withOpt = fetchMock.mock.calls[0]?.[1] as { next?: { revalidate?: number } };
-    expect(withOpt?.next?.revalidate).toBe(60);
+    expect(cached).toHaveBeenCalledTimes(1);
+    expect(cached.mock.calls[0]?.[2]).toBe(60);
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    fetchMock.mockClear();
+    // No window: an ordinary uncached read, with no cache directive.
+    cached.mockClear();
     await real.getFeedItemById("f1", null);
-    const withoutOpt = fetchMock.mock.calls[0]?.[1] as { next?: unknown };
-    // No revalidate means no `next` directive — an authed read must stay
-    // uncached, and that is how it stays uncached.
-    expect(withoutOpt?.next).toBeUndefined();
+    expect(cached).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[0]?.[1] as { next?: unknown }).next).toBeUndefined();
 
+    // A read that carries a token never uses the shared cache, even if a
+    // caller passes a window: a cached entry is shared.
+    fetchMock.mockClear();
+    await real.getFeedItemById("f1", "viewer-token", { revalidate: 60 });
+    expect(cached).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.doUnmock("@/lib/api/anon-read-cache");
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 });

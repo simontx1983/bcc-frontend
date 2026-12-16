@@ -13,7 +13,9 @@
  * Non-responsibilities:
  *   - Token storage / refresh (NextAuth owns the session JWT).
  *   - Retry logic (React Query owns retries via defaultOptions).
- *   - Caching (React Query owns the query cache).
+ *   - Caching in the browser (React Query owns the query cache). The one
+ *     server-side exception is an anonymous read that passes `revalidate`:
+ *     see `anon-read-cache.ts`.
  *
  * Error contract: every non-2xx returns a BccApiError. UI components
  * branch on `err.code` (stable) not `err.message` (humanizable text
@@ -38,12 +40,14 @@ export interface RequestOptions {
   /** Additional headers; merged on top of defaults. */
   headers?: Record<string, string> | undefined;
   /**
-   * SSR-only Next.js Data Cache revalidation window, in seconds. Set this
-   * ONLY for anonymous reads (token === null) — never on authed or
-   * otherwise personalized fetches, or a viewer-specific response could be
-   * served to other viewers. No-op in the browser (the `next` fetch
-   * extension is ignored outside the Next server runtime). Omitted → Next's
-   * default for this app, which is uncached (no-store). See lib/api/cache-policy.ts.
+   * SSR-only shared-cache window, in seconds, for an ANONYMOUS read. The
+   * answer (the data, or a "gone" answer) is kept for this long and shared
+   * by every visitor; see `anon-read-cache.ts` for what is and is not kept.
+   * The cache is used only for a token-less GET with no body: a request
+   * that carries a token (or an Authorization / Cookie header), a body or
+   * a non-GET method ignores this option and is never cached. It is a
+   * no-op outside the Next server runtime (the browser, unit tests).
+   * Omitted → uncached. See lib/api/cache-policy.ts.
    */
   revalidate?: number | undefined;
 }
@@ -57,6 +61,20 @@ export async function bccFetch<T>(
   options: RequestOptions = {}
 ): Promise<T> {
   const { method = "GET", body, token, signal, headers: extraHeaders, revalidate } = options;
+
+  // Anonymous reads go through the shared outcome cache (a "gone" answer
+  // replaces the saved copy; a temporary failure keeps it). Only inside the
+  // Next server runtime: `NEXT_RUNTIME` is "" in the browser bundle, so the
+  // bundler drops this branch there and `next/cache` never reaches a client
+  // chunk. The cache's own read re-enters bccFetch WITHOUT `revalidate`.
+  if (
+    revalidate !== undefined &&
+    process.env["NEXT_RUNTIME"] &&
+    isAnonymousRead({ method, body, token, headers: extraHeaders })
+  ) {
+    const { readAnonCached } = await import("./anon-read-cache");
+    return readAnonCached<T>(path, extraHeaders, revalidate);
+  }
 
   const url = buildUrl(path);
 
@@ -105,15 +123,6 @@ export async function bccFetch<T>(
   if (signal !== undefined) {
     init.signal = signal;
   }
-  // Anon SSR Data Cache opt-in (F2). `next` is the Next.js fetch extension;
-  // typed inline so this server-safe module needs no next/server import.
-  // No-op in the browser. Only ever set by anon (token === null) callers.
-  if (revalidate !== undefined) {
-    (init as RequestInit & { next?: { revalidate: number } }).next = {
-      revalidate,
-    };
-  }
-
   const response = await fetch(url, init);
 
   // Phase 4c: the server stamps every BCC response with X-Request-Id (exposed
@@ -176,6 +185,26 @@ export async function bccFetch<T>(
   }
 
   return parsed.data;
+}
+
+/**
+ * Whether a request may use the shared anonymous cache: a plain GET with no
+ * body, no token, and no credential-bearing header. Anything else is
+ * personal or a write, and is never cached whatever the caller passed.
+ */
+export function isAnonymousRead(req: {
+  method: string;
+  body: unknown;
+  token: string | null | undefined;
+  headers: Record<string, string> | undefined;
+}): boolean {
+  if (req.method !== "GET" || req.body !== undefined) return false;
+  if (req.token !== undefined && req.token !== null && req.token !== "") return false;
+  for (const name of Object.keys(req.headers ?? {})) {
+    const lower = name.toLowerCase();
+    if (lower === "authorization" || lower === "cookie") return false;
+  }
+  return true;
 }
 
 function buildUrl(path: string): string {
