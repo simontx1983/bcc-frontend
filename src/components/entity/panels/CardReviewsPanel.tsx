@@ -42,6 +42,7 @@ import {
   type PrivateNoticeCopy,
 } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewReplySection } from "@/components/review/ReviewReplySection";
+import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type {
   CardReview,
@@ -86,7 +87,7 @@ export function CardReviewsPanel(props: CardReviewsPanelProps) {
   if (gate.withdrawn) {
     return (
       <article className={PANEL_CLASS}>
-        <Header />
+        <PanelTitle>Reviews</PanelTitle>
         <ProfileReadFailure
           error={gate.cause}
           message={REVIEWS_WITHDRAWN_COPY}
@@ -178,7 +179,7 @@ function CardReviewsPanelData({
   if (query.isError && reviews.length === 0) {
     return (
       <article className={PANEL_CLASS}>
-        <Header />
+        <PanelTitle>Reviews</PanelTitle>
         <ProfileReadFailure
           error={query.error}
           message={failureCopy}
@@ -192,7 +193,7 @@ function CardReviewsPanelData({
   if (query.isPending && reviews.length === 0) {
     return (
       <article className={PANEL_CLASS}>
-        <Header />
+        <PanelTitle>Reviews</PanelTitle>
         <div className="py-8 text-center">
           <p className="bcc-mono text-bcc-text-secondary">Loading reviews…</p>
         </div>
@@ -203,8 +204,8 @@ function CardReviewsPanelData({
   if (!query.isError && reviews.length === 0) {
     return (
       <article className={PANEL_CLASS}>
-        <Header />
-        <EmptyState
+        <PanelTitle>Reviews</PanelTitle>
+        <PanelEmpty
           heading={isSelf ? "No reviews of you yet" : `No reviews of ${cardName} yet`}
           hint={isSelf ? "When someone reviews you, it shows up here." : "Be the first to write one."}
         />
@@ -214,9 +215,11 @@ function CardReviewsPanelData({
 
   return (
     <article className={PANEL_CLASS}>
-      <Header
-        {...(lastPage !== undefined ? { total: lastPage.pagination.total } : {})}
-      />
+      <PanelTitle>
+        {lastPage === undefined
+          ? "Reviews"
+          : `${lastPage.pagination.total} ${lastPage.pagination.total === 1 ? "Review" : "Reviews"}`}
+      </PanelTitle>
       <div className="mt-3">
         <ul className="divide-y divide-bcc-border border-t border-bcc-border">
           {reviews.map((review) => (
@@ -245,8 +248,7 @@ function CardReviewsPanelData({
                 type="button"
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}
-                className="bcc-mono inline-flex min-h-[44px] items-center justify-center px-4 text-bcc-text-safety hover:underline disabled:opacity-50"
-                style={{ fontSize: "10px", letterSpacing: "0.18em" }}
+                className={PANEL_LOAD_MORE}
               >
                 LOAD MORE →
               </button>
@@ -257,22 +259,6 @@ function CardReviewsPanelData({
     </article>
   );
 }
-
-function Header({ total }: { total?: number }) {
-  // Titled like the Standing and Facts panels beside it.
-  return (
-    <h3
-      className="bcc-mono text-bcc-text-secondary"
-      style={{ fontSize: "10px", letterSpacing: "0.2em" }}
-    >
-      {total === undefined ? "REVIEWS" : `${total} ${total === 1 ? "REVIEW" : "REVIEWS"}`}
-    </h3>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────
-// ReviewRow — compact row: grade pill, author block, body, timestamp.
-// ──────────────────────────────────────────────────────────────────────
 
 function ReviewRow({ review }: { review: CardReview }) {
   return (
@@ -357,14 +343,5 @@ function AuthorRef({ author }: { author: MemberSummary }) {
         </span>
       </span>
     </Link>
-  );
-}
-
-function EmptyState({ heading, hint }: { heading: string; hint: string }) {
-  return (
-    <div className="py-8 text-center">
-      <h4 className="bcc-stencil text-2xl text-bcc-text">{heading}</h4>
-      <p className="mt-2 font-serif text-bcc-text-secondary">{hint}</p>
-    </div>
   );
 }
