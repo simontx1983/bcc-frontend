@@ -131,6 +131,15 @@ it("says the description is hidden, and leaves it open to edit", async () => {
   expect(screen.queryByText(/^Shows on/)).toBeNull();
 });
 
+// The server answers no profile for a saved row with no text and no logo.
+it("still says it is hidden when there is no saved text", async () => {
+  api.mockResolvedValue({ ...answer(null), hidden_at: "2026-12-10T12:00:00Z" });
+  show();
+  expect(await box()).toHaveValue("");
+  expect(await box()).toBeEnabled();
+  expect(screen.getByText("Your description is hidden")).toBeInTheDocument();
+});
+
 it("after a save while hidden, says it stays hidden and promises no update", async () => {
   api.mockResolvedValueOnce(HIDDEN).mockResolvedValueOnce({ ...HIDDEN, ...answer("New words") });
   show();
