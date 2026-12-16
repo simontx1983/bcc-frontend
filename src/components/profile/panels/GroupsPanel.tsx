@@ -169,7 +169,7 @@ function GroupRow({ item }: { item: UserGroupItem }) {
           {item.verification !== null && (
             <>
               <span aria-hidden>·</span>
-              <VerificationBadge label={item.verification.label} />
+              <VerificationBadge label={item.verification.label} onPaper />
             </>
           )}
         </div>

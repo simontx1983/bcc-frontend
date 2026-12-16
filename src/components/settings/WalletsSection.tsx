@@ -488,7 +488,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
               href={explorerHref}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-blueprint hover:underline"
+              className="text-bcc-accent-text hover:underline"
             >
               View on explorer ↗
             </a>

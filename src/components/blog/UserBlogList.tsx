@@ -386,7 +386,7 @@ function SourceEntry({ value }: { value: string }) {
         href={trimmed}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className="min-w-0 break-all text-blueprint hover:underline underline-offset-2"
+        className="min-w-0 break-all text-bcc-accent-text hover:underline underline-offset-2"
       >
         {trimmed}
       </a>
