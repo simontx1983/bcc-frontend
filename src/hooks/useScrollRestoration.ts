@@ -34,6 +34,12 @@
  *     the route's content has committed and its height is measurable —
  *     React Query serves the cached feed synchronously, so full height is
  *     present immediately).
+ *   - A column that has only just mounted is never reset to the top. It
+ *     starts there already, so any other position is the reader's own
+ *     scroll (made before the scripts loaded) or the browser's jump to a
+ *     #heading.
+ *   - A first visit by a link to a heading (/page#heading) goes to the
+ *     heading, if the column is still at the top.
  */
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
@@ -41,12 +47,22 @@ import { usePathname } from "next/navigation";
 
 const positions = new Map<string, number>();
 
+/** The element the address's #fragment names, when it is inside the column. */
+function fragmentTarget(column: HTMLElement): Element | null {
+  const id = window.location.hash.slice(1);
+  if (id === "") return null;
+  const target = document.getElementById(id);
+  return target !== null && column.contains(target) ? target : null;
+}
+
 export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
   const pathname = usePathname();
   // Tracks which path the scroll listener should attribute saves to.
   // Kept in sync via the layout effect below so it's correct BEFORE any
   // post-navigation scroll event fires.
   const currentPath = useRef(pathname);
+  // The path the last run below was for; null until the column's first run.
+  const restoredPath = useRef<string | null>(null);
 
   // Continuously record the active path's scroll position.
   useEffect(() => {
@@ -72,9 +88,23 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
     currentPath.current = pathname;
     const el = ref.current;
     if (el === null) return undefined;
-    const saved = positions.get(pathname) ?? 0;
+    const saved = positions.get(pathname);
+    // The same path again is development's double run of the first one.
+    const justMounted = restoredPath.current === null || restoredPath.current === pathname;
+    restoredPath.current = pathname;
     const raf = requestAnimationFrame(() => {
-      el.scrollTop = saved;
+      if (saved !== undefined) {
+        el.scrollTop = saved;
+        return;
+      }
+      if (justMounted && el.scrollTop > 0) {
+        // No scroll event will record a scroll made before the listener.
+        positions.set(pathname, el.scrollTop);
+        return;
+      }
+      const target = fragmentTarget(el);
+      if (target !== null) target.scrollIntoView();
+      else if (!justMounted) el.scrollTop = 0;
     });
     return () => cancelAnimationFrame(raf);
   }, [pathname, ref]);
