@@ -76,7 +76,9 @@ export function validatorSearchText(card: Card): ValidatorSearchText {
   return {
     title,
     tabTitle: branded.length <= VALIDATOR_TITLE_MAX ? branded : title,
-    description: introduction?.description ?? validatorDescription(facts, oneLine(card.bio)),
+    // The operator's own description comes first. The server sends none while staff hide it.
+    description:
+      introduction?.description ?? validatorDescription(facts, oneLine(card.operator_profile?.bio ?? "") || oneLine(card.bio)),
   };
 }
 
