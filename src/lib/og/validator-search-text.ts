@@ -8,7 +8,7 @@
  *
  * What is never written here:
  *   - Uptime: on Solana it is an estimate, not a measurement.
- *   - "Jailed" or "inactive". A search result can outlive the state it was
+ *   - "Locked out" or "inactive". A search result can outlive the state it was
  *     read in by weeks, so a page that isn't active says what to check; the
  *     page itself shows the live status.
  *   - A commission we read while the status is unknown: it can be months old.

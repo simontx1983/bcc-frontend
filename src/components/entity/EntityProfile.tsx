@@ -477,7 +477,7 @@ export function EntityProfile({
 /**
  * Where each warning is stated on this page. The Standing panel shows the
  * trust standing (flags, under review, open disputes) but no on-chain status;
- * "Status: Jailed" is in Facts, which a jailed validator always has (its
+ * "Status: Locked out" is in Facts, which a locked-out validator always has (its
  * on-chain status is always a fact).
  */
 const WARNING_BLOCK: Record<StandingWarning["source"], { href: string; title: string }> = {
@@ -486,8 +486,8 @@ const WARNING_BLOCK: Record<StandingWarning["source"], { href: string; title: st
 };
 
 /**
- * The page's active trust warning (standingWarning: "Under review", "Jailed
- * on-chain", "2 open disputes"…), as a chip that jumps to the side block that
+ * The page's active trust warning (standingWarning: "Under review", "Locked out
+ * by its network", "2 open disputes"…), as a chip that jumps to the side block that
  * states it: Standing, or Facts for the on-chain status. Phones and tablets
  * only (the project owner, 2026-12-02): below `lg` the side column follows
  * the tabs, so the warning would otherwise sit below the fold; from `lg` the

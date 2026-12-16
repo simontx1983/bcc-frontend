@@ -72,6 +72,24 @@ describe("/unstaking-times", () => {
     expect(doc.body.textContent).toContain("Injective can still take a small cut from staked coins");
   });
 
+  // Most of these figures are said nowhere else, so only this would catch a wrong one.
+  it("holds the twelve rows as they were read from each network on 16 December 2026", () => {
+    expect(rows.map((row) => [row.name, ...row.cells])).toEqual([
+      ["Akash (AKT)", "21 days", "Yes"],
+      ["Cosmos Hub (ATOM)", "21 days", "Yes"],
+      ["Cronos POS (CRO)", "28 days. If you chose a lock, 1, 2 or 4 years come first", "Yes"],
+      ["Dungeon Chain (DGN)", "20 days", "Not under today's rules"],
+      ["Injective (INJ)", "21 days", "Ordinary penalties are 0% today. See below"],
+      ["Jackal (JKL)", "14 days", "Yes"],
+      ["Juno (JUNO)", "28 days", "Yes"],
+      ["NEAR", "About 21 to 28 hours", "Not under today's rules"],
+      ["Osmosis (OSMO)", "14 days", "Yes"],
+      ["Polkadot (DOT)", "1 to 2 days", "Not under today's rules"],
+      ["Solana (SOL)", "Usually up to about 26 hours", "Not under today's rules"],
+      ["THORChain (RUNE)", "No fixed time", "Yes"],
+    ]);
+  });
+
   it("says in prose the same figures the list holds", () => {
     expect(UNSTAKING_TIMES.heading).toContain(`on ${UNSTAKING_WAITS.length} chains`);
     expect(UNSTAKING_TIMES_DESCRIPTION).toContain(`${wait("cosmos")} on Cosmos Hub`);

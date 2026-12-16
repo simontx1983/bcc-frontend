@@ -4,8 +4,12 @@
  * it out. Words only: no page computes anything from it.
  */
 
-/** Text, or text with a bold lead-in. */
-export type LongInline = string | { readonly strong: string };
+/** Text, text set off in bold or italics, or a link to a page on this site inside a sentence. */
+export type LongInline =
+  | string
+  | { readonly strong: string }
+  | { readonly em: string }
+  | { readonly label: string; readonly href: string };
 
 export type LongBlock =
   | { readonly kind: "p"; readonly text: readonly LongInline[] }
@@ -19,8 +23,17 @@ export type LongBlock =
   /** A link on its own line, inside a section. */
   | { readonly kind: "link"; readonly href: string; readonly label: string };
 
-/** A row's name, on its own or as a link to a page on this site. */
-export type LongCell = string | { readonly label: string; readonly href: string };
+/** A row's name: on its own, as a link to a page on this site, or several names with some linked. */
+export type LongCell = string | { readonly label: string; readonly href: string } | readonly LongInline[];
+
+/** The words of one piece of a page, without its markup. */
+export function longText(part: LongInline | LongCell): string {
+  if (typeof part === "string") return part;
+  if ("strong" in part) return part.strong;
+  if ("em" in part) return part.em;
+  if ("label" in part) return part.label;
+  return part.map((inner) => longText(inner)).join("");
+}
 
 export interface LongSection {
   readonly heading: string;
@@ -48,6 +61,8 @@ export interface LongPage {
   readonly byline?: string;
   /** The opening paragraph, before the first heading. */
   readonly intro: readonly LongInline[];
+  /** Further opening paragraphs, when there is more than one. */
+  readonly introMore?: readonly (readonly LongInline[])[];
   readonly sections: readonly LongSection[];
   readonly questions: readonly LongQuestion[];
   readonly next: readonly LongNextLink[];
