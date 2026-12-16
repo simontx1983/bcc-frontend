@@ -322,6 +322,12 @@ describe("the description", () => {
     expect(await description({ chain: "cosmos" })).toBe(`999 ${COSMOS}`);
   });
 
+  it("has no number for a list of one", async () => {
+    const one = list(1, false, "Everstake");
+    wire.server.mockResolvedValue({ ...one, pagination: { ...one.pagination, total: 1 } });
+    expect(await description({ chain: "cosmos" })).toBe(COSMOS);
+  });
+
   it("has no number when the read failed, or wasn't made", async () => {
     wire.server.mockRejectedValue(new Error("down"));
     expect(await description({ chain: "cosmos" })).toBe(COSMOS);

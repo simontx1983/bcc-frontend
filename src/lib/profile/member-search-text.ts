@@ -8,7 +8,7 @@
  */
 
 import { formatJoinDate, presentationTitle } from "@/lib/format";
-import { metaDescription, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { MemberProfile } from "@/lib/api/types";
 
@@ -42,7 +42,7 @@ export function memberTitle(member: MemberProfile): string {
 }
 
 export function memberDescription(member: MemberProfile): string {
-  const bio = member.bio.replace(/\s+/g, " ").trim();
+  const bio = oneLine(member.bio);
   if (bio.length >= OWN_WORDS_MIN) return metaDescription(bio);
 
   const name = presentationTitle(member);
@@ -59,7 +59,7 @@ export function memberSubpageDescription(member: MemberProfile, subpage: "about"
   const name = presentationTitle(member);
   if (subpage === "reviews") return `Reviews of ${nameWithHandle(member)}, written by other members of ${SITE_NAME}.`;
   if (subpage === "blogs") return `Blogs by ${nameWithHandle(member)}, a member of ${SITE_NAME}.`;
-  if (member.bio.trim() !== "") return `About ${name}, a member of ${SITE_NAME}, in their own words.`;
+  if (oneLine(member.bio) !== "") return `About ${name}, a member of ${SITE_NAME}, in their own words.`;
   const month = inWords(formatJoinDate(member.joined_at));
   return `About ${name}, a member of ${SITE_NAME}${month === null ? "" : ` who joined in ${month}`}.`;
 }

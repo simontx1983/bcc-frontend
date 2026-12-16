@@ -25,6 +25,15 @@ describe("groupSearchText", () => {
     expect(groupSearchText(group({ privacy: "closed" })).description).not.toContain("Anyone can join");
   });
 
+  it("one validator is not \"1 validators\"", () => {
+    expect(groupSearchText(group(validators(1))).description).not.toMatch(/\d/);
+  });
+
+  it("a description of characters that don't show is no description", () => {
+    const { description } = groupSearchText(group({ name: "Night Shift", type: "user", description: "\u200b\u202e" }));
+    expect(description).toBe("Night Shift is a community on Blue Collar Crypto.");
+  });
+
   it("a topic Hall names no chain", () => {
     expect(groupSearchText(group({ name: "DeFi Hall", chain_tag: null }))).toEqual({
       title: "DeFi Hall: open community",

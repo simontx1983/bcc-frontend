@@ -1,12 +1,15 @@
 /**
  * §3.3.12 mention overlay rendering helpers.
  *
- * Single source of truth for two operations BCC's UI does in many
+ * Single source of truth for three operations BCC's UI does in many
  * places:
  *
  *   - `renderTextWithMentions(text, mentions)` walks raw body text +
  *     the §3.3.12 overlay and returns ReactNode (text fragments +
  *     `<Link href="/u/:handle">@displayName</Link>` mention pills).
+ *
+ *   - `textWithMentions(text, mentions)` is the same words as a plain
+ *     string, for a page title or description.
  *
  *   - `readMentions(body)` defensively narrows an arbitrary body
  *     `Record<string, unknown>` to a `Mention[]` — used by feed
@@ -29,7 +32,7 @@ import type { Route } from "next";
 
 import { MentionHovercard } from "@/components/identity/MentionHovercard";
 
-import type { Mention } from "@/lib/api/types";
+import { MENTION_TOKEN_RE, type Mention } from "@/lib/api/types";
 
 const NAMED_HTML_ENTITIES: Record<string, string> = {
   amp: "&",
@@ -120,6 +123,34 @@ export function renderTextWithMentions(
     );
   }
   return out;
+}
+
+/** The markup PeepSo can leave in stored text: a link it made from an address, a line break. */
+const STORED_TAG_RE = /<\/?(a|br|p|span|b|i|em|strong)\b[^>]*>/gi;
+
+/**
+ * The text as a reader sees it, as one plain string: each mention is "@" and
+ * the member's name today, and stored markup is dropped but not the words
+ * inside it. A token the overlay doesn't cover (a member who is gone) is
+ * dropped whole: the name written inside it is the one they had then.
+ */
+export function textWithMentions(text: string, mentions: Mention[]): string {
+  const plain = (part: string) =>
+    decodeHtmlEntities(
+      part
+        .replace(MENTION_TOKEN_RE, "")
+        // Before the entities: a "<b>" somebody typed is stored as "&lt;b&gt;" and stays.
+        .replace(STORED_TAG_RE, (_tag, name: string) => (/^(br|p)$/i.test(name) ? " " : "")),
+    );
+  let out = "";
+  let cursor = 0;
+  for (const { range, display_name } of [...mentions].sort((a, b) => a.range[0] - b.range[0])) {
+    const [start, end] = range;
+    if (start < cursor) continue;
+    out += `${plain(text.substring(cursor, start))}@${display_name}`;
+    cursor = end;
+  }
+  return out + plain(text.substring(cursor));
 }
 
 /**

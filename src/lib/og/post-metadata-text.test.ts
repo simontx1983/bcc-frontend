@@ -50,6 +50,55 @@ describe("buildPostMetadata", () => {
     expect((await post("photo", { caption: "New rack." })).title).toBe("Dianna: “New rack.”");
   });
 
+  describe("a mention reads as the page shows it, never as its stored token", () => {
+    const TOKEN = "@peepso_user_42(Old Name)";
+    const mention = { user_id: 42, handle: "jane", display_name: "Jane Doe", avatar_url: "", range: [0, TOKEN.length] };
+
+    it.each([["status", "text"], ["photo", "caption"], ["gif", "caption"]])("%s", async (kind, field) => {
+      expect(await post(kind, { [field]: `${TOKEN} great work`, mentions: [mention] })).toEqual({
+        title: "Dianna: “@Jane Doe great work”",
+        description: "Dianna on Blue Collar Crypto: “@Jane Doe great work” Join to comment.",
+      });
+    });
+
+    it("a member who is gone is left out, with the old name in the token", async () => {
+      expect((await post("status", { text: `Thanks ${TOKEN} for the help`, mentions: [] })).title).toBe("Dianna: “Thanks for the help”");
+      expect(await post("status", { text: TOKEN, mentions: [] })).toEqual({ title: "Post by Dianna", description: "A post by Dianna on Blue Collar Crypto." });
+    });
+
+    it("two mentions, in any order, with the words between them", async () => {
+      const text = `Hi ${TOKEN} &amp; ${TOKEN}!`;
+      const at = (start: number, name: string) => ({ ...mention, display_name: name, range: [start, start + TOKEN.length] });
+      const mentions = [at(text.lastIndexOf("@peepso"), "Bo"), at(3, "Al")];
+      expect((await post("status", { text, mentions })).title).toBe("Dianna: “Hi @Al & @Bo!”");
+    });
+  });
+
+  it("stored markup never shows: a link, an entity, a line break", async () => {
+    const link = '<a class="ps-media__link" href="https://example.com/x" rel="nofollow" target="_blank">https://example.com/x</a>';
+    expect((await post("photo", { caption: `Our latest stream ${link}` })).title).toBe("Dianna: “Our latest stream”");
+    expect((await post("status", { text: 'See <a href="https://example.com">our notes</a><br>what&#039;s new' })).title).toBe("Dianna: “See our notes what's new”");
+    expect((await post("status", { text: "Typed: &lt;b&gt; and 3 < 5 > 2" })).title).toBe("Dianna: “Typed: <b> and 3 < 5 > 2”");
+  });
+
+  it("hashtags stay as written; a web address is left out, and alone is no words", async () => {
+    expect((await post("status", { text: "https://example.com/watch?v=1 our video on #Cosmos" })).title).toBe("Dianna: “our video on #Cosmos”");
+    expect(await post("status", { text: "https://example.com/a" })).toEqual({ title: "Post by Dianna", description: "A post by Dianna on Blue Collar Crypto." });
+  });
+
+  it("characters that don't show, or that turn the line around, are dropped", async () => {
+    expect((await post("status", { text: "Good\u202e news\u200b" })).title).toBe("Dianna: “Good news”");
+    expect((await post("status", { text: "\u200b\u2060" })).title).toBe("Post by Dianna");
+    expect((await post("blog_excerpt", { title: "Up\u202etime", excerpt: "A\u202e b." }))).toEqual({ title: "Uptime", description: "A b." });
+  });
+
+  it("the server's own summary of a post is never quoted", async () => {
+    expect(await post("page_claim", { summary: "Claimed this page." })).toEqual({
+      title: "Post by Dianna",
+      description: "Dianna on Blue Collar Crypto: Claimed this page.",
+    });
+  });
+
   it("a review quotes the review, or names the page", async () => {
     expect((await post("review", { text: "Solid.", page_name: "Anvil" })).title).toBe("Dianna: “Solid.”");
     expect((await post("review", { page_name: "Anvil" })).description).toBe("Dianna reviewed Anvil on Blue Collar Crypto.");

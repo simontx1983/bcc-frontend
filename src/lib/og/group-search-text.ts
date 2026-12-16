@@ -11,7 +11,7 @@
  */
 
 import { shortenName } from "@/lib/format";
-import { metaDescription, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import type { GroupDetailResponse } from "@/lib/api/types";
 
 type Group = Pick<
@@ -20,7 +20,7 @@ type Group = Pick<
 >;
 
 export function groupSearchText(group: Group): { title: string; description: string } {
-  const own = (group.description ?? "").replace(/\s+/g, " ").trim();
+  const own = oneLine(group.description ?? "");
   const ownWords = /auto-managed\.?$/iu.test(own) ? "" : own;
   const { title, description } = generatedText(group);
   if (ownWords.length >= OWN_WORDS_MIN) return { title, description: metaDescription(ownWords) };

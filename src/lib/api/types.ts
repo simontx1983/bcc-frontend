@@ -4165,6 +4165,12 @@ export function buildMentionToken(userId: number, displayName: string): string {
 }
 
 /**
+ * Reads those tokens: every one in a text, as PeepSo's parser finds them
+ * (peepso/classes/tags.php). Captures the user id and the name literal.
+ */
+export const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
+
+/**
  * §3.3.12 Mention overlay row.
  *
  * **INVARIANT**: `range` references **raw stored body offsets** (UTF-16

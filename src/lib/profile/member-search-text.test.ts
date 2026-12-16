@@ -46,6 +46,7 @@ describe("memberDescription", () => {
     expect(memberDescription(member({ bio: "I run two nodes and help new stakers." }))).toBe(
       "Sam joined Blue Collar Crypto in November 2026. In their own words: “I run two nodes and help new stakers.”",
     );
+    expect(memberDescription(member({ bio: "Validator &amp; node tools\nfor new stakers" }))).toContain("“Validator & node tools for new stakers”");
     const long = "I have run nodes since the early days and write about what breaks, and how to fix it.";
     expect(memberDescription(member({ bio: long }))).toBe(long);
   });

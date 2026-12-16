@@ -17,9 +17,13 @@ import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { deriveBodySummary } from "@/components/feed/postBody";
 import { presentationTitle, shortenName } from "@/lib/format";
-import { metaDescription, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { readMentions, textWithMentions } from "@/lib/format/mentions";
+import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { FeedItem } from "@/lib/api/types";
+
+/** A web address says nothing quoted, and can fill a whole title. */
+const WEB_ADDRESS_RE = /https?:\/\/\S+/giu;
 
 /** A title quotes this much of a post. */
 const POST_TITLE_WORDS_MAX = 50;
@@ -68,7 +72,7 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     handle: item.author.handle,
   });
 
-  const blogTitle = item.post_kind === "blog_excerpt" ? readString(item.body, "title") : null;
+  const blogTitle = item.post_kind === "blog_excerpt" ? oneLine(readString(item.body, "title") ?? "") || null : null;
   // The root layout's title template appends the site name.
   const words = blogTitle === null ? postWords(item) : "";
   const title =
@@ -105,12 +109,18 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
 /**
  * The words its author wrote, on one line, or "" when there are none. Never
  * our own line for an automatic post ("Started watching 2 cards."), which in
- * quotation marks would read as theirs.
+ * quotation marks would read as theirs. A mention reads as the page shows
+ * it, "@" and the member's name, not as the token it is stored as. Hashtags
+ * stay as written; web addresses are left out.
  */
-function postWords({ post_kind, body }: FeedItem): string {
-  const words =
-    readString(body, "text") ?? readString(body, "caption") ?? (post_kind === "dispute_signed" ? readString(body, "reason") : null);
-  return (words ?? "").replace(/\s+/g, " ").trim();
+function postWords(item: FeedItem): string {
+  const { body } = item;
+  return oneLine(textWithMentions(storedWords(item) ?? "", readMentions(body)).replace(WEB_ADDRESS_RE, ""));
+}
+
+/** The author's words as stored, markup and all: never for display. */
+function storedWords({ post_kind, body }: FeedItem): string | null {
+  return readString(body, "text") ?? readString(body, "caption") ?? (post_kind === "dispute_signed" ? readString(body, "reason") : null);
 }
 
 function derivePostDescription(item: FeedItem, authorName: string): string {
@@ -128,7 +138,8 @@ function derivePostDescription(item: FeedItem, authorName: string): string {
 
   const pageName = item.post_kind === "review" ? readString(body, "page_name") : null;
   if (pageName !== null) return metaDescription(`${authorName} reviewed ${pageName} on ${SITE_NAME}.`);
-  const ours = deriveBodySummary(item);
+  // Our own line only: deriveBodySummary gives back the stored text when there is some.
+  const ours = storedWords(item) === null ? deriveBodySummary(item) : "";
   return ours !== "" ? metaDescription(`${authorName} on ${SITE_NAME}: ${ours}`) : `A post by ${authorName} on ${SITE_NAME}.`;
 }
 

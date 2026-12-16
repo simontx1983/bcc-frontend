@@ -23,7 +23,7 @@
 
 import { cardChainLabel, chainSlug } from "@/components/cards/card-face-stats";
 import { presentationName, shortenName } from "@/lib/format";
-import { META_DESCRIPTION_MAX, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { META_DESCRIPTION_MAX, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import { hasLetters, operatorSearchName } from "@/lib/validators/operator-search-name";
 import type { Card } from "@/lib/api/types";
@@ -65,7 +65,7 @@ export function validatorSearchText(card: Card): ValidatorSearchText {
   return {
     title,
     tabTitle: branded.length <= VALIDATOR_TITLE_MAX ? branded : title,
-    description: validatorDescription(facts, card.bio.replace(/\s+/g, " ").trim()),
+    description: validatorDescription(facts, oneLine(card.bio)),
   };
 }
 

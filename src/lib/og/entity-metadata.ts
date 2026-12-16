@@ -23,7 +23,7 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
 import { validatorSearchText } from "@/lib/og/validator-search-text";
-import { metaDescription, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { Card, CardKind } from "@/lib/api/types";
 
@@ -97,7 +97,7 @@ function entitySearchText(kind: EntityMetadataInput["kind"], kindLabel: string, 
     handle: card.handle,
     handle_is_machine_made: handleIsMachineMade(card),
   });
-  const bio = card.bio.replace(/\s+/g, " ").trim();
+  const bio = oneLine(card.bio);
 
   if (kind === "project") {
     const intro = `${name} is a crypto project listed on ${SITE_NAME}.`;
