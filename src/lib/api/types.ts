@@ -590,6 +590,15 @@ export interface OnchainSignals {
   last_fetched_at: string | null;
 }
 
+/** Stored text, entities and all: decode before showing, never as markup. */
+export interface CardOperatorProfile {
+  brand_name: string;
+  bio: string;
+  website_url: string;
+  socials: { x: string; discord: string; telegram: string };
+  logo_url: string | null;
+}
+
 export interface Card {
   id: number;
   name: string;
@@ -657,6 +666,12 @@ export interface Card {
    *   - member → wp_users.description
    */
   bio: string;
+  /**
+   * What a validator's operator wrote about themselves (contract §3.2).
+   * null on other kinds, on a page without one verified operator, and when
+   * nothing is saved or the server is hiding it. Absent on older backends.
+   */
+  operator_profile?: CardOperatorProfile | null;
   trust_score: number;
   /**
    * Has anything ever MOVED `trust_score`? (contract v1.NEXT, §3.2)

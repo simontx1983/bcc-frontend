@@ -38,6 +38,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
+import { OperatorDescription } from "@/components/entity/OperatorDescription";
 import { ValidatorSummaryBlock } from "@/components/entity/ValidatorSummaryBlock";
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
@@ -281,6 +282,10 @@ export function EntityProfile({
           />
         </div>
       )}
+
+      {/* A claimed validator page: the operator's own words, where the claim
+          box sits while nobody has claimed it. */}
+      <OperatorDescription card={card} viewerAuthed={viewerAuthed} />
 
       <DetailBody
         main={

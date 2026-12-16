@@ -32,6 +32,13 @@ vi.mock("@/components/claim/ClaimCallout", () => ({
     return <div data-testid="claim" />;
   },
 }));
+const operatorProps = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("@/components/entity/OperatorDescription", () => ({
+  OperatorDescription: (p: Record<string, unknown>) => {
+    operatorProps.push(p);
+    return <div data-testid="operator-description" />;
+  },
+}));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
 vi.mock("@/components/announcements/AnnouncementBar", () => ({ AnnouncementBar: stub("abar") }));
@@ -390,5 +397,16 @@ describe("EntityProfile validator summary", () => {
   it("is absent from a page that is not a validator", () => {
     renderProfile(card({ card_kind: "project" }));
     expect(block()).toBeNull();
+  });
+});
+
+describe("EntityProfile operator description", () => {
+  it("sits above the tabs and is given the card and whether the viewer is signed in", () => {
+    operatorProps.length = 0;
+    const claimed = card({ is_claimed: true });
+    renderProfile(claimed);
+    const block = screen.getByTestId("operator-description");
+    expect(block.compareDocumentPosition(screen.getByTestId("tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(operatorProps.at(-1)).toEqual({ card: claimed, viewerAuthed: expect.any(Boolean) });
   });
 });

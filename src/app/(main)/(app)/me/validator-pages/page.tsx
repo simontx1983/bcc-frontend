@@ -31,6 +31,7 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
+import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
@@ -100,6 +101,9 @@ export default async function ValidatorPagesDashboard() {
       </header>
 
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-10">
+        {rows.length > 0 && (
+          <OperatorDescriptionEditor pageCount={rows.filter((row) => row.page_id !== null).length} />
+        )}
         <ValidatorFleetStrip rows={rows} />
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 className="bcc-stencil text-2xl text-bcc-text">Owned validator pages</h2>

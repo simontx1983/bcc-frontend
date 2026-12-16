@@ -1,0 +1,173 @@
+"use client";
+
+/**
+ * Where an operator writes the description their validator pages show
+ * (/me/validator-pages#your-description). One text for all their pages.
+ * The server decides who may change it and what it keeps; the box shows
+ * what it answers, and keeps what was typed when a save fails.
+ */
+
+import { useId, useState, type FormEvent } from "react";
+
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { useOperatorProfile, useSaveOperatorBio } from "@/hooks/useOperatorProfile";
+import type { MeOperatorProfileResponse } from "@/lib/api/me-operator-profile-endpoints";
+import { humanizeCode } from "@/lib/api/errors";
+import { counterToneClass } from "@/lib/counter-tone";
+import { formatShortDate } from "@/lib/format";
+import { isAllowed, unlockHint } from "@/lib/permissions";
+import {
+  OPERATOR_BIO_MAX,
+  OPERATOR_DESCRIPTION_ANCHOR,
+  operatorTextLength,
+  readOperatorText,
+} from "@/lib/validators/operator-description";
+
+export const EDITOR_COPY = {
+  heading: "Your description",
+  placeholder: "Who runs this validator, how you run it, how to reach you.",
+  loading: "Loading your description…",
+  loadFailed: "Couldn't load your description.",
+  retry: "Try again",
+  save: "Save",
+  saving: "Saving…",
+  cancel: "Cancel",
+  saved: "Saved. Your public pages update within about a minute.",
+  blocked: "You can't change your description right now.",
+  removed: (date: string) => `Staff removed your description on ${date}. You can write a new one.`,
+  shows: (pages: number) =>
+    pages > 1
+      ? `Shows on all ${pages} of your validator pages. Plain text.`
+      : "Shows on your validator page. Plain text.",
+} as const;
+
+const SAVE_ERRORS: Record<string, string> = {
+  bcc_unauthorized: "Your session expired. Sign in again, then save. Your text is still here.",
+  bcc_forbidden: "Your account can't change this description. Your text is still here.",
+  bcc_invalid_request: "That description can't be saved. Use plain text, up to 1,000 characters.",
+  bcc_rate_limited: "Saving too fast. Wait a moment and try again.",
+};
+const SAVE_FAILED = "Your description could not be saved. Your text is still here. Try again.";
+
+export function OperatorDescriptionEditor({ pageCount }: { pageCount: number }) {
+  const profile = useOperatorProfile();
+  const headingId = useId();
+
+  return (
+    <section
+      id={OPERATOR_DESCRIPTION_ANCHOR}
+      aria-labelledby={headingId}
+      className="bcc-panel mb-10 scroll-mt-20 p-5 sm:p-6"
+    >
+      <h2 id={headingId} className="bcc-stencil text-2xl text-bcc-text">
+        {EDITOR_COPY.heading}
+      </h2>
+      {profile.data !== undefined ? (
+        <DescriptionForm data={profile.data} labelledBy={headingId} pageCount={pageCount} />
+      ) : profile.isError ? (
+        <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 font-serif text-bcc-text-secondary">
+          <p>{EDITOR_COPY.loadFailed}</p>
+          <button type="button" className={BUTTON_ROLE.secondary} onClick={() => void profile.refetch()}>
+            {EDITOR_COPY.retry}
+          </button>
+        </div>
+      ) : (
+        <p role="status" className="mt-3 font-serif text-bcc-text-secondary">
+          {EDITOR_COPY.loading}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DescriptionForm({
+  data,
+  labelledBy,
+  pageCount,
+}: {
+  data: MeOperatorProfileResponse;
+  labelledBy: string;
+  pageCount: number;
+}) {
+  const save = useSaveOperatorBio();
+  // null = nothing typed: the box shows what the server holds.
+  const [draft, setDraft] = useState<string | null>(null);
+  const helpId = useId();
+  const countId = useId();
+
+  const saved = readOperatorText(data.profile?.bio);
+  const value = draft ?? saved;
+  const length = operatorTextLength(value);
+  const dirty = draft !== null && draft !== saved;
+  // A backend that sends no permission leaves the server's answer to the save.
+  const blocked = data.permissions?.can_edit !== undefined && !isAllowed(data.permissions, "can_edit");
+  const removedAt = data.profile?.bio_removed_at ?? null;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!dirty || blocked || save.isPending || length > OPERATOR_BIO_MAX) return;
+    save.mutate(value, { onSuccess: () => setDraft(null) });
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <p id={helpId} className="mt-2 font-serif text-sm text-bcc-text-secondary">
+        {EDITOR_COPY.shows(pageCount)}
+      </p>
+      {removedAt !== null && (
+        <p className="mt-3 font-serif text-bcc-text">{EDITOR_COPY.removed(formatShortDate(removedAt))}</p>
+      )}
+      {blocked && (
+        <p className="mt-3 font-serif text-bcc-text">
+          {unlockHint(data.permissions, "can_edit") ?? EDITOR_COPY.blocked}
+        </p>
+      )}
+      <textarea
+        aria-labelledby={labelledBy}
+        aria-describedby={`${helpId} ${countId}`}
+        value={value}
+        rows={7}
+        placeholder={EDITOR_COPY.placeholder}
+        disabled={blocked || save.isPending}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          if (!save.isIdle) save.reset();
+        }}
+        className="mt-3 w-full max-w-3xl rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 font-serif text-base leading-relaxed text-bcc-text disabled:opacity-50"
+      />
+      <p id={countId} className={`bcc-mono max-w-3xl text-right text-xs ${counterToneClass(length, OPERATOR_BIO_MAX)}`}>
+        {length} / {OPERATOR_BIO_MAX}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button
+          type="submit"
+          className={BUTTON_ROLE.primary}
+          disabled={!dirty || blocked || save.isPending || length > OPERATOR_BIO_MAX}
+        >
+          {save.isPending ? EDITOR_COPY.saving : EDITOR_COPY.save}
+        </button>
+        <button
+          type="button"
+          className={BUTTON_ROLE.secondary}
+          disabled={!dirty || save.isPending}
+          onClick={() => {
+            setDraft(null);
+            save.reset();
+          }}
+        >
+          {EDITOR_COPY.cancel}
+        </button>
+      </div>
+      {save.isSuccess && (
+        <p role="status" className="mt-3 text-sm text-bcc-text">
+          {EDITOR_COPY.saved}
+        </p>
+      )}
+      {save.isError && (
+        <p role="alert" className="mt-3 text-sm text-bcc-text-error">
+          {humanizeCode(save.error, SAVE_ERRORS, SAVE_FAILED)}
+        </p>
+      )}
+    </form>
+  );
+}

@@ -65,14 +65,19 @@ function useFollowEmptyPages(query: UseInfiniteQueryResult<InfiniteData<RowPage>
   }, [keepLooking, pageCount, fetchNextPage]);
 }
 
-export function useValidatorTeamsEntry(enabled: boolean): boolean {
-  const claims = useQuery<MeValidatorPagesResponse, BccApiError>({
+/** The signed-in member's claimed validator pages, for the questions a client asks. */
+export function useMyValidatorClaims(enabled: boolean) {
+  return useQuery<MeValidatorPagesResponse, BccApiError>({
     queryKey: ["me", "validator-pages", "claims"],
     queryFn: ({ signal }) => getMeValidatorPagesAsClient(signal),
     enabled,
     staleTime: CLAIMS_STALE_MS,
     retry: false,
   });
+}
+
+export function useValidatorTeamsEntry(enabled: boolean): boolean {
+  const claims = useMyValidatorClaims(enabled);
   const teams = useMyValidatorTeams({ enabled });
   const invites = useMyTeamInvites({ enabled });
 
