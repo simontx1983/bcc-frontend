@@ -81,12 +81,12 @@ describe("the landing at /welcome is the same page as /", () => {
     const { metadata } = await import("@/app/(main)/(marketing)/welcome/page");
     expect(metadata.alternates?.canonical).toBe("/");
     expect(metadata.openGraph?.url).toBe("/");
-    expect(metadata.title).toEqual({ absolute: "Crypto operator reputation | Blue Collar Crypto" });
+    expect(metadata.title).toEqual({ absolute: "Crypto validator reviews and reputation | Blue Collar Crypto" });
     expect(metadata.description).toBe(
       "Research crypto operators and validators. Read public reviews and attestations, explore on-chain signals, and assess reputation built on verifiable work.",
     );
     expect(String(metadata.description).length).toBeLessThanOrEqual(160);
-    expect(metadata.openGraph?.title).toBe("Crypto operator reputation | Blue Collar Crypto");
+    expect(metadata.openGraph?.title).toBe("Crypto validator reviews and reputation | Blue Collar Crypto");
     expect(metadata.openGraph?.images).toEqual([
       { url: "/opengraph-image", width: 1200, height: 630, alt: "Blue Collar Crypto: the Floor" },
     ]);

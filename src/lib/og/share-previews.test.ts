@@ -114,9 +114,9 @@ describe("names: full on the page, shortened in titles and cards, never replaced
   });
 
   it("an entity's title and share title use the shortened name, not the slug", async () => {
-    getCardEntity.mockResolvedValue({ name: RED_LION, handle: "red-lion-cosmos-yjsle0", bio: "", links: { self: "/v/red-lion-cosmos-yjsle0" } });
+    getCardEntity.mockResolvedValue({ name: RED_LION, handle: "red-lion-cosmos-yjsle0", bio: "", crest: { background_kind: "tier", background_value: "neutral" }, links: { self: "/v/red-lion-cosmos-yjsle0" } });
     const meta = await buildEntityMetadata({ kind: "validator", slug: "red-lion-cosmos-yjsle0", kindLabel: "Validator", pathPrefix: "/v" });
-    expect(meta.title).toBe("Red Lion | Daily autocompound… (@red-lion-cosmos-yjsle0)");
+    expect(meta.title).toBe("Red Lion | Daily autocompound… (@red-lion-cosmos-yjsle0): validator");
     expect(meta.openGraph?.title).toBe(meta.title);
     expect(String(meta.title)).not.toContain("RED-LION");
   });
@@ -251,7 +251,7 @@ describe("fixed pages carry share tags", () => {
 
   const PAGES: ReadonlyArray<[string, string, string]> = [
     // Guests and link previews get /welcome at "/" (middleware rewrite).
-    ["src/app/(main)/(marketing)/welcome/page.tsx", "Crypto operator reputation | Blue Collar Crypto", "/"],
+    ["src/app/(main)/(marketing)/welcome/page.tsx", "Crypto validator reviews and reputation | Blue Collar Crypto", "/"],
     ["src/app/(main)/(app)/page.tsx", "The Floor", "/"],
     ["src/app/(main)/(app)/members/layout.tsx", "Members", "/members"],
     // A nested route under a metadata layout needs its own, or it inherits the parent's canonical.
@@ -362,7 +362,7 @@ describe("one title template, no double brand (F-673)", () => {
 
   it("the landing keeps its search-focused title whole without the template suffix", () => {
     const src = read("src/app/(main)/(marketing)/welcome/page.tsx");
-    expect(src).toContain('title: "Crypto operator reputation | Blue Collar Crypto",');
+    expect(src).toContain('title: "Crypto validator reviews and reputation | Blue Collar Crypto",');
     expect(src).toContain("absoluteTitle: true,");
   });
 

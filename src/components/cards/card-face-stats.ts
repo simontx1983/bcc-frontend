@@ -174,7 +174,16 @@ export function handleIsMachineMade(card: Pick<Card, "handle_is_machine_made">):
  * whose crest is keyed by tier carries no chain, so it shows none.
  */
 export function machineHandleChainLabel(card: Card): string | null {
-  if (!handleIsMachineMade(card)) return null;
+  return handleIsMachineMade(card) ? cardChainLabel(card) : null;
+}
+
+/**
+ * The one chain a page card names ("Cosmos Hub"), or null when it names
+ * none: the crest's chain, else the unclaimed page's claim target. For a
+ * surface that states the chain whatever kind of handle the card has, such
+ * as a page title.
+ */
+export function cardChainLabel(card: Card): string | null {
   const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
   if (slug === "") return null;
   return validatorChainLabel(slug) ?? slug.toUpperCase();
