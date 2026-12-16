@@ -52,7 +52,7 @@ const { LeftSidebar } = await import("@/components/layout/LeftSidebar");
 const { HallCollectionsPanel } = await import("@/components/halls/HallChainContent");
 const { FloorIntro } = await import("@/components/landing/FloorIntro");
 const { KindDirectoryPage } = await import("@/app/(main)/(app)/explore/KindDirectoryPage");
-const { default: ValidatorsPage } = await import("@/app/(main)/(app)/explore/page");
+const { ValidatorDirectoryPage } = await import("@/app/(main)/(app)/explore/ValidatorDirectoryPage");
 const { TIER_OPTIONS } = await import("@/components/directory/DirectoryFilters");
 
 beforeAll(() => {
@@ -133,7 +133,7 @@ describe("3. filter chips print the option labels", () => {
 
   it("/explore: the self_stake sort reads Self stake", () => {
     search.params = new URLSearchParams("sort=self_stake&status=jailed");
-    withQuery(<ValidatorsPage />);
+    withQuery(<ValidatorDirectoryPage />);
     expect(screen.getByRole("button", { name: "Clear filter SORT · SELF STAKE" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clear filter STATUS · JAILED" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /SELF_STAKE/ })).toBeNull();
