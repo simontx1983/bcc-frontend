@@ -1,7 +1,12 @@
 /**
- * The words of the three "Staking on ..." pages (/staking/cosmos,
- * /staking/osmosis, /staking/akash), and nothing else: the route and the
- * view only lay them out. A changed chain rule is a one-file edit here.
+ * The words of the "Staking on ..." pages, and nothing else: the route and
+ * the view only lay them out. A changed chain rule is a one-file edit here
+ * (the waits are also listed in lib/questions/unstaking-times).
+ *
+ * A page is keyed by the CHAIN's slug, as the directory, the Halls and the
+ * cards name it; `address` is its place under /staking. The two differ for
+ * Cronos POS, whose slug is `cryptoorgchain`. A page whose address differs
+ * from its slug also needs a row in lib/route-moves.
  *
  * RE-CHECK: the figures below (waits, penalties, places, commission floors,
  * the community pool share) are each chain's own settings, and a vote on the
@@ -9,7 +14,14 @@
  * staking, slashing and distribution settings and its official guide. When
  * one changes, the title and description change with it: "21-day" and "70%"
  * are in them. What Akash's community pool pays for, and Osmosis paying
- * stakers from fees, are re-read every three months. The byline's date moves
+ * stakers from fees, are re-read every three months. So is the number of
+ * votes Cronos POS stakers have held to destroy CRO. If that chain stops
+ * creating new CRO, "new CRO" comes out of its "Who gets what". How its
+ * locks count down is re-read after each major upgrade.
+ * Polkadot votes changed most of its rules in 2026, so re-read them all
+ * monthly: the two minimums in DOT (the one token amount allowed on these
+ * pages), the active places, the wait, commission, the pool limit, the 45% and
+ * 12% split and the 84 days; in January, its planned validator changes. The byline's date moves
  * only when the whole page has been re-checked.
  *
  * Sentences that would need a live figure from our server (how many
@@ -24,15 +36,17 @@
 
 import type { Route } from "next";
 
-import type { LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
+import type { LongBlock, LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
 
 /** The chains with a page: the same slugs as /explore?chain=. */
-export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash"] as const;
+export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot"] as const;
 
 export type StakingChainSlug = (typeof STAKING_CHAIN_SLUGS)[number];
 
 export interface StakingChainPage {
   readonly slug: StakingChainSlug;
+  /** The page's own part of the address: /staking/<address>. */
+  readonly address: string;
   /** The chain's name as the directory shows it. */
   readonly chainName: string;
   /** The tab title, the h1 and the share-card title: one string. */
@@ -53,8 +67,13 @@ export const STAKING_BYLINE =
 const FOR_VALIDATORS: LongNextLink = { href: "/for-validators", label: "Do you run a validator?" };
 const WHAT_IS_A_VALIDATOR: LongNextLink = { href: "/what-is-a-validator", label: "What is a validator?" };
 
+/** Beside each page's own wait. */
+const UNSTAKING_TIMES_LINK_LABEL = "How long unstaking takes on each chain";
+const UNSTAKING_TIMES_LINK: LongBlock = { kind: "link", href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL };
+
 const COSMOS: StakingChainPage = {
   slug: "cosmos",
+  address: "cosmos",
   chainName: "Cosmos Hub",
   heading: "Staking ATOM on Cosmos Hub: the 21-day wait and the risks",
   description:
@@ -78,6 +97,7 @@ const COSMOS: StakingChainPage = {
             "Switching to another validator is different. It takes effect at once, with no wait. After a switch, you can't move that stake on to a third validator for 21 days.",
           ],
         },
+        UNSTAKING_TIMES_LINK,
       ],
     },
     {
@@ -161,6 +181,7 @@ const COSMOS: StakingChainPage = {
 
 const OSMOSIS: StakingChainPage = {
   slug: "osmosis",
+  address: "osmosis",
   chainName: "Osmosis",
   heading: "Staking OSMO on Osmosis: how rewards work, and the risks",
   description:
@@ -230,6 +251,7 @@ const OSMOSIS: StakingChainPage = {
             "Unstaking takes 14 days. Until it's finished, your OSMO earns nothing and can't be moved. You can cancel part-way and go back to the same validator.",
           ],
         },
+        UNSTAKING_TIMES_LINK,
       ],
     },
   ],
@@ -255,6 +277,7 @@ const OSMOSIS: StakingChainPage = {
 
 const AKASH: StakingChainPage = {
   slug: "akash",
+  address: "akash",
   chainName: "Akash",
   heading: "Staking AKT on Akash: the community pool and your rewards",
   description:
@@ -329,6 +352,7 @@ const AKASH: StakingChainPage = {
             "Plan for 21 days to unstake. You can't use that AKT in the meantime, and it earns nothing. You can call it off and return to the same validator. Moving straight to a different validator has no wait, but you can only do it once every 21 days with the same stake.",
           ],
         },
+        UNSTAKING_TIMES_LINK,
       ],
     },
     {
@@ -357,24 +381,330 @@ const AKASH: StakingChainPage = {
   ],
 };
 
+const CRONOS_POS: StakingChainPage = {
+  slug: "cryptoorgchain",
+  address: "cronos-pos",
+  chainName: "Cronos POS",
+  heading: "Staking CRO on Cronos POS: the 28-day wait and longer locks",
+  description:
+    "Unstaking CRO takes 28 days. A 1, 2 or 4-year lock adds its own time first, counted from the day you ask to leave. See what you could lose.",
+  intro: [
+    "There are two ways to stake CRO on Cronos POS, and the big difference is how you get out. Ordinary staking takes 28 days to leave. Locked staking takes at least a year.",
+  ],
+  sections: [
+    {
+      heading: "Ordinary staking",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "You pick a validator, one of the operators that run the chain, and stay as long as you like. Once you ask to unstake, your CRO is out of reach for 28 days and earns nothing.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Changing validators skips that wait. The CRO you moved then has to stay with the new one for 28 days before you can move it again.",
+          ],
+        },
+        UNSTAKING_TIMES_LINK,
+      ],
+    },
+    {
+      heading: "Locked staking: 1, 2 or 4 years",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "You can also lock your CRO for 1, 2 or 4 years and get a bonus on top of the ordinary rewards. The chain's own guide calls this tiered staking.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "The time doesn't count from the day you lock. It counts from the day you ask to leave. Say you choose one year and ask to leave after six months: you still have a full year to go. You can also start the countdown on the day you lock. Either way, you keep earning while it runs. If you cancel it and ask again later, the full time starts over.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "When the time is up, the bonus stops. You can go back to ordinary staking at once. To send or sell your CRO, you need the 28 days as well, and then you have to take it out yourself. So with the longest lock, it takes four years and 28 days from the day you ask.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "The bonus comes from a fund, and the fund can run short. If it can't cover what you're owed, you can't claim your rewards or leave the lock until it's refilled.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "What you could lose",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            [
+              { strong: "5% of your stake," },
+              " if your validator approves two conflicting blocks for the same place in the chain. Blocks are batches of transactions. That validator is then shut out for good.",
+            ],
+            [
+              { strong: "Rewards, but no CRO," },
+              " if your validator goes offline. It has to sign at least half of the last 12,000 blocks. After that it's out for at least eight hours. You earn nothing until it returns, the bonus for locking included.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Some guides still say that being offline costs you part of your stake. The chain's setting for that is zero today. Locked CRO follows the same rules as the rest.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "These are the chain's penalties. They aren't the only risk: the market value of CRO can rise or fall while it's locked.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Unstaking or changing validators doesn't wipe the slate clean. For the next 28 days, you can still lose CRO for something your old validator did while you were with it.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Who gets what",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Rewards come from transaction fees, and from new CRO for as long as the chain creates it. 15% of both goes to the community pool. Stakers decide what happens to that money, and they have voted five times to destroy CRO from it for good. If the rest falls short of the chain's target, the same fund that pays the bonus makes up the difference.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Your validator keeps a share of your ordinary rewards, called its commission. It's at least 5% on this chain. It isn't taken from the bonus for locking.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Choosing a validator",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Look at the ceiling, the most a validator can ever charge. On Cronos POS some ceilings are 100%, and at that rate you'd get no ordinary rewards at all. Then check that the operator's own website lists the exact address you're about to use.",
+          ],
+        },
+      ],
+    },
+  ],
+  questions: [
+    {
+      question: "How long does it take to unstake CRO?",
+      answer:
+        "28 days with ordinary staking. If you chose a lock, its 1, 2 or 4 years come first, counted from the day you ask to leave.",
+    },
+    {
+      question: "Is Cronos POS the same as Cronos?",
+      answer:
+        "No. They are two separate chains that both use CRO. This page is about Cronos POS, where you choose a validator to stake with. The other one, Cronos EVM, is built to work with Ethereum apps.",
+    },
+    {
+      question: "Does this apply to CRO I stake with Crypto.com?",
+      answer:
+        "It depends on the product. Crypto.com's Onchain Wallet stakes on this chain, and you choose from validators it has approved. Its other products can have their own waits and rules, so read the terms shown there before you stake.",
+    },
+  ],
+  next: [
+    { href: "/explore?chain=cryptoorgchain", label: "See all Cronos POS validators" },
+    { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
+    { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    FOR_VALIDATORS,
+  ],
+};
+
+const POLKADOT: StakingChainPage = {
+  slug: "polkadot",
+  address: "polkadot",
+  chainName: "Polkadot",
+  heading: "Staking DOT on Polkadot: the 2-day wait and what changed",
+  description:
+    "Unstaking DOT now takes 1 to 2 days, not 28, and stakers aren't penalised. But Polkadot cut its active validators in November 2026. Are yours still in?",
+  intro: [
+    "Polkadot changed its staking rules in 2026, and many guides still describe the old ones. Unstaking now takes one to two days instead of 28. And under today's rules, you don't lose DOT when a validator misbehaves. The more likely problem is that you earn nothing without noticing.",
+  ],
+  sections: [
+    {
+      heading: "Two ways to stake",
+      blocks: [
+        {
+          kind: "list",
+          items: [
+            [
+              { strong: "Choose validators yourself." },
+              " Validators are the operators that run the chain. You can pick up to 16. Each day, the chain decides which of them your DOT backs, and it's usually just one. There's a minimum stake, and it can change.",
+            ],
+            [
+              { strong: "Join a pool." },
+              " A pool puts many people's DOT together and picks the validators for everyone. You can start with much less.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Today the minimum is 250 DOT to choose validators yourself and 1 DOT to join a pool.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "When you earn nothing",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Your DOT earns only while it backs an active validator. In November 2026, Polkadot cut the number of active places from 600 to 320, so many validators lost theirs. If none of your picks is active, your DOT is still yours, but it earns nothing until one of them is, or until you choose others.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "A small stake can also miss out. The amount you need to earn rewards changes from day to day, and it isn't the same as the minimum to start.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Rewards have a deadline too. Someone has to send a transaction to pay them out, and anyone can. Many validators do it for their stakers. Rewards that nobody pays out within about 84 days are lost, or sooner if the validator quits. This covers pools as well, but rewards that have already reached your pool wait for you.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Penalties",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "A validator that breaks the rules can lose part of its own DOT. Since July 2026, the people staking with it don't, whether they chose it themselves or joined a pool. There's one exception: you can still be penalised if you ran a validator yourself in the past 28 days or so. A vote could change these rules again.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "These are the chain's penalties. They aren't the only risk: the market value of DOT can rise or fall while it's locked.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Getting your DOT back",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Once you ask to unstake, your DOT stops earning. The wait is one to two days, depending on when in the day you ask. After that, you withdraw it yourself.",
+          ],
+        },
+        { kind: "p", text: ["To change validators, you don't have to unstake. To change pools, you do."] },
+        UNSTAKING_TIMES_LINK,
+      ],
+    },
+    {
+      heading: "Commission",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Validators on Polkadot can't charge commission. A vote in June 2026 fixed it at 0% for all of them, so comparing rates no longer tells you anything.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Pools are different. They can still charge up to 10% of your rewards. Look at a pool's rate before you join.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Comparing validators",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "With commission out of the picture, look at two things. Is the validator active today? And who runs it? Some operators run many validators, often under one name with a number after it. If all your picks belong to one operator, one problem there can affect them all.",
+          ],
+        },
+        {
+          kind: "p",
+          text: ["Many validators on Polkadot have no name set. They show up as an address, on our list as well."],
+        },
+      ],
+    },
+  ],
+  questions: [
+    {
+      question: "Why did my Polkadot staking rewards stop?",
+      answer:
+        "Often it's because none of the validators you picked is active. That got more likely in November 2026, when Polkadot went from 600 active places to 320. Your stake may also be too small to count that day, or nobody has paid out the rewards. Your staking app should show which of your validators are active.",
+    },
+    {
+      question: "Why are my Polkadot rewards smaller than before?",
+      answer:
+        "Since March 2026, Polkadot has created less than half as much new DOT as before. A vote in June also set how that's divided. Today about 45% goes to people who stake, 12% to validators for the DOT they stake themselves, and the rest to a reserve.",
+    },
+    {
+      question: "Why does my app still say 28 days?",
+      answer:
+        "It may not have been updated, or it's showing an unstake you started before 6 July 2026. Those kept the old 28 days. Validators themselves, and anyone who ran one recently, still wait 28 days.",
+    },
+  ],
+  next: [
+    // The list without a status shows every validator, not the active ones the words promise.
+    { href: "/explore?chain=polkadot&status=active", label: "See all active Polkadot validators" },
+    { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    WHAT_IS_A_VALIDATOR,
+    FOR_VALIDATORS,
+  ],
+};
+
 export const STAKING_CHAIN_PAGES: Readonly<Record<StakingChainSlug, StakingChainPage>> = {
   cosmos: COSMOS,
   osmosis: OSMOSIS,
   akash: AKASH,
+  cryptoorgchain: CRONOS_POS,
+  polkadot: POLKADOT,
 };
 
-/** The page for a slug, or null for any chain without one. */
+/** The page for a chain slug, or null for any chain without one. */
 export function stakingChainPage(slug: string): StakingChainPage | null {
   return (STAKING_CHAIN_SLUGS as readonly string[]).includes(slug)
     ? STAKING_CHAIN_PAGES[slug as StakingChainSlug]
     : null;
 }
 
-/** Where the page lives, for a chain that has one; null otherwise. */
+/** The page served at /staking/<address>, or null. */
+export function stakingPageAt(address: string): StakingChainPage | null {
+  return Object.values(STAKING_CHAIN_PAGES).find((page) => page.address === address) ?? null;
+}
+
+export function stakingPagePath(page: StakingChainPage): Route {
+  return `/staking/${page.address}` as Route;
+}
+
+/** Where the page lives, for a chain slug that has one; null otherwise. */
 export function stakingPageHref(slug: string | null | undefined): Route | null {
   if (slug === null || slug === undefined) return null;
   const page = stakingChainPage(slug);
-  return page === null ? null : (`/staking/${page.slug}` as Route);
+  return page === null ? null : stakingPagePath(page);
 }
 
 /** The words on a link to a chain's page: short, as the chain's name. */

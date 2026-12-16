@@ -225,7 +225,7 @@ function ReviewsEmpty({ isSelf }: { isSelf: boolean }) {
   return (
     <div className="py-8 text-center">
       <h4 className="bcc-stencil text-2xl text-bcc-text">
-        {isSelf ? "You haven’t written a review yet" : "No reviews written yet"}
+        No reviews written yet
       </h4>
       <p className="mt-2 font-serif text-bcc-text-secondary">
         {isSelf ? "Your reviews will show up here." : "Their reviews will show up here."}
