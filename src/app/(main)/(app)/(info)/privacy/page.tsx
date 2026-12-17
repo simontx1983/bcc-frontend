@@ -35,7 +35,7 @@ export default function PrivacyPage() {
           <li><strong>Device and technical information</strong> — IP address (stored only in hashed form for security), browser and device characteristics, and a device fingerprint used for fraud and multiple-account detection (see section 4).</li>
           <li><strong>Usage information</strong> — pages viewed, actions taken, timestamps, and request metadata, used to operate and secure the Service.</li>
           <li><strong>Communications</strong> — messages you send us and, where applicable, notification and email preferences.</li>
-          <li><strong>Authentication data from single sign-on</strong> — if you sign in with Google or X, we receive basic profile information (such as your email and identifier) from that provider.</li>
+          <li><strong>Authentication data from single sign-on</strong> — if you sign in with Google, X or GitHub, we receive basic profile information (such as your email and identifier) from that provider.</li>
         </LegalUL>
       </LegalSection>
 
