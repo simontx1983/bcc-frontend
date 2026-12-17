@@ -266,10 +266,10 @@ describe("OpenDisputeModal — retry inside a live Dialog", () => {
     return waitFor(() => screen.getByRole("dialog"));
   }
 
-  it("renders the paper failure inside the open dialog", async () => {
+  it("renders the failure inside the open dialog", async () => {
     await openModal();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("alert").className).toContain("text-ink-soft");
+    expect(screen.getByRole("alert").className).toContain("text-[var(--bcc-text-secondary)]");
   });
 
   it("Retry refetches ONLY votesQuery — no other query, no mutation", async () => {

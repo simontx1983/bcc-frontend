@@ -93,8 +93,8 @@ describe("Members", () => {
     expect(getMembers.mock.calls[0]?.[0]).toMatchObject({ q: "atom" });
     const link = await screen.findByRole("link", { name: /Search everywhere for “atom”/ });
     expect(link).toHaveAttribute("href", "/search?q=atom");
-    // The roster's empty state is paper: the link must use ink to stay visible in dark mode.
-    expect(link).toHaveClass("text-ink");
+    // The roster's empty state is the theme panel: the link takes the app text colour.
+    expect(link).toHaveClass("text-bcc-text");
   });
 
   it("an empty roster with no search offers no hand-off", async () => {
@@ -156,7 +156,7 @@ describe("Mentors (gains the field)", () => {
     expect(await screen.findByText("No mentor by that name.")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /Search everywhere for “zed”/ });
     expect(link).toHaveAttribute("href", "/search?q=zed");
-    expect(link).toHaveClass("text-ink");
+    expect(link).toHaveClass("text-bcc-text");
   });
 
   it("no mentors at all (no search) keeps the existing empty state, no hand-off", async () => {

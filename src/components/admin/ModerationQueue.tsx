@@ -42,6 +42,7 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
@@ -806,8 +807,8 @@ function ReportRow({
         )}
       </div>
 
-      <div className="bcc-paper flex flex-col gap-1 px-4 py-3">
-        <p className="bcc-mono text-[10px] tracking-[0.18em] text-ink-soft">
+      <div className="flex flex-col gap-1 rounded-bcc-md border border-bcc-border bg-bcc-surface-hover px-4 py-3">
+        <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           TARGET · {item.target.post_kind?.toUpperCase() ?? "DELETED"}{" "}
           {item.target.posted_at !== null && (
             <span> · {formatRelativeTime(item.target.posted_at)}</span>
@@ -825,9 +826,9 @@ function ReportRow({
           )}
         </p>
         {item.target.preview !== "" ? (
-          <p className="font-serif text-ink">{item.target.preview}</p>
+          <p className="font-serif text-bcc-text">{item.target.preview}</p>
         ) : (
-          <p className="font-serif italic text-ink-soft">
+          <p className="font-serif italic text-bcc-text-secondary">
             {item.target.post_url !== ""
               ? "(No preview available — use VIEW POST to see it in full.)"
               : "(No preview available and no permalink resolved for this activity.)"}
@@ -908,12 +909,7 @@ function ActionButton({ label, shortcut, tone, onClick, disabled }: ActionButton
       onClick={onClick}
       disabled={disabled}
       title={`${label} (${shortcut})`}
-      className={
-        "bcc-mono inline-flex min-h-[36px] items-center gap-2 rounded-bcc-md border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition disabled:opacity-50 " +
-        (tone === "primary"
-          ? "border-ink bg-ink text-cardstock hover:bg-blueprint"
-          : "border-bcc-border text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
-      }
+      className={`${tone === "primary" ? BUTTON_ROLE.primary : BUTTON_ROLE.quiet} gap-2 disabled:opacity-50`}
     >
       <span>{label.toUpperCase()}</span>
       <kbd

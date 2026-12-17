@@ -53,7 +53,7 @@ export function MessageComposer({ conversationId, canReply }: MessageComposerPro
     // F-246: say so BEFORE the user writes, instead of failing on send
     // ("This conversation no longer exists" for a block was wrong copy).
     return (
-      <div role="status" className="bcc-paper flex flex-col gap-2 p-4">
+      <div role="status" className="bcc-panel flex flex-col gap-2 p-4">
         <p className="bcc-mono text-[11px] leading-snug text-bcc-text-secondary">
           {gate.kind === "hint" ? gate.hint : "You can't reply in this conversation."}
         </p>
