@@ -118,14 +118,8 @@ export const GUIDE_PATHS: readonly string[] = GUIDE_GROUPS.flatMap((group) =>
   group.guides.map((guide) => guide.href),
 );
 
-/**
- * The guides that sit under Education in the menu. /for-validators is listed
- * on the page but keeps its own layout, so it has no menu to mark.
- */
-const UNDER_EDUCATION = new Set<string>([
-  EDUCATION_PATH,
-  ...GUIDE_PATHS.filter((path) => path !== "/for-validators"),
-]);
+/** Education is marked in the menu on the page and on every page it lists. */
+const UNDER_EDUCATION = new Set<string>([EDUCATION_PATH, ...GUIDE_PATHS]);
 
 export function isEducationPath(pathname: string): boolean {
   return UNDER_EDUCATION.has(pathname);

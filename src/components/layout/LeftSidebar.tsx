@@ -121,7 +121,12 @@ export function LeftSidebar({ collapsed, onToggle }: LeftSidebarProps) {
             </div>
             <div style={{ padding: "4px 16px 8px", display: "flex", gap: 12, flexWrap: "wrap" }}>
               {MENU_FOOT_LINKS.map(item => (
-                <Link key={item.href} href={item.href} className="bcc-legal-link">
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={pathname === item.href ? "page" : undefined}
+                  className="bcc-legal-link"
+                >
                   {item.label}
                 </Link>
               ))}
