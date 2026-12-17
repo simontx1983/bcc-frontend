@@ -115,5 +115,6 @@ describe("nowhere else", () => {
       .filter((f) => /provider=["']github["']/.test(readFileSync(f, "utf8")))
       .map((f) => f.replace(/\\/g, "/").split("/src/")[1]);
     expect(users.sort()).toEqual(["app/(auth)/login/LoginPageClient.tsx", "app/(auth)/signup/SignupPageClient.tsx"]);
-  });
+    // Reads every source file, so it needs room when other suites run alongside it.
+  }, 60_000);
 });
