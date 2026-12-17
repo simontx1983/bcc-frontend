@@ -847,12 +847,26 @@ export interface Card {
   onchain_signals?: OnchainSignals | null;
 
   /**
+   * v1.294, SINGLE validator card only: the validator's network. For a
+   * stopped network it is named even where the chain record is gone. Absent
+   * on list reads and on an older backend.
+   */
+  chain?: { slug: string; name: string } | null;
+
+  /**
    * v1.NEXT (stopped networks): the validator's network has stopped for
    * good, so no chain figure is current. SINGLE validator card only;
    * `null` on a running network. Optional: absent on list reads and on an
    * older backend.
    */
   chain_stopped?: ChainStopped | null;
+  /**
+   * v1.294, SINGLE validator and project cards only: whether a search engine
+   * may index the page. Only an exact `false` is an instruction; `null` (the
+   * server's read failed) and an absent key (list reads, older backend) say
+   * nothing.
+   */
+  indexable?: boolean | null;
   /**
    * §D2 — true when the current viewer has already cast a review on
    * this page. Drives ReviewCallout's "WRITE A REVIEW" → "REMOVE

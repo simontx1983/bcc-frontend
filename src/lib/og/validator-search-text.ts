@@ -29,6 +29,7 @@
 
 import { cardChainLabel, cardChainSlug } from "@/components/cards/card-face-stats";
 import { presentationName, shortenName } from "@/lib/format";
+import { stoppedNetworkLine } from "@/components/entity/stopped-network-line";
 import { META_DESCRIPTION_MAX, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import { validatorIntroduction } from "@/lib/validators/introductions";
@@ -76,7 +77,9 @@ export function validatorSearchText(card: Card): ValidatorSearchText {
   return {
     title,
     tabTitle: branded.length <= VALIDATOR_TITLE_MAX ? branded : title,
-    description: introduction?.description ?? validatorDescription(facts, oneLine(card.bio)),
+    // A stopped network's page says only that: nothing about staking with it.
+    description:
+      stoppedNetworkLine(card) ?? introduction?.description ?? validatorDescription(facts, oneLine(card.bio)),
   };
 }
 

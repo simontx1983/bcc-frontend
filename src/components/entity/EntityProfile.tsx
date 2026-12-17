@@ -81,7 +81,11 @@ import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator, isOwnerlessValidator } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
-import { entityFacts, OnchainSignalsBlock } from "@/components/entity/onchain-signals";
+import { entityFacts, OnchainSignalsBlock, onchainTabCells } from "@/components/entity/onchain-signals";
+import { stoppedNetworkLine } from "@/components/entity/stopped-network-line";
+
+/** The Vouches tab's empty line on a stopped network: it invites no message and no claim. */
+const STOPPED_NO_VOUCHES = "No vouches yet.";
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -189,6 +193,18 @@ export function EntityProfile({
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
+  const stopped        = card.chain_stopped != null;
+  // No wallet can be linked on a stopped network, so an unclaimed page there
+  // will never have an operator: no message, and no word of one to come.
+  const noOperator     = stopped && card.is_claimed === false;
+  const awaitsClaim    = card.is_claimed === false && !noOperator;
+  const canMessage     = card.card_kind === "validator" && !noOperator;
+  // A stopped network sends no current figures, so the On-chain tab stays
+  // only while it still has a past one to show (lockouts).
+  const signals        = card.onchain_signals ?? null;
+  const showOnchain    =
+    signals !== null &&
+    (!stopped || onchainTabCells(signals, figuresChainSlug(card)).length > 0);
 
   return (
     <DetailPage>
@@ -224,6 +240,7 @@ export function EntityProfile({
         name={card.name}
         handle={handleIsMachineMade(card) ? "" : card.handle}
         subline={machineHandleChainLabel(card)}
+        note={stoppedNetworkLine(card)}
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
@@ -242,7 +259,7 @@ export function EntityProfile({
             {/* Validator pages only. Visibility past this kind check is the
                 server's call (messaging.destination + can_message); never
                 card.is_claimed. */}
-            {card.card_kind === "validator" && (
+            {canMessage && (
               <MessageValidatorButton
                 pageId={card.id}
                 permissions={card.permissions}
@@ -304,7 +321,9 @@ export function EntityProfile({
                 emptyState={{
                   // A never-claimed validator can't be vouched for, so the
                   // empty state must not invite it.
-                  body: neverClaimed
+                  body: stopped
+                    ? STOPPED_NO_VOUCHES
+                    : neverClaimed
                     ? ATTESTATION_COPY.unclaimed_validator_backing_empty
                     : ownerless
                       ? ATTESTATION_COPY.unclaimed_page_target
@@ -336,6 +355,7 @@ export function EntityProfile({
                   pageId={card.id}
                   validatorName={card.name}
                   capabilities={card.announcements.capabilities}
+                  noOperator={noOperator}
                 />
               ) : null
             }
@@ -347,10 +367,10 @@ export function EntityProfile({
                   pageId={card.id}
                   pageName={card.name}
                   canPost={card.page_stream.can_post}
-                  unclaimed={card.is_claimed === false}
+                  unclaimed={awaitsClaim}
                   emptyState={streamEmptyState}
                 />
-              ) : card.is_claimed === false ? (
+              ) : awaitsClaim ? (
                 <LockedStreamPanel pageName={card.name} />
               ) : (
                 <div className="bcc-panel mx-auto max-w-2xl p-8 text-center">
@@ -370,6 +390,7 @@ export function EntityProfile({
                   cardId={card.id}
                   cardName={card.name}
                   isClaimed={card.is_claimed === true}
+                  noOperator={noOperator}
                 />
               ) : null
             }
@@ -381,8 +402,8 @@ export function EntityProfile({
               ) : null
             }
             onchainPanel={
-              card.onchain_signals !== null && card.onchain_signals !== undefined
-                ? <OnchainSignalsBlock signals={card.onchain_signals} chainSlug={figuresChainSlug(card)} />
+              showOnchain
+                ? <OnchainSignalsBlock signals={signals} chainSlug={figuresChainSlug(card)} />
                 : null
             }
             galleryPanel={galleryPanel ?? null}

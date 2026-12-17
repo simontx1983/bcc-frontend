@@ -46,8 +46,10 @@ export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commissio
 
 export function entityFacts(card: Card): Array<{ label: string; value: string }> {
   if (card.onchain_signals == null) return [];
+  // On a stopped network "Status: Unknown" says nothing the page's own line does not.
+  const dropStatus = card.chain_stopped != null && card.onchain_signals.status === "unknown";
   return onchainCells(card.onchain_signals, figuresChainSlug(card))
-    .filter((cell) => FACT_CELL_KEYS.has(cell.key))
+    .filter((cell) => FACT_CELL_KEYS.has(cell.key) && !(dropStatus && cell.key === "status"))
     .map((cell) => ({ label: cell.label, value: cell.value }));
 }
 

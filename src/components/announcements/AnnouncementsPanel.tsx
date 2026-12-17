@@ -87,6 +87,8 @@ interface AnnouncementsPanelProps {
   pageId: number;
   validatorName: string;
   capabilities: AnnouncementFeatureCapabilities;
+  /** Nobody can ever claim this page (a stopped network): promise no operator. */
+  noOperator?: boolean;
 }
 
 /**
@@ -122,6 +124,7 @@ export function AnnouncementsPanel({
   pageId,
   validatorName,
   capabilities,
+  noOperator = false,
 }: AnnouncementsPanelProps) {
   const [composerOpen, setComposerOpen] = useState(false);
   const create = useCreateAnnouncement(pageId);
@@ -154,6 +157,7 @@ export function AnnouncementsPanel({
           validatorName={validatorName}
           canCreate={canCreate}
           canManage={canManage}
+          noOperator={noOperator}
         />
       </article>
 
@@ -200,6 +204,7 @@ interface ActiveSectionProps {
   validatorName: string;
   canCreate: boolean;
   canManage: boolean;
+  noOperator: boolean;
 }
 
 /**
@@ -231,6 +236,7 @@ function ActiveSectionData({
   validatorName,
   canCreate,
   canManage,
+  noOperator,
   onDenied,
 }: ActiveSectionProps & { onDenied: () => void }) {
   const query = useAnnouncements(pageId, { state: "active" });
@@ -330,7 +336,9 @@ function ActiveSectionData({
         hint={
           canCreate
             ? "Post your first announcement — it appears here and once in the feed."
-            : "When the operator posts an update, it will show up here."
+            : noOperator
+              ? null
+              : "When the operator posts an update, it will show up here."
         }
       />
     );
