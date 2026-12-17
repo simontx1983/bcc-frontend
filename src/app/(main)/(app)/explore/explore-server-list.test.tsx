@@ -249,13 +249,13 @@ describe("the heading and the tab title name the same list", () => {
   const heading = (root: ParentNode) => root.querySelector("h1")?.textContent;
 
   it.each<[Query, string, string]>([
-    [{}, "Explore", "Explore validators"],
+    [{}, "Explore", "Explore validators: every chain we cover"],
     [{ page: "2" }, "Explore", "Explore validators, page 2"],
-    [{ chain: "cosmos" }, "Cosmos Hub validators", "Cosmos Hub validators"],
-    [{ chain: "cosmos", page: "2" }, "Cosmos Hub validators", "Cosmos Hub validators, page 2"],
-    [{ chain: "cosmos", status: "jailed" }, "Cosmos Hub validators", "Cosmos Hub validators"],
-    [{ q: "node" }, "Explore", "Explore validators"],
-    [{ chain: "made-up" }, "Explore", "Explore validators"],
+    [{ chain: "cosmos" }, "Cosmos Hub validators", "Cosmos Hub validators list"],
+    [{ chain: "cosmos", page: "2" }, "Cosmos Hub validators", "Cosmos Hub validators list, page 2"],
+    [{ chain: "cosmos", status: "jailed" }, "Cosmos Hub validators", "Cosmos Hub validators list"],
+    [{ q: "node" }, "Explore", "Explore validators: every chain we cover"],
+    [{ chain: "made-up" }, "Explore", "Explore validators: every chain we cover"],
   ])("%j", async (query, h1, title) => {
     const server = await generateMetadata({ searchParams: Promise.resolve(query) });
     expect((server.title as { default: string }).default).toBe(title);
@@ -281,10 +281,10 @@ describe("the heading and the tab title name the same list", () => {
     const chain = screen.getByRole("combobox", { name: /chain/i });
     fireEvent.change(chain, { target: { value: "cosmos" } });
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/explore?chain=cosmos");
-    expect([heading(container), document.title]).toEqual(["Cosmos Hub validators", "Cosmos Hub validators" + SITE]);
+    expect([heading(container), document.title]).toEqual(["Cosmos Hub validators", "Cosmos Hub validators list" + SITE]);
 
     fireEvent.click(screen.getByRole("button", { name: "CLEAR ALL" }));
-    expect([heading(container), document.title]).toEqual(["Explore", "Explore validators" + SITE]);
+    expect([heading(container), document.title]).toEqual(["Explore", "Explore validators: every chain we cover" + SITE]);
     replaceState.mockRestore();
   });
 });
@@ -296,20 +296,52 @@ describe("title and canonical", () => {
   };
 
   it.each<[Query, string, string]>([
-    [{}, "Explore validators", "/explore"],
+    [{}, "Explore validators: every chain we cover", "/explore"],
     [{ page: "2" }, "Explore validators, page 2", "/explore?page=2"],
-    [{ chain: "cosmos" }, "Cosmos Hub validators", "/explore?chain=cosmos"],
-    [{ chain: "cosmos", page: "2" }, "Cosmos Hub validators, page 2", "/explore?chain=cosmos&page=2"],
+    [{ chain: "cosmos" }, "Cosmos Hub validators list", "/explore?chain=cosmos"],
+    [{ chain: "cosmos", page: "2" }, "Cosmos Hub validators list, page 2", "/explore?chain=cosmos&page=2"],
     // Narrowed views point at the plain list.
-    [{ q: "node" }, "Explore validators", "/explore"],
-    [{ chain: "cosmos", sort: "newest", page: "2" }, "Cosmos Hub validators", "/explore?chain=cosmos"],
-    [{ tier: "elite" }, "Explore validators", "/explore"],
-    [{ status: "jailed" }, "Explore validators", "/explore"],
+    [{ q: "node" }, "Explore validators: every chain we cover", "/explore"],
+    [{ chain: "cosmos", sort: "newest", page: "2" }, "Cosmos Hub validators list", "/explore?chain=cosmos"],
+    [{ tier: "elite" }, "Explore validators: every chain we cover", "/explore"],
+    [{ status: "jailed" }, "Explore validators: every chain we cover", "/explore"],
     // Unknown values never reach a title or a canonical.
-    [{ chain: "made-up" }, "Explore validators", "/explore"],
-    [{ page: "999" }, "Explore validators", "/explore"],
-    [{ chain: ["solana", "cosmos"] }, "Solana validators", "/explore?chain=solana"],
+    [{ chain: "made-up" }, "Explore validators: every chain we cover", "/explore"],
+    [{ page: "999" }, "Explore validators: every chain we cover", "/explore"],
+    [{ chain: ["solana", "cosmos"] }, "Solana validators list", "/explore?chain=solana"],
   ])("%j", async (query, title, canonical) => {
     expect(await meta(query)).toEqual([title, canonical]);
+  });
+});
+
+describe("the description", () => {
+  const description = async (query: Query) => (await generateMetadata({ searchParams: Promise.resolve(query) })).description;
+  const COSMOS = "Cosmos Hub validators, each with its own page. Filter by status, or sort by trust, vouches or self stake. Trust Scores can’t be bought.";
+
+  it("a chain's says how many validators its list has", async () => {
+    expect(await description({ chain: "cosmos" })).toBe(`999 ${COSMOS}`);
+  });
+
+  it("has no number for a list of one", async () => {
+    const one = list(1, false, "Everstake");
+    wire.server.mockResolvedValue({ ...one, pagination: { ...one.pagination, total: 1 } });
+    expect(await description({ chain: "cosmos" })).toBe(COSMOS);
+  });
+
+  it("has no number when the read failed, or wasn't made", async () => {
+    wire.server.mockRejectedValue(new Error("down"));
+    expect(await description({ chain: "cosmos" })).toBe(COSMOS);
+    wire.server.mockClear();
+    expect(await description({ chain: "cosmos", sort: "newest" })).toBe(COSMOS);
+    wire.session = { user: { handle: "anvil" } };
+    expect(await description({ chain: "cosmos" })).toBe(COSMOS);
+    expect(wire.server).not.toHaveBeenCalled();
+  });
+
+  it("the full list's needs no read, and counts the chains we list", async () => {
+    expect(await description({})).toBe(
+      `Over 3,400 validators on ${VALIDATOR_CHAIN_CATALOG.length} chains, from Cosmos Hub to Solana, each with its own page. Filter by chain and status. Trust Scores can’t be bought.`,
+    );
+    expect(wire.server).not.toHaveBeenCalled();
   });
 });

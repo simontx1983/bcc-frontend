@@ -98,7 +98,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
           </span>
           {collection.is_verified && (
             <span
-              className="bcc-mono inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-blueprint"
+              className="bcc-mono inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-bcc-accent-text"
               aria-label="Verified collection"
             >
               <span aria-hidden>◆</span>

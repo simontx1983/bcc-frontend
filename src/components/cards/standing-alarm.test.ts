@@ -25,7 +25,7 @@ describe("standingAlarm", () => {
 
   it("each server signal → its one line", () => {
     expect(standingAlarm(fields({ flags: ["suspended"] }))).toBe("Suspended");
-    expect(standingAlarm(fields({ onchain_signals: { status: "jailed" } }))).toBe("Jailed on-chain");
+    expect(standingAlarm(fields({ onchain_signals: { status: "jailed" } }))).toBe("Locked out by its network");
     expect(standingAlarm(fields({ negative_signals: { ...NEG, under_review: true } }))).toBe("Under review");
     expect(standingAlarm(fields({ flags: ["under_review"] }))).toBe("Under review");
     expect(standingAlarm(fields({ flags: ["shadow_limited"] }))).toBe("Limited");
@@ -57,7 +57,7 @@ describe("standingAlarm", () => {
 
 describe("standingWarning: the line and where its signal comes from", () => {
   it("the on-chain status is 'onchain'; every other warning is 'standing'", () => {
-    expect(standingWarning(fields({ onchain_signals: { status: "jailed" } }))).toEqual({ text: "Jailed on-chain", source: "onchain" });
+    expect(standingWarning(fields({ onchain_signals: { status: "jailed" } }))).toEqual({ text: "Locked out by its network", source: "onchain" });
     for (const over of [
       { flags: ["suspended"] },
       { negative_signals: { ...NEG, under_review: true } },
@@ -72,7 +72,7 @@ describe("standingWarning: the line and where its signal comes from", () => {
 
   it("precedence decides the source too: suspended AND jailed is a standing warning", () => {
     expect(standingWarning(fields({ flags: ["suspended"], onchain_signals: { status: "jailed" } }))).toEqual({ text: "Suspended", source: "standing" });
-    expect(standingWarning(fields({ flags: ["hidden"], onchain_signals: { status: "jailed" } }))).toEqual({ text: "Jailed on-chain", source: "onchain" });
+    expect(standingWarning(fields({ flags: ["hidden"], onchain_signals: { status: "jailed" } }))).toEqual({ text: "Locked out by its network", source: "onchain" });
   });
 
   it("standingAlarm is standingWarning's line, nothing else", () => {

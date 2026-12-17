@@ -12,10 +12,11 @@
  *   - `me/validator-teams` (active teams),
  *   - `me/team-invites` (pending, unexpired invitations).
  *
- * Any row of `me/validator-pages` is a claim: the server lists only
- * verified operator claims (ClaimRepository::listVerifiedValidatorPagesForUser
- * filters on role `operator` and status `verified`), so there is nothing
- * left to filter here. Any row of `me/team-invites` is a waiting invite:
+ * Any row of `me/validator-pages` shows the entry: an owner row is a
+ * verified operator claim (ClaimRepository::listVerifiedValidatorPagesForUser
+ * filters on role `operator` and status `verified`), and a team-member row
+ * (v1.NEXT) is an active team seat, which `me/validator-teams` reports as
+ * well. Any row of `me/team-invites` is a waiting invite:
  * the server lists only the viewer's pending, unexpired invitations
  * (contract §4.37).
  *

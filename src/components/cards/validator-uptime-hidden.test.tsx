@@ -46,7 +46,7 @@ const SIGNALS: OnchainSignals = {
   total_stake: "1500000",
   self_stake: "25000",
   delegator_count: 340,
-  jailed_count: 2,
+  jailed_count: 1,
   last_fetched_at: "2026-11-30T10:00:00Z",
 };
 
@@ -110,7 +110,7 @@ describe("a card whose payload carries an uptime figure", () => {
   });
 
   it("the strip on its own: status only, for each status, and nothing when there is no status", () => {
-    for (const [status, label] of [["active", "ACTIVE"], ["inactive", "INACTIVE"], ["jailed", "JAILED"]] as const) {
+    for (const [status, label] of [["active", "ACTIVE"], ["inactive", "INACTIVE"], ["jailed", "LOCKED OUT"]] as const) {
       const { container } = render(<OnchainSignalsStrip signals={{ ...SIGNALS, status }} />);
       expect(container.textContent).toBe(label);
       cleanup();
@@ -131,11 +131,11 @@ describe("a card whose payload carries an uptime figure", () => {
     expectNoUptime(container.textContent ?? "");
   });
 
-  it("On-chain tab: stake and jailed events stay, the uptime cell is gone", () => {
-    const { container } = render(<OnchainSignalsBlock signals={SIGNALS} chainSlug={null} />);
+  it("On-chain tab: stake and the lockout line stay, the uptime cell is gone", () => {
+    const { container } = render(<OnchainSignalsBlock signals={{ ...SIGNALS, status: "inactive" }} chainSlug="cosmos" />);
     expect(screen.getByText("TOTAL STAKE")).toBeInTheDocument();
     expect(screen.getByText("SELF STAKE")).toBeInTheDocument();
-    expect(screen.getByText("JAILED EVENTS")).toBeInTheDocument();
+    expect(screen.getByText("LOCKED OUT NOW")).toBeInTheDocument();
     expect(onchainTabCells(SIGNALS, null).map((cell) => cell.key)).toEqual(["total_stake", "self_stake", "jailed"]);
     expectNoUptime(container.textContent ?? "");
   });

@@ -10,7 +10,7 @@
  * renders, which is the directory-style call per §V1.5.
  */
 
-import { bccFetchAsClient } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import type {
   MembersResponse,
   MembersTypeFilter,
@@ -43,10 +43,7 @@ export interface MembersQueryParams {
   mentors?: boolean;
 }
 
-export function getMembers(
-  params: MembersQueryParams = {},
-  signal?: AbortSignal,
-): Promise<MembersResponse> {
+function membersPath(params: MembersQueryParams): string {
   const search = new URLSearchParams();
   if (params.page !== undefined) {
     search.set("page", String(params.page));
@@ -70,6 +67,24 @@ export function getMembers(
     search.set("mentors", "1");
   }
   const qs = search.toString();
-  const path = `members${qs !== "" ? `?${qs}` : ""}`;
-  return bccFetchAsClient<MembersResponse>(path, { method: "GET", signal });
+  return `members${qs !== "" ? `?${qs}` : ""}`;
+}
+
+export function getMembers(
+  params: MembersQueryParams = {},
+  signal?: AbortSignal,
+): Promise<MembersResponse> {
+  return bccFetchAsClient<MembersResponse>(membersPath(params), { method: "GET", signal });
+}
+
+/**
+ * ANONYMOUS server-side read of the same directory. It takes no token: the
+ * answer goes into a Data Cache entry every signed-out reader shares. Never
+ * pass `q` here: a search is throttled per caller, and the server is one.
+ */
+export function getMembersAnon(
+  params: Omit<MembersQueryParams, "q">,
+  revalidate: number,
+): Promise<MembersResponse> {
+  return bccFetch<MembersResponse>(membersPath(params), { method: "GET", token: null, revalidate });
 }

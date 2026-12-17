@@ -20,8 +20,9 @@ import {
   machineHandleChainLabel,
 } from "@/components/cards/card-face-stats";
 import { deriveInitials } from "@/lib/format/initials";
-import { presentationTitle } from "@/lib/format";
+import { presentationName, shortenName } from "@/lib/format";
 import { entityFileStatus, fileLine } from "@/lib/format/file-rail";
+import { operatorSearchName } from "@/lib/validators/operator-search-name";
 import type { Card, ValidatorOnchainStatus } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
 
@@ -33,7 +34,7 @@ function statusLabel(status: ValidatorOnchainStatus): string {
     case "inactive":
       return "INACTIVE";
     case "jailed":
-      return "JAILED";
+      return "LOCKED OUT";
     default:
       return "";
   }
@@ -47,11 +48,13 @@ function statusLabel(status: ValidatorOnchainStatus): string {
  *                  ("VALIDATOR" / "PROJECT" / "CREATOR")
  */
 export function entityCardData(card: Card, railLabel: string): OgCardData {
-  const name = presentationTitle({
+  const fullName = presentationName({
     display_name: card.name,
     handle: card.handle,
     handle_is_machine_made: handleIsMachineMade(card),
   });
+  // An operator's slogan stays off the share card, as it does off the title.
+  const name = shortenName(card.card_kind === "validator" ? operatorSearchName(fullName).name : fullName);
   // A handle the indexer generated is a URL, not a name (contract §3.2), so
   // the share card prints the page's chain in its place, as the page does.
   const showHandle =

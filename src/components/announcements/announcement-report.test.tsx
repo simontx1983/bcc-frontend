@@ -408,6 +408,6 @@ describe("a report is not a reaction", () => {
 
   it("the submit control is a 44px target", () => {
     renderControl(REPORTABLE);
-    expect(trigger()!.getAttribute("style")).toContain("min-height: 44px");
+    expect(trigger()!.className).toContain("min-h-[44px]");
   });
 });

@@ -93,10 +93,9 @@ describe("the anonymous metadata read is cacheable", () => {
   it("still returns usable metadata", async () => {
     // Control: the caching option must not change what the function is for.
     const meta = await buildPostMetadata("f1");
-    // The author title names the site itself, so it is absolute: the root
-    // template must not append the name a second time.
-    expect(meta.title).toEqual({ absolute: "Anvil on Blue Collar Crypto" });
-    expect(meta.openGraph?.title).toBe("Anvil on Blue Collar Crypto");
+    // It quotes the post; the root template appends the site's name.
+    expect(meta.title).toBe("Anvil: “Post body”");
+    expect(meta.openGraph?.title).toBe("Anvil: “Post body”");
     expect(meta.alternates?.canonical).toBe("/post/f1");
   });
 

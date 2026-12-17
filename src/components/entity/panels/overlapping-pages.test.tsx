@@ -252,8 +252,8 @@ describe("CardWatchersPanel — consecutive pages share a watcher", () => {
     );
     render(ui());
     expect(renderedIds(/Card (\d+)/)).toHaveLength(3);
-    expect(screen.getByText(/30 ON FILE/)).toBeInTheDocument();
-    expect(screen.queryByText(/^3 ON FILE/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "30 Watchers" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "3 Watchers" })).toBeNull();
   });
 });
 

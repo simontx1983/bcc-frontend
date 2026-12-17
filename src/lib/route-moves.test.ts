@@ -164,11 +164,11 @@ describe("old WordPress addresses", () => {
     "(main)/(app)/communities/[slug]/page.tsx",
     "(main)/(app)/explore/projects/page.tsx",
     "(main)/(app)/members/page.tsx",
-    "(main)/(marketing)/who-we-are/page.tsx",
+    "(main)/(app)/(info)/who-we-are/page.tsx",
     "(auth)/signup/page.tsx",
     "(auth)/forgot-password/page.tsx",
-    "(legal)/terms/page.tsx",
-    "(legal)/privacy/page.tsx",
+    "(main)/(app)/(info)/terms/page.tsx",
+    "(main)/(app)/(info)/privacy/page.tsx",
     "sitemap.xml/route.ts",
   ])("the destination %s exists", (file) => {
     expect(existsSync(resolve(APP, file))).toBe(true);

@@ -8,15 +8,14 @@
  *
  * Paginated list of reviews filed against the target (server filters
  * by `votes.page_id`). Each row shows:
- *   - GRADE box (A/B/C — the shared .bcc-grade ink/weld stencil, same
- *     element the profile ReviewsPanel uses)
+ *   - GRADE box (A/B/C — the shared .bcc-grade stencil box, same element
+ *     the profile ReviewsPanel uses)
  *   - Author ref (avatar + display_name + safety-accented handle)
  *   - Review body
  *   - Posted-at relative label
  *
- * Tokens follow the paper-panel grammar (ink / weld / safety /
- * ink-ghost) — NOT cardstock, which is reserved for cards/ per the
- * color-token guard.
+ * The surface is the theme panel (`.bcc-panel` and `--bcc-*` text), like
+ * the Standing and Facts panels beside it.
  *
  * Mirrors the user-side ReviewsPanel rendering but flips the framing —
  * here the page IS the subject, so each row leads with the author
@@ -43,6 +42,7 @@ import {
   type PrivateNoticeCopy,
 } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewReplySection } from "@/components/review/ReviewReplySection";
+import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type {
   CardReview,
@@ -54,7 +54,12 @@ interface CardReviewsPanelProps {
   kind: ReviewTargetKind;
   cardId: number;
   cardName: string;
+  /** Member reviews only: the viewer is looking at their own profile. */
+  isSelf?: boolean;
 }
+
+/** Every state of the tab sits on the same theme panel. */
+const PANEL_CLASS = "bcc-panel";
 
 /** Shown once the server has withdrawn permission to read these reviews. */
 const REVIEWS_WITHDRAWN_COPY = "You can’t read reviews of this card.";
@@ -81,11 +86,10 @@ export function CardReviewsPanel(props: CardReviewsPanelProps) {
 
   if (gate.withdrawn) {
     return (
-      <article className="bcc-paper">
-        <Header cardName={props.cardName} />
+      <article className={PANEL_CLASS}>
+        <PanelTitle>Reviews</PanelTitle>
         <ProfileReadFailure
           error={gate.cause}
-          surface="paper"
           message={REVIEWS_WITHDRAWN_COPY}
           privateCopy={REVIEWS_HIDDEN_COPY}
         />
@@ -100,6 +104,7 @@ function CardReviewsPanelData({
   kind,
   cardId,
   cardName,
+  isSelf = false,
   onDenied,
 }: CardReviewsPanelProps & { onDenied: (cause?: unknown) => void }) {
   const query = useCardReviews(kind, cardId);
@@ -173,11 +178,10 @@ function CardReviewsPanelData({
   // list instead.
   if (query.isError && reviews.length === 0) {
     return (
-      <article className="bcc-paper">
-        <Header cardName={cardName} />
+      <article className={PANEL_CLASS}>
+        <PanelTitle>Reviews</PanelTitle>
         <ProfileReadFailure
           error={query.error}
-          surface="paper"
           message={failureCopy}
           privateCopy={REVIEWS_HIDDEN_COPY}
           {...retryProps}
@@ -188,10 +192,10 @@ function CardReviewsPanelData({
 
   if (query.isPending && reviews.length === 0) {
     return (
-      <article className="bcc-paper">
-        <Header cardName={cardName} />
-        <div className="px-8 py-12">
-          <p className="bcc-mono text-ink-soft">Loading reviews…</p>
+      <article className={PANEL_CLASS}>
+        <PanelTitle>Reviews</PanelTitle>
+        <div className="py-8 text-center">
+          <p className="bcc-mono text-bcc-text-secondary">Loading reviews…</p>
         </div>
       </article>
     );
@@ -199,25 +203,25 @@ function CardReviewsPanelData({
 
   if (!query.isError && reviews.length === 0) {
     return (
-      <article className="bcc-paper">
-        <Header cardName={cardName} />
-        <EmptyState
-          kicker="NO REVIEWS ON FILE"
-          heading={`No reviews of ${cardName} yet.`}
-          hint={`Be the first to file a review — reviews are the trust signal viewers use to evaluate ${cardName}.`}
+      <article className={PANEL_CLASS}>
+        <PanelTitle>Reviews</PanelTitle>
+        <PanelEmpty
+          heading={isSelf ? "No reviews of you yet" : `No reviews of ${cardName} yet`}
+          hint={isSelf ? "When someone reviews you, it shows up here." : "Be the first to write one."}
         />
       </article>
     );
   }
 
   return (
-    <article className="bcc-paper">
-      <Header
-        cardName={cardName}
-        {...(lastPage !== undefined ? { total: lastPage.pagination.total } : {})}
-      />
-      <div className="px-5 py-5">
-        <ul className="divide-y divide-ink/10 border-y border-ink/10">
+    <article className={PANEL_CLASS}>
+      <PanelTitle>
+        {lastPage === undefined
+          ? "Reviews"
+          : `${lastPage.pagination.total} ${lastPage.pagination.total === 1 ? "Review" : "Reviews"}`}
+      </PanelTitle>
+      <div className="mt-3">
+        <ul className="divide-y divide-bcc-border border-t border-bcc-border">
           {reviews.map((review) => (
             <ReviewRow key={review.id} review={review} />
           ))}
@@ -230,7 +234,6 @@ function CardReviewsPanelData({
         {query.isError ? (
           <ProfileReadFailure
             error={query.error}
-            surface="paper"
             message={failureCopy}
             privateCopy={REVIEWS_HIDDEN_COPY}
             {...retryProps}
@@ -245,8 +248,7 @@ function CardReviewsPanelData({
                 type="button"
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}
-                className="bcc-mono inline-flex min-h-[44px] items-center justify-center px-4 text-bcc-text-safety hover:underline disabled:opacity-50"
-                style={{ fontSize: "10px", letterSpacing: "0.18em" }}
+                className={PANEL_LOAD_MORE}
               >
                 LOAD MORE →
               </button>
@@ -258,29 +260,6 @@ function CardReviewsPanelData({
   );
 }
 
-function Header({ cardName, total }: { cardName: string; total?: number }) {
-  return (
-    <header className="bcc-paper-head">
-      <h3
-        className="bcc-stencil"
-        style={{ fontSize: "16px", letterSpacing: "0.18em" }}
-      >
-        Reviews
-      </h3>
-      <span
-        className="bcc-mono text-weld"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        {total !== undefined ? `${total} ON FILE` : `OF ${cardName.toUpperCase()}`}
-      </span>
-    </header>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────
-// ReviewRow — compact row: grade pill, author block, body, timestamp.
-// ──────────────────────────────────────────────────────────────────────
-
 function ReviewRow({ review }: { review: CardReview }) {
   return (
     // id = the scroll target for /u/[handle]/reviews#review-{id}.
@@ -291,14 +270,14 @@ function ReviewRow({ review }: { review: CardReview }) {
           <div className="flex items-baseline justify-between gap-2">
             <AuthorRef author={review.author} />
             <span
-              className="bcc-mono shrink-0 text-ink-ghost"
+              className="bcc-mono shrink-0 text-bcc-text-secondary"
               style={{ fontSize: "10px", letterSpacing: "0.18em" }}
             >
               {review.posted_at_label}
             </span>
           </div>
           {review.text !== "" && (
-            <p className="mt-2 font-serif text-ink" style={{ fontSize: "14px", lineHeight: 1.55 }}>
+            <p className="mt-2 font-serif text-bcc-text" style={{ fontSize: "14px", lineHeight: 1.55 }}>
               {review.text}
             </p>
           )}
@@ -311,7 +290,7 @@ function ReviewRow({ review }: { review: CardReview }) {
 }
 
 function GradePill({ grade }: { grade: "A" | "B" | "C" }) {
-  // The shared .bcc-grade ink/weld stencil box — same element the
+  // The shared .bcc-grade stencil box — same element the
   // profile ReviewsPanel renders, so grades read identically on
   // member and entity surfaces. (The previous per-grade color pills
   // were a panel-local invention that clashed with the site grammar.)
@@ -333,7 +312,7 @@ function AuthorRef({ author }: { author: MemberSummary }) {
       className="group inline-flex min-w-0 items-center gap-2 hover:underline"
       aria-label={`Open ${author.display_name}'s profile`}
     >
-      <span className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ink/20 bg-ink/10">
+      <span className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-bcc-border bg-bcc-surface-raised">
         {author.avatar_url !== "" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -344,14 +323,14 @@ function AuthorRef({ author }: { author: MemberSummary }) {
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
-          <span className="bcc-stencil text-ink/60" style={{ fontSize: "10px" }} aria-hidden>
+          <span className="bcc-stencil text-bcc-text-secondary" style={{ fontSize: "10px" }} aria-hidden>
             {initial}
           </span>
         )}
       </span>
       <span className="min-w-0">
         <span
-          className="bcc-stencil block truncate text-ink"
+          className="bcc-stencil block truncate text-bcc-text"
           style={{ fontSize: "14px" }}
         >
           {author.display_name}
@@ -364,38 +343,5 @@ function AuthorRef({ author }: { author: MemberSummary }) {
         </span>
       </span>
     </Link>
-  );
-}
-
-function EmptyState({
-  kicker,
-  heading,
-  hint,
-}: {
-  kicker: string;
-  heading: string;
-  hint: string;
-}) {
-  return (
-    <div className="px-8 py-12">
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        {kicker}
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        {heading}
-      </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        {hint}
-      </p>
-    </div>
   );
 }

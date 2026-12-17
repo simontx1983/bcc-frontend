@@ -59,7 +59,14 @@ describe("names: full on the page, shortened in titles and cards, never replaced
     for (const f of ["src/components/profile/MemberDetailHeader.tsx", "src/app/(main)/(app)/u/[handle]/about/page.tsx", "src/app/(main)/(app)/u/[handle]/blogs/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
       expect(read(f), f).toMatch(/const name = presentationName\(profile\);/);
     }
-    for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/og/post-metadata.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
+    // A validator's search text and the entity card shorten the name after
+    // taking an operator's slogan out (operator-search-name.ts), not before.
+    for (const f of ["src/lib/og/entity-card-data.ts", "src/lib/og/validator-search-text.ts"]) {
+      const src = read(f);
+      expect(src, f).toContain("operatorSearchName(");
+      expect(src, f).toContain("shortenName(");
+    }
+    for (const f of ["src/lib/og/entity-metadata.ts", "src/lib/og/post-card-data.ts", "src/lib/og/post-metadata.ts", "src/lib/profile/member-search-text.ts", "src/lib/profile/load-member-subpage.ts", "src/app/(main)/(app)/u/[handle]/opengraph-image.tsx"]) {
       const src = read(f);
       expect(src, f).toContain("presentationTitle(");
       expect(src, f).not.toContain("presentationName(");
@@ -113,12 +120,11 @@ describe("names: full on the page, shortened in titles and cards, never replaced
     expect(presentationName({ display_name: "", handle: "" })).toBe("MEMBER");
   });
 
-  it("an entity's title and share title use the shortened name, not the slug", async () => {
-    getCardEntity.mockResolvedValue({ name: RED_LION, handle: "red-lion-cosmos-yjsle0", bio: "", crest: { background_kind: "tier", background_value: "neutral" }, links: { self: "/v/red-lion-cosmos-yjsle0" } });
+  it("a validator's title and share title use its name without the slogan, never the slug", async () => {
+    getCardEntity.mockResolvedValue({ name: RED_LION, handle: "red-lion-cosmos-yjsle0", bio: "", crest: { background_kind: "tier", background_value: "neutral" }, stats: [], links: { self: "/v/red-lion-cosmos-yjsle0" } });
     const meta = await buildEntityMetadata({ kind: "validator", slug: "red-lion-cosmos-yjsle0", kindLabel: "Validator", pathPrefix: "/v" });
-    expect(meta.title).toBe("Red Lion | Daily autocompound… (@red-lion-cosmos-yjsle0): validator");
-    expect(meta.openGraph?.title).toBe(meta.title);
-    expect(String(meta.title)).not.toContain("RED-LION");
+    expect(meta.title).toEqual({ absolute: "Red Lion: validator · Blue Collar Crypto" });
+    expect(meta.openGraph?.title).toBe("Red Lion: validator");
   });
 });
 
@@ -168,6 +174,11 @@ describe("the file line comes from the record, as the page's FileRail shows it",
     const texts = chipTexts(card({ score_state: state, trust_score: 61, reputation_score: 61 }));
     expect(texts).toEqual(["Neutral", "REP 61"]);
     expect(texts).not.toContain("No score yet");
+  });
+
+  it("a locked-out validator's chip says so", () => {
+    const texts = chipTexts(card({ onchain_signals: { status: "jailed" } as NonNullable<Card["onchain_signals"]> }));
+    expect(texts).toContain("LOCKED OUT");
   });
 
   it("absent (an older build): the same", () => {
@@ -242,7 +253,7 @@ describe("fixed pages carry share tags", () => {
     const m = staticPageMetadata({ title: "T", description: "D", path: "/for-validators", ownShareImage: true });
     expect(m.openGraph).not.toHaveProperty("images");
     expect(m.twitter).not.toHaveProperty("images");
-    expect(read("src/app/(main)/(marketing)/for-validators/page.tsx")).toContain('path: "/for-validators", ownShareImage: true');
+    expect(read("src/app/(main)/(app)/(info)/for-validators/page.tsx")).toContain('path: "/for-validators", ownShareImage: true');
   });
 
   it("the named image is the root share card, with the same alt", () => {
@@ -251,7 +262,7 @@ describe("fixed pages carry share tags", () => {
 
   const PAGES: ReadonlyArray<[string, string, string]> = [
     // Guests and link previews get /welcome at "/" (middleware rewrite).
-    ["src/app/(main)/(marketing)/welcome/page.tsx", "Crypto validator reviews and reputation | Blue Collar Crypto", "/"],
+    ["src/app/(main)/(marketing)/welcome/page.tsx", "Reputation you can’t buy · Blue Collar Crypto", "/"],
     ["src/app/(main)/(app)/page.tsx", "The Floor", "/"],
     ["src/app/(main)/(app)/members/layout.tsx", "Members", "/members"],
     // A nested route under a metadata layout needs its own, or it inherits the parent's canonical.
@@ -265,7 +276,9 @@ describe("fixed pages carry share tags", () => {
   for (const [file, title, path] of PAGES) {
     it(`${path}: its own title, through staticPageMetadata`, () => {
       const src = read(file);
-      expect(src).toMatch(/export const metadata = staticPageMetadata\(\{/);
+      // METADATA: the pages that leave search while they're empty hand it on
+      // from generateMetadata (lib/seo/empty-pages).
+      expect(src).toMatch(/(export const metadata|const METADATA) = staticPageMetadata\(\{/);
       expect(src).toContain(`title: "${title}",`);
       expect(src).toContain(`path: "${path}",`);
     });
@@ -276,20 +289,19 @@ describe("fixed pages carry share tags", () => {
     expect(src).toMatch(/export async function generateMetadata\(\{ searchParams \}: PageProps\): Promise<Metadata>/);
     expect(src).toMatch(/if \(params\.tab === "halls"\) \{\s+return staticPageMetadata\(\{\s+title: KIND_TAB_COPY\.halls\.title,/);
     expect(src).toContain("path: HALLS_TAB_HREF,");
-    expect(src).toMatch(/title: COMMUNITIES_SECTION\.title,\s+description: COMMUNITIES_SECTION\.lede,\s+path: "\/communities",/);
+    expect(src).toMatch(/title: COMMUNITIES_SECTION\.title,\s+description:\s+"An open Hall for each chain, [^"]+",\s+path: "\/communities",/);
   });
 
   it("/members/mentors has its own metadata, not /members'", async () => {
-    const { metadata } = await import("@/app/(main)/(app)/members/mentors/layout");
+    const metadata = await (await import("@/app/(main)/(app)/members/mentors/layout")).generateMetadata();
     expect(metadata.alternates?.canonical).toBe("/members/mentors");
     expect(metadata.openGraph?.url).toBe("/members/mentors");
     expect(metadata.title).toEqual({ default: "Mentors", template: SITE_TITLE_TEMPLATE });
   });
 
-  it("the members metadata is the members page's own lede", async () => {
+  it("the members metadata names the filters the page has", async () => {
     const { metadata } = await import("@/app/(main)/(app)/members/layout");
-    const { MEMBERS_SECTION } = await import("@/app/(main)/(app)/members/members-tabs");
-    expect(metadata.description).toBe(MEMBERS_SECTION.lede);
+    expect(metadata.description).toContain("Filter by role, or by who has verified an X account, a GitHub account or a wallet.");
     expect(metadata.openGraph?.title).toBe("Members");
   });
 
@@ -331,7 +343,7 @@ describe("one title template, no double brand (F-673)", () => {
   const TITLED_LAYOUTS: ReadonlyArray<[string, () => Promise<{ metadata: Metadata }>]> = [
     ["src/app/(main)/(app)/communities/new/layout.tsx", () => import("@/app/(main)/(app)/communities/new/layout")],
     ["src/app/(main)/(app)/members/layout.tsx", () => import("@/app/(main)/(app)/members/layout")],
-    ["src/app/(main)/(app)/members/mentors/layout.tsx", () => import("@/app/(main)/(app)/members/mentors/layout")],
+    ["src/app/(main)/(app)/members/mentors/layout.tsx", async () => ({ metadata: await (await import("@/app/(main)/(app)/members/mentors/layout")).generateMetadata() })],
     ["src/app/(auth)/auth-error/layout.tsx", () => import("@/app/(auth)/auth-error/layout")],
     ["src/app/(auth)/login/two-factor/layout.tsx", () => import("@/app/(auth)/login/two-factor/layout")],
     ["src/app/(auth)/reset-password/layout.tsx", () => import("@/app/(auth)/reset-password/layout")],
@@ -360,9 +372,9 @@ describe("one title template, no double brand (F-673)", () => {
     expect(titled).toEqual(TITLED_LAYOUTS.map(([file]) => file).sort());
   });
 
-  it("the landing keeps its search-focused title whole without the template suffix", () => {
+  it("the landing's title names the site itself, so the template adds no second brand", () => {
     const src = read("src/app/(main)/(marketing)/welcome/page.tsx");
-    expect(src).toContain('title: "Crypto validator reviews and reputation | Blue Collar Crypto",');
+    expect(src).toContain('title: "Reputation you can’t buy · Blue Collar Crypto",');
     expect(src).toContain("absoluteTitle: true,");
   });
 
@@ -372,9 +384,9 @@ describe("one title template, no double brand (F-673)", () => {
     "src/app/not-found.tsx",
     "src/app/(auth)/login/page.tsx",
     "src/app/(auth)/signup/page.tsx",
-    "src/app/(legal)/cookies/page.tsx",
-    "src/app/(legal)/privacy/page.tsx",
-    "src/app/(legal)/terms/page.tsx",
+    "src/app/(main)/(app)/(info)/cookies/page.tsx",
+    "src/app/(main)/(app)/(info)/privacy/page.tsx",
+    "src/app/(main)/(app)/(info)/terms/page.tsx",
     "src/app/(main)/(app)/page.tsx",
     "src/app/(main)/(app)/communities/page.tsx",
     "src/app/(main)/(app)/explore/page.tsx",
@@ -387,7 +399,7 @@ describe("one title template, no double brand (F-673)", () => {
     "src/app/(main)/(app)/u/[handle]/page.tsx",
     "src/app/(main)/(app)/u/[handle]/about/edit/page.tsx",
     "src/app/(main)/(app)/v/[slug]/a/[id]/page.tsx",
-    "src/app/(main)/(marketing)/for-validators/page.tsx",
+    "src/app/(main)/(app)/(info)/for-validators/page.tsx",
     "src/lib/og/entity-metadata.ts",
     "src/lib/og/group-metadata.ts",
     "src/lib/og/post-metadata.ts",

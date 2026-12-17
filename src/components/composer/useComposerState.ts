@@ -32,6 +32,7 @@ import {
   type GroupPostVisibility,
   type HallFeedChannel,
   type MentionSearchCandidate,
+  MENTION_TOKEN_RE,
 } from "@/lib/api/types";
 
 import { useInlineComposerSubmit } from "./useComposerSubmit";
@@ -575,17 +576,6 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
 // ─────────────────────────────────────────────────────────────────────
 // §3.3.12 — mention helpers (Phase 1d)
 // ─────────────────────────────────────────────────────────────────────
-
-/**
- * Wire-format token regex. Mirrors PeepSo's parser
- * (peepso/classes/tags.php#L77) so what we extract here matches
- * what the server's MentionExtractor / Tags::after_save_post
- * extract on write.
- *
- * findMentionRanges only needs the match boundaries; the two capture
- * groups (user id, display name) feed contentAsPlainText.
- */
-const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
 /**
  * Walk the textarea value and emit `[start, end)` offsets of every

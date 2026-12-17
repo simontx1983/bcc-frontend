@@ -60,7 +60,7 @@ export function AboutBlogsCard({
                   href={item.links.self as Route}
                   className="flex min-h-[44px] flex-col justify-center py-2 hover:underline"
                 >
-                  <span className="bcc-stencil text-[16px] leading-tight text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4">
+                  <span className="bcc-stencil break-words text-[16px] leading-tight text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4">
                     {title !== "" ? title : "Untitled post"}
                   </span>
                   {when !== "" && (

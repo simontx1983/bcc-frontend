@@ -183,7 +183,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
                 onClick={() => {
                   void query.refetch();
                 }}
-                className="bcc-mono text-[10px] tracking-[0.18em] text-blueprint hover:underline"
+                className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-accent-text hover:underline"
               >
                 Refresh the floor →
               </button>
@@ -260,7 +260,7 @@ function BlockSection({ label, viewAllHref, children }: BlockSectionProps) {
         {viewAllHref !== null && (
           <Link
             href={viewAllHref}
-            className="bcc-mono shrink-0 text-[10px] tracking-[0.16em] text-blueprint hover:underline"
+            className="bcc-mono shrink-0 text-[10px] tracking-[0.16em] text-bcc-accent-text hover:underline"
           >
             View all →
           </Link>
