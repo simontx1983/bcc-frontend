@@ -149,7 +149,7 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No one is waiting to join.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-rounded-bcc-lg border border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
             <JoinRequestRow key={item.id} groupId={groupId} item={item} onDone={setDone} />
           ))}
@@ -277,7 +277,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No outstanding invitations.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-rounded-bcc-lg border border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
             <OutstandingInviteRow key={item.id} groupId={groupId} item={item} />
           ))}
@@ -343,7 +343,7 @@ function InvitePicker({ groupId }: { groupId: number }) {
         ) : people.length === 0 ? (
           <p className="font-serif text-bcc-text-secondary">No members match.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-bcc-rounded-bcc-lg border border border-bcc-border">
+          <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
             {people.map((m) => (
               <InviteCandidateRow
                 key={m.id}

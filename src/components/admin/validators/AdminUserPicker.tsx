@@ -160,7 +160,7 @@ export function AdminUserPicker({
         id={listboxId}
         aria-label="Members"
         hidden={!open}
-        className="flex flex-col rounded-bcc-lg border border-bcc-border bg-bcc-surface-raised"
+        className="flex flex-col overflow-hidden rounded-bcc-lg border border-bcc-border bg-bcc-surface-raised"
       >
         {open &&
           (search.isError ? (

@@ -427,7 +427,7 @@ export function GlobalSearch({
           setScope(v === "all" ? undefined : (v as SuggestionKind));
           setOpen(true);
         }}
-        className="bcc-mono shrink-0 rounded-full border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)]"
+        className="bcc-mono shrink-0 rounded-bcc-md border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)]"
       >
         {SCOPE_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
