@@ -172,10 +172,10 @@ function HallCard({ item }: { item: HallItem }) {
         somewhere worth opening — and that is true on day one, because the
         on-chain indexers already populated it.
       */}
-      {(item.validator_count > 0 || item.collection_count > 0) && (
+      {((item.validator_count ?? 0) > 0 || item.collection_count > 0) && (
         <p className="bcc-mono mt-2 text-[10px] text-bcc-text-secondary">
           {[
-            item.validator_count > 0
+            item.validator_count !== null && item.validator_count > 0
               ? `${item.validator_count.toLocaleString()} validator${item.validator_count === 1 ? "" : "s"}`
               : null,
             item.collection_count > 0

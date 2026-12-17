@@ -10,10 +10,9 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 /**
  * (marketing) — the guest landing page's shell. Bare, full-bleed, no
  * AppShell sidebars — a slim header (logo + palette + Join/Sign in) instead
- * of the full SiteHeader. Modeled on (legal)'s shell: same blur-layer header
- * pattern, and `.bcc-marketing-shell` opts the body out of AppShell's
- * per-column scroll lock the same way `.bcc-legal-shell` does (see
- * globals.css) — the landing scrolls natively, full-bleed.
+ * of the full SiteHeader. `.bcc-marketing-shell` opts the body out of
+ * AppShell's per-column scroll lock (see globals.css) — the landing scrolls
+ * natively, full-bleed.
  *
  * Button order/grammar matches SiteHeader's signed-out state: primary CTA
  * first (left), ghost Sign In second (right) — the landing previously had
@@ -92,6 +91,7 @@ export default function MarketingLayout({
             <Link href="/who-we-are" className={`${HIT_AREA_44} bcc-legal-link`}>Who We Are</Link>
             <Link href="/explore" className={`${HIT_AREA_44} bcc-legal-link`}>Explore</Link>
             <Link href="/communities" className={`${HIT_AREA_44} bcc-legal-link`}>Communities</Link>
+            <Link href="/education" className={`${HIT_AREA_44} bcc-legal-link`}>Education</Link>
             <Link href="/for-validators" className={`${HIT_AREA_44} bcc-legal-link`}>For validators</Link>
           </nav>
           <CopyrightMark />

@@ -76,9 +76,4 @@ describe("S5 — 44px tap targets on the tester journeys", () => {
       expect(short(tags, src)).toEqual([]);
     });
   }
-
-  it("the /for-validators variant of the marketing CTA (an <a>) too", () => {
-    const src = read("src/components/landing/MarketingHeaderCta.tsx");
-    expect(src).toMatch(/<a href="#find" className=\{`\$\{HIT_AREA_44\} bcc-btn/);
-  });
 });

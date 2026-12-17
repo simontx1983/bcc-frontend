@@ -636,7 +636,6 @@
      (per-column scroll, lock stays); .bcc-detail-shell only mounts on the
      bare mobile branch. */
   body:has(.bcc-minimal-shell),
-  body:has(.bcc-legal-shell),
   body:has(.bcc-detail-shell),
   body:has(.bcc-marketing-shell) {
     overflow: auto;
@@ -649,12 +648,10 @@
      viewport and `html` (not `body`) becomes the actual scrolling
      element — styling body::-webkit-scrollbar-thumb has no effect on
      the real, visible scrollbar; it has to target html here. */
-  html:has(.bcc-legal-shell),
   html:has(.bcc-detail-shell),
   html:has(.bcc-marketing-shell) {
     scrollbar-color: var(--bcc-scrollbar-thumb) var(--bcc-scrollbar-track);
   }
-  html:has(.bcc-legal-shell)::-webkit-scrollbar-thumb,
   html:has(.bcc-detail-shell)::-webkit-scrollbar-thumb,
   html:has(.bcc-marketing-shell)::-webkit-scrollbar-thumb {
     background: var(--bcc-scrollbar-thumb);
@@ -1485,7 +1482,8 @@
     color: var(--bcc-text-secondary);
     transition: color 150ms ease;
   }
-  .bcc-legal-link:hover {
+  .bcc-legal-link:hover,
+  .bcc-legal-link[aria-current="page"] {
     color: var(--bcc-text);
   }
 }

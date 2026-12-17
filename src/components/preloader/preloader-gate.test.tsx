@@ -234,6 +234,6 @@ describe("wiring", () => {
   });
 
   it("the Cookies page lists the session flag", () => {
-    expect(read("src/app/(legal)/cookies/page.tsx")).toMatch(/name: "Intro animation flag", type: "Session storage"/);
+    expect(read("src/app/(main)/(app)/(info)/cookies/page.tsx")).toMatch(/name: "Intro animation flag", type: "Session storage"/);
   });
 });

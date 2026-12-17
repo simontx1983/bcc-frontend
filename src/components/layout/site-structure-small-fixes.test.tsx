@@ -82,11 +82,11 @@ function primaryNavLabels(): string[] {
 }
 
 describe("4. the nav hides signed-in-only pages from guests", () => {
-  it("navGroupsFor: both groups for a member; the four public sections for a guest", () => {
+  it("navGroupsFor: both groups for a member; the five public sections for a guest", () => {
     expect(navGroupsFor(true)).toEqual([PRIMARY_NAV, MEMBER_NAV]);
     const guest = navGroupsFor(false).flat().map((item) => item.label);
     for (const label of SIGNED_IN_ONLY) expect(guest).not.toContain(label);
-    expect(guest).toEqual(["Home", "Explore", "Members", "Communities"]);
+    expect(guest).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
     // Disputes is no primary item for anyone now; members reach it as My cases.
     expect(navGroupsFor(true).flat().map((item) => item.label)).not.toContain("Disputes");
   });
