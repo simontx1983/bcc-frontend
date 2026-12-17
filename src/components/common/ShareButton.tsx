@@ -33,7 +33,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ShareIcon } from "@/components/feed/actionIcons";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 interface ShareButtonProps {
   /**
@@ -176,13 +176,15 @@ export function ShareButton({ path, title, ariaLabel }: ShareButtonProps) {
   };
 
   return (
-    <div style={{ position: "relative" }}>
+    // `flex`, so the wrapper is exactly as tall as the button and the two sit
+    // on one line with the header's other buttons.
+    <div className="relative flex">
       <button
         ref={anchorRef}
         type="button"
-        // .bcc-btn draws 39px tall; the invisible ::before makes the tap
-        // target 44px without changing the look (F-355).
-        className={`bcc-btn bcc-btn-ghost ${HIT_AREA_44}`}
+        // The quiet role, the header row's own size. It was `.bcc-btn` alone:
+        // 39px tall with tighter lettering than the buttons beside it.
+        className={BUTTON_ROLE.quiet}
         aria-label={label}
         {...(!nativeShare
           ? { "aria-haspopup": "menu" as const, "aria-expanded": open }
@@ -202,7 +204,9 @@ export function ShareButton({ path, title, ariaLabel }: ShareButtonProps) {
           style={{
             position: "absolute",
             top: "calc(100% + 8px)",
-            right: 0,
+            // Share is the first button in the header's row, at the page's
+            // left edge, so the menu opens to the right.
+            left: 0,
             width: 220,
             borderRadius: "var(--bcc-radius-lg)",
             padding: 8,

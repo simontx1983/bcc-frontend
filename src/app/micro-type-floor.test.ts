@@ -223,7 +223,6 @@ const SUB_FLOOR: Record<string, number> = {
   "src/components/composer/GifPicker.tsx": 1,
   "src/components/creator/CreatorGallery.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 2,
-  "src/components/entity/LockedStreamPanel.tsx": 3,
   "src/components/entity/panels/CardReviewsPanel.tsx": 1,
   "src/components/entity/panels/CardWatchersPanel.tsx": 1,
   "src/components/feed/CommentGifPicker.tsx": 1,

@@ -621,7 +621,7 @@ function ConfirmationStep({
             null (so it never showed) printed as a path, not a link. /u/me
             resolves to the viewer's own profile; the announcement line
             says where, instead of reading like a dead link. */}
-        <li>· Post your first announcement from this page&apos;s Announcements tab.</li>
+        <li>· Post your first announcement from this page.</li>
         <li>
           ·{" "}
           <Link href="/u/me" className="text-bcc-text underline underline-offset-2">

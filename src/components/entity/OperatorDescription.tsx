@@ -13,6 +13,7 @@ import type { Route } from "next";
 import { useId, useState } from "react";
 
 import { DETAIL_CONTAINER } from "@/components/detail/DetailLayout";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ownerRows } from "@/components/operator/owner-rows";
 import { useMyValidatorClaims } from "@/hooks/useValidatorTeamsEntry";
 import type { Card } from "@/lib/api/types";
@@ -23,8 +24,8 @@ import {
   readOperatorText,
 } from "@/lib/validators/operator-description";
 
-const LINK_CLASS =
-  "inline-flex min-h-[44px] items-center text-[15px] text-bcc-text underline underline-offset-4";
+/** A 44px tap area around the line, not a 44px box, so the panel's padding stays even below it. */
+const LINK_CLASS = `${HIT_AREA_44} mt-3 inline-block text-[15px] text-bcc-text underline underline-offset-4`;
 
 export function OperatorDescription({ card, viewerAuthed }: { card: Card; viewerAuthed: boolean }) {
   if (card.card_kind !== "validator" || card.is_claimed !== true) return null;

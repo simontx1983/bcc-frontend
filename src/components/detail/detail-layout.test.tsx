@@ -60,7 +60,9 @@ vi.mock("@/components/groups/GroupMembersStrip", () => ({ GroupMembersStrip: () 
 vi.mock("@/components/groups/GroupMembershipStrip", () => ({ GroupMembershipStrip: () => <button type="button">Join</button> }));
 vi.mock("@/components/groups/GroupTabs", () => ({ GroupTabs: () => <nav data-testid="tabs" /> }));
 
-const { DetailBody, DetailHeader, DetailPage, SideBlock, headerNameFontSize } = await import("@/components/detail/DetailLayout");
+const { DetailBody, DetailHeader, DetailPage, SideBlock, headerNameFontSize, headerStatsColumns } = await import(
+  "@/components/detail/DetailLayout"
+);
 const { GroupDetailShell } = await import("@/components/groups/GroupDetailShell");
 
 afterEach(cleanup);
@@ -109,7 +111,7 @@ describe("1. DetailHeader", () => {
     );
     expect(headerStats(container)).toEqual(["Trust", "Members"]);
     // The column rule follows what's shown: two counts, two across.
-    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-2");
+    expect(container.querySelector("header dl")?.className).toContain(headerStatsColumns(2));
   });
 
   it("only zero counts: no strip at all", () => {
@@ -160,7 +162,7 @@ describe("1. DetailHeader", () => {
     expect(h1.textContent).toBe("東京バリデーターノード Akash");
   });
 
-  it("the name has its row to itself: Share sits on the kind line, the column is a size container", () => {
+  it("the name has its row to itself, in a size container; the buttons come under it", () => {
     render(
       <DetailHeader
         avatar={null}
@@ -174,14 +176,98 @@ describe("1. DetailHeader", () => {
     );
     const share = screen.getByRole("button", { name: "Share" });
     const h1 = screen.getByRole("heading", { level: 1 });
-    const kindLine = screen.getByText("VALIDATOR").parentElement;
-    expect(kindLine?.contains(share)).toBe(true);
-    expect(h1.parentElement?.contains(share)).toBe(true); // same column…
-    expect(kindLine?.contains(h1)).toBe(false); // …but not the name's row
     const column = h1.parentElement as HTMLElement;
     expect(column.style.containerType).toBe("inline-size");
-    // From md up the identity asks for 26rem, so long actions wrap below it.
-    expect(column.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "flex-1", "md:basis-[26rem]"]));
+    expect(column.contains(share)).toBe(false);
+    // Share and the page's own actions are items of ONE row, Share first
+    // (project owner, 2026-12-17: Share sat up beside the kind word).
+    const row = share.closest("[data-header-actions]") as HTMLElement;
+    expect(Array.from(row.children).map((el) => el.textContent)).toEqual(["Share", "Watch"]);
+    expect(h1.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // From md up the whole identity asks for the avatar and the name's 26rem,
+    // so an aside drops below it rather than squeeze the name.
+    expect((row.parentElement as HTMLElement).className.split(" ")).toEqual(
+      expect.arrayContaining(["min-w-0", "flex-1", "md:basis-[31.25rem]"]),
+    );
+  });
+
+  it("no row at all when the page offers no button", () => {
+    const { container } = render(<DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="P" handle="p" />);
+    expect(container.querySelector("[data-header-actions]")).toBeNull();
+  });
+
+  it("the row puts every note under itself, whichever button it belongs to", () => {
+    render(
+      <DetailHeader
+        avatar={null}
+        kind="VALIDATOR"
+        kindColor="x"
+        name="P"
+        handle="p"
+        actions={
+          <>
+            <button type="button" aria-describedby="why">Message</button>
+            <p id="why">Sign in to send a message.</p>
+            <button type="button">Watch</button>
+          </>
+        }
+      />,
+    );
+    const row = screen.getByRole("button", { name: "Message" }).closest("[data-header-actions]") as HTMLElement;
+    const classes = row.className.split(" ");
+    // Centred on one line; a full-width break after the last button, and the
+    // notes after the break. jsdom has no layout, so the rule is what's pinned.
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "flex", "flex-wrap", "items-center", "gap-2",
+        "after:order-1", "after:basis-full", "[&_p]:order-2", "[&_p]:mt-0",
+      ]),
+    );
+    expect(screen.getByRole("button", { name: "Message" })).toHaveAccessibleDescription("Sign in to send a message.");
+  });
+
+  it("the counts box is as wide as its counts: the same fixed width each, never stretched", () => {
+    for (const count of [1, 2, 3, 4, 5, 6]) {
+      const columns = headerStatsColumns(count).split(" ");
+      // Phones: up to three in a row, then two across. From sm: one row.
+      expect(columns).toEqual([
+        `grid-cols-[repeat(${count <= 3 ? count : 2},minmax(0,8.75rem))]`,
+        `sm:grid-cols-[repeat(${count},minmax(0,8.75rem))]`,
+      ]);
+    }
+    const { container } = render(
+      <DetailHeader avatar={null} kind="VALIDATOR" kindColor="x" name="N" handle="n" stats={[members]} />,
+    );
+    const box = container.querySelector("header dl") as HTMLElement;
+    expect(box.className.split(" ")).toEqual(expect.arrayContaining(["w-fit", "max-w-full"]));
+    expect(box.className).not.toMatch(/(^| )(w-full|max-w-\[)/);
+  });
+
+  it("a section goes between the buttons and the counts; an aside beside the identity", () => {
+    const { container } = render(
+      <DetailHeader
+        avatar={null}
+        kind="VALIDATOR"
+        kindColor="x"
+        name="N"
+        handle="n"
+        actions={<button type="button">Watch</button>}
+        aside={<div data-testid="aside" />}
+        section={<div data-testid="section" />}
+        stats={[members]}
+      />,
+    );
+    const inOrder = [
+      screen.getByRole("button", { name: "Watch" }),
+      screen.getByTestId("aside"),
+      screen.getByTestId("section"),
+      container.querySelector("header dl") as HTMLElement,
+    ];
+    inOrder.reduce((before, after) => {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      return after;
+    });
+    expect(screen.getByTestId("section").parentElement?.tagName).toBe("HEADER");
   });
 
   it("a long handle stays on one line, cut with an ellipsis", () => {
@@ -197,7 +283,7 @@ describe("1. DetailHeader", () => {
       <DetailHeader avatar={null} kind="COMMUNITY" kindColor="x" name="N" handle="n" stats={[members, access, blank, posts]} />,
     );
     expect(headerStats(container)).toEqual(["Members", "Posts (7d)"]);
-    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-2");
+    expect(container.querySelector("header dl")?.className).toContain(headerStatsColumns(2));
   });
 
   it("no '@' line for a page with no handle", () => {
@@ -286,7 +372,9 @@ describe("3. a Hall on the shared layout", () => {
     expect(screen.getByText("CHAIN HALL")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set as primary" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    // A Hall's own controls are buttons: one row with Share.
+    const row = screen.getByRole("button", { name: "Share" }).closest("[data-header-actions]");
+    expect(row).toContainElement(screen.getByRole("button", { name: "Set as primary" }));
   });
 
   it("an unreadable posts count is left out of the header, never a 0", () => {
@@ -319,7 +407,8 @@ describe("4. any other community", () => {
     const { container } = render(<GroupDetailShell group={group(communityCard([members, posts, active, access], "user"))} />);
     expect(headerStats(container)).toEqual(["Posts (7d)", "Active", "Members"]);
     expect(screen.getAllByText("Open to all")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Join" })).toBeInTheDocument();
+    // The membership strip is a panel, not a button: beside the identity.
+    expect(screen.getByRole("button", { name: "Join" }).closest("[data-header-actions]")).toBeNull();
   });
 
   it("a trust-gated group reads its gate, as the card back does", () => {

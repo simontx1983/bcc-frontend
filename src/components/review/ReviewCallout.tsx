@@ -177,7 +177,7 @@ export function ReviewCallout({
           // The quiet role: removing your own review is a low-emphasis
           // undo, dimmed by BUTTON_LOCKED while it runs. It was a cream
           // cardstock slab on the theme surface (UI audit A9).
-          className={`${buttonRoleClass("quiet", removing)} mt-4`}
+          className={buttonRoleClass("quiet", removing)}
         >
           {removing ? "REMOVING…" : "REMOVE YOUR REVIEW"}
         </button>
@@ -213,7 +213,7 @@ export function ReviewCallout({
         // The secondary role; locked, the shared gated look on the roles'
         // base, with the reason under it. It was a cream cardstock slab on
         // the theme surface (UI audit A9).
-        className={`${enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`} mt-4`}
+        className={enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`}
       >
         WRITE A REVIEW
       </button>
