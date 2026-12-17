@@ -38,7 +38,7 @@ export function PhotoPicker({
           src={previewUrl}
           alt=""
           decoding="async"
-          className="h-24 w-24 rounded-sm border border-cardstock-edge/40 object-cover"
+          className="h-24 w-24 rounded-bcc-md border border-cardstock-edge/40 object-cover"
         />
         <button
           type="button"
@@ -69,7 +69,7 @@ export function PhotoPicker({
           maxLength={PHOTO_ALT_MAX_LENGTH}
           rows={2}
           disabled={disabled}
-          className="font-serif resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-[13px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
+          className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-[13px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
           placeholder="e.g. Phillip standing under the BCC banner holding the demo board."
         />
         {/*

@@ -406,7 +406,7 @@ function MemberRow({ card }: { card: Card }) {
 
         {hasRank && (
           <span
-            className="bcc-mono shrink-0 border border-bcc-border bg-bcc-surface-raised px-2 py-0.5 text-bcc-text"
+            className="bcc-mono shrink-0 rounded-full border border-bcc-border bg-bcc-surface-raised px-2 py-0.5 text-bcc-text"
             style={{ fontSize: "9px", letterSpacing: "0.18em" }}
             aria-label={`Rank: ${rankLabel}`}
           >

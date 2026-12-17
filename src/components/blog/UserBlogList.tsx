@@ -205,14 +205,14 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
       <header className="flex flex-col gap-2 border-b border-bcc-border pb-3">
         <div className="flex flex-wrap items-center gap-2">
           {category !== null && (
-            <span className="bcc-mono border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
+            <span className="bcc-mono rounded-full border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
               {(CATEGORY_LABELS[category] ?? category).toUpperCase()}
             </span>
           )}
           {chainTags.map((c) => (
             <span
               key={c.slug}
-              className="bcc-mono inline-flex items-center gap-1 border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text"
+              className="bcc-mono inline-flex items-center gap-1 rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text"
               style={c.color !== null ? { borderColor: c.color, color: c.color } : { borderColor: "var(--bcc-border)", color: "var(--bcc-text-secondary)" }}
             >
               {c.name.toUpperCase()}

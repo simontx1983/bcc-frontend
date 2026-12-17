@@ -25,7 +25,7 @@ export function HiddenFromProfileMarker({
   if (prefKeys.every((key) => isSectionPrefShown(data, key))) return null;
   return (
     <span
-      className="bcc-mono inline-flex shrink-0 items-center rounded-sm border border-bcc-border px-2 py-0.5 text-[10px] uppercase tracking-[0.16em] text-bcc-text-secondary"
+      className="bcc-mono inline-flex shrink-0 items-center rounded-full border border-bcc-border px-2 py-0.5 text-[10px] uppercase tracking-[0.16em] text-bcc-text-secondary"
       data-testid="hidden-from-profile"
     >
       Hidden from your profile

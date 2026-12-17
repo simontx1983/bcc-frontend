@@ -39,7 +39,7 @@ export function EvidenceRef({ value, copyLabel, onCopy }: EvidenceRefProps) {
         type="button"
         onClick={onCopy}
         aria-label={copyLabel}
-        className="bcc-mono min-h-[44px] shrink-0 border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-bcc-border-strong hover:text-bcc-text"
+        className="bcc-mono min-h-[44px] shrink-0 border-2 rounded-bcc-md border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-bcc-border-strong hover:text-bcc-text"
       >
         Copy
       </button>

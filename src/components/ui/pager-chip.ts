@@ -29,7 +29,7 @@ export const PAGER_NAV_CLASS =
  * which is the reason unavailable chips are kept in the layout at all.
  */
 export const PAGER_CHIP_CLASS =
-  "bcc-mono inline-flex min-h-[36px] items-center border-2 border-bcc-border px-3 py-1.5 transition motion-reduce:transition-none hover:border-bcc-border-strong hover:text-bcc-text";
+  "bcc-mono inline-flex min-h-[36px] items-center border-2 rounded-bcc-md border-bcc-border px-3 py-1.5 transition motion-reduce:transition-none hover:border-bcc-border-strong hover:text-bcc-text";
 
 /** Matches the previous `disabled:opacity-40`, now keyed on availability. */
 export const PAGER_CHIP_UNAVAILABLE = " opacity-40";

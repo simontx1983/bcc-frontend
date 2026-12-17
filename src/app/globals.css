@@ -1171,6 +1171,11 @@
     display: flex;
     gap: 8px;
   }
+  /* The pair is as tall as the icon buttons beside it (36px), so the
+     header's right side reads as one row. */
+  .bcc-header-guest-actions .bcc-btn-sm {
+    min-height: 36px;
+  }
   @media (max-width: 389px) {
     .bcc-header-guest-actions {
       gap: 4px;
@@ -1522,7 +1527,9 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     cursor: pointer;
-    border: none;
+    /* Every role carries the same border box (transparent on the filled
+       ones), so a ghost beside a primary is the same height, not 2px taller. */
+    border: 1.5px solid transparent;
     text-decoration: none;
     transition: background var(--bcc-transition-fast),
                 color var(--bcc-transition-fast),
@@ -1570,7 +1577,7 @@
   .bcc-btn-ghost {
     background: transparent;
     color: var(--bcc-text-secondary);
-    border: 1px solid var(--bcc-border);
+    border: 1.5px solid var(--bcc-border);
   }
   /* Hover on a WORKING quiet button strengthens the EDGE; it never fills.
      Grey (--bcc-surface-hover) means a button is locked, under the pointer
@@ -1741,7 +1748,7 @@
   .bcc-btn-sm {
     padding: 5px 12px;
     font-size: 11px;
-    border-radius: var(--bcc-radius-sm);
+    border-radius: var(--bcc-radius-md);
   }
 
 }
@@ -3152,7 +3159,8 @@
   /* Card front bio (structure A row 16). The 108px crest stays (Phillip,
      2026-11-24), so the bio is clamped to the height the portrait can
      give before the crest would clip. Measured on live cards, at these
-     exact metrics (13px, line-height 1.4, 6px top padding):
+     exact metrics (13px, line-height 1.4, 6px top and 4px bottom padding; the bottom keeps
+     descenders off the rule below):
        316×440 — a validator card (28px on-chain strip): room for 1 line;
                  every other card: 3 lines.
        ≤380px viewport (the narrow card below, 296×412 or smaller) — the
@@ -3164,7 +3172,7 @@
     z-index: 1;
     flex-shrink: 0;
     margin: 0;
-    padding: 6px 16px 0;
+    padding: 6px 16px 4px;
     font-size: 13px;
     line-height: 1.4;
     text-align: center;
@@ -4790,17 +4798,12 @@
 .bcc-tour-pop-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bcc-tour-pop.is-center .bcc-tour-pop-foot { justify-content: center; flex-direction: row-reverse; }
 .bcc-tour-pop-nav { display: flex; align-items: center; gap: 8px; }
-.bcc-tour-pop-skip { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; background: none; border: none; color: var(--bcc-text-secondary); cursor: pointer; padding: 6px 2px; }
+.bcc-tour-pop-skip { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; background: none; border: none; color: var(--bcc-text-secondary); cursor: pointer; min-height: 44px; padding: 0 8px; border-radius: var(--bcc-radius-md); }
 .bcc-tour-pop-skip:hover { color: var(--bcc-text); text-decoration: underline; text-underline-offset: 3px; }
 .bcc-tour-pop-dsa { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-family: var(--font-mono), monospace; font-size: 10.5px; letter-spacing: 0.04em; color: var(--bcc-text-secondary); cursor: pointer; }
 .bcc-tour-pop-dsa input { width: 14px; height: 14px; accent-color: var(--bcc-accent); cursor: pointer; }
 .bcc-tour-pop.is-center .bcc-tour-pop-dsa { justify-content: center; }
 
-.bcc-tour-btn { font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--bcc-display-btn-font-sm); padding: var(--bcc-display-btn-pad-sm); border-radius: var(--bcc-display-btn-radius-sm); border: 1.5px solid transparent; cursor: pointer; transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.18s; }
-.bcc-tour-btn-primary { background: var(--bcc-accent); color: var(--bcc-on-accent); box-shadow: 0 4px 14px var(--bcc-accent-glow); }
-.bcc-tour-btn-primary:hover { transform: translateY(-1px); }
-.bcc-tour-btn-ghost { border-color: var(--bcc-border); background: var(--bcc-surface-raised); color: var(--bcc-text); }
-.bcc-tour-btn-ghost:hover { border-color: var(--bcc-accent); color: var(--bcc-accent-text); }
 
 /* Narrow screens: dock the popover to the bottom so placement math never
    strands it off-screen. Spotlight ring still highlights the target. */

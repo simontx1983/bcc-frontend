@@ -821,7 +821,7 @@ function InlineStatusComposer({
             {/* The photo is being made to fit: the comment box's waiting
                 tile, in the preview's own 96px square. */}
             {preparingPhoto && (
-              <div className="flex h-24 w-24 items-center justify-center rounded-sm border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
+              <div className="flex h-24 w-24 items-center justify-center rounded-bcc-md border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
                 <Spinner size={18} />
               </div>
             )}
@@ -843,7 +843,7 @@ function InlineStatusComposer({
                   src={selectedGif.preview_url}
                   alt=""
                   decoding="async"
-                  className="h-24 w-24 rounded-sm border border-[var(--bcc-border)] object-cover"
+                  className="h-24 w-24 rounded-bcc-md border border-[var(--bcc-border)] object-cover"
                 />
                 <button
                   type="button"
@@ -904,7 +904,7 @@ function InlineStatusComposer({
                             : undefined
                         }
                         className={
-                          "rounded-sm border px-3 py-3 text-left transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 " +
+                          "rounded-bcc-md border px-3 py-3 text-left transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 " +
                           (active
                             ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)]"
                             : "border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] " +
@@ -1333,7 +1333,7 @@ function StatusForm({
         rows={3}
         maxLength={STATUS_POST_MAX_LENGTH + 100}
         disabled={mutation.isPending}
-        className="bcc-mono min-h-[72px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60"
+        className="bcc-mono min-h-[72px] w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1509,7 +1509,7 @@ function ReviewForm({
                 onClick={() => setGrade(opt.key)}
                 aria-pressed={active}
                 className={
-                  "rounded-sm border px-3 py-3 text-left transition " +
+                  "rounded-bcc-md border px-3 py-3 text-left transition " +
                   (active
                     ? "border-[var(--bcc-accent-indicator)] bg-bcc-surface-hover"
                     : "border-bcc-border bg-bcc-surface-hover hover:border-bcc-border-strong")
@@ -1551,7 +1551,7 @@ function ReviewForm({
           rows={6}
           maxLength={REVIEW_BODY_MAX_LENGTH + 200}
           disabled={pending}
-          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
+          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
         />
         <p className={`bcc-mono mt-1 text-[11px] ${counterTone}`}>
           {length} / {REVIEW_BODY_MAX_LENGTH}

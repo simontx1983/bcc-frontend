@@ -159,8 +159,11 @@ describe("1. the roles stay on the button system", () => {
     expect(classes).toEqual(expect.arrayContaining(["disabled:opacity-100", "disabled:pointer-events-auto"]));
     const css = read("src/app/globals.css");
     expect(css).toMatch(/\.bcc-btn:disabled \{\s*opacity: 0\.45;\s*cursor: not-allowed;\s*pointer-events: none;/);
-    // `.bcc-btn` sets `border: none`, which is why the gated edge sets its style.
-    expect(css).toMatch(/\.bcc-btn \{[^}]*border: none;/);
+    // `.bcc-btn` carries a transparent border on every role (so a ghost and a
+    // primary side by side are the same height); the gated edge sets its own
+    // colour and keeps its 1px width.
+    expect(css).toMatch(/\.bcc-btn \{[^}]*border: 1\.5px solid transparent;/);
+    expect(css).not.toMatch(/\.bcc-btn \{[^}]*border: none;/);
   });
 
   it("a plain module, so server components can use it", () => {
@@ -478,7 +481,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx": 1,
   "src/app/(main)/(app)/me/validator-pages/page.tsx": 2,
   // Paper: SHOW ALL MEMBERS and CLEAR REFINEMENT in the empty states; a chip: the refine FilterChip.
-  "src/app/(main)/(app)/members/page.tsx": 3,
+  "src/app/(main)/(app)/members/page.tsx": 2,
   // Paper: the not-found state's back link (§5.3 B).
   "src/app/(main)/(app)/messages/[id]/page.tsx": 1,
   // Paper: the signed-out, error and empty states' links (§5.3 B).

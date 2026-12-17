@@ -204,7 +204,7 @@ function ViewerBadge({ membership }: { membership: HallItem["viewer_membership"]
   if (membership.is_primary) {
     return (
       <span
-        className="bcc-mono rounded-sm px-2 py-0.5 text-[9px] tracking-[0.18em]"
+        className="bcc-mono rounded-full px-2 py-0.5 text-[9px] tracking-[0.18em]"
         style={{
           // No verified tint behind verified text — the tint is decorative,
           // and on a dark surface it lifts the background enough to drag this
@@ -219,7 +219,7 @@ function ViewerBadge({ membership }: { membership: HallItem["viewer_membership"]
   }
   return (
     <span
-      className="bcc-mono rounded-sm px-2 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-secondary"
+      className="bcc-mono rounded-full px-2 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-secondary"
       style={{
         background: "var(--bcc-surface-hover)",
         border: "1px solid var(--bcc-border)",

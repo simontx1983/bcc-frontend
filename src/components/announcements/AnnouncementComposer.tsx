@@ -109,7 +109,7 @@ function toUtcWireInstant(instant: Date): string {
 /** A field's label and its box, as the blog composer draws them. */
 const LABEL = "bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary";
 const FIELD =
-  "w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-60";
+  "w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-60";
 
 export function AnnouncementComposer({
   onClose,

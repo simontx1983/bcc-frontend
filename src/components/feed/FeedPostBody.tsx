@@ -61,7 +61,7 @@ export function ReviewBody({ body }: { body: Record<string, unknown> }) {
       <div className="flex flex-wrap items-baseline gap-2">
         {tone !== undefined && (
           <span
-            className="bcc-mono rounded-sm px-2 py-0.5 text-[10px] tracking-[0.18em]"
+            className="bcc-mono rounded-full px-2 py-0.5 text-[10px] tracking-[0.18em]"
             style={{
               color:      tone.accent,
               background: "var(--bcc-surface-hover)",
@@ -126,7 +126,7 @@ export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
       {(category !== null || chainTags.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
           {category !== null && (
-            <span className="bcc-mono border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
+            <span className="bcc-mono rounded-full border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
               {(FEED_CATEGORY_LABELS[category] ?? category).toUpperCase()}
             </span>
           )}

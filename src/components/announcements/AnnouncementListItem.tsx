@@ -80,14 +80,14 @@ export function AnnouncementListItem({
 
       {/* The colour goes on the link itself: an unclassed <a> takes the
           global link colour, not the heading's. */}
-      <h4 className="bcc-stencil" style={{ fontSize: "22px", lineHeight: 1.1 }}>
+      <h3 className="bcc-stencil" style={{ fontSize: "22px", lineHeight: 1.1 }}>
         <Link
           href={links.self as Route}
           className={`text-bcc-text ${titleIsTheLink ? "underline decoration-1 underline-offset-4" : "hover:underline"}`}
         >
           {title}
         </Link>
-      </h4>
+      </h3>
 
       {/* Summary is a required, operator-written field — never derived
           from the body, so it is safe to show verbatim as plain text. */}

@@ -260,7 +260,7 @@ export default function CreateCommunityPage() {
             >
               <span>CHAIN TAG</span>
               <span
-                className="bcc-mono cursor-help rounded-sm border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety"
+                className="bcc-mono cursor-help rounded-full border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety"
                 title="Chain tag locks at creation and can't be updated or changed later."
                 aria-label="Chain tag locks at creation and can't be updated or changed later."
               >
@@ -382,7 +382,7 @@ export default function CreateCommunityPage() {
           <div className="flex items-center justify-end gap-3 border-t border-cardstock-edge/40 pt-5">
             <Link
               href="/communities"
-              className="bcc-mono rounded-sm px-4 py-2 text-[11px] tracking-[0.16em] text-ink-soft hover:text-ink"
+              className="bcc-mono rounded-bcc-md px-4 py-2 text-[11px] tracking-[0.16em] text-ink-soft hover:text-ink"
             >
               CANCEL
             </Link>
@@ -403,7 +403,7 @@ export default function CreateCommunityPage() {
               // halves back to the resting pair, because disabled:hover:bg-
               // safety already pins the ground and a lone hover:text-cardstock
               // would otherwise land cream on orange again.
-              className="bcc-stencil inline-flex items-center gap-2 rounded-sm bg-safety px-5 py-3 text-sm tracking-[0.12em] text-bcc-on-accent transition hover:bg-ink hover:text-cardstock disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-safety disabled:hover:text-bcc-on-accent"
+              className="bcc-stencil inline-flex items-center gap-2 rounded-bcc-md bg-safety px-5 py-3 text-sm tracking-[0.12em] text-bcc-on-accent transition hover:bg-ink hover:text-cardstock disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-safety disabled:hover:text-bcc-on-accent"
             >
               {isSubmitting ? "Creating…" : "Create community"}
             </button>

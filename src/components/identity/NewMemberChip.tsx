@@ -63,7 +63,7 @@ export function NewMemberChip({
   return (
     <span
       className={[
-        "bcc-mono inline-flex items-center gap-1.5 rounded-[3px] border border-dashed border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[var(--bcc-text-secondary)]",
+        "bcc-mono inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[var(--bcc-text-secondary)]",
         sizeStyles.tracking,
         sizeStyles.pad,
         sizeStyles.font,

@@ -306,7 +306,7 @@ export function DetailHeader({
         // The 1px gaps over a border-coloured ground draw the dividers, so
         // they stay right when four or more counts wrap to two rows.
         <dl
-          className={`mt-5 grid w-fit max-w-full gap-px overflow-hidden rounded-[10px] border border-bcc-border bg-bcc-border ${headerStatsColumns(shownStats.length)}`}
+          className={`mt-5 grid w-fit max-w-full gap-px overflow-hidden rounded-bcc-lg border border-bcc-border bg-bcc-border ${headerStatsColumns(shownStats.length)}`}
         >
           {shownStats.map((stat, i) => (
             <div

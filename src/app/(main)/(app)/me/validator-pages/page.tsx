@@ -212,7 +212,7 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         {row.page_slug !== null ? (
           <Link
             href={`/v/${row.page_slug}` as Route}
-            className="bcc-mono inline-block border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+            className="bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
           >
             VIEW PUBLIC PAGE
           </Link>
@@ -250,7 +250,7 @@ function EmptyState() {
       </p>
       <Link
         href={"/explore" as Route}
-        className="bcc-mono mt-5 inline-block border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+        className="bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
       >
         BROWSE VALIDATORS
       </Link>

@@ -74,11 +74,11 @@ describe("AttestationActionCluster in the header's row", () => {
         canReport={allow}
       />,
     );
-    expect(screen.getByRole("button", { name: "VOUCH" })).toHaveAccessibleDescription("Vouch Trust signal. Not a like.");
+    expect(screen.getByRole("button", { name: "VOUCH" })).toHaveAccessibleDescription("Trust signal. Not a like.");
     // The server's hint, verbatim: it names its own action.
     expect(screen.getByRole("button", { name: "BACK" })).toHaveAccessibleDescription("Reach Trusted to back a page.");
     expect(screen.getByRole("button", { name: "REPORT" })).toHaveAccessibleDescription(
-      "Report Moderation flag. Not disagreement.",
+      "Moderation flag. Not disagreement.",
     );
   });
 

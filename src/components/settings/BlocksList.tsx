@@ -256,7 +256,7 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="border-2 border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
+            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
           >
             ← PREV
           </button>
@@ -267,7 +267,7 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
             type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= pagination.total_pages}
-            className="border-2 border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
+            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
           >
             NEXT →
           </button>

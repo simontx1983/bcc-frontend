@@ -286,7 +286,7 @@ export function OpenDisputeModal({
               type="button"
               onClick={onClose}
               disabled={submit.isPending}
-              className="bcc-mono rounded-sm px-4 py-2 text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
+              className="bcc-mono rounded-bcc-md px-4 py-2 text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
             >
               CANCEL
             </button>
@@ -295,7 +295,7 @@ export function OpenDisputeModal({
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
               className={
-                "bcc-stencil rounded-sm px-5 py-2.5 text-[12px] tracking-[0.2em] transition " +
+                "bcc-stencil rounded-bcc-md px-5 py-2.5 text-[12px] tracking-[0.2em] transition " +
                 (canSubmit
                   ? "bg-ink text-cardstock hover:bg-blueprint"
                   : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")

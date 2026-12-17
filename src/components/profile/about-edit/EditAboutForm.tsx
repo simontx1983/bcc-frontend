@@ -245,7 +245,7 @@ export function EditAboutForm({
             rows={4}
             aria-describedby={bioHelpId}
             placeholder="What do you work on?"
-            className="w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
             style={{ fontSize: "16px", lineHeight: 1.55 }}
           />
           {/* No character counter: the server caps the bio in BYTES after

@@ -648,7 +648,7 @@ function AlbumTile({
         {album.privacy !== "public" && (
           <span
             aria-hidden
-            className="bcc-mono pointer-events-none absolute right-2 top-2 border border-bcc-border bg-bcc-surface px-1.5 py-0.5 text-bcc-text"
+            className="bcc-mono pointer-events-none absolute right-2 top-2 rounded-full border border-bcc-border bg-bcc-surface px-1.5 py-0.5 text-bcc-text"
             style={{ fontSize: "9px", letterSpacing: "0.18em" }}
           >
             {album.privacy_label.toUpperCase()}
@@ -821,7 +821,7 @@ function AlbumDetailHeader({
       >
         <span>{album.photo_count} PHOTOS</span>
         {album.privacy !== "public" && (
-          <span className="border border-bcc-border bg-bcc-surface-raised px-1.5 py-0.5 text-bcc-text">
+          <span className="rounded-full border border-bcc-border bg-bcc-surface-raised px-1.5 py-0.5 text-bcc-text">
             {album.privacy_label.toUpperCase()}
           </span>
         )}

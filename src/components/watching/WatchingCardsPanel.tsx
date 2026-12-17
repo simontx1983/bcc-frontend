@@ -302,7 +302,7 @@ function UnresolvedRow({ item }: { item: WatchingItem }) {
           });
         }}
         disabled={unwatch.isPending}
-        className="bcc-mono shrink-0 text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
+        className="bcc-mono inline-flex min-h-6 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
       >
         {unwatch.isPending ? "…" : "UNWATCH"}
       </button>

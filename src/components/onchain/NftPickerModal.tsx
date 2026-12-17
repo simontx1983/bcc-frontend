@@ -173,7 +173,7 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
             <>
               {picker.data.truncated && (
                 <p
-                  className="bcc-mono mb-4 border border-bcc-warning px-3 py-2 text-bcc-text"
+                  className="bcc-mono mb-4 rounded-bcc-lg border border-bcc-warning px-3 py-2 text-bcc-text"
                   style={{ fontSize: "10px", letterSpacing: "0.18em" }}
                 >
                   PARTIAL LIST &middot; SOME WALLETS WERE TRUNCATED FOR THIS
@@ -221,7 +221,7 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
             void handleRefresh();
           }}
           disabled={isRefreshing || picker.isPending}
-          className="bcc-mono border border-bcc-border-strong px-3 py-2 text-[11px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-wait disabled:opacity-50 motion-reduce:transition-none"
+          className="bcc-mono rounded-bcc-md border border-bcc-border-strong px-3 py-2 text-[11px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-wait disabled:opacity-50 motion-reduce:transition-none"
         >
           {isRefreshing ? "REFRESHING…" : "REFRESH HOLDINGS →"}
         </button>
@@ -452,7 +452,7 @@ function NftPickerEmpty() {
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/u/me?tab=account"
-          className="bcc-stencil border-2 border-bcc-text px-4 py-2 text-[11px] tracking-[0.2em] text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
+          className="bcc-stencil border-2 rounded-bcc-md border-bcc-text px-4 py-2 text-[11px] tracking-[0.2em] text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
         >
           LINK A WALLET →
         </Link>

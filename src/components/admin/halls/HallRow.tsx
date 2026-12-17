@@ -21,7 +21,7 @@ import { ADMIN_OUTLINE_BUTTON_CLASS } from "@/components/admin/validators/form-c
 import type { AdminHall, UpdateAdminHallResponse } from "@/lib/api/types";
 
 const KIND_CHIP_CLASS =
-  "bcc-mono inline-flex shrink-0 items-center rounded-sm border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text";
+  "bcc-mono inline-flex shrink-0 items-center rounded-full border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text";
 
 function None() {
   return <span className="font-serif italic text-bcc-text-secondary">None</span>;

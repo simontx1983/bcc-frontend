@@ -84,7 +84,6 @@ const CSS_CONSUMERS = [
   ".bcc-ldg-btn-primary",
   ".bcc-onb-btn-primary",
   ".bcc-onb-opt-toggle.is-off",
-  ".bcc-tour-btn-primary",
 ] as const;
 
 const TSX_CONSUMERS = [
@@ -188,8 +187,8 @@ describe("contrast: every accent x state x theme combination", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("the reconciled consumer set", () => {
-  it("covers exactly 9 CSS rules and 3 components", () => {
-    expect(CSS_CONSUMERS).toHaveLength(9);
+  it("covers exactly 8 CSS rules and 3 components", () => {
+    expect(CSS_CONSUMERS).toHaveLength(8);
     expect(TSX_CONSUMERS).toHaveLength(3);
   });
 

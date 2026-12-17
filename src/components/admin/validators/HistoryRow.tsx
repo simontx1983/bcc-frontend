@@ -65,7 +65,7 @@ export function HistoryRow({ item, onCopyRef }: HistoryRowProps) {
     <li className="bcc-panel flex flex-col gap-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-2">
-          <span className="bcc-mono inline-flex shrink-0 items-center rounded-sm border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text">
+          <span className="bcc-mono inline-flex shrink-0 items-center rounded-full border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text">
             {labelFor(ACTION_LABEL, item.action).toUpperCase()}
           </span>
           <span className="bcc-stencil min-w-0 break-words text-lg text-bcc-text">

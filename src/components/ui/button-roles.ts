@@ -72,8 +72,9 @@ export function buttonRoleClass(role: ButtonRole, locked = false): string {
  *
  * Put it on `.bcc-btn` with the size the button has when it unlocks, so
  * unlocking doesn't move the row. On `.bcc-btn`:
- *   - `border border-solid`: `.bcc-btn` sets `border: none`, so a width
- *     alone would draw nothing; the style is set too;
+ *   - `border border-solid`: `.bcc-btn` draws a 1.5px transparent border (one
+ *     border box for every role), so this sets the 1px edge and its style
+ *     itself; the row stays 44px tall because of `min-h-[44px]`;
  *   - `disabled:opacity-100` undoes `.bcc-btn:disabled`'s 0.45. Both are
  *     (0,2,0), and Tailwind emits its variants after the custom CSS;
  *   - `disabled:pointer-events-auto`: `.bcc-btn:disabled` turns pointer

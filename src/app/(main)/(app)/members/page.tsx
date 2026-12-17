@@ -27,6 +27,7 @@ import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
+import { filterChipClass } from "@/components/ui/filter-kit";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
@@ -405,11 +406,9 @@ function TypeFilterRow({
         <FilterChip
           isActive={active === null}
           onClick={() => onSelect(null)}
-          activeStyle={{ background: "var(--ink)", color: "var(--cardstock)" }}
           label="ALL"
         />
         {VALID_TYPE_FILTERS.map((type) => {
-          const palette = TYPE_CHIP_PALETTE[type];
           const count = counts[type];
           const isActive = active === type;
           // Hide zero-count chips unless they're the currently-active
@@ -424,7 +423,6 @@ function TypeFilterRow({
               key={type}
               isActive={isActive}
               onClick={() => onSelect(isActive ? null : type)}
-              activeStyle={{ background: palette.bg, color: palette.text }}
               label={`${TYPE_FILTER_LABEL[type]} · ${count}`}
             />
           );
@@ -451,15 +449,6 @@ const VERIFIED_AXIS_LABEL: Record<MembersVerifiedAxis, string> = {
   x:      "X VERIFIED",
   github: "GITHUB VERIFIED",
   wallet: "WALLET VERIFIED",
-};
-
-// Active-state palette — neutral cardstock against the dark flow.
-// Verifications
-// share the same shade so the AND-stack reads as one set of facts
-// about a single member rather than four competing signals.
-const REFINE_ACTIVE_STYLE = {
-  background: "var(--cardstock)",
-  color:      "var(--ink)",
 };
 
 function RefineRow({
@@ -502,7 +491,6 @@ function RefineRow({
                 key={axis}
                 isActive={isActive}
                 onClick={() => onToggleVerified(axis)}
-                activeStyle={REFINE_ACTIVE_STYLE}
                 label={VERIFIED_AXIS_LABEL[axis]}
               />
             );
@@ -607,12 +595,10 @@ function RosterFilterEmpty({
 function FilterChip({
   isActive,
   onClick,
-  activeStyle,
   label,
 }: {
   isActive: boolean;
   onClick: () => void;
-  activeStyle: { background: string; color: string };
   label: string;
 }) {
   return (
@@ -622,13 +608,8 @@ function FilterChip({
       aria-pressed={isActive}
       // 36px, as every directory's chips, with a 44px tap area; the row
       // (ChipScrollRow) leaves room for it.
-      className={
-        `${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] items-center px-3 py-1.5 text-[10px] tracking-[0.18em] transition ` +
-        (isActive
-          ? ""
-          : "border border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:bg-bcc-surface-active")
-      }
-      style={isActive ? activeStyle : undefined}
+      // The one selected-chip look (accent fill), as every other directory.
+      className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}
     >
       {label}
     </button>

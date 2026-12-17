@@ -57,11 +57,11 @@ export function TagsInput({ value, onChange, disabled = false }: TagsInputProps)
       <span id={labelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
         TAGS · {value.length}/{BLOG_TAGS_MAX}
       </span>
-      <div className="bcc-field-frame flex flex-wrap items-center gap-2 rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
+      <div className="bcc-field-frame flex flex-wrap items-center gap-2 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
         {value.map((tag) => (
           <span
             key={tag}
-            className="bcc-mono inline-flex items-center gap-2 border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
+            className="bcc-mono inline-flex items-center gap-2 rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
           >
             #{tag}
             <button

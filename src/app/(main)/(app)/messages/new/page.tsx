@@ -472,7 +472,7 @@ function NewMessagePageContent() {
                 rows={5}
                 disabled={mutation.isPending}
                 placeholder="Write your first message…"
-                className="font-serif resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
+                className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
               />
               <span
                 id="new-message-counter"
@@ -547,7 +547,7 @@ function SelectedRecipient({
   onClear: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-sm border border-bcc-border bg-bcc-surface-hover px-3 py-2">
+    <div className="flex items-center gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover px-3 py-2">
       <Avatar
         avatarUrl={recipient.crest.image_url}
         avatarFallbackUrl={recipient.crest.image_fallback_url}
@@ -600,7 +600,7 @@ function RecipientPicker({
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder="Search by handle or display name…"
         maxLength={64}
-        className="bcc-mono w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
+        className="bcc-mono w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
       />
 
       {searchInput.length < 2 && (
@@ -622,7 +622,7 @@ function RecipientPicker({
       )}
 
       {searchInput.length >= 2 && query.isSuccess && query.data.items.length > 0 && (
-        <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {query.data.items.map((m) => {
             const gate = resolveDmGate(cardMessageGate(m));
             // Your own card: nothing to pick.
@@ -639,7 +639,7 @@ function RecipientPicker({
                 aria-disabled={unavailable || undefined}
                 aria-describedby={unavailable ? reasonId : undefined}
                 className={
-                  "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition " +
+                  "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition focus-visible:outline-offset-[-2px] " +
                   (unavailable ? "cursor-not-allowed opacity-60" : "hover:bg-bcc-surface-hover")
                 }
               >

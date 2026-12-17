@@ -188,7 +188,7 @@ export function SubTabNav<K extends string>({
             )}
             {tab.hidden === true && (
               <span
-                className="ml-2 inline-block border border-bcc-border px-1 text-[9px] tracking-[0.18em]"
+                className="ml-2 inline-block rounded-full border border-bcc-border px-1 text-[9px] tracking-[0.18em]"
                 aria-label="Private"
               >
                 PRIVATE

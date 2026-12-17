@@ -71,7 +71,7 @@ function Thumb({
   const initial = (
     <span
       aria-hidden="true"
-      className="bcc-mono flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-bcc-surface-raised text-bcc-text-secondary"
+      className="bcc-mono flex h-10 w-10 shrink-0 items-center justify-center rounded-bcc-md bg-bcc-surface-raised text-bcc-text-secondary"
     >
       {initialOf(label)}
     </span>
@@ -90,7 +90,7 @@ function Thumb({
         height={40}
         loading="lazy"
         decoding="async"
-        className="h-10 w-10 shrink-0 rounded-sm object-cover"
+        className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
         placeholder={initial}
       />
     );
@@ -102,7 +102,7 @@ function Thumb({
         alt=""
         width={40}
         height={40}
-        className="h-10 w-10 shrink-0 rounded-sm object-cover"
+        className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
       />
     );
   }

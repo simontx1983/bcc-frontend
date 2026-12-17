@@ -54,14 +54,15 @@ export const LATEST_SHOWN = 2;
 /** The tab strip's own ids, which a copied link may still carry. */
 const OLD_TAB_ANCHORS = ["entity-tab-announcements", "entity-tabpanel-announcements"];
 
-/** Whether an address asks for the announcements: the section's own, or the old tab's. */
-export function asksForAnnouncements({ hash, search }: { hash: string; search: string }): boolean {
+/** Whether a hash names the announcements: the section's own, or the old tab's. */
+export function hashAsksForAnnouncements(hash: string): boolean {
   const anchor = hash.replace(/^#/, "");
-  return (
-    anchor === ANNOUNCEMENTS_SECTION_ID ||
-    OLD_TAB_ANCHORS.includes(anchor) ||
-    new URLSearchParams(search).get("tab") === "announcements"
-  );
+  return anchor === ANNOUNCEMENTS_SECTION_ID || OLD_TAB_ANCHORS.includes(anchor);
+}
+
+/** Whether an address asks for the announcements: a hash as above, or the old tab's query. */
+export function asksForAnnouncements({ hash, search }: { hash: string; search: string }): boolean {
+  return hashAsksForAnnouncements(hash) || new URLSearchParams(search).get("tab") === "announcements";
 }
 
 interface AnnouncementsSectionProps {
@@ -101,16 +102,22 @@ export function AnnouncementsSection({
   const latest = posted.slice(0, LATEST_SHOWN);
 
   // An address that asks for the announcements opens the section and goes to
-  // it. Read in an effect, so the server and the first paint agree.
+  // it. Read in an effect, so the server and the first paint agree. The query
+  // is read once, on arrival: after "Show less", an unrelated in-page link
+  // (the skip link) fires `hashchange` with the query still in the address,
+  // and that must not open the section again. A later hash change reacts only
+  // when the hash itself names the section.
   useEffect(() => {
-    const check = () => {
-      if (!asksForAnnouncements(window.location)) return;
+    const open = () => {
       setOpen(true);
       setAskedFor(true);
     };
-    check();
-    window.addEventListener("hashchange", check);
-    return () => window.removeEventListener("hashchange", check);
+    if (asksForAnnouncements(window.location)) open();
+    const onHashChange = () => {
+      if (hashAsksForAnnouncements(window.location.hash)) open();
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
   // After the section is in the page. One frame later, because the app shell
   // puts its column back to its saved position on the frame after a page
@@ -207,8 +214,6 @@ export function AnnouncementsSection({
             <button
               type="button"
               onClick={() => setOpen((was) => !was)}
-              aria-expanded={open}
-              aria-controls={ANNOUNCEMENTS_SECTION_ID}
               className={BUTTON_ROLE.quiet}
               data-testid="announcements-toggle"
             >
