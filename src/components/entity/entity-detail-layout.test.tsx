@@ -48,7 +48,7 @@ function stub(name: string) {
 }
 
 // Everything but the layout, the real crest and the real tab strip is a marker.
-vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({ AnnouncementsTopSection: stub("atop") }));
+vi.mock("@/components/announcements/AnnouncementsSection", () => ({ AnnouncementsSection: stub("atop") }));
 vi.mock("@/components/announcements/AnnouncementsPanel", () => ({ AnnouncementsPanel: stub("apanel") }));
 // The rail stays a marker; its last `subject` is kept for the handle checks.
 const rail = vi.hoisted(() => ({ subject: null as string | null }));
@@ -227,7 +227,7 @@ describe("2. the header", () => {
     expect(within(header).queryByText("Unclaimed")).toBeNull();
   });
 
-  it("Watch and Message share a row; the Vouch cluster takes its own row below them", () => {
+  it("Watch, Message and the Vouch cluster share the header's one row, in that order", () => {
     renderPage(card());
     const header = screen.getByRole("banner");
     const watch = within(header).getByRole("button", { name: "Watch" });
@@ -235,17 +235,18 @@ describe("2. the header", () => {
     const cluster = within(header).getByTestId("attestation-cluster");
     expect(watch.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(message.compareDocumentPosition(cluster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // basis-full breaks the header's wrapping action row, so the two-column
-    // cluster never sits inline beside Watch.
-    expect(cluster.parentElement?.className.split(" ")).toContain("basis-full");
-    expect(watch.parentElement).toBe(cluster.parentElement?.parentElement);
+    const row = watch.closest("[data-header-actions]");
+    expect(row).not.toBeNull();
+    for (const item of [watch, message, cluster]) expect(item.parentElement).toBe(row);
   });
 
   it("the card's four counts, two across on a phone", () => {
     const { container } = renderPage(card());
     const labels = Array.from(container.querySelectorAll("header dl dt")).map((dt) => dt.textContent);
     expect(labels).toEqual(["Trust", "Reviews", "Vouches", "Watchers"]);
-    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-4");
+    expect(container.querySelector("header dl")?.className).toContain(
+      "grid-cols-[repeat(2,minmax(0,8.75rem))] sm:grid-cols-[repeat(4,minmax(0,8.75rem))]",
+    );
   });
 
   it("an active trust warning: a chip on phones that jumps to Standing (the project owner, 2026-12-02)", () => {

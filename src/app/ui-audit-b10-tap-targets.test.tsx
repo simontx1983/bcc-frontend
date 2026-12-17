@@ -34,6 +34,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cssRules, type CssRule } from "@/app/css-rules.testing";
 import { MECHANISM, onEveryBranch, openTagAt, openTags } from "@/app/tap-target-scan.testing";
+import { BUTTON_SIZE } from "@/components/ui/button-roles";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -102,13 +103,11 @@ describe("components carry a 44px tap target", () => {
     expect(onEveryBranch(tag, src, MECHANISM)).toBe(true);
   });
 
-  it("the Dispute / Report size is a 44px box, like the Vouch / Back size", () => {
+  it("Vouch, Back and Report share the roles' 44px box", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    // Every size shares the base's 44px box (on .bcc-btn since A9 phase 1b);
-    // the sizes differ only in padding and label size.
-    expect(src).toContain('const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";');
-    expect(src).toMatch(/primary: "px-5",\s*secondary: "px-4 text-\[11px\]",/);
-    expect(src.match(/\$\{BASE_BUTTON_CLASS\} \$\{sizeClass\}/g)).toHaveLength(2); // gated, and every tone
+    expect(src).toContain("const BASE_BUTTON_CLASS = BUTTON_SIZE;");
+    expect(BUTTON_SIZE).toContain("min-h-[44px]");
+    expect(src.match(/return `\$\{BASE_BUTTON_CLASS\}|const base = `\$\{BASE_BUTTON_CLASS\}/g)).toHaveLength(2); // gated, and every tone
   });
 
   it("the author line: the name link is 44px tall to a tap, and a wrapped chip row sits clear of it", () => {

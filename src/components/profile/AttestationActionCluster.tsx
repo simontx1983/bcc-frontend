@@ -20,14 +20,20 @@
  *   - #5: show what's scarce, hide what's abundant. Vouch has no
  *     counter. Backing always shows allocation when known.
  *   - #7: negative signals visible BUT calibrated. Disabled states
- *     surface the unlock path as an inline subtitle, not a tooltip.
+ *     surface the unlock path as a visible note, not a tooltip.
  *   - #8: the action label IS the explanation. The cluster does NOT
  *     add subtitles, hover copy, or onboarding hints — those would
  *     violate the heuristic. The only secondary copy is the inline
  *     unlock_hint on disabled buttons.
  *
+ * The three are part of the header's one row of buttons, at its size and
+ * lettering (project owner, 2026-12-17). Their notes sit under the whole row
+ * (DetailLayout, HEADER_ACTIONS), tied to their button by
+ * `aria-describedby`; when the server gives two buttons the same reason, it
+ * is said once, for both.
+ *
  * §N7 visibility rule: every gated action renders disabled with
- * inline unlock_hint UNLESS it's structurally impossible
+ * a visible unlock_hint UNLESS it's structurally impossible
  * (`allowed: false, unlock_hint: null`), in which case it's hidden.
  *
  * §J.4.1 synthesis invisibility: no math surfaces. The Backing
@@ -54,7 +60,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
-import { BUTTON_GATED, BUTTON_LOCKED } from "@/components/ui/button-roles";
+import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
@@ -180,6 +186,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerState>(INITIAL_PICKER);
   const [reportOpen, setReportOpen] = useState(false);
+  const noteId = useId();
 
   // Ref-flag the picker-driven release + retry-cast flow so the
   // global mutation onError handlers don't double-handle errors
@@ -354,87 +361,106 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       revokeMutation.variables ===
         props.viewerAttestation?.stand_behind?.id);
 
+  const actions: ClusterAction[] = [];
+  if (props.canVouch !== undefined) {
+    actions.push({
+      key: "vouch",
+      name: "Vouch",
+      label: isVouchPending
+        ? hasVouched
+          ? "REVOKING…"
+          : "VOUCHING…"
+        : hasVouched
+          ? "VOUCHED"
+          : "VOUCH",
+      description: "Trust signal. Not a like.",
+      permission: props.canVouch,
+      isCast: hasVouched,
+      tone: "positive",
+      onClick: canMutate ? handleVouchClick : undefined,
+      isPending: isVouchPending,
+    });
+  }
+  if (props.canStandBehind !== undefined) {
+    actions.push({
+      key: "back",
+      name: "Back",
+      label: isStandBehindPending
+        ? isStandingBehind
+          ? "REVOKING…"
+          : ATTESTATION_COPY.backing_pending
+        : isStandingBehind
+          ? ATTESTATION_COPY.backing_active
+          : formatBackLabel(props.standBehindSlotsUsed, props.standBehindSlotsTotal),
+      description: "Strongest conviction. Not a follow.",
+      permission: props.canStandBehind,
+      isCast: isStandingBehind,
+      tone: "conviction",
+      onClick: canMutate ? handleStandBehindClick : undefined,
+      isPending: isStandBehindPending,
+    });
+  }
+  if (props.canReport !== undefined) {
+    actions.push({
+      key: "report",
+      name: "Report",
+      label: "REPORT",
+      description: "Moderation flag. Not disagreement.",
+      permission: props.canReport,
+      isCast: false,
+      tone: "utility",
+      onClick: canReportMember ? () => setReportOpen(true) : undefined,
+      isPending: false,
+    });
+  }
+  // §N7 structural-deny: allowed=false AND unlock_hint=null → hidden, not
+  // rendered as disabled. Covers self-attest etc.
+  const shown = actions.filter((a) => a.permission.allowed || a.permission.unlock_hint !== null);
+
+  // Each note once, and the buttons it belongs to. A hint is the server's
+  // sentence; a working button's caption needs its button's name in front,
+  // because under the row it no longer sits beneath it.
+  const notes: ClusterNote[] = [];
+  const noteIdFor = new Map<string, string>();
+  for (const action of shown) {
+    const hint = action.permission.allowed ? null : action.permission.unlock_hint;
+    const usable = action.permission.allowed && action.onClick !== undefined;
+    if (hint === null && !usable) continue;
+    const name = hint === null ? action.name : null;
+    const text = hint ?? action.description;
+    let note = notes.find((n) => n.name === name && n.text === text);
+    if (note === undefined) {
+      note = { id: `${noteId}-${action.key}`, name, text };
+      notes.push(note);
+    }
+    noteIdFor.set(action.key, note.id);
+  }
+
   return (
-    <section
-      aria-label="Vouch, back and report"
-      className="grid grid-cols-1 justify-items-start gap-2 sm:grid-cols-3"
-    >
-      {/* §J trust-not-adversarial weighting (per 2026-05-13 UX review):
-          VOUCH and BACK read as the headline, REPORT as the quieter
-          moderation path — carried by tone and size (`size="secondary"`
-          keeps REPORT at the smaller label), not by column width. Three
-          equal columns, one button each, in reading order VOUCH → BACK →
-          REPORT; a phone collapses to one column in the same order.
+    // `contents`: the buttons and the notes are items of the header's row,
+    // while the group keeps its name. In reading order VOUCH → BACK → REPORT,
+    // one size and one lettering with Share, Watch and Message. REPORT stays
+    // the quietest by tone (§J trust-not-adversarial weighting).
+    <section aria-label="Vouch, back and report" className="contents">
+      {shown.map((action) => (
+        <ActionButton key={action.key} action={action} describedBy={noteIdFor.get(action.key)} />
+      ))}
 
-          It was a 2fr/1fr grid with VOUCH and BACK stacked in the wide
-          column and REPORT in the narrow one: at desktop widths that put
-          BACK alone on a second row with an empty cell beside it (second
-          pass, 2026-12-08). The earlier wrapper that stacked VOUCH over
-          BACK fixed REPORT wrapping under VOUCH (member header review,
-          2026-12-03) by creating that orphan; equal columns need no
-          wrapper, so neither can happen. */}
-      {props.canVouch !== undefined && (
-        <ActionButton
-          label={
-            isVouchPending
-              ? hasVouched
-                ? "REVOKING…"
-                : "VOUCHING…"
-              : hasVouched
-                ? "VOUCHED"
-                : "VOUCH"
-          }
-          description="Trust signal. Not a like."
-          permission={props.canVouch}
-          isCast={hasVouched}
-          tone="positive"
-          size="primary"
-          onClick={canMutate ? handleVouchClick : undefined}
-          isPending={isVouchPending}
-        />
-      )}
-
-      {props.canStandBehind !== undefined && (
-        <ActionButton
-          label={
-            isStandBehindPending
-              ? isStandingBehind
-                ? "REVOKING…"
-                : ATTESTATION_COPY.backing_pending
-              : isStandingBehind
-                ? ATTESTATION_COPY.backing_active
-                : formatBackLabel(
-                    props.standBehindSlotsUsed,
-                    props.standBehindSlotsTotal,
-                  )
-          }
-          description="Strongest conviction. Not a follow."
-          permission={props.canStandBehind}
-          isCast={isStandingBehind}
-          tone="conviction"
-          size="primary"
-          onClick={canMutate ? handleStandBehindClick : undefined}
-          isPending={isStandBehindPending}
-        />
-      )}
-
-      {props.canReport !== undefined && (
-        <ActionButton
-          label="REPORT"
-          description="Moderation flag. Not disagreement."
-          permission={props.canReport}
-          isCast={false}
-          tone="utility"
-          size="secondary"
-          onClick={canReportMember ? () => setReportOpen(true) : undefined}
-          isPending={false}
-        />
-      )}
+      {notes.map((note) => (
+        <DisabledReason key={note.id} id={note.id}>
+          {note.name !== null && (
+            <>
+              <span className="text-bcc-text">{note.name}</span>{" "}
+            </>
+          )}
+          {note.text}
+        </DisabledReason>
+      ))}
 
       {errorText !== null && (
         <p
           role="alert"
-          className="bcc-mono pl-1 text-[11px] tracking-[0.14em] text-bcc-text-error"
+          className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-error"
         >
           {errorText}
         </p>
@@ -495,33 +521,35 @@ function parseBandwidthExhaustedData(
 
 type ActionTone = "positive" | "conviction" | "utility";
 
-type ActionSize = "primary" | "secondary";
-
-function ActionButton({
-  label,
-  description,
-  permission,
-  isCast,
-  tone,
-  size,
-  onClick,
-  isPending,
-}: {
+interface ClusterAction {
+  key: "vouch" | "back" | "report";
+  /** The action's own word, put before its caption under the row. */
+  name: string;
   label: string;
-  /** Action-intent copy rendered as a visible 2-line mono caption
-   *  beneath the button. Reminds operators that this surface is about
-   *  TRUST, not "liking" — short tight copy ("Trust signal. Not a like.")
-   *  reads in the brutalist voice without requiring hover. */
-  description?: string;
+  /** What the action means, shown while it can be used. Reminds operators
+   *  that this surface is about TRUST, not "liking". */
+  description: string;
   permission: ActionPermission;
   isCast: boolean;
   tone: ActionTone;
-  /** "primary" → larger padding + label; "secondary" → quieter weight.
-   *  Drives the visual hierarchy between trust signals (vouch / stand
-   *  behind) and adversarial paths (dispute / report) per the §J review. */
-  size: ActionSize;
-  onClick?: (() => void) | undefined;
+  onClick: (() => void) | undefined;
   isPending: boolean;
+}
+
+/** A line under the row. `name` is null on a server hint, which names its own action. */
+interface ClusterNote {
+  id: string;
+  name: string | null;
+  text: string;
+}
+
+function ActionButton({
+  action: { label, permission, isCast, tone, onClick, isPending },
+  describedBy,
+}: {
+  action: ClusterAction;
+  /** The note under the row that belongs to this button. */
+  describedBy: string | undefined;
 }) {
   // Cast confirmation flash — when isCast flips from false → true the
   // button briefly pulses. (It is an opacity pulse, not a colour one; the
@@ -531,12 +559,7 @@ function ActionButton({
   // change; the pulse gives the cast moment a confirmation beat so the
   // user feels "yes, that landed." Respects prefers-reduced-motion via
   // the global motion-gate in globals.css.
-  //
-  // Hooks run before the §N7 structural-deny early return so React's
-  // rules-of-hooks ordering invariant holds across renders.
   const prevIsCast = useRef(isCast);
-  // Ties the locked button to its visible reason for assistive tech.
-  const reasonId = useId();
   const [flashing, setFlashing] = useState(false);
   useEffect(() => {
     if (!prevIsCast.current && isCast) {
@@ -549,30 +572,13 @@ function ActionButton({
     return undefined;
   }, [isCast]);
 
-  // §N7 structural-deny: allowed=false AND unlock_hint=null →
-  // hidden, not rendered as disabled. Covers self-attest etc.
-  const isStructuralDeny =
-    !permission.allowed && permission.unlock_hint === null;
-  if (isStructuralDeny) {
-    return null;
-  }
-
   const isEnabled = permission.allowed && onClick !== undefined && !isPending;
   // Locked (not allowed, or nothing to do) takes the gated look. Busy (a
   // request in flight) keeps its tone and dims with BUTTON_LOCKED, as
   // BUTTON_GATED's docblock says: a gated look there flashed "locked" at a
   // viewer who had just pressed it.
   const isLocked = !permission.allowed || onClick === undefined;
-  const className = `${buttonClassFor(tone, isCast, isLocked, size)}${isPending && !isLocked ? ` ${BUTTON_LOCKED}` : ""}`;
-
-  // Description renders ONLY when the button is enabled — on disabled
-  // states the unlock_hint is the operator-actionable copy, and stacking
-  // two mono lines under each button doubled the caption density without
-  // adding signal (per the 2026-05-13 UX review).
-  const showDescription =
-    isEnabled && description !== undefined && description !== "";
-  const showUnlockHint =
-    !permission.allowed && permission.unlock_hint !== null;
+  const className = `${buttonClassFor(tone, isCast, isLocked)}${isPending && !isLocked ? ` ${BUTTON_LOCKED}` : ""}`;
 
   // VOUCH is the page's most likely visitor action when permitted —
   // surface a quiet rail-dot prefix on the label to nudge attention
@@ -586,61 +592,34 @@ function ActionButton({
     : "";
 
   return (
-    <div className="flex w-full max-w-[320px] flex-col gap-1">
-      <button
-        type="button"
-        disabled={!isEnabled}
-        aria-disabled={!isEnabled}
-        aria-busy={isPending}
-        aria-describedby={showUnlockHint ? reasonId : undefined}
-        onClick={onClick}
-        className={`${className} ${flashClass}`}
-      >
-        {showPrimaryNudge && (
-          // mr-0: `.bcc-btn`'s 8px gap already spaces it from the label;
-          // the dot's own 8px margin doubled it.
-          <span
-            aria-hidden
-            className="bcc-rail-dot mr-0"
-            style={{ background: "var(--safety)" }}
-          />
-        )}
-        {label}
-      </button>
-      {showDescription && (
-        <p
-          className="bcc-mono pl-1 leading-snug text-bcc-text-secondary"
-          style={{ fontSize: "10px", letterSpacing: "0.14em" }}
-        >
-          {description}
-        </p>
+    <button
+      type="button"
+      disabled={!isEnabled}
+      aria-disabled={!isEnabled}
+      aria-busy={isPending}
+      aria-describedby={describedBy}
+      onClick={onClick}
+      className={`${className} ${flashClass}`}
+    >
+      {showPrimaryNudge && (
+        // mr-0: `.bcc-btn`'s 8px gap already spaces it from the label;
+        // the dot's own 8px margin doubled it.
+        <span
+          aria-hidden
+          className="bcc-rail-dot mr-0"
+          style={{ background: "var(--safety)" }}
+        />
       )}
-      {showUnlockHint && (
-        // Guidance, not a warning: the shared visible reason (F-321), linked
-        // to the button by aria-describedby. Was a hand-styled safety-orange
-        // line that read as an error (credibility audit 2026-12-03, #4).
-        <DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>
-      )}
-    </div>
+      {label}
+    </button>
   );
 }
 
-// The shared button (UI audit A9 phase 1b): `.bcc-btn`'s corners, stencil
-// label and motion, like the Hall controls, Message and the claim CTA
-// beside it, filling its grid column. It was a square mono box with its own
-// hover (a safety-orange offset shadow and a letter-spacing pop), so the
-// cluster read as a different system from every other button on the page.
-// Every size is a 44px box (B-10).
-const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";
-
-/** Size drives padding + label-size weight per the §J trust-not-adversarial
- *  hierarchy: "primary" tones (vouch / back) take `.bcc-btn`'s 13px label,
- *  as the roles do; "secondary" tones (report) stay quieter at 11px and sit
- *  in the right column of the 2fr/1fr grid. */
-const SIZE_CLASS: Record<ActionSize, string> = {
-  primary: "px-5",
-  secondary: "px-4 text-[11px]",
-};
+// The shared size (button-roles): 44px, 13px label, the roles' lettering and
+// padding, as Share, Watch and Message beside them. The tones below add only
+// colour and edge. REPORT was a smaller 11px label, and all three filled a
+// grid column of their own, so they read as a different set of buttons.
+const BASE_BUTTON_CLASS = BUTTON_SIZE;
 
 /** `.bcc-btn` sets `border: none`; the tones' 1px edge needs its style set too. */
 const SOLID_EDGE = "border-solid";
@@ -649,11 +628,9 @@ function buttonClassFor(
   tone: ActionTone,
   isCast: boolean,
   isDisabled: boolean,
-  size: ActionSize,
 ): string {
-  const sizeClass = SIZE_CLASS[size];
   if (isDisabled) {
-    // Locked: visible but disabled (§N7), with the unlock_hint below
+    // Locked: visible but disabled (§N7), with the unlock_hint under the row
     // carrying the path forward. The shared gated look (button-roles):
     // readable secondary text and a grey fill and solid edge that say "locked", not
     // "empty", at the size the button has when it unlocks. It was muted
@@ -661,9 +638,9 @@ function buttonClassFor(
     // three empty grey boxes (credibility audit 2026-12-03, #4). The
     // coordinator's call on 2026-12-03 lifts this control out of E3's
     // "disabled controls stay muted".
-    return `${BASE_BUTTON_CLASS} ${sizeClass} ${BUTTON_GATED}`;
+    return `${BASE_BUTTON_CLASS} ${BUTTON_GATED}`;
   }
-  const base = `${BASE_BUTTON_CLASS} ${sizeClass} ${SOLID_EDGE}`;
+  const base = `${BASE_BUTTON_CLASS} ${SOLID_EDGE}`;
   if (isCast) {
     // Already cast — action remains enabled (the click revokes).
     // Verified border + verified label signal completion: the attestation

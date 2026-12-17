@@ -123,15 +123,16 @@ export function GroupDetailShell({
 }: GroupDetailShellProps) {
   // F-388: on the community sub-routes the strip can point an owner or
   // manager at the Members tab's requests block.
-  const actionCluster =
-    actions !== undefined ? (
-      actions
-    ) : (
+  // The membership strip is a whole panel ("Your status here"), so it sits
+  // beside the identity; a Hall's own controls are buttons, so they go in the
+  // header's one row of buttons with Share.
+  const membershipStrip =
+    actions === undefined ? (
       <GroupMembershipStrip
         group={group}
         {...(urlBase !== undefined ? { membersHref: `${urlBase}/members` } : {})}
       />
-    );
+    ) : undefined;
 
   const showBack = backHref !== undefined && backHref !== "" && backLabel !== undefined && backLabel !== "";
   const showShare = sharePath !== undefined && sharePath !== "";
@@ -178,7 +179,8 @@ export function GroupDetailShell({
             {group.verification !== null && <Chip verified>{group.verification.label}</Chip>}
           </>
         }
-        actions={actionCluster}
+        actions={actions}
+        aside={membershipStrip}
         {...(showShare
           ? { share: <ShareButton path={sharePath} title={group.name} ariaLabel={`Share ${group.name}`} /> }
           : {})}

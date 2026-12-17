@@ -90,11 +90,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Backing roster: a failed read is not 'no backers'", () => {
-  it("while the first read is in flight, no words and no spinner: nothing is known yet", () => {
+  it("while the first read is in flight, the tab's name alone and no spinner: nothing is known yet", () => {
     api.getAttestationRoster.mockReturnValue(new Promise(() => {}));
     const { container } = mount();
     expect(screen.queryByText(EMPTY)).toBeNull();
-    expect(container.querySelector('[aria-busy="true"]')?.textContent?.trim()).toBe("");
+    expect(container.querySelector('[aria-busy="true"]')?.textContent?.trim()).toBe("Vouches");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

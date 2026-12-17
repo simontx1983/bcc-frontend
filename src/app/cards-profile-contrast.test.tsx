@@ -331,10 +331,10 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     expect(branch).not.toContain("text-bcc-text-muted");
     // The hint is the shared visible reason (F-321), tied to the button,
     // not a hand-styled safety-orange line.
-    expect(src).toContain("<DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>");
-    expect(src).toContain("aria-describedby={showUnlockHint ? reasonId : undefined}");
-    const hint = src.slice(src.indexOf("{showUnlockHint && ("), src.indexOf("{permission.unlock_hint}"));
-    expect(hint).not.toContain("text-bcc-text-safety");
+    expect(src).toContain("<DisabledReason key={note.id} id={note.id}>");
+    expect(src).toContain("aria-describedby={describedBy}");
+    const notes = src.slice(src.indexOf("{notes.map((note) => ("), src.indexOf("{note.text}"));
+    expect(notes).not.toContain("text-bcc-text-safety");
     expect(read("src/components/ui/DisabledReason.tsx")).toContain('"text-bcc-text-secondary"');
   });
 

@@ -47,9 +47,9 @@
  * {@link ManagementRow}. The capability is not the authorization.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { AnnouncementComposer } from "@/components/announcements/AnnouncementComposer";
+import { AnnouncementComposer, useFocusOpenerOnClose } from "@/components/announcements/AnnouncementComposer";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PanelTitle } from "@/components/ui/PanelParts";
@@ -175,7 +175,7 @@ export function AnnouncementManagement({
 
   if (loading) {
     return (
-      <article className="bcc-panel" data-testid="announcement-management">
+      <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-management">
         <ManagementHeader />
         <div className="flex flex-col gap-2 py-6">
           <Skeleton className="h-16" count={2} />
@@ -187,7 +187,7 @@ export function AnnouncementManagement({
   if (firstLoadError !== null) {
     const denied = isPermissionDenial(firstLoadError);
     return (
-      <article className="bcc-panel" data-testid="announcement-management">
+      <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-management">
         <ManagementHeader />
         <div className="py-6">
           <LoadFailure
@@ -214,7 +214,7 @@ export function AnnouncementManagement({
     draftRows.length === 0 && scheduledRows.length === 0 && blockedRows.length === 0;
 
   return (
-    <article className="bcc-panel" data-testid="announcement-management">
+    <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-management">
       <ManagementHeader />
 
       {empty ? (
@@ -289,6 +289,8 @@ function ManagementRow({
   kind: RowKind;
 }) {
   const [editing, setEditing] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  useFocusOpenerOnClose(editing, editRef);
   const update = useUpdateAnnouncement(pageId, row.id);
   const publish = usePublishAnnouncement(pageId);
 
@@ -398,8 +400,10 @@ function ManagementRow({
 
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <button
+          ref={editRef}
           type="button"
           onClick={() => setEditing(true)}
+          aria-expanded={editing}
           disabled={!canEdit || update.isPending || publish.isPending}
           className={BUTTON_ROLE.quiet}
           data-testid={`announcement-edit-${row.id}`}
@@ -459,26 +463,28 @@ function ManagementRow({
       )}
 
       {editing && detail.data !== undefined && (
-        <AnnouncementComposer
-          variant={kind === "scheduled" ? "edit-scheduled" : "edit-draft"}
-          initial={{
-            title: row.title,
-            summary: row.summary,
-            body: detail.data.body,
-            commentsEnabled: row.comments_enabled,
-            ...(kind === "scheduled" && isoToLocalInput(row.published_at) !== undefined
-              ? { publishAtLocal: isoToLocalInput(row.published_at) as string }
-              : {}),
-          }}
-          canReopenDrafts
-          pending={update.isPending}
-          error={update.error}
-          onClose={() => setEditing(false)}
-          onSubmit={async (request) => {
-            await update.mutateAsync(request as UpdateAnnouncementRequest);
-            setEditing(false);
-          }}
-        />
+        <div className="mt-2 border-t border-dashed border-bcc-border pt-5">
+          <AnnouncementComposer
+            variant={kind === "scheduled" ? "edit-scheduled" : "edit-draft"}
+            initial={{
+              title: row.title,
+              summary: row.summary,
+              body: detail.data.body,
+              commentsEnabled: row.comments_enabled,
+              ...(kind === "scheduled" && isoToLocalInput(row.published_at) !== undefined
+                ? { publishAtLocal: isoToLocalInput(row.published_at) as string }
+                : {}),
+            }}
+            canReopenDrafts
+            pending={update.isPending}
+            error={update.error}
+            onClose={() => setEditing(false)}
+            onSubmit={async (request) => {
+              await update.mutateAsync(request as UpdateAnnouncementRequest);
+              setEditing(false);
+            }}
+          />
+        </div>
       )}
     </div>
   );
