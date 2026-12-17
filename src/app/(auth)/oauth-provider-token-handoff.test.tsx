@@ -331,3 +331,32 @@ describe("a token in the URL is never used: the cookie is required", () => {
     expect(`${window.location.pathname}${window.location.search}`).toBe(ARRIVAL);
   });
 });
+
+describe("the line under the email field", () => {
+  const X_LINE =
+    "X doesn't share your email with us — we need one so you can recover your account and get updates.";
+  const PLAIN_LINE = "We need your email so you can recover your account and get updates.";
+
+  async function hintFor(path: string) {
+    arriveAt(path);
+    plantHandoff(TOKEN, true);
+    render(<CompleteProfilePage />);
+    await screen.findByLabelText("Email");
+    return document.querySelector(".bcc-auth-hint")?.textContent?.replace(/\s+/g, " ").trim();
+  }
+
+  it("X keeps its own sentence", async () => {
+    expect(await hintFor(completeProfileUrl("twitter"))).toBe(X_LINE);
+  });
+
+  it.each([
+    ["google", completeProfileUrl("google")],
+    ["github", completeProfileUrl("github")],
+    ["no provider", "/signup/complete-profile"],
+    ["an unknown provider", "/signup/complete-profile?provider=gitlab"],
+  ])("%s reads the plain sentence, which never says X", async (_label, path) => {
+    const hint = await hintFor(path);
+    expect(hint).toBe(PLAIN_LINE);
+    expect(hint).not.toContain("X ");
+  });
+});

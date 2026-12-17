@@ -67,6 +67,16 @@ const ERROR_COPY: Record<string, string> = {
 const NO_HANDOFF: ProviderHandoff = { pt: "", collectEmail: false };
 
 /**
+ * The line under the email field. X never sends an address, so only X reads
+ * the sentence that says so. Every other provider, and a missing or unknown
+ * `?provider=`, reads the plain one: a Google or GitHub member lands here
+ * when their address is not verified, which is not "X doesn't share it".
+ */
+const EMAIL_HINT_X =
+  "X doesn't share your email with us — we need one so you can recover your account and get updates.";
+const EMAIL_HINT_DEFAULT = "We need your email so you can recover your account and get updates.";
+
+/**
  * The handoff for this sign-up, taken exactly once from the cookie
  * lib/auth.ts set on the callback's redirect (deleted as it is read).
  *
@@ -265,8 +275,7 @@ function CompleteProfileContent() {
               className="bcc-auth-input"
             />
             <span className="bcc-auth-hint">
-              X doesn&apos;t share your email with us — we need one so you can
-              recover your account and get updates.
+              {searchParams.get("provider") === "twitter" ? EMAIL_HINT_X : EMAIL_HINT_DEFAULT}
             </span>
           </div>
         )}
