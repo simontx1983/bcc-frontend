@@ -4093,17 +4093,6 @@ export type CreatePostResponse =
  */
 export const PHOTO_ALT_MAX_LENGTH = 500;
 
-/** Hard size cap on uploaded photos (5 MB). Mirrors the server cap. */
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-
-/** Allowed mime types for photo uploads. Mirrors the server allowlist. */
-export const PHOTO_ALLOWED_MIME_TYPES: ReadonlyArray<string> = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-];
-
 /**
  * Multipart photo-post request. Caption is optional (photo-only is a
  * real social use case). Server enforces the same caps.

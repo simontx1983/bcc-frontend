@@ -34,6 +34,7 @@ import {
   type PageAvatarResult,
 } from "@/lib/api/page-avatar-endpoints";
 import type { BccApiError } from "@/lib/api/types";
+import { prepareImage } from "@/lib/images/prepare-image";
 
 const CARD_QUERY_ROOT = ["card"] as const;
 
@@ -51,7 +52,7 @@ export function useUploadPageAvatar(
   const { onSuccess: callerOnSuccess, ...rest } = options;
 
   return useMutation<PageAvatarResult, BccApiError | Error, File>({
-    mutationFn: (file) => uploadPageAvatar(pageId, file),
+    mutationFn: async (file) => uploadPageAvatar(pageId, await prepareImage(file, "pageImage")),
     onSuccess: (data, file) => {
       void queryClient.invalidateQueries({ queryKey: CARD_QUERY_ROOT });
       router.refresh();

@@ -92,6 +92,7 @@ import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
 import { useMenuButton } from "@/hooks/useMenuButton";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { uploadBlogCoverImage } from "@/lib/api/blog-endpoints";
+import { imageAccept, prepareImage } from "@/lib/images/prepare-image";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
@@ -1701,7 +1702,7 @@ function CommentComposer({
     setGifPickerOpen(false);
     setUploading(true);
     try {
-      const res = await uploadBlogCoverImage(file);
+      const res = await uploadBlogCoverImage(await prepareImage(file, "blogCover"));
       setGif(null);
       setPhoto({
         attachment_id: res.attachment_id,
@@ -1977,7 +1978,7 @@ function CommentComposer({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept={imageAccept("blogCover")}
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];

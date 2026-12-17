@@ -485,6 +485,67 @@ describe("Case 2 — no pending email", () => {
   });
 });
 
+describe("nothing to do on the spot: one clear button", () => {
+  const LATER = { available_at: "2999-01-01T12:00:00Z", available_reason: "wallet_age" };
+  const footer = () =>
+    [...document.querySelectorAll<HTMLButtonElement>("footer button")].map((b) => ({
+      label: b.textContent,
+      disabled: b.disabled,
+      main: b.classList.contains("bcc-onb-btn-primary"),
+    }));
+  const BACK = { label: "← Back", disabled: false, main: false };
+  const LOCKED = [
+    BACK,
+    { label: "Skip for now", disabled: false, main: false },
+    { label: "Continue", disabled: true, main: true },
+  ];
+
+  it.each([
+    ["the wallet is too new", LATER, /You can add a recovery email from/],
+    ["it needs a fresh sign-in", { available_at: null, available_reason: null }, /needs a recently signed-in wallet/],
+  ])("%s: 'Skip for now' is the main button and nothing is greyed out", async (_name, recovery, says) => {
+    setRecovery(recovery);
+    renderStep();
+    await screen.findByText(says);
+    expect(footer()).toEqual([BACK, { label: "Skip for now", disabled: false, main: true }]);
+    fireEvent.click(btn(/skip for now/i));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("with something to do, Continue stays, locked, beside the quiet Skip", async () => {
+    renderStep();
+    await screen.findByRole("button", { name: /add a recovery email/i });
+    expect(footer()).toEqual(LOCKED);
+  });
+
+  it("a code on its way is something to do, whatever the wallet's age", async () => {
+    window.sessionStorage.setItem(PENDING_RECOVERY_EMAIL_KEY, "me@example.com");
+    setRecovery(LATER);
+    renderStep();
+    await screen.findByText(/We sent a 6-digit code to/);
+    expect(footer()).toEqual(LOCKED);
+  });
+
+  it("so is a form that is already open when the answer changes", async () => {
+    const view = renderStep();
+    fireEvent.click(await screen.findByRole("button", { name: /add a recovery email/i }));
+    setRecovery(LATER);
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <SecureAccountStep handle="tester" onBack={onBack} onDone={onDone} />
+      </QueryClientProvider>,
+    );
+    expect(footer()).toEqual(LOCKED);
+  });
+
+  it("while the account is still being checked, nothing is claimed yet", () => {
+    h.walletsState = { data: undefined, isPending: true };
+    renderStep();
+    expect(screen.getByText("Checking your account…")).toBeInTheDocument();
+    expect(footer()).toEqual(LOCKED);
+  });
+});
+
 describe("the hand-off is the signed-in member's only (F-332 review M2)", () => {
   it("ignores an email stored under another member's id", async () => {
     window.sessionStorage.setItem(`${BASE_KEY}::8`, "someone-else@example.com");

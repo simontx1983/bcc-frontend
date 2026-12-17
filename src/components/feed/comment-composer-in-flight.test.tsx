@@ -208,7 +208,7 @@ describe("a failed comment comes back only into an empty box", () => {
     fireEvent.focus(box);
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(["x"], "p.png", { type: "image/png" })] } });
-    expect(upload.fn).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(upload.fn).toHaveBeenCalledTimes(1));
 
     await act(async () => fail());
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
