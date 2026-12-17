@@ -216,7 +216,7 @@ export default function CreateCommunityPage() {
               value={name}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
               placeholder="e.g. Akash Operators"
-              className={`bcc-mono ${FIELD_INPUT_CLASS}`}
+              className={FIELD_INPUT_CLASS}
               disabled={isSubmitting}
             />
             <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary">
@@ -240,7 +240,7 @@ export default function CreateCommunityPage() {
               onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
               rows={5}
               placeholder="What's this room for? Who should walk in?"
-              className={`bcc-mono leading-relaxed ${FIELD_TEXTAREA_CLASS}`}
+              className={`leading-relaxed ${FIELD_TEXTAREA_CLASS}`}
               disabled={isSubmitting}
             />
             <p id="community-description-card-hint" className="font-serif text-sm text-bcc-text-secondary">
@@ -261,11 +261,11 @@ export default function CreateCommunityPage() {
               className="bcc-mono flex flex-wrap items-center gap-2 text-[10px] tracking-[0.24em] text-bcc-text-secondary"
             >
               <span>CHAIN TAG</span>
-              <span
-                className="bcc-mono rounded-full border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety"
-                aria-label="Chain tag locks at creation and can't be updated or changed later."
-              >
+              <span className="bcc-mono rounded-full border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety">
                 LOCKED AT CREATION
+                <span className="sr-only">
+                  {". Chain tag locks at creation and can't be updated or changed later."}
+                </span>
               </span>
             </label>
             <select
@@ -275,7 +275,7 @@ export default function CreateCommunityPage() {
               value={chain}
               onChange={(e: ChangeEvent<HTMLSelectElement>) => setChain(e.target.value)}
               disabled={isSubmitting}
-              className={`bcc-mono ${FIELD_SELECT_CLASS}`}
+              className={FIELD_SELECT_CLASS}
             >
               <option value="" disabled>
                 Pick a chain…
@@ -350,7 +350,7 @@ export default function CreateCommunityPage() {
                     setTrustMin(Number(e.target.value) as 25 | 50 | 75)
                   }
                   disabled={isSubmitting}
-                  className={`bcc-mono ${FIELD_SELECT_CLASS} !w-fit`}
+                  className={`${FIELD_SELECT_CLASS} !w-fit`}
                 >
                   {TRUST_THRESHOLDS.map((n) => (
                     <option key={n} value={n}>
