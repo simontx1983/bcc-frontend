@@ -20,12 +20,8 @@ const STILL_PAPER: Record<string, number> = {
   "src/components/admin/ModerationQueue.tsx": 1,
   "src/components/admin/validators/AdminListStates.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 4,
-  "src/components/groups/GroupMembershipStrip.tsx": 2,
   "src/components/messages/MessageComposer.tsx": 1,
   "src/components/messages/ThreadView.tsx": 1,
-  "src/components/onchain/CollectionStancePanel.tsx": 1,
-  "src/components/onchain/NftPickerModal.tsx": 1,
-  "src/components/onchain/NftShowcaseSettings.tsx": 1,
 };
 
 const PAPER_CLASS = /\bbcc-paper(?:-head|-ground)?\b/g;
@@ -55,6 +51,12 @@ describe("the cream paper sheet only shrinks", () => {
 
   it("is gone from the other tabs, and their cream colours with it", () => {
     const tabs = [
+      "components/disputes/DisputeCallout.tsx",
+      "components/groups/GroupMembershipStrip.tsx",
+      "components/groups/GroupTransferOwnership.tsx",
+      "components/onchain/CollectionStancePanel.tsx",
+      "components/onchain/NftShowcaseSettings.tsx",
+      "components/settings/profile/ProfileHero.tsx",
       "components/announcements/AnnouncementListItem.tsx",
       "components/announcements/AnnouncementManagement.tsx",
       "components/announcements/AnnouncementOwnerActions.tsx",

@@ -132,7 +132,8 @@ export function HandleSection({ handle }: HandleSectionProps) {
           id={hintId}
           className={`bcc-mono text-[10px] ${kind === null ? "text-bcc-text-secondary" : "text-bcc-text-error"}`}
         >
-          {formatHandleHint(next, kind)} Old links to your profile keep working after a change. You can
+          {formatHandleHint(next, kind)}
+          {kind === null ? "." : ""} Old links to your profile keep working after a change. You can
           change your handle once every 7 days.
         </p>
 

@@ -18,10 +18,8 @@ import { VerificationBadge } from "@/components/groups/VerificationBadge";
 
 afterEach(cleanup);
 
-/** Cream surfaces. Remove an entry when its surface moves to `.bcc-panel`. */
-const ON_CREAM = [
-  "components/onchain/NftShowcaseSettings.tsx",
-];
+/** Cream surfaces still using it: none left. Add one only for a cream sheet. */
+const ON_CREAM: string[] = [];
 
 const SRC = join(process.cwd(), "src");
 /** These two read every source file, which is slow on a busy machine. */

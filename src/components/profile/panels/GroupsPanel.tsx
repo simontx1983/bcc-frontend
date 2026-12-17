@@ -82,11 +82,11 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
       message={humanizeCode(
         query.error,
         {
-          bcc_unauthorized: "Sign in to see groups.",
+          bcc_unauthorized: "Sign in to see communities.",
           bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-          bcc_unavailable: "Groups are temporarily unavailable. Try again shortly.",
+          bcc_unavailable: "Communities are temporarily unavailable. Try again shortly.",
         },
-        "Couldn't load groups. Try again in a moment.",
+        "Couldn't load communities. Try again in a moment.",
       )}
       onRetry={() => void query.refetch()}
     />
@@ -167,7 +167,7 @@ function GroupRow({ item }: { item: UserGroupItem }) {
             {item.member_count.toLocaleString()} MEMBER{item.member_count === 1 ? "" : "S"}
           </span>
           {item.privacy === "closed" && (
-            <span aria-label="Closed group" className="text-bcc-text-safety">
+            <span aria-label="Closed community" className="text-bcc-text-safety">
               · CLOSED
             </span>
           )}
@@ -307,7 +307,7 @@ function humanizeGroupActionError(err: unknown): string {
     {
       bcc_rate_limited: "Slow down — too many attempts. Wait a minute.",
       bcc_unauthorized: "Sign in to manage your membership.",
-      bcc_permission_denied: "You don't meet this group's requirements yet.",
+      bcc_permission_denied: "You don't meet this community's requirements yet.",
     },
     "Couldn't update your membership. Try again.",
   );
@@ -322,7 +322,7 @@ export function validatorLeaveError(err: unknown): string | null {
     return null;
   }
   if (isCode(err, "bcc_permission_denied")) {
-    return "You created this group, so you can't leave it.";
+    return "You created this community, so you can't leave it.";
   }
   return groupActionError(err);
 }

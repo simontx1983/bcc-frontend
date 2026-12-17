@@ -179,11 +179,11 @@ function ActivityPanelData({
   // Empty stays success-only: a failed refresh is not a quiet wall.
   if (items.length === 0 && !query.isError) {
     return (
-      <>
+      <div className="flex flex-col gap-4 py-4">
         {liveShiftBlock}
         {isOwner && <Composer variant="inline" defaultMode="status" />}
         <ActivityEmpty />
-      </>
+      </div>
     );
   }
 

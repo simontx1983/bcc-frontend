@@ -115,7 +115,7 @@ export function ProfileFieldsList() {
       {/* A failed REFRESH keeps the rows; the recovery sits on top. */}
       {failure}
       {data.stats.total > 0 && (
-        <div className="bcc-panel flex items-baseline justify-between px-4 py-3">
+        <div className="bcc-panel flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
           <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
             COMPLETENESS
           </span>

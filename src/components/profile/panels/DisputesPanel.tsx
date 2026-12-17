@@ -111,7 +111,7 @@ function DisputesPanelStatic({
       {disputes.length === 0 ? (
         notice === null ? (
           <PanelEmpty
-            heading="No disputes opened."
+            heading="No disputes opened"
             hint="When a downvote on a page you own looks invalid, you open a dispute — the community votes on the case and decides. Filed disputes land here, open or resolved."
           />
         ) : null

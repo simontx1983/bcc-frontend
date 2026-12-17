@@ -11,9 +11,7 @@
  * jsdom applies no stylesheet cascade, so this pins the CSS source:
  *  - the bar sets cardstock on ink;
  *  - a later, more specific rule makes its headings inherit it;
- *  - every `.bcc-paper-head` in the components titles itself with an
- *    h1-h3 that carries no colour utility of its own (which would beat
- *    the inherit again).
+ *  - no component uses `.bcc-paper-head` any more.
  */
 
 import { readFileSync } from "node:fs";
@@ -44,20 +42,13 @@ describe("F-544: a paper head's heading takes the bar's cardstock", () => {
     expect(fix).toBeGreaterThan(base);
   });
 
-  it("no paper head's title sets its own text colour", () => {
-    const offenders: string[] = [];
-    let heads = 0;
-    for (const { rel: file, code: src } of sourceFiles()) {
-      if (!file.endsWith(".tsx") || isTestFile(file)) continue;
-      const re = /<header className="bcc-paper-head">\s*<(h[1-3])([^>]*)>/g;
-      for (let m = re.exec(src); m !== null; m = re.exec(src)) {
-        heads += 1;
-        if (/\btext-(?:ink|bcc-text|cardstock|\[)/.test(m[2] ?? "")) offenders.push(`${file}: <${m[1]}${m[2]}>`);
-      }
-    }
-    // The scan must find the heads it's guarding, or it passes over nothing.
-    // Few are left: the tabs moved to the theme panel (cream-paper.test.ts).
-    expect(heads).toBeGreaterThanOrEqual(1);
-    expect(offenders).toEqual([]);
-  });
+  it("no component has a paper head left", () => {
+    // The last one moved to the theme panel. A new one has to bring back a
+    // check that its h1-h3 carries no colour utility of its own.
+    const users = sourceFiles()
+      .filter((f) => f.rel.endsWith(".tsx") && !isTestFile(f.rel))
+      .filter((f) => /className="bcc-paper-head\b/.test(f.code))
+      .map((f) => f.rel);
+    expect(users).toEqual([]);
+  }, 30_000);
 });

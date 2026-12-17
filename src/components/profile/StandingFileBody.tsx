@@ -37,6 +37,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { StatusTick } from "@/components/profile/StatusTick";
 import { FindingsSection } from "@/components/profile/FindingsSection";
 import { FindingsUnavailable } from "@/components/profile/FindingsUnavailable";
@@ -418,7 +419,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
             </span>
             <Link
               href={row.href}
-              className="bcc-mono text-bcc-text-safety hover:underline underline-offset-4"
+              className={`bcc-mono text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
             >
               {row.ctaLabel}
             </Link>
@@ -487,7 +488,7 @@ function OnTheFloorBlock({ profile }: { profile: MemberProfile }) {
             {stat.link !== undefined && (
               <Link
                 href={stat.link.href}
-                className="bcc-mono text-bcc-text-safety hover:underline underline-offset-4 mt-1"
+                className={`bcc-mono mt-1 text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
               >
                 {stat.link.label}
               </Link>
@@ -514,7 +515,7 @@ function clampPct(current: number, target: number): number {
 
 function ProgressBar({ pct }: { pct: number }) {
   return (
-    <div className="relative h-3 border border-cardstock/25 bg-concrete-hi">
+    <div className="relative h-3 border border-bcc-border bg-concrete-hi">
       <div
         className="absolute inset-y-0 left-0"
         style={{
@@ -897,7 +898,7 @@ function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
             {row.cta !== null && (
               <Link
                 href={row.cta.href}
-                className="bcc-mono text-bcc-text-safety hover:underline underline-offset-4"
+                className={`bcc-mono text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
               >
                 {row.cta.label}
               </Link>

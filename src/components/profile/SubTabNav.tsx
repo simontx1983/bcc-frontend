@@ -175,7 +175,7 @@ export function SubTabNav<K extends string>({
             onClick={() => onSelect(tab.key)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={
-              "bcc-mono shrink-0 snap-start border-b-2 px-4 py-2 transition " +
+              "bcc-mono min-h-[44px] shrink-0 snap-start border-b-2 px-4 py-2 transition " +
               (selected
                 ? "border-safety text-bcc-text"
                 : "border-transparent text-bcc-text-secondary hover:text-bcc-text")

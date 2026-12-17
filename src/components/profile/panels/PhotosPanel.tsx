@@ -28,6 +28,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { isWpMediaUrl } from "@/lib/media";
 
 import {
@@ -113,7 +114,7 @@ function PhotosHeader({
       {isOwner && active === "all" && (
         <Link
           href={"/" as Route}
-          className="bcc-mono text-bcc-text-safety hover:underline"
+          className={`bcc-mono text-bcc-text-safety hover:underline ${HIT_AREA_44}`}
           style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           aria-label="Add a photo from the floor composer"
         >
@@ -175,7 +176,7 @@ function SubTabStrip({
             aria-controls={`photos-subpanel-${tab.key}`}
             onClick={() => onChange(tab.key)}
             className={
-              "bcc-mono pb-1 transition-colors border-b-2 " +
+              "bcc-mono relative border-b-2 pb-1 transition-colors before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] " +
               (isActive
                 ? "text-bcc-text border-safety"
                 : "text-bcc-text-secondary border-transparent hover:text-bcc-text")
@@ -447,11 +448,11 @@ function AllPhotosEmpty({
       heading={moreToLoad ? "No photos in the posts loaded so far." : "No photos yet."}
       hint={
         moreToLoad ? (
-          "This wall has more posts to load. Any photos among them land here as a contact sheet — thumbnails, click-through to the source post, newest first."
+          "This wall has more posts to load. Any photos among them show up here, newest first. Tap one to open its post."
         ) : (
           <>
-            Photos posted to the floor land here as a contact sheet —
-            thumbnails, click-through to the source post, newest first.
+            Photos posted to the floor show up here, newest first. Tap one to
+            open its post.
             {isOwner ? " Drop one from the floor composer to start." : ""}
           </>
         )
@@ -921,8 +922,8 @@ function AlbumsEmpty({ handle, isOwner }: { handle: string; isOwner: boolean }) 
       heading="No albums yet."
       hint={
         <>
-          Albums are PeepSo collections — group related photos into a
-          named set with its own cover and privacy.
+          Albums group related photos into a named set with its own cover
+          and privacy.
           {isOwner
             ? " Build the first one and it'll appear here with the cover you pick."
             : ""}
