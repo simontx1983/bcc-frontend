@@ -38,6 +38,7 @@ export async function openPicture(file: File): Promise<OpenPicture> {
     if (img.naturalWidth < 1 || img.naturalHeight < 1) {
       throw new Error("The picture has no size.");
     }
+    await nextPaint();
   } catch (err) {
     URL.revokeObjectURL(url);
     throw err;
@@ -51,6 +52,18 @@ export async function openPicture(file: File): Promise<OpenPicture> {
       img.removeAttribute("src");
     },
   };
+}
+
+/**
+ * Drawing a 48-megapixel photo can hold a phone's page for a second, so the
+ * busy label has to reach the screen before it starts. A hidden tab paints
+ * nothing, so the wait is short there.
+ */
+function nextPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0));
+    setTimeout(resolve, 250);
+  });
 }
 
 function draw(img: HTMLImageElement, width: number, height: number, opaque: boolean): DrawnPicture {
