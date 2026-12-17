@@ -219,7 +219,7 @@ export default function CreateCommunityPage() {
               className={`bcc-mono ${FIELD_INPUT_CLASS}`}
               disabled={isSubmitting}
             />
-            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-muted">
+            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary">
               {name.trim().length} / {NAME_MAX}
             </p>
           </div>
@@ -246,7 +246,7 @@ export default function CreateCommunityPage() {
             <p id="community-description-card-hint" className="font-serif text-sm text-bcc-text-secondary">
               {CARD_DESCRIPTION_HINT}
             </p>
-            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-muted">
+            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary">
               {description.length} / {DESCRIPTION_MAX}
             </p>
           </div>
@@ -288,7 +288,7 @@ export default function CreateCommunityPage() {
               ))}
             </select>
             <p
-              className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-muted"
+              className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary"
               title="Chain tag locks at creation and can't be updated or changed later."
             >
               ⚠ This choice is permanent. Hover the chip above for details.

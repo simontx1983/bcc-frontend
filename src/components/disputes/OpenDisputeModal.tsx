@@ -159,7 +159,7 @@ export function OpenDisputeModal({
 
       {votesQuery.isSuccess && downvotes.length === 0 && (
         <div className="bcc-panel p-6 text-center">
-          <p className="bcc-mono mb-2 text-bcc-text-muted">CLEAN SLATE</p>
+          <p className="bcc-mono mb-2 text-bcc-text-secondary">CLEAN SLATE</p>
           <h4 className="bcc-stencil text-2xl text-bcc-text">
             No downvotes to dispute.
           </h4>
@@ -341,7 +341,7 @@ function VoteOption({
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="bcc-stencil text-bcc-text">{vote.voter_name}</span>
-        <span className="bcc-mono text-bcc-text-muted">
+        <span className="bcc-mono text-bcc-text-secondary">
           weight {vote.weight.toFixed(2)}
           {disabled && " · ALREADY DISPUTED"}
         </span>
