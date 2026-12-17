@@ -1030,9 +1030,9 @@ const SOLANA: StakingChainPage = {
   chainName: "Solana",
   heading: "Staking SOL on Solana: a one-day wait and two commissions",
   description:
-    "Unstaking SOL takes up to about 26 hours now, not two or three days. See how moving validators works, and the second commission that's easy to miss.",
+    "Unstaking SOL usually takes up to about 26 hours now, not two or three days. See how moving validators works, and the second commission that's easy to miss.",
   intro: [
-    "Unstaking SOL takes up to about 26 hours. Many guides still say two or three days, because Solana's periods were nearly twice as long until August 2026.",
+    "Unstaking SOL usually takes up to about 26 hours. Many guides still say two or three days, because Solana's periods were nearly twice as long until August 2026.",
   ],
   introMore: [
     [
@@ -1198,7 +1198,7 @@ const SOLANA: StakingChainPage = {
     {
       question: "How long does it take to unstake Solana on Ledger or Phantom?",
       answer:
-        "Up to about 26 hours, the same as anywhere else. The wait comes from the network, not from your wallet. After that, you withdraw the SOL yourself. An exchange can take longer, because it can add time of its own.",
+        "Usually up to about 26 hours, the same as anywhere else. The wait comes from the network, not from your wallet. After that, you withdraw the SOL yourself. An exchange can take longer, because it can add time of its own.",
     },
     {
       question: "Is there a minimum to stake Solana?",
