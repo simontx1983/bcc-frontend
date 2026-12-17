@@ -28,12 +28,8 @@ vi.mock("@/components/claim/ClaimCallout", () => ({
 }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
-vi.mock("@/components/announcements/AnnouncementBar", () => ({ AnnouncementBar: stub("abar") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
   DelegatorGroupPanel: stub("delegators"),
-}));
-vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({
-  AnnouncementsTopSection: stub("atop"),
 }));
 const panelProps = vi.hoisted(() => ({}) as Record<string, Record<string, unknown>>);
 function spy(name: string) {
@@ -45,8 +41,8 @@ function spy(name: string) {
 }
 vi.mock("@/components/entity/panels/PageStreamPanel", () => ({ PageStreamPanel: (p: Record<string, unknown>) => spy("pstream")(p) }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
-vi.mock("@/components/announcements/AnnouncementsPanel", () => ({
-  AnnouncementsPanel: (p: Record<string, unknown>) => spy("apanel")(p),
+vi.mock("@/components/announcements/AnnouncementsSection", () => ({
+  AnnouncementsSection: (p: Record<string, unknown>) => spy("announcements")(p),
 }));
 vi.mock("@/components/entity/EntityTabs", () => ({
   EntityTabs: ({ backingPanel, reviewsPanel, announcementsPanel, activityPanel, watchersPanel, onchainPanel }: Record<string, React.ReactNode>) => (
@@ -271,11 +267,11 @@ describe("a stopped network's page promises no operator", () => {
     announcements: { capabilities: {}, has_any: false },
   };
 
-  it("tells the Activity, Watchers and Announcements tabs nobody will claim it", () => {
+  it("tells Activity, Watchers and Announcements nobody will claim it", () => {
     render(profile(card(tabs)));
     expect(panelProps["pstream"]?.["unclaimed"]).toBe(false);
     expect(panelProps["watchers"]?.["noOperator"]).toBe(true);
-    expect(panelProps["apanel"]?.["noOperator"]).toBe(true);
+    expect(panelProps["announcements"]?.["noOperator"]).toBe(true);
   });
 
   it("shows the plain empty line, not the locked stream, where there is no feed to read", () => {
@@ -290,7 +286,7 @@ describe("a stopped network's page promises no operator", () => {
     render(profile(card({ ...tabs, ...overrides })));
     expect(panelProps["pstream"]?.["unclaimed"]).toBe(unclaimed);
     expect(panelProps["watchers"]?.["noOperator"]).toBe(false);
-    expect(panelProps["apanel"]?.["noOperator"]).toBe(false);
+    expect(panelProps["announcements"]?.["noOperator"]).toBe(false);
   });
 
   it("keeps the locked stream on a running network", () => {

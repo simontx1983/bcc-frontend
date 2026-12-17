@@ -6,8 +6,8 @@
  *      sign-in pill was gone with the card. The strip now offers SIGN IN TO
  *      JOIN (F-321, as on a Hall), returning to this page; any other refusal
  *      keeps its verbatim hint + LOCKED;
- *   2. Share drew 39px tall; it now has a 44px tap area (HIT_AREA_44) with
- *      no visual change.
+ *   2. Share drew 39px tall; it is now a 44px button role, like the buttons
+ *      it shares the header's row with.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { BUTTON_SIZE } from "@/components/ui/button-roles";
 import type { GroupDetailResponse } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -97,10 +98,10 @@ describe("1. a signed-out visitor gets a way in", () => {
 });
 
 describe("2. Share is a 44px target", () => {
-  it("the button carries the invisible 44px hit area", () => {
+  it("the button is 44px tall, the size of the buttons beside it", () => {
     render(<ShareButton path="/communities/night-shift" title="Night Shift" ariaLabel="Share Night Shift" />);
     const button = screen.getByRole("button", { name: "Share Night Shift" });
-    expect(button.className).toContain("before:h-11");
-    expect(button.className).toContain("relative");
+    expect(button.className).toContain(BUTTON_SIZE);
+    expect(BUTTON_SIZE).toContain("min-h-[44px]");
   });
 });

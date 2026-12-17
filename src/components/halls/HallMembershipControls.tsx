@@ -345,7 +345,13 @@ function HallAnnouncer({
 // ─────────────────────────────────────────────────────────────────────
 
 function ControlRow({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-3">{children}</div>;
+  // In the detail header these buttons join its one row (DetailLayout,
+  // HEADER_ACTIONS); in the degraded view's panel they keep this one.
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-control-row="">
+      {children}
+    </div>
+  );
 }
 
 /**

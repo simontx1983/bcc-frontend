@@ -947,7 +947,7 @@ export interface Card {
    * feature gate** — no client flag, no environment variable.
    *
    * Absent on every backend shipping today (the feature is bcc-trust
-   * A2/A3/A5, unstarted), so the Announcements tab, the composer and the
+   * A2/A3/A5, unstarted), so the Announcements section, the composer and the
    * detail route all render nothing. That is the designed state, not a
    * degraded one: same additive-optional convention as `messaging?` /
    * `onchain_signals?`, and the reason this slice is safe to ship ahead
@@ -8248,19 +8248,19 @@ export type AnnouncementCommentDeniedReason =
  * Additive-optional block on the validator Card view-model.
  *
  * Absent on every backend shipping today. A pre-A2 backend omits it and
- * the frontend hides the Announcements tab, the composer and the detail
+ * the frontend hides the Announcements section, the composer and the detail
  * route — which is the designed behaviour, not a degraded one.
  */
 export interface AnnouncementsBlock {
   capabilities: AnnouncementFeatureCapabilities;
   /**
    * Does the rotator have anything to show? Its only job is letting
-   * the page reserve the bar's height before the client fetch
-   * resolves — the bar sits at the very top, so inserting it late
-   * displaces the heading and everything beneath it.
+   * the page reserve the section's height before the client fetch
+   * resolves — it sits in the header, above the counts, so inserting
+   * it late displaces them and everything beneath.
    *
    * ⚠ Present on the DETAIL card only. `getPageCardForList()` runs
-   * once per card and the directory grid never renders the bar, so
+   * once per card and the directory grid never renders the section, so
    * the backend omits it there rather than paying a query per card.
    * Absent (or false) means reserve nothing — which is correct for
    * the grid and the right failure mode everywhere else, since most

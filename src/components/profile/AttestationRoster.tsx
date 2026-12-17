@@ -75,6 +75,7 @@ import {
   type PrivateNoticeCopy,
 } from "@/components/profile/ProfilePrivateNotice";
 import { RELIABILITY_LABEL } from "@/components/reliability/ReliabilityStandingBadge";
+import { PanelTitle } from "@/components/ui/PanelParts";
 import { PROFILE_ROSTER_PARAMS } from "@/lib/api/attestations-endpoints";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
@@ -221,12 +222,12 @@ export function AttestationRoster({
 
 function EmptyState({ body }: { body?: string }) {
   return (
-    <div
-      className="border border-dashed border-bcc-border px-6 py-8 text-center"
-      aria-busy={body === undefined}
-    >
-      <p className="font-serif italic text-bcc-text-secondary">{body ?? "\u00a0"}</p>
-    </div>
+    // The panel every other tab's empty state has (PanelParts). It was a
+    // dashed box with an italic line, the one of its kind on the page.
+    <article className="bcc-panel" aria-busy={body === undefined}>
+      <PanelTitle>{ATTESTATION_COPY.supporters_tab}</PanelTitle>
+      <p className="py-8 text-center font-serif text-bcc-text-secondary">{body ?? "\u00a0"}</p>
+    </article>
   );
 }
 

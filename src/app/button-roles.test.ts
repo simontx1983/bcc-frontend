@@ -181,11 +181,10 @@ describe("2. phase 1a's surfaces use the roles", () => {
 
   it("the validator page's Message button: the secondary role, gated when locked", () => {
     const src = read("src/components/messages/MessageValidatorButton.tsx");
-    expect(src).toContain("const BUTTON_CLASS = `${BUTTON_ROLE.secondary} mt-4`;");
-    expect(src.match(/className=\{BUTTON_CLASS\}/g)).toHaveLength(1); // the link
+    expect(src.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // the link
     // Locked (signed out, or DMs off) as WRITE A REVIEW and VOUCH lock:
     // the gated look at the roles' size, the reason under it.
-    expect(src).toContain("const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED} mt-4`;");
+    expect(src).toContain("const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED}`;");
     expect(src.match(/className=\{LOCKED_CLASS\}/g)).toHaveLength(1);
     expect(src).not.toMatch(/\bborder-2\b/);
   });
@@ -194,12 +193,14 @@ describe("2. phase 1a's surfaces use the roles", () => {
 describe("2b. phase 1b's surfaces use the roles", () => {
   it("the Vouch / Back / Report cluster: on .bcc-btn, gated when locked, with its own hover gone", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    expect(src).toContain('const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";');
-    expect(src).toContain("return `${BASE_BUTTON_CLASS} ${sizeClass} ${BUTTON_GATED}`;");
+    // The roles' own size, so the three sit in one row with Share, Watch
+    // and Message.
+    expect(src).toContain("const BASE_BUTTON_CLASS = BUTTON_SIZE;");
+    expect(src).toContain("return `${BASE_BUTTON_CLASS} ${BUTTON_GATED}`;");
     // `.bcc-btn` sets `border: none`: each tone's 1px edge sets its style, or
     // Vouch, Back and Report would lose their outlines.
     expect(src).toContain('const SOLID_EDGE = "border-solid";');
-    expect(src).toContain("const base = `${BASE_BUTTON_CLASS} ${sizeClass} ${SOLID_EDGE}`;");
+    expect(src).toContain("const base = `${BASE_BUTTON_CLASS} ${SOLID_EDGE}`;");
     expect(src.match(/return `\$\{base\} border /g)).toHaveLength(4); // cast, Back, Report, Vouch
     // The cluster's own square mono box and safety-orange hover shadow.
     expect(src).not.toMatch(/shadow-\[3px_3px|hover:tracking-|"bcc-mono inline-flex w-full/);
@@ -207,8 +208,8 @@ describe("2b. phase 1b's surfaces use the roles", () => {
 
   it("a page's VOUCH: the vouch pair, gated when locked, no cardstock slab", () => {
     const src = read("src/components/endorse/EndorseButton.tsx");
-    expect(src).toContain('className="bcc-btn bcc-btn-vouch-on mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em]"'); // REMOVE VOUCH
-    expect(src).toContain('"bcc-btn mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em] " +'); // VOUCH
+    expect(src).toContain("className={`${BUTTON_SIZE} bcc-btn-vouch-on`}"); // REMOVE VOUCH
+    expect(src).toContain("`${BUTTON_SIZE} ` +"); // VOUCH
     expect(src).toMatch(/\(enabled \|\| pending\s*\?\s*"bcc-btn-vouch"[\s\S]*?: BUTTON_GATED\)/);
     expect(src).not.toMatch(/\bbg-cardstock\b|\bring-cardstock-edge\b|inset 0 -3px 0 var\(--verified\)/);
   });
@@ -316,8 +317,8 @@ describe("2c. phase 2's surfaces use the roles", () => {
     // Write a review: secondary; locked, the gated look on the roles' base.
     // Remove your review: quiet. Both were cream cardstock slabs.
     const review = read("src/components/review/ReviewCallout.tsx");
-    expect(review).toContain("className={`${enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`} mt-4`}");
-    expect(review).toContain('className={`${buttonRoleClass("quiet", removing)} mt-4`}');
+    expect(review).toContain("className={enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`}");
+    expect(review).toContain('className={buttonRoleClass("quiet", removing)}');
     expect(review).not.toMatch(/\bbg-cardstock\b|ring-cardstock-edge|inset 0 -3px 0 var\(--safety\)/);
     // Block / Unblock: quiet, dimmed while working.
     const block = read("src/components/profile/BlockToggle.tsx");
@@ -487,10 +488,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/admin/validators/AdminListStates.tsx": 1,
   "src/components/admin/validators/AdminUserPicker.tsx": 1,
   "src/components/admin/validators/Evidence.tsx": 1,
-  "src/components/announcements/AnnouncementBar.tsx": 1,
   "src/components/announcements/AnnouncementComments.tsx": 1,
-  "src/components/announcements/AnnouncementComposer.tsx": 2,
-  "src/components/announcements/AnnouncementsTopSection.tsx": 1,
   "src/components/auth/EligibleCommunitiesModal.tsx": 1,
   "src/components/auth/WalletOwnershipPrompt.tsx": 1,
   "src/components/blog/BlogComposer.tsx": 1,
@@ -528,7 +526,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/onchain/NftPickerModal.tsx": 2,
   "src/components/onchain/NftShowcaseSettings.tsx": 2,
   "src/components/profile/ReportMemberModal.tsx": 2,
-  "src/components/profile/SlotHoldersPicker.tsx": 1,
+  "src/components/profile/SlotHoldersPicker.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,
   // Chips: the activity list's pager (NEWER / OLDER, and NEWER in the error state).
   "src/components/settings/AccountActivitySection.tsx": 3,

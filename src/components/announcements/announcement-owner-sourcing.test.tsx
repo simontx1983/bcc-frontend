@@ -130,11 +130,14 @@ describe("the owner list is the source of row authority", () => {
     );
     mount();
 
-    await waitFor(() => expect(ownerCalls().length).toBeGreaterThan(0));
     // `published` specifically: drafts, scheduled and blocked rows are not
-    // what the active list displays, so fetching them here would be wasted
-    // and would not match any displayed row.
-    expect(ownerCalls()[0]![0]).toMatchObject({ pageId: PAGE_ID, status: "published" });
+    // what the active list displays, so a lookup over them would match no
+    // displayed row. (The drafts surface below makes its own reads.)
+    await waitFor(() =>
+      expect(ownerCalls().map(([params]) => params)).toContainEqual(
+        expect.objectContaining({ pageId: PAGE_ID, status: "published" }),
+      ),
+    );
   });
 
   it("enables the control on a row the owner list says is pinnable", async () => {

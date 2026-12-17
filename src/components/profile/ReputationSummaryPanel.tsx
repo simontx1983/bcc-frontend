@@ -150,8 +150,9 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
 
       {/* `empty:hidden`: unscored, with no rank, badge or flag, every chip
           renders nothing, and an empty row would still take the section's
-          gap. (Unscored hides the standing chip only.) */}
-      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          gap. (Unscored hides the standing chip only.) The chips share the
+          header chips' round ends; GOOD STANDING was square beside them. */}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden [&>span]:rounded-full">
         <StandingChip isInGoodStanding={props.isInGoodStanding} unscored={unscored} />
         <RankChip
           reputationTier={props.reputationTier}

@@ -1,7 +1,13 @@
 "use client";
 
 /**
- * The Announcements tab on a validator profile.
+ * A validator's announcements in full, inside the page's Announcements
+ * section (AnnouncementsSection). It was a tab until 2026-12-17.
+ *
+ * Closed, it shows the node the section hands it (`latest`: the two on the
+ * page) under the same header, with the same button and writing box. Open,
+ * it shows the lists. Once opened, the lists stay mounted while closed, so a
+ * half-edited draft in them survives.
  *
  * Two sections: **Active** and **Archived**. Archived announcements are
  * public records — they keep their permalink and their discussion — so
@@ -50,9 +56,10 @@
  * and no server refusal is a reason to destroy it.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 
-import { AnnouncementComposer } from "@/components/announcements/AnnouncementComposer";
+import { AnnouncementComposer, useFocusOpenerOnClose } from "@/components/announcements/AnnouncementComposer";
 import { AnnouncementListItem } from "@/components/announcements/AnnouncementListItem";
 import { AnnouncementManagement } from "@/components/announcements/AnnouncementManagement";
 import { AnnouncementOwnerActions } from "@/components/announcements/AnnouncementOwnerActions";
@@ -89,6 +96,15 @@ interface AnnouncementsPanelProps {
   capabilities: AnnouncementFeatureCapabilities;
   /** Nobody can ever claim this page (a stopped network): promise no operator. */
   noOperator?: boolean;
+  /** A line under the title: who these are from. */
+  byline?: ReactNode;
+  /** The header's own control, before NEW ANNOUNCEMENT ("Read more" / "Show less"). */
+  control?: ReactNode;
+  /**
+   * The closed view, in place of the lists. `undefined` means open; `null` is
+   * closed with nothing to show (an operator who has posted nothing).
+   */
+  latest?: ReactNode;
 }
 
 /**
@@ -125,8 +141,13 @@ export function AnnouncementsPanel({
   validatorName,
   capabilities,
   noOperator = false,
+  byline,
+  control,
+  latest,
 }: AnnouncementsPanelProps) {
   const [composerOpen, setComposerOpen] = useState(false);
+  const composeRef = useRef<HTMLButtonElement>(null);
+  useFocusOpenerOnClose(composerOpen, composeRef);
   const create = useCreateAnnouncement(pageId);
 
   const canCreate = isAllowed(capabilities, "can_create");
@@ -135,59 +156,224 @@ export function AnnouncementsPanel({
   // capability, and AnnouncementOwnerActions reads that one.
   const canManage = isAllowed(capabilities, "can_manage");
 
+  const open = latest === undefined;
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+
+  function closeComposer() {
+    setComposerOpen(false);
+    // A refusal from the last attempt must not greet the next one.
+    create.reset();
+  }
+
+  const hasBody = open || composerOpen || latest !== null;
+
   return (
-    <div className="flex flex-col gap-6">
-      <article className="bcc-panel">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-bcc-border pb-3">
-          <PanelTitle>Announcements</PanelTitle>
-          {canCreate && (
-            <button
-              type="button"
-              onClick={() => setComposerOpen(true)}
-              className={BUTTON_ROLE.secondary}
-              data-testid="announcement-compose"
-            >
-              NEW ANNOUNCEMENT
-            </button>
-          )}
+    <div className="flex flex-col gap-4">
+      {/* The padding and title of the page's other full-width panels (the
+          claim box, "From the operator"), so they line up down the page. */}
+      <article className="bcc-panel p-5 sm:p-6">
+        <header
+          className={`flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-3 ${hasBody ? "border-b border-bcc-border pb-3" : ""}`}
+        >
+          <div className="min-w-0 flex-1 basis-[10rem]">
+            <h2 className="bcc-mono text-[11px] uppercase tracking-[0.16em] text-bcc-text-secondary">
+              Announcements
+            </h2>
+            {byline}
+          </div>
+          {/* On a phone, two buttons share the width, as the header's row does. */}
+          <div className="flex flex-wrap items-center gap-2 empty:hidden max-sm:[&_.bcc-btn]:grow">
+            {control}
+            {canCreate && (
+              <button
+                ref={composeRef}
+                type="button"
+                onClick={() => setComposerOpen(true)}
+                // Out of the way while the box it opens is on screen (the box
+                // has its own CANCEL), and still there to take focus back.
+                className={`${BUTTON_ROLE.secondary} ${composerOpen ? "hidden" : ""}`}
+                data-testid="announcement-compose"
+              >
+                NEW ANNOUNCEMENT
+              </button>
+            )}
+          </div>
         </header>
 
-        <ActiveSection
-          pageId={pageId}
-          validatorName={validatorName}
-          canCreate={canCreate}
-          canManage={canManage}
-          noOperator={noOperator}
-        />
+        {/* Outside the lists and their gates. A withdrawal takes a list down;
+            it must not take a half-typed announcement with it. */}
+        {composerOpen && (
+          <div className={`py-5 ${open || latest !== null ? "border-b border-bcc-border" : "pb-1"}`}>
+            <AnnouncementComposer
+              onClose={closeComposer}
+              pending={create.isPending}
+              error={create.error}
+              /* The drafts surface retrieves them, so saving one does not put
+                 it out of the operator's reach. */
+              canReopenDrafts={canManage}
+              onSubmit={async (request) => {
+                try {
+                  // This composer is mounted in `create` variant, so the
+                  // payload is always a create request; the prop is widened
+                  // only so the same form can serve the edit variants.
+                  await create.mutateAsync(request as CreateAnnouncementRequest);
+                  closeComposer();
+                } catch {
+                  // `create.error` carries it into the open box. What was
+                  // typed stays.
+                }
+              }}
+            />
+          </div>
+        )}
+
+        {latest}
+
+        {opened && (
+          <div hidden={!open}>
+            <ActiveSection
+              pageId={pageId}
+              validatorName={validatorName}
+              canCreate={canCreate}
+              canManage={canManage}
+              noOperator={noOperator}
+            />
+          </div>
+        )}
       </article>
 
-      {/* Operator-only. Mounted on the page-scope capability; the
-          queries are gated on it too, because the route 403s anyone who
-          is not the resolved operator. */}
-      <AnnouncementManagement pageId={pageId} canManage={canManage} />
+      {opened && (
+        <div hidden={!open} className={open ? "flex flex-col gap-4 empty:hidden" : "hidden"}>
+          {/* Operator-only. Mounted on the page-scope capability; the
+              queries are gated on it too, because the route 403s anyone who
+              is not the resolved operator. */}
+          <AnnouncementManagement pageId={pageId} canManage={canManage} />
 
-      <ArchivedSection pageId={pageId} />
-
-      {/* Outside both gates. A withdrawal takes the list down; it must not
-          take a half-typed announcement with it. */}
-      {composerOpen && (
-        <AnnouncementComposer
-          onClose={() => setComposerOpen(false)}
-          pending={create.isPending}
-          error={create.error}
-          /* The drafts surface below retrieves them, so saving one no
-             longer puts it out of the operator's reach. */
-          canReopenDrafts={canManage}
-          onSubmit={async (request) => {
-            // This composer is mounted in `create` variant, so the payload
-            // is always a create request; the prop is widened only so the
-            // same form can serve the edit variants elsewhere.
-            await create.mutateAsync(request as CreateAnnouncementRequest);
-            setComposerOpen(false);
-          }}
-        />
+          <ArchivedSection pageId={pageId} />
+        </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Announcement rows with the operator's controls: the open list, and the two
+ * on the page while it is closed.
+ *
+ * ## Where the controls get their authority
+ *
+ * The rows come from PUBLIC reads (the list, the rotator), and those carry no
+ * capabilities for anyone — operator included, by design and enforced with
+ * two distinct producers. So the rows that are displayed can never, on their
+ * own, say whether this operator may pin them. That is not a bug in the
+ * public list; it is the public/owner split working.
+ *
+ * The owner list is the only capability-bearing list, so it is fetched
+ * ALONGSIDE and used purely as a lookup. The public read stays the display
+ * source on purpose:
+ *
+ *   - it orders pinned-first, which is the page's contract; the owner list
+ *     orders by newest effective date, so rendering from it would give the
+ *     operator a different order from every other viewer
+ *   - its cursor is minted by a different surface and the server refuses
+ *     one across surfaces, so the two pagers cannot be threaded together
+ *
+ * Only `published` is requested: those are the rows shown. Drafts, scheduled
+ * and blocked rows live on the owner's own surface.
+ */
+export function AnnouncementRows({
+  pageId,
+  items,
+  canManage,
+  brief = false,
+}: {
+  pageId: number;
+  items: Announcement[];
+  /** Page scope: whether the owner's read is asked for at all. */
+  canManage: boolean;
+  /** The two on the page: side by side where there's room, each title the link. */
+  brief?: boolean;
+}) {
+  const pin = useSetAnnouncementPin(pageId);
+  const ownerRows = useOwnerAnnouncements(pageId, {
+    status: "published",
+    // Gated on the page-scope capability. This route 403s anyone who is
+    // not the resolved operator, so asking speculatively would mean a
+    // guaranteed 403 on every ordinary visitor's validator page.
+    enabled: canManage,
+  });
+
+  const capabilitiesById = new Map<string, AnnouncementCapabilities>(
+    (ownerRows.data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .map((row) => [row.id, row.capabilities]),
+  );
+
+  return (
+    <ul className={brief ? "grid gap-x-10 md:grid-cols-2" : "flex flex-col"}>
+      {items.map((item) => {
+        /* The row on screen came from a PUBLIC read, which carries no
+           capabilities for anyone. Anything authority-bearing has to come
+           from the owner-list lookup, and `undefined` here means "not
+           told", never "allowed". */
+        const rowCaps = capabilitiesById.get(item.id);
+
+        /* `can_manage` opens the management surface and nothing more.
+           Whether THIS row may be pinned is decided inside, from the
+           row's own capability — which is merged in from the owner list,
+           because the public row has none.
+
+           A row the owner list has not covered yet (it paginates
+           independently of this one) gets NO control rather than a
+           disabled one. An inert button that says "can't be pinned right
+           now" would be stating a permission decision the client has not
+           actually been told. Absence is the honest rendering; the same
+           reasoning the panels use for omitting a Retry. */
+        const ownerActions =
+          canManage && rowCaps !== undefined ? (
+            <AnnouncementOwnerActions
+              announcement={{ ...item, capabilities: rowCaps }}
+              pending={pin.isPending}
+              onPin={(announcementId, pinned) =>
+                pin.mutate({ announcementId, pinned })
+              }
+            />
+          ) : null;
+
+        /* Reporting follows exactly the same rule, and for the same
+           reason: offered only on a row the server actually attached an
+           ALLOWED `can_report` to. A public row has no capability block,
+           so it offers nothing and the viewer opens the announcement — we
+           neither guess the permission nor spend one detail request per row
+           to discover it. In practice this means the operator does not see
+           REPORT on their own notices (`own_content`), which is the
+           correct disappearance rather than a missing feature. */
+        const reportAction =
+          rowCaps !== undefined ? (
+            <AnnouncementReportControl
+              announcement={{ id: item.id, title: item.title, capabilities: rowCaps }}
+            />
+          ) : null;
+
+        return (
+          <li key={item.id} className="min-w-0">
+            <AnnouncementListItem
+              announcement={item}
+              titleIsTheLink={brief}
+              actions={
+                ownerActions === null && reportAction === null ? null : (
+                  <>
+                    {ownerActions}
+                    {reportAction}
+                  </>
+                )
+              }
+            />
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -240,45 +426,6 @@ function ActiveSectionData({
   onDenied,
 }: ActiveSectionProps & { onDenied: () => void }) {
   const query = useAnnouncements(pageId, { state: "active" });
-  const pin = useSetAnnouncementPin(pageId);
-
-  /**
-   * Where the management controls get their authority.
-   *
-   * The rows on screen come from the PUBLIC list, and the public list
-   * carries no capabilities for anyone — operator included, by design and
-   * enforced with two distinct producers. So the rows that are displayed
-   * can never, on their own, say whether this operator may pin them. That
-   * is not a bug in the public list; it is the public/owner split working.
-   *
-   * The owner list is the only capability-bearing list, so it is fetched
-   * ALONGSIDE and used purely as a lookup. The public list stays the
-   * display source on purpose:
-   *
-   *   - it orders pinned-first, which is the page's contract and what the
-   *     billboard above shows; the owner list orders by newest effective
-   *     date, so rendering from it would give the operator a different
-   *     order from every other viewer
-   *   - its cursor is minted by a different surface and the server refuses
-   *     one across surfaces, so the two pagers cannot be threaded together
-   *
-   * Only `published` is requested: those are the rows the active list
-   * shows. Drafts, scheduled and blocked rows live on the owner's own
-   * surface and are not displayed here.
-   */
-  const ownerRows = useOwnerAnnouncements(pageId, {
-    status: "published",
-    // Gated on the page-scope capability. This route 403s anyone who is
-    // not the resolved operator, so asking speculatively would mean a
-    // guaranteed 403 on every ordinary visitor's validator page.
-    enabled: canManage,
-  });
-
-  const capabilitiesById = new Map<string, AnnouncementCapabilities>(
-    (ownerRows.data?.pages ?? [])
-      .flatMap((page) => page.items)
-      .map((row) => [row.id, row.capabilities]),
-  );
 
   // A denied REFRESH of the list already on screen withdraws it. A denied
   // next page does not — it says nothing about the rows already served
@@ -346,69 +493,7 @@ function ActiveSectionData({
 
   return (
     <>
-      <ul className="flex flex-col">
-        {items.map((item) => {
-          /* The row on screen came from the PUBLIC list, which carries no
-             capabilities for anyone. Anything authority-bearing has to come
-             from the owner-list lookup, and `undefined` here means "not
-             told", never "allowed". */
-          const rowCaps = capabilitiesById.get(item.id);
-
-          /* `can_manage` opens the management surface and nothing more.
-             Whether THIS row may be pinned is decided inside, from the
-             row's own capability — which is merged in from the owner list,
-             because the public row has none.
-
-             A row the owner list has not covered yet (it paginates
-             independently of this one) gets NO control rather than a
-             disabled one. An inert button that says "can't be pinned right
-             now" would be stating a permission decision the client has not
-             actually been told, and the operator can pin that row perfectly
-             well from its detail page. Absence is the honest rendering; the
-             same reasoning the panels use for omitting a Retry. */
-          const ownerActions =
-            canManage && rowCaps !== undefined ? (
-              <AnnouncementOwnerActions
-                announcement={{ ...item, capabilities: rowCaps }}
-                pending={pin.isPending}
-                onPin={(announcementId, pinned) =>
-                  pin.mutate({ announcementId, pinned })
-                }
-              />
-            ) : null;
-
-          /* Reporting follows exactly the same rule, and for the same
-             reason: offered only on a row the server actually attached an
-             ALLOWED `can_report` to. A public row has no capability block,
-             so it offers nothing and the viewer uses READ MORE — we neither
-             guess the permission nor spend one detail request per row to
-             discover it. In practice this means the operator does not see
-             REPORT on their own notices (`own_content`), which is the
-             correct disappearance rather than a missing feature. */
-          const reportAction =
-            rowCaps !== undefined ? (
-              <AnnouncementReportControl
-                announcement={{ id: item.id, title: item.title, capabilities: rowCaps }}
-              />
-            ) : null;
-
-          return (
-            <li key={item.id}>
-              <AnnouncementListItem
-                announcement={item}
-                actions={
-                  ownerActions === null && reportAction === null ? null : (
-                    <>
-                      {ownerActions}
-                      {reportAction}
-                    </>
-                  )
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
+      <AnnouncementRows pageId={pageId} items={items} canManage={canManage} />
 
       {/* A failed REFRESH keeps the list and localises the recovery
           beneath it; the cursor is still coherent so paging stays open. */}
@@ -461,7 +546,7 @@ function ArchivedSection({ pageId }: { pageId: number }) {
 
   if (gate.withdrawn) {
     return (
-      <article className="bcc-panel" data-testid="announcement-archived-section">
+      <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-archived-section">
         <div className="py-6">
           <LoadFailure message={ARCHIVED_WITHDRAWN_COPY} />
         </div>
@@ -512,7 +597,7 @@ function ArchivedSectionData({
   }
 
   return (
-    <article className="bcc-panel" data-testid="announcement-archived-section">
+    <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-archived-section">
       <header className="border-b border-bcc-border pb-3">
         <PanelTitle>Archived</PanelTitle>
         <p
