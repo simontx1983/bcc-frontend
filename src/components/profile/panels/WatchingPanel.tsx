@@ -171,7 +171,8 @@ function ViewToggle({
               onClick={() => onChange(opt.key)}
               aria-pressed={active}
               className={
-                "transition-colors " +
+                // 44px tall; only 4px wider, so the two never overlap.
+                "relative transition-colors before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] " +
                 (active ? "text-bcc-text-safety" : "text-bcc-text-secondary hover:text-bcc-text")
               }
             >

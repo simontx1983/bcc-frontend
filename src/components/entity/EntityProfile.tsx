@@ -317,7 +317,7 @@ export function EntityProfile({
                     ? ATTESTATION_COPY.unclaimed_validator_backing_empty
                     : ownerless
                       ? ATTESTATION_COPY.unclaimed_page_target
-                      : "No attestations on file yet. Be the first to vouch.",
+                      : "No vouches yet. Be the first to vouch.",
                 }}
                 seed={rosterSeed}
               />

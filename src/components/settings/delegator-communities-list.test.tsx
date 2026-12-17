@@ -278,7 +278,7 @@ describe("DelegatorCommunitiesList: leave", () => {
     fireEvent.click(within(dialog()).getByRole("button", { name: "LEAVE" }));
 
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent(
-      "You created this group, so you can't leave it.",
+      "You created this community, so you can't leave it.",
     );
   });
 });

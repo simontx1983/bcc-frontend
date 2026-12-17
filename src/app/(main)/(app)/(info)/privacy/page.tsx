@@ -1,15 +1,15 @@
-import type { Metadata } from "next";
-
 import { AnalyticsConsentControl } from "@/components/analytics/AnalyticsConsentControl";
 import { LegalDoc, LegalSection, LegalP, LegalUL } from "@/components/legal/LegalDoc";
+import { ANCHOR_CLASS, TEXT_LINK_CLASS } from "@/components/long-page/frame";
 import { LEGAL } from "@/lib/legal/config";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = staticPageMetadata({
   title: "Privacy Policy",
-  description: 
+  description:
     "What Blue Collar Crypto collects, how we use and share it, how long we keep it, and your rights and choices.",
-  alternates: { canonical: "/privacy" },
-};
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (
@@ -146,7 +146,7 @@ export default function PrivacyPage() {
         </LegalP>
         <LegalP>
           To exercise your rights, contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className={TEXT_LINK_CLASS}>{LEGAL.privacyEmail}</a>.
           We may need to verify your identity. You may also have the right to
           complain to your local data-protection authority.
         </LegalP>
@@ -201,7 +201,7 @@ export default function PrivacyPage() {
           <strong>Your choice.</strong> Turning analytics off stops collection
           from this browser straight away. To ask us to delete analytics data
           already collected, contact{" "}
-          <a href={`mailto:${LEGAL.privacyEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.privacyEmail}</a>.
+          <a href={`mailto:${LEGAL.privacyEmail}`} className={TEXT_LINK_CLASS}>{LEGAL.privacyEmail}</a>.
         </LegalP>
         <LegalP>
           <strong>Vercel Web Analytics.</strong> Separately, our host Vercel
@@ -216,7 +216,7 @@ export default function PrivacyPage() {
           identifier that resets every day; Vercel does not store your IP
           address.
         </LegalP>
-        <div id="analytics-choice" className="mt-4">
+        <div id="analytics-choice" className={`mt-4 ${ANCHOR_CLASS}`}>
           <AnalyticsConsentControl />
         </div>
       </LegalSection>

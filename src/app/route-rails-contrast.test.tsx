@@ -316,7 +316,7 @@ describe("FileRail — the other rail, fixed but not merged", () => {
       '<span className="bcc-mono inline-flex flex-wrap items-center gap-x-4 gap-y-1 text-bcc-text-secondary">',
     );
     expect(SRC).toContain(
-      '<span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">',
+      '<span className="bcc-mono inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-bcc-text-secondary">',
     );
     expect(SRC).not.toContain("text-bcc-text-muted");
   });

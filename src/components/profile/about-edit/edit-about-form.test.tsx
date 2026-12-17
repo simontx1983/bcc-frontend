@@ -241,7 +241,7 @@ describe("EditAboutForm", () => {
     // The validators directory is /explore (Structure A; /validators only forwards there).
     expect(within(operator).getByRole("link", { name: "+ Add a validator" })).toHaveAttribute("href", "/explore");
     const groupsCard = within(container).getByTestId("edit-card-groups");
-    expect(within(groupsCard).getByRole("link", { name: "+ Add a group" })).toHaveAttribute("href", "/communities");
+    expect(within(groupsCard).getByRole("link", { name: "+ Add a community" })).toHaveAttribute("href", "/communities");
     const halls = within(container).getByTestId("edit-card-halls");
     expect(within(halls).getByTestId("membership-role").textContent).toBe("Moderator");
     expect(halls.textContent).toContain("Roles are set by each Hall.");
@@ -270,7 +270,7 @@ describe("EditAboutForm", () => {
     await loaded(typed.container);
     const groups = within(typed.container).getByTestId("edit-card-groups");
     expect(within(groups).getByRole("heading", { level: 2 }).textContent).toBe("Operator / Projects");
-    expect(within(groups).getByRole("heading", { level: 3 }).textContent).toBe("Groups · 1");
+    expect(within(groups).getByRole("heading", { level: 3 }).textContent).toBe("Communities · 1");
     const operator = within(typed.container).getByTestId("edit-card-operator");
     expect(within(operator).getByRole("heading", { level: 2 }).textContent).toBe("Pages you run");
     expect(operator.textContent).toContain("the badges on your member card that count the pages you run");
@@ -279,8 +279,8 @@ describe("EditAboutForm", () => {
     const untyped = renderForm(BASE_PREFS, false);
     await loaded(untyped.container);
     const plain = within(untyped.container).getByTestId("edit-card-groups");
-    expect(within(plain).getByRole("heading", { level: 2 }).textContent).toBe("Groups · 1");
-    expect(within(plain).getByRole("switch", { name: "Show on profile: Groups" })).toBeInTheDocument();
+    expect(within(plain).getByRole("heading", { level: 2 }).textContent).toBe("Communities · 1");
+    expect(within(plain).getByRole("switch", { name: "Show on profile: Communities" })).toBeInTheDocument();
   });
 
   // The count we have is reviews RECEIVED; the card's switch covers reviews

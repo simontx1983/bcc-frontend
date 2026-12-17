@@ -62,6 +62,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { RankChip } from "@/components/profile/RankChip";
@@ -183,7 +184,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
                 onClick={() => {
                   void query.refetch();
                 }}
-                className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-accent-text hover:underline"
+                className={`bcc-mono text-[10px] tracking-[0.18em] text-bcc-accent-text hover:underline ${HIT_AREA_44}`}
               >
                 Refresh the floor →
               </button>
@@ -260,7 +261,7 @@ function BlockSection({ label, viewAllHref, children }: BlockSectionProps) {
         {viewAllHref !== null && (
           <Link
             href={viewAllHref}
-            className="bcc-mono shrink-0 text-[10px] tracking-[0.16em] text-bcc-accent-text hover:underline"
+            className={`bcc-mono shrink-0 text-[10px] tracking-[0.16em] text-bcc-accent-text hover:underline ${HIT_AREA_44}`}
           >
             View all →
           </Link>
@@ -333,10 +334,10 @@ function OperatorRow({ op }: { op: ColdStartOperator }) {
           tier={op.reputation_tier === null ? undefined : op.reputation_tier}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="bcc-stencil truncate text-sm text-bcc-text">
+          <span className="bcc-stencil break-words text-sm text-bcc-text">
             {op.display_name !== "" ? op.display_name : `@${op.handle}`}
           </span>
-          <span className="bcc-mono truncate text-[10px] tracking-[0.12em] text-bcc-text-secondary">
+          <span className="bcc-mono break-words text-[10px] tracking-[0.12em] text-bcc-text-secondary">
             {op.recent_action}
           </span>
         </div>

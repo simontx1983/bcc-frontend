@@ -253,7 +253,7 @@ describe("fixed pages carry share tags", () => {
     const m = staticPageMetadata({ title: "T", description: "D", path: "/for-validators", ownShareImage: true });
     expect(m.openGraph).not.toHaveProperty("images");
     expect(m.twitter).not.toHaveProperty("images");
-    expect(read("src/app/(main)/(marketing)/for-validators/page.tsx")).toContain('path: "/for-validators", ownShareImage: true');
+    expect(read("src/app/(main)/(app)/(info)/for-validators/page.tsx")).toContain('path: "/for-validators", ownShareImage: true');
   });
 
   it("the named image is the root share card, with the same alt", () => {
@@ -384,9 +384,9 @@ describe("one title template, no double brand (F-673)", () => {
     "src/app/not-found.tsx",
     "src/app/(auth)/login/page.tsx",
     "src/app/(auth)/signup/page.tsx",
-    "src/app/(legal)/cookies/page.tsx",
-    "src/app/(legal)/privacy/page.tsx",
-    "src/app/(legal)/terms/page.tsx",
+    "src/app/(main)/(app)/(info)/cookies/page.tsx",
+    "src/app/(main)/(app)/(info)/privacy/page.tsx",
+    "src/app/(main)/(app)/(info)/terms/page.tsx",
     "src/app/(main)/(app)/page.tsx",
     "src/app/(main)/(app)/communities/page.tsx",
     "src/app/(main)/(app)/explore/page.tsx",
@@ -399,7 +399,7 @@ describe("one title template, no double brand (F-673)", () => {
     "src/app/(main)/(app)/u/[handle]/page.tsx",
     "src/app/(main)/(app)/u/[handle]/about/edit/page.tsx",
     "src/app/(main)/(app)/v/[slug]/a/[id]/page.tsx",
-    "src/app/(main)/(marketing)/for-validators/page.tsx",
+    "src/app/(main)/(app)/(info)/for-validators/page.tsx",
     "src/lib/og/entity-metadata.ts",
     "src/lib/og/group-metadata.ts",
     "src/lib/og/post-metadata.ts",

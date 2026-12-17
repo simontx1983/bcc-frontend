@@ -16,20 +16,20 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { GuideBreadcrumb } from "@/components/education/GuideBreadcrumb";
-import { RouteRail } from "@/components/layout/RouteRail";
+import {
+  BODY_CLASS,
+  CONTAINER_CLASS,
+  HEADING_CLASS,
+  LINK_CLASS,
+  MEASURE_CLASS,
+  PAGE_HEADING_CLASS,
+  PAGE_HEADING_STYLE,
+  PANEL_CLASS,
+  PageFrame,
+  SUBHEADING_CLASS,
+  TEXT_LINK_CLASS,
+} from "@/components/long-page/frame";
 import { longText, type LongBlock, type LongInline, type LongPage } from "@/lib/long-page";
-
-const LINK_CLASS =
-  "inline-flex min-h-[44px] items-center font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
-/** A link inside a sentence: no minimum height, so it sits on the line. */
-const TEXT_LINK_CLASS = "font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
-const BODY_CLASS = "text-base leading-relaxed text-bcc-text-secondary";
-const PANEL_CLASS = "bcc-panel mt-6 p-5 max-[359px]:p-4 sm:p-6";
-/** Keeps a line of text readable when the panel is much wider than it. */
-const MEASURE_CLASS = "max-w-3xl";
-/** A linked-to heading stops below the fixed header, not under it. */
-const ANCHOR_CLASS = "scroll-mt-[calc(var(--bcc-header-h)+1rem)]";
-const HEADING_CLASS = `${ANCHOR_CLASS} bcc-stencil text-2xl text-bcc-text sm:text-3xl`;
 
 function Inline({ parts }: { parts: readonly LongInline[] }) {
   return (
@@ -145,17 +145,16 @@ function Block({ block }: { block: LongBlock }) {
 
 export function LongPageView({ page }: { page: LongPage }) {
   return (
-    <div className="bcc-page-wide pb-16">
-      {/* No words on the right: a guide has no file index to name. */}
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 EDUCATION"} label="" />
-      <div className="mx-auto max-w-[1560px] break-words px-4 pt-2 sm:px-7">
+    // No words on the right of the strip: a guide has no file index to name.
+    <PageFrame kicker={"FLOOR \u00a0//\u00a0 EDUCATION"}>
+      <div className={`${CONTAINER_CLASS} pt-2`}>
         <GuideBreadcrumb guide={{ name: page.crumb, path: page.path }} />
 
         <article aria-labelledby="page-title">
           <h1
             id="page-title"
-            className="bcc-stencil mt-2 leading-[0.95] text-bcc-text"
-            style={{ fontSize: "clamp(2rem, 4.5vw, 3.25rem)" }}
+            className={PAGE_HEADING_CLASS}
+            style={PAGE_HEADING_STYLE}
           >
             <Unbroken text={page.heading} />
           </h1>
@@ -193,7 +192,7 @@ export function LongPageView({ page }: { page: LongPage }) {
                 key={item.question}
                 className="border-t border-dashed border-bcc-border py-5 first:border-t-0 first:pt-0 last:pb-0"
               >
-                <h3 id={`page-q-${i}`} className={`${ANCHOR_CLASS} bcc-stencil text-xl text-bcc-text sm:text-2xl`}>
+                <h3 id={`page-q-${i}`} className={SUBHEADING_CLASS}>
                   <Unbroken text={item.question} />
                 </h3>
                 <p className={`mt-2 ${MEASURE_CLASS} ${BODY_CLASS}`}>
@@ -219,7 +218,7 @@ export function LongPageView({ page }: { page: LongPage }) {
           </ul>
         </nav>
       </div>
-    </div>
+    </PageFrame>
   );
 }
 

@@ -7,7 +7,7 @@
  * users crossed a dozen header and sidebar stops before any content.
  *
  * Now each shell renders exactly one <main id="main" tabIndex={-1}>:
- * AppShell, MinimalShell (auth), the legal and marketing layouts, and the
+ * AppShell, MinimalShell (auth), the marketing layout, and the
  * two standalone pages (AppErrorPage's full-page form, NotFoundContent).
  * Pages inside a shell render a plain wrapper. The root layout's first
  * focusable element is "Skip to content", pointing at #main.
@@ -97,7 +97,6 @@ function mainTags(file: string): Array<Record<string, string>> {
 }
 
 const SHELLS = [
-  "src/app/(legal)/layout.tsx",
   "src/app/(main)/(detail)/layout.tsx",
   "src/app/(main)/(marketing)/layout.tsx",
   "src/components/errors/AppErrorPage.tsx",

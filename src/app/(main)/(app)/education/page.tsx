@@ -8,7 +8,14 @@
 import Link from "next/link";
 
 import { GuideBreadcrumb } from "@/components/education/GuideBreadcrumb";
-import { RouteRail } from "@/components/layout/RouteRail";
+import {
+  CONTAINER_CLASS,
+  LINK_CLASS,
+  PAGE_HEADING_CLASS,
+  PAGE_HEADING_STYLE,
+  PANEL_CLASS,
+  PageFrame,
+} from "@/components/long-page/frame";
 import { EDUCATION_PATH, GUIDE_GROUPS } from "@/lib/education/guides";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
@@ -22,18 +29,14 @@ export const metadata = staticPageMetadata({
   absoluteTitle: true,
 });
 
-const LINK_CLASS =
-  "inline-flex min-h-[44px] items-center font-semibold text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety";
-
 export default function EducationPage() {
   return (
-    <div className="bcc-page-wide pb-16">
-      <RouteRail kicker={"FLOOR  //  EDUCATION"} label={"FILE INDEX  //  ALL GUIDES"} />
-      <div className="mx-auto max-w-[1560px] px-4 pt-2 sm:px-7">
+    <PageFrame kicker={"FLOOR \u00a0//\u00a0 EDUCATION"} label={"FILE INDEX \u00a0//\u00a0 ALL GUIDES"}>
+      <div className={`${CONTAINER_CLASS} pt-2`}>
         <GuideBreadcrumb />
         <h1
-          className="bcc-stencil mt-2 leading-[0.95] text-bcc-text"
-          style={{ fontSize: "clamp(2rem, 4.5vw, 3.25rem)" }}
+          className={PAGE_HEADING_CLASS}
+          style={PAGE_HEADING_STYLE}
         >
           {HEADING}
         </h1>
@@ -44,7 +47,7 @@ export default function EducationPage() {
         </p>
 
         {GUIDE_GROUPS.map((group, g) => (
-          <section key={group.heading} className="bcc-panel mt-6 p-5 sm:p-6" aria-labelledby={`guides-${g}`}>
+          <section key={group.heading} className={PANEL_CLASS} aria-labelledby={`guides-${g}`}>
             <h2 id={`guides-${g}`} className="bcc-stencil text-2xl text-bcc-text">
               {group.heading}
             </h2>
@@ -68,6 +71,6 @@ export default function EducationPage() {
           </Link>
         </p>
       </div>
-    </div>
+    </PageFrame>
   );
 }

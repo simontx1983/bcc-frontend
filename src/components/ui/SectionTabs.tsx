@@ -6,8 +6,8 @@
  * Mentors). Site Structure A, design §10 slot 5.
  *
  * Links, not an ARIA tablist: each tab is its own page with its own URL,
- * so this is navigation (`<nav>` + `aria-current="page"`), the same
- * semantics as LegalTabs. The panel-switching strips (SubTabNav,
+ * so this is navigation (`<nav>` + `aria-current="page"`). The
+ * panel-switching strips (SubTabNav,
  * WatchingTabs) use role="tab" + useRovingTabs instead; don't mix the two.
  *
  * Visuals reuse the existing `.bcc-tab` / `.active` rules in globals.css.

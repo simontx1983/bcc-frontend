@@ -73,7 +73,7 @@ function renderPanel() {
 }
 
 const unblockButton = (name: string) => screen.getByRole("button", { name: `Unblock ${name}` });
-const heading = () => screen.getByRole("heading", { name: "Blocked users" });
+const heading = () => screen.getByRole("heading", { name: "Blocked accounts" });
 
 /** Focus the button (as a keyboard user would) and press it. */
 async function press(button: HTMLElement) {
@@ -155,7 +155,7 @@ describe("BlocksList — focus after a successful unblock", () => {
 
     await press(await screen.findByRole("button", { name: "Unblock Anvil Smith" }));
 
-    expect(await screen.findByText("NONE ON FILE")).toBeInTheDocument();
+    expect(await screen.findByText(/blocked anyone/)).toBeInTheDocument();
     expect(document.activeElement).toBe(heading());
   });
 

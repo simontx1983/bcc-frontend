@@ -400,19 +400,11 @@ const INK_SLABS: Record<string, number> = {
   "src/components/admin/ModerationQueue.tsx": 1,
   "src/components/admin/UndoToast.tsx": 1,
   "src/components/auth/EligibleCommunitiesModal.tsx": 1,
-  "src/components/blog/BlogComposer.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
   // The selected Update / Review / Blog tab (a tablist, not an action; A10 owns selected states).
-  "src/components/composer/Composer.tsx": 1,
   "src/components/composer/PhotoPicker.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
-  // A cream paper object (.bcc-paper): the ink block is the doctrine's (§5.3 B).
-  "src/components/groups/GroupMembershipStrip.tsx": 1,
-  "src/components/groups/GroupTransferOwnership.tsx": 1,
-  "src/components/onchain/NftPickerModal.tsx": 1,
-  "src/components/onchain/NftShowcaseSettings.tsx": 1,
-  "src/components/profile/ReportMemberModal.tsx": 1,
 };
 
 const INK = /(^|[\s"'`{])bg-ink(?![\w/-])/;
@@ -513,7 +505,6 @@ const HAND_ROLLED: Record<string, number> = {
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
-  "src/components/disputes/DisputeCallout.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 2,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
@@ -529,15 +520,13 @@ const HAND_ROLLED: Record<string, number> = {
   // A cream paper object (.bcc-paper, §5.3 B): all four render on it. Two
   // (InviteAnswer, PendingRequestsPointer) paint theme tokens on the cream,
   // a separate fix.
-  "src/components/groups/GroupMembershipStrip.tsx": 4,
+  "src/components/groups/GroupMembershipStrip.tsx": 2,
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
-  "src/components/groups/GroupTransferOwnership.tsx": 3,
   // Not an action: a conversation's list row (its unread fill marks the row).
   "src/components/messages/ConversationList.tsx": 1,
   "src/components/notifications/NotificationsPanel.tsx": 1,
-  "src/components/onchain/CollectionStancePanel.tsx": 2,
-  "src/components/onchain/NftPickerModal.tsx": 3,
-  "src/components/onchain/NftShowcaseSettings.tsx": 4,
+  "src/components/onchain/NftPickerModal.tsx": 2,
+  "src/components/onchain/NftShowcaseSettings.tsx": 2,
   "src/components/profile/ReportMemberModal.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,

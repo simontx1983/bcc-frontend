@@ -962,6 +962,7 @@ export function ProfileTabs({
                 handle={handle}
                 targetUserId={targetUserId}
                 reputationScore={reputationScore}
+                isOwner={isOwner}
                 rosterSeed={rosterSeed}
               />
             )}
