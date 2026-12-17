@@ -140,6 +140,61 @@ describe("a chosen card stays in view", () => {
     expect(names()).toEqual(["v1", "v2", "v3", "v4", "p11", "p12", "p13"]);
   });
 
+  it("even when the next chain's answer leaves it out, and it can still be undone there", async () => {
+    api.suggestions.mockImplementation((chain: HomeChain | null) =>
+      Promise.resolve(answer(chain === "cosmos" ? [8, 9, 5, 6] : undefined)),
+    );
+    await start();
+    await tap("v2");
+    await tap("Cosmos");
+    await waitFor(() => expect(names()).toEqual(["v8", "v9", "v2"]));
+    expect(screen.getByRole("button", { name: "v2" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Continue (1 on your list)" })).toBeInTheDocument();
+    // Counted among the cards, and "View more" adds the answer's own.
+    await tap("View more");
+    expect(names()).toEqual(["v8", "v9", "v5", "v6", "p11", "p12", "v2"]);
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 7 of 13 cards.");
+
+    // Undone: it stays under the finger, and goes with the next chain.
+    await tap("v2");
+    expect(api.unwatch).toHaveBeenCalledTimes(1);
+    expect(names()).toContain("v2");
+    expect(screen.getByRole("button", { name: "Continue — skip for now" })).toBeInTheDocument();
+    await tap("Osmosis");
+    await waitFor(() => expect(names()).toEqual(["v1", "v2"]));
+    await tap("Cosmos");
+    await waitFor(() => expect(names()).toEqual(["v8", "v9"]));
+  });
+
+  it("an answer with no cards at all still shows the chosen one", async () => {
+    api.suggestions.mockImplementation((chain: HomeChain | null) =>
+      Promise.resolve(chain === "cosmos" ? { validators: [], projects: [], creators: [] } : answer()),
+    );
+    await start();
+    await tap("v1");
+    await tap("Cosmos");
+    await waitFor(() => expect(names()).toEqual(["v1"]));
+    expect(screen.queryByText("No suggestions yet")).toBeNull();
+  });
+
+  it("a choice still being saved, or one that failed, stays too", async () => {
+    let fail = () => {};
+    api.suggestions.mockImplementation((chain: HomeChain | null) =>
+      Promise.resolve(answer(chain === "cosmos" ? [8, 9, 5, 6] : undefined)),
+    );
+    api.watch.mockImplementation((_req: unknown, o: { onError: (e: unknown) => void; onSettled: () => void }) => {
+      fail = () => { o.onError(new Error("offline")); o.onSettled(); };
+    });
+    await start();
+    await tap("v1");
+    await tap("Cosmos");
+    await waitFor(() => expect(names()).toEqual(["v8", "v9", "v1"]));
+    expect(screen.getByRole("group", { name: "v1" })).toHaveTextContent("Saving…");
+    await act(async () => fail());
+    expect(names()).toEqual(["v8", "v9", "v1"]);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't update.");
+  });
+
   it("undoing it there doesn't make it vanish, even while the request runs", async () => {
     await start();
     await tap("View more");

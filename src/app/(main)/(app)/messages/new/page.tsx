@@ -622,7 +622,7 @@ function RecipientPicker({
       )}
 
       {searchInput.length >= 2 && query.isSuccess && query.data.items.length > 0 && (
-        <ul className="flex flex-col divide-y divide-bcc-rounded-bcc-lg border border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {query.data.items.map((m) => {
             const gate = resolveDmGate(cardMessageGate(m));
             // Your own card: nothing to pick.
@@ -639,7 +639,7 @@ function RecipientPicker({
                 aria-disabled={unavailable || undefined}
                 aria-describedby={unavailable ? reasonId : undefined}
                 className={
-                  "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition " +
+                  "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition focus-visible:outline-offset-[-2px] " +
                   (unavailable ? "cursor-not-allowed opacity-60" : "hover:bg-bcc-surface-hover")
                 }
               >

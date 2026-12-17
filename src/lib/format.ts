@@ -252,3 +252,8 @@ export function displayHandle(handle: string): string {
 export function stripUnshowable(text: string): string {
   return text.replace(UNSHOWABLE, "");
 }
+
+/** `one` when `n` is exactly 1, otherwise `many`: "1 repo", "4 repos". */
+export function pluralize(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
+}

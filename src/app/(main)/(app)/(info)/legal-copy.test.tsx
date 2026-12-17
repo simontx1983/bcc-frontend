@@ -99,7 +99,7 @@ describe("the trade name on the other legal surfaces", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
       [TermsPage, "2 December 2026"],
-      [PrivacyPage, "2 December 2026"],
+      [PrivacyPage, "17 December 2026"],
       [CookiesPage, "17 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
@@ -112,5 +112,27 @@ describe("the trade name on the other legal surfaces", () => {
   it("the Privacy intro names the controller with its trade name", () => {
     const { container } = render(<PrivacyPage />);
     expect(container.textContent).toContain(`${DBA}, is the controller responsible for your information.`);
+  });
+});
+
+describe("the sign-in providers named on the Privacy and Cookies pages (approved 2026-12-17)", () => {
+  const text = (ui: React.ReactElement) => {
+    const { container } = render(ui);
+    return (container.textContent ?? "").replace(/\s+/g, " ");
+  };
+
+  it("Privacy names Google, X or GitHub, and not the old pair", () => {
+    const t = text(<PrivacyPage />);
+    expect(t).toContain("if you sign in with Google, X or GitHub, we receive");
+    expect(t).toContain("the sign-up method (password, Google, X, GitHub or wallet)");
+    expect(t).not.toContain("Google or X");
+  });
+
+  it("Cookies names Google, X or GitHub in both places, and not the old pair", () => {
+    const t = text(<CookiesPage />);
+    expect(t).toContain("With Google, X or GitHub it also checks that the reply matches your request");
+    expect(t).toContain("single sign-on providers (Google, X or GitHub) when you");
+    expect(t).toContain("(password, Google, X, GitHub or wallet)");
+    expect(t).not.toContain("Google or X");
   });
 });

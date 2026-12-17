@@ -8,9 +8,10 @@
  * email) is keyed to the NEW member. Any failure is "unknown" (null), and
  * unknown scopes store nothing.
  *
- * Shared by the two wallet sign-ups that hand an email to onboarding:
- * /login's WalletSignupPrompt and /signup (F-263 M23). Moved here from the
- * prompt so both use one reading.
+ * Shared by the sign-ups that hand an email to onboarding: the two wallet
+ * ones (/login's WalletSignupPrompt and /signup, F-263 M23) and the provider
+ * one (/signup/complete-profile). Moved here from the prompt so all use one
+ * reading.
  */
 
 import { getSession } from "next-auth/react";

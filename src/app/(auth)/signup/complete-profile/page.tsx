@@ -18,7 +18,10 @@
  *      email.
  *   2. POST /auth/oauth-complete (provider_token + handle [+ email]) → JWT.
  *   3. signIn("bcc-verified", JWT fields) → NextAuth session.
- *   4. router.replace("/onboarding").
+ *   4. When an email was collected, hand it to onboarding's "Secure your
+ *      account" step, which asks for the code the server mailed to it. In
+ *      this tab's storage, never in the URL.
+ *   5. router.replace("/onboarding").
  *
  * The provider_token is short-lived (15 min). On expiry, show an error
  * with a link back to /login so they can restart the OAuth flow. It is
@@ -44,7 +47,10 @@ import { BccApiError } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
+import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { type ProviderHandoff, takeProviderHandoffCookie } from "@/lib/auth/provider-token-handoff";
+import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
+import { asSignupProvider, writeSignupProvider } from "@/lib/onboarding/signup-provider";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -65,6 +71,16 @@ const ERROR_COPY: Record<string, string> = {
 
 /** No usable handoff: the page shows the expired card. */
 const NO_HANDOFF: ProviderHandoff = { pt: "", collectEmail: false };
+
+/**
+ * The line under the email field. X never sends an address, so only X reads
+ * the sentence that says so. Every other provider, and a missing or unknown
+ * `?provider=`, reads the plain one: a Google or GitHub member lands here
+ * when their address is not verified, which is not "X doesn't share it".
+ */
+const EMAIL_HINT_X =
+  "X doesn't share your email with us — we need one so you can recover your account and get updates.";
+const EMAIL_HINT_DEFAULT = "We need your email so you can recover your account and get updates.";
 
 /**
  * The handoff for this sign-up, taken exactly once from the cookie
@@ -135,6 +151,11 @@ function CompleteProfileContent() {
   const [submitting, setSubmitting]       = useState(false);
   const [signingIn, setSigningIn]         = useState(false);
   const [tokenExpired, setTokenExpired]   = useState(false);
+  // The address the account was created with, and the code was mailed to.
+  // Kept from the FIRST accepted submit: if only the sign-in after it
+  // failed, a retry signs in to that same account, even when the field was
+  // edited in between.
+  const mailedTo = useRef<string | null>(null);
 
   const handleErrorKind = checkHandleLocal(handle);
   const handleValid     = handleErrorKind === null && handle.length >= 3;
@@ -154,6 +175,7 @@ function CompleteProfileContent() {
         ...(displayName.trim() !== "" ? { display_name: displayName.trim() } : {}),
         ...(needsEmail ? { email: email.trim() } : {}),
       });
+      if (needsEmail) mailedTo.current ??= email.trim();
 
       setSigningIn(true);
       const result = await signIn("bcc-verified", {
@@ -172,6 +194,13 @@ function CompleteProfileContent() {
         // this route's events are dropped. An existing user's OAuth
         // sign-in never reaches this page, so it never marks.
         if (signupMethod !== null) noteSignupCompleted(signupMethod);
+        // The provider confirmed no email, so the typed one is waiting for
+        // its code. Keyed to the new member, like the wallet sign-up's.
+        if (mailedTo.current !== null) {
+          const scope = await newAccountScope();
+          writePendingRecoveryEmail(mailedTo.current, scope);
+          writeSignupProvider(asSignupProvider(searchParams.get("provider")), scope);
+        }
         router.replace("/onboarding" as Route);
         return;
       }
@@ -265,8 +294,7 @@ function CompleteProfileContent() {
               className="bcc-auth-input"
             />
             <span className="bcc-auth-hint">
-              X doesn&apos;t share your email with us — we need one so you can
-              recover your account and get updates.
+              {searchParams.get("provider") === "twitter" ? EMAIL_HINT_X : EMAIL_HINT_DEFAULT}
             </span>
           </div>
         )}

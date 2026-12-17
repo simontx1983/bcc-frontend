@@ -193,12 +193,22 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   // on that step invalidates /wallets, which then reports true — without
   // the latch the step would vanish from under the visitor and the count
   // would jump backwards.
-  const wallets = useMyWallets();
+  //
+  // Read again on return to the tab: the email's link confirms the address
+  // in a tab of its own, and this one must not go on asking for the code.
+  const wallets = useMyWallets(true, { recheckEmailOnReturn: true });
   const needsRecoveryEmail = wallets.data?.recovery?.has_recovery_email === false;
   const [secureLatched, setSecureLatched] = useState(false);
   if (needsRecoveryEmail && !secureLatched) setSecureLatched(true);
   const secureApplies = secureLatched || needsRecoveryEmail;
   const secureUndecided = wallets.isPending;
+
+  // Once the server has a confirmed email, the typed one has no use left,
+  // wherever it was confirmed.
+  const hasRecoveryEmail = wallets.data?.recovery?.has_recovery_email === true;
+  useEffect(() => {
+    if (hasRecoveryEmail) clearPendingRecoveryEmail(scope);
+  }, [hasRecoveryEmail, scope]);
 
   const mainRef = useRef<HTMLDivElement | null>(null);
   // Skip the focus/announce effect on first mount — landing on a fresh

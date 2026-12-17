@@ -36,7 +36,7 @@ import {
 } from "@/hooks/useOAuthConnections";
 import { useXStatus } from "@/hooks/useOAuthConnections";
 import { humanizeCode } from "@/lib/api/errors";
-import { formatShortDate } from "@/lib/format";
+import { formatShortDate, pluralize } from "@/lib/format";
 import type {
   GitHubStatusResponse,
   XStatusResponse,
@@ -192,7 +192,9 @@ function GitHubConnectionCard() {
           <div className="bcc-mono text-[11px] text-bcc-text-secondary">
             Linked as <span className="text-bcc-text">@{data.username}</span>
             <span className="ml-2 text-bcc-text-secondary">
-              {data.repos} repos · {data.followers} followers · {data.orgs} orgs
+              {data.repos} {pluralize(data.repos, "repo", "repos")} · {data.followers}{" "}
+              {pluralize(data.followers, "follower", "followers")} · {data.orgs}{" "}
+              {pluralize(data.orgs, "org", "orgs")}
             </span>
             {data.verified_at !== null && (
               <> · since {formatShortDate(data.verified_at)}</>
