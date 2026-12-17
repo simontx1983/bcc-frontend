@@ -21,7 +21,7 @@ interface StorageRow {
 const STORAGE: StorageRow[] = [
   { name: "Session token", type: "Cookie (HttpOnly)", purpose: "Keeps you signed in and secures authenticated requests.", category: "Strictly necessary" },
   { name: "CSRF token", type: "Cookie", purpose: "Protects sign-in and session actions against cross-site request forgery.", category: "Strictly necessary" },
-  { name: "Sign-in return address", type: "Cookie", purpose: "Set when you visit, and updated when you sign in: remembers which page to return to. With Google or X it also checks that the reply matches your request.", category: "Strictly necessary" },
+  { name: "Sign-in return address", type: "Cookie", purpose: "Set when you visit, and updated when you sign in: remembers which page to return to. With Google, X or GitHub it also checks that the reply matches your request.", category: "Strictly necessary" },
   { name: "Sign-in and email steps", type: "Session storage", purpose: "Holds a short-lived code during two-step sign-in, or your email address while you confirm it. Gone when you close the tab.", category: "Strictly necessary" },
   { name: "Sign-in sync", type: "Local storage", purpose: "Keeps your sign-in up to date between open tabs.", category: "Strictly necessary" },
   { name: "Theme preference", type: "Local storage", purpose: "Remembers your light/dark theme and accent color.", category: "Functional" },
@@ -35,7 +35,7 @@ const STORAGE: StorageRow[] = [
   { name: "Account setup notes", type: "Session storage", purpose: "The recovery email you entered during setup, and the page to take you to afterwards. Gone when you close the tab.", category: "Functional" },
   { name: "View choices", type: "Local and session storage", purpose: "Whether you view watcher lists as a list or a grid, and that you closed the communities window.", category: "Functional" },
   { name: "Notification ID", type: "Local storage", purpose: "Set only if you turn on push notifications: identifies this browser's subscription so it can be removed.", category: "Functional" },
-  { name: "Sign-up analytics marker", type: "Session storage", purpose: "Set only if you allow product analytics, when you create an account: holds which sign-up method you used (password, Google, X or wallet) until the next page, which reports it and deletes it. Also deleted when you sign out.", category: "Analytics (opt-in)" },
+  { name: "Sign-up analytics marker", type: "Session storage", purpose: "Set only if you allow product analytics, when you create an account: holds which sign-up method you used (password, Google, X, GitHub or wallet) until the next page, which reports it and deletes it. Also deleted when you sign out.", category: "Analytics (opt-in)" },
   { name: "PostHog analytics (ph_…)", type: "Cookie, local and session storage", purpose: "Set only if you allow product analytics: an analytics identifier and session state used by PostHog. Cleared when you turn analytics off, apart from a small marker PostHog keeps to record that analytics is off.", category: "Analytics (opt-in)" },
 ];
 
@@ -84,7 +84,7 @@ export default function CookiesPage() {
           Some providers we use to run the Service may set their own cookies or
           receive technical data when you interact with them — for example, our
           hosting and content-delivery provider, our error and performance
-          monitoring provider, single sign-on providers (Google or X) when you
+          monitoring provider, single sign-on providers (Google, X or GitHub) when you
           choose to sign in with them, our product-analytics provider
           (PostHog) if you allow analytics, and the provider of our sign-in bot
           check (Cloudflare) if you are shown one. Their use of cookies is

@@ -77,7 +77,7 @@ describe("signup_completed one-shot marker", () => {
     expect(captured().filter((e) => e === "signup_completed")).toHaveLength(1);
   });
 
-  it.each(["password", "google", "x", "wallet"] as const)("sends method %s and nothing else", async (method) => {
+  it.each(["password", "google", "x", "github", "wallet"] as const)("sends method %s and nothing else", async (method) => {
     const a = await load();
     await a.setAnalyticsConsent("granted");
     a.noteSignupCompleted(method);
@@ -119,11 +119,12 @@ describe("signup_completed one-shot marker", () => {
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
-  it("maps OAuth provider names to methods: twitter is x, anything else null", async () => {
+  it("maps OAuth provider names to methods: twitter is x, github is github, anything else null", async () => {
     const a = await load();
     expect(a.signupMethodForProvider("google")).toBe("google");
     expect(a.signupMethodForProvider("twitter")).toBe("x");
-    expect(a.signupMethodForProvider("github")).toBeNull();
+    expect(a.signupMethodForProvider("github")).toBe("github");
+    expect(a.signupMethodForProvider("gitlab")).toBeNull();
     expect(a.signupMethodForProvider(null)).toBeNull();
   });
 });

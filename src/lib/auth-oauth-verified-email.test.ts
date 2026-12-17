@@ -46,6 +46,12 @@ describe("verifiedOAuthEmail — deny by default", () => {
     ["google, no profile", "google", "a@x.io", undefined, ""],
     ["google, no email", "google", null, { email_verified: true }, ""],
     ["twitter", "twitter", "a@x.io", { email_verified: true }, ""],
+    ["github, verified", "github", "a@x.io", { email_verified: true }, "a@x.io"],
+    ["github, unverified", "github", "a@x.io", { email_verified: false }, ""],
+    ["github, string 'true'", "github", "a@x.io", { email_verified: "true" }, ""],
+    ["github, no flag", "github", "a@x.io", {}, ""],
+    ["github, no email", "github", "", { email_verified: true }, ""],
+    ["a provider that is not on the list, flag set", "gitlab", "a@x.io", { email_verified: true }, ""],
   ])("%s", (_l, provider, email, profile, expected) => {
     expect(verifiedOAuthEmail(provider, email, profile)).toBe(expected);
   });

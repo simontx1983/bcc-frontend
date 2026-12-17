@@ -35,7 +35,7 @@ export default function PrivacyPage() {
           <li><strong>Device and technical information</strong> — IP address (stored only in hashed form for security), browser and device characteristics, and a device fingerprint used for fraud and multiple-account detection (see section 4).</li>
           <li><strong>Usage information</strong> — pages viewed, actions taken, timestamps, and request metadata, used to operate and secure the Service.</li>
           <li><strong>Communications</strong> — messages you send us and, where applicable, notification and email preferences.</li>
-          <li><strong>Authentication data from single sign-on</strong> — if you sign in with Google or X, we receive basic profile information (such as your email and identifier) from that provider.</li>
+          <li><strong>Authentication data from single sign-on</strong> — if you sign in with Google, X or GitHub, we receive basic profile information (such as your email and identifier) from that provider.</li>
         </LegalUL>
       </LegalSection>
 
@@ -182,7 +182,7 @@ export default function PrivacyPage() {
           <li><strong>Pages you open</strong> — the page address only, without its query string or fragment. Addresses that name a person, a post or a dispute are recorded as their page type (for example a member profile is recorded as &ldquo;/u/[handle]&rdquo;), never the handle or id itself.</li>
           <li><strong>Link tags</strong> — if you arrived through a tagged link, only its source, medium and campaign tags (utm_source, utm_medium, utm_campaign), shortened to 100 characters. Other link tags and advertising click identifiers are discarded.</li>
           <li><strong>A small set of actions</strong> — publishing a post, publishing a comment, joining a community, following or unfollowing a member, sending a message, completing onboarding, and linking or unlinking a wallet. These carry only basic details such as the kind of post, the community type, or the chain; never the text you write, message contents, or wallet addresses.</li>
-          <li><strong>Sign-up and setup steps</strong> — starting and finishing sign-up, viewing and finishing each onboarding step, and starting and finishing a validator claim. These carry only the sign-up method (password, Google, X or wallet), the onboarding step name, or the chain. Every event also carries whether you are signed in (member or anonymous).</li>
+          <li><strong>Sign-up and setup steps</strong> — starting and finishing sign-up, viewing and finishing each onboarding step, and starting and finishing a validator claim. These carry only the sign-up method (password, Google, X, GitHub or wallet), the onboarding step name, or the chain. Every event also carries whether you are signed in (member or anonymous).</li>
           <li><strong>Errors</strong> the site runs into, with any page addresses stripped of query strings.</li>
           <li><strong>Standard technical details</strong> PostHog attaches to each event, such as browser type and version (including your browser&rsquo;s user-agent string), screen size, and your country, derived from your IP address. Location is recorded at country level only.</li>
         </LegalUL>

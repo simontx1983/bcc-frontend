@@ -49,7 +49,8 @@ const HANDLE_CODES = new Set(["bcc_invalid_handle", "bcc_handle_reserved"]);
 /** The form-level error message's id. */
 const ERROR_ID = "signup-error";
 
-export function SignupPageClient() {
+/** `githubEnabled`: the server found both GitHub settings (lib/auth/github-signin). */
+export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: boolean }) {
   const router = useRouter();
 
   const [email, setEmail]             = useState("");
@@ -158,6 +159,13 @@ export function SignupPageClient() {
         mode="signup"
         onStart={() => { captureAnalyticsEvent("signup_started", { method: "x" }); }}
       />
+      {githubEnabled && (
+        <SSOButton
+          provider="github"
+          mode="signup"
+          onStart={() => { captureAnalyticsEvent("signup_started", { method: "github" }); }}
+        />
+      )}
 
       <AuthDivider />
 
