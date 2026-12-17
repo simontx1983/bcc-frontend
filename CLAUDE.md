@@ -123,11 +123,13 @@ sitting on the app rather than as part of it.
   rule on a `-t` / `-b` edge (see
   [`CaseFileChrome`](src/components/disputes/CaseFileChrome.tsx)).
 - Radii come from the `--bcc-radius-*` scale through the shared classes: 10px
-  controls (`.bcc-btn`, and every input, textarea and select via
-  `components/ui/field-classes.ts`), 16px surfaces (`.bcc-panel`, `.bcc-widget`), 24px the auth
-  card and sign-out modal (doctrine §5.5; the project owner kept the rounded
-  corners, 2026-12-02). Don't invent an off-scale radius or square a surface on
-  your own.
+  controls (`.bcc-btn`, menus, and every input, textarea and select via
+  `components/ui/field-classes.ts`), 16px surfaces (`.bcc-panel`, `.bcc-widget`,
+  cards), 24px the auth card and sign-out modal, and fully round for small chips
+  (filter, rank, tag and status chips). Doctrine §5.5; the project owner kept the
+  rounded corners (2026-12-02) and approved this one rule for every page
+  (2026-12-17). Don't invent an off-scale radius, and don't put a square corner on
+  a control, chip or surface.
 - **Shadows are close to absent.** If you're reaching for one to separate two
   elements, use a border. `.bcc-paper` and the trading card carry their own
   because they're physical objects.
@@ -135,9 +137,11 @@ sitting on the app rather than as part of it.
   `gap-4`/`gap-6` between blocks); `px-3 py-1.5` chips, `px-4 py-2` standard;
   `p-5`/`p-6` panels, `p-8` centered empty states; `mt-1/2/3` within a block,
   `mt-4/6` between; `pb-24` on wide pages to clear the mobile nav.
-- **Don't reach for `rounded-bcc-*` or `shadow-bcc-*`** — those Tailwind aliases
-  have zero consumers. Same for the several zero-consumer `.bcc-*` classes listed
-  in doctrine §5.13.4. Dead CSS is not the standard.
+- Inside components, use `rounded-bcc-md` (10px), `rounded-bcc-lg` (16px) or
+  `rounded-full` (chips) when no shared class fits. **Don't reach for the other
+  `rounded-bcc-*` aliases or for `shadow-bcc-*`**: they have zero consumers. Same
+  for the several zero-consumer `.bcc-*` classes listed in doctrine §5.13.4. Dead
+  CSS is not the standard.
 
 ### Layout
 
