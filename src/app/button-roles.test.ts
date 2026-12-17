@@ -481,7 +481,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx": 1,
   "src/app/(main)/(app)/me/validator-pages/page.tsx": 2,
   // Paper: SHOW ALL MEMBERS and CLEAR REFINEMENT in the empty states; a chip: the refine FilterChip.
-  "src/app/(main)/(app)/members/page.tsx": 3,
+  "src/app/(main)/(app)/members/page.tsx": 2,
   // Paper: the not-found state's back link (§5.3 B).
   "src/app/(main)/(app)/messages/[id]/page.tsx": 1,
   // Paper: the signed-out, error and empty states' links (§5.3 B).

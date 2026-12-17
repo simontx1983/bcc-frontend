@@ -459,22 +459,27 @@ Separation in this UI comes from **lines**, not from elevation.
   owner's decision, 2026-12-02, UI audit A7); this replaces the old "radii are
   tight" rule. The scale lives in `globals.css` and reaches the UI through the
   shared classes:
-  - `--bcc-radius-md` **10px**: controls (`.bcc-btn`, `.bcc-btn-icon`,
-    `.bcc-nav-item`, the auth inputs and buttons, and every form field: input,
-    textarea and select, 2026-12-15, via `field-classes.ts`, §5.13);
+  - `--bcc-radius-md` **10px**: buttons, inputs and menus (`.bcc-btn` in every
+    size, `.bcc-btn-icon`, `.bcc-nav-item`, the auth inputs and buttons, and every
+    form field: input, textarea and select, 2026-12-15, via `field-classes.ts`,
+    §5.13);
   - `--bcc-radius-lg` **16px**: surfaces (`.bcc-panel`, `.bcc-widget`, the
     offcanvas identity card, the onboarding and landing panels); the trading
     card's face is 16px too;
   - `--bcc-radius-xl` **24px**: the largest floating surfaces (the auth card,
     16px under 480px wide; the sign-out modal);
-  - `--bcc-radius-sm` 6px for small buttons (`.bcc-btn-sm`) and the focus
-    outline; `--bcc-radius-full` / `50%` for pills, avatars and dots.
+  - `--bcc-radius-full` / `50%`: small chips (filter, rank, tag and status
+    chips), pills, avatars and dots. A chip is never square or 2px;
+  - `--bcc-radius-sm` 6px is the focus outline only.
 
   A new surface or control gets its radius by reusing the shared class (§5.13),
   so it lands on this scale. Don't invent an off-scale radius, and don't square
   or further round a surface on your own: the scale is the decided look, not
-  drift. Inside components, Tailwind's `rounded-sm` (2px) and `rounded-full`
-  remain the common utilities for small marks (tags, inline chips, badges).
+  drift. Inside components, use `rounded-bcc-md` (buttons, inputs, menus),
+  `rounded-bcc-lg` (panels and cards) or `rounded-full` (small chips, tags,
+  badges). Tailwind's `rounded-sm` (2px) and a square (0px) corner are not used on
+  a control, chip or surface; only thin bars (skeleton rows, a stacked-bar
+  segment) keep `rounded-sm`. No square corner beside a round one.
 - **Shadows are close to absent.** There are ~16 `shadow-*` utilities in the
   whole app. `.bcc-paper` and the trading card carry their own shadow because
   they are physical objects; almost nothing else should. If you are reaching for
@@ -719,7 +724,7 @@ and don't cite them as precedent:
 - [`IndexerStateChip`](../src/components/onchain/IndexerStateChip.tsx) — the only
   file that puts `text-ink-*` on an unspecified surface (and computes an unused
   `stateColor`). A latent §5.3 violation, not a pattern.
-- Single-use oddities: `shadow-[3px_3px_0_0_var(--safety)]`, `rounded-[3px]`,
+- Single-use oddities: `shadow-[3px_3px_0_0_var(--safety)]`,
   `text-[8.5px]`, `text-[9.5px]`, `text-[44px]`, `border-4`, `border-0`.
 - The tracking tail — `0.04em`, `0.1em`, `0.22em`, `0.25em`, `0.3em` — versus the
   `0.16 / 0.18 / 0.2 / 0.24em` core in §5.2.
