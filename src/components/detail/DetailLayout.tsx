@@ -262,7 +262,7 @@ export function DetailHeader({
             {/* A size container: the name's size follows this column's width. */}
             <div className="min-w-0 flex-1 basis-[14rem]" style={{ containerType: "inline-size" }}>
               <p
-                className="bcc-mono min-w-0"
+                className="bcc-mono mb-1.5 min-w-0"
                 style={{ fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: kindColor }}
               >
                 {kind}
