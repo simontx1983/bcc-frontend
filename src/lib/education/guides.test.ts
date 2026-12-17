@@ -16,6 +16,12 @@ describe("the guide list", () => {
     }
   });
 
+  it("puts Solana first among the chains, as approved, and NEAR after Injective", () => {
+    const chains = GUIDE_GROUPS.find((group) => group.heading === "Staking on each chain")?.guides.map((g) => g.href) ?? [];
+    expect(chains[0]).toBe("/staking/solana");
+    expect(chains.slice(-2)).toEqual(["/staking/injective", "/staking/near"]);
+  });
+
   it("marks Education on the page and its guides, and nowhere else", () => {
     for (const path of ["/education", "/what-is-a-validator", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
       expect(isEducationPath(path), path).toBe(true);

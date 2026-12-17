@@ -50,9 +50,18 @@ describe("/how-to-choose-a-validator", () => {
     expect(HOW_TO_CHOOSE.heading).toContain(`${checks.length} checks`);
   });
 
+  it("names THORChain alone as the chain without a commission figure", () => {
+    const text = doc.body.textContent ?? "";
+    expect(text).toContain("We don't show it for THORChain yet.");
+    expect(text).not.toContain("NEAR and THORChain");
+  });
+
   it("never says Status shows Jailed, and sends the reader to the lockout line", () => {
     const text = doc.body.textContent ?? "";
-    expect(text).toContain("\"Inactive\" covers both a validator that's locked out");
+    expect(text).toContain(
+      "Status shows what we saw when we last checked. On Cosmos-type chains, \"Locked out\" means the chain had shut the validator out, for a while or for good. \"Inactive\" means it was outside the active group.",
+    );
+    expect(text).not.toContain("covers both");
     expect(text).toContain("the On-chain tab shows Locked out now: Yes");
     expect(text).not.toMatch(/Status shows .?Jailed/);
   });
@@ -79,6 +88,7 @@ describe("/how-to-choose-a-validator", () => {
       "/staking/cronos-pos",
       "/staking/injective",
     ]);
+    expect(rows[3]?.links).toEqual(["/staking/near"]);
     expect(rows[4]?.links).toEqual(["/staking/polkadot"]);
     expect(rows[1]?.links).toEqual([]);
     expect(rows[1]?.what).toContain("no stake is taken");
@@ -93,6 +103,8 @@ describe("/how-to-choose-a-validator", () => {
       "/staking/cronos-pos",
       "/staking/polkadot",
       "/staking/injective",
+      "/staking/near",
+      "/staking/solana",
       "/unstaking-times",
       "/what-is-a-validator",
     ]);

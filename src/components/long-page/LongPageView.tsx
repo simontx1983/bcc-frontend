@@ -132,14 +132,15 @@ function Block({ block }: { block: LongBlock }) {
       </table>
     );
   }
+  const List = block.ordered ? "ol" : "ul";
   return (
-    <ul className={`mt-4 ${MEASURE_CLASS} list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
+    <List className={`mt-4 ${MEASURE_CLASS} ${block.ordered ? "list-decimal" : "list-disc"} space-y-3 pl-6 ${BODY_CLASS}`}>
       {block.items.map((item, i) => (
         <li key={i}>
           <Inline parts={item} />
         </li>
       ))}
-    </ul>
+    </List>
   );
 }
 

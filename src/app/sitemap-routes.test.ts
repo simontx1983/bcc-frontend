@@ -258,6 +258,8 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/staking/cronos-pos",
       "/staking/polkadot",
       "/staking/injective",
+      "/staking/near",
+      "/staking/solana",
       "/what-is-a-validator",
       "/unstaking-times",
       "/how-to-choose-a-validator",

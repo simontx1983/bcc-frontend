@@ -42,9 +42,23 @@ describe("/what-is-a-validator", () => {
     expect(html).toContain("On most networks, the validator can keep a share of the rewards");
     expect(html).toContain("Each operator sets its own, and it can change after you stake.");
     expect(html).toContain("<table");
-    for (const network of ["Solana", "NEAR", "Polkadot", "THORChain"]) {
-      expect(html).toMatch(new RegExp(`<th scope="row"[^>]*>${network}</th>`));
-    }
+    // Every name in the table that has a guide leads to it; THORChain has none yet.
+    const rows = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll('th[scope="row"]')];
+    expect(rows.map((th) => th.textContent)).toEqual([
+      "Cosmos Hub, Osmosis, Akash and other Cosmos-type chains",
+      "Solana",
+      "NEAR",
+      "Polkadot",
+      "THORChain",
+    ]);
+    expect(rows.flatMap((th) => [...th.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]))).toEqual([
+      ["Cosmos Hub", "/staking/cosmos"],
+      ["Osmosis", "/staking/osmosis"],
+      ["Akash", "/staking/akash"],
+      ["Solana", "/staking/solana"],
+      ["NEAR", "/staking/near"],
+      ["Polkadot", "/staking/polkadot"],
+    ]);
     for (const href of ["/explore", "/for-validators", "/staking/cosmos", "/staking/osmosis", "/staking/akash"]) {
       expect(html).toContain(`href="${href}"`);
     }

@@ -61,6 +61,11 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
     heading: "Staking on each chain",
     guides: [
       {
+        href: staking("solana"),
+        name: "Staking SOL on Solana",
+        line: "Getting your SOL back, and the second commission to look for.",
+      },
+      {
         href: staking("cosmos"),
         name: "Staking ATOM on Cosmos Hub",
         line: "Getting your ATOM back, the penalties, and how commission works.",
@@ -89,6 +94,11 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
         href: staking("injective"),
         name: "Staking INJ on Injective",
         line: "The one penalty that still takes INJ, and what fewer validator places mean for you.",
+      },
+      {
+        href: staking("near"),
+        name: "Staking on NEAR",
+        line: "Getting your NEAR back, and moving to another validator.",
       },
     ],
   },

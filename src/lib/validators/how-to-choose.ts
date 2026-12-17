@@ -65,7 +65,7 @@ export const HOW_TO_CHOOSE: LongPage = {
       ],
       [
         { strong: "Status" },
-        ", under Facts on the validator's page. \"Inactive\" covers both a validator that's locked out and one that's simply outside the active group. You can also filter ",
+        ", under Facts on the validator's page. Status shows what we saw when we last checked. On Cosmos-type chains, \"Locked out\" means the chain had shut the validator out, for a while or for good. \"Inactive\" means it was outside the active group. You can also filter ",
         { label: "the list", href: "/explore" },
         " to show only active validators. If the page says \"Unknown\", check in your wallet.",
       ],
@@ -76,7 +76,7 @@ export const HOW_TO_CHOOSE: LongPage = {
         "Commission is the validator's share of the rewards. At 5%, it keeps 5 of every 100 coins your stake earns. It isn't 5% of what you staked.",
         "The rate only means something next to others on the same chain. On Cosmos Hub, the lowest allowed is 5%. On 16 December 2026, 109 of the 180 active validators charged exactly that, and two charged 100%, which leaves nothing for the people staking with them. On Polkadot every validator charges 0%, so there's nothing to compare.",
       ],
-      [{ strong: "Commission" }, ", under Facts. We don't show it for NEAR and THORChain yet."],
+      [{ strong: "Commission" }, ", under Facts. We don't show it for THORChain yet."],
     ),
     check(
       "3. How high could it go?",
