@@ -200,7 +200,7 @@ describe("F-264 — the first-watch step's empty and loading states", () => {
   it("loading: card-sized skeleton tiles, hidden from assistive tech, and a spoken loading line", () => {
     const { container } = renderStep();
     const tiles = screen.getAllByTestId("suggestion-skeleton");
-    expect(tiles).toHaveLength(3);
+    expect(tiles).toHaveLength(2);
     for (const tile of tiles) {
       const cls = tile.className.split(/\s+/);
       expect(cls).toEqual(expect.arrayContaining([

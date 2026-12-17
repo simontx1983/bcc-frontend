@@ -12,14 +12,19 @@
  * puts that chain's validators first. The heading and status line claim
  * only what the response's `bias` says happened (see chainStatusLine).
  *
+ * The grid opens with two cards and a "View more" for the rest, so a
+ * member who only wants to move on finds Continue without a long scroll.
+ * A watched card is always shown, so a choice can always be undone here.
+ *
  * Restyled onto the `bcc-onb-*` page-chrome namespace. The suggestion
  * cards keep their own tier tokens (trading-card faces are the sanctioned
  * exception to the page-chrome rule).
  */
 
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { CardFactory } from "@/components/cards/CardFactory";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LandingReveal } from "@/components/landing/LandingReveal";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useOnboardingSuggestions } from "@/hooks/useOnboardingSuggestions";
@@ -41,6 +46,23 @@ const CHAIN_OPTIONS: ReadonlyArray<ChainOption> = [
   { id: "solana",    label: "Solana" },
 ];
 
+/** Cards shown before any "View more", and how many more each press adds. */
+const FIRST_CARDS = 2;
+const MORE_CARDS = 4;
+
+/** What "View more" has done since the chain was last picked. */
+interface Opened {
+  /** Cards kept on screen beyond the first two, by cardKey. */
+  keys: ReadonlySet<string>;
+  /** The first card the last press added: focus goes there. */
+  focus: { key: string; scroll: boolean } | null;
+  /** Read out after a press; never drawn. */
+  announcement: string;
+}
+const NOTHING_OPENED: Opened = { keys: new Set(), focus: null, announcement: "" };
+
+const cardKey = (card: Card) => `${card.card_kind}-${card.id}`;
+
 export function FirstPullsStep({
   pulls,
   homeChain,
@@ -55,6 +77,7 @@ export function FirstPullsStep({
   onDone: () => void;
 }) {
   const suggestions = useOnboardingSuggestions(homeChain);
+  const [opened, setOpened] = useState(NOTHING_OPENED);
   const headingId = useId();
   // F-439: every claim about the chips is read from the RESPONSE. A backend
   // that predates the chain bias ignores ?chain= and sends no `bias` key,
@@ -96,7 +119,10 @@ export function FirstPullsStep({
                 type="button"
                 aria-pressed={active}
                 className={"bcc-onb-chip" + (active ? " is-active" : "")}
-                onClick={() => onSelectChain(active ? null : opt.id)}
+                onClick={() => {
+                  setOpened(NOTHING_OPENED); // another chain, back to two cards
+                  onSelectChain(active ? null : opt.id);
+                }}
               >
                 {opt.label}
               </button>
@@ -108,10 +134,17 @@ export function FirstPullsStep({
         {/* Always mounted, so the first message is announced. */}
         <p role="status" className="bcc-onb-note" style={{ marginTop: "4px" }}>
           {status}
+          <span className="sr-only">{opened.announcement}</span>
         </p>
       </div>
 
-      <SuggestionsBody result={suggestions} pulls={pulls} isUpdating={isUpdating} />
+      <SuggestionsBody
+        result={suggestions}
+        pulls={pulls}
+        isUpdating={isUpdating}
+        opened={opened}
+        onOpenedChange={setOpened}
+      />
 
       <footer className="bcc-onb-foot">
         {/*
@@ -155,9 +188,19 @@ interface SuggestionsBodyProps {
   pulls: WizardPullsApi;
   /** The previous chip's cards are on screen while the new chip's load. */
   isUpdating: boolean;
+  opened: Opened;
+  onOpenedChange: (next: Opened) => void;
 }
 
-function SuggestionsBody({ result, pulls, isUpdating }: SuggestionsBodyProps) {
+function SuggestionsBody({ result, pulls, isUpdating, opened, onOpenedChange }: SuggestionsBodyProps) {
+  // Focus follows "View more" to the first card it added. Scrolled into
+  // view for a key press only: under a pointer the new card already sits
+  // where the button was.
+  const focusRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (opened.focus !== null) focusRef.current?.focus({ preventScroll: !opened.focus.scroll });
+  }, [opened.focus]);
+
   if (result.isLoading) {
     return <SuggestionsSkeleton />;
   }
@@ -206,12 +249,52 @@ function SuggestionsBody({ result, pulls, isUpdating }: SuggestionsBodyProps) {
     );
   }
 
+  const isShown = (card: Card, index: number) =>
+    index < FIRST_CARDS || opened.keys.has(cardKey(card)) || pulls.isPulled(card);
+  const shown = allCards.filter(isShown);
+  const hidden = allCards.filter((card, index) => !isShown(card, index));
+
+  const viewMore = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const added = hidden.slice(0, MORE_CARDS).map(cardKey);
+    const [first] = added;
+    if (first === undefined) return;
+    onOpenedChange({
+      keys: new Set([...opened.keys, ...added]),
+      // `detail` is the click count: 0 for Enter or Space.
+      focus: { key: first, scroll: event.detail === 0 },
+      announcement: `Showing ${shown.length + added.length} of ${allCards.length} cards.`,
+    });
+  };
+
   return (
-    <SuggestionsFrame busy={isUpdating}>
-      {allCards.map((card) => (
-        <CardWithError key={`${card.card_kind}-${card.id}`} card={card} pulls={pulls} />
-      ))}
-    </SuggestionsFrame>
+    <>
+      <SuggestionsFrame busy={isUpdating}>
+        {shown.map((card) => {
+          const key = cardKey(card);
+          return (
+            <CardWithError
+              key={key}
+              card={card}
+              pulls={pulls}
+              focusRef={opened.focus?.key === key ? focusRef : null}
+              onToggle={() => {
+                // Keep it here once touched: un-watching a card that shows
+                // only because it was watched must not make it vanish.
+                onOpenedChange({ ...opened, keys: new Set([...opened.keys, key]) });
+                pulls.toggle(card);
+              }}
+            />
+          );
+        })}
+      </SuggestionsFrame>
+      {hidden.length > 0 && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "clamp(20px, 3vw, 28px)" }}>
+          <button type="button" className={`bcc-onb-mini-btn ${HIT_AREA_44}`} onClick={viewMore} disabled={isUpdating}>
+            View more
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -240,9 +323,6 @@ function SuggestionsFrame({ children, busy = false }: { children: React.ReactNod
   );
 }
 
-/** Placeholder tiles while the suggestions load: one per bucket. */
-const SKELETON_TILES = 3;
-
 /**
  * F-264: loading used to be one line of text, so the step jumped by a
  * card's height when the suggestions arrived. These tiles take the card's
@@ -256,7 +336,7 @@ function SuggestionsSkeleton() {
     <div aria-busy="true">
       <p className="sr-only">Loading suggestions…</p>
       <SuggestionsFrame>
-        {Array.from({ length: SKELETON_TILES }, (_, i) => (
+        {Array.from({ length: FIRST_CARDS }, (_, i) => (
           // The card wrapper's width, as a class: onboarding-foundations
           // pins the card's own inline width as the one load-bearing rule.
           <div key={i} aria-hidden className="w-[min(316px,100%)]">
@@ -271,7 +351,18 @@ function SuggestionsSkeleton() {
   );
 }
 
-function CardWithError({ card, pulls }: { card: Card; pulls: WizardPullsApi }) {
+function CardWithError({
+  card,
+  pulls,
+  focusRef,
+  onToggle,
+}: {
+  card: Card;
+  pulls: WizardPullsApi;
+  /** Set on the card "View more" sends focus to. */
+  focusRef: React.RefObject<HTMLDivElement | null> | null;
+  onToggle: () => void;
+}) {
   const isPulled = pulls.isPulled(card);
   const isPending = pulls.isPending(card.id);
   const error = pulls.errorFor(card.id);
@@ -297,7 +388,13 @@ function CardWithError({ card, pulls }: { card: Card; pulls: WizardPullsApi }) {
            stage would otherwise still collapse even though its parent now
            has a width. An explicit width beats the shrink-to-fit default.
     */
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", width: "min(316px, 100%)" }}>
+    <div
+      ref={focusRef}
+      role="group"
+      aria-label={card.name}
+      tabIndex={-1}
+      style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", width: "min(316px, 100%)" }}
+    >
       <div style={{ width: "100%" }}>
         <CardFactory
           card={card}
@@ -307,7 +404,7 @@ function CardWithError({ card, pulls }: { card: Card; pulls: WizardPullsApi }) {
           suppressBodyLink
           // Omit onPull while pending so the click is a no-op; passing
           // `undefined` explicitly violates exactOptionalPropertyTypes.
-          {...(isPending ? {} : { onPull: pulls.toggle })}
+          {...(isPending ? {} : { onPull: onToggle })}
         />
       </div>
       {isPending && (
