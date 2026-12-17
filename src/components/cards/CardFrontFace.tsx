@@ -227,7 +227,7 @@ function CardHeader({ card }: { card: Card }) {
         // Above the z-5 nav overlay like the rank chip, so its title tooltip
         // shows on hover.
         <NewMemberChip
-          size="compact"
+          size="card"
           reputationTier={card.reputation_tier}
           tierLabel={card.reputation_tier_label ?? ""}
           className="relative z-[10]"
@@ -267,9 +267,9 @@ function ChainPill({ slug }: { slug: string }) {
     <span
       className="bcc-mono"
       style={{
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: 600,
-        letterSpacing: "0.17em",
+        letterSpacing: "0.08em",
         textTransform: "uppercase",
         color: "var(--bcc-text-secondary)",
         background: `color-mix(in srgb, ${chain} 17%, transparent)`,
@@ -307,7 +307,13 @@ function Portrait({ card }: { card: Card }) {
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
       {/* Keyed on the URL so a new cover gets a fresh load (and error) state. */}
       {cover !== null ? <CardCover key={cover} url={cover} /> : <Halftone />}
-      <Crest card={card} />
+      {/* The portrait is the card's flex child, so on a short card (a phone's)
+          it can be shorter than the 108px circle. The wrapper lets the circle
+          shrink to the room it has instead of being cut off (globals.css
+          .bcc-card-crest). */}
+      <div className="bcc-card-crest">
+        <Crest card={card} />
+      </div>
       {showRibbon && <UnclaimedRibbon />}
     </div>
   );
@@ -401,9 +407,9 @@ function UnclaimedRibbon() {
         transform: "rotate(45deg)",
         background: "var(--bcc-primary)",
         color: "var(--bcc-night)",
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: 700,
-        letterSpacing: "0.22em",
+        letterSpacing: "0.14em",
         padding: "5px 0",
       }}
     >
@@ -466,7 +472,7 @@ function Nameplate({
       {showHandle && (
         <p
           className="bcc-mono w-full truncate"
-          style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+          style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
         >
           @{displayHandle(card.handle)}
         </p>
@@ -475,7 +481,7 @@ function Nameplate({
       {chainLine !== null && (
         <p
           className="bcc-mono w-full truncate"
-          style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+          style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
         >
           {chainLine}
         </p>
@@ -505,13 +511,13 @@ function Nameplate({
               )}
               <span
                 className="bcc-stencil"
-                style={{ fontSize: 12.5, color: "var(--bcc-text)" }}
+                style={{ fontSize: 15, color: "var(--bcc-text)" }}
               >
                 {stat.value}
               </span>
               <span
                 className="bcc-mono"
-                style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 12, letterSpacing: "0.04em", color: "var(--bcc-text-secondary)" }}
               >
                 {labelFor(stat)}
               </span>
@@ -537,8 +543,8 @@ function Nameplate({
         <span
           className="bcc-mono mt-1.5 inline-flex items-center rounded-sm px-1.5 py-[2px]"
           style={{
-            fontSize: "10px",
-            letterSpacing: "0.2em",
+            fontSize: "12px",
+            letterSpacing: "0.12em",
             color: "var(--verified)",
             border: "1px solid rgb(var(--verified-rgb) / 0.32)",
           }}
@@ -590,7 +596,7 @@ function StatsPanel({ stats, kind }: { stats: CardStat[]; kind: CardKind }) {
 
   return (
     <div
-      className={`relative z-[1] grid shrink-0 ${cols} border-t px-4 py-2.5`}
+      className={`relative z-[1] grid shrink-0 ${cols} border-t px-4 py-2`}
       style={{ borderColor: "var(--bcc-glass-border)" }}
     >
       {visible.map((stat, i) => (
@@ -605,13 +611,13 @@ function StatsPanel({ stats, kind }: { stats: CardStat[]; kind: CardKind }) {
         >
           <span
             className="bcc-mono"
-            style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+            style={{ fontSize: 12, letterSpacing: "0.04em", color: "var(--bcc-text-secondary)" }}
           >
             {stat.label}
           </span>
           <span
             className="bcc-stencil"
-            style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
+            style={{ fontSize: 22, lineHeight: 1.1, color: "var(--bcc-text)" }}
           >
             <StatValue stat={stat} kind={kind} />
           </span>

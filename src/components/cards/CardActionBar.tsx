@@ -279,7 +279,7 @@ function PillNoticeLine({ id, notice }: { id: string; notice: PillNotice }) {
     <p
       id={id}
       role={notice.tone}
-      className="bcc-mono basis-full text-center text-[10px] leading-snug tracking-[0.06em] text-bcc-text-secondary"
+      className="bcc-mono basis-full text-center text-[12px] leading-snug tracking-[0.03em] text-bcc-text-secondary"
     >
       {shown !== null && <span key={shown.seq}>{shown.text}</span>}
     </p>
