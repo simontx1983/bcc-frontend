@@ -77,6 +77,8 @@ export interface ValidatorIntroductionEntry {
   readonly links: readonly IntroductionLinkRow[];
   /** This validator's own text for when it is no longer active. */
   readonly closedParagraphs?: readonly string[];
+  /** It is closing, so the claim box offers no private group (project owner, 2026-12-16). */
+  readonly noGroupOffer?: true;
 }
 
 export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
@@ -330,6 +332,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     operatorAddress: "cosmosvaloper1we6knm8qartmmh2r0qfpsz6pq0s7emv3e0meuw",
     name: "Kraken Decommissioning node, re-delegate to another node",
     shortName: "Kraken",
+    noGroupOffer: true,
     title: "Kraken decommissioning node: Cosmos Hub validator",
     description: "This Cosmos Hub validator's own record says it's closing and names Kraken03. See what happens to ATOM still staked here, and how switching works.",
     paragraphs: [
@@ -603,6 +606,14 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
+
+/**
+ * Whether this page's claim box leaves the private group out. By path alone:
+ * a new name must not bring the offer back to a validator that is closing.
+ */
+export function offersNoGroup(card: Card): boolean {
+  return BY_PATH.get(decodeSafely(card.links.self))?.noGroupOffer === true;
+}
 
 export interface IntroductionView {
   /** "introduction" while the validator is active, "inactive" for the text that replaces it. */

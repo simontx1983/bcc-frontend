@@ -17,3 +17,14 @@ export function delegatorGroupHasContent(
   if (block.can_create && block.options.length > 0) return true;
   return block.unavailable_reason !== null;
 }
+
+/**
+ * The page's chain has delegator groups, so its operator can open one after
+ * claiming. The server's answer: no reason against it, and a validator to
+ * open it on. No block (an older backend) is not a yes.
+ */
+export function delegatorGroupsSupported(
+  block: Pick<DelegatorGroupBlock, "options" | "unavailable_reason"> | null | undefined,
+): boolean {
+  return block != null && block.unavailable_reason === null && block.options.length > 0;
+}
