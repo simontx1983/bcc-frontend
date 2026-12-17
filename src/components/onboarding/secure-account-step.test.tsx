@@ -199,11 +199,11 @@ describe("Case 1 — a code was mailed at signup", () => {
     window.sessionStorage.setItem(PENDING_RECOVERY_EMAIL_KEY, "me@example.com");
   });
 
-  it("says where the code went and keeps Continue locked until it verifies", async () => {
+  it("says where the code went; Continue comes only once it verifies", async () => {
     renderStep();
     await screen.findByText(/We sent a 6-digit code to/);
     expect(screen.getByText("me@example.com")).toBeTruthy();
-    expect(btn(/^continue$/i).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /^continue$/i })).toBeNull();
   });
 
   it("verifies the code, swaps the bearer, clears the hand-off and refreshes /wallets", async () => {
@@ -334,7 +334,7 @@ describe("Case 1 — a code was mailed at signup", () => {
       "That code didn't match or has expired. Check the email or resend.",
     );
     expect(screen.queryByText(/RAW SERVER TEXT/)).toBeNull();
-    expect(btn(/^continue$/i).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /^continue$/i })).toBeNull();
     expect(window.sessionStorage.getItem(PENDING_RECOVERY_EMAIL_KEY)).toBe("me@example.com");
   });
 
@@ -532,12 +532,8 @@ describe("one clear button", () => {
       main: b.classList.contains("bcc-onb-btn-primary"),
     }));
   const BACK = { label: "← Back", disabled: false, main: false };
-  const LOCKED = [
-    BACK,
-    { label: "Skip for now", disabled: false, main: false },
-    { label: "Continue", disabled: true, main: true },
-  ];
-  const FORM_OPEN = [BACK, { label: "Skip for now", disabled: false, main: false }];
+  /** The main button is the form's own, above this row. */
+  const NO_CONTINUE = [BACK, { label: "Skip for now", disabled: false, main: false }];
 
   it.each([
     ["the wallet is too new", LATER, /You can add a recovery email from/],
@@ -554,7 +550,7 @@ describe("one clear button", () => {
   it("with the wallet form open its own button is the main one: no greyed-out Continue, Skip stays", async () => {
     renderStep();
     await screen.findByTestId("recovery-form");
-    expect(footer()).toEqual(FORM_OPEN);
+    expect(footer()).toEqual(NO_CONTINUE);
     fireEvent.click(btn(/skip for now/i));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -583,12 +579,23 @@ describe("one clear button", () => {
     expect(footer()).toEqual([BACK, { label: "Skip for now", disabled: false, main: true }]);
   });
 
-  it("a code on its way is something to do, whatever the wallet's age", async () => {
+  it("with the code box, 'Verify' is the main button and 'Resend code' a quiet one; no greyed-out Continue", async () => {
     window.sessionStorage.setItem(PENDING_RECOVERY_EMAIL_KEY, "me@example.com");
-    setRecovery(LATER);
+    setRecovery(LATER); // a code on its way is something to do, whatever the wallet's age
+    h.verifyEmail.mockResolvedValue(verifiedAs(7));
     renderStep();
     await screen.findByText(/We sent a 6-digit code to/);
-    expect(footer()).toEqual(LOCKED);
+    expect(footer()).toEqual(NO_CONTINUE);
+    const main = [...document.querySelectorAll("button")].filter((b) =>
+      /\b(?:bcc-btn-primary|bcc-onb-btn-primary)\b/.test(b.className),
+    );
+    expect(main.map((b) => b.textContent)).toEqual(["Verify"]);
+    expect(btn(/resend code/i)).toHaveClass("bcc-onb-mini-btn");
+
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    fireEvent.click(btn(/^verify$/i));
+    await screen.findByText(/Recovery email confirmed/);
+    expect(btn(/^continue$/i).disabled).toBe(false);
   });
 
   it("so is a form that is already open when the answer changes", async () => {
@@ -600,7 +607,7 @@ describe("one clear button", () => {
         <SecureAccountStep handle="tester" onBack={onBack} onDone={onDone} />
       </QueryClientProvider>,
     );
-    expect(footer()).toEqual(FORM_OPEN);
+    expect(footer()).toEqual(NO_CONTINUE);
   });
 
   it("while the account is still being checked, nothing is claimed yet", () => {
@@ -608,7 +615,7 @@ describe("one clear button", () => {
     h.walletsState.isPending = true;
     renderStep();
     expect(screen.getByText("Checking your account…")).toBeInTheDocument();
-    expect(footer()).toEqual(LOCKED);
+    expect(footer()).toEqual(NO_CONTINUE);
   });
 });
 
@@ -763,7 +770,7 @@ describe("Case 3 — a member who signs in with a provider", () => {
       );
       expect(screen.queryByText(/Recovery email confirmed/)).toBeNull();
       expect(h.updateSessionBearer).not.toHaveBeenCalled();
-      expect(btn(/^continue$/i).disabled).toBe(true);
+      expect(screen.queryByRole("button", { name: /^continue$/i })).toBeNull();
     });
 
     it("'already verified' counts only when the server says it of THIS account", async () => {
@@ -846,6 +853,19 @@ describe("Skip for now", () => {
     // Skipping drops the hand-off (F-332 review): the address does not
     // stay in storage for the rest of the tab.
     expect(window.sessionStorage.getItem(PENDING_RECOVERY_EMAIL_KEY)).toBeNull();
+  });
+
+  it("is not pressed by the second click of a double click on the screen before", async () => {
+    window.sessionStorage.setItem(PENDING_RECOVERY_EMAIL_KEY, "me@example.com");
+    renderStep();
+    await screen.findByText(/We sent a 6-digit code to/);
+    fireEvent.click(btn(/skip for now/i), { detail: 2 });
+    expect(onDone).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(PENDING_RECOVERY_EMAIL_KEY)).toBe("me@example.com");
+    // A press of its own, by pointer or by key, still skips.
+    fireEvent.click(btn(/skip for now/i), { detail: 1 });
+    fireEvent.click(btn(/skip for now/i), { detail: 0 });
+    expect(onDone).toHaveBeenCalledTimes(2);
   });
 
   it("Back goes back", () => {

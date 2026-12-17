@@ -28,12 +28,11 @@
  *     when those are present. Nothing opens the wallet until the member
  *     presses the form's own button.
  *
- * "Skip for now" is always available and writes nothing. Continue unlocks
- * once the server (or a verified code) confirms the email. Where the wallet
- * form is open its own button is the main one, so no greyed-out Continue
- * stands beside it. When the server says an email cannot be added right now,
- * nothing here could ever unlock Continue, so "Skip for now" is the step's
- * one main button instead.
+ * "Skip for now" is always available and writes nothing. Continue appears
+ * once the server (or a verified code) confirms the email: until then the
+ * form's own button ("Verify", "Send code") is the main one, and no
+ * greyed-out Continue stands under it. When the server says an email cannot
+ * be added right now, "Skip for now" is the step's one main button instead.
  */
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +46,7 @@ import {
 import { LandingReveal } from "@/components/landing/LandingReveal";
 import { StepFooter } from "@/components/onboarding/StepFooter";
 import { RecoveryEmailForm, recoveryChainOptions } from "@/components/settings/RecoveryEmail";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_INPUT_CLASS } from "@/components/ui/field-classes";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
@@ -172,7 +172,11 @@ export function SecureAccountStep({
 
   // Skipping drops the hand-off: the member chose not to use it now, and
   // the address should not sit in storage for the rest of the tab.
-  function skip() {
+  //
+  // Not on the second click of a double click: on a wide screen "Skip for
+  // now" appears where the welcome screen's "Let's go" was just pressed.
+  function skip(event: React.MouseEvent<HTMLButtonElement>) {
+    if (event.detail > 1) return;
     clearPendingRecoveryEmail(scope);
     onDone();
   }
@@ -287,16 +291,11 @@ export function SecureAccountStep({
           <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={skip}>
             Skip for now
           </button>
-        ) : walletFormOpen ? null : (
-          <button
-            type="button"
-            className="bcc-onb-btn bcc-onb-btn-primary"
-            disabled={!secured}
-            onClick={onDone}
-          >
+        ) : secured ? (
+          <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={onDone}>
             Continue
           </button>
-        )}
+        ) : null}
       </StepFooter>
     </section>
   );
@@ -514,7 +513,7 @@ function PendingCodeForm({
             style={TAP_TARGET}
             className="bcc-mono w-[10rem] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           />
-          <button type="submit" className="bcc-onb-mini-btn" style={TAP_TARGET} disabled={busy}>
+          <button type="submit" className={BUTTON_ROLE.primary} disabled={busy}>
             {busy ? "Verifying…" : "Verify"}
           </button>
         </div>

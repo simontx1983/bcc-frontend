@@ -2,11 +2,11 @@
  * StepFooter — the one button row every onboarding step ends with: Back on
  * the left, then Skip and the main button on the right.
  *
- * In one row where they fit. Where they don't, the quiet ones share a row
- * and the main button takes the full width under it. That is all in
+ * In one row where they fit. Where they don't, the main button takes the
+ * full width and the quiet ones share the row under it. That is all in
  * `.bcc-onb-foot` (globals.css): no breakpoint, so a longer label wraps the
- * row by itself. Either way the order seen is the source order (Back, Skip,
- * main), which is the order Tab takes.
+ * row by itself. The source order stays Back, Skip, main either way; where
+ * the browser supports `reading-flow`, Tab follows the order seen instead.
  *
  * No "use client": the /onboarding server page uses it too.
  */

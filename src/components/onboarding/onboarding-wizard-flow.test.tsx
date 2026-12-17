@@ -287,16 +287,17 @@ describe("every step ends in the same button row", () => {
     }
   });
 
-  it("is drawn in the order Tab takes, also when the main button wraps to its own line", () => {
-    // Tab follows the source. A reversed wrap or an `order` would show the
-    // main button somewhere else than where Tab reaches it.
+  it("puts a main button that wraps on top, and Tab follows what is seen where the browser can", () => {
     const css = stripComments(
       readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8"),
       "globals.css",
     );
     const rules = css.match(/^[^\n{}]*\.bcc-onb-foot[^{}]*\{[^}]*\}/gm) ?? [];
-    expect(rules.some((r) => /flex-wrap:\s*wrap;/.test(r))).toBe(true);
-    for (const rule of rules) expect(rule).not.toMatch(/reverse|[{;\s]order\s*:/);
+    const row = rules.filter((r) => /flex-wrap:/.test(r));
+    expect(row).toHaveLength(1);
+    // One without the other would part the two orders again.
+    expect(row[0]).toMatch(/flex-wrap:\s*wrap-reverse;/);
+    expect(row[0]).toMatch(/reading-flow:\s*flex-visual;/);
   });
 });
 
