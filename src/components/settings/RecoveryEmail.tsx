@@ -163,7 +163,11 @@ export function RecoveryEmailForm({
   onClose,
 }: {
   verifiedWallets: LinkedWallet[];
-  onClose: () => void;
+  /**
+   * What "Cancel" does. Omit it where the form is the surface itself and
+   * there is nothing to go back to (onboarding): no Cancel is shown.
+   */
+  onClose?: () => void;
 }) {
   const options = recoveryChainOptions(verifiedWallets);
 
@@ -357,16 +361,18 @@ export function RecoveryEmailForm({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={request.isPending}
-              className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
+          {onClose !== undefined && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={request.isPending}
+                className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </>
       )}
 

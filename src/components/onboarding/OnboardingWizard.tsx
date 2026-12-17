@@ -193,12 +193,22 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   // on that step invalidates /wallets, which then reports true — without
   // the latch the step would vanish from under the visitor and the count
   // would jump backwards.
-  const wallets = useMyWallets();
+  //
+  // Read again on return to the tab: the email's link confirms the address
+  // in a tab of its own, and this one must not go on asking for the code.
+  const wallets = useMyWallets(true, { recheckEmailOnReturn: true });
   const needsRecoveryEmail = wallets.data?.recovery?.has_recovery_email === false;
   const [secureLatched, setSecureLatched] = useState(false);
   if (needsRecoveryEmail && !secureLatched) setSecureLatched(true);
   const secureApplies = secureLatched || needsRecoveryEmail;
   const secureUndecided = wallets.isPending;
+
+  // Once the server has a confirmed email, the typed one has no use left,
+  // wherever it was confirmed.
+  const hasRecoveryEmail = wallets.data?.recovery?.has_recovery_email === true;
+  useEffect(() => {
+    if (hasRecoveryEmail) clearPendingRecoveryEmail(scope);
+  }, [hasRecoveryEmail, scope]);
 
   const mainRef = useRef<HTMLDivElement | null>(null);
   // Skip the focus/announce effect on first mount — landing on a fresh
@@ -337,6 +347,10 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   // users are taken to the content they just asked for. The <h1> is made
   // programmatically focusable by the step components' own markup; falling
   // back to the wizard's wrapper keeps focus inside the wizard either way.
+  //
+  // Every screen opens at its top, with the header and progress bar in
+  // view. Focusing the heading used to scroll to the heading, past both.
+  // "instant" because the page's own smooth scrolling would drift there.
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
@@ -347,8 +361,19 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
     const heading = root.querySelector<HTMLElement>("h1");
     const target = heading ?? root;
     target.setAttribute("tabindex", "-1");
-    target.focus({ preventScroll: false });
+    target.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [step, trustScreen]);
+
+  // Browser Back and Forward too: left to itself the browser puts back the
+  // distance the visitor had scrolled on the screen they are returning to.
+  useEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
 
   // A ?step=secure deep link, resume point or history entry for an account
   // the step does not apply to: once /wallets has answered, move on to
@@ -373,7 +398,8 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   const total = totalScreens(countSecure);
   const currentScreen = screenNumber(step, trustScreen, countSecure);
   const progressPct = Math.round(((currentScreen - 1) / (total - 1)) * 100);
-  const readout = `Step ${currentScreen} of ${total} · ${STEP_LABEL[step]}`;
+  const count = `Step ${currentScreen} of ${total}`;
+  const readout = `${count} · ${STEP_LABEL[step]}`;
 
   return (
     <div className="bcc-onb-root">
@@ -385,9 +411,13 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
       </div>
 
       <header className="bcc-onb-rail">
-        <span>
+        <span className="bcc-onb-rail-count">
           <span className="bcc-onb-rail-dot" />
-          BCC // Onboarding · {readout}
+          BCC // Onboarding · {count}
+        </span>
+        <span className="bcc-onb-rail-step">
+          <span className="bcc-onb-rail-sep">&nbsp;·&nbsp;</span>
+          {STEP_LABEL[step]}
         </span>
         <span className="who">@{handle}</span>
       </header>
@@ -454,6 +484,7 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
           <OnboardingTrustLayerSteps
             onBack={() => goTo("identity")}
             onDone={() => goTo("watching")}
+            onSkip={() => goTo("watching")}
             screen={trustScreen}
             onScreenChange={(n) => goTo("trust", n)}
           />

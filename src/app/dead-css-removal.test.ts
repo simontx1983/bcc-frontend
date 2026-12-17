@@ -212,7 +212,9 @@ describe("dead-CSS removal — nothing shared was collateral damage", () => {
   });
 
   it("no @keyframes was removed", () => {
-    expect([...CSS.matchAll(/@keyframes\s+[\w-]+/g)]).toHaveLength(34);
+    // 34 at the cleanup. The onboarding send-off's tint has gone since,
+    // together with the one rule that used it.
+    expect([...CSS.matchAll(/@keyframes\s+[\w-]+/g)]).toHaveLength(33);
   });
 
   it("the stylesheet still parses — braces balance", () => {

@@ -119,6 +119,7 @@ const AVATAR = "https://cdn.example/me.png";
 const COVER = "https://cdn.example/cover.png";
 
 beforeAll(() => {
+  window.scrollTo = () => {}; // not in jsdom
   window.matchMedia = ((q: string) => ({
     matches: false, media: q, onchange: null,
     addEventListener: () => {}, removeEventListener: () => {},

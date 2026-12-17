@@ -238,6 +238,7 @@ describe("Composer — after a successful post (F-258 M6)", () => {
     await waitFor(() => expect(document.activeElement).toBe(textarea()));
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(["x"], "p.png", { type: "image/png" })] } });
+    await screen.findByLabelText("Remove photo");
     await submit();
 
     await waitFor(() =>

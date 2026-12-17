@@ -80,9 +80,13 @@ vi.mock("@/hooks/useUpdateProfile", () => ({
 }));
 // The knob this file turns: what GET /wallets says about recovery.
 const walletsState: { data: unknown; isPending: boolean } = { data: undefined, isPending: false };
+const walletsArgs: unknown[][] = [];
 vi.mock("@/hooks/useWallets", () => ({
   MY_WALLETS_QUERY_KEY: ["me", "wallets"],
-  useMyWallets: () => walletsState,
+  useMyWallets: (...args: unknown[]) => {
+    walletsArgs.push(args);
+    return walletsState;
+  },
 }));
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({
   usePrefersReducedMotion: () => true,
@@ -125,6 +129,7 @@ const heading = () => document.querySelector("h1")?.textContent ?? "";
 const btn = (name: RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
 beforeAll(() => {
+  window.scrollTo = () => {}; // not in jsdom
   window.matchMedia = ((q: string) => ({
     matches: false,
     media: q,
@@ -150,6 +155,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/onboarding");
   walletsState.isPending = false;
+  walletsArgs.length = 0;
   setHasRecovery(true);
 });
 
@@ -254,6 +260,49 @@ describe("a wallet-only account without a recovery email", () => {
     view.rerender(wizard("secure"));
     expect(heading()).toBe("Secure your account");
     expect(readout()).toContain("Step 2 of 8");
+  });
+});
+
+describe("confirmed in another tab, through the link in the email", () => {
+  const PENDING = "bcc:pending-recovery-email::4242";
+
+  it("the answer is read again on return to this tab", () => {
+    setHasRecovery(false);
+    render(wizard());
+    expect(walletsArgs).toContainEqual([true, { recheckEmailOnReturn: true }]);
+  });
+
+  it("the typed address goes once the server has a confirmed one, and not before", () => {
+    window.sessionStorage.setItem(PENDING, "me@example.com");
+    setHasRecovery(false);
+    const view = render(wizard("secure"));
+    expect(window.sessionStorage.getItem(PENDING)).toBe("me@example.com");
+    expect(screen.getByLabelText("Verification code")).toBeInTheDocument();
+
+    setHasRecovery(true);
+    view.rerender(wizard("secure"));
+    expect(window.sessionStorage.getItem(PENDING)).toBeNull();
+    expect(screen.queryByLabelText("Verification code")).toBeNull();
+  });
+
+  it("a reload after that does not ask again: the step is not in the line-up", () => {
+    window.sessionStorage.setItem(PENDING, "me@example.com");
+    window.history.replaceState(null, "", "/onboarding?step=secure");
+    render(wizard("secure"));
+    expect(heading()).toContain("Put a face to it");
+    expect(window.sessionStorage.getItem(PENDING)).toBeNull();
+  });
+});
+
+describe("a reload in the middle", () => {
+  it("still knows the typed address", () => {
+    window.sessionStorage.setItem("bcc:pending-recovery-email::4242", "me@example.com");
+    setHasRecovery(false);
+    render(wizard("secure"));
+    expect(screen.getByText("me@example.com")).toBeInTheDocument();
+    cleanup();
+    render(wizard("secure"));
+    expect(screen.getByText("me@example.com")).toBeInTheDocument();
   });
 });
 

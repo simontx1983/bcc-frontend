@@ -20,6 +20,9 @@
  *     during the wizard goes through a Card view-model that already
  *     carries the server-computed `reputation_tier`. Snapshot reads the
  *     session map; pre-existing pulls don't appear (correct).
+ *   - `touchedCards` are the cards pressed in this session, whatever came
+ *     of it. The step shows a chosen card from here when the suggestions'
+ *     next answer (another chain re-ranks them) leaves it out.
  *
  * Optimistic overlay: while a pull or unpull is IN FLIGHT, the
  * `isPulled` view flips to the target state for crisp UI; the click
@@ -60,6 +63,8 @@ export interface WizardPullsApi {
   isPending: (cardId: number) => boolean;
   errorFor: (cardId: number) => string | null;
   toggle: (card: Card) => void;
+  /** Every card toggled in this wizard session, in the order first pressed. */
+  touchedCards: ReadonlyArray<Card>;
   /** Count of cards pulled IN THIS WIZARD SESSION (not lifetime watchlist size). */
   pulledCount: number;
   /** True while ANY pull/unpull mutation is in flight. Gates wizard nav. */
@@ -103,6 +108,8 @@ export function useWizardPulls(): WizardPullsApi {
     new Map()
   );
 
+  const [touched, setTouched] = useState<ReadonlyMap<string, Card>>(new Map());
+
   const setPendingFor = (cardId: number, isPending: boolean) => {
     setPending((prev) => {
       const next = new Set(prev);
@@ -145,6 +152,7 @@ export function useWizardPulls(): WizardPullsApi {
   };
 
   const toggle = (card: Card) => {
+    setTouched((prev) => new Map(prev).set(keyOf(card), card));
     setErrorFor(card.id, null);
     if (pending.has(card.id)) return;
     if (unknown(card)) {
@@ -197,6 +205,7 @@ export function useWizardPulls(): WizardPullsApi {
     isPending: (cardId: number) => pending.has(cardId),
     errorFor: (cardId: number) => errors.get(cardId) ?? null,
     toggle,
+    touchedCards: [...touched.values()],
     pulledCount: sessionPulls.size,
     anyPending: pending.size > 0,
     snapshot: () => {

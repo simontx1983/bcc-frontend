@@ -3836,16 +3836,14 @@
    change; pure prefix swap + verb refinement on the third keyframe
    (`pop` → `arrive`).
 
-   Three coordinated effects, all CSS-only (no Framer):
-     1. .bcc-onboarding-backdrop — fades the cardstock panel toward
-                                   concrete over the same window the
-                                   chips fly.
-     2. .bcc-onboarding-chip-*   — small abstract card chips sized +
+   Two coordinated effects, both CSS-only (no Framer). A third, a tint
+   behind the whole section, is gone: it drew a box on the page.
+     1. .bcc-onboarding-chip-*   — small abstract card chips sized +
                                    tinted per reputation_tier, flying from
                                    centre to the watchlist-icon corner.
                                    Stagger via the --bcc-onboarding-delay
                                    CSS var the wizard passes inline.
-     3. .bcc-onboarding-arrive   — the centre stat-pop card scaling
+     2. .bcc-onboarding-arrive   — the centre stat-pop card scaling
                                    in + holding while the chips fly past.
 
    `prefers-reduced-motion: reduce` zeroes every animation duration so
@@ -3853,28 +3851,6 @@
    conditionally OMITS these classes for reduced-motion users, but the
    media-query fallback covers any future caller that forgets.
    ======================================================================== */
-
-.bcc-onboarding-backdrop {
-  position: relative;
-  isolation: isolate;
-  /* Sprint 4: shortened from 2400ms → 1500ms. The arrive moment was
-     the loudest single motion in the product; reducing its duration
-     proportions it to the rest of the motion vocabulary (Sprint 2
-     keyframes top out around 280-360ms; this one stays louder
-     because it's an arrival, but it shouldn't dominate the user's
-     reference frame for "what motion in this app feels like"). */
-  animation: bcc-onboarding-bg 1500ms ease-in forwards;
-}
-
-@keyframes bcc-onboarding-bg {
-  /* Sprint 4: terminal tint lowered from 0.55 → 0.35. The backdrop
-     still tips toward concrete so the chips read against contrast,
-     but doesn't fully eclipse the cardstock — the arrive feels like
-     dimming the room, not blacking it out. */
-  0%   { background: transparent; }
-  60%  { background: rgba(20, 17, 13, 0.0); }   /* hold cardstock */
-  100% { background: rgba(20, 17, 13, 0.35); }  /* tip toward concrete */
-}
 
 /* Chip atom — small absolute-centered square that translates to the
    top-right (where the watchlist dock lives) while pulsing a tier-tinted
@@ -3907,11 +3883,9 @@
 .bcc-onboarding-chip-neutral   { --bcc-onboarding-tier: var(--ink-ghost); }
 
 /* Flight path: bloom from centre, arc up-right toward the watchlist
-   dock, fade as it lands. The translation values match the watchlist
-   dock's
-   absolute placement (right-8 top-6 in the wizard) for a 6xl-max
-   container; on smaller viewports the chip still lands "off-screen
-   up-right" which reads correctly. */
+   dock, fade as it lands. The end point is the dock's own centre: right-8
+   top-6 of a 60vh section in the wizard's 680px column, or in the screen's
+   width where that is less. */
 @keyframes bcc-onboarding-fly {
   0% {
     opacity: 0;
@@ -3923,7 +3897,7 @@
   }
   100% {
     opacity: 0;
-    transform: translate(calc(50vw - 80px), calc(-50vh + 80px)) scale(0.4) rotate(8deg);
+    transform: translate(min(50vw - 112px, 264px), calc(-30vh + 30px)) scale(0.4) rotate(8deg);
   }
 }
 
@@ -3931,7 +3905,7 @@
    away from the centre as the redirect fires. Verb-renamed from `pop`
    (Sprint 2): "arrive" is constitutionally aligned with the room-
    acknowledges-the-operator framing; "pop" was casino-shaped.
-   Sprint 4: duration reduced 2400ms → 1500ms (matches the backdrop)
+   Sprint 4: duration reduced 2400ms → 1500ms
    and the overshoot scale tightened from 1.04 → 1.02. The arrive
    moment still registers, but proportions to the rest of the
    product's motion language instead of becoming the user's first-
@@ -3952,7 +3926,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bcc-onboarding-backdrop,
   .bcc-onboarding-chip,
   .bcc-onboarding-arrive {
     animation: none !important;
@@ -4569,26 +4542,38 @@
      as the fallback for engines without `dvh`. */
   min-height: 100vh;
   min-height: 100dvh;
+  /* The auth shell centres its child and sizes it to its content, so without
+     a width every step was as wide as its own longest line, and a background
+     here showed as a box on the shell's. The shell paints the page. */
+  width: 100%;
   color: var(--bcc-text);
-  background: var(--bcc-bg);
   overflow-x: hidden;
   padding-bottom: clamp(48px, 8vw, 96px);
+  /* One column for the header, the progress bar and every step: 680px of
+     content (two 316px cards and their 48px gap) plus its side padding. */
+  --bcc-onb-column: 760px;
 }
-.bcc-onb-wrap { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
+.bcc-onb-wrap { position: relative; z-index: 1; max-width: var(--bcc-onb-column); margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
+
+/* The shell's legal line is fixed to the bottom edge and blurred until the
+   visitor reaches the end of the page. On these long steps it would read as
+   smudges behind the buttons, so here it waits out of sight until then. */
+.bcc-minimal-shell:has(.bcc-onb-root) .bcc-auth-footer:not(.is-revealed):not(:focus-within) { opacity: 0; }
 
 /* Header rail + progress */
 .bcc-onb-rail {
   position: relative; z-index: 1;
-  display: flex; justify-content: space-between; align-items: center; gap: 16px;
-  max-width: 1080px; margin: 0 auto; padding: 16px clamp(20px, 5vw, 40px) 12px;
+  display: flex; align-items: center;
+  max-width: var(--bcc-onb-column); margin: 0 auto; padding: 16px clamp(20px, 5vw, 40px) 12px;
   font-family: var(--font-mono), monospace; font-size: 10.5px; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--bcc-text-secondary);
 }
 .bcc-onb-rail-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bcc-accent); margin-right: 9px; box-shadow: 0 0 0 0 var(--bcc-accent-glow); animation: bcc-onb-pulse 2.2s infinite; }
 @keyframes bcc-onb-pulse { 0% { box-shadow: 0 0 0 0 var(--bcc-accent-glow); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-.bcc-onb-rail .who { color: var(--bcc-text); }
+.bcc-onb-rail-step { flex: 1 1 auto; }
+.bcc-onb-rail .who { color: var(--bcc-text); margin-left: 16px; min-width: 0; overflow-wrap: anywhere; }
 
-.bcc-onb-progress { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
+.bcc-onb-progress { position: relative; z-index: 1; max-width: var(--bcc-onb-column); margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
 .bcc-onb-progress-track { height: 2px; width: 100%; background: var(--bcc-border-light); border-radius: var(--bcc-radius-full); overflow: hidden; }
 .bcc-onb-progress-fill { height: 100%; background: var(--bcc-accent); border-radius: var(--bcc-radius-full); transition: width 0.5s var(--bcc-onb-ease); }
 
@@ -4612,8 +4597,17 @@
 .bcc-onb-panel { border: 1px solid var(--bcc-border); border-radius: var(--bcc-radius-lg); background: var(--bcc-surface-raised); padding: clamp(18px, 3vw, 28px); }
 
 /* Buttons */
-.bcc-onb-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--bcc-space-4); flex-wrap: wrap; margin-top: clamp(28px, 5vw, 52px); }
-.bcc-onb-foot-end { display: flex; align-items: center; gap: 18px; }
+/* The footer (StepFooter): Back left, Skip and the main button right. The
+   quiet pair takes the row's spare room, so the main button keeps its own
+   width beside it. When they don't fit, the main button wraps onto a line of
+   its own and grows to fill it; `wrap-reverse` puts that line on top, where
+   the thumb is. `reading-flow` makes Tab follow the order seen in browsers
+   that have it; the others keep the source order (Back, Skip, main). */
+.bcc-onb-foot { display: flex; flex-wrap: wrap-reverse; reading-flow: flex-visual; align-items: center; gap: 12px 16px; margin-top: clamp(28px, 5vw, 52px); }
+.bcc-onb-foot-quiet { flex: 9999 1 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.bcc-onb-foot-end { margin-left: auto; }
+.bcc-onb-foot > .bcc-onb-btn { flex: 1 1 auto; justify-content: center; }
+.bcc-onb-panel > .bcc-onb-foot { margin-top: 20px; }
 .bcc-onb-btn {
   font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.04em;
   font-size: var(--bcc-display-btn-font-md); padding: var(--bcc-display-btn-pad-md);
@@ -4682,8 +4676,9 @@
 .bcc-onb-id-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .bcc-onb-id-avatar-empty { font-family: var(--font-stencil), Impact, sans-serif; font-size: 2rem; color: var(--bcc-text-secondary); }
 .bcc-onb-id-media-btn {
-  position: absolute; font-family: var(--font-mono), monospace; font-size: 9px; letter-spacing: 0.14em;
-  text-transform: uppercase; padding: 6px 10px; border-radius: var(--bcc-radius-sm);
+  position: absolute; font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.14em;
+  text-transform: uppercase; padding: 6px 12px; border-radius: var(--bcc-radius-md);
+  min-height: 36px; display: inline-flex; align-items: center;
   border: 1px solid var(--bcc-border); background: var(--bcc-bg-overlay); color: var(--bcc-text);
   backdrop-filter: var(--bcc-blur-sm); cursor: pointer; transition: border-color 0.18s, color 0.18s;
 }
@@ -4703,7 +4698,7 @@
 }
 .bcc-onb-textarea::placeholder { color: var(--bcc-text-placeholder); opacity: 1; }
 .bcc-onb-err { font-family: var(--font-mono), monospace; font-size: 11px; color: var(--bcc-danger); }
-.bcc-onb-mini-btn { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px 14px; border-radius: var(--bcc-radius-full); border: 1px solid var(--bcc-border); background: var(--bcc-surface); color: var(--bcc-text-secondary); cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; transition: border-color 0.18s, color 0.18s; }
+.bcc-onb-mini-btn { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px 14px; border-radius: var(--bcc-radius-md); border: 1px solid var(--bcc-border); background: var(--bcc-surface); color: var(--bcc-text-secondary); cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; transition: border-color 0.18s, color 0.18s; }
 .bcc-onb-mini-btn:hover:not(:disabled) { border-color: var(--bcc-accent); color: var(--bcc-accent-text); }
 .bcc-onb-mini-btn:disabled { opacity: 0.5; cursor: wait; }
 
@@ -4713,7 +4708,7 @@
 .bcc-onb-opt h2 { font-family: var(--font-stencil), Impact, sans-serif; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.01em; margin: 0 0 6px; color: var(--bcc-text); }
 .bcc-onb-opt p { font-family: var(--font-mono), monospace; font-size: 11px; line-height: 1.5; color: var(--bcc-text-secondary); margin: 0; }
 .bcc-onb-opt input[type="checkbox"] { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: var(--bcc-accent); cursor: pointer; }
-.bcc-onb-opt-toggle { font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; padding: 8px 12px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--bcc-radius-sm); border: none; cursor: pointer; flex: none; transition: background 0.18s, opacity 0.2s; }
+.bcc-onb-opt-toggle { font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; padding: 8px 12px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--bcc-radius-md); border: none; cursor: pointer; flex: none; transition: background 0.18s, opacity 0.2s; }
 .bcc-onb-opt-toggle.is-on { background: var(--bcc-surface-active); color: var(--bcc-text); }
 .bcc-onb-opt-toggle.is-off { background: var(--bcc-accent); color: var(--bcc-on-accent); }
 .bcc-onb-opt-toggle:disabled { opacity: 0.6; cursor: wait; }
@@ -4722,7 +4717,11 @@
    the display type, padding, and gaps so a step fits with far less
    scrolling at 375px while staying legible. */
 @media (max-width: 640px) {
-  .bcc-onb-rail { flex-wrap: wrap; gap: 4px 12px; font-size: 9px; padding: 12px clamp(16px, 5vw, 40px) 10px; }
+  /* Two lines: the count, then the step's name with the handle. */
+  .bcc-onb-rail { flex-wrap: wrap; gap: 4px 16px; padding: 12px clamp(20px, 5vw, 40px) 10px; }
+  .bcc-onb-rail .who { margin-left: 0; }
+  .bcc-onb-rail-count { flex-basis: 100%; }
+  .bcc-onb-rail-sep { display: none; }
   .bcc-onb-step { padding-top: 22px; }
   .bcc-onb-eyebrow { margin-bottom: 12px; }
   .bcc-onb-disp { font-size: clamp(1.9rem, 8.5vw, 2.6rem); }
@@ -4733,7 +4732,11 @@
   .bcc-onb-pv h2 { font-size: 1rem; margin: 8px 0 5px; }
   .bcc-onb-foot { margin-top: 26px; }
   .bcc-onb-btn { padding: 10px 20px; }
+  /* A thumb's target; 36px above is for a mouse. The chain chips stay
+     36px, the sanctioned size for a dense row of chips. */
+  .bcc-onb-link, .bcc-onb-mini-btn, .bcc-onb-id-media-btn, .bcc-onb-opt-toggle { min-height: 44px; }
   .bcc-onb-id-cover { height: 120px; }
+  .bcc-onb-id-cover-empty { margin-bottom: 36px; } /* clear of "Add cover" */
 }
 
 @media (prefers-reduced-motion: reduce) {

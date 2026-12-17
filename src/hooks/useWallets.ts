@@ -3,9 +3,10 @@
 /**
  * §V1.5 — React Query hooks for linked-wallet management.
  *
- * `useMyWallets` is session-scoped + refetched on focus so a user who
- * links a wallet via the §N8 claim flow (or another tab) sees it
- * immediately when they return to /settings/identity.
+ * `useMyWallets` is session-scoped. With `recheckEmailOnReturn`, coming
+ * back to the tab reads it again for as long as the account has no recovery
+ * email, so one confirmed elsewhere (the link in the email opens its own
+ * tab) is seen at once.
  *
  * `useUnlinkWallet` invalidates on success — also bumps the user
  * view-model query so any wallet badge on the profile header refreshes.
@@ -38,12 +39,20 @@ export interface LinkWalletVars {
   chainType: WalletChainType;
 }
 
-export function useMyWallets(enabled: boolean = true) {
+export function useMyWallets(
+  enabled: boolean = true,
+  { recheckEmailOnReturn = false }: { recheckEmailOnReturn?: boolean } = {},
+) {
   return useQuery<MyWalletsResponse, BccApiError>({
     queryKey: MY_WALLETS_QUERY_KEY,
     queryFn: ({ signal }) => getMyWallets(signal),
     staleTime: 30_000,
     enabled,
+    // "always": the answer may be seconds old, and is the one in doubt.
+    refetchOnWindowFocus: (query) =>
+      recheckEmailOnReturn && query.state.data?.recovery?.has_recovery_email === false
+        ? "always"
+        : false,
   });
 }
 
