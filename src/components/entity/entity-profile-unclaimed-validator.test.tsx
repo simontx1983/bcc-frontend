@@ -165,6 +165,18 @@ describe("EntityProfile claim offer: the private group", () => {
     }));
     expect(claimProps[claimProps.length - 1]?.["offersGroup"]).toBe(offered);
   });
+
+  it("when the validator is closing, even under a new name", () => {
+    claimProps.length = 0;
+    renderProfile(card({
+      is_claimed: false,
+      links: { self: "/v/kraken01-cosmos-e0meuw" },
+      claim_target: { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" },
+      messaging: { destination: "queue", operator: null },
+      delegator_group: block([option], null),
+    }));
+    expect(claimProps[claimProps.length - 1]?.["offersGroup"]).toBe(false);
+  });
 });
 
 describe("EntityProfile attestation cluster", () => {

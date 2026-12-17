@@ -52,6 +52,7 @@ import {
   delegatorGroupHasContent,
   delegatorGroupsSupported,
 } from "@/components/entity/delegator-group-visibility";
+import { offersNoGroup } from "@/lib/validators/introductions";
 import { EntityTabs } from "@/components/entity/EntityTabs";
 import { EntityWatchButton } from "@/components/entity/EntityWatchButton";
 import { ValidatorIntroduction } from "@/components/entity/ValidatorIntroduction";
@@ -283,7 +284,7 @@ export function EntityProfile({
             target={card.claim_target}
             viewerAuthed={viewerAuthed}
             canClaim={card.permissions.can_claim}
-            offersGroup={delegatorGroupsSupported(card.delegator_group)}
+            offersGroup={delegatorGroupsSupported(card.delegator_group) && !offersNoGroup(card)}
           />
         </div>
       )}

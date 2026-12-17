@@ -103,7 +103,7 @@ export function ClaimCallout({
 
         {claimableHere ? (
           <>
-            <p className="font-serif text-bcc-text-secondary">
+            <p className="break-words font-serif text-bcc-text-secondary">
               The operator hasn&apos;t verified this page yet. Do you run{" "}
               {operatorName}?{" "}
               {offersGroup
