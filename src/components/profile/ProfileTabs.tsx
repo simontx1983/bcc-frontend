@@ -62,11 +62,11 @@ import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 
 import { ActivityPanel } from "./panels/ActivityPanel";
 import { BackingPanel } from "./panels/BackingPanel";
-import { ComingSoonPanel } from "./panels/ComingSoonPanel";
 import { DisputesPanel } from "./panels/DisputesPanel";
 import { GroupsPanel } from "./panels/GroupsPanel";
 import { PhotosPanel } from "./panels/PhotosPanel";
 import { ProfileEditPanel } from "./panels/ProfileEditPanel";
+import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewsPanel } from "./panels/ReviewsPanel";
 import { SetupPanel } from "./panels/SetupPanel";
 import { WatchingPanel } from "./panels/WatchingPanel";
@@ -124,7 +124,7 @@ const AccountSettingsPanel = dynamic(
  * Local TabKey supersets MemberTabCount["key"] with frontend-only
  * tabs that aren't yet part of the §9 Phase-4 tab metadata contract
  * (e.g. "photos" — placeholder slot for the upcoming media gallery,
- * shown as ComingSoonPanel until the server ships counts for it).
+ * a placeholder until the server ships counts for it).
  *
  * Caveat: when a server `tabs` prop is passed it REPLACES the default
  * list wholesale — FE-only tabs (photos/backing/setup/profile/blog)
@@ -944,10 +944,14 @@ export function ProfileTabs({
               : {})}
         >
         {activeHidden && activeLeaf !== undefined ? (
-          <ComingSoonPanel
-            label={activeLeaf.label}
-            hint={`${displayName} has hidden their ${activeLeaf.label.toLowerCase()}.`}
-          />
+          <div className="bcc-panel">
+            <ProfilePrivateNotice
+              copy={{
+                heading: "This tab is hidden.",
+                detail: `${displayName} has chosen to hide it.`,
+              }}
+            />
+          </div>
         ) : (
           <>
             {effectiveActive === "profile"  && (
@@ -966,9 +970,10 @@ export function ProfileTabs({
                 kind="user_profile"
                 cardId={targetUserId}
                 cardName={displayName}
+                isSelf={isOwner}
               />
             )}
-            {effectiveActive === "written"  && <ReviewsPanel handle={handle} />}
+            {effectiveActive === "written"  && <ReviewsPanel handle={handle} isSelf={isOwner} />}
             {effectiveActive === "disputes" && <DisputesPanel handle={handle} />}
             {/* Two leaves, one component, one direction each. `watching` is
                 Watchers because that is the sub-tab `?tab=watching` already

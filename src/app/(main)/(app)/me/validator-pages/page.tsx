@@ -32,6 +32,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
+import { reportedStatusWords } from "@/components/operator/fleet-summary";
+import { ownerRows } from "@/components/operator/owner-rows";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
@@ -54,7 +56,7 @@ export default async function ValidatorPagesDashboard() {
 
   try {
     const payload = await getMeValidatorPages(session.bccToken);
-    rows = payload.items;
+    rows = ownerRows(payload.items);
   } catch (err) {
     // A failed read must not look like "you have claimed nothing" —
     // those two states say opposite things to an operator.
@@ -193,7 +195,7 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         </p>
         {/* ⚠ Labelled as REPORTED, never as current set membership. */}
         <p className="bcc-mono mt-1 text-xs text-bcc-text-secondary">
-          CHAIN REPORTED: {row.chain_reported_status.toUpperCase()}
+          CHAIN REPORTED: {reportedStatusWords(row.chain_reported_status)}
         </p>
       </div>
 

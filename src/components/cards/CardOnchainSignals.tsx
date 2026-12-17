@@ -5,7 +5,7 @@
  */
 
 import type { OnchainSignals } from "@/lib/api/types";
-import { delegatorCountLabel, jailedCountLabel, rankLabel } from "@/lib/validators/onchain-count-labels";
+import { delegatorCountLabel, jailedCountRow, rankLabel } from "@/lib/validators/onchain-count-labels";
 import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
 
 /**
@@ -16,7 +16,7 @@ import { SHOW_VALIDATOR_UPTIME } from "@/lib/validator-uptime";
  * reliable enough to show (`SHOW_VALIDATOR_UPTIME`).
  *
  * The richer data (self stake, commission, rank by stake, delegators,
- * total stake, jailed events) lives on the BACK face of the card —
+ * total stake, the lockout line) lives on the BACK face of the card —
  * a flip surfaces it inline, and the full breakdown also renders on
  * /v/[slug] in EntityProfile. This strip is the "should I keep
  * reading?" prompt; the back is the "ok, tell me more."
@@ -33,7 +33,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
       : signals.status === "inactive"
       ? "INACTIVE"
       : signals.status === "jailed"
-      ? "JAILED"
+      ? "LOCKED OUT"
       : null;
   if (statusLabel !== null) {
     segments.push(statusLabel);
@@ -79,7 +79,7 @@ export function OnchainSignalsStrip({ signals }: { signals: OnchainSignals }) {
  *
  * Sits beneath card.stats on the back face. The front-face strip
  * carries the status; this list carries commission, self stake,
- * rank by stake, total stake, delegators, and jailed-events count.
+ * rank by stake, total stake, delegators, and the lockout line.
  */
 export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
   const rows: Array<{ key: string; label: string; value: string }> = [];
@@ -119,12 +119,9 @@ export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSigna
       value: signals.delegator_count.toLocaleString(),
     });
   }
-  if (signals.jailed_count !== null && signals.jailed_count > 0) {
-    rows.push({
-      key: "jailed",
-      label: jailedCountLabel(chainSlug),
-      value: signals.jailed_count.toLocaleString(),
-    });
+  const lockout = jailedCountRow(chainSlug, signals.jailed_count, signals.status);
+  if (lockout !== null) {
+    rows.push({ key: "jailed", ...lockout });
   }
 
   if (rows.length === 0) {

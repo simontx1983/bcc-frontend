@@ -1,6 +1,6 @@
 /**
  * /sitemaps/{static,members,pages,groups}.xml: one sitemap file each.
- * `static` is the app's own fixed pages (F-674), read from a constant;
+ * `static` is the app's own fixed pages (F-674), minus the empty ones;
  * the others are sections of the public index (contract §4.33, F-518).
  * All of a section, or a 503; never a partial list.
  */

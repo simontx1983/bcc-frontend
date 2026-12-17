@@ -266,7 +266,7 @@ describe("a first-load failure is the only one that may replace the list", () =>
     mount();
 
     await waitFor(() =>
-      expect(screen.getByText("NOTHING POSTED YET")).toBeInTheDocument(),
+      expect(screen.getByText(/No announcements from Blacksmith Node yet/i)).toBeInTheDocument(),
     );
     expect(retryBtn()).toBeNull();
   });

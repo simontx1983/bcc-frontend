@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MeValidatorPageRow } from "@/lib/api/me-validator-pages-endpoints";
-import { FLEET_MIN_VALIDATORS, summarizeFleet } from "@/components/operator/fleet-summary";
+import { FLEET_MIN_VALIDATORS, reportedStatusWords, summarizeFleet } from "@/components/operator/fleet-summary";
 
 let nextId = 1;
 function row(over: Partial<MeValidatorPageRow> = {}): MeValidatorPageRow {
@@ -116,5 +116,16 @@ describe("rows with no public page", () => {
 
   it("is 0 when every row has a slug", () => {
     expect(summarizeFleet([row(), row()])?.noPageCount).toBe(0);
+  });
+});
+
+describe("the words a reported status is shown in", () => {
+  it.each([
+    ["jailed", "LOCKED\u00a0OUT"],
+    ["JAILED", "LOCKED\u00a0OUT"],
+    ["active", "ACTIVE"],
+    ["tombstoned", "TOMBSTONED"],
+  ])("%s reads %s", (reported, shown) => {
+    expect(reportedStatusWords(reported)).toBe(shown);
   });
 });
