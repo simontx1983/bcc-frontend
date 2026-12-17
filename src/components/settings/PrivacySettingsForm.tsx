@@ -87,8 +87,8 @@ const SECTIONS: ToggleSection[] = [
   // (`discovery_optout`) — is gone. It and the profile-prefs switch were two
   // near-identical controls with different save behaviour. Since
   // bcc-trust #648 they are one server flag, and the single switch lives in
-  // Profile ▸ "Hide me from member search and the directory"
-  // (ProfilePrefsSection, `hide_from_search`).
+  // Profile ▸ "Hide me from member search and the directory, and keep my
+  // profile and post pages off Google" (ProfilePrefsSection, `hide_from_search`).
 ];
 
 export function PrivacySettingsForm() {

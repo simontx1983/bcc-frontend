@@ -141,7 +141,7 @@ describe("profileIsIndexable — the server's `indexable`, never `flags`", () =>
 describe("postIsIndexable — the single-post read's `indexable`", () => {
   it.each([
     [{ indexable: true }, true],
-    [{}, true],
+    [{}, false],
     [{ indexable: false }, false],
     [{ indexable: null }, false],
     [{ indexable: "true" }, false],

@@ -27,17 +27,14 @@ const item = (extra: Record<string, unknown>) => ({
 afterEach(() => getFeedItemById.mockReset());
 
 describe("buildPostMetadata robots", () => {
-  it.each([
-    ["true", { indexable: true }],
-    ["absent (a server that does not send it yet)", {}],
-  ])("leaves the page to the layout when indexable is %s", async (_name, extra) => {
-    getFeedItemById.mockResolvedValue(item(extra));
+  it("leaves the page to the layout when indexable is true", async () => {
+    getFeedItemById.mockResolvedValue(item({ indexable: true }));
 
     expect(await buildPostMetadata("f1")).not.toHaveProperty("robots");
   });
 
-  it.each([false, null, 0, 1, "true", "false"])("is noindex when indexable is %j", async (indexable) => {
-    getFeedItemById.mockResolvedValue(item({ indexable }));
+  it.each([undefined, false, null, 0, 1, "true", "false"])("is noindex when indexable is %j", async (indexable) => {
+    getFeedItemById.mockResolvedValue(item(indexable === undefined ? {} : { indexable }));
 
     const meta = await buildPostMetadata("f1");
 

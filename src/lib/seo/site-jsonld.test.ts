@@ -170,6 +170,7 @@ function item(overrides: Record<string, unknown> = {}, body: Record<string, unkn
     author,
     body: { title: "A title", excerpt: "An excerpt", ...body },
     links: { self: "/u/dana/post/abcdefgh" },
+    indexable: true,
     ...overrides,
   } as unknown as Parameters<typeof blogPostingForFeedItem>[1];
 }
