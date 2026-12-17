@@ -54,6 +54,7 @@ vi.mock("@/components/cards/CardFactory", () => ({ CardFactory: stub("card") }))
 vi.mock("@/components/common/ShareButton", () => ({ ShareButton: stub("share") }));
 vi.mock("@/components/entity/ChainTabs", () => ({ ChainTabs: stub("chains") }));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: stub("claim") }));
+vi.mock("@/components/entity/OperatorDescription", () => ({ OperatorDescription: stub("operator-description") }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
 vi.mock("@/components/announcements/AnnouncementBar", () => ({ AnnouncementBar: stub("abar") }));

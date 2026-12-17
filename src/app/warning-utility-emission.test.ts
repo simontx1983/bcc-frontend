@@ -150,7 +150,7 @@ describe("every semantic colour utility names a real theme key", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 3. The helper and its twelve callers
+// 3. The helper and its thirteen callers
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("counterToneClass returns only classes that compile", () => {
@@ -207,14 +207,15 @@ const CALLERS = [
   ["src/components/messages/MessageComposer.tsx", false],
   // Validator admin PR B: the link form's evidence note and reference.
   ["src/components/admin/validators/LinkOwnerForm.tsx", true],
+  ["src/components/operator/OperatorDescriptionEditor.tsx", false],
 ] as const;
 
-describe("all twelve call sites across nine files", () => {
-  it("the caller inventory is exactly twelve sites in nine files", () => {
+describe("all thirteen call sites across ten files", () => {
+  it("the caller inventory is exactly thirteen sites in ten files", () => {
     const total = FILES.filter((f) => /counterToneClass\(/.test(f.code) && !f.path.startsWith("lib/"))
       .flatMap((f) => [...f.code.matchAll(/counterToneClass\(/g)]).length;
-    expect(total).toBe(12); // Composer holds three, LinkOwnerForm two
-    expect(CALLERS).toHaveLength(9);
+    expect(total).toBe(13); // Composer holds three, LinkOwnerForm two
+    expect(CALLERS).toHaveLength(10);
   });
 
   for (const [file, threeRung] of CALLERS) {

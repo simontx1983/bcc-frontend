@@ -196,6 +196,18 @@ describe("search text", () => {
     expect(describe_(CROSNEST, { signals: { commission_rate: null } }).description).not.toBe(wanted);
   });
 
+  // Search results and link previews carry our facts, never the operator's words.
+  it.each([
+    ["a chain bio", BIO],
+    ["no chain bio", ""],
+  ])("gives the same title and description with an operator description as without one: %s", (_name, bio) => {
+    const own = "We are a two-person team and we run our own hardware in two places.";
+    const without = describe_(CROSNEST, { bio, is_claimed: true, operator_profile: null });
+    const withOwn = describe_(CROSNEST, { bio, is_claimed: true, operator_profile: { bio: own } });
+    expect(withOwn).toEqual(without);
+    expect(JSON.stringify(withOwn)).not.toContain("two-person");
+  });
+
   it("leaves a claimed page and a validator that isn't active to the standard text", () => {
     expect(describe_(CROSNEST, { bio: BIO, is_claimed: true }).description).toBe(BIO);
     const stopped = describe_(CROSNEST, { signals: { status: "inactive" } });

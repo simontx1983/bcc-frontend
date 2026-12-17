@@ -6,6 +6,10 @@
  * DOM when the browser (or Next) tries the hash scroll. Watches for it
  * for a few seconds, scrolls once, then stops. Jump, not smooth — no
  * motion to reduce.
+ *
+ * The jump waits one frame: the app shell's column is set to its saved
+ * position (the top, for a new page) on the frame after a page mounts
+ * (useScrollRestoration), which would otherwise undo it.
  */
 
 import { useEffect } from "react";
@@ -22,24 +26,28 @@ export function ScrollToHashOnArrival() {
     }
     if (id === "") return;
 
+    let frame = 0;
     const tryScroll = (): boolean => {
       const el = document.getElementById(id);
       if (el === null) return false;
-      el.scrollIntoView({ block: "start" });
+      frame = window.requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
       return true;
     };
-    if (tryScroll()) return;
+    if (tryScroll()) return () => window.cancelAnimationFrame(frame);
 
     const observer = new MutationObserver(() => {
-      if (tryScroll()) cleanup();
+      if (tryScroll()) stopWatching();
     });
-    const timer = window.setTimeout(() => cleanup(), GIVE_UP_MS);
-    function cleanup() {
+    const timer = window.setTimeout(() => stopWatching(), GIVE_UP_MS);
+    function stopWatching() {
       observer.disconnect();
       window.clearTimeout(timer);
     }
     observer.observe(document.body, { childList: true, subtree: true });
-    return cleanup;
+    return () => {
+      stopWatching();
+      window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   return null;

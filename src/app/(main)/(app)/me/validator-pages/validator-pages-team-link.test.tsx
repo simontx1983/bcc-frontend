@@ -25,6 +25,11 @@ vi.mock("next-auth", () => ({ getServerSession: async () => session.value }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({ getMeValidatorPages }));
 vi.mock("@/lib/api/validator-team-endpoints", () => ({ getMyValidatorTeams }));
+// The dashboard's description editor has its own tests; here it stays loading.
+vi.mock("@/lib/api/me-operator-profile-endpoints", () => ({
+  getMeOperatorProfileAsClient: () => new Promise(() => {}),
+  updateMeOperatorBioAsClient: vi.fn(),
+}));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
 vi.mock("next/navigation", () => ({
   redirect,
