@@ -99,7 +99,7 @@ describe("the trade name on the other legal surfaces", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
       [TermsPage, "2 December 2026"],
-      [PrivacyPage, "2 December 2026"],
+      [PrivacyPage, "17 December 2026"],
       [CookiesPage, "17 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
