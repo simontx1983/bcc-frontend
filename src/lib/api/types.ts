@@ -6906,6 +6906,14 @@ export interface MyWalletsResponse {
      * Optional for deploy skew; absent behaves like `null`.
      */
     has_password?: boolean | null;
+    /**
+     * Is the address on the account confirmed by a code? `true`: confirmed.
+     * `false`: a real address that was never confirmed (a code is pending,
+     * or a legacy account), so the member gets no account notices — Settings
+     * offers "Confirm your email". `null`: nothing to confirm (a placeholder
+     * or no address). Optional for deploy skew; absent behaves like `null`.
+     */
+    email_confirmed?: boolean | null;
   };
 }
 

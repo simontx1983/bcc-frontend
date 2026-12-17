@@ -33,6 +33,7 @@ import {
 } from "@tanstack/react-query";
 
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
+import { resendVerification, verifyEmail } from "@/lib/api/auth-endpoints";
 import {
   deleteAccount,
   getMyAccountActivity,
@@ -123,6 +124,59 @@ export function useVerifyAccountEmailChange(
       }
 
       return { emailChanged: true, email: res.email, sessionRestored };
+    },
+    gcTime: 0,
+    ...options,
+  });
+}
+
+/**
+ * Sends the 6-digit code that confirms the account's own address
+ * (POST /auth/resend-verification). The route answers ok whether or not it
+ * mailed anything, so a success only means "asked", never "delivered".
+ */
+export function useSendEmailConfirmCode(
+  options: Omit<UseMutationOptions<void, BccApiError | Error, string>, "mutationFn"> = {},
+) {
+  return useMutation<void, BccApiError | Error, string>({
+    mutationFn: (email) => resendVerification(email),
+    gcTime: 0,
+    ...options,
+  });
+}
+
+/** Outcome of confirming the account's own address. */
+export interface ConfirmOwnEmailOutcome {
+  /** The replacement bearer landed in the NextAuth session. */
+  sessionRestored: boolean;
+}
+
+/**
+ * Confirms the account's own address with the code (POST /auth/verify-email).
+ *
+ * Success revokes EVERY earlier bearer and returns a replacement, so it is
+ * swapped in through the same seam the email and password changes use
+ * (updateSessionBearer) — this device stays signed in, every other device is
+ * asked to sign in again. The wallets read carries `recovery.email_confirmed`;
+ * it is refetched AFTER the session write so the refetch carries the new
+ * bearer. Not awaited: a slow refetch must not hold the confirmation open.
+ */
+export function useConfirmOwnEmail(
+  options: Omit<
+    UseMutationOptions<ConfirmOwnEmailOutcome, BccApiError | Error, { email: string; code: string }>,
+    "mutationFn"
+  > = {},
+) {
+  const queryClient = useQueryClient();
+  return useMutation<ConfirmOwnEmailOutcome, BccApiError | Error, { email: string; code: string }>({
+    mutationFn: async (input) => {
+      const res = await verifyEmail(input);
+      const sessionRestored = await updateSessionBearer({
+        token: res.token,
+        expiresIn: res.expires_in,
+      });
+      void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
+      return { sessionRestored };
     },
     gcTime: 0,
     ...options,

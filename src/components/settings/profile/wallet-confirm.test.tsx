@@ -46,6 +46,8 @@ vi.mock("@/hooks/useAccount", () => ({
     return mutation(emailMutate);
   },
   useVerifyAccountEmailChange: () => mutation(vi.fn()),
+  useSendEmailConfirmCode: () => mutation(vi.fn()),
+  useConfirmOwnEmail: () => mutation(vi.fn()),
   useChangeAccountPassword: (o: { onError?: (e: unknown) => void }) => {
     handlers.password = o;
     return mutation(passwordMutate);
