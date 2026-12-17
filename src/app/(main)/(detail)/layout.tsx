@@ -13,7 +13,7 @@
  * fetch, duplicate composer DOM id, same class of bug fixed in Lightbox).
  * `.bcc-detail-shell` on the bare branch opts the body out of AppShell's
  * per-column scroll lock (see globals.css), same mechanism as
- * `.bcc-legal-shell`/`.bcc-minimal-shell` — the bare page scrolls natively.
+ * `.bcc-minimal-shell` — the bare page scrolls natively.
  */
 
 import { AppShell } from "@/components/layout/AppShell";

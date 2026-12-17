@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
-
 import { LegalDoc, LegalSection, LegalP, LegalUL } from "@/components/legal/LegalDoc";
+import { TEXT_LINK_CLASS } from "@/components/long-page/frame";
 import { LEGAL } from "@/lib/legal/config";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = staticPageMetadata({
   title: "Terms of Service",
-  description: 
+  description:
     "The terms for using Blue Collar Crypto: your account, your wallets, your content, how Trust Scores and disputes work, and what isn’t allowed.",
-  alternates: { canonical: "/terms" },
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
@@ -77,7 +77,7 @@ export default function TermsPage() {
           current. You are responsible for all activity under your account and
           for maintaining the confidentiality of your credentials. Notify us
           promptly at{" "}
-          <a href={`mailto:${LEGAL.legalEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.legalEmail}</a>{" "}
+          <a href={`mailto:${LEGAL.legalEmail}`} className={TEXT_LINK_CLASS}>{LEGAL.legalEmail}</a>{" "}
           of any unauthorized use. One person or entity may not maintain
           multiple accounts to manipulate reputation, disputes, or any other
           feature of the Service.
@@ -254,7 +254,7 @@ export default function TermsPage() {
         </LegalP>
         <LegalP>
           Notices to us may be sent to{" "}
-          <a href={`mailto:${LEGAL.legalEmail}`} className="text-[var(--bcc-accent-text)] underline">{LEGAL.legalEmail}</a>.
+          <a href={`mailto:${LEGAL.legalEmail}`} className={TEXT_LINK_CLASS}>{LEGAL.legalEmail}</a>.
           {" "}{LEGAL.entity}, doing business as {LEGAL.dba}, is based in {LEGAL.address}.
         </LegalP>
       </LegalSection>

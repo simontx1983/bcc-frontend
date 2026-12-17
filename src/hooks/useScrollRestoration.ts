@@ -38,14 +38,29 @@
  *     starts there already, so any other position is the reader's own
  *     scroll (made before the scripts loaded) or the browser's jump to a
  *     #heading.
- *   - A first visit by a link to a heading (/page#heading) goes to the
- *     heading, if the column is still at the top.
+ *   - A link to a heading (/page#heading) goes to the heading, on a first
+ *     or a later visit. Back and Forward go to where the page was. The two
+ *     are told apart by `popstate`, which only history moves fire.
  */
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { usePathname } from "next/navigation";
 
 const positions = new Map<string, number>();
+
+/** The path Back or Forward last moved to, until a column has acted on it. */
+let historyPath: string | null = null;
+
+if (typeof window !== "undefined") {
+  // Capture phase: this has to run before the router's own listener renders.
+  window.addEventListener(
+    "popstate",
+    () => {
+      historyPath = window.location.pathname;
+    },
+    true,
+  );
+}
 
 /** The element the address's #fragment names, when it is inside the column. */
 function fragmentTarget(column: HTMLElement): Element | null {
@@ -92,8 +107,12 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
     // The same path again is development's double run of the first one.
     const justMounted = restoredPath.current === null || restoredPath.current === pathname;
     restoredPath.current = pathname;
+    const fromHistory = historyPath === pathname;
     const raf = requestAnimationFrame(() => {
-      if (saved !== undefined) {
+      // Cleared here, not above, so development's double run still sees it.
+      historyPath = null;
+      const target = fragmentTarget(el);
+      if (saved !== undefined && (fromHistory || target === null)) {
         el.scrollTop = saved;
         return;
       }
@@ -102,7 +121,6 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>): void {
         positions.set(pathname, el.scrollTop);
         return;
       }
-      const target = fragmentTarget(el);
       if (target !== null) target.scrollIntoView();
       else if (!justMounted) el.scrollTop = 0;
     });
