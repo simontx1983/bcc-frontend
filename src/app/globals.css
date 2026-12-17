@@ -4600,8 +4600,9 @@
 /* The footer (StepFooter): Back left, Skip and the main button right. The
    quiet pair takes the row's spare room, so the main button keeps its own
    width beside it. When they don't fit, the main button wraps onto a line of
-   its own and grows to fill it; `wrap-reverse` puts that line on top. */
-.bcc-onb-foot { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 12px 16px; margin-top: clamp(28px, 5vw, 52px); }
+   its own under them and grows to fill it. Never `wrap-reverse` or `order`
+   here: Tab follows the source, so what is seen has to as well. */
+.bcc-onb-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: clamp(28px, 5vw, 52px); }
 .bcc-onb-foot-quiet { flex: 9999 1 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .bcc-onb-foot-end { margin-left: auto; }
 .bcc-onb-foot > .bcc-onb-btn { flex: 1 1 auto; justify-content: center; }

@@ -101,6 +101,7 @@ const PULLS: WizardPullsApi = {
   isPending: () => false,
   errorFor: () => null,
   toggle: () => {},
+  touchedCards: [],
   pulledCount: 0,
   anyPending: false,
   snapshot: () => [],
