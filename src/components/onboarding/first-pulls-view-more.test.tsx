@@ -187,4 +187,13 @@ describe("keyboard and screen readers", () => {
     await tap("Cosmos");
     expect(status).toHaveTextContent("");
   });
+
+  it("after the chain's own line, as a sentence of its own", async () => {
+    api.suggestions.mockResolvedValue({ ...answer(), bias: { chain: "cosmos", applied_to: ["validators"] } });
+    await start();
+    await tap("Cosmos");
+    await screen.findByText("Cosmos validators come first.");
+    await tap("View more");
+    expect(screen.getByRole("status").textContent).toBe("Cosmos validators come first. Showing 6 of 12 cards.");
+  });
 });

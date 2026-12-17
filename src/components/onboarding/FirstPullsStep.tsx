@@ -134,6 +134,7 @@ export function FirstPullsStep({
         {/* Always mounted, so the first message is announced. */}
         <p role="status" className="bcc-onb-note" style={{ marginTop: "4px" }}>
           {status}
+          {opened.announcement !== "" && " "}
           <span className="sr-only">{opened.announcement}</span>
         </p>
       </div>
@@ -302,13 +303,18 @@ function SuggestionsBody({ result, pulls, isUpdating, opened, onOpenedChange }: 
  * The suggestions block: its label row and the wrapping card row. Shared
  * by the loaded grid and its skeleton so the two occupy the same box.
  * `busy`: the cards are the previous chip's, dimmed until the new ones land.
+ *
+ * The column: on a wide screen the auth shell sizes the wizard to its
+ * content, so two cards would narrow the whole step and "View more" would
+ * shift the heading sideways. This asks for the step's full width
+ * (`.bcc-onb-wrap`, 1080px less its padding) whatever the number of cards.
  */
 function SuggestionsFrame({ children, busy = false }: { children: React.ReactNode; busy?: boolean }) {
   return (
     <div
       aria-busy={busy}
       className={busy ? "opacity-60" : undefined}
-      style={{ marginTop: "clamp(28px, 5vw, 48px)" }}
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1000px)", marginTop: "clamp(28px, 5vw, 48px)" }}
     >
       <div className="bcc-onb-field-label" style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px" }}>
         <span style={{ height: "1px", width: "32px", background: "var(--bcc-border)" }} />
