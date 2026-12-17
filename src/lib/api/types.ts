@@ -580,7 +580,18 @@ export type ValidatorOnchainStatus = "active" | "inactive" | "jailed" | "unknown
  */
 export interface OnchainSignals {
   status: ValidatorOnchainStatus;
+  /**
+   * A 0..1 ratio. On Cosmos it is the share of blocks signed, rounded down;
+   * on NEAR, of expected blocks produced; null elsewhere.
+   */
   uptime_30d: number | null;
+  /**
+   * Cosmos only: how many blocks `uptime_30d` was measured over and how many
+   * were missed. Both null on every other chain. Optional only because a
+   * server before them omits them.
+   */
+  uptime_window_blocks?: number | null;
+  uptime_missed_blocks?: number | null;
   commission_rate: number | null;
   voting_power_rank: number | null;
   total_stake: string | null;
