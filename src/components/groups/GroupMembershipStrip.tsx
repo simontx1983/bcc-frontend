@@ -968,7 +968,7 @@ function InviteAnswer({ groupId, groupName }: { groupId: number; groupName: stri
             accept.mutate(groupId);
           }}
           disabled={busy}
-          className="bcc-mono inline-flex min-h-[44px] items-center border-2 border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text transition motion-reduce:transition-none hover:border-bcc-border-strong disabled:opacity-60"
+          className="bcc-mono inline-flex min-h-[44px] items-center border-2 rounded-bcc-md border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text transition motion-reduce:transition-none hover:border-bcc-border-strong disabled:opacity-60"
         >
           {accept.isPending ? "JOINING…" : "ACCEPT INVITATION"}
         </button>
@@ -1073,7 +1073,7 @@ function PendingRequestsPointer({
     <div className="mt-4">
       <Link
         href={`${membersHref}#${MEMBERSHIP_REQUESTS_ANCHOR}` as Route}
-        className="bcc-mono inline-flex min-h-[44px] items-center gap-2 border-2 border-bcc-border px-3 text-[11px] uppercase tracking-[0.18em] text-bcc-text transition motion-reduce:transition-none hover:border-bcc-border-strong"
+        className="bcc-mono inline-flex min-h-[44px] items-center gap-2 border-2 rounded-bcc-md border-bcc-border px-3 text-[11px] uppercase tracking-[0.18em] text-bcc-text transition motion-reduce:transition-none hover:border-bcc-border-strong"
       >
         {label}
         <span aria-hidden>→</span>
@@ -1118,7 +1118,7 @@ function UnlockHint({ hint }: { hint: string }) {
       </p>
       <span
         aria-hidden
-        className="bcc-mono shrink-0 border-2 border-bcc-border px-3 py-1.5 text-bcc-text-secondary"
+        className="bcc-mono shrink-0 border-2 rounded-bcc-md border-bcc-border px-3 py-1.5 text-bcc-text-secondary"
         style={{ fontSize: "11px", letterSpacing: "0.18em", opacity: 0.6 }}
       >
         LOCKED
@@ -1190,7 +1190,7 @@ function MembershipPill({
   if (effectiveIsMember === null) {
     return (
       <span
-        className="bcc-mono rounded-sm border border-bcc-border bg-bcc-surface-hover px-2 py-0.5 text-bcc-text-secondary"
+        className="bcc-mono rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-0.5 text-bcc-text-secondary"
         style={{ fontSize: "10px", letterSpacing: "0.18em" }}
       >
         GUEST
@@ -1200,7 +1200,7 @@ function MembershipPill({
   if (!effectiveIsMember) {
     return (
       <span
-        className="bcc-mono rounded-sm border border-bcc-border bg-bcc-surface-hover px-2 py-0.5 text-bcc-text-secondary"
+        className="bcc-mono rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-0.5 text-bcc-text-secondary"
         style={{ fontSize: "10px", letterSpacing: "0.18em" }}
       >
         NOT A MEMBER
@@ -1209,7 +1209,7 @@ function MembershipPill({
   }
   return (
     <span
-      className="bcc-mono rounded-sm px-2 py-0.5"
+      className="bcc-mono rounded-full px-2 py-0.5"
       style={{
         fontSize: "10px",
         letterSpacing: "0.18em",

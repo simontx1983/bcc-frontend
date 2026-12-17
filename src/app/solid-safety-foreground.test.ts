@@ -135,7 +135,7 @@ const SITES: readonly Site[] = [
       "inline-flex",
       "items-center",
       "gap-2",
-      "rounded-sm",
+      "rounded-bcc-md",
       "px-5",
       "py-3",
       "text-sm",

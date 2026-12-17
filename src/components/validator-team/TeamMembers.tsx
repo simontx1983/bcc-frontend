@@ -52,7 +52,7 @@ export function TeamMembers({ items }: TeamMembersProps) {
               </p>
               <AddedBy member={member} />
               {member.needs_reconfirm && (
-                <span className="bcc-mono inline-flex w-fit items-center gap-1.5 rounded-sm border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.16em] text-bcc-text">
+                <span className="bcc-mono inline-flex w-fit items-center gap-1.5 rounded-full border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.16em] text-bcc-text">
                   <span
                     aria-hidden
                     className="h-1.5 w-1.5 shrink-0 rounded-full"

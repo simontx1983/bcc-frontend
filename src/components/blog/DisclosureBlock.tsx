@@ -98,7 +98,7 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
       </button>
 
       {expanded && (
-        <div className="flex flex-col gap-3 rounded-sm border border-bcc-border bg-bcc-surface-hover p-3">
+        <div className="flex flex-col gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover p-3">
           <p className="font-serif text-sm text-bcc-text-secondary">
             Tickers and a brief note disclosing any positions
             relevant to this post. Renders as a fixed footer aside.
@@ -110,11 +110,11 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
             <span id={tickersLabelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
               TICKERS · {tickers.length}/{BLOG_DISCLOSURE_TICKERS_MAX}
             </span>
-            <div className="bcc-field-frame flex flex-wrap items-center gap-2 rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
+            <div className="bcc-field-frame flex flex-wrap items-center gap-2 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
               {tickers.map((t) => (
                 <span
                   key={t}
-                  className="bcc-mono inline-flex items-center gap-2 border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
+                  className="bcc-mono inline-flex items-center gap-2 border rounded-full border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
                 >
                   {t}
                   <button
@@ -177,7 +177,7 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
               placeholder="Author holds positions in… / no conflicts to declare."
               rows={3}
               disabled={disabled}
-              className="bcc-mono w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
+              className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
             />
           </label>
 

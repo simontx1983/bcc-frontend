@@ -174,7 +174,7 @@ export function MentionPopover({
       role="listbox"
       id={listboxId}
       aria-label="Mention suggestions"
-      className="flex flex-col rounded-sm border border-bcc-border bg-bcc-surface-raised"
+      className="flex flex-col rounded-bcc-lg border border-bcc-border bg-bcc-surface-raised"
     >
       {search.isLoading && (
         <p className="bcc-mono px-3 py-3 text-[11px] text-bcc-text-secondary">

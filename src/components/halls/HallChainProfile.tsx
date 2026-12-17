@@ -160,7 +160,7 @@ export function HallChainProfile({
               </span>
               {nativeToken !== null && (
                 <span
-                  className="bcc-mono rounded-sm border border-bcc-border px-2 py-0.5 text-bcc-text-secondary"
+                  className="bcc-mono rounded-full border border-bcc-border px-2 py-0.5 text-bcc-text-secondary"
                   style={{
                     fontSize: "10px",
                     letterSpacing: "0.12em",

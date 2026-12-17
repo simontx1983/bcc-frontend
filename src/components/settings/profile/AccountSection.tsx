@@ -774,7 +774,7 @@ function ChangePasswordCard() {
 // ─────────────────────────────────────────────────────────────────────
 
 const fieldClass =
-  "min-h-[44px] w-full border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
+  "min-h-[44px] w-full border rounded-bcc-md border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

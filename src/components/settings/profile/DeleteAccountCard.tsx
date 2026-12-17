@@ -80,7 +80,7 @@ function humanizeError(err: BccApiError | Error): string {
 }
 
 const fieldClass =
-  "min-h-[44px] w-full border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
+  "min-h-[44px] w-full border rounded-bcc-md border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
 
 export function DeleteAccountCard() {
   // useId rather than a literal: a hardcoded id would collide if this card

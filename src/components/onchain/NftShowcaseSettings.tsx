@@ -227,7 +227,7 @@ function ShowcaseTile({
             onClick={onMoveUp}
             disabled={!canMoveUp}
             aria-label={`Move ${fallbackTitle} up`}
-            className="bcc-mono border border-bcc-border-strong bg-bcc-surface px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none [@media(hover:none)]:min-h-[44px]"
+            className="bcc-mono border rounded-bcc-md border-bcc-border-strong bg-bcc-surface px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none [@media(hover:none)]:min-h-[44px]"
           >
             ↑ UP
           </button>
@@ -236,7 +236,7 @@ function ShowcaseTile({
             onClick={onMoveDown}
             disabled={!canMoveDown}
             aria-label={`Move ${fallbackTitle} down`}
-            className="bcc-mono border border-bcc-border-strong bg-bcc-surface px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none [@media(hover:none)]:min-h-[44px]"
+            className="bcc-mono border rounded-bcc-md border-bcc-border-strong bg-bcc-surface px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none [@media(hover:none)]:min-h-[44px]"
           >
             ↓ DOWN
           </button>

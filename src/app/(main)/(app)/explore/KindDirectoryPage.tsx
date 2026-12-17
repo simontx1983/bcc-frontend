@@ -260,7 +260,7 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
       type="button"
       onClick={onClear}
       aria-label={`Clear filter ${label}`}
-      className="bcc-mono inline-flex min-h-[36px] items-center gap-2 border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
+      className="bcc-mono inline-flex min-h-[36px] items-center gap-2 border rounded-bcc-md border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
     >
       <span>{label}</span>
       <span aria-hidden className="text-bcc-text-muted">✕</span>

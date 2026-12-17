@@ -301,7 +301,7 @@ export const GroupRow = memo(function GroupRow({ row }: { row: GroupSearchResult
           tier token). Optional: absent on warm pre-v1.70 cache rows. */}
       {row.kind_label !== undefined && row.kind_label !== "" && (
         <span
-          className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+          className="bcc-mono shrink-0 rounded-full px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
           style={{
             background: "var(--bcc-surface-hover)",
             border: "1px solid var(--bcc-border)",
@@ -331,7 +331,7 @@ function Avatar({
     const trimmed = name.trim();
     return trimmed === "" ? "?" : trimmed.charAt(0).toUpperCase();
   }, [name]);
-  const radius = shape === "circle" ? "rounded-full" : "rounded-sm";
+  const radius = shape === "circle" ? "rounded-full" : "rounded-bcc-md";
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const placeholder = (
     <span
@@ -375,7 +375,7 @@ function Avatar({
 function TierBadge({ tier }: { tier: string }) {
   return (
     <span
-      className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[10px] tracking-[0.18em]"
+      className="bcc-mono shrink-0 rounded-full px-2 py-0.5 text-[10px] tracking-[0.18em]"
       style={{
         color: "var(--bcc-text-secondary)",
         background: "var(--bcc-surface-hover)",

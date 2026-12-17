@@ -129,7 +129,7 @@ export function WalletOwnershipPrompt({ onDone }: WalletOwnershipPromptProps) {
               </div>
               <button
                 type="button"
-                className="bcc-mono shrink-0 border border-bcc-border px-2 py-1.5 text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text"
+                className="bcc-mono shrink-0 border rounded-bcc-md border-bcc-border px-2 py-1.5 text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text"
                 aria-label={`Not mine: remove the ${chainLabel} wallet`}
                 onClick={() => {
                   unlink.reset();

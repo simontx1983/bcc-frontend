@@ -541,7 +541,7 @@ function Nameplate({
           nothing. Positive-only signal, same posture as reliability. */}
       {card.is_mentor === true && (
         <span
-          className="bcc-mono mt-1.5 inline-flex items-center rounded-sm px-1.5 py-[2px]"
+          className="bcc-mono mt-1.5 inline-flex items-center rounded-full px-1.5 py-[2px]"
           style={{
             fontSize: "12px",
             letterSpacing: "0.12em",

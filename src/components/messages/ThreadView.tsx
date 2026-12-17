@@ -483,7 +483,7 @@ const BlockedRun = memo(function BlockedRun({
               {senderLabel}
             </span>
           )}
-          <div className="flex flex-wrap items-center gap-x-3 rounded-sm border border-dashed border-bcc-border px-3">
+          <div className="flex flex-wrap items-center gap-x-3 rounded-bcc-lg border border-dashed border-bcc-border px-3">
             <p id={summaryId} className="py-2 font-serif text-sm italic text-bcc-text-secondary">
               {summary}
             </p>

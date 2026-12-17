@@ -312,7 +312,7 @@ function TabBar({ tab, setTab, counts, loading }: TabBarProps) {
             <span>{label}</span>{" "}
             {!loading && (
               <span
-                className="bcc-mono ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-sm bg-bcc-surface-hover px-1 text-[10px] text-bcc-text-secondary"
+                className="bcc-mono ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-bcc-surface-hover px-1 text-[10px] text-bcc-text-secondary"
               >
                 {count === null ? <><span aria-hidden>—</span><span className="sr-only">results unavailable</span></> : count}
               </span>

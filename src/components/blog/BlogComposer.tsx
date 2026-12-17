@@ -283,7 +283,7 @@ export function BlogComposer({
       aria-label="Compose a blog post"
     >
       {handoffNotice !== null && (
-        <div className="flex items-start justify-between gap-3 rounded-sm border border-dashed border-bcc-border px-3 py-2">
+        <div className="flex items-start justify-between gap-3 rounded-bcc-lg border border-dashed border-bcc-border px-3 py-2">
           <p role="status" className="bcc-mono text-[11px] text-bcc-text-secondary">
             {handoffNotice}
           </p>
@@ -313,7 +313,7 @@ export function BlogComposer({
           rows={2}
           maxLength={BLOG_EXCERPT_MAX_LENGTH + 100}
           disabled={submitting}
-          className="bcc-mono w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
+          className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
         />
         <span
           className={
@@ -358,7 +358,7 @@ export function BlogComposer({
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
           className={
-            "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
+            "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
             (canSubmit
               ? "bg-bcc-accent text-bcc-on-accent hover:bg-bcc-accent-light"
               : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")

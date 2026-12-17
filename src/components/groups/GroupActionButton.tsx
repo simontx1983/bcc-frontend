@@ -70,7 +70,7 @@ export function GroupActionButton({
         aria-disabled={isPending}
         aria-busy={isPending}
         aria-describedby={errorMessage !== null ? errorId : undefined}
-        className={`bcc-mono inline-flex items-center border-2 border-bcc-border px-3 py-1.5 ${touchTarget ? "min-h-[44px]" : HIT_AREA_44} text-[11px] tracking-[0.18em] text-bcc-text-secondary transition motion-reduce:transition-none hover:border-bcc-border-strong hover:text-bcc-text aria-disabled:cursor-wait aria-disabled:opacity-60`}
+        className={`bcc-mono inline-flex items-center border-2 rounded-bcc-md border-bcc-border px-3 py-1.5 ${touchTarget ? "min-h-[44px]" : HIT_AREA_44} text-[11px] tracking-[0.18em] text-bcc-text-secondary transition motion-reduce:transition-none hover:border-bcc-border-strong hover:text-bcc-text aria-disabled:cursor-wait aria-disabled:opacity-60`}
       >
         {isPending ? pendingLabel : label}
       </button>

@@ -81,7 +81,7 @@ export function AdminUserPicker({
       <div
         role="group"
         aria-labelledby={labelId}
-        className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-bcc-border px-3 py-2"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-bcc-lg border border-bcc-border px-3 py-2"
       >
         <AdminUserChip user={value} />
         <button
@@ -160,7 +160,7 @@ export function AdminUserPicker({
         id={listboxId}
         aria-label="Members"
         hidden={!open}
-        className="flex flex-col rounded-sm border border-bcc-border bg-bcc-surface-raised"
+        className="flex flex-col rounded-bcc-lg border border-bcc-border bg-bcc-surface-raised"
       >
         {open &&
           (search.isError ? (

@@ -450,7 +450,10 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         <DisabledReason key={note.id} id={note.id}>
           {note.name !== null && (
             <>
-              <span className="text-bcc-text">{note.name}</span>{" "}
+              {/* Said by its button already; kept out of the description. */}
+              <span className="text-bcc-text" aria-hidden="true">
+                {note.name}
+              </span>{" "}
             </>
           )}
           {note.text}

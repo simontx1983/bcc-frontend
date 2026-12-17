@@ -206,7 +206,7 @@ export function FeedTabs({ active, onChange }: FeedTabsProps) {
           className={
             // Below `sm` it is a tab flush to the screen edge: a floating
             // circle there covered post pictures and avatars.
-            "flex h-11 w-11 items-center justify-center rounded-full text-[var(--bcc-accent-text)] max-sm:-ml-2 max-sm:w-5 max-sm:rounded-l-none " +
+            "flex h-11 w-11 items-center justify-center rounded-full text-[var(--bcc-accent-text)] max-sm:-ml-2 max-sm:w-6 max-sm:rounded-l-none " +
             (reducedMotion ? "" : "motion-safe:transition-opacity motion-safe:duration-200")
           }
           style={{

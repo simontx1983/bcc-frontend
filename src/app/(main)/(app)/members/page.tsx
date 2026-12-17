@@ -623,7 +623,7 @@ function FilterChip({
       // 36px, as every directory's chips, with a 44px tap area; the row
       // (ChipScrollRow) leaves room for it.
       className={
-        `${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] items-center px-3 py-1.5 text-[10px] tracking-[0.18em] transition ` +
+        `${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] items-center rounded-full px-3 py-1.5 text-[10px] tracking-[0.18em] transition ` +
         (isActive
           ? ""
           : "border border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:bg-bcc-surface-active")

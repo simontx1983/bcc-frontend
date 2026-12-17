@@ -294,7 +294,7 @@ describe("Read more", () => {
     serve({ posted: [PINNED, NEWEST, OLDER], archived: [ARCHIVED_ANNOUNCEMENT] });
     mount();
     const button = await screen.findByTestId("announcements-toggle");
-    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveTextContent("Read more");
     fireEvent.click(button);
 
     expect(await screen.findByText("Older notice")).toBeInTheDocument();
@@ -303,8 +303,10 @@ describe("Read more", () => {
     expect(section).toContainElement(screen.getByText("Older notice"));
     // The same button, still in hand: focus has nowhere to fall from.
     expect(toggle()).toBe(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
     expect(button).toHaveTextContent("Show less");
+    // The words change, so the button doesn't also carry an expanded state:
+    // a screen reader would say "Show less, expanded".
+    expect(button).not.toHaveAttribute("aria-expanded");
 
     fireEvent.click(button);
     expect(shownTitles()).toEqual(["Pinned notice", "Newest notice"]);
@@ -323,9 +325,30 @@ describe("an old link to the tab", () => {
     mount();
 
     expect(await screen.findByText("Older notice")).toBeInTheDocument();
-    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+    expect(toggle()).toHaveTextContent("Show less");
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
     expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("region", { name: "Announcements" }));
+  });
+
+  it("stays closed after Show less when an unrelated in-page link changes the hash", async () => {
+    window.history.replaceState(null, "", "/v/blacksmith-node?tab=announcements");
+    serve({ posted: [PINNED, NEWEST, OLDER] });
+    mount();
+    expect(await screen.findByText("Older notice")).toBeInTheDocument();
+
+    fireEvent.click(toggle() as HTMLElement);
+    expect(toggle()).toHaveTextContent("Read more");
+
+    // The skip link: the query is still in the address, the hash names something else.
+    window.history.replaceState(null, "", "/v/blacksmith-node?tab=announcements#main");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(toggle()).toHaveTextContent("Read more");
+
+    // A hash that does name the section still opens it.
+    window.history.replaceState(null, "", "/v/blacksmith-node?tab=announcements#announcements");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() => expect(toggle()).toHaveTextContent("Show less"));
   });
 
   it("says nothing is posted, rather than landing on an empty page", async () => {

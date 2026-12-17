@@ -166,7 +166,7 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
         {props.flags.map((flag) => (
           <span
             key={flag}
-            className="bcc-mono border border-safety/60 px-2 py-[3px] text-bcc-text-safety"
+            className="bcc-mono border rounded-full border-safety/60 px-2 py-[3px] text-bcc-text-safety"
           >
             {flag.toUpperCase().replace(/_/g, " ")}
           </span>
@@ -260,7 +260,7 @@ function StandingChip({ isInGoodStanding, unscored }: { isInGoodStanding: boolea
     );
   }
   return (
-    <span className="bcc-mono border border-safety/60 px-2 py-[3px] text-bcc-text-safety">
+    <span className="bcc-mono border rounded-full border-safety/60 px-2 py-[3px] text-bcc-text-safety">
       UNDER REVIEW
     </span>
   );

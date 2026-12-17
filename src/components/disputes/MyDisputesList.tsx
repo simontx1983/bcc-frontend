@@ -173,7 +173,7 @@ function StatusBadge({ status }: { status: Dispute["status"] }) {
   const config = STATUS_CONFIG[status];
   return (
     <span
-      className="bcc-mono rounded-sm border px-3 py-2 text-[10px] tracking-[0.22em]"
+      className="bcc-mono rounded-bcc-md border px-3 py-2 text-[10px] tracking-[0.22em]"
       style={{
         color: config.color,
         background: config.background,

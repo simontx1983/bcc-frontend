@@ -149,7 +149,7 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No one is waiting to join.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
             <JoinRequestRow key={item.id} groupId={groupId} item={item} onDone={setDone} />
           ))}
@@ -277,7 +277,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No outstanding invitations.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
             <OutstandingInviteRow key={item.id} groupId={groupId} item={item} />
           ))}
@@ -326,7 +326,7 @@ function InvitePicker({ groupId }: { groupId: number }) {
           onChange={(e) => setInput(e.target.value)}
           aria-describedby={hintId}
           autoComplete="off"
-          className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text focus:border-bcc-accent"
+          className="min-h-[44px] border rounded-bcc-md border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text focus:border-bcc-accent"
         />
       </label>
       <p id={hintId} className="bcc-mono text-[10px] leading-snug text-bcc-text-secondary">
@@ -343,7 +343,7 @@ function InvitePicker({ groupId }: { groupId: number }) {
         ) : people.length === 0 ? (
           <p className="font-serif text-bcc-text-secondary">No members match.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+          <ul className="flex flex-col divide-y divide-bcc-border rounded-bcc-lg border border-bcc-border">
             {people.map((m) => (
               <InviteCandidateRow
                 key={m.id}
@@ -441,7 +441,7 @@ function OutstandingInviteRow({ groupId, item }: { groupId: number; item: GroupO
 // ──────────────────────────────────────────────────────────────────────
 
 const PRIMARY_BUTTON =
-  "bcc-mono inline-flex min-h-[44px] items-center border-2 border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text hover:border-bcc-border-strong disabled:opacity-60";
+  "bcc-mono inline-flex min-h-[44px] items-center border-2 rounded-bcc-md border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text hover:border-bcc-border-strong disabled:opacity-60";
 const QUIET_BUTTON =
   "bcc-mono inline-flex min-h-[44px] items-center px-3 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-60";
 

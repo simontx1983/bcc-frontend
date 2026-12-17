@@ -101,7 +101,7 @@ export function CoverImageUpload({ value, onChange, disabled = false }: CoverIma
 
       {value !== null ? (
         <div className="flex flex-col gap-2">
-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-sm border border-bcc-input-border bg-bcc-surface-hover">
+          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-bcc-lg border border-bcc-input-border bg-bcc-surface-hover">
             <Image
               src={value.url}
               alt="Cover image preview"
@@ -139,7 +139,7 @@ export function CoverImageUpload({ value, onChange, disabled = false }: CoverIma
             }
           }}
           className={
-            "flex aspect-[16/9] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed transition " +
+            "flex aspect-[16/9] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-bcc-lg border-2 border-dashed transition " +
             (dragOver
               ? "border-safety bg-bcc-surface-hover"
               : "border-bcc-input-border bg-bcc-input-bg hover:border-bcc-border-strong")

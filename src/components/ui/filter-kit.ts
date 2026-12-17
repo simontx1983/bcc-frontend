@@ -19,7 +19,7 @@
  */
 export function filterChipClass(active: boolean): string {
   return (
-    "bcc-mono rounded-sm px-3 py-1.5 text-[10px] tracking-[0.18em] transition " +
+    "bcc-mono rounded-full px-3 py-1.5 text-[10px] tracking-[0.18em] transition " +
     (active
       ? "bg-bcc-accent text-bcc-on-accent"
       : "bg-bcc-surface-hover text-bcc-text ring-1 ring-bcc-border hover:bg-bcc-surface-active")
@@ -35,17 +35,17 @@ export const FILTER_LABEL_CLASS = "bcc-mono text-[10px] tracking-[0.2em] text-bc
  * (F-317). The global focus ring shows; nothing suppresses it.
  */
 export const FILTER_SELECT_CLASS =
-  "bcc-mono min-h-[44px] w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 text-base text-bcc-text focus:border-bcc-accent";
+  "bcc-mono min-h-[44px] w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 text-base text-bcc-text focus:border-bcc-accent";
 
 /** Search inputs share geometry whether controlled or submitted by a GET form. */
 export const FILTER_SEARCH_INPUT_CLASS =
-  "bcc-mono min-h-[44px] w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg py-2 pl-3 pr-11 text-base text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent [&::-webkit-search-cancel-button]:appearance-none";
+  "bcc-mono min-h-[44px] w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg py-2 pl-3 pr-11 text-base text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent [&::-webkit-search-cancel-button]:appearance-none";
 
 /**
  * A checkbox filter in the chip look: a <label> around an
  * <input type="checkbox">, accent-filled while checked, like a selected chip.
  */
 export const FILTER_TOGGLE_CLASS =
-  "bcc-mono inline-flex min-h-[44px] cursor-pointer items-center gap-2 self-start rounded-sm px-3 text-[10px] tracking-[0.18em] transition " +
+  "bcc-mono inline-flex min-h-[44px] cursor-pointer items-center gap-2 self-start rounded-full px-3 text-[10px] tracking-[0.18em] transition " +
   "bg-bcc-surface-hover text-bcc-text ring-1 ring-bcc-border hover:bg-bcc-surface-active " +
   "has-[:checked]:bg-bcc-accent has-[:checked]:text-bcc-on-accent has-[:checked]:ring-0";

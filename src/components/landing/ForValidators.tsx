@@ -131,7 +131,7 @@ export function ForValidators() {
             type="search"
             required
             placeholder="Your validator's name"
-            className="min-h-[44px] w-full min-w-0 rounded-sm border border-bcc-border bg-bcc-surface px-4 py-3 text-bcc-text focus:outline-none focus:ring-2 focus:ring-bcc-accent sm:flex-1"
+            className="min-h-[44px] w-full min-w-0 rounded-bcc-md border border-bcc-border bg-bcc-surface px-4 py-3 text-bcc-text focus:outline-none focus:ring-2 focus:ring-bcc-accent sm:flex-1"
           />
           <button type="submit" className="bcc-btn bcc-btn-primary min-h-[44px]">
             Find your validator
@@ -147,7 +147,7 @@ export function ForValidators() {
               <li key={point}>{point}</li>
             ))}
           </ul>
-          <div className={`mt-6 ${MEASURE_CLASS} rounded-sm border border-bcc-border p-4`}>
+          <div className={`mt-6 ${MEASURE_CLASS} rounded-bcc-lg border border-bcc-border p-4`}>
             <p className="text-bcc-text">This is exactly what your wallet will show:</p>
             <p className="bcc-mono mt-3 break-words text-sm text-bcc-text-secondary">
               Sign this message to verify your wallet on Blue Collar Crypto.
@@ -176,7 +176,7 @@ export function ForValidators() {
                   alt={person.name}
                   width={320}
                   height={400}
-                  className="h-auto w-full rounded-sm"
+                  className="h-auto w-full rounded-bcc-md"
                 />
                 <h3 className={`mt-3 ${SUBHEADING_CLASS}`}>{person.name}</h3>
                 <p className={BODY_CLASS}>{LOCATION}</p>
@@ -193,7 +193,7 @@ export function ForValidators() {
                 alt="Blue Collar Crypto logo"
                 width={220}
                 height={220}
-                className="h-auto w-full rounded-sm"
+                className="h-auto w-full rounded-bcc-md"
               />
               <h3 className={`mt-3 ${SUBHEADING_CLASS}`}>{LEGAL.brand}</h3>
               <p className={BODY_CLASS}>{LEGAL.entity}</p>

@@ -338,7 +338,7 @@ export function AnnouncementComments({
             rows={3}
             disabled={create.isPending}
             placeholder="Add a comment"
-            className="rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text disabled:opacity-50"
+            className="rounded-bcc-md border border-bcc-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text disabled:opacity-50"
           />
           {create.isError && (
             <p role="alert" className="text-bcc-text-error" style={{ fontSize: "13px" }}>
@@ -349,7 +349,7 @@ export function AnnouncementComments({
             <button
               type="submit"
               disabled={submitBlocked}
-              className="bcc-mono rounded-sm border border-bcc-border px-4 py-2 text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
+              className="bcc-mono rounded-bcc-md border border-bcc-border px-4 py-2 text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
               style={{ minHeight: "44px", fontSize: "12px" }}
             >
               {create.isPending ? <Spinner size={16} /> : null}
