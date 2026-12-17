@@ -3311,6 +3311,28 @@
     pointer-events: none;
   }
 
+  /* The away-facing face is also hidden with `visibility`. WebKit (iPhone
+     Safari) stops honouring `backface-visibility: hidden` on an element that
+     has BOTH a border-radius and a box-shadow, and every face has both: after
+     a flip the front face's content showed through the back, mirrored.
+     Removing the radius or the shadow would change the look, so the face that
+     is turned away is hidden outright. It is hidden half way through the turn
+     (both faces are edge-on then, so nothing pops); the face that is turning
+     toward the viewer is released at once, so a quick flip back can never
+     leave both faces hidden. Reduced motion has no delay: the face is hidden
+     as the state changes. The flat hovercard does not rotate and cross-fades
+     with opacity, so it is left alone. */
+  .bcc-card:not(.is-flat):not(.is-flipped) > .bcc-card-back,
+  .bcc-card:not(.is-flat).is-flipped > .bcc-card-face:not(.bcc-card-back) {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bcc-card:not(.is-flat):not(.is-flipped) > .bcc-card-back,
+    .bcc-card:not(.is-flat).is-flipped > .bcc-card-face:not(.bcc-card-back) {
+      transition: visibility 0s linear 0.35s;
+    }
+  }
+
   /* Glass context (avatar hovercard only). backdrop-filter FLATTENS a
      3D transform context, so a rotating card and a glass surface can
      never coexist — the two are split by host instead of fought over:
