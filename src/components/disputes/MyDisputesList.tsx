@@ -230,6 +230,7 @@ function MyDisputesEmpty() {
   return (
     <div className="bcc-panel mx-auto max-w-2xl">
       <PanelEmpty
+        headingAs="h2"
         heading={<>You haven&rsquo;t filed any disputes.</>}
         hint={
           <>

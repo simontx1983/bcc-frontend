@@ -179,11 +179,11 @@ function ActivityPanelData({
   // Empty stays success-only: a failed refresh is not a quiet wall.
   if (items.length === 0 && !query.isError) {
     return (
-      <>
+      <div className="flex flex-col gap-4 py-4">
         {liveShiftBlock}
         {isOwner && <Composer variant="inline" defaultMode="status" />}
         <ActivityEmpty />
-      </>
+      </div>
     );
   }
 
@@ -247,6 +247,7 @@ function ActivityEmpty() {
   return (
     <div className="bcc-panel mx-auto max-w-2xl">
       <PanelEmpty
+        headingAs="h2"
         heading="Nothing here yet."
         hint="Reviews, blog posts, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
       />

@@ -13,7 +13,7 @@
  *   3. No idempotent success status — the endpoint returns only
  *      `{ message }`. Success → "REPORT SUBMITTED"; the "already filed"
  *      case comes back as the `already_reported` error code (409), which
- *      we render as a friendly terminal "ALREADY ON FILE" state rather
+ *      we render as a friendly terminal "ALREADY REPORTED" state rather
  *      than an error.
  *
  * Shell: the shared `Dialog` primitive in `bare` mode — it supplies the
@@ -127,7 +127,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
         <div className="flex flex-col items-center gap-2 py-4 text-center">
           <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
           <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
-            {submittedState === "existing" ? "ALREADY ON FILE" : "REPORT SUBMITTED"}
+            {submittedState === "existing" ? "ALREADY REPORTED" : "REPORT SUBMITTED"}
           </p>
         </div>
       ) : (
@@ -229,7 +229,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
               className={
                 "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
                 (canSubmit
-                  ? "bg-ink text-cardstock hover:bg-blueprint"
+                  ? "bg-bcc-accent text-bcc-on-accent hover:bg-bcc-accent-light"
                   : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
               }
             >

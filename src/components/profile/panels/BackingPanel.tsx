@@ -40,6 +40,8 @@ export interface BackingPanelProps {
   /** Reputation score (resolved on the profile) — drives the
    *  Received empty-state copy branch. */
   reputationScore: number;
+  /** The viewer is this member, so the empty line speaks to them. */
+  isOwner?: boolean | undefined;
   /** Anonymous SSR seed for the Received roster. */
   rosterSeed?: RosterSeed | undefined;
 }
@@ -49,11 +51,13 @@ export function BackingPanel({
   handle,
   targetUserId,
   reputationScore,
+  isOwner = false,
 }: BackingPanelProps) {
   const [sub, setSub] = useState<SubTab>("received");
 
-  const receivedEmpty =
-    reputationScore >= 50
+  const receivedEmpty = isOwner
+    ? "You have no vouches yet."
+    : reputationScore >= 50
       ? "Score earned through floor activity. This member has no vouches yet — be the first."
       : "This member has no vouches yet. Their reputation will form as they participate.";
 

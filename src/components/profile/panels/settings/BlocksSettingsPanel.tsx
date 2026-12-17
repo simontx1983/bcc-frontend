@@ -14,7 +14,7 @@ export function BlocksSettingsPanel() {
     <section>
       <SettingsSectionHeader
         eyebrow="BLOCKS"
-        title="Blocked users"
+        title="Blocked accounts"
         blurb="People you've blocked don't see your posts on the Floor and you don't see theirs. Unblocking is one tap."
         headingId={BLOCKS_HEADING_ID}
       />

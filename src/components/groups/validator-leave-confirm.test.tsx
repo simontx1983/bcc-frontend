@@ -176,7 +176,7 @@ describe("GroupsPanel — delegator row", () => {
     fireEvent.click(screen.getByRole("button", { name: "LEAVE" }));
     fireEvent.click(confirmButton());
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent(
-      "You created this group, so you can't leave it.",
+      "You created this community, so you can't leave it.",
     );
     expect(screen.queryByText(/raw server prose/)).toBeNull();
   });

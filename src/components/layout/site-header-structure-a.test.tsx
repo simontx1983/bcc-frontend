@@ -154,8 +154,11 @@ describe("1. a guest's header", () => {
   it("tightens spacing again below 344px, and hides nothing", () => {
     const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
     const tiny = /@media \(max-width: 343px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
-    expect(tiny).toMatch(/\.bcc-header \{\s*gap: 4px;/);
-    expect(tiny).toMatch(/\.bcc-header \.bcc-brand-wordmark \{\s*padding-left: 3px;\s*padding-right: 3px;/);
+    expect(tiny).toMatch(/\.bcc-header \{\s*gap: 0;/);
+    // Room for the account button's focus ring and tap area.
+    expect(tiny).toMatch(/padding-right: calc\(8px \+ env\(safe-area-inset-right, 0px\)\);/);
+    expect(tiny).toMatch(/\.bcc-header \.bcc-brand-wordmark \{\s*padding-left: 2px;\s*padding-right: 2px;/);
+    expect(tiny).toMatch(/\.bcc-header \.bcc-header-actions \{\s*position: relative;\s*z-index: 201;/);
     expect(tiny).toMatch(/\.bcc-header-guest-actions \.bcc-btn-sm \{\s*padding-left: 6px;\s*padding-right: 6px;/);
     expect(tiny).not.toMatch(/display:\s*none/);
     // It has to come after the phone rule it overrides.
@@ -173,7 +176,12 @@ describe("1. a guest's header", () => {
 
     const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
     const small = /@media \(max-width: 359px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
-    expect(small.replace(/\s+/g, " ").trim()).toBe(".bcc-header-avatar-chevron { display: none; }");
+    expect(small.replace(/\s+/g, " ").trim()).toBe(
+      ".bcc-header-avatar-chevron { display: none; } " +
+        ".bcc-header .bcc-header-avatar-btn::before { left: 0; --tw-translate-x: 0; }"
+    );
+    // An inline padding would beat the narrow-screen rules below.
+    expect(button.style.padding).toBe("");
     const tiny = /@media \(max-width: 343px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
     expect(tiny).toMatch(/\.bcc-header-avatar-btn \{\s*padding-left: 2px;\s*padding-right: 2px;/);
   });

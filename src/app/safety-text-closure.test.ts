@@ -233,7 +233,8 @@ describe("#205 — fixed grounds pin the tokens", () => {
         expect(tag, `${f}:${i + 1}`).toMatch(/\bbcc-paper-ground\b/);
       });
     }
-    expect(sites).toBeGreaterThanOrEqual(3);
+    // None left: the last ones moved to the theme panel.
+    expect(sites).toBe(0);
   });
 });
 

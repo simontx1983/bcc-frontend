@@ -152,7 +152,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
 
   if (transferred) {
     return (
-      <div className="mt-4 border-t border-cardstock-edge/40 pt-4">
+      <div className="mt-4 border-t border-bcc-border pt-4">
         <p
           role="status"
           className="bcc-mono text-[11px] tracking-[0.14em]"
@@ -165,15 +165,15 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
   }
 
   return (
-    <div className="mt-4 border-t border-cardstock-edge/40 pt-4">
+    <div className="mt-4 border-t border-bcc-border pt-4">
       <h4
-        className="bcc-mono text-ink-soft"
+        className="bcc-mono text-bcc-text-secondary"
         style={{ fontSize: "10px", letterSpacing: "0.24em" }}
       >
         TRANSFER OWNERSHIP
       </h4>
       <p
-        className="mt-1 font-serif text-ink-soft"
+        className="mt-1 font-serif text-bcc-text-secondary"
         style={{ fontSize: "13px", lineHeight: 1.5, maxWidth: "44ch" }}
       >
         Hand this community to another member. Both of you start a 30-day
@@ -181,7 +181,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
       </p>
 
       {roster.isLoading && (
-        <p className="bcc-mono mt-3 text-[10px] tracking-[0.16em] text-ink-soft">
+        <p className="bcc-mono mt-3 text-[10px] tracking-[0.16em] text-bcc-text-secondary">
           Loading members…
         </p>
       )}
@@ -193,7 +193,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
       )}
 
       {roster.isSuccess && candidates.length === 0 && (
-        <p className="bcc-mono mt-3 text-[10px] tracking-[0.16em] text-ink-soft">
+        <p className="bcc-mono mt-3 text-[10px] tracking-[0.16em] text-bcc-text-secondary">
           No other members yet — the new owner must already be a member of
           this community.
         </p>
@@ -213,7 +213,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
               setSelectedId(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
             }}
             disabled={mutation.isPending}
-            className="bcc-mono min-w-0 bg-paper px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
+            className="bcc-mono min-w-0 bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
           >
             <option value="">Pick the new owner…</option>
             {candidates.map((member) => (
@@ -231,7 +231,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
                 }
               }}
               disabled={roster.isFetchingNextPage}
-              className="bcc-mono border-2 border-cardstock-edge px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink-soft transition motion-reduce:transition-none hover:border-ink/50 hover:text-ink disabled:opacity-60"
+              className="bcc-btn bcc-btn-ghost bcc-btn-sm"
             >
               {roster.isFetchingNextPage ? "LOADING…" : "MORE MEMBERS"}
             </button>
@@ -243,7 +243,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
               setConfirming(true);
             }}
             disabled={selected === null || mutation.isPending}
-            className="bcc-mono border-2 border-cardstock-edge px-3 py-1.5 text-[11px] tracking-[0.18em] text-ink transition motion-reduce:transition-none hover:border-ink/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="bcc-btn bcc-btn-ghost bcc-btn-sm"
           >
             TRANSFER…
           </button>
@@ -299,7 +299,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
                 mutation.mutate({ groupId: group.id, toUserId: selected.id });
               }}
               disabled={mutation.isPending}
-              className="bcc-stencil bg-ink px-5 py-2.5 text-cardstock transition motion-reduce:transition-none disabled:opacity-60"
+              className="bcc-btn bcc-btn-primary"
             >
               {mutation.isPending ? "Transferring…" : "Transfer ownership"}
             </button>

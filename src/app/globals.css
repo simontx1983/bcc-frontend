@@ -1183,7 +1183,9 @@
 
   /* The signed-in account button. Below 360px its arrow goes: with search,
      messages and the bell beside it the button ran off the screen. It is
-     decoration only; the button keeps its name and menu state. */
+     decoration only; the button keeps its name and menu state. Its 44px
+     tap area (HIT_AREA_44) then starts at its own left edge instead of
+     being centred, so it doesn't cover the bell's. */
   .bcc-header-avatar-btn {
     padding: 4px 6px;
   }
@@ -1191,21 +1193,33 @@
     .bcc-header-avatar-chevron {
       display: none;
     }
+    .bcc-header .bcc-header-avatar-btn::before {
+      left: 0;
+      --tw-translate-x: 0;
+    }
   }
 
   /* Below 344px (a 320px phone) even that isn't enough: the header is too
      wide, and Sign In or the account button runs off the screen. So spacing
      tightens too: the header's own gap and side padding, the plate behind
-     the brand, the guest pair's padding and the account button's. */
+     the brand, the guest pair's padding and the account button's. The
+     right padding leaves room for the account button's focus ring and tap
+     area. */
   @media (max-width: 343px) {
     .bcc-header {
-      gap: 4px;
+      gap: 0;
       padding-left: calc(4px + env(safe-area-inset-left, 0px));
-      padding-right: calc(6px + env(safe-area-inset-right, 0px));
+      padding-right: calc(8px + env(safe-area-inset-right, 0px));
     }
     .bcc-header .bcc-brand-wordmark {
-      padding-left: 3px;
-      padding-right: 3px;
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+    /* The brand link is layered above the page, so with no gap it covered
+       the edge of the search button's tap area. */
+    .bcc-header .bcc-header-actions {
+      position: relative;
+      z-index: 201;
     }
     .bcc-header-guest-actions .bcc-btn-sm {
       padding-left: 6px;

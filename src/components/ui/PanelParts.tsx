@@ -21,15 +21,18 @@ export function PanelEmpty({
   heading,
   hint,
   children,
+  headingAs: Heading = "h4",
 }: {
   heading: ReactNode;
+  /** `h2` where nothing above it on the page has a heading level. */
+  headingAs?: "h2" | "h4";
   hint: ReactNode;
   /** An action under the hint. */
   children?: ReactNode;
 }) {
   return (
     <div className="py-8 text-center">
-      <h4 className="bcc-stencil text-2xl text-bcc-text">{heading}</h4>
+      <Heading className="bcc-stencil text-2xl text-bcc-text">{heading}</Heading>
       <p className="mt-2 font-serif text-bcc-text-secondary">{hint}</p>
       {children}
     </div>

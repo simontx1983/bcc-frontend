@@ -169,7 +169,7 @@ export function ReportModal({
           <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
           <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
             {submittedState === "existing"
-              ? "ALREADY ON FILE"
+              ? "ALREADY REPORTED"
               : "REPORT SUBMITTED"}
           </p>
         </div>

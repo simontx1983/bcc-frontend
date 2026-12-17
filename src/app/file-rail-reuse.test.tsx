@@ -178,14 +178,29 @@ describe("the member profile has no FILE number", () => {
   });
 });
 
+/**
+ * One later difference, on purpose: on a 320px screen the left half now wraps
+ * between its parts instead of breaking "FLOOR // KIND" in the middle. Undo
+ * exactly those classes, so the proof still covers everything else.
+ */
+const unwrapped = (html: string) =>
+  html
+    .replace("inline-flex flex-wrap items-center gap-x-2 gap-y-1", "inline-flex items-center gap-2")
+    .replace('<span class="whitespace-nowrap">', "<span>");
+
 describe("rendered content is equivalent", () => {
   it("non-owner view is byte-identical", () => {
-    expect(shared(false)).toBe(legacy(false));
+    expect(unwrapped(shared(false))).toBe(legacy(false));
+  });
+
+  it("the left half wraps between parts, never inside FLOOR // KIND", () => {
+    expect(shared(false)).toContain("inline-flex flex-wrap items-center gap-x-2 gap-y-1");
+    expect(shared(false)).toContain('<span class="whitespace-nowrap">FLOOR');
   });
 
   it("owner view differs in exactly one token: the chip colour", () => {
     const before = legacy(true);
-    const after = shared(true);
+    const after = unwrapped(shared(true));
     expect(after).not.toBe(before);
     // Substituting the colour back reproduces the legacy markup exactly —
     // so nothing else about the owner view moved.

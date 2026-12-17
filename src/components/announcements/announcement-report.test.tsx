@@ -307,12 +307,12 @@ describe("outcomes", () => {
     expect(await screen.findByText("REPORT SUBMITTED")).toBeTruthy();
   });
 
-  it("DUPLICATE is reported as already on file, not as a new report", async () => {
+  it("DUPLICATE is reported as already reported, not as a new report", async () => {
     createContentReport.mockResolvedValue({ ok: true, report_id: 0, status: "existing" });
     renderControl(REPORTABLE);
     await openAndChoose();
     fireEvent.click(screen.getByRole("button", { name: /^submit report$/i }));
-    expect(await screen.findByText("ALREADY ON FILE")).toBeTruthy();
+    expect(await screen.findByText("ALREADY REPORTED")).toBeTruthy();
     expect(screen.queryByText("REPORT SUBMITTED")).toBeNull();
   });
 

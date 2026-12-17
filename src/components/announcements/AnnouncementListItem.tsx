@@ -41,7 +41,7 @@ export function AnnouncementListItem({
 
   return (
     <article
-      className="border-b border-bcc-border py-5 last:border-b-0 last:pb-0"
+      className="pt-5"
       data-testid="announcement-row"
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">

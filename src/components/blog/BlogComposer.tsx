@@ -360,7 +360,7 @@ export function BlogComposer({
           className={
             "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
             (canSubmit
-              ? "bg-ink text-cardstock hover:bg-blueprint"
+              ? "bg-bcc-accent text-bcc-on-accent hover:bg-bcc-accent-light"
               : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
           }
         >

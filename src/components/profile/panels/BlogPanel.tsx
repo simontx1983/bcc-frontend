@@ -44,6 +44,7 @@ import {
   BlogComposer,
   type BlogComposerInitialValues,
 } from "@/components/blog/BlogComposer";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import {
   SubTabNav,
   type SubTabDef,
@@ -415,7 +416,7 @@ function CreateSubTab({
         </p>
         <Link
           href={yourBlog}
-          className="bcc-mono text-bcc-text-safety hover:underline underline-offset-4 self-start"
+          className={`bcc-mono self-start text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
         >
           Open your blog →
         </Link>

@@ -16,7 +16,7 @@ describe("validatorLeaveError", () => {
     const message = validatorLeaveError(
       new BccApiError("bcc_permission_denied", "server wording", 403, null),
     );
-    expect(message).toBe("You created this group, so you can't leave it.");
+    expect(message).toBe("You created this community, so you can't leave it.");
     expect(message).not.toMatch(/requirements/);
   });
 

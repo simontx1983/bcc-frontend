@@ -235,15 +235,15 @@ export function GroupMembershipStrip({ group, membersHref }: GroupMembershipStri
 
   return (
     <article
-      className="bcc-paper bcc-stage-reveal"
+      className="bcc-panel bcc-stage-reveal w-full md:w-auto"
       style={{ ["--stagger" as string]: "100ms" }}
     >
-      <header className="bcc-paper-head">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
         <h3
           ref={headingRef}
           tabIndex={-1}
-          className="bcc-stencil"
-          style={{ fontSize: "16px", letterSpacing: "0.18em" }}
+          className="bcc-mono uppercase text-bcc-text-secondary"
+          style={{ fontSize: "10px", letterSpacing: "0.2em" }}
         >
           Your status here
         </h3>
@@ -253,7 +253,7 @@ export function GroupMembershipStrip({ group, membersHref }: GroupMembershipStri
         />
       </header>
 
-      <div ref={bodyRef} className="px-6 py-5">
+      <div ref={bodyRef} className="px-6 pb-5 pt-4">
         {/* Above the action: this is where a delegator decides to join, so
             what they'd be verified against has to be in view first. */}
         {group.type === "validator" && group.validator_stats != null && (
@@ -403,7 +403,7 @@ function SignInToJoin({ hint }: { hint: string | null }) {
     <div className="flex flex-wrap items-center justify-between gap-4">
       {hint !== null && (
         <p
-          className="font-serif italic text-ink-soft"
+          className="font-serif italic text-bcc-text-secondary"
           style={{ fontSize: "15px", lineHeight: 1.5, maxWidth: "44ch" }}
         >
           {hint}
@@ -412,7 +412,7 @@ function SignInToJoin({ hint }: { hint: string | null }) {
       <Link
         href={signIn.href}
         onClick={signIn.onClick}
-        className="bcc-stencil inline-flex min-h-[44px] shrink-0 items-center rounded-sm bg-ink px-5 text-[12px] tracking-[0.2em] text-cardstock transition hover:bg-blueprint"
+        className="bcc-btn bcc-btn-primary min-h-[44px] shrink-0"
       >
         SIGN IN TO JOIN
       </Link>
@@ -697,7 +697,7 @@ function EligibilityCheck({
             onClick={() => {
               void connectAndJoin();
             }}
-            className="bcc-mono inline-flex min-h-[44px] shrink-0 items-center border-2 border-cardstock-edge px-3 text-[11px] tracking-[0.18em] text-ink-soft transition motion-reduce:transition-none hover:border-ink/50 hover:text-ink disabled:opacity-60"
+            className="bcc-btn bcc-btn-ghost bcc-btn-sm min-h-[44px] shrink-0"
           >
             CONNECT ANOTHER WALLET
           </button>
@@ -955,7 +955,7 @@ function InviteAnswer({ groupId, groupName }: { groupId: number; groupName: stri
   const busy = accept.isPending || decline.isPending;
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-serif text-ink-soft" style={{ fontSize: "15px", lineHeight: 1.5, maxWidth: "44ch" }}>
+      <p className="font-serif text-bcc-text-secondary" style={{ fontSize: "15px", lineHeight: 1.5, maxWidth: "44ch" }}>
         You&apos;ve been invited to this community.
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -1095,7 +1095,7 @@ function ActionRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <p
-        className="font-serif text-ink-soft"
+        className="font-serif text-bcc-text-secondary"
         style={{ fontSize: "15px", lineHeight: 1.5, maxWidth: "44ch" }}
       >
         {primaryCopy}
@@ -1110,14 +1110,14 @@ function UnlockHint({ hint }: { hint: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <p
-        className="font-serif italic text-ink-soft"
+        className="font-serif italic text-bcc-text-secondary"
         style={{ fontSize: "15px", lineHeight: 1.5, maxWidth: "44ch" }}
       >
         {hint}
       </p>
       <span
         aria-hidden
-        className="bcc-mono shrink-0 border-2 border-cardstock-edge px-3 py-1.5 text-ink-ghost"
+        className="bcc-mono shrink-0 border-2 border-bcc-border px-3 py-1.5 text-bcc-text-secondary"
         style={{ fontSize: "11px", letterSpacing: "0.18em", opacity: 0.6 }}
       >
         LOCKED
@@ -1133,7 +1133,7 @@ function ValidatorServed({ stats }: { stats: GroupValidatorStats }) {
   const name = stats.moniker ?? "this validator";
   return (
     <p
-      className="mb-3 font-serif text-ink"
+      className="mb-3 font-serif text-bcc-text"
       style={{ fontSize: "15px", lineHeight: 1.5 }}
       data-testid="group-validator-served"
     >
@@ -1153,7 +1153,7 @@ function ValidatorServed({ stats }: { stats: GroupValidatorStats }) {
 function RestingCopy() {
   return (
     <p
-      className="font-serif text-ink-soft"
+      className="font-serif text-bcc-text-secondary"
       style={{ fontSize: "15px", lineHeight: 1.5 }}
     >
       No actions available right now.
@@ -1189,13 +1189,8 @@ function MembershipPill({
   if (effectiveIsMember === null) {
     return (
       <span
-        className="bcc-mono rounded-sm px-2 py-0.5 text-cardstock-deep"
-        style={{
-          fontSize: "10px",
-          letterSpacing: "0.18em",
-          background: "rgb(var(--paper-hi-rgb) / 0.06)",
-          border: "1px solid rgb(var(--paper-hi-rgb) / 0.18)",
-        }}
+        className="bcc-mono rounded-sm border border-bcc-border bg-bcc-surface-hover px-2 py-0.5 text-bcc-text-secondary"
+        style={{ fontSize: "10px", letterSpacing: "0.18em" }}
       >
         GUEST
       </span>
@@ -1204,13 +1199,8 @@ function MembershipPill({
   if (!effectiveIsMember) {
     return (
       <span
-        className="bcc-mono rounded-sm px-2 py-0.5 text-cardstock-deep"
-        style={{
-          fontSize: "10px",
-          letterSpacing: "0.18em",
-          background: "rgb(var(--paper-hi-rgb) / 0.06)",
-          border: "1px solid rgb(var(--paper-hi-rgb) / 0.18)",
-        }}
+        className="bcc-mono rounded-sm border border-bcc-border bg-bcc-surface-hover px-2 py-0.5 text-bcc-text-secondary"
+        style={{ fontSize: "10px", letterSpacing: "0.18em" }}
       >
         NOT A MEMBER
       </span>

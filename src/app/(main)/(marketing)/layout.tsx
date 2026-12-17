@@ -22,6 +22,10 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
  * throughout this page (hero CTA, closing CTA) — flattening it to "Sign
  * Up" here would read inconsistently with its own surface, not more
  * consistent with the app shell's.
+ *
+ * Below 343px (a 320px phone) the logo and the two controls are a few px
+ * wider than the screen, which cut the CTA off, so the padding and gaps
+ * tighten there. Nothing changes from 343px up.
  */
 export default function MarketingLayout({
   children,
@@ -43,7 +47,7 @@ export default function MarketingLayout({
             WebkitBackdropFilter: "blur(18px) saturate(140%)",
           }}
         />
-        <div className="relative z-[1] flex items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
+        <div className="relative z-[1] flex items-center justify-between gap-3 px-4 py-1.5 max-[343px]:gap-2 max-[343px]:px-2.5 sm:px-6">
           <Link href="/" className="bcc-brand">
             <Image
               src="/images/Blue_Collar_Crypto_Logo.png"
@@ -58,7 +62,7 @@ export default function MarketingLayout({
               <span className="bcc-brand-bottom">Crypto</span>
             </span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-[343px]:gap-1.5">
             <ThemeSwitcher />
             <MarketingHeaderCta />
             {/* Hidden below 600px — the pair didn't fit the mobile header

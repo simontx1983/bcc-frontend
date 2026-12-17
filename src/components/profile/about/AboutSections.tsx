@@ -124,14 +124,14 @@ export function AboutGroupsCard({ profile, aside }: SectionCardProps) {
   // get one neutral GROUPS card rather than an operator/projects heading.
   if (!typed) {
     return (
-      <AboutCard label="Groups" count={groups.length} testId="about-card-groups" aside={aside}>
+      <AboutCard label="Communities" count={groups.length} testId="about-card-groups" aside={aside}>
         <MembershipRows rows={groups} layout="stacked" />
       </AboutCard>
     );
   }
   return (
     <AboutCard label="Operator / Projects" testId="about-card-groups" aside={aside}>
-      <h3 className={KEY_CLASS}>Groups · {groups.length}</h3>
+      <h3 className={KEY_CLASS}>Communities · {groups.length}</h3>
       <div className="mt-2">
         <MembershipRows rows={groups} layout="stacked" />
       </div>

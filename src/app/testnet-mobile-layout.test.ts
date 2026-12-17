@@ -77,3 +77,18 @@ describe("S5 — 44px tap targets on the tester journeys", () => {
     });
   }
 });
+
+describe("marketing header at 320px", () => {
+  const layout = read("src/app/(main)/(marketing)/layout.tsx");
+  const cta = read("src/components/landing/MarketingHeaderCta.tsx");
+
+  it("tightens its padding and gaps below 343px only", () => {
+    expect(layout).toContain("gap-3 px-4 py-1.5 max-[343px]:gap-2 max-[343px]:px-2.5 sm:px-6");
+    expect(layout).toContain("gap-2 max-[343px]:gap-1.5");
+  });
+
+  it("narrows the CTA there, and keeps the 44px tap area", () => {
+    const narrowed = cta.match(/HIT_AREA_44\} bcc-btn bcc-btn-sm bcc-btn-primary max-\[343px\]:px-2/g);
+    expect(narrowed).toHaveLength(1);
+  });
+});

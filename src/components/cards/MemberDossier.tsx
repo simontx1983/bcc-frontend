@@ -112,7 +112,7 @@ export function MemberDossierBack({ dossier }: { dossier: MemberDossier }) {
         </>
       ) : (
         <p className="bcc-mono mt-6 text-center text-[12px] italic leading-relaxed text-[var(--bcc-text-secondary)]">
-          Nothing on file yet — fresh account.
+          Nothing here yet.
         </p>
       )}
     </>
