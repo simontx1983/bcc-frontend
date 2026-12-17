@@ -459,7 +459,7 @@ Separation in this UI comes from **lines**, not from elevation.
   owner's decision, 2026-12-02, UI audit A7); this replaces the old "radii are
   tight" rule. The scale lives in `globals.css` and reaches the UI through the
   shared classes:
-  - `--bcc-radius-md` **10px**: buttons, inputs and menus (`.bcc-btn` in every
+  - `--bcc-radius-md` **10px**: buttons, inputs and menu items (`.bcc-btn` in every
     size, `.bcc-btn-icon`, `.bcc-nav-item`, the auth inputs and buttons, and every
     form field: input, textarea and select, 2026-12-15, via `field-classes.ts`,
     §5.13);
@@ -475,11 +475,13 @@ Separation in this UI comes from **lines**, not from elevation.
   A new surface or control gets its radius by reusing the shared class (§5.13),
   so it lands on this scale. Don't invent an off-scale radius, and don't square
   or further round a surface on your own: the scale is the decided look, not
-  drift. Inside components, use `rounded-bcc-md` (buttons, inputs, menus),
+  drift. Inside components, use `rounded-bcc-md` (buttons, inputs, menu items),
   `rounded-bcc-lg` (panels and cards) or `rounded-full` (small chips, tags,
   badges). Tailwind's `rounded-sm` (2px) and a square (0px) corner are not used on
   a control, chip or surface; only thin bars (skeleton rows, a stacked-bar
-  segment) keep `rounded-sm`. No square corner beside a round one.
+  segment, a legend swatch) keep `rounded-sm`, and a few full-bleed phone
+  layouts (the post back-button strip, the lightbox panel) stay square on
+  purpose. No square corner beside a round one.
 - **Shadows are close to absent.** There are ~16 `shadow-*` utilities in the
   whole app. `.bcc-paper` and the trading card carry their own shadow because
   they are physical objects; almost nothing else should. If you are reaching for
@@ -685,7 +687,7 @@ Before building a new screen or component:
    `.bcc-label`, `.bcc-field`, `.bcc-badge*`, `.bcc-tabs`, `.bcc-divider`), as do
    the `shadow-bcc-*` Tailwind aliases. They are dead CSS, not the standard —
    don't adopt them because they look official. (The `rounded-bcc-*` aliases
-   are not dead: `rounded-bcc-md` (10px, fields, buttons, menus) and
+   are not dead: `rounded-bcc-md` (10px, fields, buttons, menu items) and
    `rounded-bcc-lg` (16px, panels and cards) are the live corner classes, §5.5;
    `rounded-bcc-sm`, `-xl` and `-full` have no consumers, so use
    `rounded-full` for a pill. The radius **tokens** behind them are live too.)
