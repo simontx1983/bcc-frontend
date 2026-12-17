@@ -21,18 +21,14 @@
 export function VerificationBadge({
   label,
   className = "",
-  onPaper = false,
 }: {
   label: string;
   className?: string;
-  /** On a cream sheet, which does not follow the theme: keep the navy ink. */
-  onPaper?: boolean;
 }) {
   return (
     <span
       className={
-        "inline-flex items-center gap-1 uppercase tracking-[0.16em] " +
-        (onPaper ? "text-blueprint" : "text-bcc-accent-text") +
+        "inline-flex items-center gap-1 uppercase tracking-[0.16em] text-bcc-accent-text" +
         (className === "" ? "" : " " + className)
       }
     >

@@ -317,12 +317,12 @@ describe("CardWatchersPanel — accumulated watchers", () => {
     <CardWatchersPanel kind="validator_card" cardId={1} cardName="Ada" isClaimed />
   );
 
-  it("first-load failure renders the paper failure with a Retry", () => {
+  it("first-load failure renders the failure with a Retry", () => {
     cardState.watchers = infFailed("bcc_unavailable", [], "watchers", false);
     render(ui());
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/watchers are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 
@@ -471,7 +471,7 @@ describe("WatchingPanel — followers cursor failure and recovery", () => {
     // 3. paper failure with sanitized copy
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/this list is temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
 
     // 4. Retry hits only the followers query

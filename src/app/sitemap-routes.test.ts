@@ -242,10 +242,16 @@ describe("/sitemaps/{section}.xml", () => {
 });
 
 describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
+  it("has every guide the Education page lists", async () => {
+    const { GUIDE_PATHS } = await import("@/lib/education/guides");
+    for (const path of GUIDE_PATHS) expect(STATIC_PATHS, path).toContain(path);
+  });
+
   it("lists exactly the fixed public pages, once each, and none that canonicalise elsewhere", () => {
     expect([...STATIC_PATHS]).toEqual([
       "/",
       "/for-validators",
+      "/education",
       "/staking/cosmos",
       "/staking/osmosis",
       "/staking/akash",
@@ -255,6 +261,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/what-is-a-validator",
       "/unstaking-times",
       "/how-to-choose-a-validator",
+      "/staking-risks",
       "/who-we-are",
       "/explore",
       "/explore/creators",

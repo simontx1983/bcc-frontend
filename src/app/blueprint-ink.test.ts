@@ -20,8 +20,6 @@ afterEach(cleanup);
 
 /** Cream surfaces. Remove an entry when its surface moves to `.bcc-panel`. */
 const ON_CREAM = [
-  "components/disputes/MyDisputesList.tsx",
-  "components/groups/VerificationBadge.tsx",
   "components/onchain/NftShowcaseSettings.tsx",
 ];
 
@@ -51,29 +49,12 @@ describe("navy link ink stays on cream", () => {
   }, SCAN_TIMEOUT);
 });
 
-describe("the verification badge on cream", () => {
-  it("is navy only when told it sits on paper", () => {
-    render(createElement(VerificationBadge, { label: "On paper", onPaper: true }));
-    expect(screen.getByText("On paper").className).toContain("text-blueprint");
-    render(createElement(VerificationBadge, { label: "On a panel" }));
-    expect(screen.getByText("On a panel").className).toContain("text-bcc-accent-text");
-    expect(screen.getByText("On a panel").className).not.toContain("text-blueprint");
+describe("the verification badge", () => {
+  it("uses the link ink that follows the theme", () => {
+    render(createElement(VerificationBadge, { label: "Verified" }));
+    expect(screen.getByText("Verified").className).toContain("text-bcc-accent-text");
+    expect(screen.getByText("Verified").className).not.toContain("text-blueprint");
   });
-
-  // Fails both ways: a cream sheet that drops `onPaper`, and a sheet that
-  // moved to `.bcc-panel` but kept it.
-  it("every badge on a cream sheet says so, and no other does", () => {
-    let onCream = 0;
-    for (const file of sources(SRC)) {
-      const source = code(file);
-      for (const [tag] of source.matchAll(/<VerificationBadge\b[^>]*>/g)) {
-        expect(/\bonPaper\b/.test(tag), `${relative(SRC, file)}: ${tag}`).toBe(/\bbcc-paper\b/.test(source));
-        if (/\bonPaper\b/.test(tag)) onCream += 1;
-      }
-    }
-    // The Groups tab. Drop this line, with `onPaper`, when it leaves cream.
-    expect(onCream).toBe(1);
-  }, SCAN_TIMEOUT);
 });
 
 describe('the "warm" heat badge', () => {

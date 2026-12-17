@@ -48,10 +48,12 @@ export const STATIC_SECTION = "static";
 export const STATIC_PATHS: readonly Route[] = [
   "/",
   "/for-validators",
+  "/education",
   ...STAKING_CHAIN_SLUGS.map((slug) => stakingPagePath(STAKING_CHAIN_PAGES[slug])),
   "/what-is-a-validator",
   "/unstaking-times",
   "/how-to-choose-a-validator",
+  "/staking-risks",
   "/who-we-are",
   "/explore",
   "/explore/creators",

@@ -8,7 +8,7 @@ import { Fragment } from "react";
 
 import { NewPostTrigger } from "@/components/composer/NewPostTrigger";
 import { CopyrightMark } from "@/components/layout/CopyrightMark";
-import { LEGAL_LINKS, NavIcon, navGroupsFor } from "@/components/layout/nav-items";
+import { isNavActive, MENU_FOOT_LINKS, NavIcon, navGroupsFor } from "@/components/layout/nav-items";
 
 function ChevronIcon({ collapsed }: { collapsed: boolean }) {
   return (
@@ -71,7 +71,7 @@ export function LeftSidebar({ collapsed, onToggle }: LeftSidebarProps) {
             <Fragment key={group[0]?.href ?? g}>
               {g > 0 && <hr className="mx-4 my-2 border-0 border-t border-dashed border-bcc-border" />}
               {group.map(item => {
-                const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                const isActive = isNavActive(item.href, pathname);
                 return (
                   <Link
                     key={item.href}
@@ -112,7 +112,7 @@ export function LeftSidebar({ collapsed, onToggle }: LeftSidebarProps) {
           </div>
         )}
 
-        {/* Copyright + legal links — always shown, small and faint */}
+        {/* Copyright + the menu's small links — always shown, faint */}
         {!collapsed && (
           <>
             <div className="bcc-nav-divider" />
@@ -120,7 +120,7 @@ export function LeftSidebar({ collapsed, onToggle }: LeftSidebarProps) {
               <CopyrightMark />
             </div>
             <div style={{ padding: "4px 16px 8px", display: "flex", gap: 12, flexWrap: "wrap" }}>
-              {LEGAL_LINKS.map(item => (
+              {MENU_FOOT_LINKS.map(item => (
                 <Link key={item.href} href={item.href} className="bcc-legal-link">
                   {item.label}
                 </Link>

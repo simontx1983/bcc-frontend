@@ -597,6 +597,11 @@ export interface OnchainSignals {
   chain?: { slug: string; name: string } | null;
 }
 
+export interface ChainStopped {
+  reason: "listed_as_shut_down" | "stopped_by_team";
+  year: number | null;
+}
+
 /** Stored text, entities and all: decode before showing, never as markup. */
 export interface CardOperatorProfile {
   brand_name: string;
@@ -829,6 +834,14 @@ export interface Card {
    * conventions (mirrors `reputation_score?` / `attestation_summary?`).
    */
   onchain_signals?: OnchainSignals | null;
+
+  /**
+   * v1.NEXT (stopped networks): the validator's network has stopped for
+   * good, so no chain figure is current. SINGLE validator card only;
+   * `null` on a running network. Optional: absent on list reads and on an
+   * older backend.
+   */
+  chain_stopped?: ChainStopped | null;
   /**
    * §D2 — true when the current viewer has already cast a review on
    * this page. Drives ReviewCallout's "WRITE A REVIEW" → "REMOVE
@@ -2378,8 +2391,11 @@ export interface HallItem {
    * somewhere worth opening — and that is true on day one because the
    * indexers already populated it. `0` when the Hall has no chain or
    * nothing is indexed for it.
+   *
+   * v1.NEXT (stopped networks): `validator_count` is `null` on the Hall of
+   * a network that has stopped: show no figure, never a 0.
    */
-  validator_count: number;
+  validator_count: number | null;
   collection_count: number;
   viewer_membership: HallMembership | null;
   links: {

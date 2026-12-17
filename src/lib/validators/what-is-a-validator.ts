@@ -153,8 +153,10 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
     },
     {
       question: "What is slashing in crypto staking?",
-      answer:
-        "Slashing means a network takes part of the stake behind a validator as a penalty. Some networks do it, and some don't.",
+      answer: [
+        "Slashing means a network takes part of the stake behind a validator as a penalty. Some networks do it, and some don't. ",
+        { label: "Can you lose crypto by staking?", href: "/staking-risks" },
+      ],
     },
     {
       question: "What's the difference between a validator and a miner?",

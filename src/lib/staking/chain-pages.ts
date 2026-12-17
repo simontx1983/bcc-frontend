@@ -35,7 +35,8 @@
  *
  * The market value sentence ("the market value of ... can rise or fall")
  * is on each page exactly once, right after its penalties, and is approved
- * for these pages only. staking-chain-pages.test.ts holds both rules.
+ * for these pages and /staking-risks only. staking-pages.test.tsx holds both
+ * rules.
  */
 
 import type { Route } from "next";
@@ -78,6 +79,9 @@ const UNSTAKING_TIMES_LINK: LongBlock = { kind: "link", href: "/unstaking-times"
 /** Where a page compares validators. Osmosis has no such part, so it is among its links on. */
 const HOW_TO_CHOOSE: LongNextLink = { href: "/how-to-choose-a-validator", label: "How to choose a validator" };
 const HOW_TO_CHOOSE_LINK: LongBlock = { kind: "link", ...HOW_TO_CHOOSE };
+
+/** At the end of each page's part on penalties. */
+const RISKS_LINK: LongBlock = { kind: "link", href: "/staking-risks", label: "Can you lose crypto by staking?" };
 
 const COSMOS: StakingChainPage = {
   slug: "cosmos",
@@ -136,6 +140,7 @@ const COSMOS: StakingChainPage = {
             "Leaving a validator doesn't get you out of a penalty for something it did while you were staked with it. That's true whether you unstake or switch, and the penalty can still be taken during the 21 days that follow.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -249,6 +254,7 @@ const OSMOSIS: StakingChainPage = {
             "You can't avoid a penalty by leaving after the event. If the validator did it while you were staked there, your OSMO can still be cut for 14 days after you unstake or switch.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -351,6 +357,7 @@ const AKASH: StakingChainPage = {
             "Moving out doesn't clear the past. For 21 days after you unstake or switch, you can still be charged for something your old validator did while your AKT was with it.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -484,6 +491,7 @@ const CRONOS_POS: StakingChainPage = {
             "Unstaking or changing validators doesn't wipe the slate clean. For the next 28 days, you can still lose CRO for something your old validator did while you were with it.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -614,6 +622,7 @@ const POLKADOT: StakingChainPage = {
             "These are the chain's penalties. They aren't the only risk: the market value of DOT can rise or fall while it's locked.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -742,6 +751,7 @@ const INJECTIVE: StakingChainPage = {
             "On 16 December 2026, 20 of the 43 active validators had at least one stake cut on record. Some of those cuts can be years old, and the chain doesn't record why they happened.",
           ],
         },
+        RISKS_LINK,
       ],
     },
     {
@@ -868,6 +878,11 @@ export function stakingPageHref(slug: string | null | undefined): Route | null {
   if (slug === null || slug === undefined) return null;
   const page = stakingChainPage(slug);
   return page === null ? null : stakingPagePath(page);
+}
+
+/** Where a chain's name in a table leads: its page, or its validators while it has none. */
+export function chainPageOrListHref(slug: string): string {
+  return stakingPageHref(slug) ?? `/explore?chain=${slug}`;
 }
 
 /** The words on a link to a chain's page: short, as the chain's name. */

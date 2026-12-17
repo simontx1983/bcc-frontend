@@ -136,8 +136,8 @@ function PanelHeader({
 export interface HallValidatorsPanelProps {
   chain: string | null;
   validators: HallValidatorPreview[];
-  /** Total on this chain, not the previewed count. */
-  validatorCount: number;
+  /** Total on this chain, not the previewed count; null on a stopped network. */
+  validatorCount: number | null;
 }
 
 export function HallValidatorsPanel({
@@ -145,7 +145,7 @@ export function HallValidatorsPanel({
   validators,
   validatorCount,
 }: HallValidatorsPanelProps) {
-  if (validators.length === 0) {
+  if (validators.length === 0 || validatorCount === null) {
     return null;
   }
 
