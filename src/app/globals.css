@@ -3132,6 +3132,23 @@
     }
   }
 
+  /* The card's crest: 108px when the portrait has the room, smaller when it
+     does not (a phone's shorter card, with text sizes that grew in the phone
+     pass). 14px is the ring (3px) and its shadow, so the circle is never cut. */
+  .bcc-card-crest {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    max-width: 100%;
+  }
+  .bcc-card-crest > div {
+    height: min(108px, calc(100% - 14px)) !important;
+    width: auto !important;
+    aspect-ratio: 1;
+  }
+
   /* Card front bio (structure A row 16). The 108px crest stays (Phillip,
      2026-11-24), so the bio is clamped to the height the portrait can
      give before the crest would clip. Measured on live cards, at these
@@ -3220,6 +3237,54 @@
   }
   .bcc-card-back {
     transform: rotateY(180deg);
+  }
+
+  /* Back face, validator figures (phone pass, 2026-12-17). The rows share the
+     room the back has left: a short list spreads out, a full one keeps its
+     minimum row height. Labels 14px with little tracking, values 18px. */
+  .bcc-card-back-heading {
+    font-size: 12px;
+    letter-spacing: 0.14em;
+  }
+  .bcc-card-back-rows {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: 4px;
+  }
+  .bcc-card-back-row {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+    max-height: 56px;
+    border-bottom: 1px solid var(--bcc-glass-border);
+  }
+  .bcc-card-back-row:last-child {
+    border-bottom: 0;
+  }
+  .bcc-card-back-label {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    color: var(--bcc-text-secondary);
+  }
+  .bcc-card-back-value {
+    flex: none;
+    font-size: 18px;
+    line-height: 1.1;
+    color: var(--bcc-text);
+  }
+  .bcc-card-back-empty {
+    margin: 12px 0 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--bcc-text-secondary);
   }
 
   /* Only the face you're looking at may be clicked.
@@ -3325,9 +3390,9 @@
     justify-content: center;
     gap: 6px;
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: 12px; /* phone pass (2026-12-17) */
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     white-space: nowrap;
     cursor: pointer;
@@ -3399,19 +3464,26 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 9999px;
+    min-height: 28px;
+    padding: 3px 10px;
+    border-radius: 14px;
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 10px; /* the micro-label floor (A14) */
+    font-size: 12px; /* phone pass (2026-12-17): 10px was hard to read on a phone */
+    line-height: 1.25;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
+  /* The words wrap (two lines at most) instead of being cut off with an
+     ellipsis: on a 320px phone "Locked out by its network" does not fit one
+     line beside the Flip chip, and a warning must not be cut off. */
   .bcc-card-standing-row > .bcc-card-standing-text {
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   /* T1 Alarm — something is WRONG here. Filled ground, no dot: at this
      tier the whole row is the signal, so a dot would be redundant.
@@ -3420,20 +3492,6 @@
   .bcc-card-standing-row[data-tone="alarm"] {
     background: var(--bcc-trust-caution);
     color: var(--bcc-night);
-  }
-  /* A phone's card is too narrow for the longest warning ("Locked out by
-     its network") at the usual spacing, and a warning must not be cut off. */
-  @container bcc-standing (max-width: 283px) {
-    .bcc-card-standing-row[data-tone="alarm"] {
-      letter-spacing: 0.08em;
-    }
-  }
-  /* The narrowest phones: less room again, and the back face's "Front"
-     button takes more of it than "Flip" does. */
-  @container bcc-standing (max-width: 269px) {
-    .bcc-card-standing-row[data-tone="alarm"] {
-      letter-spacing: 0.04em;
-    }
   }
   /* T2 Barrier / T4 Identity — the DOT carries the colour, the WORD stays
      ash. Same rule the rank chip follows: colour the mark, not the text,
@@ -3463,16 +3521,16 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 24px;
-    padding: 0 9px;
+    height: 28px;
+    padding: 0 10px;
     border-radius: 9999px;
     border: 1px solid var(--bcc-border);
     background: transparent;
     color: var(--bcc-text-secondary);
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 10px; /* the micro-label floor (A14) */
+    font-size: 12px; /* phone pass (2026-12-17) */
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     cursor: pointer;
     transition: color 0.15s ease, border-color 0.15s ease;

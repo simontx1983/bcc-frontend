@@ -46,7 +46,7 @@ export function CommunityDossierBack({
       )}
 
       {dossier.viewer_is_member && (
-        <p className="bcc-mono mt-auto pt-3 text-center text-[10px] tracking-[0.2em] text-[var(--bcc-verified)]">
+        <p className="bcc-mono mt-auto pt-3 text-center text-[12px] tracking-[0.12em] text-[var(--bcc-verified)]">
           YOU&rsquo;RE A MEMBER HERE
         </p>
       )}
@@ -72,15 +72,15 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
   return (
     <>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-accent-text)]">
+        <p className="bcc-mono text-[12px] tracking-[0.1em] text-[var(--bcc-accent-text)]">
           COLLECTION
         </p>
         {stats.token_standard !== null && (
           <span
             className="bcc-mono rounded-full border px-1.5 py-[2px]"
             style={{
-              fontSize: "10px",
-              letterSpacing: "0.16em",
+              fontSize: "12px",
+              letterSpacing: "0.1em",
               borderColor: "var(--bcc-glass-border)",
               color: "var(--bcc-text-secondary)",
             }}
@@ -105,7 +105,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
       <div className="mt-3 flex flex-col gap-1">
         {requirement !== null && (
           <p
-            className="bcc-mono text-[10px] tracking-[0.16em]"
+            className="bcc-mono text-[12px] tracking-[0.06em]"
             style={{ color: "var(--bcc-text-secondary)" }}
           >
             {requirement}
@@ -117,7 +117,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={stop}
-            className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline`}
+            className={`${HIT_AREA_44} bcc-mono text-[12px] tracking-[0.06em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline`}
           >
             View on {stats.marketplace.label} ↗
           </a>

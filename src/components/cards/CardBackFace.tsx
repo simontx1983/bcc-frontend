@@ -75,14 +75,14 @@ export function CardBackFace({
           <span className="flex min-w-0 flex-col">
             <span
               className="bcc-stencil truncate"
-              style={{ fontSize: 14, lineHeight: 1.15, color: "var(--bcc-text)" }}
+              style={{ fontSize: 16, lineHeight: 1.15, color: "var(--bcc-text)" }}
             >
               {card.name}
             </span>
             {showHandle && (
               <span
                 className="bcc-mono truncate"
-                style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
               >
                 @{displayHandle(card.handle)}
               </span>
@@ -90,7 +90,7 @@ export function CardBackFace({
             {chainLine !== null && (
               <span
                 className="bcc-mono truncate"
-                style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
               >
                 {chainLine}
               </span>
@@ -102,9 +102,9 @@ export function CardBackFace({
           <p
             className="font-serif"
             style={{
-              fontSize: 12,
-              lineHeight: 1.5,
-              marginTop: 10,
+              fontSize: 13,
+              lineHeight: 1.45,
+              marginTop: 8,
               color: "var(--bcc-text-secondary)",
               display: "-webkit-box",
               WebkitLineClamp: 3,
@@ -127,25 +127,31 @@ export function CardBackFace({
           ) : card.card_kind === "community" && card.community_dossier != null ? (
             <CommunityDossierBack dossier={card.community_dossier} />
           ) : (
-            <>
+            // A column, so the figures can share the room left under the
+            // heading (see .bcc-card-back-rows).
+            <div className="flex h-full min-h-0 flex-col">
               {/* Stake vocabulary is fixed and not up for debate:
                   Total Stake · Self Delegation · Delegators ·
                   Commission · Rank by stake. One exception: on THORChain
                   the server's counts are bond providers and slash
                   points, so those two rows say so (onchain-count-labels). */}
               {card.onchain_signals != null && (
-                <OnchainStatsList signals={card.onchain_signals} chainSlug={figuresChainSlug(card)} />
+                <OnchainStatsList
+                  signals={card.onchain_signals}
+                  chainSlug={figuresChainSlug(card)}
+                  chainStopped={card.chain_stopped != null}
+                />
               )}
 
               {card.social_proof?.headline != null && (
                 <p
-                  className="bcc-mono mt-3"
-                  style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--bcc-text-secondary)" }}
+                  className="bcc-mono mt-3 shrink-0"
+                  style={{ fontSize: 12, letterSpacing: "0.06em", color: "var(--bcc-text-secondary)" }}
                 >
                   {card.social_proof.headline}
                 </p>
               )}
-            </>
+            </div>
           )}
         </div>
       </div>
