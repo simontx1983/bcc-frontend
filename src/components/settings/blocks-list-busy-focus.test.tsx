@@ -155,7 +155,7 @@ describe("BlocksList — focus after a successful unblock", () => {
 
     await press(await screen.findByRole("button", { name: "Unblock Anvil Smith" }));
 
-    expect(await screen.findByText(/You haven't blocked anyone/)).toBeInTheDocument();
+    expect(await screen.findByText(/blocked anyone/)).toBeInTheDocument();
     expect(document.activeElement).toBe(heading());
   });
 

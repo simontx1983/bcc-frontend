@@ -51,6 +51,6 @@ describe("BlocksList — overflow guard vs a failed page-N refresh", () => {
 
     expect(screen.queryByLabelText("Loading blocks")).toBeNull();
     expect(screen.getByText(/temporarily unavailable/i)).toBeInTheDocument();
-    expect(screen.queryByText(/haven't blocked anyone/i)).toBeNull();
+    expect(screen.queryByText(/blocked anyone/i)).toBeNull();
   });
 });

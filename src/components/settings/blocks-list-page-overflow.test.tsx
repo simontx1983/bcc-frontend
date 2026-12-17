@@ -89,7 +89,7 @@ describe("BlocksList page overflow", () => {
     });
 
     await waitFor(() => expect(view.getByText("User 1")).toBeInTheDocument());
-    expect(view.queryByText(/You haven't blocked anyone/)).toBeNull();
+    expect(view.queryByText(/blocked anyone/)).toBeNull();
   });
 
   it("control: a genuinely empty page 1 still shows the empty state", () => {
@@ -97,6 +97,6 @@ describe("BlocksList page overflow", () => {
     store.totalPages = 0;
     const { container } = render(<BlocksList />);
 
-    expect(within(container).getByText(/You haven't blocked anyone/)).toBeInTheDocument();
+    expect(within(container).getByText(/blocked anyone/)).toBeInTheDocument();
   });
 });

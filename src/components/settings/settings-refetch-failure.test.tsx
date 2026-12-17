@@ -311,7 +311,7 @@ describe("a failed refresh does not assert an empty server", () => {
     });
     render(<BlocksList />);
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByText(/haven't blocked anyone/i)).toBeNull();
+    expect(screen.queryByText(/blocked anyone/i)).toBeNull();
   });
 
   it("ProfileFieldsList withholds 'nothing configured' when the list may be stale", () => {
