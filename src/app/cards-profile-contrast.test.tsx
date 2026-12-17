@@ -224,8 +224,9 @@ describe("MemberDossier.Row — a two-step ladder where both steps are readable"
   it("hierarchy is typography, not opacity", () => {
     // Opacity over secondary would drag it back under 4.5:1 — the exact
     // hole this programme is climbing out of.
-    expect(SRC).toContain('"bcc-mono text-[10px] tracking-[0.16em] "');
-    expect(SRC).toContain('"bcc-mono text-[11px] "');
+    // 12px both (phone pass, 2026-12-17): a label and its value read alike.
+    expect(SRC).toContain('"bcc-mono text-[12px] leading-[15px] tracking-[0.03em] "');
+    expect(SRC).toContain('"bcc-mono text-[12px] leading-[15px] " +');
     expect(code(SRC)).not.toMatch(/\bopacity-\d/);
   });
 });

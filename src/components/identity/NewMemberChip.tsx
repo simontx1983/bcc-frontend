@@ -28,13 +28,16 @@
 import type { ReputationTier } from "@/lib/api/types";
 import { DOT_BY_REPUTATION_TIER } from "@/components/profile/tier-dot";
 
-type NewMemberChipSize = "default" | "compact" | "micro";
+type NewMemberChipSize = "default" | "compact" | "micro" | "card";
 
 // Dot sizes match RankChip's for the same chip size.
-const SIZE_STYLES: Record<NewMemberChipSize, { pad: string; font: string; dot: number }> = {
-  default: { pad: "px-2.5 py-[3px]", font: "text-[11px]", dot: 7 },
-  compact: { pad: "px-2 py-[2px]", font: "text-[10px]", dot: 6 },
-  micro: { pad: "px-1.5 py-0", font: "text-[9px]", dot: 5 },
+const SIZE_STYLES: Record<NewMemberChipSize, { pad: string; font: string; tracking: string; dot: number }> = {
+  default: { pad: "px-2.5 py-[3px]", font: "text-[11px]", tracking: "tracking-[0.18em]", dot: 7 },
+  compact: { pad: "px-2 py-[2px]", font: "text-[10px]", tracking: "tracking-[0.18em]", dot: 6 },
+  micro: { pad: "px-1.5 py-0", font: "text-[9px]", tracking: "tracking-[0.18em]", dot: 5 },
+  // The card's header row, the same size as RankChip's `card` size (12px,
+  // little tracking) so the two chips read alike on a phone.
+  card: { pad: "px-2 py-[2px]", font: "text-[12px]", tracking: "tracking-[0.1em]", dot: 7 },
 };
 
 const NEW_MEMBER_TITLE = "New member — getting started on the floor. Ranks are earned.";
@@ -60,7 +63,8 @@ export function NewMemberChip({
   return (
     <span
       className={[
-        "bcc-mono inline-flex items-center gap-1.5 rounded-[3px] border border-dashed border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] tracking-[0.18em] text-[var(--bcc-text-secondary)]",
+        "bcc-mono inline-flex items-center gap-1.5 rounded-[3px] border border-dashed border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[var(--bcc-text-secondary)]",
+        sizeStyles.tracking,
         sizeStyles.pad,
         sizeStyles.font,
         className ?? "",

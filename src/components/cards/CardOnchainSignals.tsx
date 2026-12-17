@@ -63,7 +63,7 @@ export function OnchainSignalsStrip({ signals, chainSlug }: { signals: OnchainSi
         }
       />
       <span
-        className="bcc-mono overflow-hidden text-ellipsis whitespace-nowrap text-[10px] tracking-[0.12em]"
+        className="bcc-mono overflow-hidden text-ellipsis whitespace-nowrap text-[12px] tracking-[0.06em]"
         style={{ color: "var(--bcc-text-secondary)" }}
       >
         {segments.join(" · ")}
@@ -82,7 +82,16 @@ export function OnchainSignalsStrip({ signals, chainSlug }: { signals: OnchainSi
  * carries the status; this list carries commission, self stake,
  * rank by stake, total stake, delegators, and the lockout line.
  */
-export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSignals; chainSlug: string | null }) {
+export function OnchainStatsList({
+  signals,
+  chainSlug,
+  chainStopped = false,
+}: {
+  signals: OnchainSignals;
+  chainSlug: string | null;
+  /** A stopped network's card keeps its own rules: no "no figures" line there. */
+  chainStopped?: boolean;
+}) {
   const rows: Array<{ key: string; label: string; value: string }> = [];
 
   if (signals.commission_rate !== null) {
@@ -125,14 +134,14 @@ export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSigna
     rows.push({ key: "jailed", ...lockout });
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && chainStopped) {
     return null;
   }
 
   return (
     <>
       <div
-        className="bcc-mono mt-4 flex items-center gap-2 text-[10px] tracking-[0.24em]"
+        className="bcc-card-back-heading bcc-mono mt-4 flex shrink-0 items-center gap-2"
         style={{ color: "var(--bcc-text-secondary)" }}
       >
         <span
@@ -145,23 +154,31 @@ export function OnchainStatsList({ signals, chainSlug }: { signals: OnchainSigna
           style={{ background: "var(--bcc-glass-border)" }}
         />
       </div>
-      {/* Units stay in 10px mono so the tabular figures beside them
-          remain comparable down the column. */}
-      <dl className="mt-2 space-y-2 text-sm" style={{ fontVariantNumeric: "tabular-nums" }}>
-        {rows.map((row) => (
-          <div key={row.key} className="flex justify-between gap-4">
-            <dt className="bcc-mono text-[10px] tracking-[0.14em]" style={{ color: "var(--bcc-text-secondary)" }}>
-              {row.label}
-            </dt>
-            <dd className="bcc-stencil text-[13px]" style={{ color: "var(--bcc-text)" }}>
-              {row.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {rows.length === 0 ? (
+        // Nothing to list: say so, in the words Phillip approved, instead of
+        // leaving the back blank under the heading.
+        <p className="bcc-card-back-empty bcc-mono" data-testid="card-back-no-figures">
+          {NO_FIGURES_LINE}
+        </p>
+      ) : (
+        // The rows share the room the back has left (globals.css
+        // .bcc-card-back-rows), so a short list spreads out and a full one
+        // keeps its minimum row height.
+        <dl className="bcc-card-back-rows" style={{ fontVariantNumeric: "tabular-nums" }}>
+          {rows.map((row) => (
+            <div key={row.key} className="bcc-card-back-row">
+              <dt className="bcc-card-back-label bcc-mono">{row.label}</dt>
+              <dd className="bcc-card-back-value bcc-stencil">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </>
   );
 }
+
+/** Shown under ON-CHAIN when a validator's back has no row to list (Phillip, 2026-12-17). */
+export const NO_FIGURES_LINE = "We don't have current figures for this validator.";
 
 // Compact stake formatter for back-face dl pairs — same vocabulary as
 // EntityProfile's formatStake (K / M suffix) but with no decimal places

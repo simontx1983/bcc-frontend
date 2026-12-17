@@ -270,8 +270,9 @@ describe("A14: type below the 10px micro-label floor", () => {
 
   it("the card faces Explore shows are at the floor (A14): components and their .bcc-card-* rules", () => {
     for (const file of Object.keys(found)) expect(file).not.toMatch(/^src\/components\/cards\//);
-    // The rank chip's card size, on every card's front.
-    expect(read("src/components/profile/RankChip.tsx")).toMatch(/card: +\{[^}]*font: "text-\[10px\]"/);
+    // The rank chip's card size, on every card's front: 12px since the phone
+    // pass (2026-12-17), well over the floor.
+    expect(read("src/components/profile/RankChip.tsx")).toMatch(/card: +\{[^}]*font: "text-\[12px\]"/);
     // The card's own CSS rules (the standing strip and the Flip chip render
     // on both faces): none sets a size under the floor.
     const cardRules = cssRules(read("src/app/globals.css")).filter((r) => r.selectors.some((s) => s.includes(".bcc-card-")));
@@ -280,7 +281,8 @@ describe("A14: type below the 10px micro-label floor", () => {
     expect(small).toEqual([]);
     for (const sel of [".bcc-card-standing-row", ".bcc-card-flip-chip"]) {
       const rule = cardRules.find((r) => r.selectors.includes(sel));
-      expect(rule?.body, sel).toMatch(/font-size:\s*10px/);
+      // 12px since the phone pass (2026-12-17): 10px was hard to read on a phone.
+      expect(rule?.body, sel).toMatch(/font-size:\s*12px/);
     }
   });
 
