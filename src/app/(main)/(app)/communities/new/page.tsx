@@ -262,8 +262,7 @@ export default function CreateCommunityPage() {
             >
               <span>CHAIN TAG</span>
               <span
-                className="bcc-mono cursor-help rounded-full border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety"
-                title="Chain tag locks at creation and can't be updated or changed later."
+                className="bcc-mono rounded-full border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety"
                 aria-label="Chain tag locks at creation and can't be updated or changed later."
               >
                 LOCKED AT CREATION
@@ -289,9 +288,8 @@ export default function CreateCommunityPage() {
             </select>
             <p
               className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary"
-              title="Chain tag locks at creation and can't be updated or changed later."
             >
-              ⚠ This choice is permanent. Hover the chip above for details.
+              ⚠ This choice is permanent.
             </p>
           </div>
 
