@@ -103,7 +103,11 @@ const FEED_WITHDRAWN_COPY = "You can’t read this feed.";
 function AuthedFeed({ scope }: { scope: FeedScope }) {
   const gate = useDenialGate([...FEED_QUERY_KEY_ROOT, scope]);
   if (gate.withdrawn) {
-    return <LoadFailure message={FEED_WITHDRAWN_COPY} />;
+    return (
+      <div className="bcc-panel mt-2">
+        <LoadFailure message={FEED_WITHDRAWN_COPY} />
+      </div>
+    );
   }
   return <AuthedFeedData scope={scope} onDenied={gate.withdraw} />;
 }
@@ -142,7 +146,11 @@ function AuthedFeedData({
 function AnonFeed() {
   const gate = useDenialGate(HOT_FEED_QUERY_KEY);
   if (gate.withdrawn) {
-    return <LoadFailure message={FEED_WITHDRAWN_COPY} />;
+    return (
+      <div className="bcc-panel mt-2">
+        <LoadFailure message={FEED_WITHDRAWN_COPY} />
+      </div>
+    );
   }
   return <AnonFeedData onDenied={gate.withdraw} />;
 }
@@ -309,7 +317,11 @@ export function FeedBody(props: FeedBodyProps) {
   // fires without any user action — replaced a scrolled feed with an error
   // panel. The other two are handled at the foot of the list.
   if (isLoadingError) {
-    return <LoadFailure message={failureCopy} {...refetchProps} />;
+    return (
+      <div className="bcc-panel mt-2">
+        <LoadFailure message={failureCopy} {...refetchProps} />
+      </div>
+    );
   }
 
   // The auto-fetch bound was reached and every page was still filtered

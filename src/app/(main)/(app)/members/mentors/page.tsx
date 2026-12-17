@@ -30,6 +30,7 @@ import { SectionHeader } from "@/components/layout/SectionHeader";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
+import { StateBox } from "@/components/ui/PanelParts";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
@@ -166,9 +167,8 @@ function MentorsPageContent() {
 
         {query.isError && (
           <>
-            <div className="bcc-paper p-6">
+            <div className="bcc-panel p-6">
               <LoadFailure
-                surface="paper"
                 /* §γ — copy is keyed on err.code; never render err.message. */
                 message={humanizeCode(
                   query.error,
@@ -222,29 +222,23 @@ function MentorsPageContent() {
 
 function MentorsEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET BENCH</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        No mentors are listed yet.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Veteran members in Trusted standing can list themselves from their
-        profile settings. When they do, they&apos;ll show up here.
-      </p>
-    </div>
+    <StateBox
+      eyebrow="QUIET BENCH"
+      heading="No mentors are listed yet."
+      hint="Veteran members in Trusted standing can list themselves from their profile settings. When they do, they'll show up here."
+    />
   );
 }
 
 function MentorsNoMatch({ query }: { query: string }) {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">NO MATCHES</p>
-      <h2 className="bcc-stencil text-3xl text-ink">No mentor by that name.</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Mentors are searched by name and @handle. Clear the search to see them all.
-      </p>
-      <SearchEverywhereLink query={query} surface="paper" />
-    </div>
+    <StateBox
+      eyebrow="NO MATCHES"
+      heading="No mentor by that name."
+      hint="Mentors are searched by name and @handle. Clear the search to see them all."
+    >
+      <SearchEverywhereLink query={query} />
+    </StateBox>
   );
 }
 

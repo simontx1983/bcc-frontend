@@ -3,8 +3,7 @@
  * is being replaced by the theme panel (`.bcc-panel`) everywhere (owner
  * ruling, 2026-12-16), a step at a time: the Reviews tabs first.
  *
- * This is the list of what is still cream. A new use fails; moving a file
- * to the theme panel means lowering or removing its line.
+ * Every sheet is gone now: the list is empty and a new use fails.
  */
 
 import { describe, expect, it } from "vitest";
@@ -12,17 +11,7 @@ import { describe, expect, it } from "vitest";
 import { stripComments } from "@/app/source-comments.testing";
 import { isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
-const STILL_PAPER: Record<string, number> = {
-  "src/app/(main)/(app)/members/mentors/page.tsx": 3,
-  "src/app/(main)/(app)/members/page.tsx": 5,
-  "src/app/(main)/(app)/messages/[id]/page.tsx": 2,
-  "src/app/(main)/(app)/messages/page.tsx": 5,
-  "src/components/admin/ModerationQueue.tsx": 1,
-  "src/components/admin/validators/AdminListStates.tsx": 1,
-  "src/components/disputes/OpenDisputeModal.tsx": 4,
-  "src/components/messages/MessageComposer.tsx": 1,
-  "src/components/messages/ThreadView.tsx": 1,
-};
+const STILL_PAPER: Record<string, number> = {};
 
 const PAPER_CLASS = /\bbcc-paper(?:-head|-ground)?\b/g;
 
@@ -70,6 +59,16 @@ describe("the cream paper sheet only shrinks", () => {
       "components/profile/panels/GroupsPanel.tsx",
       "components/profile/panels/PhotosPanel.tsx",
       "components/profile/panels/WatchingPanel.tsx",
+      // The last of the sheets, moved to the theme panel and `StateBox`.
+      "app/(main)/(app)/members/mentors/page.tsx",
+      "app/(main)/(app)/members/page.tsx",
+      "app/(main)/(app)/messages/[id]/page.tsx",
+      "app/(main)/(app)/messages/page.tsx",
+      "components/admin/ModerationQueue.tsx",
+      "components/admin/validators/AdminListStates.tsx",
+      "components/disputes/OpenDisputeModal.tsx",
+      "components/messages/MessageComposer.tsx",
+      "components/messages/ThreadView.tsx",
     ];
     // Fixed cream and ink: unreadable on a panel that follows the theme.
     const fixed = /(?<![\w-])(?:text-ink|border-ink|divide-ink|bg-cardstock|border-cardstock|text-cardstock|text-weld)(?![a-z])|surface="paper"/;

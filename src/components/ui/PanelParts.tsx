@@ -6,6 +6,8 @@
 
 import type { ReactNode } from "react";
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+
 export function PanelTitle({ children }: { children: ReactNode }) {
   return (
     <h3
@@ -38,6 +40,53 @@ export function PanelEmpty({
     </div>
   );
 }
+
+/**
+ * The one box for an empty, signed-out, locked or failed state that stands
+ * on its own on a dark or light page: the theme panel (16px corners, the
+ * panel's border and surface), centred, with an eyebrow, a stencil heading,
+ * a serif hint and, under them, the actions. It replaces the cream
+ * `.bcc-paper` sheets and the half-dozen hand-rolled boxes that did this job
+ * with different corners, padding and alignment.
+ *
+ * Actions are the role buttons (`STATE_ACTION`), never a one-off border.
+ */
+export function StateBox({
+  eyebrow,
+  heading,
+  hint,
+  headingAs: Heading = "h2",
+  children,
+}: {
+  eyebrow?: ReactNode;
+  heading: ReactNode;
+  hint?: ReactNode;
+  /** `h2` by default; `h3` where an `h2` already sits above it. */
+  headingAs?: "h2" | "h3";
+  /** The actions, under the hint. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="bcc-panel mx-auto w-full max-w-2xl p-6 text-center sm:p-8">
+      {eyebrow !== undefined && (
+        <p className="bcc-mono mb-2 text-[10px] tracking-[0.2em] text-bcc-text-safety">{eyebrow}</p>
+      )}
+      <Heading className="bcc-stencil text-3xl text-bcc-text">{heading}</Heading>
+      {hint !== undefined && (
+        <p className="mt-3 font-serif italic leading-relaxed text-bcc-text-secondary">{hint}</p>
+      )}
+      {children !== undefined && (
+        <div className="mt-6 flex flex-wrap justify-center gap-2">{children}</div>
+      )}
+    </div>
+  );
+}
+
+/** A StateBox's actions: the role buttons, side by side. */
+export const STATE_ACTION = {
+  primary: BUTTON_ROLE.primary,
+  secondary: BUTTON_ROLE.secondary,
+} as const;
 
 /** A tab's only pagination control: a text link with a 44px tap target. */
 export const PANEL_LOAD_MORE =

@@ -165,7 +165,7 @@ for (const r of ROUTES) {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
-    it("2-3. a later page fails with the paper error and sanitized copy", () => {
+    it("2-3. a later page fails with the panel error and sanitized copy", () => {
       state.members = r.okData();
       const { rerender } = render(r.ui());
 
@@ -176,8 +176,7 @@ for (const r of ROUTES) {
       const alert = screen.getByRole("alert");
       expect(within(screen.getByRole("region", { name: r.heading })).getByRole("heading", { level: 2, name: r.heading })).toBeInTheDocument();
       expect(alert).toHaveTextContent(r.message);
-      expect(alert.className).toContain("text-ink-soft");
-      expect(alert.className).not.toContain("--bcc-text");
+      expect(alert.className).toContain("text-[var(--bcc-text-secondary)]");
       expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
     });
 
@@ -252,14 +251,14 @@ describe("/messages — inbox and queued stay independent", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("2-4. inbox failure shows the paper error and retries only useConversations", () => {
+  it("2-4. inbox failure shows the panel error and retries only useConversations", () => {
     state.conversations = failed("bcc_rate_limited", "conversations");
     state.queued = ok([], "queued");
     render(<MessagesPage />);
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/too many refreshes/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("text-[var(--bcc-text-secondary)]");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
 
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));

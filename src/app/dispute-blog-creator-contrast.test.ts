@@ -271,7 +271,6 @@ describe("E5 — no paper ancestry, verified structurally", () => {
     // accent fill is the ENABLED branch, muted is on a theme surface.
     const PAIRS = [
       [`${B}/BlogComposer.tsx`, "canSubmit"],
-      [MODAL, "canSubmit"],
     ] as const;
     for (const [file, predicate] of PAIRS) {
       const src = read(file).replace(/\r\n/g, "\n");
@@ -334,8 +333,8 @@ describe("E5 — no paper ancestry, verified structurally", () => {
 // 4. Exclusions and totals
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("E5 — exactly three disabled controls survive", () => {
-  it("the survivors are the three disabled branches, and nothing else", () => {
+describe("E5 — exactly two disabled controls survive", () => {
+  it("the survivors are the two disabled branches, and nothing else", () => {
     const found: string[] = [];
     for (const f of SCOPE) {
       read(f).split(/\r?\n/).forEach((l) => {
@@ -343,14 +342,14 @@ describe("E5 — exactly three disabled controls survive", () => {
       });
     }
     // 3 since the Load more family: CreatorGallery's LOAD MORE is on the quiet role.
-    expect(found).toHaveLength(3);
+    // 2 since the dispute modal's submit moved onto the primary role.
+    expect(found).toHaveLength(2);
     for (const s of found) {
       expect(/cursor-not-allowed|cursor-wait/.test(s), `not disabled: ${s}`).toBe(true);
     }
     expect(found.map((s) => s.split(" :: ")[0]).sort()).toEqual([
       "BlogComposer.tsx",
       "DisputeDetail.tsx",
-      "OpenDisputeModal.tsx",
     ]);
   });
 });

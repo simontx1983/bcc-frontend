@@ -683,12 +683,14 @@ Before building a new screen or component:
 4. Several classes defined in `globals.css` have **zero consumers**
    (`.bcc-card-interactive`, `.bcc-glass`, `.bcc-post*`, `.bcc-input`,
    `.bcc-label`, `.bcc-field`, `.bcc-badge*`, `.bcc-tabs`, `.bcc-divider`), as do
-   the `rounded-bcc-*` and `shadow-bcc-*` Tailwind aliases. They are dead CSS,
-   not the standard — don't adopt them because they look official. (The
-   radius **tokens** behind `rounded-bcc-*` are live: the shared classes use
-   them, §5.5. Of the Tailwind aliases, only `rounded-bcc-md` is used, by
-   `field-classes.ts`; the rest are unused.) Form fields take
-   `field-classes.ts` (item 2), not `.bcc-input` / `.bcc-field`.
+   the `shadow-bcc-*` Tailwind aliases. They are dead CSS, not the standard —
+   don't adopt them because they look official. (The `rounded-bcc-*` aliases
+   are not dead: `rounded-bcc-md` (10px, fields, buttons, menus) and
+   `rounded-bcc-lg` (16px, panels and cards) are the live corner classes, §5.5;
+   `rounded-bcc-sm`, `-xl` and `-full` have no consumers, so use
+   `rounded-full` for a pill. The radius **tokens** behind them are live too.)
+   Form fields take `field-classes.ts` (item 2), not `.bcc-input` /
+   `.bcc-field`.
 
 ### 5.14 Tailwind, inline styles, and tokens
 

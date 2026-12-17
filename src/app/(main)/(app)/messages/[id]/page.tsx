@@ -25,6 +25,7 @@ import { MessageComposer } from "@/components/messages/MessageComposer";
 import { ThreadView } from "@/components/messages/ThreadView";
 import { useConversation } from "@/hooks/useConversation";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
@@ -108,7 +109,7 @@ export default function ConversationPage() {
           : (
             // F-300: a failed read is a 503 now (it used to look like an
             // empty thread). Retryable unless it is a permission denial.
-            <div className="bcc-paper p-6">
+            <div className="bcc-panel p-6">
               <LoadFailure
                 message={humanizeCode(
                   query.error,
@@ -168,19 +169,15 @@ function ThreadSkeleton() {
 
 function NotFound() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">NO TRACE</p>
-      <h2 className="bcc-stencil text-3xl text-ink">Conversation not found.</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Either it doesn&apos;t exist, or you&apos;re not a participant.
-      </p>
-      <Link
-        href={"/messages" as Route}
-        className="bcc-mono mt-6 inline-flex items-center gap-2 border border-cardstock-edge bg-cardstock px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-cardstock-deep/40"
-      >
+    <StateBox
+      eyebrow="NO TRACE"
+      heading="Conversation not found."
+      hint="Either it doesn't exist, or you're not a participant."
+    >
+      <Link href={"/messages" as Route} className={STATE_ACTION.secondary}>
         BACK TO INBOX
       </Link>
-    </div>
+    </StateBox>
   );
 }
 
