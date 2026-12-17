@@ -7,9 +7,8 @@
  * `uploadBlogCoverImage()`. On success, stores the returned
  * attachment_id + url in composer state. Shows the preview inline.
  *
- * Validation client-side mirrors the server caps:
- *   - mime ∈ {image/jpeg, image/png, image/webp, image/gif}
- *   - size ≤ 8 MB (BLOG_COVER_MAX_BYTES)
+ * `prepareImage` (lib/images) first makes the photo fit the server's caps;
+ * only a file it can't read, or a GIF over the limit, is refused here.
  *
  * Server-side rate limit is 5 uploads/60s/user — we add a basic
  * spam guard by disabling the input while an upload is in flight.
@@ -23,6 +22,7 @@ import Image from "next/image";
 
 import { uploadBlogCoverImage } from "@/lib/api/blog-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
+import { imageAccept, prepareImage, UnusableImageError } from "@/lib/images/prepare-image";
 
 // Code→copy map for cover-upload failures. Per Phase γ doctrine,
 // presentation copy is owned at the call site, never derived from
@@ -33,14 +33,6 @@ const COVER_UPLOAD_COPY: Record<string, string> = {
   bcc_rate_limited:   "Slow down — too many uploads in a short window.",
   bcc_unavailable:    "Upload service is temporarily unavailable.",
 };
-
-const BLOG_COVER_MAX_BYTES = 8 * 1024 * 1024;
-const ALLOWED_MIMES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
 
 export interface CoverImageValue {
   attachment_id: number;
@@ -67,19 +59,9 @@ export function CoverImageUpload({ value, onChange, disabled = false }: CoverIma
 
   const handleFile = async (file: File) => {
     setError(null);
-
-    if (!ALLOWED_MIMES.has(file.type)) {
-      setError("Cover image must be JPEG, PNG, WebP, or GIF.");
-      return;
-    }
-    if (file.size > BLOG_COVER_MAX_BYTES) {
-      setError("Cover image must be 8 MB or smaller.");
-      return;
-    }
-
     setUploading(true);
     try {
-      const res = await uploadBlogCoverImage(file);
+      const res = await uploadBlogCoverImage(await prepareImage(file, "blogCover"));
       onChange({
         attachment_id: res.attachment_id,
         url: res.url,
@@ -87,6 +69,14 @@ export function CoverImageUpload({ value, onChange, disabled = false }: CoverIma
         height: res.height,
       });
     } catch (err) {
+      if (err instanceof UnusableImageError) {
+        setError(
+          err.reason === "unreadable"
+            ? "Cover image must be JPEG, PNG, WebP, or GIF."
+            : "Cover image must be 8 MB or smaller.",
+        );
+        return;
+      }
       setError(humanizeCode(err, COVER_UPLOAD_COPY, "Upload failed — try again in a moment."));
     } finally {
       setUploading(false);
@@ -147,7 +137,7 @@ export function CoverImageUpload({ value, onChange, disabled = false }: CoverIma
         >
           <input
             type="file"
-            accept={Array.from(ALLOWED_MIMES).join(",")}
+            accept={imageAccept("blogCover")}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file !== undefined) {
@@ -165,7 +155,7 @@ export function CoverImageUpload({ value, onChange, disabled = false }: CoverIma
             {uploading ? "UPLOADING…" : "DROP A COVER OR CLICK TO PICK"}
           </span>
           <span className="bcc-mono text-[10px] text-bcc-text-secondary">
-            JPEG · PNG · WebP · GIF · up to 8 MB
+            JPEG · PNG · WebP · GIF
           </span>
         </label>
       )}

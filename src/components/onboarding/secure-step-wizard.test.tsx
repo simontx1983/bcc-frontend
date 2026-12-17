@@ -125,6 +125,7 @@ const heading = () => document.querySelector("h1")?.textContent ?? "";
 const btn = (name: RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
 beforeAll(() => {
+  window.scrollTo = () => {}; // not in jsdom
   window.matchMedia = ((q: string) => ({
     matches: false,
     media: q,

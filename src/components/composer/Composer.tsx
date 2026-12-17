@@ -69,9 +69,11 @@ import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
+import { Spinner } from "@/components/ui/Spinner";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
+import { imageAccept } from "@/lib/images/prepare-image";
 import {
   MENTIONS_PER_POST_MAX,
   REVIEW_BODY_MAX_LENGTH,
@@ -491,6 +493,7 @@ function InlineStatusComposer({
     visibility,
     setVisibility,
     attachedFile,
+    preparingPhoto,
     previewUrl,
     altText,
     setAltText,
@@ -815,7 +818,15 @@ function InlineStatusComposer({
               />
             )}
 
-            {hasPhoto && previewUrl !== null && (
+            {/* The photo is being made to fit: the comment box's waiting
+                tile, in the preview's own 96px square. */}
+            {preparingPhoto && (
+              <div className="flex h-24 w-24 items-center justify-center rounded-sm border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
+                <Spinner size={18} />
+              </div>
+            )}
+
+            {hasPhoto && !preparingPhoto && previewUrl !== null && (
               <PhotoPicker
                 previewUrl={previewUrl}
                 altText={altText}
@@ -929,7 +940,7 @@ function InlineStatusComposer({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={isPending}
+                  disabled={isPending || preparingPhoto}
                   aria-label={hasPhoto ? "Replace photo" : "Attach a photo"}
                   title={hasPhoto ? "Replace photo" : "Attach a photo"}
                   className={
@@ -1055,21 +1066,19 @@ function InlineStatusComposer({
               getText={contentAsPlainText}
               photo={attachedFile}
               hasGif={hasGif}
-              disabled={isPending}
+              disabled={isPending || preparingPhoto}
               viewerHandle={viewerHandle}
               onMoved={dismiss}
             />
 
             {/* Hidden native file input. The visible Photo button forwards
-                clicks via the ref. `accept` keeps the OS picker filtered
-                to the same mime allowlist the server enforces; the
-                client-side validator in handleFileSelect re-checks
-                because `accept` is hint-only and not authoritative. */}
+                clicks via the ref. `accept` is only a hint to the OS
+                picker; `prepareImage` in handleFileSelect decides. */}
             {!isPageScoped && (
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept={imageAccept("postPhoto")}
                 onChange={handleFileSelect}
                 className="hidden"
                 aria-hidden="true"
