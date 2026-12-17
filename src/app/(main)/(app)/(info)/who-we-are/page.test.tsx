@@ -68,7 +68,7 @@ describe("Who We Are", () => {
     expect(within(walletAnswer).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 
-  it("links to Who We Are from the public marketing footer", () => {
+  it("links to Who We Are and Education from the public marketing footer", () => {
     render(
       <MarketingLayout>
         <p>Marketing page</p>
@@ -77,5 +77,6 @@ describe("Who We Are", () => {
 
     const siteNavigation = within(screen.getByRole("navigation", { name: "Site" }));
     expect(siteNavigation.getByRole("link", { name: "Who We Are" })).toHaveAttribute("href", "/who-we-are");
+    expect(siteNavigation.getByRole("link", { name: "Education" })).toHaveAttribute("href", "/education");
   });
 });

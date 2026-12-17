@@ -96,10 +96,15 @@ describe("Terms of Service", () => {
 
 describe("the trade name on the other legal surfaces", () => {
   it("every document's header line names the operator with its trade name", () => {
-    for (const Page of [TermsPage, PrivacyPage, CookiesPage]) {
+    // Each document keeps its own date: only a changed text gets a new one.
+    for (const [Page, date] of [
+      [TermsPage, "2 December 2026"],
+      [PrivacyPage, "2 December 2026"],
+      [CookiesPage, "17 December 2026"],
+    ] as const) {
       const { container } = render(<Page />);
       const header = [...container.querySelectorAll("header p")].map((p) => p.textContent);
-      expect(header).toContain(`Effective ${LEGAL.effectiveDate} · Operated by ${DBA}.`);
+      expect(header).toContain(`Effective ${date} · Operated by ${DBA}.`);
       cleanup();
     }
   });

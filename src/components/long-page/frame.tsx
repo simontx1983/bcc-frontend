@@ -21,7 +21,7 @@ export const MEASURE_CLASS = "max-w-3xl";
  * up by about a line, so there is more room there.
  */
 export const ANCHOR_CLASS =
-  "scroll-mt-[calc(var(--bcc-header-h)+1rem)] md:max-xl:scroll-mt-[calc(var(--bcc-header-h)+3rem)]";
+  "scroll-mt-[calc(var(--bcc-header-h)+1rem)] md:max-xl:scroll-mt-[calc(var(--bcc-header-h)+4rem)]";
 export const HEADING_CLASS = `${ANCHOR_CLASS} bcc-stencil text-2xl text-bcc-text sm:text-3xl`;
 /** A heading one step down: a question, a step, a name. */
 export const SUBHEADING_CLASS = `${ANCHOR_CLASS} bcc-stencil text-xl text-bcc-text sm:text-2xl`;

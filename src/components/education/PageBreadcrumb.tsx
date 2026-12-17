@@ -7,12 +7,13 @@ import type { Route } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { appOrigin } from "@/lib/app-origin";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 
-const LINK_CLASS =
-  "inline-flex min-h-[44px] min-w-[44px] items-center text-bcc-text-secondary underline underline-offset-4 hover:text-bcc-text-safety";
+// HIT_AREA_44 widens the tap area of a short name without moving the trail.
+const LINK_CLASS = `${HIT_AREA_44} inline-flex min-h-[44px] items-center text-bcc-text-secondary underline underline-offset-4 hover:text-bcc-text-safety`;
 
 export interface Crumb {
   name: string;

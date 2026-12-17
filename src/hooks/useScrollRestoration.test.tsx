@@ -58,7 +58,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  window.location.hash = "";
+  window.history.replaceState(null, "", "/");
 });
 
 describe("useScrollRestoration", () => {
@@ -87,6 +87,27 @@ describe("useScrollRestoration", () => {
     expect(jumped).not.toHaveBeenCalled();
     goTo(first, "/next-guide", "#what-you-could-lose");
     expect(jumped).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a link to a heading win over the old position on a later visit", () => {
+    const first = load("/seen", "");
+    scrollTo(first.column, 500);
+    goTo(first, "/elsewhere");
+    goTo(first, "/seen", "#what-you-could-lose");
+    expect(jumped).toHaveBeenCalledTimes(1);
+    expect(first.column.scrollTop).not.toBe(500);
+  });
+
+  it("goes Back to where the page was, even when its address names a heading", () => {
+    const first = load("/behind", "#what-you-could-lose", 500);
+    goTo(first, "/ahead");
+    window.history.replaceState(null, "", "/behind#what-you-could-lose");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    state.path = "/behind";
+    first.view.rerender(<Column />);
+    vi.advanceTimersToNextFrame();
+    expect(first.column.scrollTop).toBe(500);
+    expect(jumped).not.toHaveBeenCalled();
   });
 
   it("goes back to where a page was, including a scroll made before the scripts ran", () => {

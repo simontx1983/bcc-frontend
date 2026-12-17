@@ -63,7 +63,7 @@ export function LegalDoc({
             className="bcc-mono mt-4 text-[var(--bcc-text-secondary)]"
             style={{ fontSize: "12px", letterSpacing: "0.14em" }}
           >
-            Effective {LEGAL.effectiveDate} · Operated by {LEGAL.entity}, doing business as {LEGAL.dba}.
+            Effective {LEGAL.effectiveDate[docKey]} · Operated by {LEGAL.entity}, doing business as {LEGAL.dba}.
           </p>
         </header>
 
