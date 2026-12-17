@@ -23,6 +23,7 @@ import Image from "next/image";
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { LandingReveal } from "@/components/landing/LandingReveal";
+import { StepFooter } from "@/components/onboarding/StepFooter";
 import { isPeepSoPlaceholder } from "@/components/identity/Avatar";
 import {
   useDeleteAvatar,
@@ -198,7 +199,7 @@ export function IdentityStep({
               src={current.cover_photo_url ?? ""}
               alt=""
               fill
-              sizes="(max-width: 1080px) 100vw, 1024px"
+              sizes="(max-width: 760px) 100vw, 680px"
               style={{ objectFit: "cover", objectPosition: `${current.cover_photo_position.x}% ${current.cover_photo_position.y}%` }}
             />
           ) : hasCover ? (
@@ -286,29 +287,32 @@ export function IdentityStep({
         )}
       </div>
 
-      <footer className="bcc-onb-foot">
-        {/*
-          Back and Skip are NEVER gated on `busy`. A hung avatar or cover
-          upload used to freeze every control on the step, leaving no way
-          out. Media commits server-side on its own; navigating away does
-          not cancel an upload the server already accepted, and Skip
-          deliberately abandons only the UNSAVED bio draft.
+      {/*
+        Back and Skip are NEVER gated on `busy`. A hung avatar or cover
+        upload used to freeze every control on the step, leaving no way
+        out. Media commits server-side on its own; navigating away does
+        not cancel an upload the server already accepted, and Skip
+        deliberately abandons only the UNSAVED bio draft.
 
-          Continue stays gated — that one submits, and double-submitting a
-          bio is a real duplicate write.
-        */}
-        <button type="button" className="bcc-onb-link" onClick={onBack}>
-          ← Back
-        </button>
-        <div className="bcc-onb-foot-end">
+        Continue stays gated — that one submits, and double-submitting a
+        bio is a real duplicate write.
+      */}
+      <StepFooter
+        back={
+          <button type="button" className="bcc-onb-link" onClick={onBack}>
+            ← Back
+          </button>
+        }
+        skip={
           <button type="button" className="bcc-onb-link" onClick={handleSkip}>
             Skip
           </button>
-          <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" disabled={busy} onClick={handleContinue}>
-            {updateBio.isPending ? "Saving…" : "Continue"}
-          </button>
-        </div>
-      </footer>
+        }
+      >
+        <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" disabled={busy} onClick={handleContinue}>
+          {updateBio.isPending ? "Saving…" : "Continue"}
+        </button>
+      </StepFooter>
     </section>
   );
 }

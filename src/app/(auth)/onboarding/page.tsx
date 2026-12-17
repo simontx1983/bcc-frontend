@@ -31,6 +31,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
+import { StepFooter } from "@/components/onboarding/StepFooter";
 import { getOnboardingStatusServerSide } from "@/lib/api/onboarding-endpoints";
 import type { MemberProfile } from "@/lib/api/types";
 import { getUser } from "@/lib/api/user-endpoints";
@@ -127,7 +128,7 @@ function OnboardingStatusUnavailable() {
   return (
     <div className="bcc-onb-root">
       <div className="bcc-onb-wrap">
-        <section className="bcc-onb-step" style={{ maxWidth: "36rem" }}>
+        <section className="bcc-onb-step">
           <div className="bcc-onb-panel">
             <h1 className="bcc-onb-disp" style={{ fontSize: "1.8rem" }}>
               Couldn&apos;t check your setup
@@ -136,14 +137,17 @@ function OnboardingStatusUnavailable() {
               We couldn&rsquo;t reach your account just now, so we don&rsquo;t know
               whether setup is finished. Nothing has changed on your account.
             </p>
-            <div className="bcc-onb-foot" style={{ marginTop: "20px" }}>
+            <StepFooter
+              skip={
+                <Link href="/" className="bcc-onb-link">
+                  Go to the Floor →
+                </Link>
+              }
+            >
               <Link href="/onboarding" className="bcc-onb-btn bcc-onb-btn-primary">
                 Try again
               </Link>
-              <Link href="/" className="bcc-onb-link">
-                Go to the Floor →
-              </Link>
-            </div>
+            </StepFooter>
           </div>
         </section>
       </div>

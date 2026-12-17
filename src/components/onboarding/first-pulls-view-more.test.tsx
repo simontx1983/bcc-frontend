@@ -153,6 +153,29 @@ describe("a chosen card stays in view", () => {
   });
 });
 
+describe("while a choice is being saved", () => {
+  it("says it is saving a new one and removing an old one, not the reverse", async () => {
+    await start();
+    let finish = () => {};
+    api.watch.mockImplementation((_req: unknown, o: { onSuccess: (r: unknown) => void; onSettled: () => void }) => {
+      finish = () => { o.onSuccess({ item: { follow_id: 900, follow_source: "peepso" } }); o.onSettled(); };
+    });
+    api.unwatch.mockImplementation(() => {});
+    const card = screen.getByRole("group", { name: "v1" });
+
+    await tap("v1");
+    expect(card).toHaveTextContent("Saving…");
+    expect(card).not.toHaveTextContent("Removing…");
+
+    await act(async () => finish());
+    expect(card).not.toHaveTextContent("Saving…");
+
+    await tap("v1");
+    expect(card).toHaveTextContent("Removing…");
+    expect(card).not.toHaveTextContent("Saving…");
+  });
+});
+
 describe("keyboard and screen readers", () => {
   it.each([
     ["a key press scrolls to it", 0, false],

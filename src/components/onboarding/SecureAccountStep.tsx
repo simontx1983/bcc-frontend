@@ -22,7 +22,9 @@
  *     `recovery.available_at` / `available_reason` when those are present.
  *
  * "Skip for now" is always available and writes nothing. Continue unlocks
- * once the server (or a verified code) confirms a recovery email.
+ * once the server (or a verified code) confirms a recovery email. When the
+ * server says one cannot be added right now, nothing here could ever unlock
+ * it, so "Skip for now" is the step's one main button instead.
  */
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +36,7 @@ import {
   SessionWriteFailedNotice,
 } from "@/components/auth/SessionWriteFailedNotice";
 import { LandingReveal } from "@/components/landing/LandingReveal";
+import { StepFooter } from "@/components/onboarding/StepFooter";
 import { RecoveryEmailForm } from "@/components/settings/RecoveryEmail";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
@@ -146,6 +149,16 @@ export function SecureAccountStep({
 
   const verifiedWallets = wallets.data?.items.filter((w) => w.verified) ?? [];
 
+  // Evaluated at render with the current clock (F-332 review H2), never a
+  // clock captured at mount.
+  const availability = recoveryAvailability(recovery, Date.now());
+  const nothingToDoNow =
+    !secured &&
+    pendingEmail === null &&
+    !wallets.isPending &&
+    !formOpen &&
+    availability.kind !== "open";
+
   return (
     <section className="bcc-onb-step">
       <LandingReveal as="p" className="bcc-onb-eyebrow">
@@ -185,9 +198,7 @@ export function SecureAccountStep({
           <p className="bcc-onb-note" style={{ marginTop: 0 }}>Checking your account…</p>
         ) : (
           <AddRecoveryEmail
-            // Evaluated at render with the current clock (F-332 review H2),
-            // never a clock captured at mount.
-            availability={recoveryAvailability(recovery, Date.now())}
+            availability={availability}
             formOpen={formOpen}
             onOpenForm={() => setFormOpen(true)}
             onCloseForm={() => setFormOpen(false)}
@@ -196,14 +207,25 @@ export function SecureAccountStep({
         )}
       </div>
 
-      <footer className="bcc-onb-foot">
-        <button type="button" className="bcc-onb-link" onClick={onBack}>
-          ← Back
-        </button>
-        <div className="bcc-onb-foot-end">
-          <button type="button" className="bcc-onb-link" onClick={skip}>
+      <StepFooter
+        back={
+          <button type="button" className="bcc-onb-link" onClick={onBack}>
+            ← Back
+          </button>
+        }
+        skip={
+          nothingToDoNow ? undefined : (
+            <button type="button" className="bcc-onb-link" onClick={skip}>
+              Skip for now
+            </button>
+          )
+        }
+      >
+        {nothingToDoNow ? (
+          <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={skip}>
             Skip for now
           </button>
+        ) : (
           <button
             type="button"
             className="bcc-onb-btn bcc-onb-btn-primary"
@@ -212,8 +234,8 @@ export function SecureAccountStep({
           >
             Continue
           </button>
-        </div>
-      </footer>
+        )}
+      </StepFooter>
     </section>
   );
 }
@@ -375,7 +397,7 @@ function PendingCodeForm({
             placeholder="000000"
             disabled={busy}
             style={TAP_TARGET}
-            className="bcc-mono w-[10rem] rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="bcc-mono w-[10rem] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           />
           <button type="submit" className="bcc-onb-mini-btn" style={TAP_TARGET} disabled={busy}>
             {busy ? "Verifying…" : "Verify"}

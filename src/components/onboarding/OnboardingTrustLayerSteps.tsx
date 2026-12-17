@@ -20,9 +20,7 @@
  *              columns vertically centered against each other (they
  *              can't be forced to equal heights — content-driven prose
  *              vs. a fixed card); the demo post card runs full-width
- *              underneath. The whole screen — headline, demo, footer —
- *              shares one 680px cap (the post card's width) rather than
- *              the wizard's full 1080px wrap.
+ *              underneath, as wide as the wizard's 680px column.
  *
  * The absence-not-negative + reputation/reliability strings are imported
  * from `lib/copy/trust-layer.ts` so they render verbatim across every
@@ -31,11 +29,13 @@
  * The demo's own Vouch button no longer advances the wizard (it used to,
  * as a Phase 1 stopgap) — it's a real, re-clickable "try it" moment now
  * (fires a bloom, not a mutation), decoupled from wizard progress. The
- * footer's Continue button is the only way forward on this screen.
+ * ways forward are the footer's Continue, and Skip, which leaves the whole
+ * teaching part from either screen.
  */
 
 import { STEP_LABEL } from "@/components/onboarding/OnboardingWizard";
 import { ReputationDemo } from "@/components/onboarding/reputation-demo/ReputationDemo";
+import { StepFooter } from "@/components/onboarding/StepFooter";
 import {
   ABSENCE_NOT_NEGATIVE,
   REPUTATION_VS_RELIABILITY,
@@ -46,6 +46,8 @@ type Screen = 1 | 2;
 interface OnboardingTrustLayerStepsProps {
   onBack: () => void;
   onDone: () => void;
+  /** Leaves BOTH screens, from whichever one is showing. */
+  onSkip: () => void;
   /**
    * Which of this step's TWO inner screens to show (1 or 2).
    *
@@ -66,6 +68,7 @@ interface OnboardingTrustLayerStepsProps {
 export function OnboardingTrustLayerSteps({
   onBack,
   onDone,
+  onSkip,
   screen = 1,
   onScreenChange,
 }: OnboardingTrustLayerStepsProps) {
@@ -76,9 +79,9 @@ export function OnboardingTrustLayerSteps({
       <p className="bcc-onb-eyebrow">{STEP_LABEL.trust} · {idx} of 2</p>
 
       {idx === 1 ? (
-        <PrimerScreen onBack={onBack} onContinue={() => onScreenChange?.(2)} />
+        <PrimerScreen onBack={onBack} onSkip={onSkip} onContinue={() => onScreenChange?.(2)} />
       ) : (
-        <ReputationScreen onBack={() => onScreenChange?.(1)} onContinue={onDone} />
+        <ReputationScreen onBack={() => onScreenChange?.(1)} onSkip={onSkip} onContinue={onDone} />
       )}
     </section>
   );
@@ -88,7 +91,35 @@ export function OnboardingTrustLayerSteps({
 // Screen A — "What this is." + "Three things you can do."
 // ─────────────────────────────────────────────────────────────────────
 
-function PrimerScreen({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
+interface ScreenProps {
+  onBack: () => void;
+  onSkip: () => void;
+  onContinue: () => void;
+}
+
+/** Both screens' footer; only the main button's own label differs. */
+function TeachingFooter({ onBack, onSkip, onContinue, label }: ScreenProps & { label: string }) {
+  return (
+    <StepFooter
+      back={
+        <button type="button" className="bcc-onb-link" onClick={onBack}>
+          ← Back
+        </button>
+      }
+      skip={
+        <button type="button" className="bcc-onb-link" onClick={onSkip}>
+          Skip
+        </button>
+      }
+    >
+      <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={onContinue}>
+        {label}
+      </button>
+    </StepFooter>
+  );
+}
+
+function PrimerScreen(props: ScreenProps) {
   return (
     <>
       <h1 className="bcc-onb-disp">What this is.</h1>
@@ -123,12 +154,7 @@ function PrimerScreen({ onBack, onContinue }: { onBack: () => void; onContinue: 
         </div>
       </div>
 
-      <footer className="bcc-onb-foot">
-        <button type="button" className="bcc-onb-link" onClick={onBack}>← Back</button>
-        <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={onContinue}>
-          Continue
-        </button>
-      </footer>
+      <TeachingFooter {...props} label="Continue" />
     </>
   );
 }
@@ -137,13 +163,9 @@ function PrimerScreen({ onBack, onContinue }: { onBack: () => void; onContinue: 
 // Screen B — "How reputation works." (load-bearing §2.9) + the live demo.
 // ─────────────────────────────────────────────────────────────────────
 
-function ReputationScreen({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
-  // Capped at 680px — matches the demo's post card, so the description,
-  // the demo, and the footer all read as one consistently-wide block
-  // instead of each picking its own width against the wizard's full
-  // 1080px `.bcc-onb-wrap`.
+function ReputationScreen(props: ScreenProps) {
   return (
-    <div style={{ maxWidth: "680px" }}>
+    <>
       <h1 className="bcc-onb-disp">How reputation works.</h1>
 
       <div style={{ marginTop: "clamp(24px, 4vw, 40px)" }}>
@@ -171,12 +193,7 @@ function ReputationScreen({ onBack, onContinue }: { onBack: () => void; onContin
         />
       </div>
 
-      <footer className="bcc-onb-foot">
-        <button type="button" className="bcc-onb-link" onClick={onBack}>← Back</button>
-        <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={onContinue}>
-          Continue →
-        </button>
-      </footer>
-    </div>
+      <TeachingFooter {...props} label="Continue →" />
+    </>
   );
 }

@@ -26,6 +26,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CardFactory } from "@/components/cards/CardFactory";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LandingReveal } from "@/components/landing/LandingReveal";
+import { StepFooter } from "@/components/onboarding/StepFooter";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useOnboardingSuggestions } from "@/hooks/useOnboardingSuggestions";
 import { humanizeCode } from "@/lib/api/errors";
@@ -147,17 +148,20 @@ export function FirstPullsStep({
         onOpenedChange={setOpened}
       />
 
-      <footer className="bcc-onb-foot">
-        {/*
-          Back is NEVER gated on an in-flight pull. It used to be, which
-          meant a single hung watch request froze both directions and left
-          the visitor with no way out of the step. Going back does not
-          cancel or roll back a pull that the server already accepted — the
-          watchlist is server-owned and the mutation settles on its own.
-        */}
-        <button type="button" className="bcc-onb-link" onClick={onBack}>
-          ← Back
-        </button>
+      {/*
+        Back is NEVER gated on an in-flight pull. It used to be, which
+        meant a single hung watch request froze both directions and left
+        the visitor with no way out of the step. Going back does not
+        cancel or roll back a pull that the server already accepted — the
+        watchlist is server-owned and the mutation settles on its own.
+      */}
+      <StepFooter
+        back={
+          <button type="button" className="bcc-onb-link" onClick={onBack}>
+            ← Back
+          </button>
+        }
+      >
         {/* Gate Done while any pull is in flight — otherwise the /complete
             mutation can race a still-flying pull and the server flips
             `onboarded` before the watchlist row lands. */}
@@ -174,7 +178,7 @@ export function FirstPullsStep({
               ? `Continue (${pulls.pulledCount} on your list)`
               : "Continue — skip for now"}
         </button>
-      </footer>
+      </StepFooter>
     </section>
   );
 }
@@ -303,18 +307,13 @@ function SuggestionsBody({ result, pulls, isUpdating, opened, onOpenedChange }: 
  * The suggestions block: its label row and the wrapping card row. Shared
  * by the loaded grid and its skeleton so the two occupy the same box.
  * `busy`: the cards are the previous chip's, dimmed until the new ones land.
- *
- * The column: on a wide screen the auth shell sizes the wizard to its
- * content, so two cards would narrow the whole step and "View more" would
- * shift the heading sideways. This asks for the step's full width
- * (`.bcc-onb-wrap`, 1080px less its padding) whatever the number of cards.
  */
 function SuggestionsFrame({ children, busy = false }: { children: React.ReactNode; busy?: boolean }) {
   return (
     <div
       aria-busy={busy}
       className={busy ? "opacity-60" : undefined}
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1000px)", marginTop: "clamp(28px, 5vw, 48px)" }}
+      style={{ marginTop: "clamp(28px, 5vw, 48px)" }}
     >
       <div className="bcc-onb-field-label" style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px" }}>
         <span style={{ height: "1px", width: "32px", background: "var(--bcc-border)" }} />
@@ -414,7 +413,8 @@ function CardWithError({
         />
       </div>
       {isPending && (
-        <span className="bcc-onb-note">{isPulled ? "Removing…" : "Saving…"}</span>
+        // `isPulled` already reads as the request will leave it.
+        <span className="bcc-onb-note">{isPulled ? "Saving…" : "Removing…"}</span>
       )}
       {error !== null && !isPending && (
         <span role="alert" className="bcc-onb-err" style={{ maxWidth: "280px", textAlign: "center" }}>

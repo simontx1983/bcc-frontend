@@ -13,6 +13,7 @@
  */
 
 import { LandingReveal } from "@/components/landing/LandingReveal";
+import { StepFooter } from "@/components/onboarding/StepFooter";
 
 interface PreviewCard {
   title: string;
@@ -69,14 +70,17 @@ export function WelcomeStep({
         ))}
       </div>
 
-      <footer className="bcc-onb-foot">
-        <button type="button" onClick={onSkipAll} className="bcc-onb-link">
-          Skip setup — take me to the floor
-        </button>
+      <StepFooter
+        skip={
+          <button type="button" onClick={onSkipAll} className="bcc-onb-link">
+            Skip setup — take me to the floor
+          </button>
+        }
+      >
         <button type="button" onClick={onStart} className="bcc-onb-btn bcc-onb-btn-primary">
           Let&rsquo;s go →
         </button>
-      </footer>
+      </StepFooter>
     </section>
   );
 }
