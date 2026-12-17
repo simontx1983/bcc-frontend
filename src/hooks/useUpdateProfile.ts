@@ -31,6 +31,7 @@ import {
   type PatchProfileBody,
 } from "@/lib/api/profile-endpoints";
 import type { BccApiError, MemberProfile } from "@/lib/api/types";
+import { prepareImage } from "@/lib/images/prepare-image";
 
 export function useUpdateBio(
   options: Omit<
@@ -51,7 +52,8 @@ export function useUploadAvatar(
   > = {}
 ) {
   return useMutation<MemberProfile, BccApiError | Error, File>({
-    mutationFn: (file) => uploadAvatar(file),
+    // Preparing is part of the save, so `isPending` covers it.
+    mutationFn: async (file) => uploadAvatar(await prepareImage(file, "avatar")),
     ...options,
   });
 }
@@ -75,7 +77,7 @@ export function useUploadCover(
   > = {}
 ) {
   return useMutation<MemberProfile, BccApiError | Error, File>({
-    mutationFn: (file) => uploadCover(file),
+    mutationFn: async (file) => uploadCover(await prepareImage(file, "cover")),
     ...options,
   });
 }

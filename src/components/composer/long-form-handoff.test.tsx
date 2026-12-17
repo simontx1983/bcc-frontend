@@ -115,9 +115,10 @@ const inlineTextarea = () =>
 const modalTextarea = () =>
   document.getElementById("composer-modal-status-content") as HTMLTextAreaElement;
 
-function attachPhoto(file: File): void {
+async function attachPhoto(file: File): Promise<void> {
   const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   fireEvent.change(input, { target: { files: [file] } });
+  await screen.findByLabelText("Remove photo");
 }
 
 function readHandoff(): unknown {
@@ -203,8 +204,7 @@ describe("moving the post", () => {
 
     renderInline();
     fireEvent.change(inlineTextarea(), { target: { value: over } });
-    attachPhoto(cover);
-    expect(screen.getByLabelText("Remove photo")).toBeInTheDocument();
+    await attachPhoto(cover);
 
     fireEvent.click(screen.getByRole("button", { name: OFFER_NAME }));
 
@@ -227,7 +227,7 @@ describe("moving the post", () => {
     );
     renderInline();
     fireEvent.change(inlineTextarea(), { target: { value: over } });
-    attachPhoto(new File(["png"], "shot.png", { type: "image/png" }));
+    await attachPhoto(new File(["png"], "shot.png", { type: "image/png" }));
 
     const offer = screen.getByRole("button", { name: OFFER_NAME });
     fireEvent.click(offer);
@@ -248,7 +248,7 @@ describe("moving the post", () => {
     uploadBlogCoverImage.mockRejectedValue(new Error("bcc_invalid_request"));
     renderInline();
     fireEvent.change(inlineTextarea(), { target: { value: over } });
-    attachPhoto(new File(["png"], "tiny.png", { type: "image/png" }));
+    await attachPhoto(new File(["png"], "tiny.png", { type: "image/png" }));
 
     fireEvent.click(screen.getByRole("button", { name: OFFER_NAME }));
 
