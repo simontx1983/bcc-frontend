@@ -23,7 +23,7 @@
  * §N7 visibility rule, as applied to the reason codes:
  *
  *   auth_required        → visible-disabled, with "Sign in to send a
- *                          message." under it, "Sign in" a link
+ *                          message." under the row, "Sign in" a link
  *   sender_chat_disabled → visible-disabled + the SERVER's unlock_hint
  *   not_applicable       → hidden
  *   self_action_blocked  → hidden (the viewer IS the operator)
@@ -62,18 +62,13 @@ import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
 const UNAVAILABLE_LINE = "Messaging temporarily unavailable";
 
 /**
- * The shared secondary button (UI audit A9): Message sits beside Watch and
- * Share in the detail header, so it is the same outlined button, not a
- * bordered mono box that read like a text field.
+ * Locked: the shared gated look at the roles' size, as WRITE A REVIEW and
+ * VOUCH lock on the same page (button-roles, BUTTON_GATED), so unlocking
+ * moves nothing. The button and its note are siblings, not a column: the
+ * header lines the buttons up in one row and puts the notes under it. In a
+ * column of its own, the note lifted this button out of line with Watch.
  */
-const BUTTON_CLASS = `${BUTTON_ROLE.secondary} mt-4`;
-
-/**
- * Locked: the shared gated look on the roles' base, with the reason under
- * it, as WRITE A REVIEW and VOUCH lock on the same page (button-roles,
- * BUTTON_GATED). Same size as the unlocked button, so nothing moves.
- */
-const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED} mt-4`;
+const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED}`;
 
 export interface MessageValidatorButtonProps {
   /** Page id of the validator — the `page_id` the composer will send. */
@@ -98,7 +93,7 @@ export function MessageValidatorButton({
     // Collapsed two-state shield — one line, no identities, no action.
     case "unavailable":
       return (
-        <p className="bcc-mono mt-4 text-[11px] tracking-[0.16em] text-cardstock-deep/70">
+        <p className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-secondary">
           {UNAVAILABLE_LINE}
         </p>
       );
@@ -118,7 +113,7 @@ export function MessageValidatorButton({
           ? `/login?callbackUrl=${encodeURIComponent(`/messages/new?to_page=${pageId}&to_kind=validator`)}`
           : null;
       return (
-        <div className="flex w-fit flex-col gap-1">
+        <>
           <button
             type="button"
             disabled
@@ -141,7 +136,7 @@ export function MessageValidatorButton({
               action.hint
             )}
           </DisabledReason>
-        </div>
+        </>
       );
     }
 
@@ -149,7 +144,7 @@ export function MessageValidatorButton({
       return (
         <Link
           href={action.href as Route}
-          className={BUTTON_CLASS}
+          className={BUTTON_ROLE.secondary}
         >
           {action.label}
         </Link>

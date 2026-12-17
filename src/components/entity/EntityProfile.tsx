@@ -2,12 +2,12 @@
  * EntityProfile — the validator / project / creator page, on the ONE shared
  * detail layout (Site Structure A §12, hero option B, Phillip 2026-11-25):
  *
- *   Announcements   validator pages: the bar, and the operator's button
  *   FileRail        FLOOR // {KIND} · @handle … FILE NNNN // OPEN
  *   DetailHeader    the card's crest (the claimer's page-image editor, as
  *                   on the hero card it replaces) · kind word · name · @handle ·
- *                   chips (UNCLAIMED) · Watch · Message · Vouch ·
- *                   Share · the card's counts
+ *                   chips (UNCLAIMED) · one row of buttons (Share · Watch ·
+ *                   Message · Vouch · Back · Report) · announcements
+ *                   (validator pages) · the card's counts
  *   ClaimCallout    unclaimed pages only, full width above the tabs, so a
  *                   claimer finds it on a phone without scrolling the feed
  *   DetailBody      EntityTabs beside the side column:
@@ -47,8 +47,7 @@ import { ClaimCallout } from "@/components/claim/ClaimCallout";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
-import { AnnouncementsPanel } from "@/components/announcements/AnnouncementsPanel";
-import { AnnouncementsTopSection } from "@/components/announcements/AnnouncementsTopSection";
+import { AnnouncementsSection } from "@/components/announcements/AnnouncementsSection";
 import {
   delegatorGroupHasContent,
   delegatorGroupsSupported,
@@ -69,6 +68,7 @@ import { AttestationRoster } from "@/components/profile/AttestationRoster";
 import { ReputationSummaryPanel } from "@/components/profile/ReputationSummaryPanel";
 import { ReviewCallout } from "@/components/review/ReviewCallout";
 import { OwnerVerificationBadge, readOwnerVerification } from "@/components/ui/OwnerVerificationBadge";
+import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import type {
   AttestationTargetKind,
@@ -208,17 +208,6 @@ export function EntityProfile({
 
   return (
     <DetailPage>
-      {/* ── Announcements — the very top of the page, above everything
-          else in it. Gated on the same capability block as the tab: absent
-          → renders nothing and fetches nothing. */}
-      {card.announcements != null && (
-        <AnnouncementsTopSection
-          pageId={card.id}
-          capabilities={card.announcements.capabilities}
-          hasAny={card.announcements.has_any ?? false}
-        />
-      )}
-
       {/* Status reads "OPEN" for claimed entities, "UNCLAIMED" for
           unclaimed ones — the same word the card ribbon and ClaimCallout use. */}
       <FileRail
@@ -268,29 +257,36 @@ export function EntityProfile({
             )}
             {/* Never-claimed validator (messaging.destination "queue", NOT
                 is_claimed): no operator behind the page, so Vouch, Back and
-                Report are not offered. Watch and Message stay.
-                The cluster gets its own full-width row under Watch and
-                Message: it is a two-column grid with a hint under each
-                button, and inline beside Watch it sprawled across the header
-                at every width (local render, 2026-12-02). */}
+                Report are not offered. Watch and Message stay. */}
             {!ownerless && (
-              <div className="basis-full">
-                <AttestationActionCluster
-                  targetKind={targetKind}
-                  targetId={card.id}
-                  canVouch={card.permissions.can_vouch}
-                  canStandBehind={card.permissions.can_stand_behind}
-                  canReport={card.permissions.can_report}
-                  viewerAttestation={card.viewer_attestation}
-                  viewerHasEndorsed={card.viewer_has_endorsed}
-                />
-              </div>
+              <AttestationActionCluster
+                targetKind={targetKind}
+                targetId={card.id}
+                canVouch={card.permissions.can_vouch}
+                canStandBehind={card.permissions.can_stand_behind}
+                canReport={card.permissions.can_report}
+                viewerAttestation={card.viewer_attestation}
+                viewerHasEndorsed={card.viewer_has_endorsed}
+              />
             )}
           </>
         }
         // Entity pages are PUBLIC: Share for every viewer, on the server's
         // own route (`card.links.self`, §A2).
         share={<ShareButton path={card.links.self} title={card.name} ariaLabel={`Share ${card.name}`} />}
+        // §4.32 — the capability block IS the gate. Absent → no section and
+        // nothing fetches. Directly above the counts; nothing to show → no gap.
+        section={
+          card.announcements != null ? (
+            <AnnouncementsSection
+              pageId={card.id}
+              validatorName={card.name}
+              capabilities={card.announcements.capabilities}
+              hasAny={card.announcements.has_any ?? false}
+              noOperator={noOperator}
+            />
+          ) : undefined
+        }
         stats={cardFaceStats(card)}
       />
 
@@ -335,28 +331,19 @@ export function EntityProfile({
             reviewsPanel={
               entityCardKind !== null ? (
                 <div className="flex flex-col gap-6">
-                  <ReviewCallout
-                    target={{ kind: "entity", pageId: card.id }}
-                    pageName={card.name}
-                    canReview={isAllowed(card.permissions, "can_review")}
-                    unlockHint={unlockHint(card.permissions, "can_review")}
-                    hasReviewed={card.viewer_has_reviewed}
-                    viewerAuthed={viewerAuthed}
-                  />
+                  {/* One item of the column, so the note stays under its button. */}
+                  <div>
+                    <ReviewCallout
+                      target={{ kind: "entity", pageId: card.id }}
+                      pageName={card.name}
+                      canReview={isAllowed(card.permissions, "can_review")}
+                      unlockHint={unlockHint(card.permissions, "can_review")}
+                      hasReviewed={card.viewer_has_reviewed}
+                      viewerAuthed={viewerAuthed}
+                    />
+                  </div>
                   <CardReviewsPanel kind={entityCardKind} cardId={card.id} cardName={card.name} />
                 </div>
-              ) : null
-            }
-            /* §4.32 — the capability block IS the gate. Absent → null → the
-               tab does not render and nothing fetches. */
-            announcementsPanel={
-              card.announcements != null ? (
-                <AnnouncementsPanel
-                  pageId={card.id}
-                  validatorName={card.name}
-                  capabilities={card.announcements.capabilities}
-                  noOperator={noOperator}
-                />
               ) : null
             }
             /* `page_stream` is the gate for reading the page feed: validator
@@ -373,14 +360,10 @@ export function EntityProfile({
               ) : awaitsClaim ? (
                 <LockedStreamPanel pageName={card.name} />
               ) : (
-                <div className="bcc-panel mx-auto max-w-2xl p-8 text-center">
-                  <h2 className="bcc-stencil text-2xl text-bcc-text">
-                    {streamEmptyState.title}
-                  </h2>
-                  <p className="mt-2 font-serif text-bcc-text-secondary">
-                    {streamEmptyState.body}
-                  </p>
-                </div>
+                <article className="bcc-panel">
+                  <PanelTitle>Activity</PanelTitle>
+                  <PanelEmpty heading={streamEmptyState.title} hint={streamEmptyState.body} />
+                </article>
               )
             }
             watchersPanel={
@@ -461,7 +444,12 @@ export function EntityProfile({
             {/* A validator page that names its chain links to that chain's staking page. */}
             {card.card_kind === "validator" && stakingPageHref(cardChainSlug(card)) !== null && (
               <SideBlock title="Staking">
-                <StakingPageLink chain={cardChainSlug(card)} />
+                {/* A 44px tap area around the line, not a 44px box: the box put
+                    uneven space above and below the block's one link. */}
+                <StakingPageLink
+                  chain={cardChainSlug(card)}
+                  className={`${HIT_AREA_44} inline-block text-[15px] text-bcc-text underline underline-offset-4 hover:text-bcc-text-safety`}
+                />
               </SideBlock>
             )}
             {/* Below the page's own facts, not first: the same words are on thousands of pages. */}
@@ -473,16 +461,19 @@ export function EntityProfile({
                 left to act on: no empty titled box. */}
             {(!ownerless || canDispute) && (
               <SideBlock title="Act on this page">
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3 pt-1">
+                  {/* One item, so the note stays under its button. */}
                   {!ownerless && (
-                    <EndorseButton
-                      pageId={card.id}
-                      pageName={card.name}
-                      canEndorse={isAllowed(card.permissions, "can_endorse")}
-                      unlockHint={card.endorse_unlock_hint}
-                      hasEndorsed={card.viewer_has_endorsed}
-                      viewerAuthed={viewerAuthed}
-                    />
+                    <div>
+                      <EndorseButton
+                        pageId={card.id}
+                        pageName={card.name}
+                        canEndorse={isAllowed(card.permissions, "can_endorse")}
+                        unlockHint={card.endorse_unlock_hint}
+                        hasEndorsed={card.viewer_has_endorsed}
+                        viewerAuthed={viewerAuthed}
+                      />
+                    </div>
                   )}
                   <DisputeCallout
                     pageId={card.id}

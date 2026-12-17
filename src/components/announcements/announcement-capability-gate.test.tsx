@@ -6,9 +6,10 @@
  * capability block, and nothing else: no client flag, no environment
  * variable, no inference from session presence or page authorship.
  *
- * These tests pin that in both directions — absent block hides the tab
- * entirely and fetches nothing, and a present-but-denying block renders
- * the read surface without the owner controls.
+ * These tests pin that in both directions — no block, no section (that half
+ * is in announcements-section.test.tsx, since the tab went on 2026-12-17),
+ * and a present-but-denying block renders the read surface without the owner
+ * controls.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -120,21 +121,8 @@ function renderPanel(capabilities: typeof OWNER_CAPABILITIES) {
   );
 }
 
-describe("the tab itself is hidden when the server sent no capability block", () => {
-  it("renders no Announcements tab when the panel is null", () => {
-    render(
-      <EntityTabs
-        backingPanel={<div />}
-        reviewsPanel={<div />}
-        activityPanel={<div />}
-        watchersPanel={<div />}
-        announcementsPanel={null}
-      />,
-    );
-    expect(screen.queryByRole("tab", { name: "Announcements" })).toBeNull();
-  });
-
-  it("renders no Announcements tab when the prop is omitted entirely", () => {
+describe("the Announcements tab", () => {
+  it("is gone: they are a section in the header now", () => {
     render(
       <EntityTabs
         backingPanel={<div />}
@@ -144,36 +132,6 @@ describe("the tab itself is hidden when the server sent no capability block", ()
       />,
     );
     expect(screen.queryByRole("tab", { name: "Announcements" })).toBeNull();
-  });
-
-  it("renders the tab only once a panel is supplied", () => {
-    render(
-      <EntityTabs
-        backingPanel={<div />}
-        reviewsPanel={<div />}
-        activityPanel={<div />}
-        watchersPanel={<div />}
-        announcementsPanel={<div>panel</div>}
-      />,
-    );
-    expect(screen.queryByRole("tab", { name: "Announcements" })).not.toBeNull();
-  });
-
-  /**
-   * The gate must be structural, not cosmetic. A hidden tab whose panel
-   * still mounted would fire announcement requests at a backend that has
-   * no such routes — turning an unbuilt feature into a wall of 404s.
-   */
-  it("fires no announcement request when the tab is absent", () => {
-    render(
-      <EntityTabs
-        backingPanel={<div />}
-        reviewsPanel={<div />}
-        activityPanel={<div />}
-        watchersPanel={<div />}
-        announcementsPanel={null}
-      />,
-    );
     expect(listAnnouncements).not.toHaveBeenCalled();
   });
 });

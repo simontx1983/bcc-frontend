@@ -97,7 +97,7 @@ describe("claim confirmation — what's next", () => {
     // The confirmation's own marker (other steps also say "yours").
     expect(await screen.findByText("✓ VERIFIED")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Visit your profile" })).toHaveAttribute("href", "/u/me");
-    expect(screen.getByText(/Post your first announcement from this page.s Announcements tab\./)).toBeInTheDocument();
+    expect(screen.getByText(/Post your first announcement from this page\./)).toBeInTheDocument();
     expect(screen.queryByText(/\/u\/null/)).toBeNull();
   });
 });

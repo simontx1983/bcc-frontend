@@ -383,12 +383,12 @@ export async function removeAnnouncementComment(
   );
 }
 
-/** How many announcements the bar may ever show (contract §4.32.4). */
+/** The most announcements this route returns (contract §4.32.4). */
 export const ROTATOR_MAX_ITEMS = 5;
 
 /**
  * GET /validators/:pageId/announcements/rotator — the bounded set the
- * announcement bar shows.
+ * page's Announcements section opens with.
  *
  * Distinct from the list route on purpose. The server owns both the
  * bound and the order: pinned first when one exists, then newest first.

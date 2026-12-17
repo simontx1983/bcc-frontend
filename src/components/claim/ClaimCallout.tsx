@@ -86,24 +86,21 @@ export function ClaimCallout({
       : null;
   return (
     <>
-      <div className="mt-6 flex flex-col gap-3">
-        <span
-          className="bcc-mono inline-flex w-fit items-center gap-2 rounded-sm px-3 py-1.5 text-[11px] tracking-[0.24em]"
-          style={{
-            color: "var(--bcc-text-safety)",
-            background: "rgb(var(--safety-rgb) / 0.10)",
-            border: "1px solid rgb(var(--safety-rgb) / 0.40)",
-          }}
-        >
+      {/* One panel for the label, the words and the button, with the corners
+          and the small mono label the page's other panels have. They stood
+          loose on the page under a square orange box (project owner,
+          2026-12-17). */}
+      <div className="bcc-panel flex flex-col gap-3 p-5 sm:p-6">
+        <p className="bcc-mono text-[11px] uppercase tracking-[0.16em] text-bcc-text-safety">
           {/* S7 (figma's audit): an unclaimable page doesn't ask "is this
               yours?" and then say it can't be claimed. Chain-neutral: the
               reason is the server's hint below. */}
           {claimableHere ? "UNCLAIMED · IS THIS YOURS?" : "UNCLAIMED · CLAIMING NOT OPEN YET"}
-        </span>
+        </p>
 
         {claimableHere ? (
           <>
-            <p className="break-words font-serif text-bcc-text-secondary">
+            <p className="max-w-3xl break-words font-serif text-[15px] leading-relaxed text-bcc-text-secondary">
               The operator hasn&apos;t verified this page yet. Do you run{" "}
               {operatorName}?{" "}
               {offersGroup
@@ -112,7 +109,7 @@ export function ClaimCallout({
             </p>
 
             {refusal !== null ? (
-              <p className="font-serif text-sm text-bcc-text-secondary">{refusal}</p>
+              <p className="max-w-3xl font-serif text-sm text-bcc-text-secondary">{refusal}</p>
             ) : viewerAuthed ? (
               <button
                 type="button"
@@ -133,7 +130,7 @@ export function ClaimCallout({
                 {/* Sign-up can't bring a new member back here (it runs
                     through email verification), so the line still says to
                     come back. */}
-                <p className="font-serif text-sm text-bcc-text-secondary">
+                <p className="max-w-3xl font-serif text-sm text-bcc-text-secondary">
                   New here? Create a free account from the sign-in page,
                   then come back to this page to claim it.
                 </p>
@@ -142,8 +139,8 @@ export function ClaimCallout({
           </>
         ) : (
           <>
-            <p className="font-serif text-bcc-text-secondary">{claimable ? NO_WALLET_FOR_CHAIN_COPY : hint}</p>
-            <p className="font-serif text-sm text-bcc-text-secondary">
+            <p className="max-w-3xl font-serif text-[15px] leading-relaxed text-bcc-text-secondary">{claimable ? NO_WALLET_FOR_CHAIN_COPY : hint}</p>
+            <p className="max-w-3xl font-serif text-sm text-bcc-text-secondary">
               Your page stays up and you don&apos;t need to do anything.
               Questions?{" "}
               <a href={`mailto:${LEGAL.legalEmail}`} className="underline">

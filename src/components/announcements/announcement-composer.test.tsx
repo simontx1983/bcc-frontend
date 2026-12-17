@@ -35,7 +35,7 @@ let onSubmit: SubmitMock;
 let onClose: () => void;
 
 beforeAll(() => {
-  // jsdom has no matchMedia; Dialog reads it through usePrefersReducedMotion.
+  // jsdom has no matchMedia.
   window.matchMedia = ((q: string) => ({
     matches: false,
     media: q,
@@ -363,11 +363,10 @@ describe("comments toggle", () => {
 });
 
 describe("accessibility and in-flight behaviour", () => {
-  it("is a labelled modal dialog", () => {
+  it("is a named form in the page, not a window over it", () => {
     renderComposer();
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog).toHaveAttribute("aria-label", "New announcement");
+    expect(screen.getByRole("form", { name: "New announcement" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("disables every input while a submission is in flight", () => {

@@ -38,6 +38,7 @@ import {
 } from "@/components/groups/membership-gate";
 import { GroupTransferOwnership } from "@/components/groups/GroupTransferOwnership";
 import { HolderLeaveConfirm, ValidatorLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useJoinHolderGroupMutation } from "@/hooks/useHolderGroups";
 import {
@@ -412,7 +413,7 @@ function SignInToJoin({ hint }: { hint: string | null }) {
       <Link
         href={signIn.href}
         onClick={signIn.onClick}
-        className="bcc-btn bcc-btn-primary min-h-[44px] shrink-0"
+        className={`${BUTTON_ROLE.primary} shrink-0`}
       >
         SIGN IN TO JOIN
       </Link>

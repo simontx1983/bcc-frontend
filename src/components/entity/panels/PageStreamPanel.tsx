@@ -2,8 +2,8 @@
 
 /**
  * PageStreamPanel — the validator page's Activity tab: the operator's
- * everyday posts, newest first. Announcements are not here; they sit at the
- * top of the page (AnnouncementsTopSection).
+ * everyday posts, newest first. Announcements are not here; they sit in the
+ * header, above the counts (AnnouncementsSection).
  *
  * Reading is public and is not tied to who operates the validator today. A
  * post keeps its place and its label after its author stops being the
@@ -34,9 +34,13 @@ import { LockedStreamPanel } from "@/components/entity/LockedStreamPanel";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { usePageFeed } from "@/hooks/useFeed";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+
+/** Posts keep their reading width; the empty and locked panels fill the tab, as every other tab's do. */
+const POSTS_COLUMN = "mx-auto w-full max-w-3xl";
 
 interface PageStreamPanelProps {
   pageId: number;
@@ -56,14 +60,16 @@ export function PageStreamPanel({
   emptyState,
 }: PageStreamPanelProps) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {canPost && (
-        <Composer
-          variant="inline"
-          hosted
-          pageId={pageId}
-          groupScopeLabel={`POST ON ${pageName.toUpperCase()}`}
-        />
+        <div className={POSTS_COLUMN}>
+          <Composer
+            variant="inline"
+            hosted
+            pageId={pageId}
+            groupScopeLabel={`POST ON ${pageName.toUpperCase()}`}
+          />
+        </div>
       )}
       <PageStreamBody
         pageId={pageId}
@@ -87,7 +93,7 @@ function PageStreamBody({
     return unclaimed ? (
       <LockedStreamPanel pageName={pageName} />
     ) : (
-      <div className="flex flex-col gap-4">
+      <div className={`${POSTS_COLUMN} flex flex-col gap-4`}>
         <Skeleton className="h-28" count={3} />
       </div>
     );
@@ -120,15 +126,15 @@ function PageStreamBody({
   if (items.length === 0 && !query.isError) {
     if (unclaimed) return <LockedStreamPanel pageName={pageName} />;
     return (
-      <div className="bcc-panel mx-auto w-full max-w-2xl p-8 text-center">
-        <h2 className="bcc-stencil text-2xl text-bcc-text">{emptyState.title}</h2>
-        <p className="mt-2 font-serif text-bcc-text-secondary">{emptyState.body}</p>
-      </div>
+      <article className="bcc-panel">
+        <PanelTitle>Activity</PanelTitle>
+        <PanelEmpty heading={emptyState.title} headingAs="h2" hint={emptyState.body} />
+      </article>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`${POSTS_COLUMN} flex flex-col gap-4`}>
       {items.map((item) => (
         <FeedItemCard key={item.id} item={item} />
       ))}

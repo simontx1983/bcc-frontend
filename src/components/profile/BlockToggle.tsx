@@ -140,7 +140,9 @@ export function BlockToggle({ profile }: BlockToggleProps) {
   //  - 44px tall (F-259's M8: it was about 30px). An important action, not
   //    a dense chip, so the 36px exception does not apply.
   return (
-    <div className="flex flex-col items-start gap-1">
+    // The button is an item of the header's row; the error is a `<p>`, which
+    // the row puts under itself (DetailLayout, HEADER_ACTIONS).
+    <>
       <button
         type="button"
         onClick={handleClick}
@@ -160,9 +162,9 @@ export function BlockToggle({ profile }: BlockToggleProps) {
             : "BLOCK"}
       </button>
       {errorMessage !== null && (
-        <span role="alert" className="bcc-mono text-[10px] text-bcc-text-error">
+        <p role="alert" className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-error">
           {errorMessage}
-        </span>
+        </p>
       )}
       <p role="status" className="sr-only">
         {notice !== null && <span key={notice.seq}>{notice.text}</span>}
@@ -183,6 +185,6 @@ export function BlockToggle({ profile }: BlockToggleProps) {
           }}
         />
       )}
-    </div>
+    </>
   );
 }

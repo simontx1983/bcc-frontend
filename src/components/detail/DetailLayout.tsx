@@ -6,7 +6,9 @@
  *
  *   rail (FileRail, the page's own)
  *   [owner banner — owner/team only, the page's own]
- *   DetailHeader — avatar · kind · name · @handle · chips · actions · stats
+ *   DetailHeader — avatar · kind · name · @handle · chips, then one row of
+ *                  buttons (Share first), their notes, an optional section
+ *                  (a validator's announcements) and the counts
  *   tabs + DetailBody — the main column beside a 300px side column; on a
  *                       phone the side blocks follow the main column
  *
@@ -37,21 +39,48 @@ export function DetailPage({ children }: { children: ReactNode }) {
 /** The 1440px container every detail section sits in. */
 export const DETAIL_CONTAINER = "mx-auto w-full max-w-[1440px] px-4 sm:px-7";
 
+/**
+ * The header's one row of buttons: Share, then the page's own actions. Every
+ * button in it is a 44px button role (`components/ui/button-roles`), centred
+ * on one line. On a phone the row wraps between whole buttons, and each line's
+ * buttons share its width, so both edges line up with the panels below. Share
+ * alone (a signed-out community page) keeps its own width. A control that
+ * brings its own small row (`data-control-row`, a Hall's) joins this one.
+ *
+ * A note never sits beside or under its own button, because there it pushed
+ * that button out of line with its neighbours (Message against Watch, project
+ * owner 2026-12-17). A control renders its note as a `<p>` right after its
+ * button, tied to it by `aria-describedby`, and this row puts every such `<p>`
+ * under the whole row: `::after` is a full-width break that starts a new line
+ * after the last button, and the notes are ordered after it.
+ */
+const HEADER_ACTIONS =
+  "mt-4 flex flex-wrap items-center gap-2 after:order-1 after:basis-full after:content-[''] " +
+  "[&_p]:order-2 [&_p]:mt-0 [&_p]:max-w-full [&_p]:pr-3 " +
+  "[&>[data-control-row]]:contents max-sm:[&>div:not(:only-child)]:grow max-sm:[&_.bcc-btn]:grow";
+
 /*
  * The header's counts strip, as static class strings so Tailwind generates
- * them. Up to three counts sit in one row at every width (a community's
+ * them. Every count is the same fixed width (8.75rem, 140px) and the box is
+ * only as wide as its counts, so one number is a small box and four still read
+ * as one strip. On a screen too narrow for that, the counts share what there
+ * is. Up to three counts sit in one row at every width (a community's
  * Posts (7d) · Active · Members reads fine at 390px). Four or more go two
  * across below sm: four in one row clipped their labels at 375px ("FOLLOW…",
  * testnet UX audit S2, when the entity page drew them in its StatsStrip).
  */
-const STATS_BASE_COLS = ["grid-cols-1", "grid-cols-2", "grid-cols-3"] as const;
+const STATS_BASE_COLS = [
+  "grid-cols-[repeat(1,minmax(0,8.75rem))]",
+  "grid-cols-[repeat(2,minmax(0,8.75rem))]",
+  "grid-cols-[repeat(3,minmax(0,8.75rem))]",
+] as const;
 const STATS_SM_COLS = [
-  "sm:grid-cols-1",
-  "sm:grid-cols-2",
-  "sm:grid-cols-3",
-  "sm:grid-cols-4",
-  "sm:grid-cols-5",
-  "sm:grid-cols-6",
+  "sm:grid-cols-[repeat(1,minmax(0,8.75rem))]",
+  "sm:grid-cols-[repeat(2,minmax(0,8.75rem))]",
+  "sm:grid-cols-[repeat(3,minmax(0,8.75rem))]",
+  "sm:grid-cols-[repeat(4,minmax(0,8.75rem))]",
+  "sm:grid-cols-[repeat(5,minmax(0,8.75rem))]",
+  "sm:grid-cols-[repeat(6,minmax(0,8.75rem))]",
 ] as const;
 
 /**
@@ -119,7 +148,7 @@ function HeaderName({ name }: { name: string }) {
 
 export function headerStatsColumns(count: number): string {
   const n = Math.max(1, Math.min(count, 6));
-  const base = n <= 3 ? STATS_BASE_COLS[n - 1] : "grid-cols-2";
+  const base = n <= 3 ? STATS_BASE_COLS[n - 1] : STATS_BASE_COLS[1];
   return `${base} ${STATS_SM_COLS[n - 1]}`;
 }
 
@@ -144,6 +173,8 @@ export function DetailHeader({
   chips,
   actions,
   share,
+  aside,
+  section,
   stats,
   backHref,
   backLabel,
@@ -167,10 +198,26 @@ export function DetailHeader({
   note?: string | null;
   /** Badges and facts that read at a glance (privacy, chain, verification). */
   chips?: ReactNode;
-  /** The page's primary actions (Join / Watch / Vouch / Message …). */
+  /**
+   * The page's actions (Join / Watch / Message / Vouch …), as buttons in the
+   * header's one row. Pass a fragment, not a wrapper: each button is an item
+   * of the row, and each note a `<p>` (see HEADER_ACTIONS).
+   */
   actions?: ReactNode;
-  /** Share, when the route offers it. */
+  /** Share, when the route offers it: the first button in the row. */
   share?: ReactNode;
+  /**
+   * A whole panel beside the identity where there's room, under it where
+   * there isn't: a community's "Your status here". It is a block, not a
+   * button, so it doesn't go in the row.
+   */
+  aside?: ReactNode;
+  /**
+   * A section between the buttons and the counts (a validator's
+   * announcements). It sets its own top margin, so one that renders nothing
+   * leaves no gap.
+   */
+  section?: ReactNode;
   /**
    * The subject's counts, the ones its card face shows
    * (`cardFaceStats(card)`), values verbatim. A stat the server couldn't
@@ -204,58 +251,62 @@ export function DetailHeader({
         </Link>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-4">
-        <div className="shrink-0">{avatar}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-5">
+        {/* From md up this column asks for the avatar, the gap and the name's
+            26rem (31.25rem in all), so an aside drops to its own row rather
+            than squeeze the name. */}
+        <div className="min-w-0 flex-1 basis-full md:basis-[31.25rem]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+            <div className="shrink-0">{avatar}</div>
 
-        {/* The name has priority. From md up the identity asks for 26rem, so
-            the actions drop to their own row rather than squeeze it, and the
-            column is a size container: the name's size follows its width. */}
-        <div className="min-w-0 flex-1 basis-[14rem] md:basis-[26rem]" style={{ containerType: "inline-size" }}>
-          {/* Share sits on the kind line, never beside the name. The margin
-              keeps the name's capitals, which rise above its tight line box,
-              clear of the button. */}
-          <div className={`flex items-center justify-between gap-3 ${share !== undefined ? "mb-1.5" : ""}`}>
-            <p
-              className="bcc-mono min-w-0"
-              style={{ fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: kindColor }}
-            >
-              {kind}
-            </p>
-            {share !== undefined && <div className="shrink-0">{share}</div>}
-          </div>
-          <h1
-            className="bcc-stencil text-[length:clamp(1.75rem,4.5vw,3.25rem)] text-bcc-text leading-[0.92]"
-            style={{ fontSize: headerNameFontSize(name) }}
-          >
-            <HeaderName name={name} />
-          </h1>
-          {handle !== "" ? (
-            <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
-              @{displayHandle(handle)}
-            </p>
-          ) : (
-            (subline ?? "") !== "" && (
-              <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
-                {subline}
+            {/* A size container: the name's size follows this column's width. */}
+            <div className="min-w-0 flex-1 basis-[14rem]" style={{ containerType: "inline-size" }}>
+              <p
+                className="bcc-mono mb-1.5 min-w-0"
+                style={{ fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: kindColor }}
+              >
+                {kind}
               </p>
-            )
+              <h1
+                className="bcc-stencil text-[length:clamp(1.75rem,4.5vw,3.25rem)] text-bcc-text leading-[0.92]"
+                style={{ fontSize: headerNameFontSize(name) }}
+              >
+                <HeaderName name={name} />
+              </h1>
+              {handle !== "" ? (
+                <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
+                  @{displayHandle(handle)}
+                </p>
+              ) : (
+                (subline ?? "") !== "" && (
+                  <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
+                    {subline}
+                  </p>
+                )
+              )}
+              {(note ?? "") !== "" && <p className="mt-2 text-[15px] leading-relaxed text-bcc-text-secondary">{note}</p>}
+              {chips !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>}
+            </div>
+          </div>
+
+          {(share !== undefined || actions !== undefined) && (
+            <div className={HEADER_ACTIONS} data-header-actions="">
+              {share}
+              {actions}
+            </div>
           )}
-          {(note ?? "") !== "" && <p className="mt-2 text-[15px] leading-relaxed text-bcc-text-secondary">{note}</p>}
-          {chips !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>}
         </div>
 
-        {actions !== undefined && (
-          // Beside the identity when there's room; its own full-width row
-          // when the identity takes the line (phones, or long actions).
-          <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">{actions}</div>
-        )}
+        {aside !== undefined && <div className="w-full md:w-auto">{aside}</div>}
       </div>
+
+      {section}
 
       {shownStats.length > 0 && (
         // The 1px gaps over a border-coloured ground draw the dividers, so
         // they stay right when four or more counts wrap to two rows.
         <dl
-          className={`mt-5 grid max-w-[640px] gap-px overflow-hidden rounded-[10px] border border-bcc-border bg-bcc-border ${headerStatsColumns(shownStats.length)}`}
+          className={`mt-5 grid w-fit max-w-full gap-px overflow-hidden rounded-[10px] border border-bcc-border bg-bcc-border ${headerStatsColumns(shownStats.length)}`}
         >
           {shownStats.map((stat, i) => (
             <div

@@ -41,12 +41,11 @@ vi.mock("@/components/entity/OperatorDescription", () => ({
 }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
-vi.mock("@/components/announcements/AnnouncementBar", () => ({ AnnouncementBar: stub("abar") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
   DelegatorGroupPanel: stub("delegators"),
 }));
-vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({
-  AnnouncementsTopSection: stub("atop"),
+vi.mock("@/components/announcements/AnnouncementsSection", () => ({
+  AnnouncementsSection: stub("atop"),
 }));
 vi.mock("@/components/entity/panels/PageStreamPanel", () => ({ PageStreamPanel: stub("pstream") }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
