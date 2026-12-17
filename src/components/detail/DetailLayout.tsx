@@ -43,7 +43,9 @@ export const DETAIL_CONTAINER = "mx-auto w-full max-w-[1440px] px-4 sm:px-7";
  * The header's one row of buttons: Share, then the page's own actions. Every
  * button in it is a 44px button role (`components/ui/button-roles`), centred
  * on one line. On a phone the row wraps between whole buttons, and each line's
- * buttons share its width, so both edges line up with the panels below.
+ * buttons share its width, so both edges line up with the panels below. Share
+ * alone (a signed-out community page) keeps its own width. A control that
+ * brings its own small row (`data-control-row`, a Hall's) joins this one.
  *
  * A note never sits beside or under its own button, because there it pushed
  * that button out of line with its neighbours (Message against Watch, project
@@ -55,7 +57,7 @@ export const DETAIL_CONTAINER = "mx-auto w-full max-w-[1440px] px-4 sm:px-7";
 const HEADER_ACTIONS =
   "mt-4 flex flex-wrap items-center gap-2 after:order-1 after:basis-full after:content-[''] " +
   "[&_p]:order-2 [&_p]:mt-0 [&_p]:max-w-full [&_p]:pr-3 " +
-  "max-sm:[&>div]:grow max-sm:[&_.bcc-btn]:grow";
+  "[&>[data-control-row]]:contents max-sm:[&>div:not(:only-child)]:grow max-sm:[&_.bcc-btn]:grow";
 
 /*
  * The header's counts strip, as static class strings so Tailwind generates

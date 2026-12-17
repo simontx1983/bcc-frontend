@@ -226,6 +226,30 @@ describe("1. DetailHeader", () => {
     expect(screen.getByRole("button", { name: "Message" })).toHaveAccessibleDescription("Sign in to send a message.");
   });
 
+  it("on a phone the buttons share each line's width, Share alone keeps its own, and a Hall's own row joins in", () => {
+    render(
+      <DetailHeader
+        avatar={null}
+        kind="VALIDATOR"
+        kindColor="x"
+        name="P"
+        handle="p"
+        share={<button type="button">Share</button>}
+      />,
+    );
+    const row = screen.getByRole("button", { name: "Share" }).closest("[data-header-actions]") as HTMLElement;
+    expect(row.className.split(" ")).toEqual(
+      expect.arrayContaining([
+        "max-sm:[&_.bcc-btn]:grow",
+        "max-sm:[&>div:not(:only-child)]:grow",
+        "[&>[data-control-row]]:contents",
+      ]),
+    );
+    expect(readFileSync(resolve(process.cwd(), "src/components/halls/HallMembershipControls.tsx"), "utf8")).toContain(
+      'data-control-row=""',
+    );
+  });
+
   it("the counts box is as wide as its counts: the same fixed width each, never stretched", () => {
     for (const count of [1, 2, 3, 4, 5, 6]) {
       const columns = headerStatsColumns(count).split(" ");

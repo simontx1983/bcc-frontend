@@ -461,7 +461,7 @@ export function EntityProfile({
                 left to act on: no empty titled box. */}
             {(!ownerless || canDispute) && (
               <SideBlock title="Act on this page">
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3 pt-1">
                   {/* One item, so the note stays under its button. */}
                   {!ownerless && (
                     <div>
