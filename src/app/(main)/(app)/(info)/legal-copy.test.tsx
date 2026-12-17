@@ -124,6 +124,7 @@ describe("the sign-in providers named on the Privacy and Cookies pages (approved
   it("Privacy names Google, X or GitHub, and not the old pair", () => {
     const t = text(<PrivacyPage />);
     expect(t).toContain("if you sign in with Google, X or GitHub, we receive");
+    expect(t).toContain("the sign-up method (password, Google, X, GitHub or wallet)");
     expect(t).not.toContain("Google or X");
   });
 
@@ -131,6 +132,7 @@ describe("the sign-in providers named on the Privacy and Cookies pages (approved
     const t = text(<CookiesPage />);
     expect(t).toContain("With Google, X or GitHub it also checks that the reply matches your request");
     expect(t).toContain("single sign-on providers (Google, X or GitHub) when you");
+    expect(t).toContain("(password, Google, X, GitHub or wallet)");
     expect(t).not.toContain("Google or X");
   });
 });

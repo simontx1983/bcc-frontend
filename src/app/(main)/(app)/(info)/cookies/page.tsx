@@ -35,7 +35,7 @@ const STORAGE: StorageRow[] = [
   { name: "Account setup notes", type: "Session storage", purpose: "The recovery email you entered during setup, and the page to take you to afterwards. Gone when you close the tab.", category: "Functional" },
   { name: "View choices", type: "Local and session storage", purpose: "Whether you view watcher lists as a list or a grid, and that you closed the communities window.", category: "Functional" },
   { name: "Notification ID", type: "Local storage", purpose: "Set only if you turn on push notifications: identifies this browser's subscription so it can be removed.", category: "Functional" },
-  { name: "Sign-up analytics marker", type: "Session storage", purpose: "Set only if you allow product analytics, when you create an account: holds which sign-up method you used (password, Google, X or wallet) until the next page, which reports it and deletes it. Also deleted when you sign out.", category: "Analytics (opt-in)" },
+  { name: "Sign-up analytics marker", type: "Session storage", purpose: "Set only if you allow product analytics, when you create an account: holds which sign-up method you used (password, Google, X, GitHub or wallet) until the next page, which reports it and deletes it. Also deleted when you sign out.", category: "Analytics (opt-in)" },
   { name: "PostHog analytics (ph_…)", type: "Cookie, local and session storage", purpose: "Set only if you allow product analytics: an analytics identifier and session state used by PostHog. Cleared when you turn analytics off, apart from a small marker PostHog keeps to record that analytics is off.", category: "Analytics (opt-in)" },
 ];
 
