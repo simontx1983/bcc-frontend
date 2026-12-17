@@ -47,6 +47,7 @@ import {
 import { LandingReveal } from "@/components/landing/LandingReveal";
 import { StepFooter } from "@/components/onboarding/StepFooter";
 import { RecoveryEmailForm, recoveryChainOptions } from "@/components/settings/RecoveryEmail";
+import { FIELD_INPUT_CLASS } from "@/components/ui/field-classes";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import { resendVerification, verifyEmail } from "@/lib/api/auth-endpoints";
@@ -476,7 +477,7 @@ function PendingCodeForm({
       </p>
 
       {askForEmail && (
-        <div>
+        <div className="max-w-[26rem]">
           <label className="bcc-onb-field-label" htmlFor="onb-recovery-address">
             Email
           </label>
@@ -490,8 +491,7 @@ function PendingCodeForm({
             autoComplete="email"
             placeholder="you@example.com"
             disabled={busy}
-            style={TAP_TARGET}
-            className="w-full max-w-[26rem] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className={FIELD_INPUT_CLASS}
           />
         </div>
       )}
