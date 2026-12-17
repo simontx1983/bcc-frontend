@@ -52,6 +52,7 @@ describe("/cookies", () => {
       expect.arrayContaining([
         "Sign-in return address",
         "Sign-in and email steps",
+        "Sign-in sync",
         "Theme preference",
         "Recent searches",
         "Tours and setup progress",
