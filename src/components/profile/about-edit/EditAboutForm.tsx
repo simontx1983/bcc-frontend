@@ -318,25 +318,25 @@ export function EditAboutForm({
             "Groups · N" line on a typed backend, "Groups" on an untyped
             one (the review agent on #295). */}
         <EditSectionCard
-          label={groupsTyped ? "Operator / Projects" : "Groups"}
+          label={groupsTyped ? "Operator / Projects" : "Communities"}
           count={groupsTyped ? undefined : groups.length}
           testId="edit-card-groups"
           toggle={toggleFor("show_groups_on_profile")}
         >
-          {groupsTyped && <h3 className={KEY_CLASS}>Groups · {groups.length}</h3>}
+          {groupsTyped && <h3 className={KEY_CLASS}>Communities · {groups.length}</h3>}
           <div className={groupsTyped ? "mt-2" : undefined}>
             {groups.length > 0 ? (
               <MembershipRows rows={groups} layout="stacked" />
             ) : (
-              <p className={NOTE_CLASS}>No other groups to show.</p>
+              <p className={NOTE_CLASS}>No other communities to show.</p>
             )}
           </div>
           <p className={`${NOTE_CLASS} mt-3`}>
-            This switch covers your groups that aren&apos;t Halls. Your Halls stay on your
+            This switch covers your communities that aren&apos;t Halls. Your Halls stay on your
             profile either way.
           </p>
           <Link href={"/communities" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
-            + Add a group
+            + Add a community
           </Link>
         </EditSectionCard>
 

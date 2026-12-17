@@ -15,14 +15,13 @@
  * don't lock each other out.
  *
  * Visual: hi-vis safety-orange outline + ✓ stencil corner stamp on
- * selected tiles, faint cardstock-edge border on unselected. Brutalist
- * grid — sharp corners, dashed dividers, mono labels.
+ * selected tiles, the theme border on unselected. Dashed dividers and
+ * mono labels.
  *
- * Colour families (#201): the tiles are fixed paper, so their text uses
- * the fixed ink tokens. Everything else sits on the shared Dialog panel,
- * which flips with the theme, so that chrome uses the theme-aware
- * --bcc-text* / --bcc-border tokens. Fixed ink on the panel is dark-on-
- * dark in the dark theme.
+ * Colours (#201): the tiles and everything around them sit on the shared
+ * Dialog panel, which flips with the theme, so all of it uses the
+ * theme-aware --bcc-text* / --bcc-border tokens. Only what is drawn over
+ * an image (the busy veil and the corner stamp) keeps a fixed colour.
  *
  * The "REFRESH HOLDINGS" button bypasses the HoldingsService transient
  * (via GET ?force=1) and seeds the same cached query slot the modal is
@@ -229,7 +228,7 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
         <button
           type="button"
           onClick={onClose}
-          className="bcc-stencil bg-ink px-5 py-2.5 text-[12px] tracking-[0.2em] text-cardstock transition hover:bg-blueprint motion-reduce:transition-none"
+          className="bcc-btn bcc-btn-primary"
         >
           DONE
         </button>
@@ -338,16 +337,15 @@ function NftTile({
       aria-label={`${selected ? "Remove" : "Add"} ${fallbackTitle} ${selected ? "from" : "to"} your showcase${unverifiedCollection ? " (collection's community not yet activated)" : ""}`}
       onClick={onToggle}
       disabled={disabled || pending}
-      className="bcc-paper-ground group relative block w-full overflow-hidden border-2 text-left transition motion-reduce:transition-none"
+      className="group relative block w-full overflow-hidden rounded-md border-2 bg-bcc-surface-raised text-left transition motion-reduce:transition-none"
       style={{
-        borderColor: selected ? "var(--safety)" : "rgb(var(--ink-rgb) / 0.18)",
-        background: "var(--paper)",
+        borderColor: selected ? "var(--safety)" : "var(--bcc-border)",
         opacity: disabled ? 0.5 : 1,
         cursor: disabled || pending ? "wait" : "pointer",
       }}
     >
       <div
-        className="relative aspect-square w-full bg-cardstock-deep/30"
+        className="relative aspect-square w-full bg-bcc-surface-hover"
         aria-hidden
       >
         {/* F-165: gateway → ipfs.io fallback → token-number placeholder. */}
@@ -360,10 +358,7 @@ function NftTile({
           className="h-full w-full object-cover"
           placeholder={
             <div className="flex h-full w-full items-center justify-center">
-              <span
-                className="bcc-stencil text-3xl"
-                style={{ color: "var(--cardstock-deep)" }}
-              >
+              <span className="bcc-stencil text-3xl text-bcc-text-secondary">
                 №{item.token_id.length > 4 ? item.token_id.slice(0, 4) : item.token_id}
               </span>
             </div>
@@ -405,9 +400,9 @@ function NftTile({
         )}
       </div>
 
-      <div className="border-t border-ink/10 px-3 py-2">
+      <div className="border-t border-bcc-border px-3 py-2">
         <p
-          className="bcc-stencil text-ink"
+          className="bcc-stencil text-bcc-text"
           style={{
             fontSize: "13px",
             lineHeight: 1.1,
@@ -420,7 +415,7 @@ function NftTile({
           {fallbackTitle}
         </p>
         <p
-          className="bcc-mono mt-1 text-ink-ghost"
+          className="bcc-mono mt-1 text-bcc-text-secondary"
           style={{ fontSize: "9px", letterSpacing: "0.18em" }}
         >
           {collection !== "" && collection !== fallbackTitle

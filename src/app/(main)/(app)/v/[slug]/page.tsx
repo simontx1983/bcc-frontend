@@ -79,7 +79,7 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
 
   // A visitor lands on Backing (EntityTabs' default), but the roster fetches
   // client-side and renders its empty-state copy while `data` is undefined —
-  // so a validator WITH attestations said "No attestations on file yet" for
+  // so a validator WITH attestations invited a first vouch for
   // the whole round-trip, and that is what crawlers saw. Read the first page
   // here and seed React Query with it.
   //

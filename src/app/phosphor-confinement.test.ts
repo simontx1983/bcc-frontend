@@ -464,6 +464,11 @@ describe("verified text is never composited over a verified tint", () => {
       verified: 2,
       ground: 2,
     },
+    "components/groups/GroupMembershipStrip.tsx": {
+      why: "the MEMBER pill is verified text with no fill, on the .bcc-panel surface; surface-hover fills the GUEST and NOT A MEMBER pills",
+      verified: 1,
+      ground: 2,
+    },
     "components/profile/about/AboutSections.tsx": {
       why: "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
       verified: 1,

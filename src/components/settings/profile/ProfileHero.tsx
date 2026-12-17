@@ -52,6 +52,7 @@
  */
 
 import Image from "next/image";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -551,7 +552,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
         {/* Cover banner */}
         <div
           data-bcc-hero="cover"
-          className="relative h-28 w-full overflow-hidden bg-cardstock-deep md:h-36"
+          className="relative h-28 w-full overflow-hidden bg-bcc-surface-hover md:h-36"
           style={{ aspectRatio: "3 / 1" }}
         >
           {hasCover && isWpMediaUrl(confirmed.cover_photo_url ?? "") ? (
@@ -576,8 +577,8 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
               style={{ objectPosition }}
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-cardstock-deep to-cardstock-edge">
-              <span className="bcc-mono text-[10px] tracking-[0.2em] text-ink-soft">
+            <div className="flex h-full w-full items-center justify-center">
+              <span className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary">
                 NO COVER PHOTO
               </span>
             </div>
@@ -590,7 +591,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
           data-bcc-hero="avatar"
           className="absolute -bottom-12 left-6 md:left-8"
         >
-          <div className="relative h-24 w-24 overflow-hidden border-4 border-cardstock bg-cardstock-deep shadow-md md:h-28 md:w-28">
+          <div className="relative h-24 w-24 overflow-hidden border-4 border-bcc-surface bg-bcc-surface-hover shadow-md md:h-28 md:w-28">
             {hasAvatar && isWpMediaUrl(confirmed.avatar_url) ? (
               <Image
                 src={confirmed.avatar_url}
@@ -609,8 +610,8 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-cardstock-deep">
-                <span className="bcc-stencil text-3xl text-ink-soft">
+              <div className="flex h-full w-full items-center justify-center">
+                <span className="bcc-stencil text-3xl text-bcc-text-secondary">
                   {(confirmed.display_name[0] ?? "?").toUpperCase()}
                 </span>
               </div>
@@ -799,7 +800,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                  * Each line starts with `*` so the colour-token hook, which
                  * skips only lines that begin with a comment marker, reads
                  * the hex values above as prose (#210). */
-                className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text underline underline-offset-2 hover:no-underline"
+                className={`bcc-mono text-[10px] tracking-[0.18em] text-bcc-text underline underline-offset-2 hover:no-underline ${HIT_AREA_44}`}
               >
                 EDIT
               </button>

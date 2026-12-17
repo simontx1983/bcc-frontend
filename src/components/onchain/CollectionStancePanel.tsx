@@ -46,7 +46,7 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
   const panel = useCollectionStancePanel();
 
   if (panel.isPending) {
-    return <p className="bcc-mono text-cardstock-deep">Reading your collections…</p>;
+    return <p className="bcc-mono text-bcc-text-secondary">Reading your collections…</p>;
   }
 
   const failure = panel.isError ? (
@@ -90,7 +90,7 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
   if (items.length === 0) {
     if (holdingsStatus === "unavailable") {
       return (
-        <p className="font-serif italic text-ink-soft">
+        <p className="font-serif italic text-bcc-text-secondary">
           Collection holdings are temporarily unavailable. Please try again later.
         </p>
       );
@@ -98,14 +98,14 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
 
     if (holdingsStatus === "partial") {
       return (
-        <p className="font-serif italic text-ink-soft">
+        <p className="font-serif italic text-bcc-text-secondary">
           We couldn&rsquo;t finish checking all of your linked wallets. Try again later.
         </p>
       );
     }
 
     return (
-      <p className="font-serif italic text-ink-soft">
+      <p className="font-serif italic text-bcc-text-secondary">
         {holdingsStatus === "complete"
           ? "No verified collections were detected in your linked wallets."
           : "No collections detected in your linked wallets yet."}
@@ -122,7 +122,7 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
           here was proven. The notice says only that the list may be short —
           never which wallet, which chain, or what went wrong. */}
       {holdingsStatus === "partial" && (
-        <p role="status" className="font-serif italic text-ink-soft">
+        <p role="status" className="font-serif italic text-bcc-text-secondary">
           Some linked wallets could not be fully checked.
         </p>
       )}
@@ -130,7 +130,7 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
       {!compact && (
         <header>
           <p className="bcc-mono text-bcc-text-safety">YOUR COLLECTIONS //</p>
-          <p className="mt-1 max-w-prose font-serif text-ink-soft">
+          <p className="mt-1 max-w-prose font-serif text-bcc-text-secondary">
             These came from your linked wallets. Join the communities that
             are live, raise your hand for the ones that aren&rsquo;t, and
             flag anything that was airdropped junk.
@@ -179,15 +179,14 @@ function StanceRow({ item }: { item: CollectionStancePanelItem }) {
 
   return (
     <div
-      className="bcc-paper-ground flex items-center gap-3 border-2 px-3 py-2"
+      className="flex items-center gap-3 rounded-md border bg-bcc-surface-raised px-3 py-2"
       style={{
-        borderColor: flaggedSpam ? "rgb(var(--bcc-flag-rgb) / 0.5)" : "rgb(var(--ink-rgb) / 0.18)",
-        background: "var(--paper)",
+        borderColor: flaggedSpam ? "rgb(var(--bcc-flag-rgb) / 0.5)" : "var(--bcc-border)",
         opacity: flaggedSpam ? 0.75 : 1,
       }}
     >
       <div
-        className="h-12 w-12 shrink-0 overflow-hidden bg-cardstock-deep/30"
+        className="h-12 w-12 shrink-0 overflow-hidden bg-bcc-surface-hover"
         aria-hidden
       >
         {/* F-165: gateway → ipfs.io fallback → empty tile. */}
@@ -203,11 +202,11 @@ function StanceRow({ item }: { item: CollectionStancePanelItem }) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="bcc-stencil truncate text-ink" style={{ fontSize: "14px" }}>
+        <p className="bcc-stencil truncate text-bcc-text" style={{ fontSize: "14px" }}>
           {displayName}
         </p>
         <p
-          className="bcc-mono text-ink-ghost"
+          className="bcc-mono text-bcc-text-secondary"
           style={{ fontSize: "9px", letterSpacing: "0.16em" }}
         >
           {item.state === "live"
@@ -241,7 +240,7 @@ function StanceRow({ item }: { item: CollectionStancePanelItem }) {
               type="button"
               onClick={() => run(() => join.mutateAsync(item.group_id as number))}
               disabled={busy || flaggedSpam}
-              className="bcc-stencil border-2 border-ink px-3 py-1.5 text-[11px] tracking-[0.16em] text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50 motion-reduce:transition-none"
+              className="bcc-btn bcc-btn-outline bcc-btn-sm"
             >
               {join.isPending ? "JOINING…" : "JOIN THIS COMMUNITY →"}
             </button>
@@ -258,12 +257,7 @@ function StanceRow({ item }: { item: CollectionStancePanelItem }) {
               )
             }
             disabled={busy || flaggedSpam}
-            className="bcc-stencil border-2 px-3 py-1.5 text-[11px] tracking-[0.16em] transition disabled:opacity-50 motion-reduce:transition-none"
-            style={
-              onWaitlist
-                ? { borderColor: "var(--blueprint)", background: "var(--blueprint)", color: "var(--cardstock)" }
-                : { borderColor: "var(--ink)", color: "var(--ink)" }
-            }
+            className={`bcc-btn bcc-btn-sm ${onWaitlist ? "bcc-btn-primary" : "bcc-btn-outline"}`}
           >
             {setStance.isPending || clearStance.isPending
               ? "SAVING…"
@@ -285,7 +279,7 @@ function StanceRow({ item }: { item: CollectionStancePanelItem }) {
           }
           disabled={busy}
           className="bcc-mono text-[10px] tracking-[0.14em] underline-offset-2 transition hover:underline disabled:opacity-50 motion-reduce:transition-none"
-          style={{ color: flaggedSpam ? "var(--bcc-flag)" : "var(--ink-soft)" }}
+          style={{ color: flaggedSpam ? "var(--bcc-flag)" : "var(--bcc-text-secondary)" }}
         >
           {flaggedSpam ? "⚑ REPORTED AS SPAM — UNDO" : "REPORT AS SPAM"}
         </button>

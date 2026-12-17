@@ -191,8 +191,8 @@ const PANELS: PanelCase[] = [
     setFailed: (c) => (state.userGroups = failed(c, "userGroups")),
     setEmpty: () =>
       (state.userGroups = ok({ hidden: false, items: [] }, "userGroups")),
-    message: /groups are temporarily unavailable/i,
-    emptyCopy: /group/i,
+    message: /communities are temporarily unavailable/i,
+    emptyCopy: /communit/i,
   },
   {
     name: "ReviewsPanel",

@@ -17,12 +17,11 @@ describe("the guide list", () => {
   });
 
   it("marks Education on the page and its guides, and nowhere else", () => {
-    for (const path of ["/education", "/what-is-a-validator", "/staking/cosmos", "/staking/akash"]) {
+    for (const path of ["/education", "/what-is-a-validator", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
       expect(isEducationPath(path), path).toBe(true);
       expect(isNavActive("/education", path), path).toBe(true);
     }
-    // /for-validators keeps its own layout; the others aren't guides.
-    for (const path of ["/for-validators", "/staking/xyz", "/education/x", "/explore", "/"]) {
+    for (const path of ["/who-we-are", "/terms", "/staking/xyz", "/education/x", "/explore", "/"]) {
       expect(isEducationPath(path), path).toBe(false);
     }
   });

@@ -319,7 +319,7 @@ describe("EntityProfile Backing empty state", () => {
   it("on a claimed validator keeps the original copy", () => {
     renderProfile(card({ messaging: { destination: "operator", operator: null } }));
     expect(screen.getByTestId("roster").textContent).toBe(
-      "No attestations on file yet. Be the first to vouch.",
+      "No vouches yet. Be the first to vouch.",
     );
   });
 });

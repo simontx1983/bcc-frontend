@@ -52,8 +52,7 @@ export function DisputeCallout({
         type="button"
         onClick={() => setOpen(true)}
         title={`Open a dispute against a downvote on ${pageName}.`}
-        className="bcc-stencil mt-3 w-fit rounded-sm bg-cardstock px-4 py-2 text-[11px] tracking-[0.2em] text-ink ring-1 ring-cardstock-edge transition hover:bg-cardstock-deep"
-        style={{ boxShadow: "inset 0 -3px 0 var(--safety)" }}
+        className="bcc-btn bcc-btn-outline bcc-btn-sm mt-3 w-fit"
       >
         OPEN A DISPUTE
       </button>

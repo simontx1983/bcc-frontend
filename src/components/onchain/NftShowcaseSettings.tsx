@@ -7,10 +7,8 @@
  * button that opens <NftPickerModal>. The list re-fetches automatically
  * on save/delete because the modal invalidates the same query key root.
  *
- * Visual: the whole section sits inside a bcc-panel cream surface so
- * dark `text-ink` body copy stays readable on the concrete page
- * background (CommunitiesList uses the same pattern). Tiles render on
- * the brighter `bcc-paper` tone for a subtle two-tone hierarchy.
+ * Visual: a `bcc-panel` with the tiles one surface step up, all theme
+ * colours.
  *
  * Per-tile MOVE UP / MOVE DOWN buttons set display_order via the
  * `POST /nft-selections/reorder` endpoint with an optimistic cache
@@ -23,6 +21,7 @@
  * Per-tile remove is still deferred to the picker modal.
  */
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BccApiError } from "@/lib/api/types";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -80,16 +79,16 @@ export function NftShowcaseSettings() {
   return (
     <>
       <div className="bcc-panel p-5 md:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-dashed border-ink/15 pb-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-dashed border-bcc-border pb-3">
           <p className="bcc-mono text-bcc-text-secondary">
             {list.isSuccess
               ? `ON FLOOR // ${list.data.items.length} ${list.data.items.length === 1 ? "ITEM" : "ITEMS"}`
-              : "ON FLOOR //"}
+              : null}
           </p>
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="bcc-stencil bg-ink px-4 py-2 text-[11px] tracking-[0.2em] text-cardstock transition hover:bg-blueprint motion-reduce:transition-none"
+            className={`bcc-btn bcc-btn-outline bcc-btn-sm ml-auto ${HIT_AREA_44}`}
           >
             EDIT SHOWCASE
           </button>
@@ -196,10 +195,9 @@ function ShowcaseTile({
 
   return (
     <article
-      className="bcc-paper-ground group relative block w-full overflow-hidden border-2 border-bcc-border/15 focus-within:border-bcc-border/40"
-      style={{ background: "var(--paper)" }}
+      className="group relative block w-full overflow-hidden rounded-md border border-bcc-border bg-bcc-surface-raised focus-within:border-bcc-border-strong"
     >
-      <div className="relative aspect-square w-full bg-cardstock-deep/30">
+      <div className="relative aspect-square w-full bg-bcc-surface-hover">
         {/* F-165: gateway → ipfs.io fallback → token-number placeholder. */}
         <FallbackImg
           src={item.image_url}
@@ -210,10 +208,7 @@ function ShowcaseTile({
           className="h-full w-full object-cover"
           placeholder={
             <div className="flex h-full w-full items-center justify-center">
-              <span
-                className="bcc-stencil text-3xl"
-                style={{ color: "var(--cardstock-deep)" }}
-              >
+              <span className="bcc-stencil text-3xl text-bcc-text-secondary">
                 №{item.token_id.length > 4 ? item.token_id.slice(0, 4) : item.token_id}
               </span>
             </div>
@@ -226,13 +221,13 @@ function ShowcaseTile({
           touching a pointer. Disabled at list endpoints so the user
           gets immediate first-tile / last-tile feedback.
         */}
-        <div className="absolute left-2 top-2 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+        <div className="absolute left-2 top-2 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:right-2 [@media(hover:none)]:flex-row [@media(hover:none)]:flex-wrap [@media(hover:none)]:opacity-100">
           <button
             type="button"
             onClick={onMoveUp}
             disabled={!canMoveUp}
             aria-label={`Move ${fallbackTitle} up`}
-            className="bcc-mono border border-ink/30 bg-cardstock/95 px-2 py-0.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-cardstock disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className="bcc-mono border border-bcc-border-strong bg-bcc-surface px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none [@media(hover:none)]:min-h-[44px]"
           >
             ↑ UP
           </button>
@@ -241,16 +236,16 @@ function ShowcaseTile({
             onClick={onMoveDown}
             disabled={!canMoveDown}
             aria-label={`Move ${fallbackTitle} down`}
-            className="bcc-mono border border-ink/30 bg-cardstock/95 px-2 py-0.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-cardstock disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className="bcc-mono border border-bcc-border-strong bg-bcc-surface px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none [@media(hover:none)]:min-h-[44px]"
           >
             ↓ DOWN
           </button>
         </div>
       </div>
 
-      <div className="border-t border-ink/10 px-3 py-2">
+      <div className="border-t border-bcc-border px-3 py-2">
         <p
-          className="bcc-stencil text-ink"
+          className="bcc-stencil text-bcc-text"
           style={{
             fontSize: "13px",
             lineHeight: 1.1,
@@ -263,7 +258,7 @@ function ShowcaseTile({
           {fallbackTitle}
         </p>
         <p
-          className="bcc-mono mt-1 text-ink-ghost"
+          className="bcc-mono mt-1 text-bcc-text-secondary"
           style={{ fontSize: "9px", letterSpacing: "0.18em" }}
         >
           {collection !== "" && collection !== fallbackTitle
@@ -276,7 +271,7 @@ function ShowcaseTile({
             href={item.explorer_url}
             target="_blank"
             rel="noreferrer noopener"
-            className="bcc-mono mt-1 inline-block text-blueprint underline-offset-2 hover:underline"
+            className="bcc-mono mt-1 inline-block text-bcc-accent-text underline-offset-2 hover:underline"
             style={{ fontSize: "9px", letterSpacing: "0.18em" }}
           >
             VIEW ON CHAIN ↗
@@ -296,23 +291,23 @@ function ShowcaseTile({
 
 function ShowcaseEmpty() {
   return (
-    <div className="border-2 border-dashed border-ink/30 bg-paper p-6 text-center">
+    <div className="rounded-md border-2 border-dashed border-bcc-border p-6 text-center">
       <p className="bcc-mono text-bcc-text-safety">EMPTY FLOOR</p>
-      <p className="bcc-stencil mt-2 text-2xl text-ink">
+      <p className="bcc-stencil mt-2 text-2xl text-bcc-text">
         Nothing on display yet.
       </p>
       <p
-        className="mx-auto mt-3 max-w-md font-serif italic text-ink-soft"
+        className="mx-auto mt-3 max-w-md font-serif italic text-bcc-text-secondary"
         style={{ fontSize: "14px", lineHeight: 1.55 }}
       >
-        Hit <span className="bcc-mono text-ink">EDIT SHOWCASE</span> to
+        Hit <span className="bcc-mono text-bcc-text">EDIT SHOWCASE</span> to
         pick NFTs from any wallet you&rsquo;ve linked. No wallets yet?
         Link one first and your holdings will show up in the picker.
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/u/me?tab=account"
-          className="bcc-stencil border-2 border-ink px-4 py-2 text-[11px] tracking-[0.2em] text-ink transition hover:bg-ink hover:text-cardstock motion-reduce:transition-none"
+          className={`bcc-btn bcc-btn-outline bcc-btn-sm ${HIT_AREA_44}`}
         >
           LINK A WALLET →
         </Link>

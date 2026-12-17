@@ -155,7 +155,7 @@ export function LivingHeader({ living, progression, hideEmptyShiftFallback }: Li
             {/* A value readout, so primary text. */}
             <span className="text-bcc-text">{pct}%</span>
           </div>
-          <div className="relative h-3 border border-cardstock/25 bg-concrete-hi">
+          <div className="relative h-3 border border-bcc-border bg-concrete-hi">
             {/* Phosphor fill */}
             <div
               className="absolute inset-y-0 left-0"

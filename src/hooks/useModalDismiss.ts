@@ -143,8 +143,7 @@ export function useModalDismiss(
  * Escape and an outside click close it, and focus returns to the trigger
  * unless a link is navigating.
  *
- * Used by the phone menu (MainOffcanvas, UI audit B-04) and the legal
- * pages' phone menu (LegalTabsMobile).
+ * Used by the phone menu (MainOffcanvas, UI audit B-04).
  */
 export function ModalDismiss({
   panelRef,

@@ -267,8 +267,8 @@ describe("counterToneClass still behaves as E4 pinned it", () => {
 describe("E5 — no paper ancestry, verified structurally", () => {
   it("the cardstock-adjacent cases are ternary SIBLINGS, not ancestors", () => {
     // This exact shape produced the audit's false positives. Pinning it
-    // means the distinction is asserted, not assumed: the cardstock branch
-    // is the ENABLED one, and muted lives on a theme surface beside it.
+    // means the distinction is asserted, not assumed: the fixed-colour or
+    // accent fill is the ENABLED branch, muted is on a theme surface.
     const PAIRS = [
       [`${B}/BlogComposer.tsx`, "canSubmit"],
       [MODAL, "canSubmit"],
@@ -281,9 +281,11 @@ describe("E5 — no paper ancestry, verified structurally", () => {
       const m = re.exec(src);
       expect(m, `${file}: expected a two-branch ternary on ${predicate}`).not.toBeNull();
       const [enabled, disabled] = [m?.[1] ?? "", m?.[2] ?? ""];
-      const cardstock = enabled.includes("cardstock") ? enabled : disabled;
-      const muted = enabled.includes("text-bcc-text-muted") ? enabled : disabled;
-      expect(cardstock).not.toBe(muted); // different branches of one ternary
+      // Filled when it works (accent, or ink on the dispute modal's paper),
+      // muted when it does not. Two branches of one ternary.
+      expect(enabled).toMatch(/\bbg-(?:bcc-accent|ink)\b/);
+      expect(enabled).not.toMatch(/cursor-not-allowed|cursor-wait/);
+      const muted = disabled;
       expect(muted).toMatch(/cursor-not-allowed|cursor-wait/);
       expect(muted).toContain("bg-bcc-surface-active"); // a THEME token
       expect(muted).not.toContain("cardstock");

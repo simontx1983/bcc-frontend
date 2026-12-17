@@ -98,7 +98,7 @@ export function CommunitiesList() {
       <CommunitiesSection
         eyebrow="YOUR COMMUNITIES"
         title="Joined"
-        blurb="Communities you're currently a member of. Leaving records a 90-day cooldown so the auto-join sweep doesn't re-add you."
+        blurb="Communities you're currently a member of. If you leave one, we won't add you back for 90 days."
         items={joined}
         emptyCopy="You haven't joined any holder communities yet. Eligible communities — if any — are listed below." /* cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence */
         renderRow={holderRow}
@@ -167,7 +167,7 @@ function AutoJoinPreference() {
       <SettingsSectionHeader
         eyebrow="AUTO-JOIN"
         title="Join eligible communities automatically"
-        blurb="When ON, the daily reconcile sweep enrolls you in any community where you hold the gating NFT. Toggle it now and we'll catch you up immediately — no waiting for the cron tick."
+        blurb="When on, we add you to any community whose NFT you hold. We check once a day, and right away when you turn it on."
       />
       <div className="bcc-panel mt-4 flex items-center justify-between gap-4 px-5 py-4">
         <div className="min-w-0">
@@ -245,12 +245,6 @@ export function CommunitiesSection<T extends { group_id: number }>({
 
       {items.length === 0 ? (
         <div className="bcc-panel mt-4 p-6">
-          <p
-            className="bcc-mono mb-3 text-bcc-text-safety"
-            style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-          >
-            NONE ON FILE
-          </p>
           <p className="font-serif italic text-bcc-text-secondary">{emptyCopy}</p>
         </div>
       ) : (
