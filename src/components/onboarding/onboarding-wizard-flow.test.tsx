@@ -14,9 +14,13 @@
  * unmocked test passes locally and fails only on the runner.
  */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isValidStep } from "@/lib/onboarding/steps";
 
 vi.mock("@/lib/env", () => ({
@@ -281,6 +285,19 @@ describe("every step ends in the same button row", () => {
       renderWizard(step);
       expect(btn(/^skip/i).parentElement, step).toHaveClass("bcc-onb-foot-end");
     }
+  });
+
+  it("puts a main button that wraps on top, and Tab follows what is seen where the browser can", () => {
+    const css = stripComments(
+      readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8"),
+      "globals.css",
+    );
+    const rules = css.match(/^[^\n{}]*\.bcc-onb-foot[^{}]*\{[^}]*\}/gm) ?? [];
+    const row = rules.filter((r) => /flex-wrap:/.test(r));
+    expect(row).toHaveLength(1);
+    // One without the other would part the two orders again.
+    expect(row[0]).toMatch(/flex-wrap:\s*wrap-reverse;/);
+    expect(row[0]).toMatch(/reading-flow:\s*flex-visual;/);
   });
 });
 

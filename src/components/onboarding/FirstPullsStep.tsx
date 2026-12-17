@@ -14,7 +14,8 @@
  *
  * The grid opens with two cards and a "View more" for the rest, so a
  * member who only wants to move on finds Continue without a long scroll.
- * A watched card is always shown, so a choice can always be undone here.
+ * A watched card is always shown, so a choice can always be undone here,
+ * even when another chain's answer no longer lists it.
  *
  * Restyled onto the `bcc-onb-*` page-chrome namespace. The suggestion
  * cards keep their own tier tokens (trading-card faces are the sanctioned
@@ -235,7 +236,19 @@ function SuggestionsBody({ result, pulls, isUpdating, opened, onOpenedChange }: 
   const data = result.data;
   if (data === undefined) return null;
 
-  const allCards = flattenSuggestions(data);
+  // The answer's cards, then any the member chose (or is saving, or failed
+  // to save) that this answer leaves out: another chain re-ranks them.
+  const offered = flattenSuggestions(data);
+  const offeredKeys = new Set(offered.map(cardKey));
+  const keptCards = pulls.touchedCards.filter(
+    (card) =>
+      !offeredKeys.has(cardKey(card)) &&
+      (pulls.isPulled(card) ||
+        pulls.isPending(card.id) ||
+        pulls.errorFor(card.id) !== null ||
+        opened.keys.has(cardKey(card))),
+  );
+  const allCards = [...offered, ...keptCards];
 
   // An empty answer for the PREVIOUS chip says nothing about the new one.
   if (allCards.length === 0 && isUpdating) {
@@ -256,8 +269,8 @@ function SuggestionsBody({ result, pulls, isUpdating, opened, onOpenedChange }: 
 
   const isShown = (card: Card, index: number) =>
     index < FIRST_CARDS || opened.keys.has(cardKey(card)) || pulls.isPulled(card);
-  const shown = allCards.filter(isShown);
-  const hidden = allCards.filter((card, index) => !isShown(card, index));
+  const shown = [...offered.filter(isShown), ...keptCards];
+  const hidden = offered.filter((card, index) => !isShown(card, index));
 
   const viewMore = (event: React.MouseEvent<HTMLButtonElement>) => {
     const added = hidden.slice(0, MORE_CARDS).map(cardKey);
