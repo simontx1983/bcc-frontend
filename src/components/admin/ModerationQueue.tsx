@@ -664,7 +664,7 @@ function KeyboardHint({ onOpenOverlay }: KeyboardHintProps) {
         className="inline-flex min-h-6 items-center gap-1.5 hover:text-bcc-text"
         aria-label="Open keyboard-shortcut help"
       >
-        <kbd className="border rounded-bcc-md border-bcc-border px-1.5 py-0.5 text-[10px] not-italic">?</kbd>
+        <kbd className="rounded-bcc-md border border-bcc-border px-1.5 py-0.5 text-[10px] not-italic">?</kbd>
         <span>shortcuts</span>
       </button>
     </div>

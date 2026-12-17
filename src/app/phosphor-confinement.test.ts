@@ -509,7 +509,7 @@ describe("verified text is never composited over a verified tint", () => {
       "border border-verified/60 text-verified hover:bg-bcc-surface-raised",
     );
     const wallets = read("src/components/settings/WalletsSection.tsx");
-    expect(wallets).toContain('<span className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">');
+    expect(wallets).toContain('<span className="bcc-mono rounded-full border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">');
     expect(wallets).toContain('<p className="bcc-mono text-[11px] text-bcc-text">');
   });
 

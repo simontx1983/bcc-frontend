@@ -723,7 +723,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                     setNameError(null);
                   }
                 }}
-                className="bcc-stencil w-64 rounded-[4px] border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-2xl text-bcc-text focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
+                className="bcc-stencil w-64 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-2xl text-bcc-text focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
               />
               <button
                 type="submit"

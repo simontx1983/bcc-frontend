@@ -821,7 +821,7 @@ function InlineStatusComposer({
             {/* The photo is being made to fit: the comment box's waiting
                 tile, in the preview's own 96px square. */}
             {preparingPhoto && (
-              <div className="flex h-24 w-24 items-center justify-center rounded-sm border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
+              <div className="flex h-24 w-24 items-center justify-center rounded-bcc-md border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
                 <Spinner size={18} />
               </div>
             )}

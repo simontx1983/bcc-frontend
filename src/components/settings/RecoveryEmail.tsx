@@ -270,7 +270,7 @@ export function RecoveryEmailForm({
               autoComplete="one-time-code"
               placeholder="000000"
               disabled={verify.isPending}
-              className="bcc-mono min-h-[44px] w-[10rem] border rounded-bcc-md border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-base tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+              className="bcc-mono min-h-[44px] w-[10rem] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-base tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
             />
           </label>
 
@@ -324,7 +324,7 @@ export function RecoveryEmailForm({
                 placeholder="you@example.com"
                 autoComplete="email"
                 disabled={request.isPending}
-                className="min-h-[44px] border rounded-bcc-md border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+                className="min-h-[44px] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
               />
             </label>
 
@@ -336,7 +336,7 @@ export function RecoveryEmailForm({
                 value={walletKey}
                 onChange={(e) => setWalletKey(e.target.value)}
                 disabled={request.isPending}
-                className="min-h-[44px] border rounded-bcc-md border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+                className="min-h-[44px] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-base text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
               >
                 {options.map((opt) => (
                   <option key={opt.key} value={opt.key}>

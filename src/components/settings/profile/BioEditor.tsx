@@ -169,7 +169,7 @@ export function BioEditor({ profile }: BioEditorProps) {
           rows={4}
           aria-describedby={helpId}
           placeholder="What do you work on?"
-          className="w-full resize-y rounded-[4px] border border-bcc-input-border bg-bcc-input-bg px-4 py-3 font-serif text-[16px] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+          className="w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-4 py-3 font-serif text-[16px] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
         />
 
         <div className="flex items-center justify-between gap-3">

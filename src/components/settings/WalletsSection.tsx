@@ -367,7 +367,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
             value={chainSlug}
             onChange={(e) => setPickedSlug(e.target.value)}
             disabled={pending}
-            className="border rounded-bcc-md border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
             {chainGroups.map((group) => (
               <optgroup key={group.chainType} label={group.label}>
@@ -464,12 +464,12 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           {wallet.is_primary && (
             // --bcc-text with the verified hue in the border: verified as
             // text read 4.44:1 on this --bcc-surface-hover row in dark.
-            <span className="bcc-mono border rounded-full border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">
+            <span className="bcc-mono rounded-full border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">
               PRIMARY
             </span>
           )}
           {!wallet.verified && (
-            <span className="bcc-mono border rounded-bcc-md border-safety/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-safety">
+            <span className="bcc-mono rounded-bcc-md border border-safety/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-safety">
               UNVERIFIED
             </span>
           )}

@@ -622,7 +622,7 @@ function RecipientPicker({
       )}
 
       {searchInput.length >= 2 && query.isSuccess && query.data.items.length > 0 && (
-        <ul className="flex flex-col divide-y divide-bcc-border rounded-bcc-lg border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-rounded-bcc-lg border border border-bcc-border">
           {query.data.items.map((m) => {
             const gate = resolveDmGate(cardMessageGate(m));
             // Your own card: nothing to pick.

@@ -249,7 +249,7 @@ export function PrimaryHallChip({
 }) {
   return (
     <span
-      className="bcc-mono inline-flex items-center gap-1 border rounded-full border-[var(--bcc-glass-border)] px-1.5 py-px leading-4 text-[var(--bcc-text)]"
+      className="bcc-mono inline-flex items-center gap-1 rounded-full border border-[var(--bcc-glass-border)] px-1.5 py-px leading-4 text-[var(--bcc-text)]"
       style={{ fontSize: "12px", letterSpacing: "0.1em" }}
     >
       <span className="truncate">{hall.name.toUpperCase()}</span>

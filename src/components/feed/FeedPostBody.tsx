@@ -126,7 +126,7 @@ export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
       {(category !== null || chainTags.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
           {category !== null && (
-            <span className="bcc-mono border rounded-full border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
+            <span className="bcc-mono rounded-full border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
               {(FEED_CATEGORY_LABELS[category] ?? category).toUpperCase()}
             </span>
           )}

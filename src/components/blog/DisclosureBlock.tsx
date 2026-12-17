@@ -114,7 +114,7 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
               {tickers.map((t) => (
                 <span
                   key={t}
-                  className="bcc-mono inline-flex items-center gap-2 border rounded-full border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
+                  className="bcc-mono inline-flex items-center gap-2 rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
                 >
                   {t}
                   <button

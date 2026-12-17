@@ -32,7 +32,7 @@ export function RankTrustNote() {
   return (
     <aside
       aria-label="Rank and trust"
-      className="flex flex-wrap items-start gap-4 border rounded-bcc-md border-bcc-border border-l-4 border-l-bcc-accent bg-bcc-surface-hover px-4 py-3"
+      className="flex flex-wrap items-start gap-4 rounded-bcc-md border border-bcc-border border-l-4 border-l-bcc-accent bg-bcc-surface-hover px-4 py-3"
     >
       <p className="min-w-0 flex-1 basis-[16rem] font-serif text-bcc-text">
         <strong>Rank and trust are two things.</strong> The pill is someone&apos;s

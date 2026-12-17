@@ -105,7 +105,7 @@ export function AccountActivitySection() {
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="border rounded-bcc-md border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
+              className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
             >
               ← NEWER
             </button>
@@ -164,7 +164,7 @@ export function AccountActivitySection() {
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="border rounded-bcc-md border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
           >
             ← NEWER
           </button>
@@ -175,7 +175,7 @@ export function AccountActivitySection() {
             type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= totalPages}
-            className="border rounded-bcc-md border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
           >
             OLDER →
           </button>

@@ -112,7 +112,7 @@ export function ActionMenu({
           aria-controls={menu.open ? menu.menuId : undefined}
           onClick={menu.toggle}
           onKeyDown={menu.onTriggerKeyDown}
-          className="bcc-mono inline-flex min-h-[36px] items-center gap-2 border rounded-bcc-md border-bcc-border bg-bcc-surface px-3 py-1.5 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-wait disabled:opacity-50"
+          className="bcc-mono inline-flex min-h-[36px] items-center gap-2 rounded-bcc-md border border-bcc-border bg-bcc-surface px-3 py-1.5 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-wait disabled:opacity-50"
         >
           {triggerLabel}
           <span aria-hidden>⋯</span>

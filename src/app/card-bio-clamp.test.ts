@@ -42,11 +42,11 @@ function mediaBlocks(): Array<{ query: string; body: string }> {
 }
 
 describe("card front bio clamps", () => {
-  it("is set at the measured metrics: 13px, line-height 1.4, 6px top padding, 3 lines", () => {
+  it("is set at the measured metrics: 13px, line-height 1.4, 6px top and 4px bottom padding, 3 lines", () => {
     const { body } = rule(".bcc-card-bio");
     expect(body).toMatch(/font-size:\s*13px;/);
     expect(body).toMatch(/line-height:\s*1\.4;/);
-    expect(body).toMatch(/padding:\s*6px 16px 0;/);
+    expect(body).toMatch(/padding:\s*6px 16px 4px;/);
     expect(body).toMatch(/-webkit-line-clamp:\s*3;/);
     expect(body).toMatch(/overflow:\s*hidden;/);
     expect(body).toMatch(/flex-shrink:\s*0;/);

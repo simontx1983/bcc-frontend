@@ -125,7 +125,7 @@ export function HandleSection({ handle }: HandleSectionProps) {
             maxLength={40}
             aria-describedby={hintId}
             aria-invalid={kind !== null}
-            className="bcc-mono min-h-[44px] w-full max-w-[16rem] rounded-[4px] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[16px] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:cursor-not-allowed disabled:opacity-40"
+            className="bcc-mono min-h-[44px] w-full max-w-[16rem] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[16px] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:cursor-not-allowed disabled:opacity-40"
           />
         </div>
         <p
