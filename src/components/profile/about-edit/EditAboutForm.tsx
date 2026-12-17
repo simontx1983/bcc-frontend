@@ -63,6 +63,7 @@ import { MY_PRIVACY_QUERY_KEY } from "@/hooks/useMyPrivacy";
 import { useProfilePrefs, useUpdateProfilePrefs } from "@/hooks/useProfilePrefs";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
 import { humanizeCode } from "@/lib/api/errors";
+import { pluralize } from "@/lib/format";
 import type { PatchProfilePrefsBody } from "@/lib/api/profile-prefs-endpoints";
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
 import { isSectionPrefShown, type SectionPrefKey } from "@/lib/profile/profile-sections";
@@ -401,7 +402,7 @@ export function EditAboutForm({
           {/* SLOT — reply to a review, once review replies land. */}
           {reviewTotal !== undefined && reviewTotal > 0 && (
             <AboutSeeAll href={`/u/${encodedHandle}/reviews` as Route}>
-              See all {reviewTotal} reviews about you <span aria-hidden>→</span>
+              See all {reviewTotal} {pluralize(reviewTotal, "review", "reviews")} about you <span aria-hidden>→</span>
             </AboutSeeAll>
           )}
           <p className={`${KEY_CLASS} mt-2 normal-case tracking-[0.08em]`}>

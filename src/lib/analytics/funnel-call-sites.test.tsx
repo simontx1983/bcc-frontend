@@ -157,8 +157,9 @@ describe("signup_started on /signup", () => {
   it.each([
     [/Sign up with Google/, "google"],
     [/Sign up with X/, "x"],
+    [/Sign up with GitHub/, "github"],
   ])("fires { method } on the SSO button %s", (name, method) => {
-    render(<SignupPageClient />);
+    render(<SignupPageClient githubEnabled />);
     fireEvent.click(screen.getByRole("button", { name }));
     expect(propsOf("signup_started")).toEqual([{ method }]);
     expect(h.signIn).toHaveBeenCalled();
@@ -203,6 +204,7 @@ describe("signup_completed marker at each account-creation point", () => {
   it.each([
     ["google", "google"],
     ["twitter", "x"],
+    ["github", "github"],
   ])("oauth: complete-profile success with ?provider=%s marks %s", async (provider, method) => {
     // The OAuth callback hands the token over in a cookie (lib/auth.ts).
     window.history.replaceState(null, "", "/signup/complete-profile");
@@ -219,7 +221,7 @@ describe("signup_completed marker at each account-creation point", () => {
     // The OAuth callback hands the token over in a cookie (lib/auth.ts).
     window.history.replaceState(null, "", "/signup/complete-profile");
     plantProviderHandoff();
-    searchParams.set("provider", "github");
+    searchParams.set("provider", "gitlab");
     render(<CompleteProfilePage />);
     typeHandle("tester");
     fireEvent.submit(screen.getByRole("button", { name: "Join the floor" }));

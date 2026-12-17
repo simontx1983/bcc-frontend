@@ -136,10 +136,11 @@ describe("the redirect lib/auth.ts builds carries no token and no email address"
   it("only the provider, nothing else in the query or the fragment", () => {
     expect(ARRIVAL).toBe("/signup/complete-profile?provider=google");
     expect(completeProfileUrl("twitter")).toBe("/signup/complete-profile?provider=twitter");
+    expect(completeProfileUrl("github")).toBe("/signup/complete-profile?provider=github");
   });
 
   it("omits an unknown provider", () => {
-    expect(completeProfileUrl("github")).toBe("/signup/complete-profile");
+    expect(completeProfileUrl("gitlab")).toBe("/signup/complete-profile");
   });
 });
 

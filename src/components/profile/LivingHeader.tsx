@@ -39,6 +39,7 @@
 
 import { StatusTick } from "@/components/profile/StatusTick";
 import type { MemberLiving, MemberProgression, MemberReadiness } from "@/lib/api/types";
+import { pluralize } from "@/lib/format";
 
 interface LivingHeaderProps {
   living: MemberLiving;
@@ -240,10 +241,6 @@ export function composeTodayLine(today: MemberLiving["today"], hideEmptyFallback
 
 function pushIf(parts: string[], n: number, fmt: (n: number) => string): void {
   if (n > 0) parts.push(fmt(n));
-}
-
-function pluralize(n: number, one: string, many: string): string {
-  return n === 1 ? one : many;
 }
 
 // ─────────────────────────────────────────────────────────────────────

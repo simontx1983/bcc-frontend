@@ -78,9 +78,9 @@ export type AnalyticsEventName =
  * How an account was created. The ONLY property `signup_started` and
  * `signup_completed` carry. `"x"` is the Twitter provider.
  */
-export type SignupMethod = "password" | "google" | "x" | "wallet";
+export type SignupMethod = "password" | "google" | "x" | "github" | "wallet";
 
-const SIGNUP_METHODS: readonly SignupMethod[] = ["password", "google", "x", "wallet"];
+const SIGNUP_METHODS: readonly SignupMethod[] = ["password", "google", "x", "github", "wallet"];
 
 /**
  * One-shot marker: an account was just created in this tab, and the
@@ -400,6 +400,7 @@ export function noteSignupCompleted(method: SignupMethod): void {
 export function signupMethodForProvider(provider: string | null): SignupMethod | null {
   if (provider === "google") return "google";
   if (provider === "twitter") return "x";
+  if (provider === "github") return "github";
   return null;
 }
 

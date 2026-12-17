@@ -40,6 +40,7 @@ import { cookies } from "next/headers";
 
 import { analyticsIdFor } from "@/lib/analytics/analytics-id";
 import { appOrigin } from "@/lib/app-origin";
+import { githubSignInConfigured, githubSignInProvider } from "@/lib/auth/github-signin";
 import { bearerFailsConsistencyCheck, readBearerConsistencyClaims } from "@/lib/auth/bearer-claims";
 import { parseSuspendedCredential } from "@/lib/auth/auth-flags";
 import { parseCanModerateCredential } from "@/lib/auth/can-moderate";
@@ -63,8 +64,10 @@ import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
  * at /auth/oauth as provider-verified when it creates the account in
  * oauth-complete. So an address the provider has not verified must never
  * reach it. Deny by default:
- *   - Google: only when the profile says `email_verified: true`;
- *   - every other provider (X returns no email): "".
+ *   - Google and GitHub: only when the profile says `email_verified: true`
+ *     (GitHub sets it only for an address that is both primary and verified,
+ *     lib/auth/github-signin.ts);
+ *   - every other provider (X returns no email): "", whatever the profile says.
  * An empty email is X's existing path: no email match, and
  * /signup/complete-profile collects a typed address that goes through
  * email verification.
@@ -74,7 +77,7 @@ export function verifiedOAuthEmail(
   email: string | null | undefined,
   profile: unknown,
 ): string {
-  if (provider !== "google" || typeof email !== "string" || email === "") return "";
+  if ((provider !== "google" && provider !== "github") || typeof email !== "string" || email === "") return "";
   const verified =
     typeof profile === "object" &&
     profile !== null &&
@@ -86,7 +89,7 @@ export function verifiedOAuthEmail(
  * The email fields of an /auth/oauth bridge body.
  *
  * `email_verified: true` (a JSON boolean) is present exactly when
- * {@link verifiedOAuthEmail} let a Google address through, and omitted
+ * {@link verifiedOAuthEmail} let a Google or GitHub address through, and omitted
  * otherwise, so the backend can require a positive assertion rather
  * than inferring "verified" from the email being present. Today's
  * backend ignores the key, and the signature covers the raw body as
@@ -242,7 +245,7 @@ async function callBccAuth(
  * set.
  */
 export function completeProfileUrl(provider: string): string {
-  return provider === "google" || provider === "twitter"
+  return provider === "google" || provider === "twitter" || provider === "github"
     ? `/signup/complete-profile?provider=${provider}`
     : "/signup/complete-profile";
 }
@@ -401,6 +404,19 @@ export const authOptions: NextAuthOptions = {
       userinfo: { url: "https://api.x.com/2/users/me" },
     }),
 
+    // GitHub exists only when both settings are present (a preview
+    // deployment has neither), and the sign-in and sign-up pages test the
+    // same thing before they show the button. The provider's userinfo step
+    // keeps only a primary, verified address: lib/auth/github-signin.ts.
+    ...(githubSignInConfigured()
+      ? [
+          githubSignInProvider(
+            process.env["GITHUB_CLIENT_ID"] ?? "",
+            process.env["GITHUB_CLIENT_SECRET"] ?? "",
+          ),
+        ]
+      : []),
+
     // No email/password "credentials" provider (F-132). Login posts to
     // /auth/login from the browser and finishes through "bcc-verified".
     // The old provider was unused by the UI but its callback stayed
@@ -502,7 +518,7 @@ export const authOptions: NextAuthOptions = {
 
   callbacks: {
     /**
-     * OAuth gate — runs after a successful Google/Twitter redirect.
+     * OAuth gate — runs after a successful Google/Twitter/GitHub redirect.
      *
      * For credentials providers this is a no-op (authorize() is the
      * gate there). For OAuth, we call /auth/oauth:
