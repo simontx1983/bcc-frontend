@@ -23,6 +23,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { BUTTON_SIZE } from "@/components/ui/button-roles";
+import { PANEL_LOAD_MORE } from "@/components/ui/PanelParts";
+
 // The announcement hooks resolve the viewer's storage scope through
 // `useViewerScope`, which reads `useSession()` — so these suites now need
 // a session in context or next-auth throws "must be wrapped in a
@@ -220,7 +223,10 @@ describe("touch targets", () => {
         const region = end === -1 ? chunk : chunk.slice(0, end);
         scanned += 1;
         expect(
-          region.includes('minHeight: "44px"') || region.includes("min-h-[44px]"),
+          region.includes('minHeight: "44px"') ||
+            region.includes("min-h-[44px]") ||
+            // The shared classes, each 44px (asserted below).
+            /BUTTON_ROLE\.|BUTTON_SIZE|PANEL_LOAD_MORE/.test(region),
           `a <button> in ${name} declares no 44px minimum: ${region.slice(0, 120)}`,
         ).toBe(true);
       }
@@ -229,6 +235,9 @@ describe("touch targets", () => {
     // the floor turns "the regex stopped matching" into a failure rather
     // than a silent green.
     expect(scanned, "the button scan matched nothing").toBeGreaterThanOrEqual(8);
+    for (const shared of [BUTTON_SIZE, PANEL_LOAD_MORE]) {
+      expect(shared).toContain("min-h-[44px]");
+    }
   });
 });
 

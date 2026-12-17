@@ -21,7 +21,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BccApiError, type HallItem } from "@/lib/api/types";
+import {
+  BccApiError,
+  type ClearPrimaryHallResponse,
+  type HallItem,
+  type JoinHallResponse,
+  type LeaveHallResponse,
+  type SetPrimaryHallResponse,
+} from "@/lib/api/types";
 
 const bccFetchAsClient = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
@@ -65,6 +72,28 @@ const NON_MEMBER = { is_member: false, is_primary: false } as unknown as Members
 const MEMBER = { is_member: true, is_primary: false } as unknown as Membership;
 const PRIMARY = { is_member: true, is_primary: true } as unknown as Membership;
 
+// What the server sends on success (bcc-trust HallsService), typed so this
+// file cannot drift from types.ts. The controls refresh the page on
+// success and read no field, but a fixture is the server wire (F-664).
+const LEFT: LeaveHallResponse = {
+  ok: true,
+  group_id: 7,
+  primary_cleared: false,
+  viewer_membership: { is_member: false, is_primary: false, joined_at: null },
+};
+const LEFT_PRIMARY: LeaveHallResponse = { ...LEFT, primary_cleared: true };
+const CLEARED: ClearPrimaryHallResponse = { ok: true, group_id: null };
+const PRIMARY_SET: SetPrimaryHallResponse = {
+  ok: true,
+  group_id: 7,
+  viewer_membership: { is_member: true, is_primary: true, joined_at: "2026-12-01T00:00:00Z" },
+};
+const JOINED: JoinHallResponse = {
+  ok: true,
+  group_id: 7,
+  viewer_membership: { is_member: true, is_primary: false, joined_at: "2026-12-09T00:00:00Z" },
+};
+
 function wrap(ui: ReactElement) {
   return <QueryClientProvider client={client}>{ui}</QueryClientProvider>;
 }
@@ -103,7 +132,7 @@ describe("leaving your primary Hall confirms in the app's dialog, not window.con
   });
 
   it("confirming leaves, closes the dialog and refreshes the page", async () => {
-    bccFetchAsClient.mockResolvedValue({ left: true });
+    bccFetchAsClient.mockResolvedValue(LEFT_PRIMARY);
     render(wrap(controls(PRIMARY)));
     press(button("LEAVE"));
 
@@ -148,7 +177,7 @@ describe("leaving your primary Hall confirms in the app's dialog, not window.con
   });
 
   it("control: leaving a Hall that is not your primary needs no confirm", async () => {
-    bccFetchAsClient.mockResolvedValue({ left: true });
+    bccFetchAsClient.mockResolvedValue(LEFT);
     render(wrap(controls(MEMBER)));
 
     press(button("LEAVE"));
@@ -169,7 +198,7 @@ describe("clearing your primary Hall confirms first", () => {
   });
 
   it("confirming clears it and refreshes; KEEP IT clears nothing", async () => {
-    bccFetchAsClient.mockResolvedValue({ cleared: true });
+    bccFetchAsClient.mockResolvedValue(CLEARED);
     render(wrap(controls(PRIMARY)));
 
     press(button("★ PRIMARY · CLEAR"));
@@ -184,7 +213,7 @@ describe("clearing your primary Hall confirms first", () => {
   });
 
   it("control: SET AS PRIMARY stays one tap", async () => {
-    bccFetchAsClient.mockResolvedValue({ primary_hall: {} });
+    bccFetchAsClient.mockResolvedValue(PRIMARY_SET);
     render(wrap(controls(MEMBER)));
 
     press(button("SET AS PRIMARY"));
@@ -211,7 +240,7 @@ describe("focus and announcement (M-gr2, Hall side)", () => {
   });
 
   it("after a LEAVE, focus moves to JOIN HALL and the leave is announced", async () => {
-    bccFetchAsClient.mockResolvedValue({ left: true });
+    bccFetchAsClient.mockResolvedValue(LEFT);
     const { rerender } = render(wrap(controls(MEMBER)));
     expect(live()).toHaveTextContent("");
 
@@ -224,7 +253,7 @@ describe("focus and announcement (M-gr2, Hall side)", () => {
   });
 
   it("after a JOIN, focus stays on the same button (now SET AS PRIMARY) and the join is announced", async () => {
-    bccFetchAsClient.mockResolvedValue({ joined: true });
+    bccFetchAsClient.mockResolvedValue(JOINED);
     const { rerender } = render(wrap(controls(NON_MEMBER)));
 
     press(button("JOIN HALL"));

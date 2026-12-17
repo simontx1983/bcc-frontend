@@ -80,7 +80,7 @@ describe("Members", () => {
     getMembers.mockResolvedValue(membersPage([{ id: 1 }]));
     withClient(<MembersPage />);
     const input = screen.getByRole("searchbox", { name: "SEARCH" });
-    expect(input).toHaveAttribute("placeholder", "Search members by name or @handle…");
+    expect(input).toHaveAttribute("placeholder", "Search members…");
     expect(input).toHaveAttribute("maxLength", "64");
     expect(input).toHaveClass("min-h-[44px]", "text-base");
   });
@@ -100,7 +100,7 @@ describe("Members", () => {
   it("an empty roster with no search offers no hand-off", async () => {
     getMembers.mockResolvedValue(membersPage([]));
     withClient(<MembersPage />);
-    expect(await screen.findByText("No members on file yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
   });
 });
@@ -112,7 +112,7 @@ describe("Mentors (gains the field)", () => {
     getMembers.mockResolvedValue(membersPage([mentor(1)]));
     withClient(<MentorsPage />);
     const input = screen.getByRole("searchbox", { name: "SEARCH" });
-    expect(input).toHaveAttribute("placeholder", "Search mentors by name or @handle…");
+    expect(input).toHaveAttribute("placeholder", "Search mentors…");
     expect(input).toHaveAttribute("maxLength", "64");
   });
 

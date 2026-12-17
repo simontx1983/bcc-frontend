@@ -13,14 +13,16 @@ import { Fragment, useState, useEffect, useRef, type RefObject } from "react";
 import { Avatar } from "@/components/identity/Avatar";
 import { CopyrightMark } from "@/components/layout/CopyrightMark";
 import {
-  LEGAL_LINKS,
+  MENU_FOOT_LINKS,
   NavIcon,
   OpenCasesPill,
-  YOU_ITEMS,
+  isNavActive,
   navGroupsFor,
   youItemHref,
+  youItemsFor,
 } from "@/components/layout/nav-items";
 import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
+import { useValidatorTeamsEntry } from "@/hooks/useValidatorTeamsEntry";
 import { ModalDismiss } from "@/hooks/useModalDismiss";
 import { useUser } from "@/hooks/useUser";
 import { MAIN_OFFCANVAS_ID } from "@/lib/offcanvas-store";
@@ -52,6 +54,8 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
   const { data: viewerProfile } = useUser(handle ?? "", { enabled: handle !== null });
   // "N open" on My cases: the same /me/badges poll as the header's dot.
   const openCases = useOpenCaseCount();
+  // The panel is always mounted, so ask only while it is open and signed in.
+  const showValidatorTeams = useValidatorTeamsEntry(open && handle !== null);
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
@@ -80,8 +84,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
     return () => document.removeEventListener("mousedown", handler);
   }, [themeOpen]);
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isActive = (href: string) => isNavActive(href, pathname);
 
   function handleThemeChange(t: Theme) {
     setCurrentTheme(t);
@@ -307,7 +310,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
               <div className="bcc-nav-divider" />
               <p className="bcc-nav-section" id="bcc-offcanvas-you">You</p>
               <nav aria-labelledby="bcc-offcanvas-you">
-                {YOU_ITEMS.map(item => {
+                {youItemsFor(showValidatorTeams).map(item => {
                   const href = youItemHref(item, handle);
                   const active = isActive(href);
                   return (
@@ -333,7 +336,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
             </>
           )}
 
-          {/* Copyright + legal links */}
+          {/* Copyright + the menu's small links */}
           <div className="bcc-nav-divider" />
           <div style={{ padding: "0 16px 4px" }}>
             <CopyrightMark />
@@ -342,11 +345,12 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
               wrapped row overlapped each other and reached up over the
               copyright line (#386 review). */}
           <div style={{ padding: "0 16px 8px", display: "flex", columnGap: 12, flexWrap: "wrap" }}>
-            {LEGAL_LINKS.map(item => (
+            {MENU_FOOT_LINKS.map(item => (
               <Link
                 key={item.href}
                 href={item.href as Route}
                 onClick={onClose}
+                aria-current={pathname === item.href ? "page" : undefined}
                 className="bcc-legal-link inline-flex min-h-[44px] items-center"
               >
                 {item.label}

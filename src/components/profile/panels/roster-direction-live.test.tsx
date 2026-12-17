@@ -119,11 +119,11 @@ describe("only the selected direction queries", () => {
   it("the heading names the direction that is showing", async () => {
     mount("followers");
     await waitFor(() => expect(rowNames().length).toBe(2));
-    expect(screen.getByRole("heading", { name: "Watchers" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Watchers$/ })).toBeInTheDocument();
     cleanup();
     mount("following");
     await waitFor(() => expect(rowNames().length).toBe(2));
-    expect(screen.getByRole("heading", { name: "Watching" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Watching$/ })).toBeInTheDocument();
   });
 
   it("neither direction renders a destination tablist any more", async () => {

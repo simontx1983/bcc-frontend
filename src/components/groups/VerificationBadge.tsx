@@ -28,7 +28,7 @@ export function VerificationBadge({
   return (
     <span
       className={
-        "inline-flex items-center gap-1 uppercase tracking-[0.16em] text-blueprint" +
+        "inline-flex items-center gap-1 uppercase tracking-[0.16em] text-bcc-accent-text" +
         (className === "" ? "" : " " + className)
       }
     >

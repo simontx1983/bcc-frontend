@@ -13,7 +13,7 @@
  *   DetailBody      EntityTabs beside the side column:
  *                     Standing (the trust panel) · About · Facts ·
  *                     the page's own blocks (`side`, e.g. a validator's
- *                     team) · Act on this page (endorse, dispute)
+ *                     team) · Act on this page (endorse, dispute; not on a never-claimed validator)
  *
  * The trading card is not in the header (option B); it stays on every list.
  * Delegators and the creator's Gallery are tabs. Tab order and the default
@@ -26,6 +26,8 @@
 import type { ReactNode } from "react";
 
 import {
+  cardChainSlug,
+  figuresChainSlug,
   cardFaceStats,
   cardHeaderWord,
   handleIsMachineMade,
@@ -37,15 +39,24 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
+import { OperatorDescription } from "@/components/entity/OperatorDescription";
+import { ValidatorSummaryBlock } from "@/components/entity/ValidatorSummaryBlock";
+import { StakingPageLink } from "@/components/staking/StakingPageLink";
+import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
 import { AnnouncementsPanel } from "@/components/announcements/AnnouncementsPanel";
 import { AnnouncementsTopSection } from "@/components/announcements/AnnouncementsTopSection";
-import { delegatorGroupHasContent } from "@/components/entity/delegator-group-visibility";
+import {
+  delegatorGroupHasContent,
+  delegatorGroupsSupported,
+} from "@/components/entity/delegator-group-visibility";
+import { offersNoGroup } from "@/lib/validators/introductions";
 import { EntityTabs } from "@/components/entity/EntityTabs";
 import { EntityWatchButton } from "@/components/entity/EntityWatchButton";
+import { ValidatorIntroduction } from "@/components/entity/ValidatorIntroduction";
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 import { CardWatchersPanel } from "@/components/entity/panels/CardWatchersPanel";
 import { DelegatorGroupPanel } from "@/components/entity/panels/DelegatorGroupPanel";
@@ -57,19 +68,24 @@ import { AttestationActionCluster } from "@/components/profile/AttestationAction
 import { AttestationRoster } from "@/components/profile/AttestationRoster";
 import { ReputationSummaryPanel } from "@/components/profile/ReputationSummaryPanel";
 import { ReviewCallout } from "@/components/review/ReviewCallout";
+import { OwnerVerificationBadge, readOwnerVerification } from "@/components/ui/OwnerVerificationBadge";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import type {
   AttestationTargetKind,
   Card,
   CardKind,
   EntityCardKind,
-  OnchainSignals,
 } from "@/lib/api/types";
 import { isAllowed, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
-import { isNeverClaimedValidator } from "@/lib/validators/messaging";
+import { isNeverClaimedValidator, isOwnerlessValidator } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
+import { entityFacts, OnchainSignalsBlock, onchainTabCells } from "@/components/entity/onchain-signals";
+import { stoppedNetworkLine } from "@/components/entity/stopped-network-line";
+
+/** The Vouches tab's empty line on a stopped network: it invites no message and no claim. */
+const STOPPED_NO_VOUCHES = "No vouches yet.";
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -162,10 +178,33 @@ export function EntityProfile({
   const targetKind     = cardKindToAttestationTargetKind(card.card_kind);
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
+  // No owner: never claimed, or claimed once and released (the server's
+  // `can_vouch.reason_code === "unclaimed"`). Vouch, Back and Report are
+  // not offered on any surface of such a page.
+  const ownerless      = isOwnerlessValidator(card);
+  // The owner-only vote-dispute gate: the sole dispute entry point. A page
+  // nobody owns never has it, so for a never-claimed validator the "Act on
+  // this page" block below would hold nothing once Vouch is withheld.
+  const canDispute     = isAllowed(card.permissions, "can_open_dispute");
   const warning        = standingWarning(card);
+  // PR C1: the owner's public verification label (server copy). Null when
+  // the field is absent, null or blank, so no chips row appears for it.
+  const ownerVerification = readOwnerVerification(card.owner_verification);
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
+  const stopped        = card.chain_stopped != null;
+  // No wallet can be linked on a stopped network, so an unclaimed page there
+  // will never have an operator: no message, and no word of one to come.
+  const noOperator     = stopped && card.is_claimed === false;
+  const awaitsClaim    = card.is_claimed === false && !noOperator;
+  const canMessage     = card.card_kind === "validator" && !noOperator;
+  // A stopped network sends no current figures, so the On-chain tab stays
+  // only while it still has a past one to show (lockouts).
+  const signals        = card.onchain_signals ?? null;
+  const showOnchain    =
+    signals !== null &&
+    (!stopped || onchainTabCells(signals, figuresChainSlug(card)).length > 0);
 
   return (
     <DetailPage>
@@ -201,17 +240,26 @@ export function EntityProfile({
         name={card.name}
         handle={handleIsMachineMade(card) ? "" : card.handle}
         subline={machineHandleChainLabel(card)}
+        note={stoppedNetworkLine(card)}
         // No chain chip: a page card has no single-chain field (its crest is
         // keyed by trust tier, and `chains` lists 2+ chains only). The chip
         // waits for a server field.
-        chips={warning !== null ? <WarningChip warning={warning} /> : undefined}
+        chips={
+          warning !== null || ownerVerification !== null ? (
+            <>
+              {warning !== null && <WarningChip warning={warning} />}
+              {/* How the owner was verified: server copy, verbatim. Absent → nothing. */}
+              {ownerVerification !== null && <OwnerVerificationBadge verification={card.owner_verification} />}
+            </>
+          ) : undefined
+        }
         actions={
           <>
             <EntityWatchButton card={card} />
             {/* Validator pages only. Visibility past this kind check is the
                 server's call (messaging.destination + can_message); never
                 card.is_claimed. */}
-            {card.card_kind === "validator" && (
+            {canMessage && (
               <MessageValidatorButton
                 pageId={card.id}
                 permissions={card.permissions}
@@ -225,7 +273,7 @@ export function EntityProfile({
                 Message: it is a two-column grid with a hint under each
                 button, and inline beside Watch it sprawled across the header
                 at every width (local render, 2026-12-02). */}
-            {!neverClaimed && (
+            {!ownerless && (
               <div className="basis-full">
                 <AttestationActionCluster
                   targetKind={targetKind}
@@ -254,9 +302,14 @@ export function EntityProfile({
             target={card.claim_target}
             viewerAuthed={viewerAuthed}
             canClaim={card.permissions.can_claim}
+            offersGroup={delegatorGroupsSupported(card.delegator_group) && !offersNoGroup(card)}
           />
         </div>
       )}
+
+      {/* A claimed validator page: the operator's own words, where the claim
+          box sits while nobody has claimed it. */}
+      <OperatorDescription card={card} viewerAuthed={viewerAuthed} />
 
       <DetailBody
         main={
@@ -268,9 +321,13 @@ export function EntityProfile({
                 emptyState={{
                   // A never-claimed validator can't be vouched for, so the
                   // empty state must not invite it.
-                  body: neverClaimed
+                  body: stopped
+                    ? STOPPED_NO_VOUCHES
+                    : neverClaimed
                     ? ATTESTATION_COPY.unclaimed_validator_backing_empty
-                    : "No attestations on file yet. Be the first to vouch.",
+                    : ownerless
+                      ? ATTESTATION_COPY.unclaimed_page_target
+                      : "No vouches yet. Be the first to vouch.",
                 }}
                 seed={rosterSeed}
               />
@@ -298,6 +355,7 @@ export function EntityProfile({
                   pageId={card.id}
                   validatorName={card.name}
                   capabilities={card.announcements.capabilities}
+                  noOperator={noOperator}
                 />
               ) : null
             }
@@ -309,10 +367,10 @@ export function EntityProfile({
                   pageId={card.id}
                   pageName={card.name}
                   canPost={card.page_stream.can_post}
-                  unclaimed={card.is_claimed === false}
+                  unclaimed={awaitsClaim}
                   emptyState={streamEmptyState}
                 />
-              ) : card.is_claimed === false ? (
+              ) : awaitsClaim ? (
                 <LockedStreamPanel pageName={card.name} />
               ) : (
                 <div className="bcc-panel mx-auto max-w-2xl p-8 text-center">
@@ -332,6 +390,7 @@ export function EntityProfile({
                   cardId={card.id}
                   cardName={card.name}
                   isClaimed={card.is_claimed === true}
+                  noOperator={noOperator}
                 />
               ) : null
             }
@@ -343,8 +402,8 @@ export function EntityProfile({
               ) : null
             }
             onchainPanel={
-              card.onchain_signals !== null && card.onchain_signals !== undefined
-                ? <OnchainSignalsBlock signals={card.onchain_signals} />
+              showOnchain
+                ? <OnchainSignalsBlock signals={signals} chainSlug={figuresChainSlug(card)} />
                 : null
             }
             galleryPanel={galleryPanel ?? null}
@@ -353,6 +412,8 @@ export function EntityProfile({
             }
           />
         }
+        // Our own words about a few validators, across both columns; nothing elsewhere.
+        lead={<ValidatorIntroduction card={card} />}
         side={
           <>
             <SideBlock title="Standing" id="standing">
@@ -397,26 +458,42 @@ export function EntityProfile({
                 </dl>
               </SideBlock>
             )}
+            {/* A validator page that names its chain links to that chain's staking page. */}
+            {card.card_kind === "validator" && stakingPageHref(cardChainSlug(card)) !== null && (
+              <SideBlock title="Staking">
+                <StakingPageLink chain={cardChainSlug(card)} />
+              </SideBlock>
+            )}
+            {/* Below the page's own facts, not first: the same words are on thousands of pages. */}
+            <ValidatorSummaryBlock card={card} />
             {side}
-            <SideBlock title="Act on this page">
-              <div className="flex flex-col gap-3">
-                <EndorseButton
-                  pageId={card.id}
-                  pageName={card.name}
-                  canEndorse={isAllowed(card.permissions, "can_endorse")}
-                  unlockHint={card.endorse_unlock_hint}
-                  hasEndorsed={card.viewer_has_endorsed}
-                  viewerAuthed={viewerAuthed}
-                />
-                <DisputeCallout
-                  pageId={card.id}
-                  pageName={card.name}
-                  // can_open_dispute is the owner-only vote-dispute gate —
-                  // the sole dispute entry point.
-                  canDispute={isAllowed(card.permissions, "can_open_dispute")}
-                />
-              </div>
-            </SideBlock>
+            {/* A never-claimed validator has no operator, so Vouch is not
+                offered anywhere on its page (the header cluster and the card
+                already say so). The block goes with it unless something is
+                left to act on: no empty titled box. */}
+            {(!ownerless || canDispute) && (
+              <SideBlock title="Act on this page">
+                <div className="flex flex-col gap-3">
+                  {!ownerless && (
+                    <EndorseButton
+                      pageId={card.id}
+                      pageName={card.name}
+                      canEndorse={isAllowed(card.permissions, "can_endorse")}
+                      unlockHint={card.endorse_unlock_hint}
+                      hasEndorsed={card.viewer_has_endorsed}
+                      viewerAuthed={viewerAuthed}
+                    />
+                  )}
+                  <DisputeCallout
+                    pageId={card.id}
+                    pageName={card.name}
+                    // can_open_dispute is the owner-only vote-dispute gate —
+                    // the sole dispute entry point.
+                    canDispute={canDispute}
+                  />
+                </div>
+              </SideBlock>
+            )}
           </>
         }
       />
@@ -427,7 +504,7 @@ export function EntityProfile({
 /**
  * Where each warning is stated on this page. The Standing panel shows the
  * trust standing (flags, under review, open disputes) but no on-chain status;
- * "Status: Jailed" is in Facts, which a jailed validator always has (its
+ * "Status: Locked out" is in Facts, which a locked-out validator always has (its
  * on-chain status is always a fact).
  */
 const WARNING_BLOCK: Record<StandingWarning["source"], { href: string; title: string }> = {
@@ -436,8 +513,8 @@ const WARNING_BLOCK: Record<StandingWarning["source"], { href: string; title: st
 };
 
 /**
- * The page's active trust warning (standingWarning: "Under review", "Jailed
- * on-chain", "2 open disputes"…), as a chip that jumps to the side block that
+ * The page's active trust warning (standingWarning: "Under review", "Locked out
+ * by its network", "2 open disputes"…), as a chip that jumps to the side block that
  * states it: Standing, or Facts for the on-chain status. Phones and tablets
  * only (the project owner, 2026-12-02): below `lg` the side column follows
  * the tabs, so the warning would otherwise sit below the fold; from `lg` the
@@ -465,171 +542,4 @@ function WarningChip({ warning }: { warning: StandingWarning }) {
       {text}
     </a>
   );
-}
-
-/**
- * The Facts block: a validator's status, commission, voting rank and
- * delegator count, formatted exactly as the On-chain tab formats them
- * (onchainCells). Never stake amounts or dates. No chain row until page
- * cards carry a chain field (see the header chips).
- */
-const FACT_CELL_KEYS = new Set(["status", "commission", "rank", "delegators"]);
-
-function entityFacts(card: Card): Array<{ label: string; value: string }> {
-  const facts: Array<{ label: string; value: string }> = [];
-  if (card.onchain_signals != null) {
-    for (const cell of onchainCells(card.onchain_signals)) {
-      if (FACT_CELL_KEYS.has(cell.key)) facts.push({ label: cell.label, value: cell.value });
-    }
-  }
-  return facts;
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// OnchainSignalsBlock — table-shaped breakdown of the validator's
-// on-chain data (status, uptime, commission, voting rank, stake,
-// delegators, last refresh). Same shape as the legacy linear-section
-// version; lives in the On-chain tab now.
-//
-// Each cell self-hides when its value is null so a partially-enriched
-// validator doesn't render "—%" placeholders that look like missing UI.
-// ─────────────────────────────────────────────────────────────────────
-
-/** Every on-chain cell, keyed, in display order. The On-chain tab shows them all; Facts picks a few. */
-function onchainCells(signals: OnchainSignals): Array<{ key: string; label: string; value: string }> {
-  const cells: Array<{ key: string; label: string; value: string }> = [];
-
-  cells.push({ key: "status", label: "Status", value: formatStatus(signals.status) });
-
-  if (signals.uptime_30d !== null) {
-    cells.push({
-      key: "uptime", label: "Uptime · 30d",
-      value: `${(signals.uptime_30d * 100).toFixed(2)}%`,
-    });
-  }
-  if (signals.commission_rate !== null) {
-    cells.push({
-      key: "commission", label: "Commission",
-      value: `${(signals.commission_rate * 100).toFixed(2)}%`,
-    });
-  }
-  if (signals.voting_power_rank !== null) {
-    cells.push({
-      key: "rank", label: "Voting Rank",
-      value: `#${signals.voting_power_rank}`,
-    });
-  }
-  if (signals.total_stake !== null) {
-    cells.push({
-      key: "total_stake", label: "Total Stake",
-      value: formatStake(signals.total_stake),
-    });
-  }
-  if (signals.self_stake !== null) {
-    cells.push({
-      key: "self_stake", label: "Self Stake",
-      value: formatStake(signals.self_stake),
-    });
-  }
-  if (signals.delegator_count !== null) {
-    cells.push({
-      key: "delegators", label: "Delegators",
-      value: signals.delegator_count.toLocaleString(),
-    });
-  }
-  if (signals.jailed_count !== null && signals.jailed_count > 0) {
-    cells.push({
-      key: "jailed", label: "Jailed Events",
-      value: signals.jailed_count.toLocaleString(),
-    });
-  }
-  return cells;
-}
-
-function OnchainSignalsBlock({ signals }: { signals: OnchainSignals }) {
-  const cells = onchainCells(signals);
-
-  return (
-    <>
-      <div
-        className="bcc-panel grid gap-px overflow-hidden"
-        style={{
-          gridTemplateColumns: `repeat(${Math.min(cells.length, 4)}, minmax(0,1fr))`,
-          background: "rgb(var(--ink-rgb) / 0.08)",
-        }}
-      >
-        {cells.map((cell) => (
-          <div
-            key={cell.key}
-            className="flex flex-col items-start gap-1 bg-cardstock px-4 py-4"
-          >
-            <span className="bcc-mono text-[10px] tracking-[0.18em] text-ink-soft">
-              {cell.label.toUpperCase()}
-            </span>
-            <span className="bcc-stencil text-xl text-ink">{cell.value}</span>
-          </div>
-        ))}
-      </div>
-      {signals.last_fetched_at !== null && (
-        <p className="bcc-mono mt-3 text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-          LAST SYNCED · {formatLastFetched(signals.last_fetched_at)}
-        </p>
-      )}
-    </>
-  );
-}
-
-function formatStatus(status: OnchainSignals["status"]): string {
-  switch (status) {
-    case "active":
-      return "Active";
-    case "inactive":
-      return "Inactive";
-    case "jailed":
-      return "Jailed";
-    default:
-      return "Unknown";
-  }
-}
-
-// Stake values arrive as strings to preserve Cosmos token precision.
-// Render with thousands separators and trim trailing zeros after the
-// decimal. Chain-aware token-unit formatting is V1.7; today we surface
-// the raw number so operators can sanity-check what the indexer captured.
-function formatStake(raw: string): string {
-  const num = Number(raw);
-  if (!Number.isFinite(num)) {
-    return raw;
-  }
-  if (num >= 1_000_000) {
-    return `${(num / 1_000_000).toLocaleString(undefined, {
-      maximumFractionDigits: 2,
-    })}M`;
-  }
-  if (num >= 1_000) {
-    return `${(num / 1_000).toLocaleString(undefined, {
-      maximumFractionDigits: 1,
-    })}K`;
-  }
-  return num.toLocaleString(undefined, { maximumFractionDigits: 4 });
-}
-
-function formatLastFetched(iso: string): string {
-  const ts = Date.parse(iso);
-  if (!Number.isFinite(ts)) {
-    return iso;
-  }
-  const minutesAgo = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
-  if (minutesAgo < 1) {
-    return "just now";
-  }
-  if (minutesAgo < 60) {
-    return `${minutesAgo}m ago`;
-  }
-  const hoursAgo = Math.floor(minutesAgo / 60);
-  if (hoursAgo < 24) {
-    return `${hoursAgo}h ago`;
-  }
-  const daysAgo = Math.floor(hoursAgo / 24);
-  return `${daysAgo}d ago`;
 }

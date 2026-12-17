@@ -26,6 +26,8 @@ import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { LivingHeader } from "@/components/profile/LivingHeader";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
+import { PanelEmpty } from "@/components/ui/PanelParts";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { USER_ACTIVITY_QUERY_KEY_ROOT, useUserActivity } from "@/hooks/useUserActivity";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
@@ -177,11 +179,11 @@ function ActivityPanelData({
   // Empty stays success-only: a failed refresh is not a quiet wall.
   if (items.length === 0 && !query.isError) {
     return (
-      <>
+      <div className="flex flex-col gap-4 py-4">
         {liveShiftBlock}
         {isOwner && <Composer variant="inline" defaultMode="status" />}
         <ActivityEmpty />
-      </>
+      </div>
     );
   }
 
@@ -217,7 +219,7 @@ function ActivityPanelData({
             type="button"
             onClick={() => { void query.fetchNextPage(); }}
             disabled={query.isFetchingNextPage}
-            className="bcc-stencil mx-auto mt-4 border border-bcc-border px-6 py-2.5 text-bcc-text transition hover:border-bcc-border-strong disabled:opacity-50"
+            className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
           >
             {query.isFetchingNextPage ? "Loading…" : "Load more"}
           </button>
@@ -243,16 +245,12 @@ function ActivityPanelData({
 
 function ActivityEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET WALL</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        Nothing on file yet.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Reviews, blog posts, claimed pages, and pulled batches all show
-        up here. Once this member posts on the floor, it lands on this
-        wall.
-      </p>
+    <div className="bcc-panel mx-auto max-w-2xl">
+      <PanelEmpty
+        headingAs="h2"
+        heading="Nothing here yet."
+        hint="Reviews, blog posts, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
+      />
     </div>
   );
 }

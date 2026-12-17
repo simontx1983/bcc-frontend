@@ -26,6 +26,7 @@ import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
+import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/useWallets";
@@ -34,9 +35,12 @@ import { humanizeCode } from "@/lib/api/errors";
 import type { LinkedWallet } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
 import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
-import { findWalletChain, groupedWalletChains } from "@/lib/wallet/chain-catalog";
+import { findWalletChain, groupedWalletChains, resolveWalletChainSlug } from "@/lib/wallet/chain-catalog";
 import { walletHintFor } from "@/lib/wallet/dispatch";
 import { humanizeLinkError, runLinkFlow } from "@/lib/wallet/linkFlow";
+import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import type { WalletChainType } from "@/lib/wallet/chain-catalog";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { CollectionStancePanel } from "@/components/onchain/CollectionStancePanel";
 import {
   SessionWriteFailedNotice,
@@ -45,6 +49,7 @@ import {
 // Recovery-email banner + form moved to their own module (F-332) so
 // onboarding can reuse the form.
 import { RecoveryEmailPanel } from "@/components/settings/RecoveryEmail";
+import { RefreshHoldingsControl } from "@/components/settings/RefreshHoldingsControl";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
@@ -177,6 +182,9 @@ export function WalletsSection() {
         <EmptyState />
       ) : (
         <div ref={listRegionRef} tabIndex={-1} className="outline-none">
+          <div className="mb-3">
+            <RefreshHoldingsControl />
+          </div>
           {/* A background refetch failed but we still hold rows. Keep them
               and offer a retry rather than blanking real data. */}
           {wallets.isError && (
@@ -286,8 +294,7 @@ export function WalletsSection() {
 // is the only step required to surface it here.
 // ─────────────────────────────────────────────────────────────────────
 
-const GROUPED_CHAINS = groupedWalletChains();
-const DEFAULT_SLUG = GROUPED_CHAINS[0]?.options[0]?.slug ?? "ethereum";
+const DEFAULT_SLUG = groupedWalletChains()[0]?.options[0]?.slug ?? "ethereum";
 
 interface LinkWalletFormProps {
   chainSelectRef?: React.RefObject<HTMLSelectElement | null>;
@@ -295,10 +302,17 @@ interface LinkWalletFormProps {
 
 function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
   const queryClient = useQueryClient();
-  const [chainSlug, setChainSlug] = useState<string>(DEFAULT_SLUG);
+  // The options: the signing catalog narrowed by GET /chains, never
+  // waiting on it (hooks/useWalletChainGroups.ts).
+  const { data: chainGroups } = useWalletChainGroups();
+  const [pickedSlug, setPickedSlug] = useState<string>(DEFAULT_SLUG);
+  // A chain the server turns off after it was picked is not linked.
+  const chainSlug = resolveWalletChainSlug(chainGroups, pickedSlug);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  /** The chain type whose wallet wasn't installed, for the phone step. */
+  const [notInstalled, setNotInstalled] = useState<WalletChainType | null>(null);
 
   const selectedChain = findWalletChain(chainSlug);
 
@@ -309,6 +323,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
     }
     setError(null);
     setSuccess(null);
+    setNotInstalled(null);
     setPending(true);
 
     try {
@@ -332,6 +347,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       setSuccess(`Linked ${response.chain_name || response.chain_slug} wallet.`);
     } catch (err) {
       setError(humanizeLinkError(err));
+      setNotInstalled(walletInstallUrl(err) !== null ? selectedChain.chainType : null);
     } finally {
       setPending(false);
     }
@@ -349,11 +365,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           <select
             ref={chainSelectRef}
             value={chainSlug}
-            onChange={(e) => setChainSlug(e.target.value)}
+            onChange={(e) => setPickedSlug(e.target.value)}
             disabled={pending}
             className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
-            {GROUPED_CHAINS.map((group) => (
+            {chainGroups.map((group) => (
               <optgroup key={group.chainType} label={group.label}>
                 {group.options.map((opt) => (
                   <option key={opt.slug} value={opt.slug}>
@@ -391,6 +407,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           {error}
         </p>
       )}
+      {notInstalled !== null && <OpenInWalletApp chainType={notInstalled} />}
       {success !== null && (
         // --bcc-text on this --bcc-surface-hover card: verified as text read
         // 4.44:1 there in dark. The verified hue stays in the check mark, a
@@ -471,7 +488,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
               href={explorerHref}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-blueprint hover:underline"
+              className="text-bcc-accent-text hover:underline"
             >
               View on explorer ↗
             </a>
@@ -500,7 +517,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           // Quiet, with a safety-orange hover that warns before the click
           // (the owner's call, 2026-12-03): the text-safe safety token, AA
           // on the quiet hover fill in both themes.
-          className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}
+          className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}
         >
           Unlink
         </button>

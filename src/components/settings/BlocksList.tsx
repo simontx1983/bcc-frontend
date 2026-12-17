@@ -65,7 +65,7 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
 
   // Page-overflow guard, same contract as <WatchersPanel>: unblocking the
   // last row of a trailing page refetches an empty page, which would
-  // render the "NONE ON FILE" empty state with no pager — stranding the
+  // render the empty state with no pager — stranding the
   // user away from the earlier pages. Clamp back to the last real page;
   // the result is always < `page`, so it terminates at 1.
   const emptyOverflow =
@@ -113,7 +113,7 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
 
   const { items, pagination } = query.data;
 
-  // "None on file" is a claim about the server; a failed refresh does not
+  // The empty state is a claim about the server; a failed refresh does not
   // support it, so only the failure renders.
   if (items.length === 0 && query.isRefetchError) {
     return loadFailure;
@@ -122,12 +122,6 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
   if (items.length === 0) {
     return (
       <div className="bcc-panel p-6">
-        <p
-          className="bcc-mono mb-3 text-bcc-text-safety"
-          style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-        >
-          NONE ON FILE
-        </p>
         <p className="font-serif italic text-bcc-text-secondary">
           You haven&apos;t blocked anyone. The Block button lives on a
           member&apos;s profile page when you need it.

@@ -7,11 +7,6 @@
  *   away is now `inert`, and when a flip starts inside the card, focus
  *   moves to the flip chip on the face now showing (otherwise it would
  *   drop to <body> as its chip went inert).
- * - The legal pages' phone menu stays mounted to animate. Closed, it was
- *   transparent and aria-hidden but its three links were still Tab stops.
- *   It is now `inert` while closed and, while open, uses the phone menu's
- *   dismiss behaviour (ModalDismiss): focus in, Tab inside, Escape or an
- *   outside click closes with focus back on the button.
  *
  * jsdom keeps `inert` as an attribute without enforcing it, so these
  * check the attribute and the focus moves; the browser does the rest.
@@ -42,7 +37,6 @@ vi.mock("next/image", () => ({
 }));
 
 const { CardFactory } = await import("@/components/cards/CardFactory");
-const { LegalTabsMobile } = await import("@/components/legal/LegalTabsMobile");
 import type { Card, CardPermissionEntry } from "@/lib/api/types";
 
 beforeAll(() => {
@@ -136,56 +130,5 @@ describe("a trading card: only the face showing is reachable", () => {
     fireEvent.click(chip(front()));
     expect(back()).not.toHaveAttribute("inert");
     expect(document.activeElement).toBe(elsewhere);
-  });
-});
-
-// ── Legal phone menu ──────────────────────────────────────────────────
-
-describe("the legal pages' phone menu: closed is out of reach, open behaves like the phone menu", () => {
-  const button = () => screen.getByRole("button", { name: "Legal document links" });
-  const panel = () => document.querySelector('[aria-label="Legal documents"]') as HTMLElement;
-
-  it("closed, the panel and its links are inert", () => {
-    render(<LegalTabsMobile />);
-    expect(panel()).toHaveAttribute("inert");
-    expect(panel()).toHaveAttribute("aria-hidden", "true");
-    expect(panel().querySelectorAll("a")).toHaveLength(3);
-  });
-
-  it("opening moves focus to the first link; Escape closes it with focus back on the button", () => {
-    render(<LegalTabsMobile />);
-    act(() => button().focus());
-    fireEvent.click(button());
-
-    expect(panel()).not.toHaveAttribute("inert");
-    expect(button()).toHaveAttribute("aria-expanded", "true");
-    expect(document.activeElement).toBe(panel().querySelector("a"));
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(panel()).toHaveAttribute("inert");
-    expect(button()).toHaveAttribute("aria-expanded", "false");
-    expect(document.activeElement).toBe(button());
-  });
-
-  it("Tab stays inside while open", () => {
-    render(<LegalTabsMobile />);
-    fireEvent.click(button());
-    const links = Array.from(panel().querySelectorAll("a"));
-    act(() => links[2]!.focus());
-    fireEvent.keyDown(document, { key: "Tab" });
-    expect(document.activeElement).toBe(links[0]);
-  });
-
-  it("a click outside closes it; a click on the button closes it once, not closed and reopened", () => {
-    render(<LegalTabsMobile />);
-    fireEvent.click(button());
-    fireEvent.mouseDown(document.body);
-    expect(panel()).toHaveAttribute("inert");
-
-    fireEvent.click(button());
-    expect(panel()).not.toHaveAttribute("inert");
-    fireEvent.mouseDown(button());
-    fireEvent.click(button());
-    expect(panel()).toHaveAttribute("inert");
   });
 });

@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TOUR_REQUEST_EVENT } from "@/lib/tour/replay";
 
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({ useValidatorTeamsEntry: () => false }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { handle: "welder" } }, status: "authenticated" }),
 }));

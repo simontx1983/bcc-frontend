@@ -80,7 +80,7 @@ describe("AttestationActionCluster — bcc_not_found copy", () => {
       const alert = screen.getByRole("alert");
       expect(alert.textContent).toBe(ATTESTATION_COPY.unclaimed_page_target);
       expect(alert.textContent).toBe(
-        "This page hasn't been claimed yet, so it can't be vouched for or backed.",
+        "Nobody has claimed this page right now, so it can't be vouched for or backed.",
       );
     },
   );

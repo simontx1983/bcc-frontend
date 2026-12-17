@@ -160,8 +160,8 @@ function AuthorVouchButtonImpl({
       }
     : {
         color: "var(--bcc-text)",
-        background: "var(--bcc-surface-hover)",
-        border: "1px solid var(--bcc-border)",
+        background: "var(--bcc-surface)",
+        border: "1px solid var(--bcc-border-strong)",
       };
 
   const isCard = size === "card";

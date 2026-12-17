@@ -12,11 +12,14 @@
  * controls below the list.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { ModerationQueue } from "@/components/admin/ModerationQueue";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Admin: Reports queue" };
 
 export default async function AdminModerationPage() {
   const session = await getServerSession(authOptions);

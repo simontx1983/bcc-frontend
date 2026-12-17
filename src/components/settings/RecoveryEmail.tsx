@@ -27,6 +27,8 @@ import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
 import { humanizeLinkError } from "@/lib/wallet/linkFlow";
+import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 // ─────────────────────────────────────────────────────────────────────
@@ -113,7 +115,7 @@ export function RecoveryEmailPanel({
             <button
               type="button"
               onClick={onLinkAnotherWallet}
-              className="bcc-mono text-[11px] tracking-[0.14em] text-blueprint hover:underline"
+              className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-accent-text hover:underline"
             >
               {availability.kind === "open" ? "or link another wallet" : "Link another wallet"}
             </button>
@@ -372,6 +374,11 @@ export function RecoveryEmailForm({
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
           {error}
         </p>
+      )}
+      {/* The wallet step failed because the wallet isn't installed: on a
+          phone, offer the wallet app's own browser. */}
+      {selected !== undefined && request.error !== null && walletInstallUrl(request.error) !== null && (
+        <OpenInWalletApp chainType={selected.chainType} />
       )}
     </div>
   );

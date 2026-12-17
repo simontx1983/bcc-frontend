@@ -262,7 +262,7 @@ function MembersPageContent() {
           <div className="w-full">
             <ScopedSearchField
               label="SEARCH"
-              placeholder="Search members by name or @handle…"
+              placeholder="Search members…"
               value={localQ}
               onChange={setLocalQ}
               onClear={() => setLocalQ("")}
@@ -535,7 +535,7 @@ const TYPE_EMPTY_COPY: Record<MembersTypeFilter, { heading: string; body: string
   },
   nft: {
     heading: "No NFT creators on the floor yet.",
-    body: "When members claim an NFT-collection page, they'll show up here. Cooking a drop? Get a page on file.",
+    body: "When members claim an NFT-collection page, they'll show up here. Cooking a drop? Claim your page.",
   },
   dao: {
     heading: "No DAOs on the floor yet.",
@@ -696,7 +696,7 @@ function RosterEmpty({ hasSearch, query }: { hasSearch: boolean; query: string }
     <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
       <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET ROSTER</p>
       <h2 className="bcc-stencil text-3xl text-ink">
-        No members on file yet.
+        No members yet.
       </h2>
       <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
         Once members start signing up, they&apos;ll show up here.

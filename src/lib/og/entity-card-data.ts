@@ -18,12 +18,11 @@
 import {
   handleIsMachineMade,
   machineHandleChainLabel,
-  scoreIsUnscored,
 } from "@/components/cards/card-face-stats";
-import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
 import { deriveInitials } from "@/lib/format/initials";
-import { presentationTitle } from "@/lib/format";
+import { presentationName, shortenName } from "@/lib/format";
 import { entityFileStatus, fileLine } from "@/lib/format/file-rail";
+import { operatorSearchName } from "@/lib/validators/operator-search-name";
 import type { Card, ValidatorOnchainStatus } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
 
@@ -35,7 +34,7 @@ function statusLabel(status: ValidatorOnchainStatus): string {
     case "inactive":
       return "INACTIVE";
     case "jailed":
-      return "JAILED";
+      return "LOCKED OUT";
     default:
       return "";
   }
@@ -49,11 +48,13 @@ function statusLabel(status: ValidatorOnchainStatus): string {
  *                  ("VALIDATOR" / "PROJECT" / "CREATOR")
  */
 export function entityCardData(card: Card, railLabel: string): OgCardData {
-  const name = presentationTitle({
+  const fullName = presentationName({
     display_name: card.name,
     handle: card.handle,
     handle_is_machine_made: handleIsMachineMade(card),
   });
+  // An operator's slogan stays off the share card, as it does off the title.
+  const name = shortenName(card.card_kind === "validator" ? operatorSearchName(fullName).name : fullName);
   // A handle the indexer generated is a URL, not a name (contract §3.2), so
   // the share card prints the page's chain in its place, as the page does.
   const showHandle =
@@ -68,23 +69,15 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
 
   const tierLabel = (card.reputation_tier_label ?? "").trim();
   const reputation = card.reputation_score ?? card.trust_score;
-  // While nothing has moved the score (`score_state: "unscored"`), the share
-  // card says what the page says: "No score yet", not the baseline 50, and
-  // no tier chip, since the tier is only the starting tier and reads like a
-  // verdict beside it (Phillip, 2026-12-03). Same helper as the card face
-  // and the page (card-face-stats.ts), so a link preview can't disagree
-  // with the page it opens. null and absent keep the tier and the number.
-  const unscored = scoreIsUnscored(card);
+  // The server's number and tier, unscored included (Phillip, 2026-12-15),
+  // so the share card says what the page says. Never a literal 50.
 
   // Chip order: tier (accent) → REP (neutral) → optional on-chain status
   // (neutral). Status surfaces only when the card carries resolved
   // on-chain signals (validators) — kept simple, no extra fetch.
   const chips: OgCardData["chips"] = [];
-  if (tierLabel !== "" && !unscored) chips.push({ text: tierLabel, accent: true });
-  chips.push({
-    text: unscored ? CARD_NO_SCORE_YET : `REP ${reputation}`,
-    accent: false,
-  });
+  if (tierLabel !== "") chips.push({ text: tierLabel, accent: true });
+  chips.push({ text: `REP ${reputation}`, accent: false });
 
   if (
     card.onchain_signals !== null &&

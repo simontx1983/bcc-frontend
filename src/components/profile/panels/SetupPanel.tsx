@@ -49,6 +49,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ReliabilityMirrorBody } from "@/components/profile/ReliabilityMirrorBody";
 import { StandingFileBody } from "@/components/profile/StandingFileBody";
 import { LoadFailure } from "@/components/ui/LoadFailure";
@@ -108,12 +109,12 @@ function ReliabilityUnavailable({ onRetry }: { onRetry?: () => void }) {
         UNAVAILABLE
       </p>
       <LoadFailure
-        message="Your reliability surface couldn’t load this time."
+        message="Your reliability score couldn’t load this time."
         {...(onRetry !== undefined ? { onRetry } : {})}
       />
       <Link
         href={"/me/reliability" as Route}
-        className="bcc-mono text-bcc-text-safety hover:underline underline-offset-4 self-start"
+        className={`bcc-mono self-start text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
       >
         Open your mirror →
       </Link>

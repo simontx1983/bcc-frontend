@@ -122,6 +122,10 @@ export function PostDetail({
           // the feed and "APPRENTICE" here (testnet UX audit S4).
           chip="trust"
           nameStyle="caps"
+          // The page's one <h1> (F-674): the permalink had none. The author
+          // line is it, as the tab title says "<name> on Blue Collar Crypto";
+          // only the element changes, the classes keep the byline's size.
+          nameAs="h1"
           // The full author card already lives in the detail right rail —
           // no hover popover on the byline here (B7).
           hovercard={false}

@@ -636,7 +636,6 @@
      (per-column scroll, lock stays); .bcc-detail-shell only mounts on the
      bare mobile branch. */
   body:has(.bcc-minimal-shell),
-  body:has(.bcc-legal-shell),
   body:has(.bcc-detail-shell),
   body:has(.bcc-marketing-shell) {
     overflow: auto;
@@ -649,12 +648,10 @@
      viewport and `html` (not `body`) becomes the actual scrolling
      element — styling body::-webkit-scrollbar-thumb has no effect on
      the real, visible scrollbar; it has to target html here. */
-  html:has(.bcc-legal-shell),
   html:has(.bcc-detail-shell),
   html:has(.bcc-marketing-shell) {
     scrollbar-color: var(--bcc-scrollbar-thumb) var(--bcc-scrollbar-track);
   }
-  html:has(.bcc-legal-shell)::-webkit-scrollbar-thumb,
   html:has(.bcc-detail-shell)::-webkit-scrollbar-thumb,
   html:has(.bcc-marketing-shell)::-webkit-scrollbar-thumb {
     background: var(--bcc-scrollbar-thumb);
@@ -1184,6 +1181,56 @@
     }
   }
 
+  /* The signed-in account button. Below 360px its arrow goes: with search,
+     messages and the bell beside it the button ran off the screen. It is
+     decoration only; the button keeps its name and menu state. Its 44px
+     tap area (HIT_AREA_44) then starts at its own left edge instead of
+     being centred, so it doesn't cover the bell's. */
+  .bcc-header-avatar-btn {
+    padding: 4px 6px;
+  }
+  @media (max-width: 359px) {
+    .bcc-header-avatar-chevron {
+      display: none;
+    }
+    .bcc-header .bcc-header-avatar-btn::before {
+      left: 0;
+      --tw-translate-x: 0;
+    }
+  }
+
+  /* Below 344px (a 320px phone) even that isn't enough: the header is too
+     wide, and Sign In or the account button runs off the screen. So spacing
+     tightens too: the header's own gap and side padding, the plate behind
+     the brand, the guest pair's padding and the account button's. The
+     right padding leaves room for the account button's focus ring and tap
+     area. */
+  @media (max-width: 343px) {
+    .bcc-header {
+      gap: 0;
+      padding-left: calc(4px + env(safe-area-inset-left, 0px));
+      padding-right: calc(8px + env(safe-area-inset-right, 0px));
+    }
+    .bcc-header .bcc-brand-wordmark {
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+    /* The brand link is layered above the page, so with no gap it covered
+       the edge of the search button's tap area. */
+    .bcc-header .bcc-header-actions {
+      position: relative;
+      z-index: 201;
+    }
+    .bcc-header-guest-actions .bcc-btn-sm {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+    .bcc-header-avatar-btn {
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+  }
+
   /* bcc-header-actions — right-side icon cluster */
   .bcc-header-actions {
     display: flex;
@@ -1449,7 +1496,8 @@
     color: var(--bcc-text-secondary);
     transition: color 150ms ease;
   }
-  .bcc-legal-link:hover {
+  .bcc-legal-link:hover,
+  .bcc-legal-link[aria-current="page"] {
     color: var(--bcc-text);
   }
 }
@@ -1524,9 +1572,21 @@
     color: var(--bcc-text-secondary);
     border: 1px solid var(--bcc-border);
   }
-  .bcc-btn-ghost:hover {
-    background: var(--bcc-surface-hover);
+  /* Hover on a WORKING quiet button strengthens the EDGE; it never fills.
+     Grey (--bcc-surface-hover) means a button is locked, under the pointer
+     too (owner ruling 2026-12-15), so the hover fill is gone. The edge goes
+     to full-strength text and a 1px inset ring thickens it, with no layout
+     shift: border-width is untouched and the ring is an inset box-shadow,
+     which takes no space. Keyboard focus keeps its own ring (the global
+     :focus-visible outline, a different property). A locked button
+     (:disabled / aria-disabled) answers no hover. The :where() keeps the
+     rule at the (0,2,0) a plain :hover had, so a call site's own hover
+     utility (Disconnect's safety edge) still wins. Guarded by
+     src/app/button-roles.test.ts. */
+  .bcc-btn-ghost:where(:not(:disabled):not([aria-disabled="true"])):hover {
     color: var(--bcc-text);
+    border-color: var(--bcc-text);
+    box-shadow: inset 0 0 0 1px var(--bcc-text);
     opacity: 1;
   }
 
@@ -1606,8 +1666,9 @@
      the portal. Every fill below is an opaque hex in both themes, so the
      numbers are backdrop-invariant:
 
-       un-cast rest   text/fill  16.12 light · 12.88 dark
-       un-cast hover  text/fill  15.54 light · 11.90 dark
+       un-cast rest   text/fill  17.74 light · 14.64 dark
+       un-cast hover  text/fill  17.74 light · 14.64 dark (the plate does
+                      not change; the edge goes to --bcc-text)
        cast rest      text/fill   5.38 light ·  5.04 dark
        cast hover     text/fill   5.11 light ·  4.72 dark
 
@@ -1615,18 +1676,25 @@
      0.5 alpha: its fill equals the panel's on the matching theme, so the
      border is the component's only boundary and must clear 1.4.11 — it
      reads 5.38/5.11 light and 5.04/4.72 dark against its own fill. The
-     un-cast border is --bcc-border and reads 1.13–1.25, deliberately
-     decorative: the chip is identified by its own "VOUCH" label and by
-     the Follow pill beside it, exactly as the canonical neutral Vouch in
-     AttestationActionCluster (border-bcc-border bg-bcc-surface-hover
-     text-bcc-text hover:bg-bcc-surface-active) already ships it. */
+     un-cast border is --bcc-border-strong (1.47 light · 2.09 dark on the
+     panel): a working button is an EMPTY outline with its strong label,
+     the plate being --bcc-surface (the panel's own colour, opaque for the
+     reason above). The grey --bcc-surface-hover fill is for a LOCKED button
+     only (BUTTON_GATED in button-roles.ts): grey means locked (owner
+     ruling 2026-12-15). The canonical neutral Vouch in
+     AttestationActionCluster is the same outline, without a plate
+     (border-bcc-border-strong text-bcc-text hover:bg-bcc-surface-active). */
   .bcc-btn-vouch {
-    background: var(--bcc-surface-hover);
+    background: var(--bcc-surface);
     color: var(--bcc-text);
-    border: 1.5px solid var(--bcc-border);
+    border: 1.5px solid var(--bcc-border-strong);
   }
-  .bcc-btn-vouch:hover {
-    background: var(--bcc-surface-active);
+  /* Hover: the same edge treatment as .bcc-btn-ghost (see there), and the
+     plate stays --bcc-surface, so the label's contrast does not move under
+     the pointer and no grey appears on a working button. */
+  .bcc-btn-vouch:where(:not(:disabled):not([aria-disabled="true"])):hover {
+    border-color: var(--bcc-text);
+    box-shadow: inset 0 0 0 1px var(--bcc-text);
     opacity: 1;
   }
   /* Still no verified TINT behind the verified label — the 2026-08-14
@@ -3323,6 +3391,7 @@
     align-items: center;
     gap: 8px;
     padding: 0 12px 10px;
+    container: bcc-standing / inline-size;
   }
   .bcc-card-standing-row {
     flex: 1;
@@ -3351,6 +3420,20 @@
   .bcc-card-standing-row[data-tone="alarm"] {
     background: var(--bcc-trust-caution);
     color: var(--bcc-night);
+  }
+  /* A phone's card is too narrow for the longest warning ("Locked out by
+     its network") at the usual spacing, and a warning must not be cut off. */
+  @container bcc-standing (max-width: 283px) {
+    .bcc-card-standing-row[data-tone="alarm"] {
+      letter-spacing: 0.08em;
+    }
+  }
+  /* The narrowest phones: less room again, and the back face's "Front"
+     button takes more of it than "Flip" does. */
+  @container bcc-standing (max-width: 269px) {
+    .bcc-card-standing-row[data-tone="alarm"] {
+      letter-spacing: 0.04em;
+    }
   }
   /* T2 Barrier / T4 Identity — the DOT carries the colour, the WORD stays
      ash. Same rule the rank chip follows: colour the mark, not the text,
@@ -4117,17 +4200,29 @@
 
 .bcc-ldg-wrap { position: relative; z-index: 1; }
 
-/* ---- top marquee: the "not for sale" wedge ---- */
-.bcc-ldg-marquee {
-  position: relative; z-index: 2; border-bottom: 1px solid var(--bcc-border-light);
+/* ---- top marquee: the slogan ticker ---- */
+.bcc-ldg-marquee-shell {
+  position: relative;
+  z-index: 2;
+  border-bottom: 1px solid var(--bcc-border-light);
   background: linear-gradient(180deg, var(--bcc-bg-elevated), transparent);
+}
+.bcc-ldg-marquee {
   overflow: hidden; white-space: nowrap;
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 .bcc-ldg-marquee-track {
   display: inline-flex; gap: 34px; padding: 9px 0;
-  animation: bcc-ldg-slide 34s linear infinite; will-change: transform;
+  /* One cycle slides half the track. The half is the three slogans four
+     times over (MARQUEE_REPEATS in FloorIntro.tsx), about 2570px, and 40s
+     keeps the speed the eight-item ticker had (about 2150px in 34s, 63px/s).
+     Change the repeat count and this duration together. */
+  animation: bcc-ldg-slide 40s linear infinite; will-change: transform;
+}
+.bcc-ldg-marquee-shell:hover .bcc-ldg-marquee-track,
+.bcc-ldg-marquee-shell:focus-within .bcc-ldg-marquee-track {
+  animation-play-state: paused;
 }
 .bcc-ldg-marquee-track span {
   font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.16em;
@@ -4135,15 +4230,15 @@
   display: inline-flex; gap: 10px; align-items: center;
 }
 /* Specificity must beat `.bcc-ldg-marquee-track span` above (class+tag) —
-   a bare `.bcc-ldg-marquee-x` class alone loses that fight and silently
-   renders as the muted default, which is why these previously showed no
-   color at all despite the rule existing. Brand-fixed colors (not
+   a bare `.bcc-ldg-marquee-em` class alone loses that fight and silently
+   renders as the muted default, which is why the marks previously showed
+   no color at all despite the rule existing. Brand-fixed color (not
    `--bcc-accent`) — the ticker is a static identity device, unlike the
    hero strike-through (see `.bcc-ldg-strike`), which does track accent.
-   The text-safe forms (UI audit B-03): the bright orange and blue are
-   about 2.4:1 on the light page; these are the same hues at 4.5:1 or
-   better, and in dark they ARE the bright values. */
-.bcc-ldg-marquee-track .bcc-ldg-marquee-x { color: var(--bcc-accent-text-secondary); font-weight: 700; }
+   The text-safe form (UI audit B-03): the bright blue is about 2.4:1 on
+   the light page; this is the same hue at 4.5:1 or better, and in dark it
+   IS the bright value. (The ✕ mark's orange rule, `.bcc-ldg-marquee-x`,
+   went with the "— not available" items; slogans only now.) */
 .bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary); font-style: italic; }
 @keyframes bcc-ldg-slide { to { transform: translateX(-50%); } }
 
@@ -4383,6 +4478,11 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+  .bcc-ldg-root .bcc-ldg-marquee-track {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
   }
   /* Defensive: LandingReveal never arms under reduced motion, but if the
      preference is toggled mid-session the attribute must not outlive it. */

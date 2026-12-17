@@ -40,7 +40,7 @@ interface PageProps {
  * /welcome at this address instead, which carries the landing's title.
  */
 export const metadata = staticPageMetadata({
-  title: "The Floor · Blue Collar Crypto",
+  title: "The Floor",
   description: "The Floor — trust, identity, and reputation for crypto operators.",
   path: "/",
 });

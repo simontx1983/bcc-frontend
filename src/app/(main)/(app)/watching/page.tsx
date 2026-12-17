@@ -18,12 +18,15 @@
  * runway. /binder is now a 308-permanent redirect stub to this route.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { WatchingTabs } from "@/components/watching/WatchingTabs";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Watching" };
 
 export default async function WatchingPage() {
   const session = await getServerSession(authOptions);

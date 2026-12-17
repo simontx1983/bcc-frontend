@@ -19,6 +19,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
+
 
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn() }));
@@ -50,7 +52,7 @@ vi.mock("@/components/communities/CommunityCardGrid", () => ({
 }));
 vi.mock("@/components/communities/MyGroupInvitations", () => ({ MyGroupInvitations: () => null }));
 vi.mock("@/components/communities/HallsTabPanel", () => ({
-  HallsTabPanel: ({ showFilters }: { showFilters?: boolean }) => <section data-testid="hall-results" data-show-filters={String(showFilters)}>Hall results</section>,
+  HallsTabPanel: () => <section data-testid="hall-results">Hall results</section>,
   loadHalls: (...args: unknown[]) => halls.fn(...args),
 }));
 vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
@@ -124,6 +126,19 @@ it.each([{}, { tab: "gated" }, { tab: "delegators" }])("keeps a named results se
     await show(params);
     expect(within(screen.getByRole("region", { name: "Community results" })).getByRole("heading", { level: 2, name: "Community results" })).toBeInTheDocument();
   }
+});
+
+// The Halls list is named for itself, as its tab title is (Phillip, 2026-12-16).
+it.each([
+  [{ tab: "halls" }, "Halls"],
+  [{ tab: "halls", chain: "akash" }, "Halls"],
+  [{}, "Communities"],
+  [{ mine: "1" }, "Communities"],
+  [{ tab: "gated" }, "Communities"],
+])("%j is headed %s", async (params, heading) => {
+  discovery.fn.mockResolvedValue(listPage(1, 0));
+  await show(params as Record<string, string>);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(new RegExp(`^${heading}$`));
 });
 
 describe("the group-type URL helper (community-kind-tabs.ts)", () => {
@@ -250,8 +265,34 @@ describe("the group-type filter", () => {
     await show({ tab: "gated", mine: "1", chain: "cosmos", page: "2" });
     expect(sentQuery()).toEqual({ kind: "nft", mine: true, chain: "cosmos", page: 2, page_size: 24 });
     expect(screen.getByText("60 COMMUNITIES")).toBeInTheDocument();
-    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "← Previous" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1" });
-    expect(Object.fromEntries(hrefParams(screen.getByRole("link", { name: "Next →" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1", page: "3" });
+    // PagerNavLinks: PagerNav's pager, as links.
+    const pager = screen.getByRole("navigation", { name: "Pagination" });
+    expect(Object.fromEntries(hrefParams(within(pager).getByRole("link", { name: "← PREV" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1" });
+    expect(Object.fromEntries(hrefParams(within(pager).getByRole("link", { name: "NEXT →" })))).toEqual({ tab: "gated", chain: "cosmos", mine: "1", page: "3" });
+    expect(within(pager).getByText("PAGE 2 / 3")).toBeInTheDocument();
+  });
+
+  it("cuts a name search from an edited link to the API's 100 characters, so it isn't refused", async () => {
+    // The field stops at 100 (maxLength); a longer `q` can only come from a
+    // hand-edited URL, and the API answers 400 past 100.
+    const long = "w".repeat(100);
+    await show({ q: `  ${long}xyz  ` });
+    expect(searchProps()).toMatchObject({ q: long });
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue(long);
+  });
+
+  it("cuts in characters: an emoji on the 100th character stays whole and the page still renders", async () => {
+    // 99 letters, then an emoji (two UTF-16 units). A cut in UTF-16 units
+    // would keep half of it, and encodeURIComponent throws on that while
+    // the page builds its links. The API counts characters, so 100 of
+    // them is within its limit.
+    const kept = `${"w".repeat(99)}😀`;
+    await show({ q: `${kept}😀xyz` });
+    expect(Array.from(kept)).toHaveLength(100);
+    expect(searchProps()).toMatchObject({ q: kept });
+    expect(screen.getByRole("searchbox", { name: "SEARCH" })).toHaveValue(kept);
+    const all = hrefParams(within(tabsNav()).getByRole("link", { name: "All communities" }));
+    expect(all.get("q")).toBe(kept);
   });
 
   it("supports member-created groups and hands a trimmed name search to the browser", async () => {
@@ -288,7 +329,9 @@ describe("the group-type filter", () => {
     await show({ tab: "halls" });
     expect(screen.getByText(/^Official communities for a chain or a shared subject\. Open a Hall to join it, and set one as your primary from that Hall.s page; you can hold membership in many\.$/)).toBeInTheDocument();
     const meta = await generateMetadata({ searchParams: Promise.resolve({ tab: "halls" }) });
-    expect(meta.description).toBe("Official communities for a chain or a shared subject.");
+    expect(meta.description).toBe(
+      "Halls are open communities, one for each chain from Cosmos Hub to Bitcoin. Ask a question or post your own update.",
+    );
   });
 
   it("uses the existing Hall listing for All, and the membership-aware listing for My Halls", async () => {
@@ -296,7 +339,7 @@ describe("the group-type filter", () => {
     expect(halls.fn).toHaveBeenCalledWith({ chain: "cosmos", page: 2, token: null });
     expect(discovery.fn).not.toHaveBeenCalled();
     expect(selectedType().textContent).toBe("HALLS");
-    expect(screen.getByTestId("hall-results")).toHaveAttribute("data-show-filters", "false");
+    expect(screen.getByTestId("hall-results")).toBeInTheDocument();
     cleanup();
     session.value = { bccToken: "t" };
     await show({ tab: "halls", mine: "1" });
@@ -491,18 +534,32 @@ describe("creating a community is the header's action", () => {
 
 describe("each group type keeps its own title and canonical", () => {
   it.each([
-    ["gated", "NFT holder groups · Blue Collar Crypto", "/communities?tab=gated"],
-    ["delegators", "Delegator groups · Blue Collar Crypto", "/communities?tab=delegators"],
-    ["member", "Member-created groups · Blue Collar Crypto", "/communities?tab=member"],
-    ["halls", "Halls · Blue Collar Crypto", "/communities?tab=halls"],
+    ["gated", "NFT holder groups", "/communities?tab=gated"],
+    ["delegators", "Delegator groups", "/communities?tab=delegators"],
+    ["member", "Member-created groups", "/communities?tab=member"],
+    ["halls", "Halls", "/communities?tab=halls"],
   ])("?tab=%s", async (tab, title, canonical) => {
     const meta = await generateMetadata({ searchParams: Promise.resolve({ tab }) });
-    expect(meta.title).toBe(title);
+    expect(meta.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
     expect(meta.alternates?.canonical).toBe(canonical);
   });
 
   it("an old ?verified=1 link keeps the All tab's (the page redirects it)", async () => {
     const meta = await generateMetadata({ searchParams: Promise.resolve({ verified: "1" }) });
     expect(meta.alternates?.canonical).toBe("/communities");
+  });
+
+  // F-673 (private tracker): a later page, a chain filter or a search is
+  // not its own page to a crawler; the canonical is the list's own URL.
+  it.each([
+    [{ page: "2" }, "/communities", "Communities"],
+    [{ page: "3", chain: "akash", q: "hall" }, "/communities", "Communities"],
+    [{ tab: "halls", page: "2" }, "/communities?tab=halls", "Halls"],
+    [{ tab: "member", page: "4", chain: "cosmos" }, "/communities?tab=member", "Member-created groups"],
+  ])("%j canonicalises to %s", async (params, canonical, title) => {
+    const meta = await generateMetadata({ searchParams: Promise.resolve(params) });
+    expect(meta.alternates?.canonical).toBe(canonical);
+    expect(meta.openGraph?.url).toBe(canonical);
+    expect(meta.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
   });
 });

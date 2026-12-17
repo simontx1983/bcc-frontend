@@ -78,6 +78,6 @@ describe("about page — read failures", () => {
 
   it("metadata titles a private profile as private", async () => {
     getUser.mockRejectedValue(apiError("bcc_forbidden", 403, { reason: "profile_private" }));
-    expect((await generateMetadata({ params })).title).toBe("Private profile · Blue Collar Crypto");
+    expect((await generateMetadata({ params })).title).toBe("Private profile");
   });
 });

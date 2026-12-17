@@ -209,6 +209,11 @@ export function buildPostHogOptions(
     disable_conversations: true,
     disable_web_experiments: true,
     save_campaign_params: false,
+    // The SDK keeps the landing URL in its persistence ($initial_person_info,
+    // session entry URL) as location.href, fragment included. A page may carry
+    // a one-time secret in the fragment (/connect/return), so the SDK drops
+    // every URL hash before it stores or sends one.
+    disable_capture_url_hashes: true,
     mask_personal_data_properties: true,
     // Unhandled errors, sanitised like everything else.
     capture_exceptions: true,

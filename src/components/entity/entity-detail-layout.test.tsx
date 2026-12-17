@@ -258,14 +258,14 @@ describe("2. the header", () => {
     expect(document.getElementById("standing")).toBe(screen.getByRole("region", { name: "Standing" }));
   });
 
-  it("a jailed validator's chip jumps to Facts, the block that says Jailed (Standing never does)", () => {
+  it("a locked-out validator's chip jumps to Facts, the block that says Locked out (Standing never does)", () => {
     renderPage(card({ onchain_signals: { ...SIGNALS, status: "jailed" }, flags: [] }));
-    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Jailed on-chain: see Facts" });
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Locked out by its network: see Facts" });
     expect(chip).toHaveAttribute("href", "#facts");
-    expect(chip.textContent).toBe("Jailed on-chain");
+    expect(chip.textContent).toBe("Locked out by its network");
     const facts = screen.getByRole("region", { name: "Facts" });
     expect(document.getElementById("facts")).toBe(facts);
-    expect(within(facts).getByText("Jailed")).toBeInTheDocument();
+    expect(within(facts).getByText("Locked out")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Standing" })).queryByText(/jailed/i)).toBeNull();
   });
 
@@ -315,12 +315,22 @@ describe("4. the side column", () => {
     expect(within(act).getByTestId("dispute")).toBeInTheDocument();
   });
 
+  it("a never-claimed validator has no Act on this page block (no Vouch to offer, no empty box)", () => {
+    renderPage(card({ is_claimed: false, messaging: { destination: "queue", operator: null } }), {
+      side: <section aria-label="Team">team</section>,
+    });
+    const aside = screen.getByRole("complementary");
+    const blocks = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    expect(blocks).toEqual(["Standing", "About", "Facts", "Team"]);
+    expect(within(aside).queryByTestId("endorse")).toBeNull();
+  });
+
   it("Facts: status, commission, rank and delegators; never stake amounts, dates or a chain row", () => {
     renderPage(card());
     const facts = screen.getByRole("region", { name: "Facts" });
     const text = facts.textContent ?? "";
     for (const fact of ["Active", "5.00%", "#12", "340"]) expect(text).toContain(fact);
-    expect(text).not.toMatch(/Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
+    expect(text).not.toMatch(/(Total|Self) Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
   });
 
   it("no About block for an empty bio; no Facts for a page with no on-chain data", () => {
@@ -350,6 +360,20 @@ describe("5. tabs", () => {
     renderPage(card({ delegator_group: { ...empty, unavailable_reason: "Not open yet." } }));
     fireEvent.click(screen.getByRole("tab", { name: "Delegators" }));
     expect(screen.getByTestId("delegators")).toBeInTheDocument();
+  });
+
+  it("the On-chain tab holds the on-chain block, and no tab without the data", () => {
+    renderPage(card());
+    fireEvent.click(screen.getByRole("tab", { name: "On-chain" }));
+    const panel = screen.getByRole("tabpanel");
+    // The figures Facts does not show (SIGNALS: total stake, self stake). Its
+    // figure has no block counts, so no block figure shows.
+    expect(within(panel).queryByText(/^BLOCKS /)).toBeNull();
+    expect(within(panel).getByText("TOTAL STAKE")).toBeInTheDocument();
+    expect(within(panel).getByText("SELF STAKE")).toBeInTheDocument();
+    cleanup();
+    renderPage(card({ onchain_signals: null }));
+    expect(screen.queryByRole("tab", { name: "On-chain" })).toBeNull();
   });
 
   it("Gallery only when the creator route passes one", () => {

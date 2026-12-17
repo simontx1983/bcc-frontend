@@ -155,10 +155,18 @@ export async function loadBrandFonts(): Promise<ResolvedFonts> {
   };
 }
 
-/** Build the ImageResponse options (size + fonts) from resolved fonts. */
+/**
+ * How long a share card may be kept, by the CDN (`s-maxage`) and by browsers.
+ * `ImageResponse` defaults to a year, `immutable`, which would keep showing a
+ * page's old name or figures long after the page changed.
+ */
+export const OG_CACHE_CONTROL = "public, no-transform, max-age=3600, s-maxage=3600";
+
+/** Build the ImageResponse options (size, cache header + fonts) from resolved fonts. */
 export function imageOptions(resolved: ResolvedFonts) {
   return {
     ...OG_SIZE,
+    headers: { "cache-control": OG_CACHE_CONTROL },
     ...(resolved.fonts !== undefined && resolved.fonts.length > 0
       ? { fonts: resolved.fonts }
       : {}),

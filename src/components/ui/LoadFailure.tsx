@@ -22,6 +22,8 @@
  * a future palette edit that pushes either variant under AA fails there.
  */
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+
 type Surface = "theme" | "paper";
 
 interface SurfaceTokens {
@@ -42,7 +44,7 @@ export const LOAD_FAILURE_TOKENS: Record<Surface, SurfaceTokens> = {
   theme: {
     glyph: "text-[var(--bcc-text-muted)]",
     message: "text-[var(--bcc-text-secondary)]",
-    button: "bcc-btn bcc-btn-sm bcc-btn-outline gap-1.5",
+    button: `bcc-btn bcc-btn-sm bcc-btn-outline gap-1.5 ${HIT_AREA_44}`,
   },
   paper: {
     // Fixed cream/ink family throughout.

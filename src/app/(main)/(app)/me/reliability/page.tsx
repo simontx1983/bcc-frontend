@@ -14,6 +14,7 @@
  * design protects against; the page is information, not a nudge.
  */
 
+import type { Metadata } from "next";
 import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
@@ -21,6 +22,8 @@ import { redirect } from "next/navigation";
 import { ReliabilityMirrorBody } from "@/components/profile/ReliabilityMirrorBody";
 import { authOptions } from "@/lib/auth";
 import { getMeReliability } from "@/lib/api/me-reliability-endpoints";
+
+export const metadata: Metadata = { title: "Reliability" };
 
 export default async function ReliabilityPage() {
   const session = await getServerSession(authOptions);

@@ -107,6 +107,31 @@ export function isNeverClaimedValidator(card: {
   return card.card_kind === "validator" && card.messaging?.destination === "queue";
 }
 
+/**
+ * True when a validator page has nobody behind it: never claimed
+ * (`isNeverClaimedValidator`), OR claimed once and released since. The
+ * server marks both by withholding the attestation gates with
+ * `can_vouch.reason_code === "unclaimed"` (contract v1.102: no owner, for
+ * every viewer, anonymous included). Vouch, Back and Report are not offered
+ * for such a page on any surface.
+ *
+ * Do NOT read `messaging.destination === "unavailable"` for this: the server
+ * deliberately gives a once-claimed page and a page with competing claims
+ * the same value, so it cannot tell the two apart (and a page with competing
+ * claims does have a path to an owner). Validators only: a project or a
+ * creator with the same reason code is left as it is.
+ */
+export function isOwnerlessValidator(card: {
+  card_kind: CardKind;
+  messaging?: CardMessaging | undefined;
+  permissions?: unknown;
+}): boolean {
+  return (
+    isNeverClaimedValidator(card) ||
+    (card.card_kind === "validator" && reasonCode(card.permissions, "can_vouch") === "unclaimed")
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────
 // Direct-message gates for a PERSON (F-246): the thread composer's
 // `conversation.can_reply` and the recipient picker's member-card

@@ -23,6 +23,7 @@ import { FallbackImg } from "@/components/ui/FallbackImg";
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
+import { delegatorCountLabel } from "@/lib/validators/onchain-count-labels";
 
 import type {
   HallCollectionPreview,
@@ -135,8 +136,8 @@ function PanelHeader({
 export interface HallValidatorsPanelProps {
   chain: string | null;
   validators: HallValidatorPreview[];
-  /** Total on this chain, not the previewed count. */
-  validatorCount: number;
+  /** Total on this chain, not the previewed count; null on a stopped network. */
+  validatorCount: number | null;
 }
 
 export function HallValidatorsPanel({
@@ -144,7 +145,7 @@ export function HallValidatorsPanel({
   validators,
   validatorCount,
 }: HallValidatorsPanelProps) {
-  if (validators.length === 0) {
+  if (validators.length === 0 || validatorCount === null) {
     return null;
   }
 
@@ -172,7 +173,7 @@ export function HallValidatorsPanel({
                   {[
                     stake !== null ? `${stake} staked` : null,
                     validator.delegator_count !== null
-                      ? `${validator.delegator_count.toLocaleString()} delegators`
+                      ? `${validator.delegator_count.toLocaleString()} ${delegatorCountLabel(chain).toLowerCase()}`
                       : null,
                   ]
                     .filter((part): part is string => part !== null)

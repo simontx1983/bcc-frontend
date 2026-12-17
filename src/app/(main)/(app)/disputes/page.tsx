@@ -8,12 +8,15 @@
  * per-case detail surface (/disputes/[id]).
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { DisputesRoom } from "@/components/disputes/DisputesRoom";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Disputes" };
 
 export default async function DisputesPage() {
   const session = await getServerSession(authOptions);

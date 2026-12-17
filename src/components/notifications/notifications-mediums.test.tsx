@@ -2,7 +2,7 @@
  * F-318 (UX scan notifications Mediums):
  *   M-no3 (the list following the badge) is BadgesProvider's job now; see
  *         hooks/badges-invalidate-notifications.test.tsx.
- *   M-no5 a bare "Loading…" and a dead-end "Nothing on file.": skeleton
+ *   M-no5 a bare "Loading…" and a dead-end empty line: skeleton
  *         rows, and the empty state links to notification settings.
  *   M-no6 "Mark all read" was a ~15px target: now 44px.
  */

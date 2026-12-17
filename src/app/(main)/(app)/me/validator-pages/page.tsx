@@ -4,7 +4,8 @@
  * Every validator page the signed-in member holds a VERIFIED operator
  * claim on, grouped by chain. An operator running validators on several
  * chains sees one row per claimed page, each linking to its own public
- * page with its own chain data.
+ * page with its own chain data. A row with a page also links to that
+ * page's team (/me/validator-pages/<page_id>/team).
  *
  * Server component, matching /me/progression and /me/reliability: the
  * payload is session-scoped and read once per render, so there is no
@@ -24,10 +25,18 @@
  * or "not in the current set". Contract §4 states the same constraint.
  */
 
+import type { Metadata } from "next";
 import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
+import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
+import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
+import { ScrollToHashOnArrival } from "@/components/profile/about/ScrollToHashOnArrival";
+import { reportedStatusWords } from "@/components/operator/fleet-summary";
+import { ownerRows } from "@/components/operator/owner-rows";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
 import { humanizeCode } from "@/lib/api/errors";
@@ -35,6 +44,8 @@ import {
   getMeValidatorPages,
   type MeValidatorPageRow,
 } from "@/lib/api/me-validator-pages-endpoints";
+
+export const metadata: Metadata = { title: "Your validator pages" };
 
 export default async function ValidatorPagesDashboard() {
   const session = await getServerSession(authOptions);
@@ -47,7 +58,7 @@ export default async function ValidatorPagesDashboard() {
 
   try {
     const payload = await getMeValidatorPages(session.bccToken);
-    rows = payload.items;
+    rows = ownerRows(payload.items);
   } catch (err) {
     // A failed read must not look like "you have claimed nothing" —
     // those two states say opposite things to an operator.
@@ -93,6 +104,18 @@ export default async function ValidatorPagesDashboard() {
       </header>
 
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-10">
+        {rows.length > 0 && (
+          <>
+            <OperatorDescriptionEditor pageCount={rows.filter((row) => row.page_id !== null).length} />
+            {/* The operator's own page links to the editor by its #anchor. */}
+            <ScrollToHashOnArrival />
+          </>
+        )}
+        <ValidatorFleetStrip rows={rows} />
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="bcc-stencil text-2xl text-bcc-text">Owned validator pages</h2>
+          <Link href={"/me/team-invites" as Route} className={BUTTON_ROLE.secondary}>Team invites</Link>
+        </div>
         {errorMessage !== null ? (
           <p
             role="status"
@@ -111,6 +134,10 @@ export default async function ValidatorPagesDashboard() {
           </div>
         )}
       </div>
+      <section aria-labelledby="active-teams-heading" className="mx-auto mt-12 max-w-[1560px] px-4 sm:px-7">
+        <h2 id="active-teams-heading" className="bcc-stencil mb-4 text-2xl text-bcc-text">Your active teams</h2>
+        <MyValidatorTeams />
+      </section>
     </div>
   );
 }
@@ -177,11 +204,11 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         </p>
         {/* ⚠ Labelled as REPORTED, never as current set membership. */}
         <p className="bcc-mono mt-1 text-xs text-bcc-text-secondary">
-          CHAIN REPORTED: {row.chain_reported_status.toUpperCase()}
+          CHAIN REPORTED: {reportedStatusWords(row.chain_reported_status)}
         </p>
       </div>
 
-      <div className="shrink-0">
+      <div className="flex shrink-0 flex-wrap gap-2">
         {row.page_slug !== null ? (
           <Link
             href={`/v/${row.page_slug}` as Route}
@@ -194,6 +221,16 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
             YOUR CLAIM IS VERIFIED BUT THIS VALIDATOR HAS NO PUBLIC PAGE YET.
             NOTHING IS LOST — THE PAGE IS CREATED BY THE INDEXER.
           </p>
+        )}
+        {/* The team hangs off the page, so a row with no page has no team. */}
+        {row.page_id !== null && (
+          <Link
+            href={`/me/validator-pages/${row.page_id}/team` as Route}
+            aria-label={`Team for ${name}`}
+            className={BUTTON_ROLE.secondary}
+          >
+            TEAM
+          </Link>
         )}
       </div>
     </div>

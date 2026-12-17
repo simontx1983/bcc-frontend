@@ -25,8 +25,9 @@
  * outgoing direction previously had no URL at all, so it could not be linked
  * to and a refresh dropped the reader back on Watchers.
  *
- * The header now names the direction rather than saying "Roster", so the
- * panel agrees with the navigation entry that opened it.
+ * The title names the direction rather than saying "Roster", so the panel
+ * agrees with the navigation entry that opened it; once rows are loaded it
+ * carries the count.
  *
  * Rows render in a compact list shape (avatar + name + handle + rank
  * chip) — same member `Card` payload the /members directory uses, just
@@ -39,12 +40,11 @@
  * never message).
  *
  * Pagination: simple "Load More" — offset increments by the default
- * page (24 rows) and the accumulated list grows across pages. Total
- * is rendered on the sub-tab strip so the count visible at the top
- * always reflects the full graph size (not just what's loaded).
+ * page (24 rows) and the accumulated list grows across pages. The count
+ * in the title is the server's total, not just what's loaded.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 
@@ -53,6 +53,7 @@ import { Avatar } from "@/components/identity/Avatar";
 import { useUserFollowers, useUserFollowing } from "@/hooks/useUserActivity";
 import { ROSTER_TAB_COPY } from "@/lib/copy/trust-layer";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import type { BccApiError, Card, UserFollowsResponse } from "@/lib/api/types";
@@ -111,18 +112,10 @@ export function WatchingPanel({ handle, displayName, direction }: WatchingPanelP
     window.localStorage.setItem(VIEW_STORAGE_KEY, view);
   }, [view]);
 
-  return (
-    <article className="bcc-paper">
-      <header className="bcc-paper-head">
-        <h3
-          className="bcc-stencil"
-          style={{ fontSize: "16px", letterSpacing: "0.18em" }}
-        >
-          {DIRECTION_HEADING[direction]}
-        </h3>
-        <ViewToggle view={view} onChange={setView} />
-      </header>
+  const toggle = <ViewToggle view={view} onChange={setView} />;
 
+  return (
+    <article className="bcc-panel">
       {/* `key={handle}` remounts the list when the profile identity changes.
           Without it the offset and the accumulated rows survive the move:
           /u/ada paged to 4 rows, then /u/bo rendered ADA's four, and because
@@ -133,18 +126,16 @@ export function WatchingPanel({ handle, displayName, direction }: WatchingPanelP
           handle never did. Pre-existing; the flattening did not cause it and
           does not excuse it. */}
       {direction === "followers" ? (
-        <FollowersList key={handle} handle={handle} displayName={displayName} view={view} />
+        <FollowersList key={handle} handle={handle} displayName={displayName} view={view} toggle={toggle} />
       ) : (
-        <FollowingList key={handle} handle={handle} displayName={displayName} view={view} />
+        <FollowingList key={handle} handle={handle} displayName={displayName} view={view} toggle={toggle} />
       )}
     </article>
   );
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// ViewToggle — LIST | GRID switch in the panel header. Mirrors the
-// stencil/mono treatment of "+ ADD PHOTO" so the chrome reads the
-// same as the sibling panels.
+// ViewToggle — LIST | GRID switch beside the panel title.
 // ──────────────────────────────────────────────────────────────────────
 
 function ViewToggle({
@@ -171,7 +162,7 @@ function ViewToggle({
         return (
           <span key={opt.key} className="flex items-center gap-1">
             {i > 0 && (
-              <span aria-hidden className="text-cardstock-deep/60">
+              <span aria-hidden className="text-bcc-text-secondary">
                 ·
               </span>
             )}
@@ -180,8 +171,9 @@ function ViewToggle({
               onClick={() => onChange(opt.key)}
               aria-pressed={active}
               className={
-                "transition-colors " +
-                (active ? "text-bcc-text-safety" : "text-cardstock-deep hover:text-cardstock")
+                // 44px tall; only 4px wider, so the two never overlap.
+                "relative transition-colors before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] " +
+                (active ? "text-bcc-text-safety" : "text-bcc-text-secondary hover:text-bcc-text")
               }
             >
               {opt.label.toUpperCase()}
@@ -202,10 +194,12 @@ function FollowersList({
   handle,
   displayName,
   view,
+  toggle,
 }: {
   handle: string;
   displayName: string;
   view: RosterView;
+  toggle: ReactNode;
 }) {
   const [offset, setOffset] = useState(0);
   const query = useUserFollowers(handle, offset);
@@ -214,9 +208,11 @@ function FollowersList({
       query={query}
       offset={offset}
       view={view}
+      toggle={toggle}
+      title={DIRECTION_HEADING.followers}
+      countLabel={(n) => `${n} ${n === 1 ? "Watcher" : "Watchers"}`}
       onLoadMore={(next) => setOffset(next)}
       onRetry={() => void query.refetch()}
-      emptyKicker="NO WATCHERS"
       emptyHeading="Nobody is watching yet."
       emptyHint={`${displayName} hasn't picked up watchers yet — the watchers list grows when other members start tracking them.`}
       privateHeading={`${displayName} keeps their watchers private.`}
@@ -228,10 +224,12 @@ function FollowingList({
   handle,
   displayName,
   view,
+  toggle,
 }: {
   handle: string;
   displayName: string;
   view: RosterView;
+  toggle: ReactNode;
 }) {
   const [offset, setOffset] = useState(0);
   const query = useUserFollowing(handle, offset);
@@ -240,9 +238,11 @@ function FollowingList({
       query={query}
       offset={offset}
       view={view}
+      toggle={toggle}
+      title={DIRECTION_HEADING.following}
+      countLabel={(n) => `${n} ${DIRECTION_HEADING.following}`}
       onLoadMore={(next) => setOffset(next)}
       onRetry={() => void query.refetch()}
-      emptyKicker="NO ONE ON FILE"
       emptyHeading={`${displayName} isn't keeping tabs on anyone.`}
       emptyHint="When this member watches somebody on the floor, that person shows up here."
       privateHeading={`${displayName} keeps their watching list private.`}
@@ -264,12 +264,16 @@ interface RosterListProps {
   };
   offset: number;
   view: RosterView;
+  /** The list / grid switch, drawn beside the title. */
+  toggle: ReactNode;
+  /** The direction's name, and the same with a count once rows are loaded. */
+  title: string;
+  countLabel: (total: number) => string;
   onLoadMore: (nextOffset: number) => void;
   /** Refetches THIS roster's own query at the current offset. A narrow
    *  callback rather than the full query result, so followers and
    *  following cannot reach — or refetch — each other. */
   onRetry: () => void;
-  emptyKicker: string;
   emptyHeading: string;
   emptyHint: string;
   privateHeading: string;
@@ -286,22 +290,32 @@ function RosterList(props: RosterListProps) {
   const { query, offset } = props;
   const queryError = query.error;
 
+  /** Every state sits under the same title row. */
+  const framed = (body: ReactNode, title: string = props.title) => (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <PanelTitle>{title}</PanelTitle>
+        {props.toggle}
+      </div>
+      {body}
+    </>
+  );
+
   // The owner's WHOLE profile is private (v1.91 `profile_private`). Checked
   // first, as the server does, so a private profile never reveals whether
   // its follow lists are also hidden — and it wins over rows already read.
   if (query.isError && isProfilePrivate(queryError)) {
-    return <ProfilePrivateNotice surface="paper" />;
+    return framed(<ProfilePrivateNotice />);
   }
 
   // Privacy branch — 403 bcc_permission_denied means the target has
   // watching_hidden on. Render the private empty-state, not a failure.
   if (query.isError && queryError !== null && queryError.code === "bcc_permission_denied") {
-    return (
-      <EmptyState
-        kicker="PRIVATE"
+    return framed(
+      <PanelEmpty
         heading={props.privateHeading}
         hint="This is a per-member setting — the owner controls visibility from their profile preferences."
-      />
+      />,
     );
   }
 
@@ -321,20 +335,14 @@ function RosterList(props: RosterListProps) {
   // keeps the members already read; that case is handled at the foot of
   // the list below.
   if (failed && accumulated.length === 0) {
-    return (
-      <LoadFailure
-        surface="paper"
-        message={failureCopy}
-        onRetry={props.onRetry}
-      />
-    );
+    return framed(<LoadFailure message={failureCopy} onRetry={props.onRetry} />);
   }
 
   if (query.isPending && accumulated.length === 0) {
-    return (
-      <div className="px-8 py-12">
-        <p className="bcc-mono text-ink-soft">Loading…</p>
-      </div>
+    return framed(
+      <div className="py-8 text-center">
+        <p className="bcc-mono text-bcc-text-secondary">Loading…</p>
+      </div>,
     );
   }
 
@@ -358,28 +366,15 @@ function RosterList(props: RosterListProps) {
   }
 
   if (!failed && accumulated.length === 0) {
-    return (
-      <EmptyState
-        kicker={props.emptyKicker}
-        heading={props.emptyHeading}
-        hint={props.emptyHint}
-      />
-    );
+    return framed(<PanelEmpty heading={props.emptyHeading} hint={props.emptyHint} />);
   }
 
   const hasMore = page !== undefined && page.pagination.has_more;
   const nextOffset =
     page !== undefined ? page.pagination.offset + page.items.length : offset;
 
-  return (
-    <div className="px-5 py-5">
-      <p
-        className="bcc-mono mb-3 text-ink-soft"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        {page?.pagination.total ?? accumulated.length} ON FILE
-      </p>
-
+  return framed(
+    <div className="mt-3">
       {props.view === "grid" ? (
         // Grid view reuses the shared CardGrid (the same CardFactory
         // trading card the /members directory + entity watchers panel
@@ -388,7 +383,7 @@ function RosterList(props: RosterListProps) {
         // implementation.
         <CardGrid cards={accumulated} />
       ) : (
-        <ul className="divide-y divide-ink/10 border-y border-ink/10">
+        <ul className="divide-y divide-bcc-border border-t border-bcc-border">
           {accumulated.map((card) => (
             <MemberRow key={card.id} card={card} />
           ))}
@@ -399,26 +394,22 @@ function RosterList(props: RosterListProps) {
           failing — advancing would skip the offset that failed. Retry
           refetches that same offset; paging resumes once it succeeds. */}
       {failed ? (
-        <LoadFailure
-          surface="paper"
-          message={failureCopy}
-          onRetry={props.onRetry}
-        />
+        <LoadFailure message={failureCopy} onRetry={props.onRetry} />
       ) : (
         hasMore && (
           <div className="mt-6 text-center">
             <button
               type="button"
               onClick={() => props.onLoadMore(nextOffset)}
-              className="bcc-mono border border-ink/30 bg-cardstock px-4 py-2 text-ink"
-              style={{ fontSize: "10px", letterSpacing: "0.18em" }}
+              className={PANEL_LOAD_MORE}
             >
               LOAD MORE
             </button>
           </div>
         )
       )}
-    </div>
+    </div>,
+    props.countLabel(page?.pagination.total ?? accumulated.length),
   );
 }
 
@@ -439,7 +430,7 @@ function MemberRow({ card }: { card: Card }) {
     <li>
       <Link
         href={href}
-        className="group flex items-center gap-3 py-3 transition-colors hover:bg-ink/[0.03]"
+        className="group flex items-center gap-3 py-3 transition-colors hover:bg-bcc-surface-hover"
         aria-label={`Open ${card.name}'s profile`}
       >
         <Avatar
@@ -453,11 +444,11 @@ function MemberRow({ card }: { card: Card }) {
         />
 
         <span className="min-w-0 flex-1">
-          <span className="bcc-stencil block truncate text-ink" style={{ fontSize: "16px" }}>
+          <span className="bcc-stencil block truncate text-bcc-text" style={{ fontSize: "16px" }}>
             {card.name}
           </span>
           <span
-            className="bcc-mono block truncate text-ink-soft"
+            className="bcc-mono block truncate text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
             @{displayHandle(card.handle).toUpperCase()}
@@ -466,7 +457,7 @@ function MemberRow({ card }: { card: Card }) {
 
         {hasRank && (
           <span
-            className="bcc-mono shrink-0 border border-ink/30 bg-cardstock px-2 py-0.5 text-ink"
+            className="bcc-mono shrink-0 border border-bcc-border bg-bcc-surface-raised px-2 py-0.5 text-bcc-text"
             style={{ fontSize: "9px", letterSpacing: "0.18em" }}
             aria-label={`Rank: ${rankLabel}`}
           >
@@ -475,43 +466,5 @@ function MemberRow({ card }: { card: Card }) {
         )}
       </Link>
     </li>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────
-// EmptyState — shared empty / privacy frame, matches the rest of the
-// brutalist empty states in this file.
-// ──────────────────────────────────────────────────────────────────────
-
-function EmptyState({
-  kicker,
-  heading,
-  hint,
-}: {
-  kicker: string;
-  heading: string;
-  hint: string;
-}) {
-  return (
-    <div className="px-8 py-12">
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        {kicker}
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        {heading}
-      </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        {hint}
-      </p>
-    </div>
   );
 }

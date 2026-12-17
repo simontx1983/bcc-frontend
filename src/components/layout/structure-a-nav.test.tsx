@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   session: { user: { handle: "anvil", name: "Anvil Smith" } } as unknown,
   path: "/",
   badges: undefined as Record<string, unknown> | undefined,
+  teamsEntry: true,
+  asked: [] as boolean[],
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -34,6 +36,14 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+// The entry hook is tested on its own (useValidatorTeamsEntry.test.tsx);
+// here it answers `teamsEntry` and records whether it was asked to look.
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({
+  useValidatorTeamsEntry: (enabled: boolean) => {
+    state.asked.push(enabled);
+    return enabled && state.teamsEntry;
+  },
+}));
 vi.mock("@/lib/auth/session-boundary", () => ({ endSession: vi.fn() }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 vi.mock("@/components/composer/NewPostTrigger", () => ({
@@ -79,6 +89,8 @@ afterEach(() => {
   state.session = MEMBER;
   state.path = "/";
   state.badges = undefined;
+  state.teamsEntry = true;
+  state.asked = [];
 });
 
 const primaryNav = () => screen.getByRole("navigation", { name: "Primary navigation" });
@@ -97,17 +109,17 @@ function subLabel(nav: HTMLElement, label: string): string | null {
 const MOVED = /^\/(halls|directory|validators|mentors)(?=[/?#]|$)/;
 
 function expectGroupsWithRule(nav: HTMLElement) {
-  expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Messages", "Watching"]);
+  expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Education", "Messages", "Watching"]);
   const rules = nav.querySelectorAll("hr");
   expect(rules).toHaveLength(1);
   const rule = rules[0] as HTMLElement;
   expect(rule.className).toContain("border-dashed");
-  expect(rule.previousElementSibling?.getAttribute("href")).toBe("/communities");
+  expect(rule.previousElementSibling?.getAttribute("href")).toBe("/education");
   expect(rule.nextElementSibling?.getAttribute("href")).toBe("/messages");
 }
 
 function expectPlainLabels(nav: HTMLElement) {
-  for (const [name, href] of [["Home", "/"], ["Explore", "/explore"], ["Members", "/members"], ["Communities", "/communities"]] as const) {
+  for (const [name, href] of [["Home", "/"], ["Explore", "/explore"], ["Members", "/members"], ["Communities", "/communities"], ["Education", "/education"]] as const) {
     expect(subLabel(nav, name)).toBeNull();
     expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", href);
   }
@@ -131,7 +143,7 @@ describe("1. desktop sidebar", () => {
     state.session = null;
     render(<LeftSidebar collapsed={false} onToggle={() => {}} />);
     const nav = primaryNav();
-    expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities"]);
+    expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
     expect(nav.querySelector("hr")).toBeNull();
     expectPlainLabels(nav);
     expect(screen.queryByRole("link", { name: /Messages|Watching/ })).toBeNull();
@@ -245,10 +257,10 @@ describe("3. phone Menu", () => {
     const you = screen.getByRole("navigation", { name: "You" });
     const links = within(you).getAllByRole("link");
     expect(links.map((a) => a.textContent?.trim())).toEqual([
-      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
     ]);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
-      "/u/anvil", "/me/progression", "/me/reliability", "/disputes", "/u/me?tab=profile",
+      "/u/anvil", "/me/progression", "/me/reliability", "/me/validator-pages", "/disputes", "/u/me?tab=profile",
     ]);
     expect(within(you).getByRole("link", { name: "Standing" })).toHaveAttribute("aria-current", "page");
 
@@ -257,10 +269,32 @@ describe("3. phone Menu", () => {
     expect(you.compareDocumentPosition(terms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("a member with no claim and no team: no Validator teams row, the rest unchanged", () => {
+    state.teamsEntry = false;
+    render(<MainOffcanvas open onClose={() => {}} />);
+    const links = within(screen.getByRole("navigation", { name: "You" })).getAllByRole("link");
+    expect(links.map((a) => a.textContent?.trim())).toEqual([
+      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+    ]);
+  });
+
+  it("asks only while the Menu is open and someone is signed in", () => {
+    render(<MainOffcanvas open={false} onClose={() => {}} />);
+    expect(state.asked.filter(Boolean)).toHaveLength(0);
+    cleanup();
+    state.session = null;
+    render(<MainOffcanvas open onClose={() => {}} />);
+    expect(state.asked.filter(Boolean)).toHaveLength(0);
+    cleanup();
+    state.session = MEMBER;
+    render(<MainOffcanvas open onClose={() => {}} />);
+    expect(state.asked).toContain(true);
+  });
+
   it("guest: only the public sections and the legal links", () => {
     state.session = null;
     render(<MainOffcanvas open onClose={() => {}} />);
-    expect(rowLabels(primaryNav())).toEqual(["Home", "Explore", "Members", "Communities"]);
+    expect(rowLabels(primaryNav())).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
     expect(screen.queryByRole("navigation", { name: "You" })).toBeNull();
     expect(screen.queryByRole("link", { name: /My cases|My profile|Standing|Settings/ })).toBeNull();
     for (const name of ["Terms", "Privacy", "Cookies"]) {

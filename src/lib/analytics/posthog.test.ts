@@ -156,6 +156,14 @@ describe("analytics init options", () => {
     expect(a.buildPostHogOptions("granted").persistence).toBe("localStorage+cookie");
   });
 
+  it("never stores or sends a URL fragment (a page may carry a one-time secret there)", async () => {
+    const a = await load();
+    // The SDK persists the landing URL (initial person info, session entry URL)
+    // as location.href BEFORE before_send runs, fragment included, unless told not to.
+    expect(a.buildPostHogOptions("granted").disable_capture_url_hashes).toBe(true);
+    expect(a.buildPostHogOptions(null).disable_capture_url_hashes).toBe(true);
+  });
+
   it("wires the sanitiser as before_send", async () => {
     const a = await load();
     const before = a.buildPostHogOptions("granted").before_send;

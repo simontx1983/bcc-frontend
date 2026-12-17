@@ -29,6 +29,9 @@
  */
 
 import type { UseInfiniteQueryResult, InfiniteData } from "@tanstack/react-query";
+import type { Route } from "next";
+import Link from "next/link";
+import type { MouseEvent } from "react";
 
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
@@ -81,9 +84,16 @@ interface Props {
   query: UseInfiniteQueryResult<InfiniteData<CardsListResponse>, BccApiError>;
   /** The active search, if any: an empty result offers it to the global search. */
   searchQuery?: string;
+  /**
+   * The URL of a page of this list, when its pages are URLs. LOAD MORE is
+   * then a link to the next page that a plain click handles in place, so a
+   * search engine can follow it and a visitor can open it in a new tab. A
+   * list opened past page 1 also links back one page.
+   */
+  pageHref?: (page: number) => Route;
 }
 
-export function DirectoryGrid({ query, searchQuery = "" }: Props) {
+export function DirectoryGrid({ query, searchQuery = "", pageHref }: Props) {
   // §γ — copy is keyed on err.code; never render err.message. This
   // component previously rendered ONE hardcoded sentence for every failure,
   // so a denial and a rate limit read identically and neither was keyed on
@@ -150,6 +160,16 @@ export function DirectoryGrid({ query, searchQuery = "" }: Props) {
     );
   }
 
+  const firstPage = query.data?.pages[0]?.pagination.page ?? 1;
+  const lastPage = query.data?.pages.at(-1)?.pagination.page ?? 1;
+  const showMore = query.hasNextPage && !denied && !query.isFetchNextPageError;
+  const showPrevious = pageHref !== undefined && firstPage > 1;
+  const loadMoreInPlace = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!query.isFetchingNextPage) void query.fetchNextPage();
+  };
+
   return (
     <>
       <CardGrid cards={items} />
@@ -163,27 +183,44 @@ export function DirectoryGrid({ query, searchQuery = "" }: Props) {
 
       {/* Cursor safety: while the NEXT page is failed, LOAD MORE is
           withdrawn so it cannot advance past the page that failed. */}
-      {query.isFetchNextPageError ? (
+      {query.isFetchNextPageError && (
         <div className="mt-8">
           <LoadFailure message={failureCopy} {...nextPageProps} />
         </div>
-      ) : (
-        query.hasNextPage &&
-        !denied && (
-        <div className="mt-8 flex justify-center">
+      )}
+      {(showMore || showPrevious) && (
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {showPrevious && (
+            <Link href={pageHref(firstPage - 1)} rel="prev" prefetch={false} className={BUTTON_ROLE.quiet}>
+              PREVIOUS PAGE
+            </Link>
+          )}
           {/* The quiet role (UI audit A9 phase 1b); while loading,
               `.bcc-btn:disabled` dims it. It was an ink slab, which on the
               dark page all but vanished (testnet audit B2). */}
-          <button
-            type="button"
-            onClick={() => void query.fetchNextPage()}
-            disabled={query.isFetchingNextPage}
-            className={BUTTON_ROLE.quiet}
-          >
-            {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
-          </button>
+          {showMore &&
+            (pageHref !== undefined ? (
+              <Link
+                href={pageHref(lastPage + 1)}
+                rel="next"
+                prefetch={false}
+                onClick={loadMoreInPlace}
+                aria-busy={query.isFetchingNextPage || undefined}
+                className={BUTTON_ROLE.quiet}
+              >
+                {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void query.fetchNextPage()}
+                disabled={query.isFetchingNextPage}
+                className={BUTTON_ROLE.quiet}
+              >
+                {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
+              </button>
+            ))}
         </div>
-        )
       )}
     </>
   );

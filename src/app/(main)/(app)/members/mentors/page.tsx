@@ -126,7 +126,7 @@ function MentorsPageContent() {
 
       <SectionHeader
         eyebrow={MEMBERS_SECTION.eyebrow}
-        title={MEMBERS_SECTION.title}
+        title="Mentors"
         lede={MEMBERS_SECTION.lede}
       />
 
@@ -151,7 +151,7 @@ function MentorsPageContent() {
           <DirectoryFilterPanel label="Mentor filters">
             <ScopedSearchField
               label="SEARCH"
-              placeholder="Search mentors by name or @handle…"
+              placeholder="Search mentors…"
               value={localQ}
               onChange={setLocalQ}
               onClear={() => setLocalQ("")}

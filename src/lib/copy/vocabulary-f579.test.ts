@@ -29,7 +29,7 @@ const code = (p: string) => stripComments(read(p), p);
 // [file, the new wording, the old wording that must be gone]
 const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   ["src/app/(main)/(app)/members/page.tsx", "{query.data.pagination.total} MEMBER", "{query.data.pagination.total} OPERATOR"],
-  ["src/app/(main)/(app)/members/page.tsx", "No members on file yet.", "No operators on file yet."],
+  ["src/app/(main)/(app)/members/page.tsx", "No members yet.", "No operators yet."],
   ["src/app/(main)/(app)/members/page.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL MEMBERS", "ALL OPERATORS"],
   ["src/components/feed/DiscoverPanel.tsx", "RECENTLY ACTIVE MEMBERS", "RECENTLY ACTIVE OPERATORS"],
   ["src/app/(main)/(app)/u/[handle]/page.tsx", 'kind="MEMBER"', 'kind="OPERATOR"'],
@@ -41,7 +41,7 @@ const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   // The avatar menu and the phone Menu both draw nav-items' YOU_ITEMS
   // since Site Structure A; SiteHeader keeps no copy of its own.
   ["src/components/layout/nav-items.tsx", 'label: "Standing"', '"My Progression"'],
-  ["src/components/layout/SiteHeader.tsx", "YOU_ITEMS.map", '"My Progression"'],
+  ["src/components/layout/SiteHeader.tsx", "youItemsFor(showValidatorTeams).map", '"My Progression"'],
   ["src/app/(main)/(app)/me/progression/page.tsx", "MEMBER &nbsp;//&nbsp; STANDING", "OPERATOR &nbsp;//&nbsp; STANDING"],
   ["src/app/(main)/(app)/me/reliability/page.tsx", "MEMBER &nbsp;//&nbsp; RELIABILITY", "OPERATOR &nbsp;//&nbsp; RELIABILITY"],
   ["src/app/(main)/(app)/members/mentors/page.tsx", "Veteran members in Trusted standing", "Veteran operators"],
@@ -71,10 +71,9 @@ const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   // The follow-up: the Explore rails, and a member's meta description.
   ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL PROJECTS", "ALL OPERATORS"],
   ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL NFT COLLECTIONS", "ALL OPERATORS"],
-  ["src/app/(main)/(app)/explore/page.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL VALIDATORS", "STAKING OPERATORS"],
+  ["src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL VALIDATORS", "STAKING OPERATORS"],
   ["src/app/(main)/(app)/members/members-tabs.ts", "The people on BCC: find them by trust, rank and what they run.", "Every operator on the floor."],
-  ["src/app/(main)/(app)/u/[handle]/page.tsx", "a member on the Floor: trust, identity, and reputation in crypto.", "reputation for crypto operators"],
-  ["src/lib/profile/load-member-subpage.ts", "a member on the Floor: trust, identity, and reputation in crypto.", "reputation for crypto operators"],
+  ["src/lib/profile/member-search-text.ts", "is a member of ${SITE_NAME}.", "reputation for crypto operators"],
 ];
 
 describe("F-579 vocabulary", () => {
@@ -100,5 +99,28 @@ describe("F-579 vocabulary", () => {
 
   it("silence copy speaks of members", () => {
     expect(code("src/lib/copy/trust-layer.ts")).toContain("Most members remain silent");
+  });
+});
+
+// Empty pages say it plainly (owner approval, 2026-12-16): [file, now, before].
+const PLAIN_EMPTY: typeof SURFACES = [
+  ["src/components/entity/EntityProfile.tsx", "No vouches yet. Be the first to vouch.", "attestations on file"],
+  ["src/components/cards/MemberDossier.tsx", "Nothing here yet.", "Nothing on file"],
+  ["src/components/profile/panels/ActivityPanel.tsx", "Nothing here yet.", "Nothing on file"],
+  ["src/app/(main)/(app)/members/page.tsx", "Cooking a drop? Claim your page.", "Get a page on file"],
+  ["src/components/feed/TagFeedView.tsx", "No posts tagged #{tag} yet.", "NOTHING ON FILE"],
+  ["src/components/notifications/NotificationsPanel.tsx", "No notifications yet.", "Nothing on file"],
+  ["src/components/settings/BlocksList.tsx", "You haven&apos;t blocked anyone.", "NONE ON FILE"],
+  ["src/components/settings/CommunitiesList.tsx", "{emptyCopy}", "NONE ON FILE"],
+  ["src/components/profile/panels/GroupsPanel.tsx", "<PanelTitle>Communities</PanelTitle>", "Groups on file"],
+  ["src/components/profile/panels/GroupsPanel.tsx", "Loading communities…", "Loading groups"],
+  ["src/components/profile/panels/GroupsPanel.tsx", "No communities joined.", "No groups joined"],
+];
+
+describe("empty pages say it plainly", () => {
+  it.each(PLAIN_EMPTY)("%s says %j, not %j", (file, now, before) => {
+    const src = code(file);
+    expect(src).toContain(now);
+    expect(src).not.toContain(before);
   });
 });

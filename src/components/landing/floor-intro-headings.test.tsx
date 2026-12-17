@@ -7,7 +7,8 @@ import { afterEach, expect, it, vi } from "vitest";
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("./LandingEmbers", () => ({ LandingEmbers: () => null }));
 vi.mock("./LandingLedger", () => ({ LandingLedger: () => null }));
-vi.mock("./LandingFloorPeek", () => ({ LandingFloorPeek: () => null }));
+vi.mock("./LandingFloorPosts", () => ({ LandingFloorPosts: () => null }));
+vi.mock("./LandingHalls", () => ({ LandingHalls: () => null }));
 
 import { FloorIntro } from "./FloorIntro";
 
@@ -28,12 +29,26 @@ it("groups the three pillars and five process steps beneath their existing secti
   render(<FloorIntro />);
   const pillars = screen.getByRole("heading", { level: 2, name: "What the floor stands for" }).closest("section")!;
   expect(within(pillars).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
-    "Earned, not bought", "Backed by members", "Built in public",
+    "Trust is earned, not bought", "Backed by members", "Built in public",
   ]);
   const loop = screen.getByRole("heading", { level: 2, name: "Five moves. Build a record of trust." }).closest("section")!;
   expect(within(loop).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
     "Discover", "Signal", "Record", "Compound", "Access →",
   ]);
+});
+
+it("offers the validators before the floor's latest posts", () => {
+  render(<FloorIntro />);
+  const find = screen.getByRole("heading", { level: 2, name: "Find a validator" });
+  const floor = screen.getByText("On the floor right now");
+  expect(find.compareDocumentPosition(floor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("keeps sponsored exposure separate from earned reputation and organic ranking", () => {
+  render(<FloorIntro />);
+  const pillars = screen.getByRole("heading", { level: 2, name: "What the floor stands for" }).closest("section")!;
+  expect(within(pillars).getByText(/clearly labeled sponsored placements for extra exposure/i)).toBeInTheDocument();
+  expect(within(pillars).getByText(/payment cannot change Trust Scores, tiers, badges, verification, or organic ranking/i)).toBeInTheDocument();
 });
 
 it("preserves landing typography under the base heading rules", () => {

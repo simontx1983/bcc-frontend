@@ -45,7 +45,7 @@ vi.mock("@/components/directory/DirectoryResults", () => ({
 
 const { ValidatorFilters } = await import("@/components/directory/ValidatorFilters");
 const { DirectoryFilters } = await import("@/components/directory/DirectoryFilters");
-const { default: ValidatorsPage } = await import("@/app/(main)/(app)/explore/page");
+const { ValidatorDirectoryPage } = await import("@/app/(main)/(app)/explore/ValidatorDirectoryPage");
 const { KindDirectoryPage } = await import("@/app/(main)/(app)/explore/KindDirectoryPage");
 import type { DirectoryFilters as Filters } from "@/hooks/useDirectory";
 
@@ -68,7 +68,7 @@ const FILTERS = {
 } as unknown as Filters;
 
 describe("the Explore pages stack the filters over a full-width grid", () => {
-  for (const file of ["src/app/(main)/(app)/explore/page.tsx", "src/app/(main)/(app)/explore/KindDirectoryPage.tsx"]) {
+  for (const file of ["src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx", "src/app/(main)/(app)/explore/KindDirectoryPage.tsx"]) {
     it(file, () => {
       const src = read(file);
       expect(src).not.toMatch(/grid-cols-\[300px_1fr\]/);
@@ -86,7 +86,7 @@ describe("Explore results have a section level between the page and card heading
     ["/explore/creators", "creator", "NFT collection results"],
   ] as const)("%s keeps a named section in every result state", (path, kind, label) => {
     explore.pathname = path;
-    const page = () => kind === null ? <ValidatorsPage /> : <KindDirectoryPage kind={kind} />;
+    const page = () => kind === null ? <ValidatorDirectoryPage /> : <KindDirectoryPage kind={kind} />;
     const view = render(page());
     const region = screen.getByRole("region", { name: label });
     const heading = within(region).getByRole("heading", { level: 2, name: label });
@@ -131,7 +131,7 @@ describe("Validators' filter panel: fields in one row, chips in the next", () =>
   it("status and trust chips keep the other filters, and Any clears the tier", () => {
     const onChange = vi.fn();
     render(<ValidatorFilters value={{ ...FILTERS, q: "node", chain: "cosmos", tier: "elite" }} onChange={onChange} />);
-    fireEvent.click(within(screen.getByRole("group", { name: "STATUS" })).getByRole("button", { name: "JAILED" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "STATUS" })).getByRole("button", { name: "LOCKED OUT" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...FILTERS, q: "node", chain: "cosmos", tier: "elite", status: "jailed" });
     const trust = screen.getByRole("group", { name: "TRUST" });
     expect(within(trust).getByRole("button", { name: "ELITE" })).toHaveAttribute("aria-pressed", "true");

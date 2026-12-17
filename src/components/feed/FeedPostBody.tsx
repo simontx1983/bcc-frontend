@@ -122,7 +122,7 @@ export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
     handle !== "" ? (`/u/${handle}?tab=blog` as Route) : null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2 break-words">
       {(category !== null || chainTags.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
           {category !== null && (

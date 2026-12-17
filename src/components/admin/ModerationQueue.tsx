@@ -196,6 +196,9 @@ export function ModerationQueue() {
   const handlePostKindChange = (next: ModerationTargetPostKind | null) => updateFilter("postKind", next);
 
   const query = useAdminReports(filters, page);
+  // The rows on screen belong to the previous page or filter while the
+  // new one loads: no action may run against them.
+  const updating = query.isPlaceholderData;
 
   // F-311 (M6): resolving the last rows of a later page leaves the server
   // answering that page with no items while `total` is still > 0, and
@@ -258,7 +261,7 @@ export function ModerationQueue() {
   };
 
   const triggerOnFocused = (action: ModerationAction) => {
-    if (focusedItem === null) return;
+    if (focusedItem === null || updating) return;
     // Mirror the per-row visibility rules so the shortcut never fires
     // an action the user couldn't click.
     // F-306: hide is allowed on any PENDING row, hidden or not. On an
@@ -423,7 +426,20 @@ export function ModerationQueue() {
         />
         )
       ) : (
-        <ul className="flex flex-col gap-3">
+        <>
+        {updating && (
+          <p
+            role="status"
+            className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+          >
+            UPDATING…
+          </p>
+        )}
+        <ul
+          className={"flex flex-col gap-3" + (updating ? " pointer-events-none opacity-60" : "")}
+          aria-busy={updating}
+          inert={updating}
+        >
           {items.map((item, idx) => (
             <ReportRow
               key={item.id}
@@ -436,6 +452,7 @@ export function ModerationQueue() {
             />
           ))}
         </ul>
+        </>
       )}
 
       {pagination.total_pages > 1 && (

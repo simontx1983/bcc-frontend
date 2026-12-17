@@ -140,6 +140,7 @@ export function DetailHeader({
   name,
   handle,
   subline,
+  note,
   chips,
   actions,
   share,
@@ -162,6 +163,8 @@ export function DetailHeader({
    * (`machineHandleChainLabel`, contract §3.2). Null or absent: no line.
    */
   subline?: string | null;
+  /** A plain sentence about the subject, under the name; wraps in full. Null or absent: nothing. */
+  note?: string | null;
   /** Badges and facts that read at a glance (privacy, chain, verification). */
   chips?: ReactNode;
   /** The page's primary actions (Join / Watch / Vouch / Message …). */
@@ -208,8 +211,10 @@ export function DetailHeader({
             the actions drop to their own row rather than squeeze it, and the
             column is a size container: the name's size follows its width. */}
         <div className="min-w-0 flex-1 basis-[14rem] md:basis-[26rem]" style={{ containerType: "inline-size" }}>
-          {/* Share sits on the kind line, never beside the name. */}
-          <div className="flex items-center justify-between gap-3">
+          {/* Share sits on the kind line, never beside the name. The margin
+              keeps the name's capitals, which rise above its tight line box,
+              clear of the button. */}
+          <div className={`flex items-center justify-between gap-3 ${share !== undefined ? "mb-1.5" : ""}`}>
             <p
               className="bcc-mono min-w-0"
               style={{ fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: kindColor }}
@@ -235,6 +240,7 @@ export function DetailHeader({
               </p>
             )
           )}
+          {(note ?? "") !== "" && <p className="mt-2 text-[15px] leading-relaxed text-bcc-text-secondary">{note}</p>}
           {chips !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>}
         </div>
 
@@ -297,9 +303,12 @@ export function DetailChip({ children }: { children: ReactNode }) {
  * 300px side column of facts; on a phone the side blocks follow the main
  * column, so the tabs and first content come first.
  */
-export function DetailBody({ main, side }: { main: ReactNode; side?: ReactNode }) {
+export function DetailBody({ lead, main, side }: { lead?: ReactNode; main: ReactNode; side?: ReactNode }) {
   return (
     <div className={`${DETAIL_CONTAINER} mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]`}>
+      {/* Before both columns. It is a grid child itself, so it sets its own
+          `lg:col-span-2`; one that renders nothing leaves no gap. */}
+      {lead}
       <div className="min-w-0">{main}</div>
       {side !== undefined && <aside className="flex min-w-0 flex-col gap-4">{side}</aside>}
     </div>

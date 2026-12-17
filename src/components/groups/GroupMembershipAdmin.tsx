@@ -37,6 +37,7 @@ import {
 } from "@/components/groups/membership-gate";
 import { Avatar } from "@/components/identity/Avatar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useMembers } from "@/hooks/useMembers";
@@ -505,7 +506,7 @@ function MoreButton({
         if (!isFetchingNextPage) onMore();
       }}
       disabled={isFetchingNextPage}
-      className={`${PRIMARY_BUTTON} self-start`}
+      className={`${BUTTON_ROLE.quiet} self-start`}
     >
       {isFetchingNextPage ? "LOADING…" : "SHOW MORE"}
     </button>

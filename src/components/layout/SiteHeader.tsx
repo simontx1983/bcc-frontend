@@ -36,7 +36,7 @@ import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 
 import { Avatar } from "@/components/identity/Avatar";
-import { OpenCasesPill, YOU_ITEMS, youItemHref } from "@/components/layout/nav-items";
+import { OpenCasesPill, youItemHref, youItemsFor } from "@/components/layout/nav-items";
 import { ConversationsPanel } from "@/components/messages/ConversationsPanel";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
@@ -45,6 +45,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { useUnreadCount } from "@/hooks/useNotifications";
 import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
+import { useValidatorTeamsEntry } from "@/hooks/useValidatorTeamsEntry";
 import { useUnreadMessageCount } from "@/hooks/useUnreadMessageCount";
 import { useUser } from "@/hooks/useUser";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
@@ -88,6 +89,8 @@ const ChevronDownIcon = ({ open }: { open: boolean }) => (
   <ChevronDown
     size={12}
     aria-hidden
+    // Hidden below 360px so the account button fits (globals.css).
+    className="bcc-header-avatar-chevron"
     strokeWidth={2}
     style={{ transition: "transform 200ms ease", transform: open ? "rotate(180deg)" : "rotate(0deg)" }}
   />
@@ -293,7 +296,7 @@ function NotifModal({ onClose, anchorRef }: NotifModalProps) {
 
 /*
  * Order (Site Structure A): the shared "You" items (nav-items YOU_ITEMS:
- * My profile · Standing · My Reliability · My cases · Settings), Show me
+ * My profile · Standing · My Reliability · Validator teams when the member has a claim or a team · My cases · Settings), Show me
  * around, the Admin group when allowed, a rule, then Theme and Sign out.
  *
  * Admin: the only inbound links to the admin screens — without them the
@@ -351,6 +354,8 @@ const ICON_SLOT: React.CSSProperties = { width: 16, height: 16, flexShrink: 0, o
 function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSignOut, anchorRef }: AvatarDropdownProps) {
   const dropRef = useRef<HTMLDivElement>(null);
   useModalDismiss(dropRef, anchorRef, onClose, { menu: true });
+  // The dropdown mounts only while open, so this asks nothing on page load.
+  const showValidatorTeams = useValidatorTeamsEntry(true);
 
   const link = (key: string, href: Route, color: string, children: React.ReactNode, onPick?: () => void) => (
     <Link
@@ -406,7 +411,7 @@ function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSi
 
       {/* Keyed on ids, never labels, so a copy edit cannot silently move
           the pill, break the tour, or turn Sign Out into a plain link. */}
-      {YOU_ITEMS.map(item =>
+      {youItemsFor(showValidatorTeams).map(item =>
         link(item.id, youItemHref(item, handle), "var(--bcc-text-secondary)", (
           <>
             <span style={ICON_SLOT}><item.Icon size={16} strokeWidth={1.8} aria-hidden /></span>
@@ -869,7 +874,7 @@ export function SiteHeader() {
             ref={avatarRef}
             // 36px tall with its padding; HIT_AREA_44 makes the tap area 44
             // (B-10). It's the cluster's last control, so nothing follows it.
-            className={HIT_AREA_44}
+            className={`bcc-header-avatar-btn ${HIT_AREA_44}`}
             onClick={() => avatarOpen ? setAvatarOpen(false) : openAvatar()}
             aria-label={
               openCases !== null
@@ -886,7 +891,6 @@ export function SiteHeader() {
               background: "transparent",
               border: "none",
               cursor: "pointer",
-              padding: "4px 6px",
               borderRadius: "var(--bcc-radius-md)",
               transition: "background 120ms ease",
               color: "var(--bcc-text-secondary)",

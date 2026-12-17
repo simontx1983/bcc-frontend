@@ -14,17 +14,62 @@
  * Cost: a full section is many upstream pages, so a good result is cached
  * for SITEMAP_CACHE_SECONDS in Next's Data Cache, shared across requests.
  * A failure throws inside the cache and so is never cached.
+ *
+ * One more section is the app's own (F-674): its fixed public pages, read
+ * from STATIC_PATHS below. It leaves out a list page that is empty right now
+ * (lib/seo/empty-pages, the rule that page's own robots tag follows). It never
+ * reads the public index, so it costs no `sitemap_index` throttle, and a
+ * failed count keeps the page in, so it is never unavailable.
+ * The routes' indexable-environment gate applies to it as to the rest.
  */
 
 import * as Sentry from "@sentry/nextjs";
+import type { Route } from "next";
 import { unstable_cache } from "next/cache";
 
 import { retryAfterSeconds } from "@/lib/api/errors";
-import { getSitemapPage, type SitemapSection } from "@/lib/api/sitemap-endpoints";
+import { getSitemapPage, SITEMAP_SECTIONS, type SitemapSection } from "@/lib/api/sitemap-endpoints";
 import { BccApiError } from "@/lib/api/types";
+import { LEGAL_ROUTES } from "@/lib/legal/config";
+import { isEmptyListPage } from "@/lib/seo/empty-pages";
+import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS, stakingPagePath } from "@/lib/staking/chain-pages";
 
 /** How long a good section (and the index probe) is reused. */
 export const SITEMAP_CACHE_SECONDS = 300;
+
+/** The app's own section: /sitemaps/static.xml. */
+export const STATIC_SECTION = "static";
+
+/**
+ * The fixed public pages, as the app serves them. Not listed, on purpose:
+ * /welcome (served at "/", its canonical), /search (not indexed), the
+ * auth pages, and /t/{tag} (query-like, unbounded).
+ */
+export const STATIC_PATHS: readonly Route[] = [
+  "/",
+  "/for-validators",
+  "/education",
+  ...STAKING_CHAIN_SLUGS.map((slug) => stakingPagePath(STAKING_CHAIN_PAGES[slug])),
+  "/what-is-a-validator",
+  "/unstaking-times",
+  "/how-to-choose-a-validator",
+  "/staking-risks",
+  "/who-we-are",
+  "/explore",
+  "/explore/creators",
+  "/explore/projects",
+  "/communities",
+  "/members",
+  "/members/mentors",
+  LEGAL_ROUTES.terms,
+  LEGAL_ROUTES.privacy,
+  LEGAL_ROUTES.cookies,
+];
+
+/** Every file the index lists: the app's own section, then the backend's. */
+export const SITEMAP_FILES = [STATIC_SECTION, ...SITEMAP_SECTIONS] as const;
+
+export type SitemapFile = (typeof SITEMAP_FILES)[number];
 
 /** Most upstream pages one section may take; past it, fail rather than truncate. */
 export const MAX_SCAN_PAGES = 200;
@@ -126,8 +171,15 @@ async function settle<T>(read: () => Promise<T>): Promise<IndexRead<T>> {
   }
 }
 
+/** The fixed pages that have something on them. */
+async function staticPaths(): Promise<string[]> {
+  const empty = await Promise.all(STATIC_PATHS.map((path) => isEmptyListPage(path)));
+  return STATIC_PATHS.filter((_path, i) => empty[i] !== true);
+}
+
 /** Every path in one section, or why there is none to give. */
-export function readSection(section: SitemapSection): Promise<IndexRead<string[]>> {
+export function readSection(section: SitemapFile): Promise<IndexRead<string[]>> {
+  if (section === STATIC_SECTION) return settle(staticPaths);
   return settle(() => cachedSection(section));
 }
 

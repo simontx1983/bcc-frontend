@@ -3,10 +3,13 @@
  *
  * These windows are passed to the `revalidate` option on the server-safe
  * endpoint wrappers (getUser / getCardEntity / getGroup), which forward it
- * to Next's fetch Data Cache. They apply ONLY to anonymous reads
+ * to `bccFetch`; that keeps the answer in the shared anonymous read cache
+ * (`lib/api/anon-read-cache.ts`). They apply ONLY to anonymous reads
  * (token === null): an authed/personalized fetch must stay uncached so a
- * viewer-specific response is never served to anyone else. See
- * `lib/api/client.ts` (`revalidate` on RequestOptions) for the mechanism.
+ * viewer-specific response is never served to anyone else, and `bccFetch`
+ * enforces that itself. A "not found" answer is kept like data, so it
+ * replaces the saved copy within a window (Next's own fetch cache would
+ * not store it). See `lib/api/client.ts` (`revalidate` on RequestOptions).
  *
  * Why these numbers:
  *   - ANON_SSR_REVALIDATE_SECONDS mirrors the backend's existing ~30s

@@ -18,6 +18,8 @@
  * (multi-vertical), /directory is filter-first (card grid).
  */
 
+import type { Metadata } from "next";
+
 import { SearchResultsPage } from "@/components/search/SearchResultsPage";
 
 interface PageProps {
@@ -25,13 +27,18 @@ interface PageProps {
   searchParams: Promise<{ q?: string; tab?: string }>;
 }
 
-export async function generateMetadata({ searchParams }: PageProps) {
+/**
+ * A results page is a query, not content: every `?q=` variant answers 200
+ * with the same shell, so none of them belongs in an index (F-673). Page
+ * metadata, not a robots.txt prefix, for the reasons /u/me gives.
+ */
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { q } = await searchParams;
   const trimmed = typeof q === "string" ? q.trim() : "";
-  if (trimmed === "") {
-    return { title: "Search · Blue Collar Crypto" };
-  }
-  return { title: `Search: ${trimmed} · Blue Collar Crypto` };
+  return {
+    title: trimmed === "" ? "Search" : `Search: ${trimmed}`,
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function SearchPage({ searchParams }: PageProps) {

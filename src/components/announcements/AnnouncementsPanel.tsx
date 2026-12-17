@@ -58,6 +58,8 @@ import { AnnouncementManagement } from "@/components/announcements/AnnouncementM
 import { AnnouncementOwnerActions } from "@/components/announcements/AnnouncementOwnerActions";
 import { AnnouncementReportControl } from "@/components/announcements/AnnouncementReportControl";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
@@ -85,6 +87,8 @@ interface AnnouncementsPanelProps {
   pageId: number;
   validatorName: string;
   capabilities: AnnouncementFeatureCapabilities;
+  /** Nobody can ever claim this page (a stopped network): promise no operator. */
+  noOperator?: boolean;
 }
 
 /**
@@ -120,6 +124,7 @@ export function AnnouncementsPanel({
   pageId,
   validatorName,
   capabilities,
+  noOperator = false,
 }: AnnouncementsPanelProps) {
   const [composerOpen, setComposerOpen] = useState(false);
   const create = useCreateAnnouncement(pageId);
@@ -132,17 +137,14 @@ export function AnnouncementsPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      <article className="bcc-paper">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-cardstock-edge px-5 py-4 sm:px-8">
-          <h3 className="bcc-stencil text-ink" style={{ fontSize: "18px" }}>
-            Announcements
-          </h3>
+      <article className="bcc-panel">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-bcc-border pb-3">
+          <PanelTitle>Announcements</PanelTitle>
           {canCreate && (
             <button
               type="button"
               onClick={() => setComposerOpen(true)}
-              className="bcc-mono rounded-sm border border-cardstock-edge px-4 py-2 text-ink"
-              style={{ minHeight: "44px", fontSize: "12px" }}
+              className={BUTTON_ROLE.secondary}
               data-testid="announcement-compose"
             >
               NEW ANNOUNCEMENT
@@ -155,6 +157,7 @@ export function AnnouncementsPanel({
           validatorName={validatorName}
           canCreate={canCreate}
           canManage={canManage}
+          noOperator={noOperator}
         />
       </article>
 
@@ -201,6 +204,7 @@ interface ActiveSectionProps {
   validatorName: string;
   canCreate: boolean;
   canManage: boolean;
+  noOperator: boolean;
 }
 
 /**
@@ -218,8 +222,8 @@ function ActiveSection(props: ActiveSectionProps) {
 
   if (gate.withdrawn) {
     return (
-      <div className="px-5 py-6 sm:px-8">
-        <LoadFailure surface="paper" message={ACTIVE_WITHDRAWN_COPY} />
+      <div className="py-6">
+        <LoadFailure message={ACTIVE_WITHDRAWN_COPY} />
       </div>
     );
   }
@@ -232,6 +236,7 @@ function ActiveSectionData({
   validatorName,
   canCreate,
   canManage,
+  noOperator,
   onDenied,
 }: ActiveSectionProps & { onDenied: () => void }) {
   const query = useAnnouncements(pageId, { state: "active" });
@@ -289,7 +294,7 @@ function ActiveSectionData({
 
   if (query.isPending) {
     return (
-      <div className="flex flex-col gap-2 px-5 py-6 sm:px-8">
+      <div className="flex flex-col gap-2 py-6">
         <Skeleton className="h-20" count={3} />
       </div>
     );
@@ -312,8 +317,8 @@ function ActiveSectionData({
   // announcement that had loaded fine.
   if (query.isLoadingError) {
     return (
-      <div className="px-5 py-6 sm:px-8">
-        <LoadFailure surface="paper" message={failureCopy} {...refetchProps} />
+      <div className="py-6">
+        <LoadFailure message={failureCopy} {...refetchProps} />
       </div>
     );
   }
@@ -326,25 +331,16 @@ function ActiveSectionData({
   // the same rule the released panels follow.
   if (items.length === 0 && !query.isError) {
     return (
-      <div className="px-5 py-12 sm:px-8">
-        <p
-          className="bcc-mono mb-3 text-bcc-text-safety"
-          style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-        >
-          NOTHING POSTED YET
-        </p>
-        <h4 className="bcc-stencil text-ink" style={{ fontSize: "26px", lineHeight: 1.05 }}>
-          No announcements from {validatorName} yet.
-        </h4>
-        <p
-          className="font-serif italic text-ink-soft"
-          style={{ fontSize: "16px", lineHeight: 1.5, marginTop: "10px", maxWidth: "560px" }}
-        >
-          {canCreate
+      <PanelEmpty
+        heading={`No announcements from ${validatorName} yet.`}
+        hint={
+          canCreate
             ? "Post your first announcement — it appears here and once in the feed."
-            : "When the operator posts an update, it will show up here."}
-        </p>
-      </div>
+            : noOperator
+              ? null
+              : "When the operator posts an update, it will show up here."
+        }
+      />
     );
   }
 
@@ -393,7 +389,6 @@ function ActiveSectionData({
             rowCaps !== undefined ? (
               <AnnouncementReportControl
                 announcement={{ id: item.id, title: item.title, capabilities: rowCaps }}
-                surface="paper"
               />
             ) : null;
 
@@ -418,8 +413,8 @@ function ActiveSectionData({
       {/* A failed REFRESH keeps the list and localises the recovery
           beneath it; the cursor is still coherent so paging stays open. */}
       {query.isRefetchError && (
-        <div className="px-5 sm:px-8">
-          <LoadFailure surface="paper" message={failureCopy} {...refetchProps} />
+        <div>
+          <LoadFailure message={failureCopy} {...refetchProps} />
         </div>
       )}
 
@@ -427,13 +422,13 @@ function ActiveSectionData({
           withdrawn so it cannot advance past — and so skip — the page that
           failed. Retry re-requests that same page. */}
       {query.isFetchNextPageError ? (
-        <div className="px-5 sm:px-8">
-          <LoadFailure surface="paper" message={failureCopy} {...nextPageProps} />
+        <div>
+          <LoadFailure message={failureCopy} {...nextPageProps} />
         </div>
       ) : (
         query.hasNextPage &&
         !denied && (
-          <div className="px-5 py-4 sm:px-8">
+          <div className="pt-4">
             <button
               type="button"
               onClick={() => {
@@ -442,8 +437,7 @@ function ActiveSectionData({
                 }
               }}
               disabled={query.isFetchingNextPage}
-              className="bcc-mono text-bcc-text-safety hover:underline disabled:opacity-50"
-              style={{ fontSize: "11px", letterSpacing: "0.12em", minHeight: "44px" }}
+              className={PANEL_LOAD_MORE}
             >
               {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
             </button>
@@ -467,9 +461,9 @@ function ArchivedSection({ pageId }: { pageId: number }) {
 
   if (gate.withdrawn) {
     return (
-      <article className="bcc-paper" data-testid="announcement-archived-section">
-        <div className="px-5 py-6 sm:px-8">
-          <LoadFailure surface="paper" message={ARCHIVED_WITHDRAWN_COPY} />
+      <article className="bcc-panel" data-testid="announcement-archived-section">
+        <div className="py-6">
+          <LoadFailure message={ARCHIVED_WITHDRAWN_COPY} />
         </div>
       </article>
     );
@@ -518,13 +512,11 @@ function ArchivedSectionData({
   }
 
   return (
-    <article className="bcc-paper" data-testid="announcement-archived-section">
-      <header className="border-b border-cardstock-edge px-5 py-4 sm:px-8">
-        <h3 className="bcc-stencil text-ink" style={{ fontSize: "18px" }}>
-          Archived
-        </h3>
+    <article className="bcc-panel" data-testid="announcement-archived-section">
+      <header className="border-b border-bcc-border pb-3">
+        <PanelTitle>Archived</PanelTitle>
         <p
-          className="font-serif italic text-ink-ghost"
+          className="font-serif italic text-bcc-text-secondary"
           style={{ fontSize: "14px", marginTop: "4px" }}
         >
           Kept as a record. Still readable, no longer active.
@@ -532,8 +524,8 @@ function ArchivedSectionData({
       </header>
 
       {query.isLoadingError ? (
-        <div className="px-5 py-6 sm:px-8">
-          <LoadFailure surface="paper" message={failureCopy} {...refetchProps} />
+        <div className="py-6">
+          <LoadFailure message={failureCopy} {...refetchProps} />
         </div>
       ) : (
         <ul className="flex flex-col">
@@ -546,19 +538,19 @@ function ArchivedSectionData({
       )}
 
       {query.isRefetchError && (
-        <div className="px-5 sm:px-8">
-          <LoadFailure surface="paper" message={failureCopy} {...refetchProps} />
+        <div>
+          <LoadFailure message={failureCopy} {...refetchProps} />
         </div>
       )}
 
       {query.isFetchNextPageError ? (
-        <div className="px-5 sm:px-8">
-          <LoadFailure surface="paper" message={failureCopy} {...nextPageProps} />
+        <div>
+          <LoadFailure message={failureCopy} {...nextPageProps} />
         </div>
       ) : (
         query.hasNextPage &&
         !denied && (
-          <div className="px-5 py-4 sm:px-8">
+          <div className="pt-4">
             <button
               type="button"
               onClick={() => {
@@ -567,8 +559,7 @@ function ArchivedSectionData({
                 }
               }}
               disabled={query.isFetchingNextPage}
-              className="bcc-mono text-bcc-text-safety hover:underline disabled:opacity-50"
-              style={{ fontSize: "11px", letterSpacing: "0.12em", minHeight: "44px" }}
+              className={PANEL_LOAD_MORE}
             >
               {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
             </button>

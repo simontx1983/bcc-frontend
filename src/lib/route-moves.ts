@@ -30,6 +30,9 @@
  *   - /halls/:slug  → /communities/:slug (a Hall's slug IS its group
  *                     slug, so this is 1:1; one Hall page)
  *
+ * Old WordPress site: the addresses this domain served before the app did,
+ * which search engines and old links still hold. See OLD_WORDPRESS_MOVES.
+ *
  * The server still emits some of these old paths in links (notification
  * fallbacks, search results), which is why they forward rather than 404.
  */
@@ -79,4 +82,76 @@ const STRUCTURE_A_MOVES: RouteMove[] = [
   { source: "/halls/:slug", destination: "/communities/:slug", permanent: true },
 ];
 
-export const ROUTE_MOVES: readonly RouteMove[] = [...SETTINGS_MOVES, ...STRUCTURE_A_MOVES];
+/**
+ * The WordPress + PeepSo site's public pages, each to the page that
+ * replaced it. `/members`, `/login`, `/messages` and `/notifications` kept
+ * their address and need no row.
+ *
+ *   - A validator page and a community kept their slug, so those go to the
+ *     same page. Their old sub-tabs (`/groups/x/members`) go to the page.
+ *   - ⛔ A member's old address goes to the directory, never to
+ *     `/u/:name`. The old one carried the account name, which is private
+ *     and is not the handle; guessing would open the wrong member's page.
+ *   - The old policy pages without a successor go to the Terms (owner's
+ *     ruling, 2026-12-15).
+ *
+ * A page that never had public content (tests, the sample post) has no row:
+ * a 404 is the right answer for it.
+ */
+const OLD_WORDPRESS_MOVES: RouteMove[] = [
+  { source: "/activity/:path*", destination: "/", permanent: true },
+  { source: "/landing", destination: "/", permanent: true },
+  { source: "/profile/:path*", destination: "/members", permanent: true },
+  { source: "/pages", destination: "/explore", permanent: true },
+  { source: "/pages/:slug/:path*", destination: "/v/:slug", permanent: true },
+  { source: "/groups", destination: "/communities", permanent: true },
+  { source: "/groups/:slug/:path*", destination: "/communities/:slug", permanent: true },
+  { source: "/builders", destination: "/explore/projects", permanent: true },
+  { source: "/discovery-page", destination: "/explore", permanent: true },
+  { source: "/become-a-contributor", destination: "/who-we-are", permanent: true },
+  { source: "/register", destination: "/signup", permanent: true },
+  { source: "/register-2", destination: "/signup", permanent: true },
+  { source: "/onboarding-page", destination: "/signup", permanent: true },
+  { source: "/password-recover", destination: "/forgot-password", permanent: true },
+  { source: "/password-reset", destination: "/forgot-password", permanent: true },
+  { source: "/forget_password", destination: "/forgot-password", permanent: true },
+  { source: "/privacy-policy", destination: "/privacy", permanent: true },
+  { source: "/terms-of-service", destination: "/terms", permanent: true },
+  { source: "/community-guidelines", destination: "/terms", permanent: true },
+  { source: "/general-disclaimer", destination: "/terms", permanent: true },
+  { source: "/sponsored-content-disclosure", destination: "/terms", permanent: true },
+  { source: "/wp-sitemap.xml", destination: "/sitemap.xml", permanent: true },
+  { source: "/sitemap_index.xml", destination: "/sitemap.xml", permanent: true },
+];
+
+/**
+ * Profile addresses with no page behind them. The server's profile
+ * view-model lists them in `links`, so crawlers found them and met a 404.
+ * Nothing in the app links to them.
+ *
+ *   - `/blog` was the member's blog list until 2026-05-14. That list is now
+ *     at `/blogs`.
+ *   - The other four never had a page, so they go to the profile.
+ *     `/watching` and `/disputes` without `/u/:handle` are the signed-in
+ *     member's own pages and are not touched.
+ */
+const PROFILE_ADDRESS_MOVES: RouteMove[] = [
+  { source: "/u/:handle/blog", destination: "/u/:handle/blogs", permanent: true },
+  { source: "/u/:handle/watching", destination: "/u/:handle", permanent: true },
+  { source: "/u/:handle/disputes", destination: "/u/:handle", permanent: true },
+  { source: "/u/:handle/network", destination: "/u/:handle", permanent: true },
+  { source: "/u/:handle/activity", destination: "/u/:handle", permanent: true },
+];
+
+/** A staking page whose address is not the chain's slug (lib/staking/chain-pages). */
+const STAKING_MOVES: RouteMove[] = [
+  { source: "/staking/cryptoorgchain", destination: "/staking/cronos-pos", permanent: true },
+];
+
+export const ROUTE_MOVES: readonly RouteMove[] = [
+  ...SETTINGS_MOVES,
+  ...STRUCTURE_A_MOVES,
+  ...OLD_WORDPRESS_MOVES,
+  ...PROFILE_ADDRESS_MOVES,
+  ...STAKING_MOVES,
+];

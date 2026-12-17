@@ -52,6 +52,7 @@ import {
   isAdminDenial,
   isAdminIdNotFound,
   isAdminToolUnavailable,
+  isCommittedValidatorResult,
   isOwnershipConflict,
 } from "@/lib/api/admin-errors";
 import { rateLimitedRetryDelay, retryRateLimitedRead } from "@/lib/api/errors";
@@ -301,7 +302,7 @@ export function useStartValidatorStepUp(pageId: number) {
     mutationFn: (body) => startValidatorStepUp(pageId, body),
     gcTime: SECRET_GC_TIME,
     onError: (err) => {
-      if (isOwnershipConflict(err)) refreshOwnershipReads(queryClient, pageId);
+      if (isOwnershipConflict(err) || isCommittedValidatorResult(err)) refreshOwnershipReads(queryClient, pageId);
     },
   });
 }
@@ -323,7 +324,7 @@ function useOwnershipWrite<TData, TVariables>(
     gcTime: SECRET_GC_TIME,
     onSuccess: () => refreshOwnershipReads(queryClient, pageId),
     onError: (err) => {
-      if (isOwnershipConflict(err)) refreshOwnershipReads(queryClient, pageId);
+      if (isOwnershipConflict(err) || isCommittedValidatorResult(err)) refreshOwnershipReads(queryClient, pageId);
     },
   });
 }

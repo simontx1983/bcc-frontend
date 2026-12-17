@@ -1,8 +1,8 @@
 /**
  * entity-metadata — shared `generateMetadata` builder for the three
- * entity routes (/v, /p, /c). One source so title/description/canonical/
- * card-type stay identical across kinds; only the kind label + 404
- * fallback copy differ.
+ * entity routes (/v, /p, /c). One source, so canonical and card type stay
+ * identical across kinds. The words differ by kind: a validator's come from
+ * validator-search-text.ts, the others' from entitySearchText below.
  *
  * Mirrors the /u/[handle] pattern: NO og:image / twitter:image entries
  * here — the sibling `opengraph-image.tsx` / `twitter-image.tsx`
@@ -22,7 +22,12 @@ import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
-import type { CardKind } from "@/lib/api/types";
+import { validatorSearchText } from "@/lib/og/validator-search-text";
+import { EMPTY_PAGE_ROBOTS } from "@/lib/seo/empty-pages";
+import { isIndexableEnvironment } from "@/lib/seo/indexing";
+import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { SITE_NAME } from "@/lib/seo/page-metadata";
+import type { Card, CardKind } from "@/lib/api/types";
 
 interface EntityMetadataInput {
   kind: Extract<CardKind, "validator" | "project" | "creator">;
@@ -46,27 +51,10 @@ export async function buildEntityMetadata({
     });
   } catch {
     // 404 or any transient failure → safe minimal head. Don't throw.
-    return { title: `${kindLabel} not found · Blue Collar Crypto` };
+    return { title: `${kindLabel} not found` };
   }
 
-  const name = presentationTitle({
-    display_name: card.name,
-    handle: card.handle,
-    handle_is_machine_made: handleIsMachineMade(card),
-  });
-  // A handle the indexer generated is a URL, not a name (contract §3.2):
-  // the title is the name alone, never "Red Lion (@red-lion-cosmos-yjsle0)".
-  const handleSuffix =
-    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@")
-      ? ` (@${displayHandle(card.handle)})`
-      : "";
-  const title = `${name}${handleSuffix}`;
-
-  const bio = card.bio.trim();
-  const description =
-    bio !== ""
-      ? bio
-      : `${name} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`;
+  const { title, tabTitle, description } = entitySearchText(kind, kindLabel, card);
 
   // Prefer the server-supplied entity route (`/v/:slug` etc.) read
   // verbatim per §A2; fall back to building from the route prefix + slug.
@@ -75,12 +63,19 @@ export async function buildEntityMetadata({
       ? card.links.self
       : `${pathPrefix}/${encodeURIComponent(slug)}`;
 
+  // A validator or project page the server keeps out of search (contract v1.294) says so
+  // itself; leaving it off the sitemap is not enough. Only an exact `false`:
+  // a wrong noindex on a good page is the worse mistake. Off the indexable
+  // deployment the root layout's "noindex, nofollow" stands.
+  const keptOut = kind !== "creator" && card.indexable === false && isIndexableEnvironment();
+
   // No image entries — the opengraph-image.tsx / twitter-image.tsx
   // convention routes own them. The generated card is a wide 1200×630
   // PNG, so the twitter card type is summary_large_image.
   return {
-    title,
+    ...(tabTitle === undefined ? { title } : { title: { absolute: tabTitle } }),
     description,
+    ...(keptOut ? { robots: EMPTY_PAGE_ROBOTS } : {}),
     alternates: { canonical },
     openGraph: {
       title,
@@ -93,5 +88,50 @@ export async function buildEntityMetadata({
       title,
       description,
     },
+  };
+}
+
+interface EntitySearchText {
+  title: string;
+  /** The whole <title>, when the page decides itself whether the site's name fits. */
+  tabTitle?: string;
+  description: string;
+}
+
+function entitySearchText(kind: EntityMetadataInput["kind"], kindLabel: string, card: Card): EntitySearchText {
+  if (kind === "validator") return validatorSearchText(card);
+
+  const name = presentationTitle({
+    display_name: card.name,
+    handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
+  });
+  const bio = oneLine(card.bio);
+
+  if (kind === "project") {
+    const intro = `${name} is a crypto project listed on ${SITE_NAME}.`;
+    return {
+      title: `${name}: crypto project`,
+      description:
+        bio.length >= OWN_WORDS_MIN
+          ? metaDescription(bio)
+          : bio !== ""
+            ? metaDescription(`${intro} In its own words: “${bio}”`)
+            : `${intro} Every page here starts at a Trust Score of 50 and moves from there.`,
+    };
+  }
+
+  // A handle the indexer generated is a URL, not a name (contract §3.2):
+  // the title is the name alone, never "Name (@name-cosmos-yjsle0)".
+  const handleSuffix =
+    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@")
+      ? ` (@${displayHandle(card.handle)})`
+      : "";
+  return {
+    title: `${name}${handleSuffix}`,
+    description:
+      bio !== ""
+        ? metaDescription(bio)
+        : `${name} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`,
   };
 }

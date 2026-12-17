@@ -7,7 +7,7 @@
  * jsdom does no layout, so the boxes are stubbed.
  */
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
@@ -108,5 +108,96 @@ describe("FilterChipRow", () => {
     render(<FilterChipRow label="REASON" options={OPTIONS} selected={null} onSelect={() => {}} />);
     expect(screen.queryByRole("group")).toBeNull();
     expect(screen.getByRole("button", { name: "ANY" }).parentElement?.className).toBe("flex flex-wrap gap-2");
+  });
+});
+
+/**
+ * A chip focused from the keyboard is shown whole. jsdom lays nothing out
+ * and has no keyboard modality, so both the boxes and `:focus-visible` are
+ * stubbed.
+ */
+describe("ChipScrollRow: keyboard focus", () => {
+  const ROW: [number, number] = [0, 375];
+  /** Boxes by the chip's text, shifted by nothing: each test reads one move from 0 or from `start`. */
+  function chipBoxes(chips: Record<string, [number, number]>) {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const [left, right] = this.getAttribute("role") === "group" ? ROW : (chips[this.textContent ?? ""] ?? [0, 0]);
+      return { left, right, top: 0, bottom: 36, width: right - left, height: 36, x: left, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+  }
+  function modality(keyboard: boolean) {
+    const real = Element.prototype.matches;
+    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      return selector === ":focus-visible" ? keyboard : real.call(this, selector);
+    });
+  }
+  const gutter = (px: string) => {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el: Element) => {
+      const style = real(el);
+      return el.getAttribute("role") === "group" ? ({ ...style, paddingLeft: px } as CSSStyleDeclaration) : style;
+    });
+  };
+  function mount() {
+    render(
+      <ChipScrollRow selected="">
+        <a href="#left">LEFT</a>
+        <a href="#middle">MIDDLE</a>
+        <a href="#right">RIGHT</a>
+      </ChipScrollRow>,
+    );
+    return screen.getByRole("group");
+  }
+  const focus = (name: string) => fireEvent.focus(screen.getByRole("link", { name }));
+
+  it("moves a chip cut off on the right fully into view, keeping the row's side padding", () => {
+    chipBoxes({ RIGHT: [361, 431] });
+    modality(true);
+    gutter("16px");
+    const row = mount();
+    focus("RIGHT");
+    expect(row.scrollLeft).toBe(431 - (375 - 16));
+  });
+
+  it("moves back for a chip cut off on the left", () => {
+    chipBoxes({ LEFT: [-40, 60] });
+    modality(true);
+    gutter("16px");
+    const row = mount();
+    row.scrollLeft = 200;
+    focus("LEFT");
+    expect(row.scrollLeft).toBe(200 - 56);
+  });
+
+  it("leaves a chip that already shows whole", () => {
+    chipBoxes({ MIDDLE: [100, 200] });
+    modality(true);
+    gutter("16px");
+    const row = mount();
+    row.scrollLeft = 80;
+    focus("MIDDLE");
+    expect(row.scrollLeft).toBe(80);
+  });
+
+  it("does not move for a mouse click or a tap (focus that is not :focus-visible)", () => {
+    chipBoxes({ RIGHT: [361, 431] });
+    modality(false);
+    gutter("16px");
+    const row = mount();
+    focus("RIGHT");
+    expect(row.scrollLeft).toBe(0);
+  });
+
+  it("never scrolls the page", () => {
+    chipBoxes({ RIGHT: [361, 431] });
+    modality(true);
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    mount();
+    focus("RIGHT");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 });

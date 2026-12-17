@@ -1,9 +1,9 @@
 /**
  * B-06: the Backing roster's failed read is not "no backers".
  *
- * The empty invitation is a claim that nobody has vouched, so it shows
- * while loading (the recorded no-spinner choice) and after a read that
- * succeeded with no rows, never after a failed one. With nothing to show,
+ * The empty invitation is a claim that nobody has vouched, so it shows only
+ * after a read that succeeded with no rows: never while loading (the box is
+ * there with no words, and no spinner) or after a failure. With nothing to show,
  * a failed read renders the failure line with a Retry; rows from an
  * earlier read stay through a failed refresh. Copy is keyed on the code.
  *
@@ -90,10 +90,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Backing roster: a failed read is not 'no backers'", () => {
-  it("while the first read is in flight, the empty invitation shows (no spinner), unchanged", () => {
+  it("while the first read is in flight, no words and no spinner: nothing is known yet", () => {
     api.getAttestationRoster.mockReturnValue(new Promise(() => {}));
-    mount();
-    expect(screen.getByText(EMPTY)).toBeInTheDocument();
+    const { container } = mount();
+    expect(screen.queryByText(EMPTY)).toBeNull();
+    expect(container.querySelector('[aria-busy="true"]')?.textContent?.trim()).toBe("");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

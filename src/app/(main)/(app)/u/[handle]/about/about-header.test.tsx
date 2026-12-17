@@ -18,6 +18,9 @@ const profile = {
   handle: "alice",
   display_name: "Alice",
   bio: "",
+  // Always present on the wire (MemberProfile.halls is required); the page
+  // reads it to place the SHOW ON PROFILE markers (#295).
+  halls: [],
   counts: { blog_posts_written: 0, reviews_received: 0 },
 } as unknown as MemberProfile;
 

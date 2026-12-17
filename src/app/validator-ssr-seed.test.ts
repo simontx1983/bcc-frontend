@@ -4,8 +4,8 @@
  *
  * The Backing tab is the landing tab, and the roster fetches client-side
  * while rendering its empty-state copy whenever `data` is undefined. So a
- * validator WITH attestations told every visitor "No attestations on file
- * yet" for the whole round-trip, and that is what crawlers indexed.
+ * validator WITH attestations invited every visitor to be its first vouch
+ * for the whole round-trip, and that is what crawlers indexed.
  *
  * The fix seeds React Query from the server — but the read is token-less and
  * lands in a SHARED 60s Data-Cache entry, so the dangerous failure mode is

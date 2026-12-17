@@ -15,12 +15,15 @@
  * `/login?callbackUrl=/me/progression`.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { StandingFileBody } from "@/components/profile/StandingFileBody";
 import { authOptions } from "@/lib/auth";
 import { getUser } from "@/lib/api/user-endpoints";
+
+export const metadata: Metadata = { title: "Standing" };
 
 export default async function ProgressionPage() {
   const session = await getServerSession(authOptions);

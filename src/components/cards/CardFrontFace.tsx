@@ -29,19 +29,19 @@ import Link from "next/link";
 
 import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar";
 import {
+  cardChainSlug,
   cardHeaderWord,
   chainSlug,
   handleIsMachineMade,
   machineHandleChainLabel,
-  scoreIsUnscored,
   splitStats,
   STATS_ROW_MAX,
-  TRUST_STAT_KEY,
 } from "@/components/cards/card-face-stats";
 import { OnchainSignalsStrip } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
 import { showsZeroDash } from "@/components/cards/community-zero-stat";
 import { Crest } from "@/components/cards/Crest";
+import { NewMemberChip } from "@/components/identity/NewMemberChip";
 import { RankChip } from "@/components/profile/RankChip";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
@@ -131,14 +131,14 @@ export function CardFrontFace({
           chain, shown claimed or unclaimed so the card communicates real
           data even before a human owns the page. Null for other kinds. */}
       {card.onchain_signals != null && (
-        <OnchainSignalsStrip signals={card.onchain_signals} />
+        <OnchainSignalsStrip signals={card.onchain_signals} chainSlug={cardChainSlug(card)} />
       )}
       {/* No community signals strip here. It said the gate and the
           verification, which is exactly what the standing strip's T2 and
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreIsUnscored(card)} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -191,7 +191,13 @@ function CardHeader({ card }: { card: Card }) {
   const word = cardHeaderWord(card);
   const showChainPill =
     slug !== null && (card.card_kind === "validator" || card.card_kind === "community");
-  const showRank = card.card_kind === "member" && card.rank_label !== null;
+  const isMember = card.card_kind === "member";
+  // C8: the server says "new_member" outright (`member_state`, always sent on
+  // a member card), so a new member gets the same NEW MEMBER chip as their
+  // profile page. Never worked out from a null `rank_label`, which also
+  // means "no data". Absent `member_state` keeps the rank chip rule below.
+  const showNewMember = isMember && card.member_state === "new_member";
+  const showRank = isMember && !showNewMember && card.rank_label !== null;
 
   return (
     // `relative` WITHOUT a z-index — see the .bcc-card-body-link z-order
@@ -217,16 +223,21 @@ function CardHeader({ card }: { card: Card }) {
         {word}
       </span>
 
-      {showRank ? (
+      {showNewMember ? (
+        // Above the z-5 nav overlay like the rank chip, so its title tooltip
+        // shows on hover.
+        <NewMemberChip
+          size="compact"
+          reputationTier={card.reputation_tier}
+          tierLabel={card.reputation_tier_label ?? ""}
+          className="relative z-[10]"
+        />
+      ) : showRank ? (
         <RankChip
           reputationTier={card.reputation_tier}
           tierLabel={card.reputation_tier_label ?? ""}
           rankLabel={card.rank_label ?? ""}
           size="card"
-          // No tier dot while nothing has moved the score: the tier is
-          // only the starting tier then (Phillip, 2026-12-03). The rank
-          // word still shows: the ruling is about the tier.
-          showTier={!scoreIsUnscored(card)}
           // Above the z-5 nav overlay so the chip receives hover and its
           // title tooltip actually shows (interactive/hover affordances
           // live at 10+ per the globals.css z-order comment).
@@ -570,29 +581,9 @@ function StatValue({ stat, kind }: { stat: CardStat; kind: CardKind }) {
   );
 }
 
-/**
- * The trust slot while nothing has moved the score (`score_state:
- * "unscored"`): the words splitStats put in `value`, in mono, so they fit
- * a third of the card where the 20px stencil number would wrap. The box
- * keeps the number's 22px line, so every card's stats row is the same
- * height.
- */
-function NoScoreYetValue({ text }: { text: string }) {
-  return (
-    <span
-      className="bcc-mono block whitespace-nowrap"
-      style={{ fontSize: 11, lineHeight: "22px", letterSpacing: "0.04em", color: "var(--bcc-text)" }}
-    >
-      {text}
-    </span>
-  );
-}
-
-function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKind; unscored: boolean }) {
+function StatsPanel({ stats, kind }: { stats: CardStat[]; kind: CardKind }) {
   // The server may return more than three; we slice for layout and
-  // never re-derive the values (§A2 — `value` is used verbatim). The one
-  // exception is Trust while nothing has moved it: splitStats swaps in the
-  // words, and they're set smaller here.
+  // never re-derive the values (§A2 — `value` is used verbatim).
   const visible = stats.slice(0, STATS_ROW_MAX);
   if (visible.length === 0) return null;
   const cols = STATS_COLS[visible.length] ?? "grid-cols-3";
@@ -618,16 +609,12 @@ function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKi
           >
             {stat.label}
           </span>
-          {unscored && stat.key === TRUST_STAT_KEY ? (
-            <NoScoreYetValue text={stat.value} />
-          ) : (
-            <span
-              className="bcc-stencil"
-              style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
-            >
-              <StatValue stat={stat} kind={kind} />
-            </span>
-          )}
+          <span
+            className="bcc-stencil"
+            style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
+          >
+            <StatValue stat={stat} kind={kind} />
+          </span>
         </div>
       ))}
     </div>

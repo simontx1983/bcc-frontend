@@ -15,9 +15,19 @@ import type { Metadata } from "next";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
-import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
-import { presentationTitle } from "@/lib/format";
+import { deriveBodySummary } from "@/components/feed/postBody";
+import { presentationTitle, shortenName } from "@/lib/format";
+import { readMentions, textWithMentions } from "@/lib/format/stored-text";
+import { postIsIndexable } from "@/lib/seo/indexing";
+import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
+import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { FeedItem } from "@/lib/api/types";
+
+/** A web address says nothing quoted, and can fill a whole title. */
+const WEB_ADDRESS_RE = /https?:\/\/\S+/giu;
+
+/** A title quotes this much of a post. */
+const POST_TITLE_WORDS_MAX = 50;
 
 export async function buildPostMetadata(id: string): Promise<Metadata> {
   let item: FeedItem;
@@ -51,11 +61,12 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     // index "Post temporarily unavailable" as the post's page.
     if (isServiceUnavailable(err)) {
       return {
-        title: "Post temporarily unavailable · Blue Collar Crypto",
+        title: "Post temporarily unavailable",
         robots: { index: false },
       };
     }
-    return { title: "Post not found · Blue Collar Crypto" };
+    // noindex like every failure head: nothing here says the author allows it.
+    return { title: "Post not found", robots: { index: false, follow: false } };
   }
 
   const name = presentationTitle({
@@ -63,8 +74,15 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     handle: item.author.handle,
   });
 
-  const blogTitle = item.post_kind === "blog_excerpt" ? readString(item.body, "title") : null;
-  const title = blogTitle !== null ? `${blogTitle} · Blue Collar Crypto` : `${name} on Blue Collar Crypto`;
+  const blogTitle = item.post_kind === "blog_excerpt" ? oneLine(readString(item.body, "title") ?? "") || null : null;
+  // The root layout's title template appends the site name.
+  const words = blogTitle === null ? postWords(item) : "";
+  const title =
+    blogTitle !== null
+      ? blogTitle
+      : words !== ""
+        ? `${name}: “${shortenName(words, POST_TITLE_WORDS_MAX)}”`
+        : `Post by ${name}`;
 
   const description = derivePostDescription(item, name);
 
@@ -76,6 +94,9 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
     title,
     description,
     alternates: { canonical },
+    // The server's own answer. Never `index: true`: the root layout keeps
+    // non-production out, and this must not override it.
+    ...(postIsIndexable(item) ? {} : { robots: { index: false, follow: false } }),
     openGraph: {
       title,
       description,
@@ -90,28 +111,41 @@ export async function buildPostMetadata(id: string): Promise<Metadata> {
   };
 }
 
+/**
+ * The words its author wrote, on one line, or "" when there are none. Never
+ * our own line for an automatic post ("Started watching 2 cards."), which in
+ * quotation marks would read as theirs. A mention reads as the page shows
+ * it, "@" and the member's name, not as the token it is stored as. Hashtags
+ * stay as written; web addresses are left out.
+ */
+function postWords(item: FeedItem): string {
+  const { body } = item;
+  return oneLine(textWithMentions(storedWords(item) ?? "", readMentions(body)).replace(WEB_ADDRESS_RE, ""));
+}
+
+/** The author's words as stored, markup and all: never for display. */
+function storedWords({ post_kind, body }: FeedItem): string | null {
+  return readString(body, "text") ?? readString(body, "caption") ?? (post_kind === "dispute_signed" ? readString(body, "reason") : null);
+}
+
 function derivePostDescription(item: FeedItem, authorName: string): string {
   const body = item.body;
 
-  if (item.post_kind === "review") {
-    const text = readString(body, "text");
-    if (text !== null) return text;
-    const pageName = readString(body, "page_name");
-    if (pageName !== null) return `${authorName} reviewed ${pageName} on the Floor.`;
-  }
-
   if (item.post_kind === "blog_excerpt") {
-    const excerpt = readString(body, "excerpt");
-    if (excerpt !== null) return excerpt;
-    const title = readString(body, "title");
-    if (title !== null) return title;
+    const own = readString(body, "excerpt") ?? readString(body, "title");
+    if (own !== null) return metaDescription(own);
   }
 
-  const summary = deriveBodySummary(item);
-  if (summary !== "") return summary;
+  // A post long enough to stand alone does; a short one says where it is.
+  const words = postWords(item);
+  if (words.length >= OWN_WORDS_MIN) return metaDescription(words);
+  if (words !== "") return `${authorName} on ${SITE_NAME}: “${words}” Join to comment.`;
 
-  const kindLabel = (POST_KIND_LABELS[item.post_kind] ?? item.post_kind).toLowerCase();
-  return `${authorName} · ${kindLabel} on the Floor — trust, identity, and reputation for crypto operators.`;
+  const pageName = item.post_kind === "review" ? readString(body, "page_name") : null;
+  if (pageName !== null) return metaDescription(`${authorName} reviewed ${pageName} on ${SITE_NAME}.`);
+  // Our own line only: deriveBodySummary gives back the stored text when there is some.
+  const ours = storedWords(item) === null ? deriveBodySummary(item) : "";
+  return ours !== "" ? metaDescription(`${authorName} on ${SITE_NAME}: ${ours}`) : `A post by ${authorName} on ${SITE_NAME}.`;
 }
 
 function readString(body: Record<string, unknown>, key: string): string | null {

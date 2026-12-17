@@ -101,7 +101,7 @@ describe("About HALLS / GROUPS cards", () => {
       />,
     );
     const card = screen.getByTestId("about-card-groups");
-    expect(card.textContent).toContain("Groups · 1");
+    expect(card.textContent).toContain("Communities · 1");
     expect(card.textContent).toContain("Group 2");
     expect(card.textContent).not.toContain("Group 1");
     expect(screen.getByRole("link", { name: /Group 2/ })).toHaveAttribute(
@@ -112,7 +112,7 @@ describe("About HALLS / GROUPS cards", () => {
 });
 
 describe("About groups card on a backend before #671 (no type)", () => {
-  it("renders ONE neutral Groups card, no Halls card, all rows to /communities", () => {
+  it("renders ONE neutral Communities card, no Halls card, all rows to /communities", () => {
     const profile = withHalls([row(1), row(2), row(3)]);
     const { unmount } = render(<AboutHallsCard profile={profile} />);
     expect(screen.queryByTestId("about-card-halls")).toBeNull();
@@ -120,7 +120,7 @@ describe("About groups card on a backend before #671 (no type)", () => {
 
     render(<AboutGroupsCard profile={profile} />);
     const card = screen.getByTestId("about-card-groups");
-    expect(card.textContent).toMatch(/Groups/i);
+    expect(card.textContent).toMatch(/Communities/i);
     expect(card.textContent).not.toMatch(/Operator/i);
     const hrefs = Array.from(card.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(["/communities/group-1", "/communities/group-2", "/communities/group-3"]);

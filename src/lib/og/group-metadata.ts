@@ -1,8 +1,8 @@
 /**
  * group-metadata — the `generateMetadata` builder for a community's
  * detail route. Every kind, Halls included, lives at /communities/[slug]
- * (Site Structure A), so the kind word in the copy ("Hall" or
- * "Community") comes from the group itself, not from the route.
+ * (Site Structure A), so the words (group-search-text.ts) come from the
+ * group itself, not from the route.
  *
  * Mirrors the entity-metadata / /u[handle] pattern: NO og:image /
  * twitter:image entries here — the sibling `opengraph-image.tsx` /
@@ -26,6 +26,7 @@ import type { Metadata } from "next";
 
 import { getGroup } from "@/lib/api/groups-detail-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
+import { groupSearchText } from "@/lib/og/group-search-text";
 
 interface GroupMetadataInput {
   slug: string;
@@ -50,19 +51,10 @@ export async function buildGroupMetadata({
       revalidate: ANON_SSR_REVALIDATE_SECONDS,
     });
   } catch {
-    return { title: "Community not found · Blue Collar Crypto" };
+    return { title: "Community not found" };
   }
 
-  // Title-case kind word for the copy: a Hall says so; every other kind is
-  // a community.
-  const kindLabel = group.type === "hall" ? "Hall" : "Community";
-  const title = `${group.name} · ${kindLabel} on the Floor`;
-
-  const description =
-    group.description !== null && group.description.trim() !== ""
-      ? group.description.trim()
-      : `${group.name} · ${kindLabel} on the Floor — trust, identity, ` +
-        `and reputation for crypto operators.`;
+  const { title, description } = groupSearchText(group);
 
   // No image entries — the opengraph-image.tsx / twitter-image.tsx
   // convention routes own them. The generated card is a wide 1200×630

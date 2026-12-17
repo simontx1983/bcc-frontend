@@ -10,7 +10,7 @@
  * The token measures 2.54:1 light and 2.28:1 dark — it fails AA as text
  * on every surface in the app. WCAG 1.4.3 exempts inactive controls and
  * pure decoration, and nothing else. So the set of survivors is not a
- * matter of taste: **37 occurrences, each with a stated mechanism.**
+ * matter of taste: **22 occurrences, each with a stated mechanism.**
  * (#203 widened the matcher, adding a decorative dot; #196 removed the
  * ClaimCallout disabled button that used the token.)
  *
@@ -142,7 +142,7 @@ describe("closure scan — the scan itself is honest", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 1. The invariant: 37 survivors, every one exempt
+// 1. The invariant: 22 survivors, every one exempt
 // ─────────────────────────────────────────────────────────────────────────
 
 type Mechanism =
@@ -205,12 +205,8 @@ function mechanismFor(hit: Hit): Mechanism | null {
  * array, not a Set — collapsing them would hide a deletion.
  */
 const APPROVED_SURVIVORS: readonly string[] = [
-    "src/components/communities/CommunitiesResults.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">Next \u2192</span>",
-    "src/components/communities/CommunitiesResults.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">\u2190 Previous</span>",
     "src/app/(main)/(app)/explore/KindDirectoryPage.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
-    "src/components/communities/HallsTabPanel.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">Next \u2192</span>",
-    "src/components/communities/HallsTabPanel.tsx :: <span className=\"bcc-mono text-bcc-text-muted\">\u2190 Previous</span>",
-    "src/app/(main)/(app)/explore/page.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
+    "src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u2715</span>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
     "src/components/auth/EligibleCommunitiesModal.tsx :: <span aria-hidden className=\"text-bcc-text-muted\">\u00b7</span>",
     "src/components/cards/CardFrontFace.tsx :: background: \"var(--bcc-text-muted)\",",
@@ -218,7 +214,6 @@ const APPROVED_SURVIVORS: readonly string[] = [
     "src/components/claim/ClaimFlow.tsx :: ? \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/composer/Composer.tsx :: className=\"inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center r",
     "src/components/composer/Composer.tsx :: className=\"inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center r",
-    "src/components/creator/CreatorGallery.tsx :: ? \"cursor-wait bg-bcc-surface-active text-bcc-text-muted\"",
     "src/components/disputes/DisputeDetail.tsx :: ? \"cursor-not-allowed border-bcc-border text-bcc-text-muted\"",
     "src/components/disputes/OpenDisputeModal.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
@@ -246,15 +241,20 @@ describe("closure invariant — every surviving muted use is exempt", () => {
   // submit, and ReviewCallout's WRITE A REVIEW and REMOVING… are on the
   // button roles (a locked or busy role dims; the gated look is readable).
   // 27 since A9 phase 3: NotificationPrefsForm's SAVE PREFERENCES is too.
-  it("there are exactly 27 survivors", () => {
-    expect(HITS).toHaveLength(27);
+  // 24 since the #549 follow-ups: the pager spans are gone, and the Who We
+  // Are breadcrumb adds one aria-hidden decorative separator.
+  // 23 since the Load more family moved to the quiet role: CreatorGallery's
+  // LOAD MORE (its busy branch was this line).
+  // 22 since Who We Are took the shared breadcrumb, whose separator is not muted.
+  it("there are exactly 22 survivors", () => {
+    expect(HITS).toHaveLength(22);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(27);
+    expect(APPROVED_SURVIVORS).toHaveLength(22);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -286,8 +286,11 @@ describe("closure invariant — every surviving muted use is exempt", () => {
       // 13: A9 phase 2 (the composer's 3 submits, the report submit,
       // ReviewCallout's 2).
       // 12: A9 phase 3 (NotificationPrefsForm's SAVE PREFERENCES).
-      "disabled-inline": 12,
-      "disabled-branch": 4,
+      // 11: the Load more family (CreatorGallery's LOAD MORE).
+      "disabled-inline": 11,
+      // "disabled-branch": 0 since the #549 follow-ups. Its four members
+      // were the /communities and Halls pagers' unavailable PREV / NEXT,
+      // now PagerNavLinks' dimmed chips.
       // "disabled-guard": 0 since 2026-12-03. Its one member was
       // AttestationActionCluster's locked button, readable now (audit #4).
       "decorative-inline": 9,
@@ -311,24 +314,19 @@ describe("closure invariant — every surviving muted use is exempt", () => {
 /** A hit by file and exact (trimmed) source line, wherever it now sits. */
 const has = (file: string, text: string) => HITS.some((h) => h.file === file && h.text === text);
 
-describe("closure — E2's six exclusions survive", () => {
+describe("closure — E2's remaining exclusions survive", () => {
   const APP = "src/app/(main)/(app)";
-  const PREV = '<span className="bcc-mono text-bcc-text-muted">← Previous</span>';
-  const NEXT = '<span className="bcc-mono text-bcc-text-muted">Next →</span>';
   const CHIP = '<span aria-hidden className="text-bcc-text-muted">✕</span>';
   // Anchored on the line's text, not its number (F-317, 2026-11-19). The
   // numbers moved with every edit above them (five times: the
   // solid-safety-foreground rationale, M-gr7, F-272's invitations, F-317
   // M-gr3, the directory's denial gate) while the exclusions never changed.
   // Each text is unique in its file, as APPROVED_SURVIVORS above shows.
+  // E2's four pager spans left with the #549 follow-ups: both /communities
+  // pagers are PagerNavLinks now, with no muted text.
   const E2: ReadonlyArray<readonly [string, string, string]> = [
-    // The /communities pager, shared by the list and the browser-side search.
-    ["src/components/communities/CommunitiesResults.tsx", PREV, "← Previous, no prev page"],
-    ["src/components/communities/CommunitiesResults.tsx", NEXT, "Next →, no next page"],
-    ["src/components/communities/HallsTabPanel.tsx", PREV, "← Previous, no prev page"],
-    ["src/components/communities/HallsTabPanel.tsx", NEXT, "Next →, no next page"],
     [`${APP}/explore/KindDirectoryPage.tsx`, CHIP, "aria-hidden ✕ chip"],
-    [`${APP}/explore/page.tsx`, CHIP, "aria-hidden ✕ chip"],
+    [`${APP}/explore/ValidatorDirectoryPage.tsx`, CHIP, "aria-hidden ✕ chip"],
   ];
   for (const [file, text, why] of E2) {
     it(`${file.split("/").pop()} — ${why}`, () => {
@@ -337,13 +335,13 @@ describe("closure — E2's six exclusions survive", () => {
   }
 });
 
-describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9 phase 2) survive", () => {
+describe("closure — the exclusions from E3, E4 and E5 that remain (13 since the Load more family) survive", () => {
   const E3 = ["src/components/profile/AttestationActionCluster.tsx", "src/components/profile/FindingsSection.tsx",
     "src/components/profile/ReportMemberModal.tsx", "src/components/profile/StandingFileBody.tsx"];
   const E4 = ["src/components/composer/Composer.tsx", "src/components/feed/CommentDrawer.tsx",
     "src/components/feed/ReportButton.tsx", "src/components/notifications/NotificationsPanel.tsx",
     "src/components/messages/ConversationsPanel.tsx"];
-  const E5 = ["src/components/blog/BlogComposer.tsx", "src/components/creator/CreatorGallery.tsx",
+  const E5 = ["src/components/blog/BlogComposer.tsx",
     "src/components/disputes/DisputeDetail.tsx", "src/components/disputes/OpenDisputeModal.tsx"];
   const count = (files: readonly string[]) => HITS.filter((h) => files.includes(h.file)).length;
 
@@ -352,17 +350,20 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
   // 6 since A9 phase 2: the composer's three submits and the report
   // dialog's submit are on the button roles.
   it("E4 kept its 6", () => expect(count(E4)).toBe(6));
-  it("E5 kept its 4", () => expect(count(E5)).toBe(4));
-  it("14 in total, plus E6's 12 and #203's 1, is the whole set", () => {
-    expect(count([...E3, ...E4, ...E5])).toBe(14);
+  // 3 since the Load more family: CreatorGallery's LOAD MORE is on the quiet role.
+  it("E5 kept its 3", () => expect(count(E5)).toBe(3));
+  it("13 in total, plus the other 9, is the whole set", () => {
+    expect(count([...E3, ...E4, ...E5])).toBe(13);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
     // #203 widened it. 16 from E6 since 2026-12-03: EndorseButton's locked
     // VOUCH is readable now (credibility audit #4). 15 since A9 phase 1b:
     // its REMOVING… arm is on the button system. 13 since A9 phase 2:
     // ReviewCallout's two are on the roles. 12 since A9 phase 3:
-    // NotificationPrefsForm's SAVE PREFERENCES is on the roles.
-    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(13);
+    // NotificationPrefsForm's SAVE PREFERENCES is on the roles. The #549
+    // follow-ups removed E2's four pager spans; Who We Are's own breadcrumb
+    // separator went with the shared breadcrumb.
+    expect(HITS.length - count([...E3, ...E4, ...E5])).toBe(9);
   });
 });
 
@@ -372,14 +373,14 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (14 since A9
 
 describe("E6 — the 17 migrations", () => {
   const MIGRATED: ReadonlyArray<readonly [string, string, string]> = [
-    ["cookies table cell", "src/app/(legal)/cookies/page.tsx", "py-2 pr-4 text-[var(--bcc-text-secondary)]"],
+    ["cookies row detail", "src/app/(main)/(app)/(info)/cookies/page.tsx", "mt-1 text-[12px] text-bcc-text-secondary"],
     ["wallet auth status", "src/components/auth/WalletAuthButton.tsx", 'color: "var(--bcc-text-secondary)"'],
     ["AuthorCard empty bio", "src/components/identity/AuthorCard.tsx", "italic leading-snug text-[var(--bcc-text-secondary)]"],
     ["RankInfoModal standing", "src/components/identity/RankInfoModal.tsx", 'tracking-[0.24em] text-[var(--bcc-text-secondary)]'],
     ["RankInfoModal arrow", "src/components/identity/RankInfoModal.tsx", '<span className="text-[var(--bcc-text-secondary)]">→</span>'],
     ["RightSidebar utility", "src/components/layout/RightSidebar.tsx", 'className="bcc-mono bcc-text-secondary"'],
     ["LegalDoc meta a", "src/components/legal/LegalDoc.tsx", 'className="bcc-mono mt-4 text-[var(--bcc-text-secondary)]"'],
-    ["LegalDoc meta b", "src/components/legal/LegalDoc.tsx", 'className="bcc-mono text-[var(--bcc-text-secondary)]"'],
+    ["LegalDoc contact line", "src/components/long-page/frame.tsx", 'BODY_CLASS = "text-base leading-relaxed text-bcc-text-secondary"'],
     ["DemoAuthorCard empty bio", "src/components/onboarding/reputation-demo/DemoAuthorCard.tsx", "italic leading-snug text-[var(--bcc-text-secondary)]"],
     ["Connections repo counts", "src/components/settings/ConnectionsSection.tsx", '<span className="ml-2 text-bcc-text-secondary">'],
     ["Connections checking", "src/components/settings/ConnectionsSection.tsx", 'text-bcc-text-secondary">Checking…</span>'],

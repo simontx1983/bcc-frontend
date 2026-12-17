@@ -221,7 +221,7 @@ describe("former phosphor consumers moved to owning semantics", () => {
 
   it("the conviction border follows its neutral text, with no dead alpha", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    expect(src).toContain("border border-bcc-text bg-bcc-surface-hover text-bcc-text");
+    expect(src).toContain("border border-bcc-text text-bcc-text");
     // `bcc-text` is a bare var(): an alpha modifier would emit NO rule.
     // Comment-stripped — the note explaining that trap necessarily spells
     // the broken form out, and must not fail the assertion it documents.
@@ -300,13 +300,12 @@ const VERIFIED_TEXT_CHIPS: readonly string[] = [
   // header does (TrustHeader was deleted, 2026-12-03).
   "src/components/profile/MemberDetailHeader.tsx",
   "src/components/reliability/ReliabilityStandingBadge.tsx",
-  "src/components/settings/ConnectionsSection.tsx",
 ];
 
 describe("verified text is never composited over a verified tint", () => {
-  it("the enumeration covers all eleven chips", () => {
-    expect(VERIFIED_TEXT_CHIPS).toHaveLength(11);
-    expect(new Set(VERIFIED_TEXT_CHIPS).size).toBe(11);
+  it("the enumeration covers all ten chips", () => {
+    expect(VERIFIED_TEXT_CHIPS).toHaveLength(10);
+    expect(new Set(VERIFIED_TEXT_CHIPS).size).toBe(10);
   });
 
   for (const file of VERIFIED_TEXT_CHIPS) {
@@ -451,9 +450,9 @@ describe("verified text is never composited over a verified tint", () => {
    */
   const REVIEWED_CO_OCCURRENCE: Readonly<Record<string, { why: string; verified: number; ground: number }>> = {
     "app/globals.css": {
-      why: "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (.bcc-btn-vouch's un-cast plate, menus, swatches)",
+      why: "verified text only in .bcc-btn-vouch-on (on --bcc-surface, hover --bcc-surface-raised); surface-hover is other rules' fill (menus, swatches); the un-cast Vouch plate is --bcc-surface now, grey being for a locked button only",
       verified: 1,
-      ground: 7,
+      ground: 5,
     },
     "components/communities/HallsTabPanel.tsx": {
       why: "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
@@ -465,25 +464,10 @@ describe("verified text is never composited over a verified tint", () => {
       verified: 2,
       ground: 2,
     },
-    "components/identity/AuthorVouchButton.tsx": {
-      why: "the cast pill is verified text on --bcc-surface; surface-hover fills the un-cast pill, whose text is --bcc-text",
+    "components/groups/GroupMembershipStrip.tsx": {
+      why: "the MEMBER pill is verified text with no fill, on the .bcc-panel surface; surface-hover fills the GUEST and NOT A MEMBER pills",
       verified: 1,
-      ground: 1,
-    },
-    "components/profile/AttestationActionCluster.tsx": {
-      why: "the cast state is verified text hovering to --bcc-surface-raised; surface-hover is the other tones' plate or hover, with --bcc-text / secondary labels",
-      verified: 1,
-      ground: 3,
-    },
-    "components/settings/ConnectionsSection.tsx": {
-      why: "the success banner is verified text with no fill, in the section's .bcc-panel; surface-hover fills the provider cards, whose labels are --bcc-text",
-      verified: 1,
-      ground: 1,
-    },
-    "components/settings/PrivacySettingsForm.tsx": {
-      why: "SAVED is verified text in a .bcc-panel row; surface-hover is the off switch's track, which holds no text",
-      verified: 1,
-      ground: 1,
+      ground: 2,
     },
     "components/profile/about/AboutSections.tsx": {
       why: "verified only on the Verifications card's ✓ glyph (aria-hidden, a non-text mark); the surface-hover hover is on another card's link rows",
@@ -835,7 +819,7 @@ describe("verified tints repo-wide — exactly two, both decorative", () => {
 });
 
 describe("closing the loop on section 4b", () => {
-  it("the eleven text chips are still tint-free under the hardened detector", () => {
+  it("the ten text chips are still tint-free under the hardened detector", () => {
     for (const file of VERIFIED_TEXT_CHIPS) {
       const code = stripComments(read(file), file);
       expect(findVerifiedTints(file, code), `${file} re-grew a tint`).toEqual([]);

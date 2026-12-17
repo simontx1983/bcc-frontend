@@ -689,7 +689,7 @@ function InlineStatusComposer({
                 onFocus={() => setPromptPaused(true)}
                 onBlur={() => setPromptPaused(false)}
                 inert={expanded}
-                className="flex w-full items-center gap-2.5 rounded-lg pt-0 pl-0 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] sm:gap-3 sm:pt-1.5 sm:pl-[46px]"
+                className="flex w-full items-center gap-2.5 rounded-lg pt-0 pl-0 text-left transition focus-visible:outline-offset-[-2px] sm:gap-3 sm:pt-1.5 sm:pl-[46px]"
               >
                 {/* Mobile-only — at sm+ the header row above already
                     carries the avatar, so this would duplicate it. */}
@@ -1236,7 +1236,7 @@ function ComposerTabs({ mode, onChange, reviewAvailable }: ComposerTabsProps) {
             className={
               "bcc-mono inline-flex flex-col items-start gap-0.5 border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition " +
               (active
-                ? "border-ink bg-ink text-cardstock"
+                ? "border-bcc-accent bg-bcc-accent text-bcc-on-accent"
                 : "border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
             }
           >

@@ -53,6 +53,7 @@ import { DETAIL_CONTAINER } from "@/components/detail/DetailLayout";
 import { FileRail } from "@/components/layout/FileRail";
 import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
 import { ProfileTabs } from "@/components/profile/ProfileTabs";
+import { StructuredData } from "@/components/seo/StructuredData";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -67,9 +68,11 @@ import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
+import { memberDescription, memberTitle } from "@/lib/profile/member-search-text";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
+import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
+import { formatJoinDate, presentationName, stripUnshowable } from "@/lib/format";
 import {
   BccApiError,
   type MemberProfile,
@@ -117,24 +120,21 @@ export async function generateMetadata({
   } catch (err) {
     // 404 or any transient failure → safe minimal head. Don't throw.
     // A private profile says so rather than claiming it was not found.
+    //
+    // noindex on every failure head: the private and denied states render
+    // in place as HTTP 200, so without it a crawler could index "Private
+    // profile" as the member's page. (The 404 path is a real 404 and the
+    // tag is harmless there.) Fail closed, like the indexable gate below.
     return {
       title: isProfilePrivate(err)
-        ? "Private profile · Blue Collar Crypto"
-        : "Profile not found · Blue Collar Crypto",
+        ? "Private profile"
+        : "Profile not found",
+      robots: { index: false, follow: false },
     };
   }
 
-  const name = presentationTitle(profile);
-  const handleSuffix = profile.handle.includes("@")
-    ? ""
-    : ` (@${profile.handle})`;
-  const title = `${name}${handleSuffix}`;
-
-  const bio = profile.bio.trim();
-  const description =
-    bio !== ""
-      ? bio
-      : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
+  const title = memberTitle(profile);
+  const description = memberDescription(profile);
 
   const canonical = `/u/${encodeURIComponent(profile.handle)}`;
 
@@ -156,7 +156,8 @@ export async function generateMetadata({
     isIndexableEnvironment() && profileIsIndexable(profile);
 
   return {
-    title,
+    // Whole: it names the site, so the root template must not add it again.
+    title: { absolute: title },
     description,
     alternates: { canonical },
     ...(indexable ? {} : { robots: { index: false, follow: false } }),
@@ -330,6 +331,15 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
+      )}
+      {jsonLd !== null && (
+        <StructuredData
+          graph={buildBreadcrumbList(appOrigin(), [
+            { name: "Home", path: "/" },
+            { name: "Members", path: "/members" },
+            { name: title, path: canonicalUrl },
+          ])}
         />
       )}
       {/* JOINED rides the rail as reference data, not as a neighbour to

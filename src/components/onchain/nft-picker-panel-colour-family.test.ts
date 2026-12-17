@@ -53,12 +53,13 @@ describe("NftPickerModal panel chrome uses theme-aware tokens", () => {
     expect(read("IndexerStateChip.tsx").match(FIXED_ON_PANEL) ?? []).toEqual([]);
   });
 
-  it("still uses fixed ink inside the paper tile (the control)", () => {
+  it("uses theme ink inside the tiles too", () => {
     const source = read("NftPickerModal.tsx");
     const tile = source.slice(
       source.indexOf("function NftTile("),
       source.indexOf("function NftPickerEmpty("),
     );
-    expect(tile.match(FIXED_ON_PANEL)?.length ?? 0).toBeGreaterThan(0);
+    expect(tile.match(FIXED_ON_PANEL) ?? []).toEqual([]);
+    expect(tile).toContain("text-bcc-text");
   });
 });
