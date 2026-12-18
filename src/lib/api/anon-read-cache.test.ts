@@ -476,7 +476,7 @@ describe("a copy more than two windows old is not served while the API answers",
 
     expect(await request(() => outcomeOf(read()))).toEqual({ gone: status });
     expect(directReads()).toBe(1);
-    expect(directReadsPaused(JSON.stringify([path, []]), Date.now())).toBe(false);
+    expect(directReadsPaused(JSON.stringify([path, [], WINDOW]), Date.now())).toBe(false);
   }, SLOW_TEST_MS);
 
   it("past two windows, any other failure: the last good copy, and that key pauses", async () => {
@@ -502,7 +502,7 @@ describe("a copy more than two windows old is not served while the API answers",
 
     for (const [i, p] of paths.entries()) {
       expect(await read_(p)).toEqual({ name: `Copy ${i}` });
-      expect(directReadsPaused(JSON.stringify([p, []]), Date.now())).toBe(true);
+      expect(directReadsPaused(JSON.stringify([p, [], WINDOW]), Date.now())).toBe(true);
     }
     expect(directReads()).toBe(failures.length);
   }, SLOW_TEST_MS);
@@ -564,6 +564,63 @@ describe("a copy more than two windows old is not served while the API answers",
     release();
     expect(await Promise.all(readers)).toEqual([{ name: "Anvil v2" }, { name: "Anvil v2" }, { name: "Anvil v2" }]);
     expect(directReads()).toBe(1);
+  }, SLOW_TEST_MS);
+});
+
+describe("each window pauses on its own (a page and its share image read one key)", () => {
+  // The page's window, and a longer one standing in for the share image's
+  // hour. Past two of the longer windows, both find the shared copy too old.
+  const LONG_WINDOW = 2;
+  const PAST_TWO_LONG_WINDOWS = 4_600;
+  const pauseKeyFor = (window: number) => JSON.stringify([path, [], window]);
+
+  it("a failed read under the long window does not pause the page's readers", async () => {
+    const { directReadsPaused } = await import("@/lib/api/anon-read-cache");
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_LONG_WINDOWS);
+
+    origin.answers.set(url, "network-error");
+    expect(await request(() => outcomeOf(read({ window: LONG_WINDOW })))).toEqual({ name: "Anvil" });
+    expect(directReads()).toBe(1);
+    expect(directReadsPaused(pauseKeyFor(LONG_WINDOW), Date.now())).toBe(true);
+    expect(directReadsPaused(pauseKeyFor(WINDOW), Date.now())).toBe(false);
+
+    // The API is back: the page's reader still reads directly, and is served
+    // the new answer, not the copy from before the quiet spell.
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+    expect(directReads()).toBe(2);
+  }, SLOW_TEST_MS);
+
+  it("a page reader that joined the long window's failing read pauses for its own window only", async () => {
+    const { directReadsPaused } = await import("@/lib/api/anon-read-cache");
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_LONG_WINDOWS);
+
+    // One direct read, started under the long window, and the page's reader
+    // waits on it with it. Both give up at the timeout.
+    origin.answers.set(url, "hang-direct");
+    const long = request(() => outcomeOf(read({ window: LONG_WINDOW })));
+    const page = request(() => outcomeOf(read()));
+    expect(await Promise.all([long, page])).toEqual([{ name: "Anvil" }, { name: "Anvil" }]);
+    expect(directReads()).toBe(1);
+
+    // Both windows are paused: the next page reader is served at once.
+    expect(directReadsPaused(pauseKeyFor(LONG_WINDOW), Date.now())).toBe(true);
+    const started = Date.now();
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(directReads()).toBe(1);
+
+    // One page window later the page's pause is over and the long one is
+    // not: the page's reader reads directly again.
+    await sleep(PAST_THE_WINDOW);
+    expect(directReadsPaused(pauseKeyFor(LONG_WINDOW), Date.now())).toBe(true);
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+    expect(directReads()).toBe(2);
   }, SLOW_TEST_MS);
 });
 

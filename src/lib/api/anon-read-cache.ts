@@ -59,11 +59,14 @@
  *   - It fails open. If the direct read fails or times out, for any reason
  *     other than a "gone" answer, the old copy is served, exactly as
  *     before: an API outage does not take the signed-out pages down.
- *   - It pauses after a failure. Once a direct read of a key has failed,
- *     that key's readers skip it for one window (the failing reader's) and
- *     get the old copy at once, so a hanging API costs one reader per key
- *     per window per instance the wait, not every reader. A "gone" answer
- *     is an answer, never a failure, so it never starts a pause. Next's own
+ *   - It pauses after a failure, window by window. Once a direct read of a
+ *     key has failed, that key's readers with the same window skip it for
+ *     one window and get the old copy at once, so a hanging API costs one
+ *     reader per key per window per instance the wait, not every reader.
+ *     Each window pauses on its own: a share image's failed read (an hour)
+ *     never holds back the page's readers (a minute) of the same key. A
+ *     "gone" answer is an answer, never a failure, so it never starts a
+ *     pause. Next's own
  *     refresh is not paused: once the API is back, the first request's
  *     refresh rewrites the entry, and a young copy is served without
  *     looking at the pause.
@@ -173,8 +176,9 @@ export function withinMaxAge(outcome: { fetchedAt?: unknown }, revalidate: numbe
 // Direct reads under way in this server instance, one per path and headers.
 const directReads = new Map<string, Promise<Outcome>>();
 
-// Keys whose last direct read failed, and until when (ms) their readers skip
-// the direct read. In insertion order, oldest first.
+// Pause keys (path, headers and window) whose last direct read failed, and
+// until when (ms) their readers skip the direct read. In insertion order,
+// oldest first.
 const pausedUntil = new Map<string, number>();
 
 /** Whether a key's readers skip the direct read at `now`. Exported for its test. */
@@ -206,15 +210,23 @@ export function pauseDirectReads(key: string, revalidate: number, now: number): 
 }
 
 /**
- * One direct origin read per key at a time, given up after the timeout. A
- * failure pauses the key; an answer, "gone" included, does not.
+ * One direct origin read per key at a time, whatever the window, given up
+ * after the timeout. A failure pauses the window of the reader that started
+ * it, before the slot is released; an answer, "gone" included, pauses
+ * nothing.
  */
-function readNow(key: string, path: string, headerPairs: HeaderPairs, revalidate: number): Promise<Outcome> {
+function readNow(
+  key: string,
+  pauseKey: string,
+  path: string,
+  headerPairs: HeaderPairs,
+  revalidate: number,
+): Promise<Outcome> {
   let read = directReads.get(key);
   if (read === undefined) {
     read = readOutcome(path, headerPairs, AbortSignal.timeout(FRESH_READ_TIMEOUT_MS))
       .catch((err: unknown) => {
-        pauseDirectReads(key, revalidate, Date.now());
+        pauseDirectReads(pauseKey, revalidate, Date.now());
         throw err;
       })
       .finally(() => {
@@ -227,20 +239,23 @@ function readNow(key: string, path: string, headerPairs: HeaderPairs, revalidate
 
 /**
  * The copy to serve: the shared one while it is young enough, otherwise a
- * direct read, and the shared one again if that read does not answer or
- * failed within the last window.
+ * direct read, and the shared one again if that read does not answer or a
+ * direct read under the same window failed within that window.
  */
 async function servedOutcome(path: string, headerPairs: HeaderPairs, revalidate: number): Promise<Outcome> {
   const shared = await readerFor(revalidate)(path, headerPairs);
   const now = Date.now();
   if (withinMaxAge(shared, revalidate, now)) return shared;
   const key = JSON.stringify([path, headerPairs]);
-  if (directReadsPaused(key, now)) return shared;
+  const pauseKey = JSON.stringify([path, headerPairs, revalidate]);
+  if (directReadsPaused(pauseKey, now)) return shared;
   try {
-    return await readNow(key, path, headerPairs, revalidate);
+    return await readNow(key, pauseKey, path, headerPairs, revalidate);
   } catch {
     // The API failed or did not answer in time: the last good copy, as
-    // before this limit existed.
+    // before this limit existed. A reader that joined a read started under
+    // another window pauses its own window too.
+    if (!directReadsPaused(pauseKey, Date.now())) pauseDirectReads(pauseKey, revalidate, Date.now());
     return shared;
   }
 }
