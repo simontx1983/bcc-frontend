@@ -118,13 +118,15 @@ describe("Composer — the PUBLIC GROUP option", () => {
 describe("/communities intro", () => {
   it("names no LOCAL rooms and doesn't call every other room open", () => {
     // Site Structure A: the intro is the section header's one-sentence
-    // lede (COMMUNITIES_SECTION), naming the kinds of room.
+    // lede (COMMUNITIES_SECTION). Since 2026-12-18 Communities lists only
+    // the groups members make (the others are on Explore), and says so.
     const src = read("src/app/(main)/(app)/communities/page.tsx");
     const start = src.indexOf("const COMMUNITIES_SECTION");
     expect(start).toBeGreaterThan(-1);
     const intro = src.slice(start, src.indexOf("} as const;", start));
     expect(intro).not.toMatch(/LOCAL/);
     expect(intro).not.toMatch(/anyone can join/);
-    expect(intro).toMatch(/lede: "Find your place: Halls, NFT holder groups, delegator groups and member-created communities\."/);
+    expect(intro).toMatch(/lede: "Communities started by members around shared interests\."/);
+    expect(intro).not.toMatch(/Halls|holder|delegator/);
   });
 });

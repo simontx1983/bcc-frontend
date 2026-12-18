@@ -37,12 +37,15 @@ describe("Who We Are", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "About the platform" })).toBeInTheDocument();
 
-    expect(screen.getByRole("link", { name: "validators" })).toHaveAttribute("href", "/explore");
+    expect(screen.getByRole("link", { name: "validators" })).toHaveAttribute("href", "/explore/validators");
     expect(screen.getByRole("link", { name: "projects" })).toHaveAttribute("href", "/explore/projects");
     expect(
       screen.getAllByRole("link", { name: /^NFT collections$/i }).some((link) => link.getAttribute("href") === "/explore/creators"),
     ).toBe(true);
     expect(screen.getByRole("link", { name: "members" })).toHaveAttribute("href", "/members");
+    // Halls are on Explore's first tab (the owner, 2026-12-18), not in Communities.
+    expect(screen.getAllByRole("link", { name: "Chain Halls" }).map((link) => link.getAttribute("href"))).toEqual(["/explore", "/explore"]);
+    expect(screen.getByRole("article", { name: "What are Halls?" })).toHaveTextContent(/Find them in Explore, under Chain Halls\./);
     expect(
       screen.getAllByRole("link", { name: /communities/i }).some((link) => link.getAttribute("href") === "/communities"),
     ).toBe(true);

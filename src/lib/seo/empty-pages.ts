@@ -17,6 +17,7 @@ import type { Metadata } from "next";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getCardsListAnon } from "@/lib/api/cards-list-endpoints";
 import { getTagFeedAnon } from "@/lib/api/feed-endpoints";
+import { getGroupsDiscoveryAnon } from "@/lib/api/groups-discovery-endpoints";
 import { getMembersAnon } from "@/lib/api/members-endpoints";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
 
@@ -26,6 +27,10 @@ const LIST_TOTALS = {
     (await getCardsListAnon({ kind: "project", per_page: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
   "/explore/creators": async () =>
     (await getCardsListAnon({ kind: "creator", per_page: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
+  "/explore/validator-communities": async () =>
+    (await getGroupsDiscoveryAnon({ kind: "validator", page_size: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
+  "/explore/creators/groups": async () =>
+    (await getGroupsDiscoveryAnon({ kind: "nft", page_size: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
   "/members/mentors": async () =>
     (await getMembersAnon({ mentors: true, perPage: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
 } as const satisfies Record<string, () => Promise<number>>;

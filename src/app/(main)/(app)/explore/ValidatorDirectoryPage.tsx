@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * Explore ▸ Validators (/explore), the front door of Explore (Site
- * Structure A): everything on screen. `page.tsx` is its server half. This is
- * the former /validators page, moved; /validators
- * and a bare /directory forward here (src/lib/route-moves.ts). Projects
- * and Creators are sibling routes (./projects, ./creators).
+ * Explore ▸ Validators (/explore/validators, Site Structure A): everything
+ * on screen. `validators/page.tsx` is its server half. This is the former
+ * /validators page, moved; /validators and a bare /directory forward here
+ * (src/lib/route-moves.ts). It was Explore's front door at the bare
+ * /explore until Chain Halls took that (the owner, 2026-12-18). The other
+ * tabs are sibling routes (./, ./validator-communities, ./projects,
+ * ./creators).
  *
  * Validators carry an on-chain signal set (status, self-stake, …) the
  * other kinds don't, so this tab exposes those validator-only axes.
@@ -114,7 +116,7 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
         lede={EXPLORE_SECTION.lede}
       />
 
-      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} />
+      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} phoneMenu />
 
       {/* A chain list that has a "Staking on ..." page says so. */}
       {stakingPageHref(filtersFromUrl.chain) !== null && (

@@ -8,8 +8,11 @@
  * used to be a filter chip; now the route fixes it (a `kind` prop), so it
  * is never read from or written to the URL. Old /directory?kind=… links
  * forward to the matching tab (src/lib/route-moves.ts). The validator
- * kind has its own page (/explore) because it carries extra on-chain
- * filters.
+ * kind has its own page (/explore/validators) because it carries extra
+ * on-chain filters. NFT Collections is this page's Collections view; its
+ * Groups view (/explore/creators/groups) is a group list
+ * (ExploreGroupListPage), and the two link to each other
+ * (NftCollectionsViews).
  *
  * Composes <DirectoryFilters> + <DirectoryGrid> on top of the
  * useDirectory hook. URL searchParams are the single source of truth
@@ -60,8 +63,9 @@ import type {
 } from "@/lib/api/types";
 
 import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
+import { NftCollectionsViews } from "./NftCollectionsViews";
 
-/** The kinds this page serves; validators have their own page (/explore). */
+/** The kinds this page serves; validators have their own page (/explore/validators). */
 export type ExploreKind = Extract<DirectoryKind, "project" | "creator">;
 
 const KIND_PAGE: Record<ExploreKind, { path: string; label: string; resultsHeading: string }> = {
@@ -161,7 +165,9 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
         lede={EXPLORE_SECTION.lede}
       />
 
-      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} />
+      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} phoneMenu />
+
+      {kind === "creator" && <NftCollectionsViews current="/explore/creators" />}
 
       <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
 

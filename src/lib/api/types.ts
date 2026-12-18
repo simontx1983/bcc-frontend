@@ -1806,7 +1806,7 @@ export type DirectoryKind = "validator" | "project" | "creator";
 /**
  * Sort modes accepted by the cards-list endpoint. `self_stake` (bonded
  * self-stake, DESC) is validator-only — meaningful on Explore ▸ Validators
- * (`/explore`), where every result is a validator.
+ * (`/explore/validators`), where every result is a validator.
  */
 export type DirectorySort =
   | "trust"
@@ -2428,7 +2428,7 @@ export interface HallItem {
   };
   /**
    * The Hall's community Card (§3.2.4), from the same builder as the
-   * GET /groups items, so Communities ▸ Halls shows the same card as every
+   * GET /groups items, so Explore ▸ Chain Halls shows the same card as every
    * other list. A chain Hall's card carries a `validators` stat (SA4 sends
    * it after `posts_7d`); a topic Hall's omits it. The card face orders a
    * Hall's row Members · Posts (7d) · Validators itself (CardFrontFace),
@@ -2522,7 +2522,7 @@ export interface ChainProfile {
  *
  * Both previews are capped server-side (6) and ordered by stake /
  * holder count. They are a "worth a look" teaser, NOT a directory —
- * link to `/explore?chain=` and `/cards` for the full lists rather
+ * link to `/explore/validators?chain=` and `/cards` for the full lists rather
  * than paginating here. Empty arrays (never null) when the Hall has no
  * chain or nothing is indexed.
  */

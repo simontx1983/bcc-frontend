@@ -104,7 +104,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     ],
     links: [
       { lead: "Also listed under this name: ", links: [{ href: "/v/polkachu-com-osmosis-hpkatp", text: "polkachu.com on Osmosis" }] },
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
     ],
   },
@@ -125,7 +125,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     ],
     links: [
       { lead: "Also listed under this name: ", links: [{ href: "/v/polkachu-com-cosmos-qeemx8", text: "polkachu.com on Cosmos Hub" }] },
-      { links: [{ href: "/explore?chain=osmosis", text: "All Osmosis validators" }] },
+      { links: [{ href: "/explore/validators?chain=osmosis", text: "All Osmosis validators" }] },
       { links: [{ href: "/staking/osmosis", text: "Staking on Osmosis" }] },
     ],
   },
@@ -149,7 +149,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { lead: "Also listed under this name: ", links: [{ href: "/v/everstake-injective-lgpp24", text: "Everstake on Injective" }] },
       { lead: "Also listed under this name: ", links: [{ href: "/v/everstake-near-1near", text: "everstake on NEAR Protocol" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
@@ -180,7 +180,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=osmosis", text: "All Osmosis validators" }] },
+      { links: [{ href: "/explore/validators?chain=osmosis", text: "All Osmosis validators" }] },
       { lead: "Also listed under this name: ", links: [{ href: "/v/keplr-cosmos-fp9md2", text: "Keplr on Cosmos Hub" }] },
       { links: [{ href: "/staking/osmosis", text: "Staking on Osmosis" }] },
     ],
@@ -206,7 +206,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     ],
     links: [
       { lead: "Also listed under this name: 0base.vc on ", links: [{ href: "/v/0base-vc-cosmos-6fe2xk", text: "Cosmos Hub" }, { href: "/v/0base-vc-juno-kjctkq", text: "Juno" }] },
-      { links: [{ href: "/explore?chain=akash", text: "All Akash validators" }] },
+      { links: [{ href: "/explore/validators?chain=akash", text: "All Akash validators" }] },
       { links: [{ href: "/staking/akash", text: "Staking on Akash" }] },
     ],
   },
@@ -232,7 +232,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { lead: "Also listed under this name: Allnodes on ", links: [{ href: "/v/allnodes-osmosis-dulz7n", text: "Osmosis" }, { href: "/v/allnodes-injective-7qm6rm", text: "Injective" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
     ],
@@ -260,7 +260,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     links: [
       { links: [{ href: "/v/crosnest-cosmos-awxaag", text: "The other Crosnest on Cosmos Hub" }] },
       { lead: "Also listed under this name: Crosnest on ", links: [{ href: "/v/crosnest-osmosis-05lk04", text: "Osmosis" }, { href: "/v/crosnest-juno-ak38wz", text: "Juno" }] },
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
     ],
   },
@@ -280,7 +280,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=akash", text: "All Akash validators" }] },
+      { links: [{ href: "/explore/validators?chain=akash", text: "All Akash validators" }] },
       { lead: "Also listed under this name: Smart Stake on ", links: [{ href: "/v/smart-stake-cosmos-90fj3y", text: "Cosmos Hub" }, { href: "/v/smart-stake-injective-93u755", text: "Injective" }] },
       { links: [{ href: "/staking/akash", text: "Staking on Akash" }] },
     ],
@@ -301,7 +301,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=juno", text: "All Juno validators" }] },
+      { links: [{ href: "/explore/validators?chain=juno", text: "All Juno validators" }] },
       { lead: "Also listed under this name: ECO Stake on ", links: [{ href: "/v/eco-stake-🌱-restake-app-osmosis-6m2n5t", text: "Osmosis" }, { href: "/v/eco-stake-🌱-restake-app-cosmos-pyd0gq", text: "Cosmos Hub" }] },
     ],
   },
@@ -322,7 +322,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=osmosis", text: "All Osmosis validators" }] },
+      { links: [{ href: "/explore/validators?chain=osmosis", text: "All Osmosis validators" }] },
       { lead: "Also listed under this name: ", links: [{ href: "/v/cosmos-spaces-cosmos-qheh26", text: "Cosmos Spaces on Cosmos Hub" }] },
       { links: [{ href: "/staking/osmosis", text: "Staking on Osmosis" }] },
     ],
@@ -353,7 +353,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     ],
     links: [
       { links: [{ href: "/v/kraken03-cosmos-a6fas9", text: "Kraken03 on Cosmos Hub, named in this validator's record" }] },
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
     ],
     closedParagraphs: [
@@ -383,7 +383,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     links: [
       { links: [{ href: "/v/coinbase02-cosmos-007nrl", text: "Coinbase02, the one in Coinbase's guide" }] },
       { links: [{ href: "/v/coinbase03-cosmos-5dw7sg", text: "Coinbase03 on Cosmos Hub" }] },
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
     ],
   },
@@ -412,7 +412,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
       { lead: "Also listed under this name: ", links: [{ href: "/v/upbit-staking-cryptoorgchain-5adhpx", text: "Upbit Staking on Cronos POS" }] },
     ],
@@ -441,7 +441,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=cryptoorgchain", text: "All Cronos POS validators" }] },
+      { links: [{ href: "/explore/validators?chain=cryptoorgchain", text: "All Cronos POS validators" }] },
       { lead: "Also run by Figment: ", links: [{ href: "/v/figment-cosmos-dn6m9d", text: "Cosmos Hub" }, { href: "/v/figment-injective-rtschp", text: "Injective" }] },
     ],
   },
@@ -468,7 +468,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=osmosis", text: "All Osmosis validators" }] },
+      { links: [{ href: "/explore/validators?chain=osmosis", text: "All Osmosis validators" }] },
       { lead: "Also run by POSTHUMAN: ", links: [{ href: "/v/posthuman-🧬-stakedrop-cosmos-rv8puv", text: "Cosmos Hub" }, { href: "/v/posthuman-🧬-stakedrop-juno-jzn7qt", text: "Juno" }] },
       { links: [{ href: "/staking/osmosis", text: "Staking on Osmosis" }] },
     ],
@@ -501,7 +501,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     ],
     links: [
       { links: [{ href: "/v/kiln-legacy-shutdown-30-04-cosmos-vwdul2", text: "The old Kiln validator, now stopped" }] },
-      { links: [{ href: "/explore?chain=cosmos", text: "All Cosmos Hub validators" }] },
+      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { lead: "Also run by Kiln: ", links: [{ href: "/v/kiln-injective-we9fx2", text: "Injective" }, { href: "/v/kiln-cryptoorgchain-3nwd3r", text: "Cronos POS" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
     ],
@@ -527,7 +527,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=injective", text: "All Injective validators" }] },
+      { links: [{ href: "/explore/validators?chain=injective", text: "All Injective validators" }] },
       { lead: "Also run by Lavender.Five Nodes: ", links: [{ href: "/v/lavender-five-nodes-🐝-osmosis-r5e57n", text: "Osmosis" }, { href: "/v/lavender-five-nodes-🐝-cosmos-fd832j", text: "Cosmos Hub" }, { href: "/v/lavender-five-nodes-🐝-akash-tqs903", text: "Akash" }] },
     ],
   },
@@ -553,7 +553,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=juno", text: "All Juno validators" }] },
+      { links: [{ href: "/explore/validators?chain=juno", text: "All Juno validators" }] },
       { lead: "Also listed under this name: The_Cybernetics on ", links: [{ href: "/v/the_cybernetics-osmosis-m5jcd7", text: "Osmosis" }, { href: "/v/the_cybernetics-cosmos-c9cjq3", text: "Cosmos Hub" }] },
     ],
   },
@@ -573,7 +573,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=akash", text: "All Akash validators" }] },
+      { links: [{ href: "/explore/validators?chain=akash", text: "All Akash validators" }] },
       { lead: "Also run by Stakecito Labs: ", links: [{ href: "/v/stakecito-cosmos-faqjfq", text: "Cosmos Hub" }, { href: "/v/stakecito-osmosis-g35lkn", text: "Osmosis" }] },
       { links: [{ href: "/staking/akash", text: "Staking on Akash" }] },
     ],
@@ -599,7 +599,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/explore?chain=dungeon", text: "All Dungeon Chain validators" }] },
+      { links: [{ href: "/explore/validators?chain=dungeon", text: "All Dungeon Chain validators" }] },
       { lead: "Also run by Kleomedes: ", links: [{ href: "/v/kleomedes-juno-k0qmh8", text: "Juno" }, { href: "/v/kleomedes-akash-5xzeqt", text: "Akash" }, { href: "/v/kleomedes-cosmos-k54tp7", text: "Cosmos Hub" }] },
     ],
   },

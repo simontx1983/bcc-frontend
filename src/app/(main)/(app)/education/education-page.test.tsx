@@ -43,7 +43,7 @@ describe("/education", () => {
     expect(href("How long does unstaking take?")).toBe("/unstaking-times");
     expect(href("Can you lose crypto by staking?")).toBe("/staking-risks");
     expect(href("Do you run a validator?")).toBe("/for-validators");
-    expect(href("See all validators")).toBe("/explore");
+    expect(href("See all validators")).toBe("/explore/validators");
   });
 
   it("is as wide as Explore, not held to the app shell's narrow column", () => {

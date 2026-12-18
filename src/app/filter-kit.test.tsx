@@ -197,32 +197,33 @@ describe("AutoSubmitSelect applies on change", () => {
   });
 });
 
-describe("Communities and its Halls tab take the kit", () => {
-  const page = read("src/app/(main)/(app)/communities/page.tsx");
-  const fn = (name: string) => {
-    const at = page.indexOf(`\nfunction ${name}(`);
-    return page.slice(at, page.indexOf("\nfunction ", at + 1));
-  };
+describe("the group lists take the kit (/communities and Explore's group tabs)", () => {
+  // One filter panel for every group list: CommunityFilters.
+  const picker = read("src/components/communities/CommunityFilters.tsx");
 
-  it("the type chips use the shared chip look", () => {
-    expect(fn("CommunityFilters")).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}");
-    // The Halls tab's own chain chips are gone: its filters are these.
+  it("Halls have no chain chips of their own, and the Type chips are gone", () => {
+    // The Halls list's own chain chips are gone: its filters are these.
     expect(read("src/components/communities/HallsTabPanel.tsx")).not.toMatch(/filterChipClass|ChainFilterStrip/);
-    expect(fn("CommunityFilters")).not.toMatch(CREAM);
+    // One kind of group per list since 2026-12-18: no Type chips.
+    expect(picker).not.toMatch(/filterChipClass|ChipScrollRow|TYPE_LABEL_ID/);
+    expect(picker).not.toMatch(CREAM);
   });
 
-  it("uses the shared panel, a labelled chain select, the chip row and the common search input", () => {
-    const picker = fn("CommunityFilters");
+  it("NFT Collections' views use the shared chip look", () => {
+    const views = read("src/app/(main)/(app)/explore/NftCollectionsViews.tsx");
+    expect(views).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(active)}`}");
+    expect(views).not.toMatch(CREAM);
+  });
+
+  it("uses the shared panel, a labelled chain select and the common search input", () => {
     expect(picker).toContain('<DirectoryFilterPanel label="Community filters">');
     expect(picker.match(/className=\{FILTER_SELECT_CLASS\}/g)).toHaveLength(1);
     expect(picker).toContain("className={FILTER_SEARCH_INPUT_CLASS}");
     expect(picker).toContain('htmlFor={CHAIN_SELECT_ID}');
-    expect(picker).toContain("<ChipScrollRow selected={type ?? \"all\"} labelledBy={TYPE_LABEL_ID}>");
     expect(picker).not.toContain('name="trust"');
   });
 
   it("the chain applies on change; the search submits on Enter or the magnifier, without JavaScript too", () => {
-    const picker = fn("CommunityFilters");
     expect(picker).toMatch(/<AutoSubmitSelect[\s\S]*?className=\{FILTER_SELECT_CLASS\}/);
     // No plain <select> element (its comment may still say "<select>").
     expect(picker).not.toMatch(/<select\s+(?:id|name|className|defaultValue)=/);
@@ -231,13 +232,12 @@ describe("Communities and its Halls tab take the kit", () => {
     expect(picker).not.toMatch(CREAM);
   });
 
-  it("the chain form is next/form, so stepping through chains with the keyboard keeps focus", () => {
+  it("the chain form is next/form to the list's own path, so stepping through chains with the keyboard keeps focus", () => {
     // On Windows, ArrowDown on a closed select fires `change` at every step.
     // A native GET form reloaded the page and dropped focus to <body>; next/form
     // navigates on the client (and is a plain GET form without JavaScript).
-    expect(page).toMatch(/^import Form from "next\/form";$/m);
-    const picker = fn("CommunityFilters");
-    expect(picker).toMatch(/<Form\s+action="\/communities"/);
+    expect(picker).toMatch(/^import Form from "next\/form";$/m);
+    expect(picker).toMatch(/<Form\s+action=\{path\}/);
     expect(picker).not.toMatch(/<form\b/);
   });
 });

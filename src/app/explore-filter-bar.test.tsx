@@ -24,7 +24,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const explore = vi.hoisted(() => ({
-  pathname: "/explore",
+  pathname: "/explore/validators",
   params: new URLSearchParams(),
   router: { replace: vi.fn() },
   results: "cards" as "cards" | "loading" | "empty" | "error",
@@ -81,7 +81,7 @@ describe("the Explore pages stack the filters over a full-width grid", () => {
 
 describe("Explore results have a section level between the page and card headings", () => {
   it.each([
-    ["/explore", null, "Validator results"],
+    ["/explore/validators", null, "Validator results"],
     ["/explore/projects", "project", "Project results"],
     ["/explore/creators", "creator", "NFT collection results"],
   ] as const)("%s keeps a named section in every result state", (path, kind, label) => {

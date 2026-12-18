@@ -2,8 +2,8 @@
 
 /**
  * CommunityCardGrid — a grid of community trading cards (card_kind
- * "community"): Communities ▸ All (the discovery list) and Communities ▸
- * Halls (when GET /halls carries each Hall's card).
+ * "community"): /communities and Explore's group tabs (GroupListResults),
+ * and Explore ▸ Chain Halls when GET /halls carries each Hall's card.
  *
  * Layout: fixed-width 316px tracks (`.bcc-card` is intrinsically
  * 316×440 — the 3D flip depends on a fixed footprint), auto-fit so the

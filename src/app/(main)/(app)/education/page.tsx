@@ -66,7 +66,7 @@ export default function EducationPage() {
 
         <p className="mt-8 font-serif text-base text-bcc-text-secondary">
           Ready to compare?{" "}
-          <Link href="/explore" className={LINK_CLASS}>
+          <Link href="/explore/validators" className={LINK_CLASS}>
             See all validators
           </Link>
         </p>

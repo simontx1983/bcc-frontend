@@ -282,7 +282,7 @@ function BlockSection({ label, viewAllHref, children }: BlockSectionProps) {
 
 function HallCard({ hall }: { hall: ColdStartHall }) {
   // A chainless Hall has no chain_slug: no chain accent, and the same
-  // "GENERAL" label Communities ▸ Halls gives it (HallsTabPanel).
+  // "GENERAL" label Explore ▸ Chain Halls gives it (HallsTabPanel).
   const chain =
     typeof hall.chain_slug === "string" && hall.chain_slug.trim() !== "" ? hall.chain_slug : null;
   return (

@@ -121,7 +121,7 @@ export function ForValidators() {
         </p>
 
         {/* Stacked on a phone: side by side, the box was too narrow to read a name in. */}
-        <form method="GET" action="/explore" className="mt-6 flex max-w-xl flex-col gap-3 sm:flex-row">
+        <form method="GET" action="/explore/validators" className="mt-6 flex max-w-xl flex-col gap-3 sm:flex-row">
           <label htmlFor="for-validators-q" className="sr-only">
             Your validator&rsquo;s name
           </label>

@@ -130,6 +130,17 @@ describe("1–2. which card the Halls tab draws", () => {
     expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
   });
 
+  it("pages under Chain Halls' own keys, never a plain `chain` / `page` (an old validator link's on /explore)", () => {
+    const result = {
+      items: [hall(1, hallCard("Example Hall", []))],
+      pagination: { page: 2, page_size: 24, total: 60, total_pages: 3 },
+    };
+    render(<HallsTabPanel chain="cosmos" load={{ result, fetchError: null }} />);
+    const pager = screen.getByRole("navigation", { name: "Pagination" });
+    expect(within(pager).getByRole("link", { name: "← PREV" })).toHaveAttribute("href", "/explore?hall_chain=cosmos");
+    expect(within(pager).getByRole("link", { name: "NEXT →" })).toHaveAttribute("href", "/explore?hall_chain=cosmos&hall_page=3");
+  });
+
   it("every Hall carries a card → the shared community cards", () => {
     render(<HallsList items={[hall(1, hallCard("Akash Hall", [])), hall(2, hallCard("Osmosis Hall", []))]} />);
     expect(screen.getAllByTestId("community-card").map((el) => el.textContent)).toEqual(["Akash Hall", "Osmosis Hall"]);

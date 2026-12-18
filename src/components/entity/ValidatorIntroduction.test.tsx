@@ -46,7 +46,7 @@ describe("ValidatorIntroduction", () => {
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/v/0base-vc-cosmos-6fe2xk",
       "/v/0base-vc-juno-kjctkq",
-      "/explore?chain=akash",
+      "/explore/validators?chain=akash",
       "/staking/akash",
     ]);
   });

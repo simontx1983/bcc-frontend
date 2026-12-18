@@ -74,6 +74,14 @@ describe("F-317 — the discovery filters have a 44px target", () => {
   // is the page's (CommunityFilters, below), and a wrapping chip row is
   // ChipScrollRow's (gap-y-4, below).
 
+  it("NFT Collections' two views are chips with a 44px tap area", () => {
+    const body = read("src/app/(main)/(app)/explore/NftCollectionsViews.tsx");
+    const chips = openTags(body, "Link");
+    expect(chips).toHaveLength(1);
+    expect(short(chips, body)).toEqual([]);
+    expect(chips[0]).toMatch(/\binline-flex min-h-\[36px\] items-center\b/);
+  });
+
   it("/communities scope tabs use the shared 44px tab target", () => {
     expect(read(COMMUNITIES).match(/<SectionTabs\b/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
     const body = read("src/components/ui/SectionTabs.tsx");
@@ -82,12 +90,14 @@ describe("F-317 — the discovery filters have a 44px target", () => {
     expect(short(pills, body)).toEqual([]);
   });
 
-  it("/communities type chips, chain picker, Search and Clear filters", () => {
-    const body = functionBody(read(COMMUNITIES), "CommunityFilters");
-    // The type chips (links) and CLEAR FILTERS (a FocusOnClickLink, which
-    // leaves focus on the search field once it has removed itself).
+  it("the group lists' chain picker, Search and Clear filters (/communities and Explore's group tabs)", () => {
+    // One panel for every group list (CommunityFilters). The Type chips went
+    // when the groups BCC creates moved to Explore (2026-12-18).
+    const body = read("src/components/communities/CommunityFilters.tsx");
+    // CLEAR FILTERS (a FocusOnClickLink, which leaves focus on the search
+    // field once it has removed itself).
     const links = [...openTags(body, "Link"), ...openTags(body, "FocusOnClickLink")];
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(1);
     expect(short(links, body)).toEqual([]);
     // The magnifier inside the search field.
     const search = openTags(body, "button");

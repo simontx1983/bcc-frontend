@@ -73,7 +73,7 @@ const QUESTIONS = [
     answer: (
       <p>
         Start with{" "}
-        <Link className={TEXT_LINK_CLASS} href="/explore">
+        <Link className={TEXT_LINK_CLASS} href="/explore/validators">
           validators
         </Link>
         , then browse{" "}
@@ -84,7 +84,11 @@ const QUESTIONS = [
         <Link className={TEXT_LINK_CLASS} href="/explore/creators">
           NFT collections
         </Link>
-        . You can also find chain and topic groups in{" "}
+        . You can also find chain groups in{" "}
+        <Link className={TEXT_LINK_CLASS} href="/explore">
+          Chain Halls
+        </Link>{" "}
+        and groups members started in{" "}
         <Link className={TEXT_LINK_CLASS} href="/communities">
           Communities
         </Link>
@@ -100,7 +104,7 @@ const QUESTIONS = [
         The Trust Score is Blue Collar Crypto&apos;s single reputation measure. It reflects member-backed
         attestations and supported on-chain and contribution evidence; social reactions are separate
         from trust. A score is not an uptime rating or a guarantee. For example,{" "}
-        <Link className={TEXT_LINK_CLASS} href="/explore">
+        <Link className={TEXT_LINK_CLASS} href="/explore/validators">
           validator pages
         </Link>{" "}
         show commission separately.
@@ -177,10 +181,10 @@ const QUESTIONS = [
     question: "What are Halls?",
     answer: (
       <p>
-        Halls are open communities organized around a blockchain or a shared subject. Find them,
-        alongside member-created and other communities, in{" "}
-        <Link className={TEXT_LINK_CLASS} href="/communities">
-          Communities
+        Halls are open communities organized around a blockchain or a shared subject. Find them
+        in Explore, under{" "}
+        <Link className={TEXT_LINK_CLASS} href="/explore">
+          Chain Halls
         </Link>
         .
       </p>
@@ -212,7 +216,7 @@ export default function WhoWeArePage() {
           the work, not the price.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link className="bcc-btn bcc-btn-primary min-h-[44px]" href="/explore">
+          <Link className="bcc-btn bcc-btn-primary min-h-[44px]" href="/explore/validators">
             Explore validators
           </Link>
           <Link className="bcc-btn bcc-btn-outline min-h-[44px] text-bcc-text" href="/communities">

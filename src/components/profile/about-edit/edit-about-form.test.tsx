@@ -239,7 +239,7 @@ describe("EditAboutForm", () => {
     await loaded(container);
     const operator = within(container).getByTestId("edit-card-operator");
     // The validators directory is /explore (Structure A; /validators only forwards there).
-    expect(within(operator).getByRole("link", { name: "+ Add a validator" })).toHaveAttribute("href", "/explore");
+    expect(within(operator).getByRole("link", { name: "+ Add a validator" })).toHaveAttribute("href", "/explore/validators");
     const groupsCard = within(container).getByTestId("edit-card-groups");
     expect(within(groupsCard).getByRole("link", { name: "+ Add a community" })).toHaveAttribute("href", "/communities");
     const halls = within(container).getByTestId("edit-card-halls");

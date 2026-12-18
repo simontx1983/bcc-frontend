@@ -331,7 +331,7 @@ function QueuedEmpty() {
         </>
       }
     >
-      <Link href={"/explore" as Route} className={STATE_ACTION.secondary}>
+      <Link href={"/explore/validators" as Route} className={STATE_ACTION.secondary}>
         BROWSE VALIDATORS
       </Link>
     </StateBox>

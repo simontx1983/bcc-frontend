@@ -45,10 +45,10 @@ afterEach(() => {
 });
 
 const HOME_LINKS = [
-  ["Cosmos Hub", "/explore?chain=cosmos"],
-  ["Solana", "/explore?chain=solana"],
-  ["Polkadot", "/explore?chain=polkadot"],
-  ["Injective", "/explore?chain=injective"],
+  ["Cosmos Hub", "/explore/validators?chain=cosmos"],
+  ["Solana", "/explore/validators?chain=solana"],
+  ["Polkadot", "/explore/validators?chain=polkadot"],
+  ["Injective", "/explore/validators?chain=injective"],
 ];
 const pairs = (links: Element[]) => links.map((a) => [a.textContent, a.getAttribute("href")]);
 
@@ -62,7 +62,7 @@ it("links to four chains' lists, in the owner's order, and to the whole list", a
   expect(pairs(within(nav).getAllByRole("link"))).toEqual(HOME_LINKS);
   // The button is not one of the chain links, and its name says what it opens.
   const more = screen.getByRole("link", { name: "Explore more validators" });
-  expect(more).toHaveAttribute("href", "/explore");
+  expect(more).toHaveAttribute("href", "/explore/validators");
   expect(more).toHaveTextContent("Explore more");
   expect(more).toHaveClass("bcc-btn", "bcc-btn-ghost");
   expect(nav).not.toContainElement(more);
@@ -70,7 +70,7 @@ it("links to four chains' lists, in the owner's order, and to the whole list", a
 
 it("puts the Halls in the server's HTML, in the server's order", async () => {
   expect(links(await hallsHtml())).toEqual([
-    ["See all Halls →", "/communities?tab=halls"],
+    ["See all Halls →", "/explore"],
     ["Ethereum Hall", "/communities/ethereum-hall"],
     ["Cosmos Hub Hall", "/communities/cosmos-hub-hall"],
     ["Akash Hall", "/communities/akash-hall"],
@@ -103,7 +103,7 @@ it("the chain links and the button are in the server's HTML", async () => {
   const root = document.createElement("div");
   root.innerHTML = renderToString(<LandingFindValidator />);
   expect(pairs([...root.querySelectorAll("nav a")])).toEqual(HOME_LINKS);
-  expect(root.querySelector('a[href="/explore"]')?.textContent).toBe("Explore more");
+  expect(root.querySelector('a[href="/explore/validators"]')?.textContent).toBe("Explore more");
 });
 
 it("drops a chain that has left the catalog, such as one switched off on the server", async () => {

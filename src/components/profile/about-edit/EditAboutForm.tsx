@@ -359,7 +359,7 @@ export function EditAboutForm({
             This switch covers the badges on your member card that count the pages you run:
             validators, projects, NFT collections and DAOs.
           </p>
-          <Link href={"/explore" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
+          <Link href={"/explore/validators" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
             + Add a validator
           </Link>
         </EditSectionCard>

@@ -266,7 +266,10 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/staking-risks",
       "/who-we-are",
       "/explore",
+      "/explore/validators",
+      "/explore/validator-communities",
       "/explore/creators",
+      "/explore/creators/groups",
       "/explore/projects",
       "/communities",
       "/members",
@@ -305,6 +308,17 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
     expect(xml).not.toContain("/explore/creators</loc>");
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/projects</loc>");
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/members/mentors</loc>");
+    expect(xml.match(/<url>/g)).toHaveLength(STATIC_PATHS.length - 1);
+  });
+
+  it("an empty group list on Explore is left out too", async () => {
+    h.bccFetch.mockImplementation(async (path: string) => ({
+      items: [],
+      pagination: { total: path.startsWith("groups?kind=validator") ? 0 : 6 },
+    }));
+    const xml = await (await section("static.xml")).text();
+    expect(xml).not.toContain("/explore/validator-communities</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/creators/groups</loc>");
     expect(xml.match(/<url>/g)).toHaveLength(STATIC_PATHS.length - 1);
   });
 

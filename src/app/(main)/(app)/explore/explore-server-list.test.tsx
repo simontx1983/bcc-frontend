@@ -1,6 +1,6 @@
 /**
- * Explore ▸ Validators is in the server's HTML, with links a search engine
- * can follow.
+ * Explore ▸ Validators (/explore/validators) is in the server's HTML, with
+ * links a search engine can follow.
  *
  * The page used to load its list in the browser, so its HTML held no link to
  * any validator, and more results sat behind a button and a dropdown (SEO
@@ -34,7 +34,7 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }
 vi.mock("@/lib/api/client", () => ({ bccFetch: wire.server, bccFetchAsClient: wire.browser }));
 vi.mock("@/components/cards/CardActionBar", () => ({ ActionBar: () => null, CommunityActionBar: () => null }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/explore",
+  usePathname: () => "/explore/validators",
   useSearchParams: () => wire.search,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   notFound: () => {
@@ -42,7 +42,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { default: ExplorePage, generateMetadata } = await import("@/app/(main)/(app)/explore/page");
+const { default: ExplorePage, generateMetadata } = await import("@/app/(main)/(app)/explore/validators/page");
 const { VALIDATOR_CHAIN_CATALOG } = await import("@/lib/validators/chain-catalog");
 
 const denied = (): CardPermissionEntry => ({ allowed: false, unlock_hint: null, reason_code: null });
@@ -135,23 +135,23 @@ describe("the HTML a signed-out reader gets", () => {
   it("links to every chain's list, and marks the one on screen", async () => {
     const root = await html({ chain: "cosmos" });
     const nav = root.querySelector('nav[aria-label="Validators by chain"]') as HTMLElement;
-    expect(hrefs(nav)).toEqual(VALIDATOR_CHAIN_CATALOG.map(({ slug }) => `/explore?chain=${slug}`));
+    expect(hrefs(nav)).toEqual(VALIDATOR_CHAIN_CATALOG.map(({ slug }) => `/explore/validators?chain=${slug}`));
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe("Cosmos Hub");
   });
 
   it("links to the next page, keeping the chain, and back one page", async () => {
-    expect(hrefs(await html({ chain: "cosmos" }))).toContain("/explore?chain=cosmos&page=2");
+    expect(hrefs(await html({ chain: "cosmos" }))).toContain("/explore/validators?chain=cosmos&page=2");
 
     wire.server.mockResolvedValue(list(3, true, "Third page"));
     const third = hrefs(await html({ chain: "cosmos", page: "3" }));
-    expect(third).toContain("/explore?chain=cosmos&page=4");
-    expect(third).toContain("/explore?chain=cosmos&page=2");
+    expect(third).toContain("/explore/validators?chain=cosmos&page=4");
+    expect(third).toContain("/explore/validators?chain=cosmos&page=2");
   });
 
   it("page 2 links back to the list's one first address, and the last page to no next", async () => {
     wire.server.mockResolvedValue(list(2, false, "Last page"));
     const links = hrefs(await html({ page: "2" }));
-    expect(links).toContain("/explore");
+    expect(links).toContain("/explore/validators");
     expect(links.filter((h) => h?.includes("page="))).toEqual([]);
   });
 });
@@ -280,7 +280,7 @@ describe("the heading and the tab title name the same list", () => {
 
     const chain = screen.getByRole("combobox", { name: /chain/i });
     fireEvent.change(chain, { target: { value: "cosmos" } });
-    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/explore?chain=cosmos");
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/explore/validators?chain=cosmos");
     expect([heading(container), document.title]).toEqual(["Cosmos Hub validators", "Cosmos Hub validators list" + SITE]);
 
     fireEvent.click(screen.getByRole("button", { name: "CLEAR ALL" }));
@@ -296,19 +296,19 @@ describe("title and canonical", () => {
   };
 
   it.each<[Query, string, string]>([
-    [{}, "Explore validators: every chain we cover", "/explore"],
-    [{ page: "2" }, "Explore validators, page 2", "/explore?page=2"],
-    [{ chain: "cosmos" }, "Cosmos Hub validators list", "/explore?chain=cosmos"],
-    [{ chain: "cosmos", page: "2" }, "Cosmos Hub validators list, page 2", "/explore?chain=cosmos&page=2"],
+    [{}, "Explore validators: every chain we cover", "/explore/validators"],
+    [{ page: "2" }, "Explore validators, page 2", "/explore/validators?page=2"],
+    [{ chain: "cosmos" }, "Cosmos Hub validators list", "/explore/validators?chain=cosmos"],
+    [{ chain: "cosmos", page: "2" }, "Cosmos Hub validators list, page 2", "/explore/validators?chain=cosmos&page=2"],
     // Narrowed views point at the plain list.
-    [{ q: "node" }, "Explore validators: every chain we cover", "/explore"],
-    [{ chain: "cosmos", sort: "newest", page: "2" }, "Cosmos Hub validators list", "/explore?chain=cosmos"],
-    [{ tier: "elite" }, "Explore validators: every chain we cover", "/explore"],
-    [{ status: "jailed" }, "Explore validators: every chain we cover", "/explore"],
+    [{ q: "node" }, "Explore validators: every chain we cover", "/explore/validators"],
+    [{ chain: "cosmos", sort: "newest", page: "2" }, "Cosmos Hub validators list", "/explore/validators?chain=cosmos"],
+    [{ tier: "elite" }, "Explore validators: every chain we cover", "/explore/validators"],
+    [{ status: "jailed" }, "Explore validators: every chain we cover", "/explore/validators"],
     // Unknown values never reach a title or a canonical.
-    [{ chain: "made-up" }, "Explore validators: every chain we cover", "/explore"],
-    [{ page: "999" }, "Explore validators: every chain we cover", "/explore"],
-    [{ chain: ["solana", "cosmos"] }, "Solana validators list", "/explore?chain=solana"],
+    [{ chain: "made-up" }, "Explore validators: every chain we cover", "/explore/validators"],
+    [{ page: "999" }, "Explore validators: every chain we cover", "/explore/validators"],
+    [{ chain: ["solana", "cosmos"] }, "Solana validators list", "/explore/validators?chain=solana"],
   ])("%j", async (query, title, canonical) => {
     expect(await meta(query)).toEqual([title, canonical]);
   });

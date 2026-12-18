@@ -17,18 +17,28 @@
  * `kind=projects`.
  *
  * Site Structure A (Explore = pages, Members = people):
- *   - /directory    → /explore (its Projects and Creators views go to
- *                     their own tabs; the old mixed "all kinds" view
- *                     lands on Validators, Explore's first tab)
- *   - /validators   → /explore (Explore ▸ Validators is that page, moved)
+ *   - /directory    → /explore/validators (its Projects and Creators
+ *                     views go to their own tabs; the old mixed "all
+ *                     kinds" view lands on Validators)
+ *   - /validators   → /explore/validators (Explore ▸ Validators is that
+ *                     page, moved)
  *   - /mentors      → /members/mentors
  *
- * …and Communities = places you join, Halls included:
- *   - /halls        → /communities?tab=halls (Communities ▸ Halls; a
- *                     `?chain=` / `?page=` on the old link is kept, and
- *                     the destination's own `tab=halls` wins)
+ * …and Explore holds every group BCC creates, Communities every group
+ * members make (the owner, 2026-12-18):
+ *   - /halls        → /communities?tab=halls, unchanged (a `?chain=` /
+ *                     `?page=` on the old link is kept; the destination's
+ *                     own `tab=halls` wins). The Communities page sends it
+ *                     on to Explore ▸ Chain Halls under the Halls list's
+ *                     own keys (`hall_chain`, `hall_page`). Not straight
+ *                     to /explore: there a plain `chain` or `page` is an
+ *                     old validator link's, and goes to the validators.
  *   - /halls/:slug  → /communities/:slug (a Hall's slug IS its group
- *                     slug, so this is 1:1; one Hall page)
+ *                     slug, so this is 1:1; one page per group)
+ *
+ * Until 2026-12-18 Validators owned the bare /explore, so a cached
+ * /directory or /validators hop can still land there; /explore sends a
+ * link with any of the validator list's keys on to /explore/validators.
  *
  * Old WordPress site: the addresses this domain served before the app did,
  * which search engines and old links still hold. See OLD_WORDPRESS_MOVES.
@@ -75,8 +85,8 @@ const STRUCTURE_A_MOVES: RouteMove[] = [
     destination: "/explore/creators",
     permanent: true,
   },
-  { source: "/directory", destination: "/explore", permanent: true },
-  { source: "/validators", destination: "/explore", permanent: true },
+  { source: "/directory", destination: "/explore/validators", permanent: true },
+  { source: "/validators", destination: "/explore/validators", permanent: true },
   { source: "/mentors", destination: "/members/mentors", permanent: true },
   { source: "/halls", destination: "/communities?tab=halls", permanent: true },
   { source: "/halls/:slug", destination: "/communities/:slug", permanent: true },
@@ -102,12 +112,14 @@ const OLD_WORDPRESS_MOVES: RouteMove[] = [
   { source: "/activity/:path*", destination: "/", permanent: true },
   { source: "/landing", destination: "/", permanent: true },
   { source: "/profile/:path*", destination: "/members", permanent: true },
-  { source: "/pages", destination: "/explore", permanent: true },
+  { source: "/pages", destination: "/explore/validators", permanent: true },
   { source: "/pages/:slug/:path*", destination: "/v/:slug", permanent: true },
   { source: "/groups", destination: "/communities", permanent: true },
   { source: "/groups/:slug/:path*", destination: "/communities/:slug", permanent: true },
   { source: "/builders", destination: "/explore/projects", permanent: true },
-  { source: "/discovery-page", destination: "/explore", permanent: true },
+  // The old Discovery Page: a search bar over the trust-sorted page
+  // directory (bcc-trust's `discovery-page` block pattern), like /pages.
+  { source: "/discovery-page", destination: "/explore/validators", permanent: true },
   { source: "/become-a-contributor", destination: "/who-we-are", permanent: true },
   { source: "/register", destination: "/signup", permanent: true },
   { source: "/register-2", destination: "/signup", permanent: true },
