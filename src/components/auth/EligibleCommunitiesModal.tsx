@@ -20,8 +20,9 @@
  * later load in this tab skips GET /me/holder-groups for
  * NONE_ELIGIBLE_WINDOW_MS. Eligibility can change mid-tab (a newly linked
  * wallet, a new NFT) and nothing re-reads this list when it does, so the
- * window is short: a member who becomes eligible sees the prompt within
- * it, instead of on their next hard load as before. Within one page's
+ * window is short: a member who becomes eligible sees the prompt on their
+ * first hard load after it, instead of on their next hard load as before (a
+ * load inside the window doesn't mount the read at all). Within one page's
  * life nothing changes: the read stays mounted and still follows a join,
  * leave or preference change.
  *
@@ -129,12 +130,13 @@ function writeNoneEligible(scope: ViewerScope, now: number): void {
 export function EligibleCommunitiesModal() {
   const { status } = useSession();
   const scope = useViewerScope();
-  const [dismissed, setDismissed] = useState<boolean>(true);
-  // Keyed on the scope rather than running once: the dismissal is one
-  // viewer's, so a second account signing in on this browser must be asked
-  // again instead of inheriting the first one's "not now".
+  // What the stored record says, and WHOSE record it was read from. Re-read
+  // on every scope change rather than once: the dismissal is one viewer's,
+  // so a second account signing in on this browser must be asked again
+  // instead of inheriting the first one's "not now".
+  const [stored, setStored] = useState<{ scope: ViewerScope; suppressed: boolean } | null>(null);
   useEffect(() => {
-    setDismissed(readSuppressed(scope, Date.now()));
+    setStored({ scope, suppressed: readSuppressed(scope, Date.now()) });
   }, [scope]);
 
   // Recorded only; the inner read stays mounted for this page's life.
@@ -143,25 +145,20 @@ export function EligibleCommunitiesModal() {
   }, [scope]);
 
   if (status !== "authenticated") return null;
-  if (dismissed) return null;
+  // The inner reader renders only while the record was read for the CURRENT
+  // viewer. On an account switch without a page load it unmounts in the
+  // switch's own commit, so none of its effects can run with the new
+  // viewer's key while it still holds the previous viewer's answer (the
+  // list's query key isn't split by viewer). It mounts again, fresh, once
+  // the new viewer's own record has been read.
+  if (stored === null || stored.scope !== scope || stored.suppressed) return null;
 
   const handleDismiss = () => {
     writeDismissed(scope);
-    setDismissed(true);
+    setStored({ scope, suppressed: true });
   };
 
-  return (
-    <EligibleCommunitiesModalInner
-      // One reader per viewer. The list's query key isn't split by viewer,
-      // so after an account switch without a page load the reader would
-      // still hold the previous viewer's answer while `onNoneEligible` already
-      // writes under the new one's key. A new key remounts it, and the inner
-      // component then counts only an answer read after that mount.
-      key={String(scope)}
-      onDismiss={handleDismiss}
-      onNoneEligible={handleNoneEligible}
-    />
-  );
+  return <EligibleCommunitiesModalInner onDismiss={handleDismiss} onNoneEligible={handleNoneEligible} />;
 }
 
 /**
@@ -179,9 +176,9 @@ function EligibleCommunitiesModalInner({
   const listQuery = useMyHolderGroups();
   const eligible = listQuery.data?.eligible_to_join ?? [];
   // Only a successful answer read for THIS viewer counts as "nothing to
-  // offer": one read after this mount (the outer component keys it on the
-  // viewer), not a cached answer that may be the previous viewer's. A failed
-  // read records nothing and is asked again on the next load.
+  // offer": one read after this mount (the outer component mounts this per
+  // viewer), not a cached answer, which may be the previous viewer's. A
+  // failed read records nothing and is asked again on the next load.
   const answeredEmpty = listQuery.isSuccess && listQuery.isFetchedAfterMount && eligible.length === 0;
 
   const [open, setOpen] = useState(false);
