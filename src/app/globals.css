@@ -859,13 +859,15 @@
      bottom-slot panel (the suspension notice sets --bcc-bottom-reserve to
      its height), so the last content can always scroll clear of it. A
      spacer, not padding, so the column's own padding rules stay as they
-     are. 0 tall when nothing is there. */
+     are. 0 tall when nothing is there. BottomSlot publishes the height of
+     everything in the slot (the analytics banner too) as
+     --bcc-bottom-slot-h while it is occupied; the larger of the two wins. */
   .bcc-col-center::after,
   .bcc-detail-shell::after,
   .bcc-marketing-shell::after {
     content: "";
     display: block;
-    height: var(--bcc-bottom-reserve, 0px);
+    height: max(var(--bcc-bottom-reserve, 0px), var(--bcc-bottom-slot-h, 0px));
   }
   /* Center column inner content wrapper — constrains reading width */
   .bcc-col-center > div {
@@ -3311,25 +3313,32 @@
     pointer-events: none;
   }
 
-  /* The away-facing face is also hidden with `visibility`. WebKit (iPhone
+  /* The away-facing face is also faded out with `opacity`. WebKit (iPhone
      Safari) stops honouring `backface-visibility: hidden` on an element that
      has BOTH a border-radius and a box-shadow, and every face has both: after
-     a flip the front face's content showed through the back, mirrored.
-     Removing the radius or the shadow would change the look, so the face that
-     is turned away is hidden outright. It is hidden half way through the turn
-     (both faces are edge-on then, so nothing pops); the face that is turning
-     toward the viewer is released at once, so a quick flip back can never
-     leave both faces hidden. Reduced motion has no delay: the face is hidden
-     as the state changes. The flat hovercard does not rotate and cross-fades
-     with opacity, so it is left alone. */
+     a flip the turned-away face's content showed through the other,
+     mirrored. Removing the radius or the shadow would change the look, so
+     the face that is turned away is made invisible outright.
+
+     The swap happens when the card is edge-on, derived from the turn's own
+     curve: the turn is 0.7s on cubic-bezier(.2, .9, .25, 1), and the
+     rotation reaches 90 degrees when the curve's progress is 0.5, which is
+     at 12.37% of the time, 0.0866s. Both faces change together at that
+     moment, so exactly one is shown at every instant. A flip reversed
+     part-way keeps the state it had until its own edge-on moment, so the
+     two faces can never both be hidden. Opacity, not `visibility`: the face
+     turning toward the viewer must stay focusable at once (CardFactory moves
+     focus to its flip chip right after a flip), and a hidden element cannot
+     take focus. Reduced motion has no delay: the swap is immediate. The flat
+     hovercard does not rotate and cross-fades with opacity itself, so it is
+     left alone. */
   .bcc-card:not(.is-flat):not(.is-flipped) > .bcc-card-back,
   .bcc-card:not(.is-flat).is-flipped > .bcc-card-face:not(.bcc-card-back) {
-    visibility: hidden;
+    opacity: 0;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .bcc-card:not(.is-flat):not(.is-flipped) > .bcc-card-back,
-    .bcc-card:not(.is-flat).is-flipped > .bcc-card-face:not(.bcc-card-back) {
-      transition: visibility 0s linear 0.35s;
+    .bcc-card:not(.is-flat) > .bcc-card-face {
+      transition: opacity 0s linear 0.087s;
     }
   }
 

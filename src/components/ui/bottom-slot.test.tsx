@@ -4,13 +4,16 @@
  * stacking context in the page (portaled to document.body).
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { cleanup, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { useState } from "react";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { BOTTOM_SLOT_HOST_ID, BottomSlot } from "@/components/ui/BottomSlot";
+import { BOTTOM_SLOT_HEIGHT_VAR, BOTTOM_SLOT_HOST_ID, BottomSlot } from "@/components/ui/BottomSlot";
 
 afterEach(() => cleanup());
 
@@ -84,5 +87,47 @@ describe("BottomSlot", () => {
 
   it("renders nothing on the server, so hydration never meets a portal", () => {
     expect(renderToString(<BottomSlot><p>notice</p></BottomSlot>)).toBe("");
+  });
+});
+
+describe("BottomSlot reserves room under the page only while it holds something", () => {
+  const reserve = () => document.documentElement.style.getPropertyValue(BOTTOM_SLOT_HEIGHT_VAR);
+
+  it("publishes its height for the scroll areas while occupied, and removes it when empty", () => {
+    expect(reserve()).toBe("");
+    const first = render(
+      <BottomSlot>
+        <p>consent banner</p>
+      </BottomSlot>,
+    );
+    // jsdom lays nothing out, so the height is 0 plus the slot's 24px edge gap.
+    expect(reserve()).toBe("24px");
+    first.unmount();
+    expect(reserve()).toBe("");
+  });
+
+  it("keeps it while any one surface is still there", () => {
+    const a = render(
+      <BottomSlot>
+        <p>one</p>
+      </BottomSlot>,
+    );
+    const b = render(
+      <BottomSlot>
+        <p>two</p>
+      </BottomSlot>,
+    );
+    a.unmount();
+    expect(reserve()).toBe("24px");
+    b.unmount();
+    expect(reserve()).toBe("");
+  });
+
+  it("the scroll areas end with a spacer that reads it (globals.css)", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8").replace(/\r\n/g, "\n");
+    const at = css.indexOf(".bcc-col-center::after,");
+    expect(at).toBeGreaterThan(-1);
+    const body = css.slice(css.indexOf("{", at), css.indexOf("}", at));
+    expect(body).toContain(BOTTOM_SLOT_HEIGHT_VAR);
   });
 });

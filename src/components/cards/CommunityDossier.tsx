@@ -26,7 +26,7 @@
 import type { MouseEvent } from "react";
 
 import { collectionFacts } from "@/components/cards/collection-facts";
-import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
+import { communityAccessLabel } from "@/components/cards/community-access";
 import { DossierSection, Row } from "@/components/cards/MemberDossier";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
@@ -63,8 +63,6 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
   if (stats === null) return null;
 
   const stop = (event: MouseEvent) => event.stopPropagation();
-  const requirement = holdingRequirement(stats);
-
   // Holders and supply only, the same rule as the community page's
   // Collection block; a null display string is left out.
   const rows = collectionFacts(stats).map((fact) => ({ ...fact, label: fact.label.toUpperCase() }));
@@ -103,14 +101,9 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
       </dl>
 
       <div className="mt-3 flex flex-col gap-1">
-        {requirement !== null && (
-          <p
-            className="bcc-mono text-[12px] tracking-[0.06em]"
-            style={{ color: "var(--bcc-text-secondary)" }}
-          >
-            {requirement}
-          </p>
-        )}
+        {/* The holding requirement ("Requires 1 NFT") is NOT repeated here: the
+            standing strip at the foot of both faces already says it (T3 barrier),
+            and the back printed it twice. */}
         {stats.marketplace !== null && (
           <a
             href={stats.marketplace.url}
