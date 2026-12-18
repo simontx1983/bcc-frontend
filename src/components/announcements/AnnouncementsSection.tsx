@@ -115,8 +115,12 @@ export function AnnouncementsSection({
   const isOperator = canManage || isAllowed(capabilities, "can_create");
 
   // Asked for only when it can have something to show (see `hasAny`).
-  const rotator = useAnnouncementRotator(pageId, { enabled: hasAny || isOperator || open });
-  const posted = rotator.data?.items ?? [];
+  const asks = hasAny || isOperator || open;
+  const rotator = useAnnouncementRotator(pageId, { enabled: asks });
+  // Read only while it is asked for. A switched-off query still hands back
+  // what an earlier visit left in the cache, and the card's `false` is newer
+  // than that copy: its rows may since have been archived or taken down.
+  const posted = asks ? (rotator.data?.items ?? []) : [];
   // The server's order, cut short. Never sorted here.
   const latest = posted.slice(0, LATEST_SHOWN);
 
@@ -175,7 +179,8 @@ export function AnnouncementsSection({
   // a transient refresh failure must not swap the announcements already
   // showing for an error.
   const denied = isPermissionDenial(rotator.error);
-  const failed = rotator.isLoadingError || (rotator.isRefetchError && denied);
+  // An earlier visit's cached failure doesn't count either.
+  const failed = asks && (rotator.isLoadingError || (rotator.isRefetchError && denied));
   const loading = rotator.isPending && hasAny;
 
   if (!open && !isOperator && !failed && !loading && latest.length === 0) return null;

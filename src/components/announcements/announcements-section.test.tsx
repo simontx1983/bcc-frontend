@@ -234,6 +234,34 @@ describe("the rotator is asked for only when it can have something to show", () 
     expect(getAnnouncementRotator).toHaveBeenCalledTimes(1);
   });
 
+  it("shows nothing an earlier visit left in the cache once the card says nothing is posted", async () => {
+    // The last one was archived or taken down since: the card's false is
+    // newer than the rows the first visit cached.
+    serve({ posted: [PINNED, NEWEST] });
+    const first = mount(VISITOR_CAPABILITIES, true);
+    expect(await screen.findByText("Newest notice")).toBeInTheDocument();
+    first.unmount();
+
+    const { container } = mount(VISITOR_CAPABILITIES, false);
+    await settle();
+
+    expect(container).toBeEmptyDOMElement();
+    expect(getAnnouncementRotator).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no failure an earlier visit left in the cache once the card says nothing is posted", async () => {
+    const { BccApiError } = await import("@/lib/api/types");
+    getAnnouncementRotator.mockRejectedValue(new BccApiError("bcc_unavailable", "x", 503, null));
+    const first = mount(VISITOR_CAPABILITIES, true);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    first.unmount();
+
+    const { container } = mount(VISITOR_CAPABILITIES, false);
+    await settle();
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("is asked for when the address asks for the section", async () => {
     window.history.replaceState(null, "", "/v/blacksmith-node#announcements");
     mount(VISITOR_CAPABILITIES, false);
