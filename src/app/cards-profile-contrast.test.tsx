@@ -68,6 +68,7 @@ const DOSSIER = `${C}/MemberDossier.tsx`;
 const FRONT = `${C}/CardFrontFace.tsx`;
 const BACK = `${C}/CardBackFace.tsx`;
 const SIGNALS = `${C}/CardOnchainSignals.tsx`;
+const ENTITY_BACK = `${C}/EntityDossier.tsx`;
 const HANDLE = "src/app/(main)/(app)/u/[handle]/page.tsx";
 
 const SCOPE = [
@@ -180,7 +181,7 @@ describe("E3 — shared card components carry no muted text", () => {
   const CARD_SITES = [
     ["CardFrontFace @handle", FRONT, "@{displayHandle(card.handle)}"],
     ["CardBackFace @handle", BACK, "@{displayHandle(card.handle)}"],
-    ["CardBackFace social proof", BACK, "{card.social_proof.headline}"],
+    ["EntityDossier REPUTATION row", ENTITY_BACK, '<Row label="REPUTATION"'],
     ["CardOnchainSignals dt label", SIGNALS, "{row.label}"],
   ] as const;
 

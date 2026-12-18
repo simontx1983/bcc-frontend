@@ -22,6 +22,7 @@ import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip, standingStripShowsRequirement } from "@/components/cards/CardStandingStrip";
 import { CommunityDossierBack } from "@/components/cards/CommunityDossier";
+import { EntityDossierBack } from "@/components/cards/EntityDossier";
 import { MemberDossierBack } from "@/components/cards/MemberDossier";
 import type { Card } from "@/lib/api/types";
 import { kindTextColor } from "@/components/cards/kind-text-color";
@@ -147,13 +148,8 @@ export function CardBackFace({
                 />
               )}
 
-              {card.social_proof?.headline != null && (
-                <p
-                  className="bcc-mono mt-3 shrink-0"
-                  style={{ fontSize: 12, letterSpacing: "0.06em", color: "var(--bcc-text-secondary)" }}
-                >
-                  {card.social_proof.headline}
-                </p>
+              {(card.card_kind === "project" || card.card_kind === "creator") && (
+                <EntityDossierBack card={card} />
               )}
             </div>
           )}

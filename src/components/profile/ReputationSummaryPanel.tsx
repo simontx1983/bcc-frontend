@@ -47,6 +47,7 @@
  */
 
 import { scoreIsUnscored } from "@/components/cards/card-face-stats";
+import { DIVERGENCE_LABEL } from "@/components/profile/divergence-label";
 import { RankChip } from "@/components/profile/RankChip";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
 import type {
@@ -106,14 +107,6 @@ interface ReputationSummaryPanelProps {
    */
   scoreState?: Card["score_state"];
 }
-
-const DIVERGENCE_LABEL: Record<DivergenceState, string> = {
-  untested: "Untested",
-  well_regarded: "Well Regarded",
-  poorly_regarded: "Poorly Regarded",
-  polarizing: "Polarizing",
-  disputed: "Disputed",
-};
 
 /**
  * Divergence states that should surface as a LOUD negative-state strap
