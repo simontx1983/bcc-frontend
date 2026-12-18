@@ -159,6 +159,27 @@ describe("the seed reads", () => {
     await expect(readNewestMembersSeed()).resolves.toBeUndefined();
   });
 
+  it("each reader gives up at the deadline, and not before", async () => {
+    vi.useFakeTimers();
+    api.getTrendingHashtagsAnon.mockReturnValue(new Promise(() => {}));
+    api.getMembersAnon.mockReturnValue(new Promise(() => {}));
+    const settled: string[] = [];
+    const trending = readTrendingHashtagsSeed().then((seed) => {
+      settled.push("trending");
+      return seed;
+    });
+    const newest = readNewestMembersSeed().then((seed) => {
+      settled.push("newest");
+      return seed;
+    });
+
+    await vi.advanceTimersByTimeAsync(SEED_DEADLINE_MS - 1);
+    expect(settled).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(trending).resolves.toBeUndefined();
+    await expect(newest).resolves.toBeUndefined();
+  });
+
   it("fails open on a read past the deadline, and the read before it wins", async () => {
     vi.useFakeTimers();
     const late = withinDeadline(() => new Promise<string>(() => {}), SEED_DEADLINE_MS);
