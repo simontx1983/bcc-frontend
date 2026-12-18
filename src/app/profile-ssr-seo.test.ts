@@ -90,7 +90,7 @@ describe("server-rendered Backing deep links — seed correctness", () => {
     expect(PAGE).toContain("rosterSeed = await getAttestationRosterAnonSeed(");
   });
 
-  it("keeps the existing 30s stale time rather than inventing one", () => {
+  it("an unseeded roster keeps the hook's 30 s stale time (a seed uses its own 60 s window)", () => {
     expect(HOOK).toContain("staleTime: STALE_TIME_MS");
   });
 

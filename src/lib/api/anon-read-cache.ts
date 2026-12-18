@@ -53,7 +53,10 @@
  *     turn every refresh into a second, foreground read.
  *   - The cost. Under steady traffic, none. After a quiet spell, the first
  *     reader waits for one origin read, and that URL is read twice (this
- *     read and Next's refresh).
+ *     read and Next's refresh). A request that reads the same URL twice in
+ *     a row can make it three, if Next's refresh has not been written in
+ *     between: a profile's metadata and then its page, which run one after
+ *     the other when the metadata blocks (as it does for crawlers).
  *   - Bounded. Concurrent readers in one server instance share one direct
  *     read, and it gives up after `FRESH_READ_TIMEOUT_MS`.
  *   - It fails open. If the direct read fails or times out, for any reason

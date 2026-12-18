@@ -6,7 +6,7 @@
  * feed (mirrors feed-endpoints.ts). NOT the bcc-search client; this is
  * PeepSo-hashtag data, a distinct feature from useTrendingSearches.
  *
- * `getTrendingHashtagsAnon` is the server's read of the same list, for the
+ * `getTrendingHashtagsAnonSeed` is the server's read of the same list, for the
  * app shell's seed (`components/layout/right-rail-seed`).
  *
  * Server returns rows in trending order; the frontend renders them
