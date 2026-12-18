@@ -1,9 +1,9 @@
 /**
  * F-02 (contract v1.91) — a private profile costs ONE request, not two.
  *
- * The app-wide QueryClient default is `retry: 1`. The profile read hooks
- * override it with `retryUnlessProfilePrivate`, so the client below uses
- * that same default: a hook that forgot the override would make 2 calls.
+ * The profile read hooks set `retry: retryUnlessProfilePrivate`. The client
+ * below has a plain one-retry default, not the app's (which refuses a 403
+ * on its own), so a hook that forgot the override would make 2 calls here.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -46,7 +46,8 @@ function apiError(code: string, status: number, data?: Record<string, unknown>):
 const PRIVATE = () => apiError("bcc_forbidden", 403, { reason: "profile_private" });
 
 function wrapper() {
-  // Mirrors providers.tsx (`retry: 1`); retryDelay 0 keeps the test fast.
+  // A plain one-retry default (see the header); retryDelay 0 keeps the
+  // test fast.
   const client = new QueryClient({
     defaultOptions: { queries: { retry: 1, retryDelay: 0, gcTime: 0 } },
   });
@@ -82,8 +83,15 @@ describe("profile read hooks do not retry profile_private", () => {
     expect(api.getUserBlog).toHaveBeenCalledTimes(1);
   });
 
-  it("control: any other failure still gets the single retry", async () => {
+  it("the viewer's own denial (403 bcc_permission_denied) is not retried either", async () => {
     api.getUserReviews.mockRejectedValue(apiError("bcc_permission_denied", 403));
+    const { result } = renderHook(() => useUserReviews("alice"), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(api.getUserReviews).toHaveBeenCalledTimes(1);
+  });
+
+  it("control: a failure a second try can pass (503) still gets the single retry", async () => {
+    api.getUserReviews.mockRejectedValue(apiError("bcc_unavailable", 503));
     const { result } = renderHook(() => useUserReviews("alice"), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(api.getUserReviews).toHaveBeenCalledTimes(2);
