@@ -108,6 +108,10 @@ export function AnnouncementsSection({
   noOperator = false,
 }: AnnouncementsSectionProps) {
   const [open, setOpen] = useState(false);
+  // A link asked for the section. It stays asked for while the page is up,
+  // so "Show less" after arriving that way leaves the latest on the page,
+  // also where the card wrongly says nothing is posted (see `hasAny`).
+  const [linked, setLinked] = useState(false);
   const [askedFor, setAskedFor] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -115,7 +119,7 @@ export function AnnouncementsSection({
   const isOperator = canManage || isAllowed(capabilities, "can_create");
 
   // Asked for only when it can have something to show (see `hasAny`).
-  const asks = hasAny || isOperator || open;
+  const asks = hasAny || isOperator || open || linked;
   const rotator = useAnnouncementRotator(pageId, { enabled: asks });
   // Read only while it is asked for. A switched-off query still hands back
   // what an earlier visit left in the cache, and the card's `false` is newer
@@ -133,6 +137,7 @@ export function AnnouncementsSection({
   useEffect(() => {
     const open = () => {
       setOpen(true);
+      setLinked(true);
       setAskedFor(true);
     };
     if (asksForAnnouncements(window.location)) open();
@@ -213,6 +218,8 @@ export function AnnouncementsSection({
       ref={sectionRef}
       id={ANNOUNCEMENTS_SECTION_ID}
       aria-label="Announcements"
+      // Takes focus when closing the list takes its button away (below).
+      tabIndex={-1}
       // scroll-mt clears the fixed site header when a link lands here.
       className="mt-5 scroll-mt-20"
     >
@@ -237,7 +244,13 @@ export function AnnouncementsSection({
           (open ? canClose : hasMore) ? (
             <button
               type="button"
-              onClick={() => setOpen((was) => !was)}
+              onClick={() => {
+                // With nothing more to open, closing takes this button away
+                // with the list: the section takes focus, so it doesn't fall
+                // to the page.
+                if (open && !hasMore) sectionRef.current?.focus({ preventScroll: true });
+                setOpen((was) => !was);
+              }}
               className={BUTTON_ROLE.quiet}
               data-testid="announcements-toggle"
             >

@@ -443,6 +443,28 @@ describe("an old link to the tab", () => {
     await waitFor(() => expect(toggle()).toHaveTextContent("Show less"));
   });
 
+  it("keeps the latest on the page after Show less, even where the card says nothing is posted", async () => {
+    // A failed server read or an old signed-out copy: the card says false,
+    // the link still asked, and closing must not make the section vanish.
+    window.history.replaceState(null, "", "/v/blacksmith-node#announcements");
+    serve({ posted: [PINNED, NEWEST] });
+    mount(VISITOR_CAPABILITIES, false);
+    expect(await screen.findByText("Newest notice")).toBeInTheDocument();
+    await settle();
+    const button = toggle() as HTMLElement;
+    expect(button).toHaveTextContent("Show less");
+
+    button.focus();
+    fireEvent.click(button);
+    await settle();
+
+    expect(shownTitles()).toEqual(["Pinned notice", "Newest notice"]);
+    // Nothing more to open, so the button went with the list, and focus is
+    // on the section rather than lost to the page.
+    expect(toggle()).toBeNull();
+    expect(screen.getByRole("region", { name: "Announcements" })).toHaveFocus();
+  });
+
   it("says nothing is posted, rather than landing on an empty page", async () => {
     window.history.replaceState(null, "", "/v/blacksmith-node#announcements");
     mount();
