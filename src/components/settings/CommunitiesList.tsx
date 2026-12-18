@@ -29,6 +29,7 @@ import {
   useHolderGroupPreferences,
   useJoinHolderGroupMutation,
   useMyHolderGroups,
+  usePrefetchHolderGroupPreferences,
   useUpdateHolderGroupPreferences,
 } from "@/hooks/useHolderGroups";
 import { LoadFailure } from "@/components/ui/LoadFailure";
@@ -46,6 +47,10 @@ import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHead
 
 export function CommunitiesList() {
   const listQuery = useMyHolderGroups();
+  // The auto-join toggle below mounts only once the list has answered;
+  // start its preference read now, alongside the list, without
+  // re-rendering the lists when the preference changes.
+  usePrefetchHolderGroupPreferences();
 
   if (listQuery.isPending) {
     return (

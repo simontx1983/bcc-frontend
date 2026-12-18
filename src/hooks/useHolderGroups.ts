@@ -7,6 +7,7 @@
  *   - useJoinHolderGroupMutation   — mutation: POST /:id/join
  *   - useLeaveHolderGroupMutation  — mutation: POST /:id/leave
  *   - useHolderGroupPreferences    — query: auto_join flag
+ *   - usePrefetchHolderGroupPreferences — starts that read early, unsubscribed
  *   - useUpdateHolderGroupPreferences — mutation: PATCH preferences (optimistic)
  *
  * Cache invalidation strategy:
@@ -26,6 +27,7 @@
  *     button-level pending state (see useState pattern in BlocksList).
  */
 
+import { useEffect } from "react";
 import {
   useMutation,
   useQuery,
@@ -73,12 +75,40 @@ export function useMyHolderGroups() {
   });
 }
 
+/**
+ * The auto-join preference read, defined once (as useUser.ts does for
+ * usePrefetchUser): the query and the prefetch below both use it, so they
+ * always ask the same way and share one read.
+ */
+const holderGroupPreferencesQueryOptions = {
+  queryKey: HOLDER_GROUPS_PREFS_QUERY_KEY,
+  queryFn: ({ signal }: { signal: AbortSignal }) => getHolderGroupPreferences(signal),
+  staleTime: 30_000,
+};
+
 export function useHolderGroupPreferences() {
-  return useQuery<HolderGroupPreferences, BccApiError>({
-    queryKey: HOLDER_GROUPS_PREFS_QUERY_KEY,
-    queryFn: ({ signal }) => getHolderGroupPreferences(signal),
-    staleTime: 30_000,
-  });
+  return useQuery<HolderGroupPreferences, BccApiError>(holderGroupPreferencesQueryOptions);
+}
+
+/**
+ * Starts the auto-join preference read on mount, without subscribing the
+ * caller (usePrefetchUser instead hands back a callback for pointer
+ * intent; here the trigger is the page itself). CommunitiesList calls it
+ * so the read runs alongside the holder list: the toggle that reads it
+ * mounts only once the list has answered, so on its own the read began a
+ * whole round trip later. A read already under way is shared, and a fresh
+ * answer is reused, not repeated.
+ *
+ * A prefetch, not an unread useQuery: an observer whose result is never
+ * read re-renders its component on every change (query-core's
+ * shouldNotifyListeners with no tracked props), which would re-render the
+ * whole list on each toggle. In an effect, so it never runs on the server.
+ */
+export function usePrefetchHolderGroupPreferences(): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    void queryClient.prefetchQuery(holderGroupPreferencesQueryOptions);
+  }, [queryClient]);
 }
 
 // ─────────────────────────────────────────────────────────────────────

@@ -80,6 +80,7 @@ vi.mock("@/hooks/useBlocks", () => ({
 vi.mock("@/hooks/useHolderGroups", () => ({
   useMyHolderGroups: () => failed("bcc_unavailable", "holderGroups"),
   useHolderGroupPreferences: () => ({ data: undefined, isPending: false }),
+  usePrefetchHolderGroupPreferences: () => {},
   useUpdateHolderGroupPreferences: () => idleMutation,
   useJoinHolderGroupMutation: () => idleMutation,
   useLeaveHolderGroupMutation: () => idleMutation,
