@@ -56,7 +56,9 @@ export const VALIDATOR_CHAIN_CATALOG: ReadonlyArray<ValidatorChainOption> = [
  * still up and still name the chain. If the server switches one back on,
  * move its row into the catalog above.
  */
-const SWITCHED_OFF_CHAIN_LABELS: Readonly<Record<string, string>> = { kujira: "Kujira" };
+// A Map, not an object: a slug comes from a URL (`?chain=constructor`), and a
+// plain object answers that with a function from its prototype.
+const SWITCHED_OFF_CHAIN_LABELS: ReadonlyMap<string, string> = new Map([["kujira", "Kujira"]]);
 
 /**
  * The name of the chain a validator's own page is on, listed or switched
@@ -64,7 +66,7 @@ const SWITCHED_OFF_CHAIN_LABELS: Readonly<Record<string, string>> = { kujira: "K
  * `validatorChainLabel`.
  */
 export function validatorPageChainLabel(slug: string): string | null {
-  return validatorChainLabel(slug) ?? SWITCHED_OFF_CHAIN_LABELS[slug] ?? null;
+  return validatorChainLabel(slug) ?? SWITCHED_OFF_CHAIN_LABELS.get(slug) ?? null;
 }
 
 /**

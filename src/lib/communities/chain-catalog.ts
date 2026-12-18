@@ -46,6 +46,13 @@ export const COMMUNITY_CHAIN_CATALOG: ReadonlyArray<CommunityChainOption> = [
 ];
 
 /**
+ * Chains that have a Hall but are on none of the site's other lists: names
+ * only, never offered as a filter or a place to create a group (that is
+ * COMMUNITY_CHAIN_CATALOG above). A Map: the slug can come from a URL.
+ */
+const OTHER_CHAIN_LABELS: ReadonlyMap<string, string> = new Map([["bitcoin", "Bitcoin"]]);
+
+/**
  * A chain slug's display label ("cosmos" → "Cosmos Hub"), or null when
  * none of the site's chain lists has it. The ONE lookup; each caller picks
  * its own fallback (the slug as sent, or upper-cased).
@@ -53,9 +60,9 @@ export const COMMUNITY_CHAIN_CATALOG: ReadonlyArray<CommunityChainOption> = [
  * The filter list above is only the 7 chains holder groups bind to, but a
  * Hall exists for every indexed chain (Akash, THORChain, Cronos POS,
  * Arbitrum, ...), so a name that is not in it comes from the validator
- * pages' list, then the wallet picker's (the EVM chains), instead of
- * showing the bare code. No new list: both already exist.
+ * pages' list, then the wallet picker's (the EVM chains), then the one
+ * name neither has (Bitcoin), instead of showing the bare code.
  */
 export function communityChainLabel(slug: string): string | null {
-  return COMMUNITY_CHAIN_CATALOG.find((o) => o.slug === slug)?.label ?? validatorPageChainLabel(slug) ?? findWalletChain(slug)?.label ?? null;
+  return COMMUNITY_CHAIN_CATALOG.find((o) => o.slug === slug)?.label ?? validatorPageChainLabel(slug) ?? findWalletChain(slug)?.label ?? OTHER_CHAIN_LABELS.get(slug) ?? null;
 }

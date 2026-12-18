@@ -201,9 +201,15 @@ describe("a Hall's CHAIN row names the chain", () => {
     expect(row.textContent).toBe(`CHAIN${name}`);
   });
 
-  it("a chain no list knows still shows its code, upper-cased", () => {
+  it("Bitcoin reads as a name too", () => {
     render(<CardFactory card={hall("bitcoin")} />);
     const row = within(back()).getByText("CHAIN").parentElement as HTMLElement;
-    expect(row.textContent).toBe("CHAINBITCOIN");
+    expect(row.textContent).toBe("CHAINBitcoin");
+  });
+
+  it("a chain no list knows still shows its code, upper-cased, and a prototype name is not a chain", () => {
+    render(<CardFactory card={hall("constructor")} />);
+    const row = within(back()).getByText("CHAIN").parentElement as HTMLElement;
+    expect(row.textContent).toBe("CHAINCONSTRUCTOR");
   });
 });
