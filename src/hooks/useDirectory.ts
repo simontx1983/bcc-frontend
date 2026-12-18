@@ -63,7 +63,7 @@ export interface DirectoryFilters {
    */
   chain: string | null;
   /**
-   * Validator-only axes — set by Explore ▸ Validators (`/explore`), left
+   * Validator-only axes — set by Explore ▸ Validators (`/explore/validators`), left
    * null on the Projects and Creators tabs (they never expose these).
    * The server treats them as no-ops on non-validator kinds.
    */

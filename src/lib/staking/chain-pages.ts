@@ -54,7 +54,7 @@ import type { Route } from "next";
 
 import type { LongBlock, LongInline, LongNextLink, LongQuestion, LongSection } from "@/lib/long-page";
 
-/** The chains with a page: the same slugs as /explore?chain=. */
+/** The chains with a page: the same slugs as /explore/validators?chain=. */
 export const STAKING_CHAIN_SLUGS = ["cosmos", "osmosis", "akash", "cryptoorgchain", "polkadot", "injective", "near", "solana"] as const;
 
 export type StakingChainSlug = (typeof STAKING_CHAIN_SLUGS)[number];
@@ -199,7 +199,7 @@ const COSMOS: StakingChainPage = {
     },
   ],
   next: [
-    { href: "/explore?chain=cosmos", label: "See all Cosmos Hub validators" },
+    { href: "/explore/validators?chain=cosmos", label: "See all Cosmos Hub validators" },
     { href: "/staking/osmosis", label: "Staking OSMO on Osmosis" },
     { href: "/staking/akash", label: "Staking AKT on Akash" },
     WHAT_IS_A_VALIDATOR,
@@ -297,7 +297,7 @@ const OSMOSIS: StakingChainPage = {
     },
   ],
   next: [
-    { href: "/explore?chain=osmosis", label: "See all Osmosis validators" },
+    { href: "/explore/validators?chain=osmosis", label: "See all Osmosis validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
     HOW_TO_CHOOSE,
     WHAT_IS_A_VALIDATOR,
@@ -406,7 +406,7 @@ const AKASH: StakingChainPage = {
     },
   ],
   next: [
-    { href: "/explore?chain=akash", label: "See all Akash validators" },
+    { href: "/explore/validators?chain=akash", label: "See all Akash validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
@@ -556,7 +556,7 @@ const CRONOS_POS: StakingChainPage = {
     },
   ],
   next: [
-    { href: "/explore?chain=cryptoorgchain", label: "See all Cronos POS validators" },
+    { href: "/explore/validators?chain=cryptoorgchain", label: "See all Cronos POS validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     FOR_VALIDATORS,
@@ -705,7 +705,7 @@ const POLKADOT: StakingChainPage = {
   ],
   next: [
     // The list without a status shows every validator, not the active ones the words promise.
-    { href: "/explore?chain=polkadot&status=active", label: "See all active Polkadot validators" },
+    { href: "/explore/validators?chain=polkadot&status=active", label: "See all active Polkadot validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
@@ -854,7 +854,7 @@ const INJECTIVE: StakingChainPage = {
     },
   ],
   next: [
-    { href: "/explore?chain=injective", label: "See all Injective validators" },
+    { href: "/explore/validators?chain=injective", label: "See all Injective validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
     WHAT_IS_A_VALIDATOR,
@@ -1015,7 +1015,7 @@ const NEAR: StakingChainPage = {
     },
   ],
   next: [
-    { href: "/explore?chain=near&status=active", label: "See all active NEAR validators" },
+    { href: "/explore/validators?chain=near&status=active", label: "See all active NEAR validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
     STAKING_RISKS_NEXT,
@@ -1220,7 +1220,7 @@ const SOLANA: StakingChainPage = {
     },
   ],
   next: [
-    { href: "/explore?chain=solana&status=active", label: "See all active Solana validators" },
+    { href: "/explore/validators?chain=solana&status=active", label: "See all active Solana validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
     STAKING_RISKS_NEXT,
@@ -1265,7 +1265,7 @@ export function stakingPageHref(slug: string | null | undefined): Route | null {
 
 /** Where a chain's name in a table leads: its page, or its validators while it has none. */
 export function chainPageOrListHref(slug: string): string {
-  return stakingPageHref(slug) ?? `/explore?chain=${slug}`;
+  return stakingPageHref(slug) ?? `/explore/validators?chain=${slug}`;
 }
 
 /** The words on a link to a chain's page: short, as the chain's name. */

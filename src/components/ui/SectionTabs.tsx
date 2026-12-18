@@ -15,17 +15,18 @@
  * just reaches.
  *
  * On a narrow screen the strip scrolls sideways (its scrollbar hidden):
- * Communities' four tabs are wider than a 360px phone. Below `sm` the tabs
- * take 12px side padding instead of 16, so those four fit at 360 with
- * today's counts, and the active tab is scrolled into view as a backstop,
- * so it's never cut off with no cue. Only the strip scrolls, not the page.
+ * Explore's five tabs are wider than a 360px phone. Below `sm` the tabs
+ * take 12px side padding instead of 16, and the active tab is scrolled
+ * into view, so it's never cut off with no cue. Only the strip scrolls,
+ * not the page.
  * `min-w-[44px]` keeps a short label's tab a 44px target at 12px padding
  * ("ALL" alone was 43.9px wide).
  *
  * Active = exact pathname match, so `/explore` is not also active on
- * `/explore/projects`. Tabs keyed by a query (Communities ▸ All ·
- * Halls, `/communities?tab=halls`) can't be told apart by pathname, so
- * their page passes `current`: the href of the tab it is showing.
+ * `/explore/projects`. Tabs keyed by a query (Communities ▸ All · My
+ * communities, `/communities?mine=1`) can't be told apart by pathname, so
+ * their page passes `current`: the href of the tab it is showing. So does
+ * a page under a tab (NFT Collections ▸ Groups, /explore/creators/groups).
  */
 
 import type { Route } from "next";

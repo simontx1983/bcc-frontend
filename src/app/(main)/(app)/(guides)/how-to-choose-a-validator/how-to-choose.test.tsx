@@ -69,7 +69,7 @@ describe("/how-to-choose-a-validator", () => {
   it("puts the links inside sentences into the HTML", () => {
     const hrefs = links(doc.body);
     expect(hrefs).toContain("/unstaking-times");
-    expect([...doc.querySelectorAll("a")].find((a) => a.textContent === "the list")?.getAttribute("href")).toBe("/explore");
+    expect([...doc.querySelectorAll("a")].find((a) => a.textContent === "the list")?.getAttribute("href")).toBe("/explore/validators");
   });
 
   it("groups the chains by what differs, linking each one that has a staking page", () => {
@@ -96,7 +96,7 @@ describe("/how-to-choose-a-validator", () => {
 
   it("goes on to every staking page, the waits and what a validator is", () => {
     expect(HOW_TO_CHOOSE.next.map((n) => n.href)).toEqual([
-      "/explore",
+      "/explore/validators",
       "/staking/cosmos",
       "/staking/osmosis",
       "/staking/akash",

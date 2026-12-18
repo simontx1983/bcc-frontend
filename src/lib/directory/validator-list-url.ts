@@ -88,7 +88,7 @@ export function validatorListHref(filters: DirectoryFilters, page = 1): Route {
   if (page > 1) params.set("page", String(page));
 
   const qs = params.toString();
-  return (qs === "" ? "/explore" : `/explore?${qs}`) as Route;
+  return (qs === "" ? "/explore/validators" : `/explore/validators?${qs}`) as Route;
 }
 
 /**

@@ -1,16 +1,16 @@
 /**
- * HallsTabPanel — Communities ▸ Halls (`/communities?tab=halls`, §E3 +
- * §G1). The former /halls directory, moved under Communities (Site
- * Structure A); /halls forwards here (src/lib/route-moves.ts).
+ * HallsTabPanel — Explore ▸ Chain Halls (`/explore`, §E3 + §G1). The
+ * former /halls directory: under Communities (Site Structure A), then
+ * Explore's first tab (the owner, 2026-12-18); /halls forwards here
+ * (src/lib/route-moves.ts).
  *
  * Server component. The URL is the source of truth for the chain filter
  * and the page index — keeps Back/Forward + share-link working without
- * bolting on client-side router state. Every link this panel builds
- * keeps `tab=halls`.
+ * bolting on client-side router state.
  *
  * The chain filter, the name search and the intro are the page's
- * (/communities' filters and the Halls type's lede); this panel draws the
- * results and the pager.
+ * (CommunityFilters and the list's lede, ExploreGroupListPage); this
+ * panel draws the results and the pager.
  *
  * Pagination: backend offset pagination (per §1.5) — PagerNavLinks' PREV /
  * NEXT links bump the `page` query param.
@@ -23,7 +23,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
-import { hallsTabHref } from "@/components/communities/halls-tab-href";
+import { groupListHref } from "@/components/communities/group-list-url";
 import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
@@ -110,7 +110,7 @@ export function HallsTabPanel({ chain, load, q = "" }: { chain: string | null; l
           <PagerNavLinks
             page={pagination.page}
             totalPages={pagination.total_pages}
-            hrefFor={(target) => hallsTabHref({ chain, page: target, q })}
+            hrefFor={(target) => groupListHref("/explore", { chain, page: target, q })}
           />
         </section>
       )}

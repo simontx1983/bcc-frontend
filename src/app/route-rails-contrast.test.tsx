@@ -75,8 +75,10 @@ const MESSAGES_ID = `${APP}/messages/[id]/page.tsx`;
 const COMMUNITIES = `${APP}/communities/page.tsx`;
 // The /communities results' shared parts, used by the list and the browser-side search.
 const COMMUNITIES_RESULTS = "src/components/communities/CommunitiesResults.tsx";
-// Communities ▸ Halls: the former /halls directory (Site Structure A).
+// Explore ▸ Chain Halls: the former /halls directory (Site Structure A, then Explore's first tab).
 const HALLS = "src/components/communities/HallsTabPanel.tsx";
+// A group list's server-rendered results and pager (/communities and Explore's group tabs).
+const GROUP_LIST_RESULTS = "src/components/communities/GroupListResults.tsx";
 // The link pager both draw (and the server-rendered list).
 const PAGER_LINKS = "src/components/ui/PagerNavLinks.tsx";
 
@@ -239,7 +241,7 @@ const CALL_SITES: readonly CallSite[] = [
     label: null,
     rawLabels: ["label={page.label}"],
   },
-  { route: "/explore", file: EXPLORE, kicker: `FLOOR ${NBSP}//${NBSP} EXPLORE`, label: `FILE INDEX ${NBSP}//${NBSP} ALL VALIDATORS` },
+  { route: "/explore/validators", file: EXPLORE, kicker: `FLOOR ${NBSP}//${NBSP} EXPLORE`, label: `FILE INDEX ${NBSP}//${NBSP} ALL VALIDATORS` },
   { route: "/members/mentors", file: MENTORS, kicker: `FLOOR ${NBSP}//${NBSP} MEMBERS`, label: `FILE INDEX ${NBSP}//${NBSP} LISTED MENTORS` },
   { route: "/messages", file: MESSAGES, kicker: `BCC ${NBSP}//${NBSP} MESSAGES`, label: `DIRECT ${NBSP}//${NBSP} INBOX` },
   { route: "/messages/new", file: MESSAGES_NEW, kicker: `BCC ${NBSP}//${NBSP} MESSAGES`, label: `DIRECT ${NBSP}//${NBSP} NEW` },
@@ -412,8 +414,8 @@ describe("E2 — the /messages tab ladder keeps a visible hover step", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("E2 — disabled pagers stay distinguishable", () => {
-  it("/communities, its search and the Halls tab page with PagerNavLinks, not a pager of their own", () => {
-    for (const file of [COMMUNITIES, HALLS, "src/components/communities/CommunitySearchResults.tsx"]) {
+  it("the group lists, their search and the Halls list page with PagerNavLinks, not a pager of their own", () => {
+    for (const file of [GROUP_LIST_RESULTS, HALLS, "src/components/communities/CommunitySearchResults.tsx"]) {
       expect(read(file), file).toMatch(/<PagerNavLinks\b/);
       expect(read(file), file).not.toMatch(/rel="(?:prev|next)"/);
     }
@@ -431,7 +433,7 @@ describe("E2 — disabled pagers stay distinguishable", () => {
 describe("E2 — decorative chip glyphs stay muted", () => {
   for (const [label, file] of [
     ["/explore/projects", EXPLORE_KIND],
-    ["/explore", EXPLORE],
+    ["/explore/validators", EXPLORE],
   ] as const) {
     it(`${label}: the aria-hidden ✕ is not promoted to text`, () => {
       expect(read(file)).toContain('<span aria-hidden className="text-bcc-text-muted">✕</span>');

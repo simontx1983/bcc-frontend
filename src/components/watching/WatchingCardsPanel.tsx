@@ -183,7 +183,7 @@ export function WatchingCardsPanel({
             trust. The card lands here. The floor remembers.
           </p>
           <Link
-            href="/explore"
+            href="/explore/validators"
             className="bcc-btn bcc-btn-primary mt-6 inline-flex"
           >
             Explore pages

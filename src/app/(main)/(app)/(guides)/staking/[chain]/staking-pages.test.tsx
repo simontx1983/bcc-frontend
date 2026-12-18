@@ -139,7 +139,7 @@ describe.each(STAKING_CHAIN_SLUGS)("the %s staking page", (slug) => {
     expect(html).toContain('href="/for-validators"');
     // Where the link says "active", it asks the list for those.
     const active = slug === "polkadot" || slug === "near" || slug === "solana";
-    const list = active ? `/explore?chain=${slug}&amp;status=active` : `/explore?chain=${slug}`;
+    const list = active ? `/explore/validators?chain=${slug}&amp;status=active` : `/explore/validators?chain=${slug}`;
     expect(html).toContain(`href="${list}"`);
     // Beside the page's own wait.
     expect(html).toContain('href="/unstaking-times"');

@@ -1,9 +1,9 @@
 /**
- * CommunitySearchResults: /communities' name search, read in the browser
- * with the viewer's own session, so each visitor's search is rate-limited
+ * CommunitySearchResults: a group list's name search (/communities and
+ * Explore's group tabs), read in the browser with the viewer's own session, so each visitor's search is rate-limited
  * on its own (the server-rendered page's requests all come from the
  * frontend's host). The page side, which never searches on the server, is
- * pinned in communities-kind-tabs.test.tsx.
+ * pinned in communities-kind-tabs.test.tsx and explore-group-lists.test.tsx.
  *
  * A 429 is retried after a pause with the directories' throttle notice
  * meanwhile; a final failure is an inline note with Retry, never an error
@@ -64,11 +64,11 @@ type Props = Parameters<typeof CommunitySearchResults>[0];
 
 const BASE: Props = {
   q: "forge",
-  scope: "all",
+  path: "/communities",
   chain: null,
   mineOnly: false,
   page: 1,
-  kind: null,
+  kind: "user",
   hallsListing: false,
   lede: null,
   empty: <p>No communities match your search.</p>,
@@ -132,10 +132,10 @@ afterEach(() => {
 describe("a group search", () => {
   it("sends the page's filters with the query, from the browser", async () => {
     api.groups.mockResolvedValue(groupsPage(["Forge Guild"]));
-    show({ scope: "gated", kind: "nft", mineOnly: true, chain: "cosmos", page: 2 });
+    show({ path: "/explore/creators/groups", kind: "nft", chain: "cosmos", page: 2 });
     await advance(250);
     expect(api.groups).toHaveBeenCalledTimes(1);
-    expect(api.groups.mock.calls[0]?.[0]).toEqual({ q: "forge", kind: "nft", mine: true, chain: "cosmos", page: 2, page_size: 24 });
+    expect(api.groups.mock.calls[0]?.[0]).toEqual({ q: "forge", kind: "nft", mine: false, chain: "cosmos", page: 2, page_size: 24 });
   });
 
   it("shows the skeleton, then the count, the cards and a pager that keeps the filters", async () => {
@@ -195,7 +195,7 @@ describe("a group search", () => {
 describe("a Hall search", () => {
   it("reads GET /halls from the browser and shows the Hall list with its count", async () => {
     api.halls.mockResolvedValue(hallsPage(["Osmosis Hall"]));
-    show({ hallsListing: true, scope: "halls", kind: "hall", q: "osmo", chain: "osmosis", lede: <p>Official communities.</p> });
+    show({ hallsListing: true, path: "/explore", kind: "hall", q: "osmo", chain: "osmosis", lede: <p>Official communities.</p> });
     await advance(250);
     expect(api.groups).not.toHaveBeenCalled();
     expect(api.halls.mock.calls[0]?.[0]).toEqual({ q: "osmo", chain: "osmosis", page: 1, page_size: 24 });
@@ -210,7 +210,7 @@ describe("a Hall search", () => {
       .mockRejectedValueOnce(rateLimited())
       .mockRejectedValueOnce(rateLimited())
       .mockResolvedValueOnce(hallsPage(["Osmosis Hall"]));
-    show({ hallsListing: true, scope: "halls", kind: "hall", q: "osmo" });
+    show({ hallsListing: true, path: "/explore", kind: "hall", q: "osmo" });
     await advance(500);
     const waiting = screen.getByRole("region", { name: "Hall results" });
     expect(within(waiting).getByRole("status", { name: "" })).toHaveTextContent(DIRECTORY_THROTTLED_COPY);
@@ -223,7 +223,7 @@ describe("a Hall search", () => {
 
   it("a limit too long to wait out: the Halls note with Retry, which recovers", async () => {
     api.halls.mockRejectedValue(rateLimitedLong());
-    show({ hallsListing: true, scope: "halls", kind: "hall", q: "osmo" });
+    show({ hallsListing: true, path: "/explore", kind: "hall", q: "osmo" });
     await advance(500);
     const region = screen.getByRole("region", { name: "Hall results" });
     expect(within(region).getByRole("alert")).toHaveTextContent("Loading too fast — give it a moment and try again.");
@@ -240,7 +240,7 @@ describe("the viewer is part of the search", () => {
   // viewer's membership, so a cached answer is one viewer's.
   for (const [path, props, mock, page, first, second] of [
     ["groups", {}, api.groups, groupsPage, "Forge Guild", "Forge Works"],
-    ["Halls", { hallsListing: true, scope: "halls", kind: "hall" }, api.halls, hallsPage, "Osmosis Hall", "Osmo Union"],
+    ["Halls", { hallsListing: true, path: "/explore", kind: "hall" }, api.halls, hallsPage, "Osmosis Hall", "Osmo Union"],
   ] as const) {
     it(`${path}: nothing is read until the viewer is known, and the skeleton shows meanwhile`, async () => {
       session.value = { status: "loading", data: null };

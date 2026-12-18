@@ -27,8 +27,13 @@
  *
  * As before the move, only the stream route caches the anonymous read
  * (`ANON_SSR_REVALIDATE_SECONDS`) and offers Share.
+ *
+ * The back link goes to the list the group is in (BACK_TO_LIST): Explore
+ * holds the groups BCC creates and Communities the ones members make (the
+ * owner, 2026-12-18).
  */
 
+import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,9 +54,22 @@ import { getGroup } from "@/lib/api/groups-detail-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
-import type { GroupDetailResponse, HallDetailResponse } from "@/lib/api/types";
+import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
+import { EXPLORE_GROUP_LISTS } from "@/components/communities/explore-group-lists";
+
+/**
+ * The list each kind of group is in, for its page's back link. The groups
+ * BCC creates are on Explore; a member's group, and any other kind, is in
+ * Communities.
+ */
+const BACK_TO_LIST: Partial<Record<GroupDiscoveryType, { href: Route; label: string }>> = {
+  hall: { href: HALLS_TAB_HREF, label: "Halls" },
+  nft: { href: EXPLORE_GROUP_LISTS.holders.path, label: EXPLORE_GROUP_LISTS.holders.title },
+  validator: { href: EXPLORE_GROUP_LISTS.delegators.path, label: EXPLORE_GROUP_LISTS.delegators.title },
+};
+const BACK_TO_COMMUNITIES = { href: "/communities" as Route, label: "Communities" };
 
 /** The routed tabs. Collections and Validators are in-page only. */
 export type CommunityRouteTab = "stream" | "about" | "members";
@@ -102,6 +120,7 @@ export async function CommunityDetail({
       : null;
 
   if (hall === null) {
+    const back = BACK_TO_LIST[group.type] ?? BACK_TO_COMMUNITIES;
     return (
       <>
         <StructuredData graph={breadcrumbs} />
@@ -110,8 +129,8 @@ export async function CommunityDetail({
           initialTab={initialTab}
           urlBase={urlBase}
           {...(sharePath !== undefined ? { sharePath } : {})}
-          backHref="/communities"
-          backLabel="Communities"
+          backHref={back.href}
+          backLabel={back.label}
         />
       </>
     );

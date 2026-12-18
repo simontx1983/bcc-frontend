@@ -66,7 +66,7 @@ export const HOW_TO_CHOOSE: LongPage = {
       [
         { strong: "Status" },
         ", under Facts on the validator's page. Status shows what we saw when we last checked. On Cosmos-type chains, \"Locked out\" means the chain had shut the validator out, for a while or for good. \"Inactive\" means it was outside the active group. You can also filter ",
-        { label: "the list", href: "/explore" },
+        { label: "the list", href: "/explore/validators" },
         " to show only active validators. If the page says \"Unknown\", check in your wallet.",
       ],
     ),
@@ -196,7 +196,7 @@ export const HOW_TO_CHOOSE: LongPage = {
     },
   ],
   next: [
-    { href: "/explore", label: "Find a validator" },
+    { href: "/explore/validators", label: "Find a validator" },
     ...STAKING_CHAIN_SLUGS.map((slug) => ({
       href: stakingPagePath(STAKING_CHAIN_PAGES[slug]),
       label: stakingPageLinkLabel(STAKING_CHAIN_PAGES[slug]),

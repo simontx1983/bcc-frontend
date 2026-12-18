@@ -59,7 +59,7 @@ describe("/what-is-a-validator", () => {
       ["NEAR", "/staking/near"],
       ["Polkadot", "/staking/polkadot"],
     ]);
-    for (const href of ["/explore", "/for-validators", "/staking/cosmos", "/staking/osmosis", "/staking/akash"]) {
+    for (const href of ["/explore/validators", "/for-validators", "/staking/cosmos", "/staking/osmosis", "/staking/akash"]) {
       expect(html).toContain(`href="${href}"`);
     }
   });

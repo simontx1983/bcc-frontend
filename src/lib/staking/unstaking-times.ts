@@ -143,7 +143,7 @@ export const UNSTAKING_TIMES: LongPage = {
     },
   ],
   next: [
-    { href: "/explore", label: "See validators on every chain we cover" },
+    { href: "/explore/validators", label: "See validators on every chain we cover" },
     { href: "/what-is-a-validator", label: "What is a validator?" },
     { href: "/how-to-choose-a-validator", label: "How to choose a validator" },
   ],

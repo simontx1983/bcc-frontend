@@ -67,7 +67,7 @@ describe("the record", () => {
   it("carries no unfilled figure marks, and links only to pages the site has", () => {
     expect(JSON.stringify(ENTRIES)).not.toMatch(/[⟨⟩]/u);
     for (const { href } of ENTRIES.flatMap((e) => e.links.flatMap((row) => row.links))) {
-      if (href.startsWith("/explore?chain=")) expect(validatorChainLabel(href.split("=")[1] ?? "")).not.toBeNull();
+      if (href.startsWith("/explore/validators?chain=")) expect(validatorChainLabel(href.split("=")[1] ?? "")).not.toBeNull();
       else if (href.startsWith("/staking/")) expect(STAKING_CHAIN_SLUGS).toContain(href.slice("/staking/".length));
       else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }

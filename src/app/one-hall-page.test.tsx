@@ -109,6 +109,18 @@ describe("1. a plain group renders as before", () => {
     expect(lastShell().collectionsPanel).toBeUndefined();
     expect(lastShell().side).toBeUndefined();
   });
+
+  // The groups BCC creates are on Explore (the owner, 2026-12-18): their
+  // back link goes to the list they're in.
+  it.each([
+    ["nft", "/explore/creators/groups", "NFT holder groups"],
+    ["validator", "/explore/validator-communities", "Validators Communities"],
+    ["system", "/communities", "Communities"],
+  ] as const)("a %s group goes back to %s", async (type, backHref, backLabel) => {
+    api.getGroup.mockResolvedValue(group(type));
+    await renderDetail();
+    expect(lastShell()).toMatchObject({ backHref, backLabel });
+  });
 });
 
 describe("2. a Hall at /communities/[slug]", () => {
@@ -130,7 +142,7 @@ describe("2. a Hall at /communities/[slug]", () => {
     const p = lastShell();
     expect(p).toMatchObject({
       urlBase: "/communities/akash-hall",
-      backHref: "/communities?tab=halls",
+      backHref: "/explore",
       backLabel: "Halls",
     });
     expect(p.actions).toBeDefined();
@@ -155,7 +167,7 @@ describe("2. a Hall at /communities/[slug]", () => {
     api.getGroup.mockResolvedValue(group("hall"));
     api.getHall.mockRejectedValue(err(503));
     await renderDetail();
-    expect(lastShell()).toMatchObject({ backHref: "/communities" });
+    expect(lastShell()).toMatchObject({ backHref: "/explore", backLabel: "Halls" });
     expect(lastShell().actions).toBeUndefined();
   });
 });
@@ -169,7 +181,7 @@ describe("3. failure paths kept from the old Hall page", () => {
     expect(screen.getByRole("heading", { name: "Akash Hall" })).toBeInTheDocument();
     expect(screen.getByText("hall-controls")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/feed is briefly unavailable/i);
-    expect(screen.getByRole("link", { name: "← HALLS" })).toHaveAttribute("href", "/communities?tab=halls");
+    expect(screen.getByRole("link", { name: "← HALLS" })).toHaveAttribute("href", "/explore");
   });
 
   it("both 404 → notFound", async () => {

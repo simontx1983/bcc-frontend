@@ -180,7 +180,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
   ],
   // The delegator-groups tab is left out until it has a group in it.
   next: [
-    { href: "/explore", label: "Find a validator" },
+    { href: "/explore/validators", label: "Find a validator" },
     ...STAKING_LINKS,
     { href: "/unstaking-times", label: "How long unstaking takes on each chain" },
     { href: "/for-validators", label: "Do you run a validator?" },

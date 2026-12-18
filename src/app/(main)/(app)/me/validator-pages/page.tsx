@@ -249,7 +249,7 @@ function EmptyState() {
         you claiming others — each validator is proved separately.
       </p>
       <Link
-        href={"/explore" as Route}
+        href={"/explore/validators" as Route}
         className="bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
       >
         BROWSE VALIDATORS

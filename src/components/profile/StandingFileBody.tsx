@@ -213,7 +213,7 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
                           label="Communities →"
                         />
                         <QuestNavLink
-                          href={"/explore" as Route}
+                          href={"/explore/validators" as Route}
                           label="Validators →"
                         />
                       </span>

@@ -1,8 +1,8 @@
 /**
  * Typed wrapper for /groups (§4.7.4 — cross-kind discovery).
  *
- * Server-safe (uses `bccFetch` directly) so the /communities server
- * component can fetch during SSR. Anonymous reads are explicitly
+ * Server-safe (uses `bccFetch` directly) so the group lists' server
+ * pages (/communities, Explore's group tabs) can fetch during SSR. Anonymous reads are explicitly
  * supported by the backend — pass `null` for the token when no
  * session is present. A name search goes through the browser variant,
  * getGroupsDiscoveryAsClient.
@@ -23,7 +23,8 @@ export interface GroupsDiscoveryQueryParams {
   /**
    * Only groups of one kind (contract §4.7.4, v1.239), by the items' `type`:
    * `nft` (holder groups), `validator` (delegator groups), `hall`, `user`
-   * (member-made) or `system`. Communities' kind tabs use it.
+   * (member-made) or `system`. Each group list sends one: /communities
+   * `user`, Explore's group tabs `validator` and `nft` (GroupListResults).
    */
   kind?: GroupKind;
   /**

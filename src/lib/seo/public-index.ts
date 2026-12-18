@@ -43,7 +43,11 @@ export const STATIC_SECTION = "static";
 /**
  * The fixed public pages, as the app serves them. Not listed, on purpose:
  * /welcome (served at "/", its canonical), /search (not indexed), the
- * auth pages, and /t/{tag} (query-like, unbounded).
+ * auth pages, /t/{tag} (query-like, unbounded), and Explore's delegator and
+ * holder group lists (/explore/validator-communities,
+ * /explore/creators/groups): they can be empty, and the empty-page rule
+ * (lib/seo/empty-pages) reads no group counts. Their Communities tabs
+ * weren't listed either.
  */
 export const STATIC_PATHS: readonly Route[] = [
   "/",
@@ -56,6 +60,7 @@ export const STATIC_PATHS: readonly Route[] = [
   "/staking-risks",
   "/who-we-are",
   "/explore",
+  "/explore/validators",
   "/explore/creators",
   "/explore/projects",
   "/communities",

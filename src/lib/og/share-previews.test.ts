@@ -284,12 +284,21 @@ describe("fixed pages carry share tags", () => {
     });
   }
 
-  it("/communities: the All tab and the Halls tab each get their own title and canonical", () => {
+  it("/communities and Explore's group tabs each get their own title and canonical", () => {
+    // Communities lists one kind of group now: one title, one canonical.
     const src = read("src/app/(main)/(app)/communities/page.tsx");
-    expect(src).toMatch(/export async function generateMetadata\(\{ searchParams \}: PageProps\): Promise<Metadata>/);
-    expect(src).toMatch(/if \(params\.tab === "halls"\) \{\s+return staticPageMetadata\(\{\s+title: KIND_TAB_COPY\.halls\.title,/);
-    expect(src).toContain("path: HALLS_TAB_HREF,");
-    expect(src).toMatch(/title: COMMUNITIES_SECTION\.title,\s+description:\s+"An open Hall for each chain, [^"]+",\s+path: "\/communities",/);
+    expect(src).toMatch(/export const metadata: Metadata = staticPageMetadata\(\{\s+title: COMMUNITIES_SECTION\.title,\s+description: "Communities started by members [^"]+",\s+path: "\/communities",/);
+    expect(src).not.toMatch(/generateMetadata/);
+    // Each of Explore's group tabs names its list, from its own entry.
+    for (const [file, list] of [
+      ["src/app/(main)/(app)/explore/page.tsx", "halls"],
+      ["src/app/(main)/(app)/explore/validator-communities/page.tsx", "delegators"],
+      ["src/app/(main)/(app)/explore/creators/groups/page.tsx", "holders"],
+    ] as const) {
+      expect(read(file), file).toMatch(
+        new RegExp(`staticPageMetadata\\(\\{\\s+title: EXPLORE_GROUP_LISTS\\.${list}\\.title,\\s+description: EXPLORE_GROUP_LISTS\\.${list}\\.description,\\s+path: EXPLORE_GROUP_LISTS\\.${list}\\.path,`),
+      );
+    }
   });
 
   it("/members/mentors has its own metadata, not /members'", async () => {
@@ -390,6 +399,10 @@ describe("one title template, no double brand (F-673)", () => {
     "src/app/(main)/(app)/page.tsx",
     "src/app/(main)/(app)/communities/page.tsx",
     "src/app/(main)/(app)/explore/page.tsx",
+    "src/app/(main)/(app)/explore/validators/page.tsx",
+    "src/app/(main)/(app)/explore/validator-communities/page.tsx",
+    "src/app/(main)/(app)/explore/creators/groups/page.tsx",
+    "src/components/communities/explore-group-lists.ts",
     "src/app/(main)/(app)/explore/projects/page.tsx",
     "src/app/(main)/(app)/explore/creators/page.tsx",
     "src/app/(main)/(app)/members/layout.tsx",

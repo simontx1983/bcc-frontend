@@ -40,13 +40,13 @@ export function LandingFindValidator() {
         {/* gap-y-2 keeps the chips' 44px tap areas apart when the row wraps. */}
         <div className="flex flex-wrap gap-2">
           {HOME_CHAINS.map(({ slug, label }) => (
-            <Link key={slug} href={`/explore?chain=${slug}` as Route} prefetch={false} className={CHIP}>
+            <Link key={slug} href={`/explore/validators?chain=${slug}` as Route} prefetch={false} className={CHIP}>
               {label}
             </Link>
           ))}
         </div>
       </nav>
-      <Link href="/explore" aria-label="Explore more validators" className={`${BUTTON_ROLE.quiet} mt-4`}>
+      <Link href="/explore/validators" aria-label="Explore more validators" className={`${BUTTON_ROLE.quiet} mt-4`}>
         Explore more
       </Link>
 

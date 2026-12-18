@@ -89,7 +89,7 @@ describe("old WordPress addresses", () => {
     ["/activity", "/"],
     ["/activity/status/12", "/"],
     ["/landing", "/"],
-    ["/pages", "/explore"],
+    ["/pages", "/explore/validators"],
     ["/pages/everstake-cosmos-6eete3", "/v/everstake-cosmos-6eete3"],
     ["/pages/everstake-cosmos-6eete3/about/more", "/v/everstake-cosmos-6eete3"],
     ["/groups", "/communities"],

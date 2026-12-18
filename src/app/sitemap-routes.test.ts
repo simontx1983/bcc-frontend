@@ -266,6 +266,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/staking-risks",
       "/who-we-are",
       "/explore",
+      "/explore/validators",
       "/explore/creators",
       "/explore/projects",
       "/communities",

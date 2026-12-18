@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * /communities' results while a name search is set, read in the browser
- * (useCommunitySearch). The page stays server-rendered: header, tabs,
- * filters and the list without a query. A search is rate-limited per
+ * A group list's results while a name search is set (/communities and
+ * Explore's group tabs), read in the browser (useCommunitySearch). The page
+ * stays server-rendered: header, tabs, filters and the list without a query. A search is rate-limited per
  * viewer, and the server's requests all come from the frontend's host, so
  * a signed-out search made there would share one limit with everyone.
  *
- * Same layout as the server-rendered list, from the same parts
- * (CommunitiesResults): the type's description and the count, then the
- * results and the pager. Its states:
+ * Same layout as the server-rendered list (GroupListResults), from the same
+ * parts (CommunitiesResults): the list's description and the count, then
+ * the results and the pager. Its states:
  *   - loading, or waiting for the viewer to be known: the card-grid skeleton;
  *   - rate-limited: a 429 is retried after a pause, and the directories'
  *     throttle notice says so meanwhile;
@@ -23,9 +23,9 @@
 import type { ReactNode } from "react";
 
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
-import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
 import { CommunitiesResultSummary, communitiesFailureCopy } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
+import { groupListHref, type GroupListPath } from "@/components/communities/group-list-url";
 import { HallsTabPanel, hallsFailureCopy } from "@/components/communities/HallsTabPanel";
 import { DirectoryThrottleNotice, isDirectoryThrottled } from "@/components/directory/DirectoryGrid";
 import { LoadFailure } from "@/components/ui/LoadFailure";
@@ -38,15 +38,16 @@ const PAGE_SIZE = 24;
 export interface CommunitySearchResultsProps {
   /** The trimmed name search; never empty here. */
   q: string;
-  scope: CommunitiesScope;
+  /** The list's own path, for the pager's links. */
+  path: GroupListPath;
   chain: string | null;
   mineOnly: boolean;
   page: number;
-  /** GET /groups' `kind` for the selected type; null for every type. */
-  kind: GroupKind | null;
+  /** GET /groups' `kind`: the kind of group the list holds. */
+  kind: GroupKind;
   /** Halls without My communities: GET /halls and HallsTabPanel's list. */
   hallsListing: boolean;
-  /** The selected type's description, rendered on the server; or null. */
+  /** The list's description, rendered on the server; or null. */
   lede: ReactNode;
   /** The page's empty state for a search with no match, rendered on the server. */
   empty: ReactNode;
@@ -56,10 +57,10 @@ export function CommunitySearchResults(props: CommunitySearchResultsProps) {
   return props.hallsListing ? <HallsSearch {...props} /> : <GroupsSearch {...props} />;
 }
 
-function GroupsSearch({ q, scope, chain, mineOnly, page, kind, lede, empty }: CommunitySearchResultsProps) {
+function GroupsSearch({ q, path, chain, mineOnly, page, kind, lede, empty }: CommunitySearchResultsProps) {
   const query = useGroupsDiscoverySearch({
     q,
-    ...(kind !== null ? { kind } : {}),
+    kind,
     mine: mineOnly,
     ...(chain !== null ? { chain } : {}),
     page,
@@ -94,7 +95,7 @@ function GroupsSearch({ q, scope, chain, mineOnly, page, kind, lede, empty }: Co
           <PagerNavLinks
             page={pagination.page}
             totalPages={pagination.total_pages}
-            hrefFor={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
+            hrefFor={(target) => groupListHref(path, { chain, page: target, mine: mineOnly, q })}
           />
         </section>
       )}

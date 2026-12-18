@@ -60,15 +60,15 @@ describe("/staking-risks", () => {
       "/staking/akash",
       "/staking/cosmos",
       "/staking/cronos-pos",
-      "/explore?chain=dungeon",
+      "/explore/validators?chain=dungeon",
       "/staking/injective",
-      "/explore?chain=jackal",
-      "/explore?chain=juno",
+      "/explore/validators?chain=jackal",
+      "/explore/validators?chain=juno",
       "/staking/near",
       "/staking/osmosis",
       "/staking/polkadot",
       "/staking/solana",
-      "/explore?chain=thorchain",
+      "/explore/validators?chain=thorchain",
     ]);
   });
 

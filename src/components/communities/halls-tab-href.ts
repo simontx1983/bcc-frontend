@@ -1,18 +1,12 @@
 import type { Route } from "next";
 
 /**
- * Communities ▸ Halls, the home of the former /halls directory (Site
- * Structure A). The one place this URL is spelled; /halls forwards here
- * (src/lib/route-moves.ts). Plain module, so client components can import
- * it without pulling in the server-rendered HallsTabPanel.
+ * Explore ▸ Chain Halls, the home of the Halls list: Explore's first tab,
+ * and what /explore opens on (the owner, 2026-12-18). The one place this
+ * URL is spelled; /halls forwards here (src/lib/route-moves.ts), and so does
+ * an old /communities?tab=halls link (the Communities page redirects it).
+ * Its filtered and later pages: groupListHref("/explore", …). Plain module,
+ * so client components can import it without pulling in the
+ * server-rendered HallsTabPanel.
  */
-export const HALLS_TAB_HREF = "/communities?tab=halls" as Route;
-
-/** Communities ▸ Halls, with an optional chain and page. */
-export function hallsTabHref({ chain, page, q }: { chain: string | null; page?: number; q?: string }): Route {
-  const parts = ["tab=halls"];
-  if (chain !== null) parts.push(`chain=${encodeURIComponent(chain)}`);
-  if (q !== undefined && q !== "") parts.push(`q=${encodeURIComponent(q)}`);
-  if (page !== undefined) parts.push(`page=${page}`);
-  return `/communities?${parts.join("&")}` as Route;
-}
+export const HALLS_TAB_HREF = "/explore" as Route;
