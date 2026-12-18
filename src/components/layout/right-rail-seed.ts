@@ -71,6 +71,16 @@ export async function withinDeadline<T>(read: () => Promise<T>, ms: number): Pro
   }
 }
 
+/*
+ * Each seed is stamped when its read STARTS, and the stamp can't say more:
+ * the shared copy is stale-while-revalidate, so it may answer with a copy
+ * older than its window (trending 300 s, members 60 s). Under steady traffic
+ * that is at most one window. After a quiet spell longer than the window,
+ * the first hard load gets the copy from before the spell, however old, and
+ * the browser treats it as fresh for its staleTime (trending 5 min, members
+ * 30 s) while the shared copy refreshes for the next visitor.
+ */
+
 export function readTrendingHashtagsSeed(): Promise<TrendingHashtagsSeed | undefined> {
   return withinDeadline(async () => {
     const updatedAt = Date.now();

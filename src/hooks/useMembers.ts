@@ -38,7 +38,8 @@ export const MEMBERS_QUERY_KEY_ROOT = ["members"] as const;
  * from it, not from when the page opened. The read may be answered from the
  * shared anonymous copy (60 s), which is served stale while it refreshes in
  * the background, so the list can be older than its stamp: up to about a
- * minute, longer for the first visitor after a quiet spell.
+ * minute under steady traffic, and however old the copy is for the first
+ * visitor after a quiet spell.
  */
 export interface MembersSeed {
   perPage: number;
