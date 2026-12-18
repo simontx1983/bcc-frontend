@@ -6,13 +6,19 @@
  *
  * Driven through a real QueryClient with the endpoints mocked, so what the
  * section asks the server for is under test as well as what it shows.
+ *
+ * The rotator is asked for only when it can have something to show: the
+ * card's `has_any`, the operator, or an address that asks for the section.
+ * Every announcement read hands its cancel signal down, so a read nothing is
+ * waiting for any more stops.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Announcement } from "@/lib/api/types";
@@ -31,6 +37,8 @@ const getAnnouncementRotator = vi.fn();
 const listAnnouncements = vi.fn();
 const listOwnerAnnouncements = vi.fn();
 const createAnnouncement = vi.fn();
+const getAnnouncementAsClient = vi.fn();
+const listAnnouncementComments = vi.fn();
 vi.mock("@/lib/api/announcement-endpoints", () => ({
   ROTATOR_MAX_ITEMS: 5,
   getAnnouncementRotator: (...a: unknown[]) => getAnnouncementRotator(...a),
@@ -40,8 +48,8 @@ vi.mock("@/lib/api/announcement-endpoints", () => ({
   updateAnnouncement: vi.fn(),
   archiveAnnouncement: vi.fn(),
   setAnnouncementPin: vi.fn(),
-  getAnnouncementAsClient: vi.fn(),
-  listAnnouncementComments: vi.fn(),
+  getAnnouncementAsClient: (...a: unknown[]) => getAnnouncementAsClient(...a),
+  listAnnouncementComments: (...a: unknown[]) => listAnnouncementComments(...a),
   createAnnouncementComment: vi.fn(),
   removeAnnouncementComment: vi.fn(),
 }));
@@ -59,7 +67,14 @@ const {
   ownerAnnouncementListResponse,
 } = await import("@/lib/announcements/fixtures");
 
-const { announcementRotatorQueryKey } = await import("@/hooks/useAnnouncements");
+const {
+  announcementRotatorQueryKey,
+  useAnnouncement,
+  useAnnouncementComments,
+  useAnnouncementRotator,
+  useAnnouncements,
+  useOwnerAnnouncements,
+} = await import("@/hooks/useAnnouncements");
 
 const PAGE_ID = 1842;
 
@@ -81,6 +96,8 @@ const OLDER = row("ann_5", "Older notice");
 
 let client: QueryClient;
 const scrollIntoView = vi.fn();
+/** What the rotator answers now: what the card's `has_any` says by default. */
+let servedPosted: Announcement[] = [];
 
 /** What each read answers. `posted` is the rotator and the active list alike. */
 function serve({
@@ -88,6 +105,7 @@ function serve({
   archived = [],
   drafts = [],
 }: { posted?: Announcement[]; archived?: Announcement[]; drafts?: Announcement[] } = {}) {
+  servedPosted = posted;
   getAnnouncementRotator.mockResolvedValue(announcementListResponse(posted));
   listAnnouncements.mockImplementation((params: { state?: string }) =>
     Promise.resolve(announcementListResponse(params.state === "archived" ? archived : posted)),
@@ -114,14 +132,19 @@ afterEach(() => {
   client.clear();
 });
 
-function mount(capabilities = VISITOR_CAPABILITIES, hasAny?: boolean) {
+/**
+ * `hasAny` is what the card says: by default, whether the rotator has
+ * something (the server answers it through the rotator's own query). `"omit"`
+ * leaves the prop out.
+ */
+function mount(capabilities = VISITOR_CAPABILITIES, hasAny: boolean | "omit" = servedPosted.length > 0) {
   return render(
     <QueryClientProvider client={client}>
       <AnnouncementsSection
         pageId={PAGE_ID}
         validatorName="Blacksmith Node"
         capabilities={capabilities}
-        {...(hasAny !== undefined ? { hasAny } : {})}
+        {...(hasAny !== "omit" ? { hasAny } : {})}
       />
     </QueryClientProvider>,
   );
@@ -141,12 +164,12 @@ const shownTitles = () =>
     .map((el) => within(el).getByRole("heading").textContent);
 
 describe("nothing posted", () => {
-  it("shows a visitor nothing at all, so no gap is left, and asks for nothing more", async () => {
+  it("shows a visitor nothing at all, so no gap is left, and asks the server for nothing", async () => {
     const { container } = mount();
     await settle();
 
     expect(container).toBeEmptyDOMElement();
-    expect(getAnnouncementRotator).toHaveBeenCalledTimes(1);
+    expect(getAnnouncementRotator).not.toHaveBeenCalled();
     expect(listAnnouncements).not.toHaveBeenCalled();
     expect(listOwnerAnnouncements).not.toHaveBeenCalled();
   });
@@ -173,9 +196,50 @@ describe("while the first read is in flight", () => {
     expect(screen.getByRole("region", { name: "Announcements" })).toBeInTheDocument();
   });
 
-  it.each([false, undefined])("holds nothing when has_any is %s", (hasAny) => {
+  it.each([
+    { hasAny: false, label: "false" },
+    { hasAny: "omit", label: "absent" },
+  ] as const)("holds nothing when has_any is $label", ({ hasAny }) => {
     const { container } = mount(VISITOR_CAPABILITIES, hasAny);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("the rotator is asked for only when it can have something to show", () => {
+  it("is not asked for a visitor when the card says nothing is posted, whatever it holds", async () => {
+    // The server answers false when its own read fails: the visitor sees
+    // none for that render, and the browser does not ask behind its back.
+    serve({ posted: [PINNED, NEWEST] });
+    const { container } = mount(VISITOR_CAPABILITIES, false);
+    await settle();
+
+    expect(container).toBeEmptyDOMElement();
+    expect(getAnnouncementRotator).not.toHaveBeenCalled();
+    expect(listAnnouncements).not.toHaveBeenCalled();
+  });
+
+  it("is asked for once when the card says something is posted", async () => {
+    serve({ posted: [PINNED, NEWEST] });
+    mount(VISITOR_CAPABILITIES, true);
+
+    expect(await screen.findByText("Newest notice")).toBeInTheDocument();
+    expect(getAnnouncementRotator).toHaveBeenCalledTimes(1);
+  });
+
+  it("is always asked for the operator, so a first post shows at once", async () => {
+    serve({ posted: [PINNED, NEWEST] });
+    mount(OWNER_CAPABILITIES, false);
+
+    expect(await screen.findByText("Newest notice")).toBeInTheDocument();
+    expect(getAnnouncementRotator).toHaveBeenCalledTimes(1);
+  });
+
+  it("is asked for when the address asks for the section", async () => {
+    window.history.replaceState(null, "", "/v/blacksmith-node#announcements");
+    mount(VISITOR_CAPABILITIES, false);
+    await settle();
+
+    expect(getAnnouncementRotator).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -228,7 +292,7 @@ describe("the latest two", () => {
       announcementListResponse([PINNED, NEWEST, OLDER]),
     );
     const interval = vi.spyOn(window, "setInterval");
-    mount();
+    mount(VISITOR_CAPABILITIES, true);
 
     expect(shownTitles()).toEqual(["Pinned notice", "Newest notice"]);
     expect(screen.queryByRole("button", { name: /next|previous|pause/i })).toBeNull();
@@ -445,5 +509,35 @@ describe("who may do what is the server's answer", () => {
     const page = readFileSync(join(process.cwd(), "src/components/entity/EntityProfile.tsx"), "utf8");
     expect(page).toMatch(/card\.announcements != null \? \(\s*<AnnouncementsSection/);
     expect(page).not.toMatch(/announcementsPanel|AnnouncementsTopSection/);
+  });
+});
+
+describe("every read is called off when nothing is left to show it", () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const never = () => new Promise<never>(() => undefined);
+
+  it.each([
+    { read: "rotator", mock: getAnnouncementRotator, at: 1, use: () => useAnnouncementRotator(PAGE_ID) },
+    { read: "list", mock: listAnnouncements, at: 1, use: () => useAnnouncements(PAGE_ID) },
+    {
+      read: "owner list",
+      mock: listOwnerAnnouncements,
+      at: 1,
+      use: () => useOwnerAnnouncements(PAGE_ID, { status: "draft" }),
+    },
+    { read: "detail", mock: getAnnouncementAsClient, at: 2, use: () => useAnnouncement("ann_9", PAGE_ID) },
+    { read: "comments", mock: listAnnouncementComments, at: 1, use: () => useAnnouncementComments("ann_9") },
+  ])("the $read read stops when its last reader leaves", async ({ mock, at, use }) => {
+    mock.mockImplementation(never);
+    const { unmount } = renderHook(() => void use(), { wrapper });
+    await waitFor(() => expect(mock).toHaveBeenCalledTimes(1));
+    const signal = mock.mock.calls[0]?.[at] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+
+    unmount();
+
+    expect(signal?.aborted).toBe(true);
   });
 });

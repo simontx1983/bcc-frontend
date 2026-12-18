@@ -444,7 +444,7 @@ describe("announcements in the header, above the counts", () => {
     getAnnouncementRotator.mockResolvedValue(
       announcementListResponse([PUBLISHED_ANNOUNCEMENT]),
     );
-    mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES } }));
+    mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES, has_any: true } }));
     await screen.findByText(PUBLISHED_ANNOUNCEMENT.title);
 
     const header = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;

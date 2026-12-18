@@ -196,7 +196,7 @@ export function useAnnouncementRotator(
   return useQuery<AnnouncementListResponse, BccApiError>({
     queryKey: announcementRotatorQueryKey(pageId),
     enabled: enabled && pageId > 0,
-    queryFn: () => getAnnouncementRotator(pageId),
+    queryFn: ({ signal }) => getAnnouncementRotator(pageId, signal),
     staleTime: 60_000,
     retry: false,
   });
@@ -232,13 +232,16 @@ export function useAnnouncements(
     // read before we know whose it is is the one this closes.
     enabled: enabled && pageId > 0 && scope !== null,
     initialPageParam: null,
-    queryFn: ({ pageParam }) =>
-      listAnnouncements({
-        pageId,
-        state,
-        cursor: pageParam ?? undefined,
-        limit: PAGE_SIZE,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      listAnnouncements(
+        {
+          pageId,
+          state,
+          cursor: pageParam ?? undefined,
+          limit: PAGE_SIZE,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.pagination.next_cursor ?? undefined,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -276,13 +279,16 @@ export function useOwnerAnnouncements(
     queryKey: ownerAnnouncementsListQueryKey(pageId, status, scope),
     enabled: enabled && pageId > 0 && scope !== null,
     initialPageParam: null,
-    queryFn: ({ pageParam }) =>
-      listOwnerAnnouncements({
-        pageId,
-        status,
-        cursor: pageParam ?? undefined,
-        limit: PAGE_SIZE,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      listOwnerAnnouncements(
+        {
+          pageId,
+          status,
+          cursor: pageParam ?? undefined,
+          limit: PAGE_SIZE,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.pagination.next_cursor ?? undefined,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -303,7 +309,7 @@ export function useAnnouncement(
     queryKey: announcementDetailQueryKey(announcementId, scope),
     enabled:
       enabled && announcementId !== "" && pageId > 0 && scope !== null,
-    queryFn: () => getAnnouncementAsClient(pageId, announcementId),
+    queryFn: ({ signal }) => getAnnouncementAsClient(pageId, announcementId, signal),
     staleTime: 30_000,
   });
 }
@@ -333,12 +339,15 @@ export function useAnnouncementComments(
     queryKey: announcementCommentsQueryKey(announcementId, scope),
     enabled: enabled && announcementId !== "" && scope !== null,
     initialPageParam: null,
-    queryFn: ({ pageParam }) =>
-      listAnnouncementComments({
-        announcementId,
-        cursor: pageParam ?? undefined,
-        limit: COMMENT_PAGE_SIZE,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      listAnnouncementComments(
+        {
+          announcementId,
+          cursor: pageParam ?? undefined,
+          limit: COMMENT_PAGE_SIZE,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.pagination.next_cursor ?? undefined,
     staleTime: 30_000,
   });

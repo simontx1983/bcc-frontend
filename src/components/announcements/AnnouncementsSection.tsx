@@ -22,12 +22,16 @@
  *
  * ## What it reads
  *
- * The rotator, as the strip did. Whether there is more to open is answered
- * from that where it can be (it returns more than two). Where it can't, the
- * archive is asked for, and for the operator the drafts, scheduled and
- * held-back ones: the same reads the open list makes, under the same keys, so
- * opening it doesn't ask again. A page with nothing posted asks for nothing
- * more on a visitor's behalf.
+ * The rotator, as the strip did, but only when it can have something to
+ * show: the card says so (`hasAny`), the viewer is the operator (whose first
+ * post must show at once), or the address asks for the section. Most pages
+ * have no announcements, so most visits ask for nothing.
+ *
+ * Whether there is more to open is answered from that where it can be (it
+ * returns more than two). Where it can't, the archive is asked for, and for
+ * the operator the drafts, scheduled and held-back ones: the same reads the
+ * open list makes, under the same keys, so opening it doesn't ask again. A
+ * page with nothing posted asks for nothing more on a visitor's behalf.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -70,12 +74,26 @@ interface AnnouncementsSectionProps {
   validatorName: string;
   capabilities: AnnouncementFeatureCapabilities;
   /**
-   * `card.announcements.has_any` — whether the rotator has anything to show.
-   * Holds the section's height while the read is in flight, and ONLY then: a
-   * late insertion would push the counts and the whole page down, while an
-   * unconditional placeholder would flash an empty panel on the majority of
-   * pages, which have no announcements. Defaults to false, so an older
-   * backend that omits the field behaves as before.
+   * `card.announcements.has_any` — whether the rotator has anything to show
+   * (the server answers it through the rotator's own query, so it can't be
+   * true where the rotator is empty).
+   *
+   * Two jobs:
+   *   - It decides whether a visitor's browser asks for the rotator at all.
+   *     The operator and an address that asks for the section always do.
+   *   - It holds the section's height while that read is in flight, and ONLY
+   *     then: a late insertion would push the counts and the whole page
+   *     down, while an unconditional placeholder would flash an empty panel
+   *     on the majority of pages, which have no announcements.
+   *
+   * Defaults to false (the detail card has carried it since contract v1.85).
+   * Signed out, the card comes from the shared copy (60 s window,
+   * stale-while-revalidate): under steady visits a page's first announcement
+   * reaches a visitor up to 60 s late, and after a quiet spell the first
+   * visit gets the copy from before it while the copy refreshes for the next.
+   * The server also answers false when its own read fails, so that render
+   * shows a visitor none. Either way late or missing for a render, never a
+   * wrong announcement.
    */
   hasAny?: boolean;
   /** Nobody can ever claim this page (a stopped network): promise no operator. */
@@ -96,7 +114,8 @@ export function AnnouncementsSection({
   const canManage = isAllowed(capabilities, "can_manage");
   const isOperator = canManage || isAllowed(capabilities, "can_create");
 
-  const rotator = useAnnouncementRotator(pageId);
+  // Asked for only when it can have something to show (see `hasAny`).
+  const rotator = useAnnouncementRotator(pageId, { enabled: hasAny || isOperator || open });
   const posted = rotator.data?.items ?? [];
   // The server's order, cut short. Never sorted here.
   const latest = posted.slice(0, LATEST_SHOWN);
