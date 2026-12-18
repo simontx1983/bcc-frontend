@@ -215,6 +215,28 @@ function resolveIdentity(card: Card, kindColor: string): StandingRow | null {
   return null;
 }
 
+/** The strip's first-match-wins row, shared by the render and the predicate below. */
+function resolveLeadRow(card: Card, kindColor: string): StandingRow | null {
+  return (
+    resolveAlarm(card) ??
+    resolveTierWarning(card) ??
+    resolveBarrier(card) ??
+    resolveNetwork(card) ??
+    resolveIdentity(card, kindColor) ??
+    resolveTierFact(card)
+  );
+}
+
+/**
+ * True when the strip is the one saying the holding requirement
+ * ("Requires 1 NFT"). The back's collection block says it itself whenever
+ * this is false, so the card says it exactly once: an alarm or tier warning
+ * outranks the barrier row, and a member sees no barrier at all.
+ */
+export function standingStripShowsRequirement(card: Card): boolean {
+  return resolveLeadRow(card, "")?.tone === "barrier";
+}
+
 export function CardStandingStrip({
   card,
   kindColor,
@@ -227,13 +249,7 @@ export function CardStandingStrip({
   flipped: boolean;
   onFlip: () => void;
 }) {
-  const row =
-    resolveAlarm(card) ??
-    resolveTierWarning(card) ??
-    resolveBarrier(card) ??
-    resolveNetwork(card) ??
-    resolveIdentity(card, kindColor) ??
-    resolveTierFact(card);
+  const row = resolveLeadRow(card, kindColor);
 
   return (
     <div className="bcc-card-standing">

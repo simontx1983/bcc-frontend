@@ -26,7 +26,7 @@
 import type { MouseEvent } from "react";
 
 import { collectionFacts } from "@/components/cards/collection-facts";
-import { communityAccessLabel } from "@/components/cards/community-access";
+import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
 import { DossierSection, Row } from "@/components/cards/MemberDossier";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
@@ -34,13 +34,20 @@ import type { CardCommunityDossier } from "@/lib/api/types";
 
 export function CommunityDossierBack({
   dossier,
+  requirementInStrip,
 }: {
   dossier: CardCommunityDossier;
+  /**
+   * True when the standing strip at the foot of the card already says the
+   * holding requirement. The collection block says it only when the strip
+   * does not, so it is said exactly once.
+   */
+  requirementInStrip: boolean;
 }) {
   return (
     <>
       {dossier.collection_stats !== null ? (
-        <CollectionBlock dossier={dossier} />
+        <CollectionBlock dossier={dossier} requirementInStrip={requirementInStrip} />
       ) : (
         <FloorBlock dossier={dossier} />
       )}
@@ -58,7 +65,13 @@ export function CommunityDossierBack({
 // NFT register — the collection: who holds it, how many exist. No price.
 // ─────────────────────────────────────────────────────────────────────
 
-function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
+function CollectionBlock({
+  dossier,
+  requirementInStrip,
+}: {
+  dossier: CardCommunityDossier;
+  requirementInStrip: boolean;
+}) {
   const stats = dossier.collection_stats;
   if (stats === null) return null;
 
@@ -66,6 +79,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
   // Holders and supply only, the same rule as the community page's
   // Collection block; a null display string is left out.
   const rows = collectionFacts(stats).map((fact) => ({ ...fact, label: fact.label.toUpperCase() }));
+  const requirement = requirementInStrip ? null : holdingRequirement(stats);
 
   return (
     <>
@@ -101,9 +115,18 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
       </dl>
 
       <div className="mt-3 flex flex-col gap-1">
-        {/* The holding requirement ("Requires 1 NFT") is NOT repeated here: the
-            standing strip at the foot of both faces already says it (T3 barrier),
-            and the back printed it twice. */}
+        {/* The holding requirement ("Requires 1 NFT") is said exactly once: by
+            the standing strip (T3 barrier) when it leads there, here when it
+            does not (an alarm or tier warning outranks it, or the viewer is a
+            member). */}
+        {requirement !== null && (
+          <p
+            className="bcc-mono text-[12px] tracking-[0.06em]"
+            style={{ color: "var(--bcc-text-secondary)" }}
+          >
+            {requirement}
+          </p>
+        )}
         {stats.marketplace !== null && (
           <a
             href={stats.marketplace.url}

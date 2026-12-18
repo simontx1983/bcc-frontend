@@ -3320,25 +3320,37 @@
      mirrored. Removing the radius or the shadow would change the look, so
      the face that is turned away is made invisible outright.
 
+     Blink (Chrome, Edge) hides a turned-away face natively, so it does not
+     need this and is left out: the only property it knows that WebKit and
+     Firefox do not is `-webkit-app-region`, and the rules sit behind
+     `not (...)` of it, so an engine nobody tested gets the workaround, never
+     the bug. Checked on Playwright's Chromium (supports it) and its WebKit
+     and Firefox builds (do not); not on a real iPhone.
+
      The swap happens when the card is edge-on, derived from the turn's own
      curve: the turn is 0.7s on cubic-bezier(.2, .9, .25, 1), and the
      rotation reaches 90 degrees when the curve's progress is 0.5, which is
      at 12.37% of the time, 0.0866s. Both faces change together at that
-     moment, so exactly one is shown at every instant. A flip reversed
-     part-way keeps the state it had until its own edge-on moment, so the
-     two faces can never both be hidden. Opacity, not `visibility`: the face
-     turning toward the viewer must stay focusable at once (CardFactory moves
-     focus to its flip chip right after a flip), and a hidden element cannot
-     take focus. Reduced motion has no delay: the swap is immediate. The flat
-     hovercard does not rotate and cross-fades with opacity itself, so it is
-     left alone. */
-  .bcc-card:not(.is-flat):not(.is-flipped) > .bcc-card-back,
-  .bcc-card:not(.is-flat).is-flipped > .bcc-card-face:not(.bcc-card-back) {
-    opacity: 0;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .bcc-card:not(.is-flat) > .bcc-card-face {
-      transition: opacity 0s linear 0.087s;
+     moment, so exactly one is shown at every instant of a turn that runs to
+     the end. A flip reversed during the first moments keeps the state it had
+     until the fixed delay ends, while the reversed turn reaches its own
+     edge-on sooner: on those engines the face you are turning toward can
+     be blank for a frame (measured: one frame, reversing at 0.10 to 0.15s;
+     never both faces shown).
+     Opacity, not `visibility`: the face turning toward the viewer must stay
+     focusable at once (CardFactory moves focus to its flip chip right after
+     a flip), and a hidden element cannot take focus. Reduced motion has no
+     delay: the swap is immediate. The flat hovercard does not rotate and
+     cross-fades with opacity itself, so it is left alone. */
+  @supports not (-webkit-app-region: drag) {
+    .bcc-card:not(.is-flat):not(.is-flipped) > .bcc-card-back,
+    .bcc-card:not(.is-flat).is-flipped > .bcc-card-face:not(.bcc-card-back) {
+      opacity: 0;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .bcc-card:not(.is-flat) > .bcc-card-face {
+        transition: opacity 0s linear 0.087s;
+      }
     }
   }
 
