@@ -730,6 +730,7 @@ describe("the age limit is two windows, and a copy with no read time is too old"
     ["a read time that is not a number", "8000", false],
     ["NaN", Number.NaN, false],
     ["minus infinity", Number.NEGATIVE_INFINITY, false],
+    ["plus infinity (it would never age)", Number.POSITIVE_INFINITY, false],
   ])("%s", async (_label, fetchedAt, served) => {
     const { withinMaxAge } = await import("@/lib/api/anon-read-cache");
     expect(withinMaxAge(fetchedAt === undefined ? {} : { fetchedAt }, 1, 10_000)).toBe(served);

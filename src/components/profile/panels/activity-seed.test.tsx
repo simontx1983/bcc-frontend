@@ -162,6 +162,31 @@ describe("a guest's Activity tab with the server's read", () => {
   });
 });
 
+describe("the server's read", () => {
+  it("is the page the tab asks for first, token-less, with its age and window", async () => {
+    const { getUserActivityAnonSeed } = await import("@/lib/api/user-activity-endpoints");
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ data: wall(["Upgraded the relay"]), _meta: {} }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const out = await getUserActivityAnonSeed("dana", 60);
+      expect(out.data).toEqual(wall(["Upgraded the relay"]));
+      expect(out.windowMs).toBe(60_000);
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toMatch(/\/users\/dana\/activity\?limit=20$/);
+      expect(new Headers(init.headers).get("authorization")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("no server read (a member, another tab, or a failed read)", () => {
   it("the browser reads the first page, as before", async () => {
     guestTabs();
