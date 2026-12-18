@@ -44,6 +44,7 @@ import { useSearchParams } from "next/navigation";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TabRail } from "@/components/ui/TabRail";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
+import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
 import {
   SettingsDirtyProvider,
@@ -551,6 +552,13 @@ export interface ProfileTabsProps {
    */
   rosterSeed?: RosterSeed | undefined;
   /**
+   * Anonymous server-rendered first page of the Activity wall, for a
+   * signed-out visitor who lands on it. Undefined for authed viewers, other
+   * tabs, and whenever the server read failed or was refused — the panel
+   * then fetches client-side exactly as before.
+   */
+  activitySeed?: UserActivitySeed | undefined;
+  /**
    * Own-profile-only LIVE SHIFT data — passed through to the Activity
    * panel so the LivingHeader renders at the top for the owner.
    * Server only ships these when is_self=true; undefined for visitors.
@@ -609,6 +617,7 @@ export function ProfileTabs({
   targetUserId,
   reputationScore,
   rosterSeed,
+  activitySeed,
   living,
   progression,
   profile,
@@ -634,6 +643,12 @@ export function ProfileTabs({
   const fallbackTab: TabKey = "activity";
   const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
   const [active, setActive] = useState<TabKey>(initialTab);
+
+  // Once the server refuses the wall, the seed is not used again on this
+  // page: a tab switch remounts the Activity panel, which would rebuild the
+  // withdrawn rows from it. The next mount is then a real first load.
+  const [activitySeedWithdrawn, setActivitySeedWithdrawn] = useState(false);
+  const dropActivitySeed = useCallback(() => setActivitySeedWithdrawn(true), []);
 
   // Tab we just wrote to the URL. Until the History update propagates
   // back through useSearchParams we ignore the (still stale) URL, so a
@@ -997,6 +1012,8 @@ export function ProfileTabs({
               <ActivityPanel
                 handle={handle}
                 isOwner={isOwner}
+                seed={activitySeedWithdrawn ? undefined : activitySeed}
+                onWithdrawn={dropActivitySeed}
                 {...(living !== undefined ? { living } : {})}
                 {...(progression !== undefined ? { progression } : {})}
               />

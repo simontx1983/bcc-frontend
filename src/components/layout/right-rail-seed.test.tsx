@@ -22,14 +22,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RightRailSeeds } from "@/components/layout/right-rail-seed";
 import type * as HashtagsModule from "@/lib/api/hashtags-endpoints";
 import type * as MembersModule from "@/lib/api/members-endpoints";
+import { toAnonSeed } from "@/lib/api/anon-seed";
 import type { MembersResponse, TrendingHashtagsResponse } from "@/lib/api/types";
 
 const session = vi.hoisted(() => ({ status: "unauthenticated" as "authenticated" | "unauthenticated" | "loading" }));
 const api = vi.hoisted(() => ({
   getTrendingHashtags: vi.fn(),
-  getTrendingHashtagsAnon: vi.fn(),
+  getTrendingHashtagsAnonSeed: vi.fn(),
   getMembers: vi.fn(),
-  getMembersAnon: vi.fn(),
+  getMembersAnonSeed: vi.fn(),
 }));
 const shell = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
 
@@ -40,12 +41,12 @@ vi.mock("next-auth/react", () => ({
 vi.mock("@/lib/api/hashtags-endpoints", async (importOriginal) => ({
   ...(await importOriginal<typeof HashtagsModule>()),
   getTrendingHashtags: api.getTrendingHashtags,
-  getTrendingHashtagsAnon: api.getTrendingHashtagsAnon,
+  getTrendingHashtagsAnonSeed: api.getTrendingHashtagsAnonSeed,
 }));
 vi.mock("@/lib/api/members-endpoints", async (importOriginal) => ({
   ...(await importOriginal<typeof MembersModule>()),
   getMembers: api.getMembers,
-  getMembersAnon: api.getMembersAnon,
+  getMembersAnonSeed: api.getMembersAnonSeed,
 }));
 // The Suggested widget and the avatars are not under test.
 vi.mock("@/hooks/useSuggestedMembers", () => ({
@@ -128,41 +129,48 @@ afterEach(() => {
 });
 
 describe("the seed reads", () => {
-  it("trending: the shared copy of the rail's list, stamped with the read time", async () => {
+  it("trending: the shared copy of the rail's list, with when it was read and its window", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    api.getTrendingHashtagsAnon.mockResolvedValue(TRENDING);
-    await expect(readTrendingHashtagsSeed()).resolves.toEqual({ data: TRENDING, updatedAt: NOW });
-    expect(api.getTrendingHashtagsAnon).toHaveBeenCalledWith(8, 300);
+    api.getTrendingHashtagsAnonSeed.mockResolvedValue(toAnonSeed(TRENDING, NOW - 30_000, 300, NOW));
+    await expect(readTrendingHashtagsSeed()).resolves.toEqual({
+      data: TRENDING,
+      fetchedAt: NOW - 30_000,
+      ageMs: 30_000,
+      windowMs: 300_000,
+    });
+    expect(api.getTrendingHashtagsAnonSeed).toHaveBeenCalledWith(8, 300);
   });
 
   it("newest members: the shared copy of the unfiltered first page, with its size", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    api.getMembersAnon.mockResolvedValue(ANON_MEMBERS);
+    api.getMembersAnonSeed.mockResolvedValue(toAnonSeed(ANON_MEMBERS, NOW - 10_000, 60, NOW));
     await expect(readNewestMembersSeed()).resolves.toEqual({
       perPage: NEWEST_MEMBERS_COUNT,
       data: ANON_MEMBERS,
-      updatedAt: NOW,
+      fetchedAt: NOW - 10_000,
+      ageMs: 10_000,
+      windowMs: 60_000,
     });
-    expect(api.getMembersAnon).toHaveBeenCalledWith({ page: 1, perPage: NEWEST_MEMBERS_COUNT }, 60);
+    expect(api.getMembersAnonSeed).toHaveBeenCalledWith({ page: 1, perPage: NEWEST_MEMBERS_COUNT }, 60);
   });
 
   it.each([
     ["a failed read", () => Promise.reject(new Error("bcc_unavailable"))],
-    ["an answer with no list", () => Promise.resolve({ items: null })],
-    ["no answer at all", () => Promise.resolve(undefined)],
+    ["an answer with no list", () => Promise.resolve(toAnonSeed({ items: null }, Date.now(), 60))],
+    ["no answer at all", () => Promise.resolve(toAnonSeed(undefined, Date.now(), 60))],
   ])("fails open on %s: undefined, never a rejection", async (_label, answer) => {
-    api.getTrendingHashtagsAnon.mockImplementation(answer);
-    api.getMembersAnon.mockImplementation(answer);
+    api.getTrendingHashtagsAnonSeed.mockImplementation(answer);
+    api.getMembersAnonSeed.mockImplementation(answer);
     await expect(readTrendingHashtagsSeed()).resolves.toBeUndefined();
     await expect(readNewestMembersSeed()).resolves.toBeUndefined();
   });
 
   it("each reader gives up at the deadline, and not before", async () => {
     vi.useFakeTimers();
-    api.getTrendingHashtagsAnon.mockReturnValue(new Promise(() => {}));
-    api.getMembersAnon.mockReturnValue(new Promise(() => {}));
+    api.getTrendingHashtagsAnonSeed.mockReturnValue(new Promise(() => {}));
+    api.getMembersAnonSeed.mockReturnValue(new Promise(() => {}));
     const settled: string[] = [];
     const trending = readTrendingHashtagsSeed().then((seed) => {
       settled.push("trending");
@@ -199,13 +207,13 @@ describe("the seed reads", () => {
 
 describe("the (app) layout", () => {
   it("starts both reads and hands the shell the promises, unawaited", async () => {
-    api.getTrendingHashtagsAnon.mockResolvedValue(TRENDING);
-    api.getMembersAnon.mockResolvedValue(ANON_MEMBERS);
+    api.getTrendingHashtagsAnonSeed.mockResolvedValue(toAnonSeed(TRENDING, Date.now(), 300));
+    api.getMembersAnonSeed.mockResolvedValue(toAnonSeed(ANON_MEMBERS, Date.now(), 60));
     render(<AppLayout><p>page</p></AppLayout>);
 
     expect(screen.getByText("page")).toBeInTheDocument();
-    expect(api.getTrendingHashtagsAnon).toHaveBeenCalledTimes(1);
-    expect(api.getMembersAnon).toHaveBeenCalledTimes(1);
+    expect(api.getTrendingHashtagsAnonSeed).toHaveBeenCalledTimes(1);
+    expect(api.getMembersAnonSeed).toHaveBeenCalledTimes(1);
     const props = shell.props as { trendingSeed: Promise<unknown>; newestSeed: Promise<unknown> };
     expect(props.trendingSeed).toBeInstanceOf(Promise);
     expect(props.newestSeed).toBeInstanceOf(Promise);
@@ -216,8 +224,8 @@ describe("the (app) layout", () => {
 
 describe("the rail with seeds", () => {
   const seeds = () => ({
-    trendingSeed: Promise.resolve({ data: TRENDING, updatedAt: Date.now() }),
-    newestSeed: Promise.resolve({ perPage: NEWEST_MEMBERS_COUNT, data: ANON_MEMBERS, updatedAt: Date.now() }),
+    trendingSeed: Promise.resolve(toAnonSeed(TRENDING, Date.now(), 300)),
+    newestSeed: Promise.resolve({ ...toAnonSeed(ANON_MEMBERS, Date.now(), 60), perPage: NEWEST_MEMBERS_COUNT }),
   });
 
   it("signed out: both lists from the seeds, and the browser asks WordPress for neither", async () => {
@@ -294,7 +302,7 @@ describe("the rail with seeds", () => {
   it("a widget waiting for its seed shows its skeleton, and the other isn't held up", async () => {
     let release: (v: undefined) => void = () => {};
     await renderRail({
-      trendingSeed: Promise.resolve({ data: TRENDING, updatedAt: Date.now() }),
+      trendingSeed: Promise.resolve(toAnonSeed(TRENDING, Date.now(), 300)),
       newestSeed: new Promise((resolve) => { release = resolve; }),
     });
     expect(await screen.findByText("#staking")).toBeInTheDocument();
@@ -304,9 +312,9 @@ describe("the rail with seeds", () => {
     expect(await screen.findByText("Crucible")).toBeInTheDocument();
   });
 
-  it("staleness counts from the server's read: an old seed shows, then refreshes in the browser", async () => {
+  it("staleness counts from the server's read: a seed past its window shows, then refreshes in the browser", async () => {
     await renderRail({
-      trendingSeed: Promise.resolve({ data: TRENDING, updatedAt: Date.now() - 6 * 60_000 }),
+      trendingSeed: Promise.resolve(toAnonSeed(TRENDING, Date.now() - 6 * 60_000, 300)),
     });
     expect(await screen.findByText("#browserread")).toBeInTheDocument();
     expect(api.getTrendingHashtags).toHaveBeenCalledTimes(1);
@@ -314,7 +322,7 @@ describe("the rail with seeds", () => {
 });
 
 describe("useMembers applies a seed to its own listing only", () => {
-  const seed = () => ({ perPage: NEWEST_MEMBERS_COUNT, data: ANON_MEMBERS, updatedAt: Date.now() });
+  const seed = () => ({ ...toAnonSeed(ANON_MEMBERS, Date.now(), 60), perPage: NEWEST_MEMBERS_COUNT });
 
   async function readWith(options: Parameters<typeof useMembers>[0]) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

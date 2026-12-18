@@ -29,6 +29,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, type AnonSeed } from "@/lib/api/anon-seed";
 import {
   getFeed,
   getFeedItemByIdAsClient,
@@ -130,12 +131,10 @@ export function useHotFeed() {
  * with (or get invalidated alongside) it. */
 export const HOT_FEED_PEEK_QUERY_KEY = ["feed", "hot", "peek"] as const;
 
-/** The peek as the server read it. `updatedAt` is the server's read time, so
- * staleness is counted from the read and not from when the page opened. */
-export interface HotFeedPeekSeed {
-  data: FeedResponse;
-  updatedAt: number;
-}
+/** The peek as the server read it, with how old the shared copy is
+ * (`lib/api/anon-seed`), so staleness is counted from the read and not from
+ * when the page opened. */
+export type HotFeedPeekSeed = AnonSeed<FeedResponse>;
 
 /**
  * useHotFeedPeek — the guest landing page's bounded "on the floor now"
@@ -165,7 +164,7 @@ export function useHotFeedPeek(count: number, seed?: HotFeedPeekSeed) {
     queryKey: [...HOT_FEED_PEEK_QUERY_KEY, count],
     queryFn: ({ signal }) => getHotFeedPeek(count, signal),
     staleTime: 30_000,
-    ...(seed !== undefined ? { initialData: seed.data, initialDataUpdatedAt: seed.updatedAt } : {}),
+    ...anonSeedQueryOptions(seed),
   });
 }
 

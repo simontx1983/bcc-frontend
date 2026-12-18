@@ -25,6 +25,7 @@
 import type { Session } from "next-auth";
 
 import { clientEnv } from "@/lib/env";
+import { toAnonSeed, type AnonSeed } from "./anon-seed";
 import type { ApiErrorBody, ApiSuccess } from "./types";
 import { BccApiError } from "./types";
 
@@ -205,6 +206,26 @@ export function isAnonymousRead(req: {
     if (lower === "authorization" || lower === "cookie") return false;
   }
   return true;
+}
+
+/**
+ * A token-less GET through the shared anonymous cache that also says how
+ * old the copy is: the seed a server render hands to a browser query
+ * (`anon-seed.ts`). It takes no token or headers, so it is always an
+ * anonymous read. Outside the Next server runtime (the browser, unit tests)
+ * it is a plain read, and the copy is new.
+ */
+export async function bccFetchAnonSeed<T>(path: string, revalidate: number): Promise<AnonSeed<T>> {
+  // The same server-runtime check as bccFetch: the bundler drops this
+  // branch from the browser bundle, so `next/cache` never reaches it.
+  if (process.env["NEXT_RUNTIME"]) {
+    const { readAnonCachedWithAge } = await import("./anon-read-cache");
+    const { data, fetchedAt } = await readAnonCachedWithAge<T>(path, undefined, revalidate);
+    return toAnonSeed(data, fetchedAt, revalidate);
+  }
+  const fetchedAt = Date.now();
+  const data = await bccFetch<T>(path, { method: "GET", token: null });
+  return toAnonSeed(data, fetchedAt, revalidate);
 }
 
 function buildUrl(path: string): string {

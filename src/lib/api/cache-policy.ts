@@ -11,6 +11,10 @@
  * replaces the saved copy within a window (Next's own fetch cache would
  * not store it). See `lib/api/client.ts` (`revalidate` on RequestOptions).
  *
+ * A window is not the most a copy can age. While WordPress answers, a copy
+ * is served at most two windows old, and during an outage the last good
+ * copy is served (`anon-read-cache.ts`, "How old a served copy can be").
+ *
  * Why these numbers:
  *   - ANON_SSR_REVALIDATE_SECONDS mirrors the backend's existing ~30s
  *     per-viewer view-model cache; 60s here keeps the Vercel→WP round-trip
@@ -28,12 +32,17 @@ export const ANON_SSR_REVALIDATE_SECONDS = 60;
 
 /**
  * The landing page's reputation ledger, GET /floor/ledger (contract §4.36).
- * The endpoint answers `Cache-Control: public, max-age=300` and its server
- * object cache keeps the same 300 s, so this copy goes stale with them. The
- * answer is viewer-independent by contract, so one cached copy for every
- * reader is safe.
+ * It names members (who reviewed, vouched for or backed whom), so its copy
+ * is kept as short as the profile pages': at most about two minutes old
+ * here while the API answers. The endpoint's own server object cache keeps
+ * 300 s (`Cache-Control: public, max-age=300`), which adds up to five more
+ * minutes until that cache is shortened too. The project owner chose this
+ * over the endpoint's 300 s: a few more ledger reads a minute, for a change
+ * on a member's side showing here within about three minutes. The answer is
+ * viewer-independent by contract, so one cached copy for every reader is
+ * safe.
  */
-export const FLOOR_LEDGER_REVALIDATE_SECONDS = 300;
+export const FLOOR_LEDGER_REVALIDATE_SECONDS = 60;
 
 /**
  * The right rail's trending hashtags, GET /hashtags/trending, read once on

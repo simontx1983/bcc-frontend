@@ -24,10 +24,21 @@ const wire = vi.hoisted(() => ({
 
 vi.mock("next-auth", () => ({ getServerSession: () => Promise.resolve(wire.session) }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
-vi.mock("@/lib/api/client", () => ({ bccFetch: wire.server, bccFetchAsClient: wire.browser }));
+vi.mock("@/lib/api/client", async () => {
+  const { toAnonSeed } = await import("@/lib/api/anon-seed");
+  return {
+    bccFetch: wire.server,
+    bccFetchAsClient: wire.browser,
+    // The real one reads through the shared cache; here, the same fake wire,
+    // and a copy read just now.
+    bccFetchAnonSeed: async (path: string, revalidate: number) =>
+      toAnonSeed(await wire.server(path, { method: "GET", token: null, revalidate }), Date.now(), revalidate),
+  };
+});
 
 const { SeededFloorPeek } = await import("@/components/landing/LandingFloorPosts");
 const { LandingFloorPeek } = await import("@/components/landing/LandingFloorPeek");
+const { toAnonSeed } = await import("@/lib/api/anon-seed");
 
 const PATH = "feed/hot?limit=3&authored_only=1";
 
@@ -119,11 +130,19 @@ describe("no server copy, so the browser loads the posts as before", () => {
 });
 
 describe("a stale server copy", () => {
-  const seed = () => ({ data: feed("From the server"), updatedAt: Date.now() - 31_000 });
+  // Read 61 s ago: past its 60 s window.
+  const seed = () => toAnonSeed(feed("From the server"), Date.now() - 61_000, 60);
 
   it("is refreshed in the browser, counted from the server's read time", async () => {
     render(withClient(<LandingFloorPeek count={3} seed={seed()} />));
     expect(await screen.findByText("From the browser")).toBeInTheDocument();
+  });
+
+  it("is not refreshed while inside its window, past the hook's own 30 s", async () => {
+    render(withClient(<LandingFloorPeek count={3} seed={toAnonSeed(feed("From the server"), Date.now() - 45_000, 60)} />));
+    expect(screen.getByText("From the server")).toBeInTheDocument();
+    await Promise.resolve();
+    expect(wire.browser).not.toHaveBeenCalled();
   });
 
   it("stays on the page when that refresh fails", async () => {

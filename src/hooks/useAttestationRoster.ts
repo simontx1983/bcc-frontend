@@ -25,6 +25,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, type AnonSeed } from "@/lib/api/anon-seed";
 import { retryUnlessProfilePrivate } from "@/lib/api/errors";
 
 import {
@@ -40,18 +41,15 @@ import type {
 const STALE_TIME_MS = 30_000;
 
 /**
- * Server-rendered first page, handed down from a server component.
+ * Server-rendered first page, handed down from a server component, with how
+ * old the shared copy is (`lib/api/anon-seed`).
  *
- * updatedAt is not optional and not decorative. initialData alone tells
- * React Query the data is fresh AS OF NOW, so the 30s staleTime restarts on
- * the client and the seed can go stale without a refetch. Passing the real
- * server fetch time makes staleness measured from when the data was
- * actually read, which is the whole point of seeding.
+ * The age is not decorative. initialData alone tells React Query the data
+ * is fresh AS OF NOW, so the seed could go stale without a refetch. With
+ * the age, staleness counts from when the copy was read, and the browser
+ * trusts it for the copy's window, no longer.
  */
-export interface RosterSeed {
-  data: AttestationRosterResponse;
-  updatedAt: number;
-}
+export type RosterSeed = AnonSeed<AttestationRosterResponse>;
 
 export function useAttestationRoster(
   targetKind: AttestationTargetKind | undefined,
@@ -83,9 +81,7 @@ export function useAttestationRoster(
     staleTime: STALE_TIME_MS,
     // A member's private profile (v1.168) is answered after ONE request.
     retry: retryUnlessProfilePrivate,
-    ...(seed !== undefined
-      ? { initialData: seed.data, initialDataUpdatedAt: seed.updatedAt }
-      : {}),
+    ...anonSeedQueryOptions(seed),
   });
 
   return {

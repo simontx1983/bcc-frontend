@@ -31,7 +31,17 @@ vi.mock("next-auth/react", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
-vi.mock("@/lib/api/client", () => ({ bccFetch: wire.server, bccFetchAsClient: wire.browser }));
+vi.mock("@/lib/api/client", async () => {
+  const { toAnonSeed } = await import("@/lib/api/anon-seed");
+  return {
+    bccFetch: wire.server,
+    bccFetchAsClient: wire.browser,
+    // The real one reads through the shared cache; here, the same fake wire,
+    // and a copy read just now.
+    bccFetchAnonSeed: async (path: string, revalidate: number) =>
+      toAnonSeed(await wire.server(path, { method: "GET", token: null, revalidate }), Date.now(), revalidate),
+  };
+});
 vi.mock("@/components/cards/CardActionBar", () => ({ ActionBar: () => null, CommunityActionBar: () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/explore/validators",
