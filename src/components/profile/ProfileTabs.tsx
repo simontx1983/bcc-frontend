@@ -644,6 +644,12 @@ export function ProfileTabs({
   const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
   const [active, setActive] = useState<TabKey>(initialTab);
 
+  // Once the server refuses the wall, the seed is not used again on this
+  // page: a tab switch remounts the Activity panel, which would rebuild the
+  // withdrawn rows from it. The next mount is then a real first load.
+  const [activitySeedWithdrawn, setActivitySeedWithdrawn] = useState(false);
+  const dropActivitySeed = useCallback(() => setActivitySeedWithdrawn(true), []);
+
   // Tab we just wrote to the URL. Until the History update propagates
   // back through useSearchParams we ignore the (still stale) URL, so a
   // click can never be reverted by its own echo — and if propagation
@@ -1006,7 +1012,8 @@ export function ProfileTabs({
               <ActivityPanel
                 handle={handle}
                 isOwner={isOwner}
-                seed={activitySeed}
+                seed={activitySeedWithdrawn ? undefined : activitySeed}
+                onWithdrawn={dropActivitySeed}
                 {...(living !== undefined ? { living } : {})}
                 {...(progression !== undefined ? { progression } : {})}
               />

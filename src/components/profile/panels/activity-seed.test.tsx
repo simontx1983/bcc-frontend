@@ -11,7 +11,8 @@
  *   - Load more goes on from the seed's own cursor.
  *   - A seed past its window shows, then is read again in the browser.
  *   - A wall that turned private since the server's read is withdrawn when
- *     the browser's read is refused.
+ *     the browser's read is refused, and stays withdrawn when the visitor
+ *     leaves the tab and comes back.
  *   - No seed: the browser reads, as before.
  */
 
@@ -95,6 +96,15 @@ function guestTabs(activitySeed?: AnonSeed<FeedResponse>) {
 
 const firstPage = (call: unknown[] | undefined) => call?.slice(0, 2);
 
+/** The API's answer for a wall that has turned private. */
+function refusal(): BccApiError {
+  const body: ApiErrorBody = {
+    error: { code: "bcc_forbidden", message: "x", status: 403, data: { reason: "profile_private" } },
+    _meta: {} as ApiErrorBody["_meta"],
+  };
+  return new BccApiError("bcc_forbidden", "x", 403, body);
+}
+
 beforeAll(() => {
   // The tab strip reads the reduced-motion setting on mount, and jsdom has
   // no matchMedia. Same stub the sibling ProfileTabs tests use.
@@ -150,15 +160,28 @@ describe("a guest's Activity tab with the server's read", () => {
   });
 
   it("a wall made private since the server's read: the refused browser read takes the rows away", async () => {
-    const body: ApiErrorBody = {
-      error: { code: "bcc_forbidden", message: "x", status: 403, data: { reason: "profile_private" } },
-      _meta: {} as ApiErrorBody["_meta"],
-    };
-    api.getUserActivity.mockRejectedValue(new BccApiError("bcc_forbidden", "x", 403, body));
+    api.getUserActivity.mockRejectedValue(refusal());
     guestTabs(seed(wall(["Upgraded the relay"]), 61_000));
     expect(screen.getByText("Upgraded the relay")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Upgraded the relay")).toBeNull());
     expect(api.getUserActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it("withdrawn rows stay withdrawn: leaving the tab and coming back is a first load, not the seed again", async () => {
+    api.getUserActivity.mockRejectedValue(refusal());
+    guestTabs(seed(wall(["Upgraded the relay"]), 61_000));
+    await waitFor(() => expect(screen.queryByText("Upgraded the relay")).toBeNull());
+    expect(api.getUserActivity).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Reputation" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+
+    // Never painted again, not even before the browser's read answers.
+    expect(screen.queryByText("Upgraded the relay")).toBeNull();
+    await waitFor(() => expect(api.getUserActivity).toHaveBeenCalledTimes(2));
+    expect(firstPage(api.getUserActivity.mock.calls[1])).toEqual(["dana", { cursor: null, limit: 20 }]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Upgraded the relay")).toBeNull();
   });
 });
 
