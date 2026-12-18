@@ -403,6 +403,24 @@ describe("Read more", () => {
     fireEvent.click(button);
     expect(shownTitles()).toEqual(["Pinned notice", "Newest notice"]);
   });
+
+  it("keeps focus on the same button after Show less when more is left to open", async () => {
+    serve({ posted: [PINNED, NEWEST, OLDER] });
+    mount();
+    const button = await screen.findByTestId("announcements-toggle");
+    fireEvent.click(button);
+    expect(await screen.findByText("Older notice")).toBeInTheDocument();
+
+    button.focus();
+    fireEvent.click(button);
+    await settle();
+
+    // Read more is still there to press again, so focus stays on it: the
+    // section takes focus only when closing takes the button away.
+    expect(toggle()).toBe(button);
+    expect(button).toHaveTextContent("Read more");
+    expect(button).toHaveFocus();
+  });
 });
 
 describe("an old link to the tab", () => {

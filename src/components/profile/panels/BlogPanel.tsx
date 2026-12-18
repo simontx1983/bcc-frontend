@@ -32,11 +32,14 @@
  * On successful submit, we navigate back to VIEW so the author sees
  * their post in the list (BlogComposer's mutation already invalidates
  * the list query).
+ *
+ * Every move inside this panel changes only the query string, so it goes
+ * through the native History API (see `goTo`), never `router.push`.
  */
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import type { Route } from "next";
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
 
@@ -91,7 +94,6 @@ export function BlogPanel({
   isSignedIn,
   viewerHandle,
 }: BlogPanelProps) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
 
@@ -129,23 +131,42 @@ export function BlogPanel({
 
   const initialValues = cachedInit ?? fetchedInit ?? undefined;
 
+  // A sub-tab move keeps the page and changes only the query, so it uses
+  // the native History API, as ProfileTabs and OnboardingWizard do.
+  // `router.push` re-ran the whole /u/[handle] server render (a fresh
+  // profile read) on every View, Create and Edit click. Next copies its
+  // router state into the new entry, keeps useSearchParams in step, and
+  // restores the entry on Back without asking the server. A push, not a
+  // replace, so Back still returns to the previous sub-tab. Like
+  // `scroll: false` before, it leaves the scroll position alone.
+  //
+  // Pressing the sub-tab that is already showing adds no entry, or the
+  // next Back would seem to do nothing (router.push skipped it too: Next
+  // pushes only when the URL changes). Compared as URLs, not as `active`,
+  // so CREATE while editing a post still moves to a blank form.
+  const goTo = (url: Route): void => {
+    const next = new URL(url, window.location.href);
+    if (next.pathname === window.location.pathname && next.search === window.location.search) return;
+    window.history.pushState(null, "", url);
+  };
+
   const handleEdit = (item: FeedItem): void => {
     const postId = readPostId(item);
     // Defensive — the body should always carry wp_post_id post-PR-A, but
     // a malformed payload shouldn't crash the panel. Bail to a blank
     // create form rather than a broken edit URL.
-    router.push(
+    goTo(
       postId > 0
         ? blogUrl(handle, { editId: postId })
         : blogUrl(handle, { create: true }),
-      { scroll: false },
     );
   };
 
   const handleSubmitSuccess = (): void => {
     // Back to VIEW (clears blogsub + edit). The mutation already
-    // invalidated the list query, so the edited row is fresh.
-    router.push(blogUrl(handle, {}), { scroll: false });
+    // invalidated the list query, so the edited row is fresh, and
+    // BlogComposer refreshes the server render itself right after this.
+    goTo(blogUrl(handle, {}));
   };
 
   return (
@@ -156,9 +177,7 @@ export function BlogPanel({
         idBase={ID_BASE}
         active={active}
         onSelect={(next) => {
-          router.push(blogUrl(handle, { create: next === "create" }), {
-            scroll: false,
-          });
+          goTo(blogUrl(handle, { create: next === "create" }));
         }}
       />
 
