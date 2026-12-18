@@ -4,8 +4,12 @@
  * The owner, 2026-12-18: "the explore page has every group BCC creates and
  * Community is every group users make". Halls, NFT holder groups and
  * delegator groups moved to Explore (Chain Halls, NFT Collections ▸ Groups,
- * Validators Communities), so the Type chips went: there is one kind here.
- * Their old links redirect to their new homes (below).
+ * Validators Communities), so the Type chips went: All communities lists
+ * one kind. Their old links redirect to their new homes (below).
+ *
+ * My communities is every group the member is in, of every kind (the owner,
+ * 2026-12-18): a Hall or a holder group they joined on Explore is theirs
+ * too, and this is where they find it again.
  *
  * All communities / My communities share one filter panel
  * (CommunityFilters): a name search and the chain in one row. Name, chain
@@ -127,7 +131,9 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
   const isAnon = session === null;
 
   const chain = readGroupChain(params.chain);
-  const load = await loadGroupList({ kind: "user", mine: mineOnly, chain, page, q, token });
+  // All communities: member-made groups. My communities: every kind.
+  const kind = mineOnly ? null : "user";
+  const load = await loadGroupList({ kind, mine: mineOnly, chain, page, q, token });
   const currentTab = groupListHref("/communities", { chain, q, mine: mineOnly });
   // The scope tab's count is its whole list's; once a filter narrows it,
   // the count moves to the results line, which says what it counts.
@@ -156,7 +162,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 
       <GroupListResults
         path="/communities"
-        kind="user"
+        kind={kind}
         mineOnly={mineOnly}
         chain={chain}
         q={q}

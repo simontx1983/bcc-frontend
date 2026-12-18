@@ -8,7 +8,8 @@
  * with every other visitor.
  *
  * Halls read GET /halls and show HallsTabPanel's list; every other kind
- * reads GET /groups with that `kind` (contract §4.7.4).
+ * reads GET /groups with that `kind` (contract §4.7.4), and My communities
+ * with none: every group the member is in.
  *
  * Pagination: backend offset pagination (page/page_size, max 50/page). The
  * candidate pool is server-capped at 500 before sort+pagination — v1 scale
@@ -47,7 +48,8 @@ export interface GroupListLoad {
 }
 
 interface GroupListQuery {
-  kind: GroupKind;
+  /** The kind of group listed; null for every kind (My communities). */
+  kind: GroupKind | null;
   /** My communities: only the viewer's own groups. */
   mine: boolean;
   chain: string | null;
@@ -68,7 +70,7 @@ export async function loadGroupList({ kind, mine, chain, page, q, token }: Group
   }
   try {
     const result = await getGroupsDiscovery(
-      { kind, mine, ...(chain !== null ? { chain } : {}), page, page_size: PAGE_SIZE },
+      { ...(kind !== null ? { kind } : {}), mine, ...(chain !== null ? { chain } : {}), page, page_size: PAGE_SIZE },
       token,
     );
     return { halls: null, result, fetchError: null };
@@ -83,8 +85,18 @@ export function groupListTotal(load: GroupListLoad): number | undefined {
   return load.fetchError === null ? load.result?.pagination.total : undefined;
 }
 
+/**
+ * The server read worked and listed nothing: on a later page, that page is
+ * past the end. False while a name search is set (nothing is read here) and
+ * when the read failed.
+ */
+export function listedNothing(load: GroupListLoad): boolean {
+  if (load.halls !== null) return load.halls.result !== null && load.halls.result.items.length === 0;
+  return load.result !== null && load.result.items.length === 0;
+}
+
 /** Halls without My communities: GET /halls and HallsTabPanel's list. */
-function isHallListing(kind: GroupKind, mine: boolean): boolean {
+function isHallListing(kind: GroupKind | null, mine: boolean): boolean {
   return kind === "hall" && !mine;
 }
 
@@ -100,7 +112,8 @@ export function GroupListResults({
   empty,
 }: {
   path: GroupListPath;
-  kind: GroupKind;
+  /** The kind of group listed; null for every kind (My communities). */
+  kind: GroupKind | null;
   mineOnly: boolean;
   chain: string | null;
   q: string;

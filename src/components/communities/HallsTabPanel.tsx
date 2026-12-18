@@ -13,7 +13,9 @@
  * panel draws the results and the pager.
  *
  * Pagination: backend offset pagination (per §1.5) — PagerNavLinks' PREV /
- * NEXT links bump the `page` query param.
+ * NEXT links bump the list's own `hall_page` query param
+ * (group-list-url.ts: a plain `page` on /explore is an old validator
+ * link's).
  *
  * Auth: anon allowed. When a session exists the bearer is forwarded so
  * each item's `viewer_membership` block is populated.

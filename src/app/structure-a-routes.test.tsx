@@ -102,7 +102,7 @@ describe("1. the forwards", () => {
     ["/directory", { kind: "projects" }, "/explore/validators"],
     ["/validators", {}, "/explore/validators"],
     ["/mentors", {}, "/members/mentors"],
-    ["/halls", {}, "/explore"],
+    ["/halls", {}, "/communities"],
     ["/halls/akash-hall", {}, "/communities/akash-hall"],
   ] as const)("%s %j → %s", (path, query, to) => {
     expect(forward(path, { ...query })?.to).toBe(to);
@@ -112,12 +112,17 @@ describe("1. the forwards", () => {
     expect(forward("/validators", { chain: "cosmos", q: "lion" })?.query).toEqual({ chain: "cosmos", q: "lion" });
     expect(forward("/directory", { kind: "project", tier: "trusted" })?.query).toMatchObject({ tier: "trusted" });
     expect(forward("/mentors", { page: "2" })?.query).toEqual({ page: "2" });
-    // /halls lands on Explore ▸ Chain Halls and keeps the old chain + page.
+    // /halls keeps the old chain + page through /communities?tab=halls,
+    // which sends them on to Chain Halls' own keys (communities test).
     expect(forward("/halls", { chain: "cosmos", page: "2" })).toEqual({
-      to: "/explore",
-      query: { chain: "cosmos", page: "2" },
+      to: "/communities",
+      query: { tab: "halls", chain: "cosmos", page: "2" },
       permanent: true,
     });
+  });
+
+  it("lets the Halls forward's own tab win over a stray ?tab=", () => {
+    expect(forward("/halls", { tab: "all" })?.query).toEqual({ tab: "halls" });
   });
 
   it("forwards only the moved paths, not their neighbours", () => {
@@ -251,6 +256,14 @@ describe("3a. Explore ▸ Validators honours tier", () => {
     render(<ValidatorDirectoryPage />);
     expect(sent.filters.at(-1)).toMatchObject({ tier: null });
   });
+
+  it("on a phone, the Explore tabs are a menu naming Validators", () => {
+    pathname.value = "/explore/validators";
+    search.params = new URLSearchParams();
+    render(<ValidatorDirectoryPage />);
+    const tabs = screen.getByRole("navigation", { name: "Explore sections" });
+    expect(within(tabs).getByRole("button", { name: "Validators" })).toHaveAttribute("aria-haspopup", "menu");
+  });
 });
 
 describe("3b. Projects and Creators ask for their own kind, and no chain", () => {
@@ -269,6 +282,12 @@ describe("3b. Projects and Creators ask for their own kind, and no chain", () =>
     expect(screen.getByRole("link", { name: kind === "project" ? "Projects" : "NFT Collections" })).toHaveAttribute(
       "aria-current",
       "page",
+    );
+    // On a phone, the Explore tabs are a menu naming this one.
+    const tabs = screen.getByRole("navigation", { name: "Explore sections" });
+    expect(within(tabs).getByRole("button", { name: kind === "project" ? "Projects" : "NFT Collections" })).toHaveAttribute(
+      "aria-haspopup",
+      "menu",
     );
     // NFT Collections has two views, Collections (this page) and Groups.
     const views = screen.queryByRole("navigation", { name: "NFT Collections views" });

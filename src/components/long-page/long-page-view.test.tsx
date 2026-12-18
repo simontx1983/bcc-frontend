@@ -15,7 +15,7 @@ const PAGE = {
   intro: ["Words."],
   sections: [{ heading: "What you could lose", blocks: [{ kind: "p" as const, text: ["More words."] }] }],
   questions: [{ question: "Can you skip it?", answer: "No." }],
-  next: [{ href: "/explore", label: "See all validators" }],
+  next: [{ href: "/explore/validators", label: "See all validators" }],
 };
 
 describe("a guide in the site's frame", () => {

@@ -14,11 +14,15 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-jso
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
 vi.mock("@/components/feed/TagFeedView", () => ({ TagFeedView: () => null }));
 vi.mock("@/app/(main)/(app)/explore/KindDirectoryPage", () => ({ KindDirectoryPage: () => null }));
+vi.mock("@/app/(main)/(app)/explore/ExploreGroupListPage", () => ({ exploreGroupListPage: () => null }));
+vi.mock("@/app/(main)/(app)/explore/NftCollectionsViews", () => ({ NftCollectionsViews: () => null }));
 
 const { isEmptyListPage } = await import("./empty-pages");
 const { STATIC_PATHS } = await import("./public-index");
 const projects = await import("@/app/(main)/(app)/explore/projects/page");
 const creators = await import("@/app/(main)/(app)/explore/creators/page");
+const validatorCommunities = await import("@/app/(main)/(app)/explore/validator-communities/page");
+const holderGroups = await import("@/app/(main)/(app)/explore/creators/groups/page");
 const mentors = await import("@/app/(main)/(app)/members/mentors/layout");
 const tagPage = await import("@/app/(main)/(app)/t/[tag]/page");
 
@@ -38,6 +42,8 @@ afterEach(() => {
 const LISTS: ReadonlyArray<[string, string, () => Promise<Metadata>]> = [
   ["/explore/projects", "cards?kind=project&per_page=1", projects.generateMetadata],
   ["/explore/creators", "cards?kind=creator&per_page=1", creators.generateMetadata],
+  ["/explore/validator-communities", "groups?kind=validator&page_size=1", validatorCommunities.generateMetadata],
+  ["/explore/creators/groups", "groups?kind=nft&page_size=1", holderGroups.generateMetadata],
   ["/members/mentors", "members?per_page=1&mentors=1", mentors.generateMetadata],
 ];
 

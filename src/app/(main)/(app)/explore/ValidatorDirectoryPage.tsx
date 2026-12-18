@@ -116,7 +116,7 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
         lede={EXPLORE_SECTION.lede}
       />
 
-      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} />
+      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} phoneMenu />
 
       {/* A chain list that has a "Staking on ..." page says so. */}
       {stakingPageHref(filtersFromUrl.chain) !== null && (

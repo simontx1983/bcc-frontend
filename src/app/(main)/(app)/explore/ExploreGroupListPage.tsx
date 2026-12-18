@@ -10,15 +10,19 @@
  * No membership scope: that is Communities'.
  *
  * Server component. The URL is the source of truth for the chain, the name
- * search and the page (group-list-url.ts), so Back/Forward and a shared
- * link "just work". A name search is read in the browser
- * (CommunitySearchResults); the header, tabs and filters stay
+ * search and the page (group-list-url.ts, under each list's own keys), so
+ * Back/Forward and a shared link "just work". A name search is read in the
+ * browser (CommunitySearchResults); the header, tabs and filters stay
  * server-rendered either way.
+ *
+ * A page past the end is a 404, as on /explore/validators: an empty list
+ * there would say there are none, when there are, on an earlier page.
  */
 
 import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import type { ReactElement, ReactNode } from "react";
 
 import { authOptions } from "@/lib/auth";
@@ -27,12 +31,18 @@ import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import { CommunityFilters } from "@/components/communities/CommunityFilters";
 import { EXPLORE_GROUP_LISTS, type ExploreGroupList, type ExploreGroupListKey } from "@/components/communities/explore-group-lists";
 import {
+  groupListKeys,
   readGroupChain,
   readGroupPage,
   readGroupSearch,
   readHallChain,
 } from "@/components/communities/group-list-url";
-import { GroupListEmptyState, GroupListResults, loadGroupList } from "@/components/communities/GroupListResults";
+import {
+  GroupListEmptyState,
+  GroupListResults,
+  listedNothing,
+  loadGroupList,
+} from "@/components/communities/GroupListResults";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -58,14 +68,17 @@ export async function exploreGroupListPage({
   views?: ReactNode;
 }): Promise<ReactElement> {
   const spec: ExploreGroupList = EXPLORE_GROUP_LISTS[list];
-  const page = readGroupPage(params["page"]);
-  const q = readGroupSearch(params["q"]);
+  const keys = groupListKeys(spec.path);
+  const page = readGroupPage(params[keys.page]);
+  const q = readGroupSearch(params[keys.q]);
   // A Hall link keeps a chain the dropdown doesn't offer: the API answers empty.
-  const chain = spec.kind === "hall" ? readHallChain(params["chain"]) : readGroupChain(params["chain"]);
+  const chain = spec.kind === "hall" ? readHallChain(params[keys.chain]) : readGroupChain(params[keys.chain]);
 
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
   const load = await loadGroupList({ kind: spec.kind, mine: false, chain, page, q, token });
+
+  if (page > 1 && listedNothing(load)) notFound();
 
   const lede = (
     <p className="max-w-2xl font-serif text-bcc-text-secondary">
@@ -83,7 +96,7 @@ export async function exploreGroupListPage({
 
       <SectionHeader eyebrow={EXPLORE_SECTION.eyebrow} title={EXPLORE_SECTION.title} lede={EXPLORE_SECTION.lede} />
 
-      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} current={spec.tab} />
+      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} current={spec.tab} phoneMenu />
 
       {views}
 

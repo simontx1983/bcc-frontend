@@ -21,6 +21,13 @@ const VALID_TIERS = new Set<DirectoryTier>(["elite", "trusted", "neutral", "caut
 /** GET /cards refuses a page past this one. */
 const MAX_PAGE = 20;
 
+/**
+ * Every query key this list reads (parseValidatorFilters). /explore was its
+ * address until 2026-12-18, so a link to /explore carrying any of them is an
+ * old validator link: explore/page.tsx forwards it here, whole.
+ */
+export const VALIDATOR_LIST_KEYS = ["sort", "q", "chain", "status", "tier", "page"] as const;
+
 export const DEFAULT_VALIDATOR_FILTERS: DirectoryFilters = {
   kind: "validator",
   tier: null,

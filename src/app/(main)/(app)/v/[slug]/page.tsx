@@ -113,7 +113,7 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
 
   const breadcrumbs = buildBreadcrumbList(appOrigin(), [
     { name: "Home", path: "/" },
-    { name: "Explore", path: "/explore/validators" },
+    { name: "Validators", path: "/explore/validators" },
     {
       name: presentationName({
         display_name: card.name,

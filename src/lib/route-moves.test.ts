@@ -96,7 +96,7 @@ describe("old WordPress addresses", () => {
     ["/groups/cosmos-hub-hall", "/communities/cosmos-hub-hall"],
     ["/groups/cosmos-hub-hall/members", "/communities/cosmos-hub-hall"],
     ["/builders", "/explore/projects"],
-    ["/discovery-page", "/explore"],
+    ["/discovery-page", "/explore/validators"],
     ["/become-a-contributor", "/who-we-are"],
     ["/register", "/signup"],
     ["/register-2", "/signup"],

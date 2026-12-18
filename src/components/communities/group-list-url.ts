@@ -15,6 +15,12 @@
  *
  * Each list's URL holds its chain, name search, scope (Communities only)
  * and page. Page 1 is left off, so each list has one address.
+ *
+ * Chain Halls names those keys apart (`hall_chain`, `hall_q`, `hall_page`):
+ * /explore was the validator list's address until 2026-12-18, and an old
+ * validator link keeps its plain `chain`, `q` and `page`, which
+ * explore/page.tsx forwards to /explore/validators. So a Halls filter never
+ * looks like an old validator link.
  */
 
 import type { Route } from "next";
@@ -27,6 +33,20 @@ export type GroupListPath =
   | "/explore/validator-communities"
   | "/explore/creators/groups";
 
+/** A list's own query keys for its chain, name search and page. */
+export interface GroupListKeys {
+  readonly chain: string;
+  readonly q: string;
+  readonly page: string;
+}
+
+const GROUP_LIST_KEYS: GroupListKeys = { chain: "chain", q: "q", page: "page" };
+const HALL_LIST_KEYS: GroupListKeys = { chain: "hall_chain", q: "hall_q", page: "hall_page" };
+
+export function groupListKeys(path: GroupListPath): GroupListKeys {
+  return path === "/explore" ? HALL_LIST_KEYS : GROUP_LIST_KEYS;
+}
+
 export function groupListHref(
   path: GroupListPath,
   {
@@ -36,11 +56,12 @@ export function groupListHref(
     mine = false,
   }: { chain?: string | null | undefined; q?: string | undefined; page?: number | undefined; mine?: boolean | undefined } = {},
 ): Route {
+  const keys = groupListKeys(path);
   const parts: string[] = [];
   if (mine) parts.push("mine=1");
-  if (chain !== null && chain !== "") parts.push(`chain=${encodeURIComponent(chain)}`);
-  if (q !== "") parts.push(`q=${encodeURIComponent(q)}`);
-  if (page !== undefined && page > 1) parts.push(`page=${page}`);
+  if (chain !== null && chain !== "") parts.push(`${keys.chain}=${encodeURIComponent(chain)}`);
+  if (q !== "") parts.push(`${keys.q}=${encodeURIComponent(q)}`);
+  if (page !== undefined && page > 1) parts.push(`${keys.page}=${page}`);
   return (parts.length === 0 ? path : `${path}?${parts.join("&")}`) as Route;
 }
 

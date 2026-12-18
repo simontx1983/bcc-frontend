@@ -3,13 +3,14 @@
  * their new homes on Explore (the owner, 2026-12-18: "the explore page has
  * every group BCC creates and Community is every group users make").
  *
- * - Every read is `kind=user`, with the All communities / My communities
- *   scope, the chain and a name search combined at the server.
- * - The Type chips are gone: there is one kind here.
+ * - All communities reads `kind=user`; My communities reads every kind
+ *   (every group the member is in, Halls included). The chain and a name
+ *   search are combined at the server.
+ * - The Type chips are gone.
  * - ?tab=halls, ?tab=gated, ?tab=delegators and ?verified=1 redirect to
  *   Explore ▸ Chain Halls, NFT Collections ▸ Groups and Validators
  *   Communities; ?tab=member to the plain list. Each keeps its chain, search
- *   and page.
+ *   and page (under Chain Halls' own keys there).
  * - Create community is the header's action.
  *
  * The page is a server component: it's awaited with its searchParams and
@@ -85,7 +86,8 @@ vi.mock("@/components/ui/FocusOnClickLink", () => ({
 }));
 
 const { default: CommunitiesPage, metadata } = await import("./page");
-const { groupListHref } = await import("@/components/communities/group-list-url");
+const { groupListHref, groupListKeys } = await import("@/components/communities/group-list-url");
+const { VALIDATOR_LIST_KEYS } = await import("@/lib/directory/validator-list-url");
 
 function listPage(page: number, total: number, totalPages = 1, count = 0) {
   return {
@@ -142,7 +144,11 @@ describe("the list URL helper (group-list-url.ts)", () => {
     expect(groupListHref("/communities", { chain: "cosmos", q: "forge & friends", mine: true, page: 2 })).toBe(
       "/communities?mine=1&chain=cosmos&q=forge%20%26%20friends&page=2",
     );
-    expect(groupListHref("/explore", { chain: "akash", page: 3 })).toBe("/explore?chain=akash&page=3");
+    // Chain Halls' own keys, never an old validator link's `chain` / `q` / `page`.
+    expect(groupListHref("/explore", { chain: "akash", q: "hub", page: 3 })).toBe("/explore?hall_chain=akash&hall_q=hub&hall_page=3");
+    for (const key of Object.values(groupListKeys("/explore"))) {
+      expect(VALIDATOR_LIST_KEYS as readonly string[]).not.toContain(key);
+    }
     expect(groupListHref("/explore/creators/groups", { q: "punks" })).toBe("/explore/creators/groups?q=punks");
     expect(groupListHref("/explore/validator-communities", { chain: "", q: "" })).toBe("/explore/validator-communities");
   });
@@ -212,7 +218,8 @@ describe("only the groups members make", () => {
     const { container } = await show({ mine: "1", chain: "cosmos", q: "forge & friends", page: "2" });
     // The server never runs the search; it hands every filter to the browser.
     expect(discovery.fn).not.toHaveBeenCalled();
-    expect(searchProps()).toEqual({ q: "forge & friends", path: "/communities", chain: "cosmos", mineOnly: true, page: 2, kind: "user", hallsListing: false });
+    // My communities: every kind of group the member is in.
+    expect(searchProps()).toEqual({ q: "forge & friends", path: "/communities", chain: "cosmos", mineOnly: true, page: 2, kind: null, hallsListing: false });
     expect(within(screen.getByTestId("search-empty")).getByText("No communities match your search.")).toBeInTheDocument();
     const form = container.querySelector('form[action="/communities"]');
     expect(form?.querySelector('input[type="hidden"][name="mine"]')?.getAttribute("value")).toBe("1");
@@ -232,7 +239,7 @@ describe("only the groups members make", () => {
     session.value = { bccToken: "t" };
     discovery.fn.mockResolvedValue(listPage(2, 60, 3, 24));
     await show({ mine: "1", chain: "cosmos", page: "2" });
-    expect(sentQuery()).toEqual({ kind: "user", mine: true, chain: "cosmos", page: 2, page_size: 24 });
+    expect(sentQuery()).toEqual({ mine: true, chain: "cosmos", page: 2, page_size: 24 });
     expect(screen.getByText("60 COMMUNITIES")).toBeInTheDocument();
     // PagerNavLinks: PagerNav's pager, as links.
     const pager = screen.getByRole("navigation", { name: "Pagination" });
@@ -347,11 +354,13 @@ describe("membership scope", () => {
     expect(screen.getByRole("link", { name: "SIGN IN →" })).toHaveAttribute("href", "/login");
   });
 
-  it("My communities still works signed in, and keeps `mine` through the chain form", async () => {
+  it("My communities lists every group the member is in, of every kind, and keeps `mine` through the chain form", async () => {
     session.value = { bccToken: "t" };
     const { container } = await show({ mine: "1" });
     expect(within(tabsNav()).getByRole("link", { name: /^My communities/ }).getAttribute("aria-current")).toBe("page");
-    expect(sentQuery()).toEqual({ kind: "user", mine: true, page: 1, page_size: 24 });
+    // No `kind`: Halls, holder and delegator groups the member joined are theirs too.
+    expect(sentQuery()).toEqual({ mine: true, page: 1, page_size: 24 });
+    expect(halls.fn).not.toHaveBeenCalled();
     expect(container.querySelector('form input[name="mine"]')?.getAttribute("value")).toBe("1");
   });
 });
@@ -359,8 +368,10 @@ describe("membership scope", () => {
 describe("old type links land on their new homes, keeping chain, search and page", () => {
   it.each<[Record<string, string>, string]>([
     [{ tab: "halls" }, "/explore"],
-    // A Hall link keeps a chain the dropdown doesn't offer; Explore has no My scope.
-    [{ tab: "halls", chain: "akash", q: "hub", page: "2", mine: "1" }, "/explore?chain=akash&q=hub&page=2"],
+    // A Hall link keeps a chain the dropdown doesn't offer; Explore has no My
+    // scope. Chain Halls' own keys: a plain `chain` on /explore is an old
+    // validator link's. An old /halls?chain= link arrives this way too.
+    [{ tab: "halls", chain: "akash", q: "hub", page: "2", mine: "1" }, "/explore?hall_chain=akash&hall_q=hub&hall_page=2"],
     [{ tab: "gated" }, "/explore/creators/groups"],
     [{ tab: "gated", chain: "cosmos", page: "3" }, "/explore/creators/groups?chain=cosmos&page=3"],
     [{ tab: "gated", chain: "not-a-chain" }, "/explore/creators/groups"],
@@ -412,14 +423,30 @@ describe("empty states say plainly what's missing", () => {
     expect(screen.getByRole("heading", { name: "No Cosmos Hub communities yet." })).toBeInTheDocument();
   });
 
+  // True because My communities lists every group the member is in, of
+  // every kind (the read pinned above): none listed means none joined.
   it("My communities, with and without a chain", async () => {
     session.value = { bccToken: "t" };
     await show({ mine: "1" });
+    expect(sentQuery()).toEqual({ mine: true, page: 1, page_size: 24 });
     // cadence-pressure-guard:allow — asserts the page's existing neutral empty-state heading
     expect(screen.getByRole("heading", { name: "You haven't joined anything yet." })).toBeInTheDocument();
+    expect(screen.getByText("Hop into a room from All — once you join, it'll show up here for one-click access.")).toBeInTheDocument();
     cleanup();
+    discovery.fn.mockClear();
     await show({ mine: "1", chain: "cosmos" });
+    expect(sentQuery()).toEqual({ mine: true, chain: "cosmos", page: 1, page_size: 24 });
     expect(screen.getByRole("heading", { name: "You're not in any Cosmos Hub communities yet." })).toBeInTheDocument();
+    expect(
+      screen.getByText("Drop the chain filter to see every room you've joined, or browse Cosmos Hub from All to find one to join."),
+    ).toBeInTheDocument();
+  });
+
+  it("signed out, My communities says it lists every room you're in", async () => {
+    await show({ mine: "1" });
+    expect(
+      screen.getByText("My communities lists every room you're a member of — sign in to surface them, or browse All to see what's on the floor."),
+    ).toBeInTheDocument();
   });
 
   it("no BROWSE VALIDATORS here: delegator groups are on Explore now", async () => {

@@ -165,7 +165,7 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
         lede={EXPLORE_SECTION.lede}
       />
 
-      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} />
+      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} phoneMenu />
 
       {kind === "creator" && <NftCollectionsViews current="/explore/creators" />}
 

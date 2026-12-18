@@ -135,7 +135,7 @@ describe("2. a Hall at /communities/[slug]", () => {
     );
   });
 
-  it("adds its controls, chain block and the non-empty chain tab; back to Halls", async () => {
+  it("adds its controls, chain block and the non-empty chain tab; back to Chain Halls", async () => {
     api.getGroup.mockResolvedValue(group("hall"));
     api.getHall.mockResolvedValue(hall());
     await renderDetail();
@@ -143,7 +143,7 @@ describe("2. a Hall at /communities/[slug]", () => {
     expect(p).toMatchObject({
       urlBase: "/communities/akash-hall",
       backHref: "/explore",
-      backLabel: "Halls",
+      backLabel: "Chain Halls",
     });
     expect(p.actions).toBeDefined();
     expect(p.aboutSupplement).toBeDefined();
@@ -157,7 +157,7 @@ describe("2. a Hall at /communities/[slug]", () => {
       api.getGroup.mockResolvedValue(group("hall"));
       api.getHall.mockResolvedValue(hall());
       await renderDetail(tab);
-      expect(lastShell()).toMatchObject({ initialTab: tab, backLabel: "Halls" });
+      expect(lastShell()).toMatchObject({ initialTab: tab, backLabel: "Chain Halls" });
       expect(lastShell().actions).toBeDefined();
       cleanup();
     }
@@ -167,8 +167,40 @@ describe("2. a Hall at /communities/[slug]", () => {
     api.getGroup.mockResolvedValue(group("hall"));
     api.getHall.mockRejectedValue(err(503));
     await renderDetail();
-    expect(lastShell()).toMatchObject({ backHref: "/explore", backLabel: "Halls" });
+    expect(lastShell()).toMatchObject({ backHref: "/explore", backLabel: "Chain Halls" });
     expect(lastShell().actions).toBeUndefined();
+  });
+});
+
+describe("2b. the breadcrumb trail names the list the group is in", () => {
+  const ENV = { ...process.env };
+  beforeEach(() => {
+    // StructuredData renders only on the indexable deployment.
+    process.env["VERCEL_ENV"] = "production";
+    process.env["NEXTAUTH_URL"] = "https://bluecollarcrypto.io";
+  });
+  afterEach(() => {
+    process.env = { ...ENV };
+  });
+
+  it.each([
+    ["hall", "Chain Halls", "/explore"],
+    ["nft", "NFT holder groups", "/explore/creators/groups"],
+    ["validator", "Validators Communities", "/explore/validator-communities"],
+    ["user", "Communities", "/communities"],
+    ["system", "Communities", "/communities"],
+  ] as const)("a %s group: Home › %s › the group", async (type, name, path) => {
+    api.getGroup.mockResolvedValue(group(type));
+    api.getHall.mockResolvedValue(hall());
+    const { container } = await renderDetail();
+    const json = JSON.parse(container.querySelector('script[type="application/ld+json"]')?.textContent ?? "null") as {
+      itemListElement: { name: string; item: string }[];
+    };
+    expect(json.itemListElement.map((c) => [c.name, new URL(c.item).pathname])).toEqual([
+      ["Home", "/"],
+      [name, path],
+      ["Akash Hall", "/communities/akash-hall"],
+    ]);
   });
 });
 
@@ -181,7 +213,7 @@ describe("3. failure paths kept from the old Hall page", () => {
     expect(screen.getByRole("heading", { name: "Akash Hall" })).toBeInTheDocument();
     expect(screen.getByText("hall-controls")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/feed is briefly unavailable/i);
-    expect(screen.getByRole("link", { name: "← HALLS" })).toHaveAttribute("href", "/explore");
+    expect(screen.getByRole("link", { name: "← CHAIN HALLS" })).toHaveAttribute("href", "/explore");
   });
 
   it("both 404 → notFound", async () => {

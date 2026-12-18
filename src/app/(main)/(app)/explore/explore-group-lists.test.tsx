@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
-const nav = vi.hoisted(() => ({ redirect: vi.fn(), pathname: "/explore" }));
+const nav = vi.hoisted(() => ({ redirect: vi.fn(), notFound: vi.fn(), pathname: "/explore" }));
 const discovery = vi.hoisted(() => ({ fn: vi.fn() }));
 const halls = vi.hoisted(() => ({ fn: vi.fn() }));
 
@@ -30,6 +30,10 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     nav.redirect(to);
     throw new Error(`NEXT_REDIRECT ${to}`);
+  },
+  notFound: () => {
+    nav.notFound();
+    throw new Error("NEXT_NOT_FOUND");
   },
   usePathname: () => nav.pathname,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
@@ -42,6 +46,7 @@ vi.mock("next/form", () => ({
 }));
 vi.mock("@/lib/api/groups-discovery-endpoints", () => ({
   getGroupsDiscovery: (...args: unknown[]) => discovery.fn(...args),
+  getGroupsDiscoveryAnon: vi.fn(),
 }));
 vi.mock("@/components/communities/CommunityCardGrid", () => ({
   CommunityCardGrid: ({ cards }: { cards: unknown[] }) => <p>{cards.length} cards</p>,
@@ -95,6 +100,7 @@ function listPage(page: number, total: number, totalPages = 1, count = 0) {
 beforeEach(() => {
   session.value = null;
   nav.redirect.mockReset();
+  nav.notFound.mockReset();
   discovery.fn.mockReset();
   discovery.fn.mockResolvedValue(listPage(1, 0));
   halls.fn.mockReset();
@@ -131,6 +137,8 @@ describe("Explore's tabs", () => {
     await show(path);
     expect(within(tabsNav()).getByRole("link", { current: "page" })).toHaveTextContent(tab);
     expect(within(tabsNav()).getAllByRole("link", { current: "page" })).toHaveLength(1);
+    // On a phone, the menu button names the current tab (SectionTabs' phoneMenu).
+    expect(within(tabsNav()).getByRole("button", { name: tab })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Explore$/);
     expect(screen.getByTestId("rail").textContent).toMatch(/^FLOOR  \/\/  EXPLORE \| FILE INDEX  \/\/  ALL /);
   });
@@ -138,7 +146,8 @@ describe("Explore's tabs", () => {
 
 describe("Chain Halls (/explore)", () => {
   it("reads GET /halls, keeping a chain the dropdown doesn't offer, and names it", async () => {
-    await show("/explore", { chain: "akash", page: "2" });
+    halls.fn.mockResolvedValue({ result: { items: [{ id: 1 }], pagination: { page: 2, page_size: 24, total: 25, total_pages: 2 } }, fetchError: null });
+    await show("/explore", { hall_chain: "akash", hall_page: "2" });
     expect(halls.fn).toHaveBeenCalledWith({ chain: "akash", page: 2, token: null });
     expect(discovery.fn).not.toHaveBeenCalled();
     expect(screen.getByTestId("hall-results").getAttribute("data-chain")).toBe("akash");
@@ -146,7 +155,7 @@ describe("Chain Halls (/explore)", () => {
     expect(screen.getByRole("combobox", { name: "CHAIN" })).toHaveValue("akash");
     expect(screen.getByRole("option", { name: "Akash" })).toHaveAttribute("value", "akash");
     cleanup();
-    await show("/explore", { chain: "unknown-chain" });
+    await show("/explore", { hall_chain: "unknown-chain" });
     expect(screen.getByRole("option", { name: "Unknown chain" })).toHaveAttribute("value", "unknown-chain");
   });
 
@@ -158,12 +167,15 @@ describe("Chain Halls (/explore)", () => {
     expect(screen.getByText("12 COMMUNITIES")).toBeInTheDocument();
   });
 
-  it("filters with the Communities panel, to its own address", async () => {
-    const { container } = await show("/explore", { chain: "cosmos" });
+  it("filters with the Communities panel, to its own address, under its own keys", async () => {
+    const { container } = await show("/explore", { hall_chain: "cosmos" });
     const panel = screen.getByRole("region", { name: "Community filters" });
     expect(container.querySelector('form[action="/explore"]')).not.toBeNull();
     expect(container.querySelector('form input[type="hidden"]')).toBeNull();
-    expect(within(panel).getByRole("searchbox", { name: "SEARCH" })).toBeInTheDocument();
+    // Not `q` / `chain`: on /explore those are an old validator link's.
+    expect(within(panel).getByRole("searchbox", { name: "SEARCH" })).toHaveAttribute("name", "hall_q");
+    expect(within(panel).getByRole("combobox", { name: "CHAIN" })).toHaveAttribute("name", "hall_chain");
+    expect(within(panel).getByRole("combobox", { name: "CHAIN" })).toHaveValue("cosmos");
     expect(within(panel).getByRole("link", { name: "CLEAR FILTERS" })).toHaveAttribute("href", "/explore");
     // No membership scope and no type chips here.
     expect(screen.queryByRole("navigation", { name: "Communities sections" })).toBeNull();
@@ -172,7 +184,7 @@ describe("Chain Halls (/explore)", () => {
 
   it("hands a Hall search to the browser: GET /halls", async () => {
     session.value = { bccToken: "t" };
-    await show("/explore", { q: " osmo ", chain: "osmosis", page: "2" });
+    await show("/explore", { hall_q: " osmo ", hall_chain: "osmosis", hall_page: "2" });
     expect(halls.fn).not.toHaveBeenCalled();
     expect(searchProps()).toEqual({ q: "osmo", path: "/explore", chain: "osmosis", mineOnly: false, page: 2, kind: "hall", hallsListing: true });
     expect(within(screen.getByTestId("search-results")).getByText(/^Official communities for a chain/)).toBeInTheDocument();
@@ -187,20 +199,58 @@ describe("Chain Halls (/explore)", () => {
   });
 
   describe("an old /explore link to the validator list", () => {
+    // Every key the validator list read at /explore (validator-list-url.ts at d61f571b).
     it.each<[Params, string]>([
-      [{ chain: "polkadot", status: "active" }, "/explore/validators?chain=polkadot&status=active"],
+      [{ chain: "cosmos" }, "/explore/validators?chain=cosmos"],
+      [{ page: "3" }, "/explore/validators?page=3"],
+      [{ q: "lion" }, "/explore/validators?q=lion"],
       [{ sort: "newest" }, "/explore/validators?sort=newest"],
+      [{ tier: "elite" }, "/explore/validators?tier=elite"],
+      [{ status: "jailed" }, "/explore/validators?status=jailed"],
+      [{ chain: "polkadot", status: "active" }, "/explore/validators?chain=polkadot&status=active"],
       [{ tier: "elite", chain: "cosmos", page: "2" }, "/explore/validators?tier=elite&chain=cosmos&page=2"],
-    ])("with a validator-only filter %j goes to %s", async (params, to) => {
+      // The whole query goes, a repeated value and a stray key too.
+      [{ chain: ["cosmos", "osmosis"], utm_source: "x" }, "/explore/validators?chain=cosmos&chain=osmosis&utm_source=x"],
+    ])("%j goes to %s", async (params, to) => {
       await expect(show("/explore", params)).rejects.toThrow("NEXT_REDIRECT");
       expect(nav.redirect).toHaveBeenCalledWith(to);
       expect(halls.fn).not.toHaveBeenCalled();
     });
 
-    it("with only a chain, a search or a page is the Halls list's", async () => {
-      await show("/explore", { chain: "cosmos", page: "2" });
+    it("an empty value is still an old validator key", async () => {
+      await expect(show("/explore", { chain: "" })).rejects.toThrow("NEXT_REDIRECT");
+      expect(nav.redirect).toHaveBeenCalledWith("/explore/validators?chain=");
+    });
+
+    it("the Halls list's own keys stay on Chain Halls", async () => {
+      halls.fn.mockResolvedValue({ result: { items: [{ id: 1 }], pagination: { page: 2, page_size: 24, total: 25, total_pages: 2 } }, fetchError: null });
+      await show("/explore", { hall_chain: "cosmos", hall_page: "2" });
       expect(nav.redirect).not.toHaveBeenCalled();
       expect(halls.fn).toHaveBeenCalledWith({ chain: "cosmos", page: 2, token: null });
+      cleanup();
+      await show("/explore", { utm_source: "x" });
+      expect(nav.redirect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a page past the end", () => {
+    const EMPTY = { result: { items: [], pagination: { page: 5, page_size: 24, total: 12, total_pages: 1 } }, fetchError: null };
+
+    it("is a 404, not \"No Halls chartered yet\"", async () => {
+      halls.fn.mockResolvedValue(EMPTY);
+      await expect(show("/explore", { hall_page: "5" })).rejects.toThrow("NEXT_NOT_FOUND");
+      expect(nav.notFound).toHaveBeenCalledTimes(1);
+    });
+
+    it("but page 1 empty, a failed read, or a search is not", async () => {
+      halls.fn.mockResolvedValue(EMPTY);
+      await show("/explore");
+      halls.fn.mockResolvedValue({ result: null, fetchError: "Couldn't load Halls. Try again in a moment." });
+      cleanup();
+      await show("/explore", { hall_page: "5" });
+      cleanup();
+      await show("/explore", { hall_page: "5", hall_q: "osmo" });
+      expect(nav.notFound).not.toHaveBeenCalled();
     });
   });
 });
@@ -224,6 +274,7 @@ describe.each([
   },
 ])("$title ($path)", ({ path, kind, title, lede, emptyTitle, chainTitle }) => {
   it(`reads GET /groups?kind=${kind}, with the chain and the page, and drops a chain the picker doesn't know`, async () => {
+    discovery.fn.mockResolvedValue(listPage(2, 30, 2, 6));
     await show(path, { chain: "cosmos", page: "2" });
     expect(sentQuery()).toEqual({ kind, mine: false, chain: "cosmos", page: 2, page_size: 24 });
     discovery.fn.mockClear();
@@ -245,6 +296,15 @@ describe.each([
     expect(within(pager).getByRole("link", { name: "NEXT →" })).toHaveAttribute("href", `${path}?chain=cosmos&page=3`);
   });
 
+  it("a page past the end is a 404; a failed read there is not", async () => {
+    discovery.fn.mockResolvedValue(listPage(4, 30, 2, 0));
+    await expect(show(path, { page: "4" })).rejects.toThrow("NEXT_NOT_FOUND");
+    discovery.fn.mockRejectedValue(new Error("down"));
+    cleanup();
+    await show(path, { page: "4" });
+    expect(nav.notFound).toHaveBeenCalledTimes(1);
+  });
+
   it("empty: what the list is for, and on a chain, which chain", async () => {
     await show(path);
     expect(screen.getByRole("heading", { name: emptyTitle })).toBeInTheDocument();
@@ -261,8 +321,8 @@ describe.each([
     expect(within(screen.getByTestId("search-empty")).getByRole("heading", { name: "No communities match your search." })).toBeInTheDocument();
   });
 
-  it("has its own title and canonical", () => {
-    const { metadata } = path === "/explore/creators/groups" ? holders$ : delegators$;
+  it("has its own title and canonical", async () => {
+    const metadata = await (path === "/explore/creators/groups" ? holders$ : delegators$).generateMetadata();
     expect(metadata.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
     expect(metadata.alternates?.canonical).toBe(path);
   });

@@ -43,8 +43,8 @@ export interface CommunitySearchResultsProps {
   chain: string | null;
   mineOnly: boolean;
   page: number;
-  /** GET /groups' `kind`: the kind of group the list holds. */
-  kind: GroupKind;
+  /** GET /groups' `kind`: the kind of group the list holds; null for every kind (My communities). */
+  kind: GroupKind | null;
   /** Halls without My communities: GET /halls and HallsTabPanel's list. */
   hallsListing: boolean;
   /** The list's description, rendered on the server; or null. */
@@ -60,7 +60,7 @@ export function CommunitySearchResults(props: CommunitySearchResultsProps) {
 function GroupsSearch({ q, path, chain, mineOnly, page, kind, lede, empty }: CommunitySearchResultsProps) {
   const query = useGroupsDiscoverySearch({
     q,
-    kind,
+    ...(kind !== null ? { kind } : {}),
     mine: mineOnly,
     ...(chain !== null ? { chain } : {}),
     page,

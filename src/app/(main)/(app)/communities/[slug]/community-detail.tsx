@@ -60,12 +60,12 @@ import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { EXPLORE_GROUP_LISTS } from "@/components/communities/explore-group-lists";
 
 /**
- * The list each kind of group is in, for its page's back link. The groups
- * BCC creates are on Explore; a member's group, and any other kind, is in
- * Communities.
+ * The list each kind of group is in, for its page's back link and its
+ * breadcrumb trail. The groups BCC creates are on Explore; a member's
+ * group, and any other kind, is in Communities.
  */
 const BACK_TO_LIST: Partial<Record<GroupDiscoveryType, { href: Route; label: string }>> = {
-  hall: { href: HALLS_TAB_HREF, label: "Halls" },
+  hall: { href: HALLS_TAB_HREF, label: EXPLORE_GROUP_LISTS.halls.title },
   nft: { href: EXPLORE_GROUP_LISTS.holders.path, label: EXPLORE_GROUP_LISTS.holders.title },
   validator: { href: EXPLORE_GROUP_LISTS.delegators.path, label: EXPLORE_GROUP_LISTS.delegators.title },
 };
@@ -106,6 +106,7 @@ export async function CommunityDetail({
   }
 
   const hall = group.type === "hall" ? await getHall(slug, token).catch(() => null) : null;
+  const back = BACK_TO_LIST[group.type] ?? BACK_TO_COMMUNITIES;
   const urlBase = `/communities/${slug}`;
   const sharePath = isStream ? `/communities/${encodeURIComponent(slug)}` : undefined;
   // The trail is the stream tab's alone (the community's canonical page), and
@@ -114,13 +115,12 @@ export async function CommunityDetail({
     sharePath !== undefined && group.privacy !== "secret"
       ? buildBreadcrumbList(appOrigin(), [
           { name: "Home", path: "/" },
-          { name: "Communities", path: "/communities" },
+          { name: back.label, path: back.href },
           { name: group.name, path: sharePath },
         ])
       : null;
 
   if (hall === null) {
-    const back = BACK_TO_LIST[group.type] ?? BACK_TO_COMMUNITIES;
     return (
       <>
         <StructuredData graph={breadcrumbs} />
@@ -144,8 +144,8 @@ export async function CommunityDetail({
         initialTab={initialTab}
         urlBase={urlBase}
         {...(sharePath !== undefined ? { sharePath } : {})}
-        backHref={HALLS_TAB_HREF}
-        backLabel="Halls"
+        backHref={back.href}
+        backLabel={back.label}
         // Chain identity + "About this chain" block (contract v1.73,
         // additive) lives INSIDE the About tab. Self-hides when the Hall
         // has no chain_profile. The empty containerClassName lets it fill
@@ -220,7 +220,7 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
           href={HALLS_TAB_HREF}
           className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:underline"
         >
-          ← HALLS
+          ← CHAIN HALLS
         </Link>
 
         <div className="mt-6">

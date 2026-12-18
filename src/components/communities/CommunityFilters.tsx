@@ -19,7 +19,7 @@
 import Form from "next/form";
 import { Search } from "lucide-react";
 
-import { GROUP_SEARCH_MAX_LENGTH, groupListHref, type GroupListPath } from "@/components/communities/group-list-url";
+import { GROUP_SEARCH_MAX_LENGTH, groupListHref, groupListKeys, type GroupListPath } from "@/components/communities/group-list-url";
 import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { AutoSubmitSelect } from "@/components/ui/AutoSubmitSelect";
@@ -46,6 +46,8 @@ export function CommunityFilters({
   mineOnly?: boolean;
 }) {
   const filtered = q !== "" || chain !== null;
+  // The list's own field names: Chain Halls' differ (group-list-url.ts).
+  const keys = groupListKeys(path);
 
   return (
     <DirectoryFilterPanel label="Community filters">
@@ -56,7 +58,7 @@ export function CommunityFilters({
           <div className="relative">
             {/* Not re-keyed by q: replacing the field would drop the focus a
                 search (Enter) or CLEAR FILTERS leaves on it. */}
-            <SyncedInput id={SEARCH_INPUT_ID} name="q" type="search" defaultValue={q}
+            <SyncedInput id={SEARCH_INPUT_ID} name={keys.q} type="search" defaultValue={q}
               maxLength={GROUP_SEARCH_MAX_LENGTH} placeholder="By name…" autoComplete="off"
               className={FILTER_SEARCH_INPUT_CLASS} />
             {/* The field's right 44px is kept clear for this (pr-11). */}
@@ -74,7 +76,7 @@ export function CommunityFilters({
               Safari. A <select> draws no ::before, so it takes a real 44px
               box (F-317 M-gr3). */}
           <label htmlFor={CHAIN_SELECT_ID} className={FILTER_LABEL_CLASS}>CHAIN</label>
-          <AutoSubmitSelect id={CHAIN_SELECT_ID} name="chain" defaultValue={chain ?? ""}
+          <AutoSubmitSelect id={CHAIN_SELECT_ID} name={keys.chain} defaultValue={chain ?? ""}
             className={FILTER_SELECT_CLASS}>
             <option value="">All chains</option>
             {/* A Hall link's chain can be one the dropdown doesn't offer
