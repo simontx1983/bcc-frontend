@@ -24,7 +24,7 @@ import type * as HashtagsModule from "@/lib/api/hashtags-endpoints";
 import type * as MembersModule from "@/lib/api/members-endpoints";
 import type { MembersResponse, TrendingHashtagsResponse } from "@/lib/api/types";
 
-const session = vi.hoisted(() => ({ status: "unauthenticated" as "authenticated" | "unauthenticated" }));
+const session = vi.hoisted(() => ({ status: "unauthenticated" as "authenticated" | "unauthenticated" | "loading" }));
 const api = vi.hoisted(() => ({
   getTrendingHashtags: vi.fn(),
   getTrendingHashtagsAnon: vi.fn(),
@@ -221,6 +221,18 @@ describe("the rail with seeds", () => {
     session.status = "authenticated";
     await renderRail({ newestSeed: new Promise(() => {}) });
     expect(await screen.findByText("Crucible")).toBeInTheDocument();
+  });
+
+  it("session still loading (next-auth reports it to a signed-in viewer during update()): the members seed is neither used nor waited for", async () => {
+    session.status = "loading";
+    await renderRail({ trendingSeed: seeds().trendingSeed, newestSeed: new Promise(() => {}) });
+    expect(await screen.findByText("Crucible")).toBeInTheDocument();
+    expect(api.getMembers).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    await renderRail(seeds());
+    expect(await screen.findByText("Crucible")).toBeInTheDocument();
+    expect(screen.queryByText("Anvil")).toBeNull();
   });
 
   it("a seed that failed or was late: each widget reads in the browser, never an empty rail", async () => {
