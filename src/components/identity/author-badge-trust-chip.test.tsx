@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // import; CI runs vitest with no .env.local, so shim it (repo convention).
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_BCC_API_URL: "http://x" } }));
 vi.mock("@/components/identity/RankInfoModal", () => ({ RankInfoModal: () => null }));
-vi.mock("@/hooks/useUser", () => ({ usePrefetchUser: () => () => undefined }));
+vi.mock("@/hooks/useUser", () => ({}));
 
 import { AuthorBadge, type AuthorBadgeAuthor } from "@/components/identity/AuthorBadge";
 
