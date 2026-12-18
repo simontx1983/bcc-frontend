@@ -15,6 +15,16 @@
  *   3. user has not dismissed in this sessionStorage
  *   4. modal not already showing
  *
+ * "Nothing to offer" is remembered too, so a hard load doesn't re-ask: an
+ * empty eligible bucket writes `none:<time>` to the same scoped key, and a
+ * later load in this tab skips GET /me/holder-groups for
+ * NONE_ELIGIBLE_WINDOW_MS. Eligibility can change mid-tab (a newly linked
+ * wallet, a new NFT) and nothing re-reads this list when it does, so the
+ * window is short: a member who becomes eligible sees the prompt within
+ * it, instead of on their next hard load as before. Within one page's
+ * life nothing changes: the read stays mounted and still follows a join,
+ * leave or preference change.
+ *
  * "Skip" semantics (locked, see settings/communities/CLAUDE-style design):
  *   - Skip / Esc / click-outside set the dismissal flag and close.
  *   - Skip is NOT a leave — it does NOT call POST /:id/leave. Calling
@@ -26,7 +36,7 @@
  * eligible bucket on success and the modal closes when empty.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 
 import {
@@ -45,15 +55,37 @@ import type { HolderGroupItem } from "@/lib/api/types";
 
 const SESSION_DISMISS_KEY = "bcc.communities.dismissed";
 
-function readDismissed(scope: ViewerScope): boolean {
-  if (typeof window === "undefined") return true;
+/** Skip / Esc / click-outside, or the last eligible one joined. Kept for the session. */
+const DISMISSED = "1";
+
+/** "Checked: nothing to offer", as `none:<epoch ms>`. Kept for the window below. */
+const NONE_ELIGIBLE_PREFIX = "none:";
+const NONE_ELIGIBLE_WINDOW_MS = 30 * 60_000;
+
+function readStored(scope: ViewerScope): string | null {
   const key = scopedKey(SESSION_DISMISS_KEY, scope);
+  if (key === null) return null;
+  return window.sessionStorage.getItem(key);
+}
+
+/**
+ * Should the prompt stay shut without asking the server? Yes after a
+ * dismissal, and for NONE_ELIGIBLE_WINDOW_MS after an empty answer. A
+ * `none:` time in the future (the clock moved back) or one that does not
+ * parse counts as expired, so the list is read again.
+ */
+function readSuppressed(scope: ViewerScope, now: number): boolean {
+  if (typeof window === "undefined") return true;
   // Scope unknown — treat it as dismissed. The modal is suppressed for a
   // tick rather than opened against a viewer we cannot record a dismissal
   // for, which would re-open it on every navigation.
-  if (key === null) return true;
+  if (scopedKey(SESSION_DISMISS_KEY, scope) === null) return true;
   try {
-    return window.sessionStorage.getItem(key) === "1";
+    const stored = readStored(scope);
+    if (stored === DISMISSED) return true;
+    if (stored === null || !stored.startsWith(NONE_ELIGIBLE_PREFIX)) return false;
+    const age = now - Number(stored.slice(NONE_ELIGIBLE_PREFIX.length));
+    return Number.isFinite(age) && age >= 0 && age < NONE_ELIGIBLE_WINDOW_MS;
   } catch {
     // sessionStorage can throw in private-browsing edge cases — bias
     // toward showing the modal once and letting the user dismiss it
@@ -62,22 +94,37 @@ function readDismissed(scope: ViewerScope): boolean {
   }
 }
 
-function writeDismissed(scope: ViewerScope): void {
+function writeStored(scope: ViewerScope, value: string): void {
   if (typeof window === "undefined") return;
   const key = scopedKey(SESSION_DISMISS_KEY, scope);
   if (key === null) return;
   try {
-    window.sessionStorage.setItem(key, "1");
+    window.sessionStorage.setItem(key, value);
   } catch {
     // Non-fatal — worst case, user sees the modal again next page nav.
   }
+}
+
+function writeDismissed(scope: ViewerScope): void {
+  writeStored(scope, DISMISSED);
+}
+
+/** Never over a dismissal: "not now" outlasts "nothing to offer". */
+function writeNoneEligible(scope: ViewerScope, now: number): void {
+  try {
+    if (typeof window !== "undefined" && readStored(scope) === DISMISSED) return;
+  } catch {
+    return;
+  }
+  writeStored(scope, `${NONE_ELIGIBLE_PREFIX}${now}`);
 }
 
 /**
  * Outer component — handles auth + dismiss gating WITHOUT firing the
  * holder-groups query. The query only mounts via the inner authed
  * component, so signed-out visitors don't hit /me/holder-groups (401)
- * and dismissed sessions don't hit it either.
+ * and dismissed sessions don't hit it either, nor does a load inside the
+ * "nothing to offer" window.
  */
 export function EligibleCommunitiesModal() {
   const { status } = useSession();
@@ -87,7 +134,12 @@ export function EligibleCommunitiesModal() {
   // viewer's, so a second account signing in on this browser must be asked
   // again instead of inheriting the first one's "not now".
   useEffect(() => {
-    setDismissed(readDismissed(scope));
+    setDismissed(readSuppressed(scope, Date.now()));
+  }, [scope]);
+
+  // Recorded only; the inner read stays mounted for this page's life.
+  const handleNoneEligible = useCallback(() => {
+    writeNoneEligible(scope, Date.now());
   }, [scope]);
 
   if (status !== "authenticated") return null;
@@ -98,7 +150,7 @@ export function EligibleCommunitiesModal() {
     setDismissed(true);
   };
 
-  return <EligibleCommunitiesModalInner onDismiss={handleDismiss} />;
+  return <EligibleCommunitiesModalInner onDismiss={handleDismiss} onNoneEligible={handleNoneEligible} />;
 }
 
 /**
@@ -106,9 +158,18 @@ export function EligibleCommunitiesModal() {
  * dismissed. This is where the holder-groups query lives, so the
  * authed/dismissed gates above protect it from running unnecessarily.
  */
-function EligibleCommunitiesModalInner({ onDismiss }: { onDismiss: () => void }) {
+function EligibleCommunitiesModalInner({
+  onDismiss,
+  onNoneEligible,
+}: {
+  onDismiss: () => void;
+  onNoneEligible: () => void;
+}) {
   const listQuery = useMyHolderGroups();
   const eligible = listQuery.data?.eligible_to_join ?? [];
+  // Only a successful answer counts as "nothing to offer"; a failed read
+  // records nothing and is asked again on the next load.
+  const answeredEmpty = listQuery.isSuccess && eligible.length === 0;
 
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -125,6 +186,13 @@ function EligibleCommunitiesModalInner({ onDismiss }: { onDismiss: () => void })
       setOpen(false);
     }
   }, [open, eligible.length, onDismiss]);
+
+  // After the auto-close above, in the same commit: when the last one was
+  // just joined, the dismissal is already written and this must not
+  // replace it (writeNoneEligible checks).
+  useEffect(() => {
+    if (answeredEmpty) onNoneEligible();
+  }, [answeredEmpty, onNoneEligible]);
 
   const handleDismiss = () => {
     setOpen(false);
