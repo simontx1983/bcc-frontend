@@ -12,7 +12,8 @@
  *
  * Fixtures only: a mocked session and a mocked holder-groups response.
  * `holder.reads` counts mounts of the holder-groups read: one per load that
- * asks the server.
+ * asks the server. `holder.cached` makes later mounts use the cached answer
+ * instead, as after an account switch without a page load.
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -60,19 +61,28 @@ const holder = vi.hoisted(() => ({
   eligible: null as unknown[] | null,
   isSuccess: true,
   reads: 0,
+  /**
+   * A mount from now on is served the answer already in the cache and
+   * doesn't read, as a fresh query would be. The list's key isn't split by
+   * viewer, so after an account switch that answer is the previous viewer's.
+   */
+  cached: false,
 }));
 
 vi.mock("@/hooks/useHolderGroups", async () => {
-  const { useEffect } = await import("react");
+  const { useEffect, useState } = await import("react");
   return {
     useMyHolderGroups: () => {
+      // Decided at mount, like React Query's `isFetchedAfterMount`.
+      const [fromCache] = useState(() => holder.cached);
       useEffect(() => {
-        holder.reads += 1;
-      }, []);
+        if (!fromCache) holder.reads += 1;
+      }, [fromCache]);
       return {
         data: holder.isSuccess ? { joined: [], eligible_to_join: holder.eligible ?? eligible } : undefined,
         isLoading: false,
         isSuccess: holder.isSuccess,
+        isFetchedAfterMount: !fromCache,
         error: null,
       };
     },
@@ -104,6 +114,7 @@ beforeEach(() => {
   holder.eligible = null;
   holder.isSuccess = true;
   holder.reads = 0;
+  holder.cached = false;
 });
 
 afterEach(() => {
@@ -241,6 +252,26 @@ describe("an empty answer is remembered for 30 minutes, per viewer", () => {
     signedIn("b");
     load();
     expect(holder.reads).toBe(2);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${T0}`);
+  });
+
+  it("an account switch without a page load doesn't file the first viewer's answer under the second", () => {
+    at(T0);
+    holder.eligible = [];
+    signedIn("a");
+    const view = render(<EligibleCommunitiesModal />);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe(`none:${T0}`);
+
+    // In place: no page load, so the second viewer's reader is first served
+    // the cached answer, which is the first viewer's.
+    holder.cached = true;
+    signedIn("b");
+    view.rerender(<EligibleCommunitiesModal />);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBeNull();
+
+    // Their own answer, on their next load, is recorded as usual.
+    holder.cached = false;
+    load();
     expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${T0}`);
   });
 

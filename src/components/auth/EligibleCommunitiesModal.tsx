@@ -150,7 +150,18 @@ export function EligibleCommunitiesModal() {
     setDismissed(true);
   };
 
-  return <EligibleCommunitiesModalInner onDismiss={handleDismiss} onNoneEligible={handleNoneEligible} />;
+  return (
+    <EligibleCommunitiesModalInner
+      // One reader per viewer. The list's query key isn't split by viewer,
+      // so after an account switch without a page load the reader would
+      // still hold the previous viewer's answer while `onNoneEligible` already
+      // writes under the new one's key. A new key remounts it, and the inner
+      // component then counts only an answer read after that mount.
+      key={String(scope)}
+      onDismiss={handleDismiss}
+      onNoneEligible={handleNoneEligible}
+    />
+  );
 }
 
 /**
@@ -167,9 +178,11 @@ function EligibleCommunitiesModalInner({
 }) {
   const listQuery = useMyHolderGroups();
   const eligible = listQuery.data?.eligible_to_join ?? [];
-  // Only a successful answer counts as "nothing to offer"; a failed read
-  // records nothing and is asked again on the next load.
-  const answeredEmpty = listQuery.isSuccess && eligible.length === 0;
+  // Only a successful answer read for THIS viewer counts as "nothing to
+  // offer": one read after this mount (the outer component keys it on the
+  // viewer), not a cached answer that may be the previous viewer's. A failed
+  // read records nothing and is asked again on the next load.
+  const answeredEmpty = listQuery.isSuccess && listQuery.isFetchedAfterMount && eligible.length === 0;
 
   const [open, setOpen] = useState(false);
   useEffect(() => {
