@@ -859,13 +859,15 @@
      bottom-slot panel (the suspension notice sets --bcc-bottom-reserve to
      its height), so the last content can always scroll clear of it. A
      spacer, not padding, so the column's own padding rules stay as they
-     are. 0 tall when nothing is there. */
+     are. 0 tall when nothing is there. BottomSlot publishes the height of
+     everything in the slot (the analytics banner too) as
+     --bcc-bottom-slot-h while it is occupied; the larger of the two wins. */
   .bcc-col-center::after,
   .bcc-detail-shell::after,
   .bcc-marketing-shell::after {
     content: "";
     display: block;
-    height: var(--bcc-bottom-reserve, 0px);
+    height: max(var(--bcc-bottom-reserve, 0px), var(--bcc-bottom-slot-h, 0px));
   }
   /* Center column inner content wrapper — constrains reading width */
   .bcc-col-center > div {

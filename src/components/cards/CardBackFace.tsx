@@ -17,7 +17,7 @@
  * move it.
  */
 
-import { figuresChainSlug, handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
+import { cardHeaderWord, figuresChainSlug, handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
@@ -63,7 +63,8 @@ export function CardBackFace({
             color: kindTextColor(card.card_kind),
           }}
         >
-          {card.card_kind}
+          {/* The same word as the front's header (HOLDER GROUP, CHAIN HALL, ...). */}
+          {cardHeaderWord(card)}
         </span>
       </div>
 

@@ -30,6 +30,14 @@
  * nothing until mounted, on the server and the first client render alike,
  * so hydration never sees a portal.
  *
+ * While the host holds anything, it publishes its height as
+ * `--bcc-bottom-slot-h` on <html>, and the scroll areas end with a spacer
+ * that tall (globals.css), so the last card on a short list can always
+ * scroll clear of it: an unanswered analytics banner used to cover the
+ * last card's Flip and Join/Watch buttons, with nothing left to scroll.
+ * The variable is removed with the host, so nothing is reserved while the
+ * slot is empty.
+ *
  * A portal moves its content to the END of the document for Tab order.
  * That's fine for four of the five: each was already mounted near the end
  * of the page. PostedNotice is the exception, and it bridges focus itself
@@ -40,6 +48,21 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export const BOTTOM_SLOT_HOST_ID = "bcc-bottom-slot";
+
+/** The space the scroll areas keep clear of the slot (read in globals.css). */
+export const BOTTOM_SLOT_HEIGHT_VAR = "--bcc-bottom-slot-h";
+/** The slot's largest distance from the viewport edge (desktop: 24px), so the spacer clears it. */
+const SLOT_EDGE_GAP_PX = 24;
+
+/** The observer that keeps the variable current, one per host. */
+const heightObservers = new WeakMap<HTMLElement, ResizeObserver>();
+
+function publishHostHeight(host: HTMLElement): void {
+  document.documentElement.style.setProperty(
+    BOTTOM_SLOT_HEIGHT_VAR,
+    `${Math.ceil(host.getBoundingClientRect().height) + SLOT_EDGE_GAP_PX}px`,
+  );
+}
 
 /** Above the mobile bottom nav; bottom centre on desktop. */
 export const BOTTOM_SLOT_HOST_CLASS =
@@ -52,6 +75,12 @@ function acquireHost(): HTMLElement {
     host.id = BOTTOM_SLOT_HOST_ID;
     host.className = BOTTOM_SLOT_HOST_CLASS;
     document.body.appendChild(host);
+    publishHostHeight(host);
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => publishHostHeight(host as HTMLElement));
+      observer.observe(host);
+      heightObservers.set(host, observer);
+    }
   }
   // The count lives on the element, not in module state, so a second
   // React root (or a hot reload) can't desync it.
@@ -62,7 +91,12 @@ function acquireHost(): HTMLElement {
 function releaseHost(host: HTMLElement): void {
   const left = Number(host.dataset["slots"] ?? "1") - 1;
   host.dataset["slots"] = String(left);
-  if (left <= 0) host.remove();
+  if (left <= 0) {
+    heightObservers.get(host)?.disconnect();
+    heightObservers.delete(host);
+    document.documentElement.style.removeProperty(BOTTOM_SLOT_HEIGHT_VAR);
+    host.remove();
+  }
 }
 
 export function BottomSlot({ children }: { children: ReactNode }) {
