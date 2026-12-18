@@ -13,7 +13,6 @@
 
 import { AuthorHoverPanel } from "@/components/identity/AuthorHoverPanel";
 import { useHovercard } from "@/hooks/useHovercard";
-import { usePrefetchUser } from "@/hooks/useUser";
 
 export function MentionHovercard({
   handle,
@@ -27,20 +26,16 @@ export function MentionHovercard({
   children: React.ReactNode;
 }) {
   const { open, coords, triggerRef, triggerHandlers, popoverHandlers } = useHovercard();
-  const prefetchUser = usePrefetchUser();
   const nameText =
     typeof displayName === "string" && displayName !== "" ? displayName : `@${handle}`;
 
-  const onEnter = () => {
-    prefetchUser(handle);
-    triggerHandlers.onMouseEnter();
-  };
-
+  // No read on pointer-enter: the card reads the profile once it opens
+  // (AuthorCard's `useUser`), so a pointer that only passes asks for nothing.
   return (
     <span
       ref={triggerRef}
       className="inline"
-      onMouseEnter={onEnter}
+      onMouseEnter={triggerHandlers.onMouseEnter}
       onMouseLeave={triggerHandlers.onMouseLeave}
     >
       {children}

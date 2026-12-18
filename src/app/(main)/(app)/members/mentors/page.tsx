@@ -21,8 +21,7 @@
  * state rather than mislabeling plain members as mentors.
  */
 
-import type { Route } from "next";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
@@ -54,8 +53,17 @@ function mentorsHref(page: number, q: string): string {
   return qs === "" ? "/members/mentors" : `/members/mentors?${qs}`;
 }
 
+/**
+ * Next keeps `useSearchParams` in step with `history.replaceState`, as on
+ * the validator directory. Going through the router instead asked the
+ * server for this page on every search term and page step, though the
+ * page renders in the browser and reads its rows itself.
+ */
+function replaceUrl(href: string): void {
+  window.history.replaceState(null, "", href);
+}
+
 function MentorsPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const urlPage = useMemo(() => {
@@ -82,10 +90,10 @@ function MentorsPageContent() {
     if (localQ === lastUrlQRef.current) return;
     const t = window.setTimeout(() => {
       lastUrlQRef.current = localQ;
-      router.replace(mentorsHref(1, localQ) as Route, { scroll: false });
+      replaceUrl(mentorsHref(1, localQ));
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [localQ, router]);
+  }, [localQ]);
 
   const query = useMembers({
     page: urlPage,
@@ -108,9 +116,7 @@ function MentorsPageContent() {
   }, [query.data]);
 
   const goToPage = (next: number) => {
-    router.replace(mentorsHref(next, urlQ) as Route, {
-      scroll: false,
-    });
+    replaceUrl(mentorsHref(next, urlQ));
   };
 
   // §21.4 — mentor semantics gate on the per-row field, never on the

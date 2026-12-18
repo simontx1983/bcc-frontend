@@ -15,7 +15,7 @@
  * handles all three.
  */
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
@@ -100,7 +100,6 @@ const TYPE_FILTER_LABEL: Record<MembersTypeFilter, string> = {
 };
 
 function MembersPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const urlPage = useMemo(() => {
@@ -137,7 +136,7 @@ function MembersPageContent() {
     if (localQ === lastUrlQRef.current) return;
     const t = window.setTimeout(() => {
       lastUrlQRef.current = localQ;
-      pushToUrl(router, {
+      pushToUrl({
         page: 1,
         q: localQ,
         type: urlType,
@@ -145,7 +144,7 @@ function MembersPageContent() {
       });
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [localQ, router, urlType, urlVerified]);
+  }, [localQ, urlType, urlVerified]);
 
   const query = useMembers({
     page: urlPage,
@@ -187,7 +186,7 @@ function MembersPageContent() {
   }, [query.data]);
 
   const goToPage = (next: number) => {
-    pushToUrl(router, {
+    pushToUrl({
       page: next,
       q: urlQ,
       type: urlType,
@@ -199,7 +198,7 @@ function MembersPageContent() {
   // to page 1 (a new filter set is a new view; landing on page 7 of
   // the previous filter would feel buggy).
   const setTypeFilter = (next: MembersTypeFilter | null) => {
-    pushToUrl(router, {
+    pushToUrl({
       page: 1,
       q: urlQ,
       type: next,
@@ -211,7 +210,7 @@ function MembersPageContent() {
     const next = urlVerified.includes(axis)
       ? urlVerified.filter((a) => a !== axis)
       : [...urlVerified, axis];
-    pushToUrl(router, {
+    pushToUrl({
       page: 1,
       q: urlQ,
       type: urlType,
@@ -221,7 +220,7 @@ function MembersPageContent() {
 
   const hasRefinement = urlVerified.length > 0;
   const clearRefinement = () => {
-    pushToUrl(router, {
+    pushToUrl({
       page: 1,
       q: urlQ,
       type: urlType,
@@ -656,10 +655,13 @@ interface UrlState {
   verified: MembersVerifiedAxis[];
 }
 
-function pushToUrl(
-  router: ReturnType<typeof useRouter>,
-  state: UrlState,
-): void {
+/**
+ * Next keeps `useSearchParams` in step with `history.replaceState`, as on
+ * the validator directory. Going through the router instead asked the
+ * server for this page on every search term, chip and page step, though
+ * the page renders in the browser and reads its rows itself.
+ */
+function pushToUrl(state: UrlState): void {
   const params = new URLSearchParams();
   if (state.page > 1) {
     params.set("page", String(state.page));
@@ -676,7 +678,7 @@ function pushToUrl(
     params.set("verified", [...state.verified].sort().join(","));
   }
   const qs = params.toString();
-  router.replace(qs !== "" ? `/members?${qs}` : "/members", { scroll: false });
+  window.history.replaceState(null, "", qs !== "" ? `/members?${qs}` : "/members");
 }
 
 export default function MembersPage() { return <Suspense><MembersPageContent /></Suspense>; }

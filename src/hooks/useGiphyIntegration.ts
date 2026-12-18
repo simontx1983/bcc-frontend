@@ -27,7 +27,7 @@ export function useGiphyIntegration(options: { enabled?: boolean } = {}) {
   const enabled = options.enabled ?? true;
   return useQuery<GiphyIntegrationConfig, BccApiError>({
     queryKey: GIPHY_INTEGRATION_QUERY_KEY,
-    queryFn:  () => getGiphyIntegration(),
+    queryFn:  ({ signal }) => getGiphyIntegration(signal),
     enabled,
     // Config is admin-set and stable across the session; refetch on
     // an arbitrarily long stale window. The server's max-age=300
@@ -35,6 +35,7 @@ export function useGiphyIntegration(options: { enabled?: boolean } = {}) {
     // forever.
     staleTime: 5 * 60 * 1000, // 5 min — matches server Cache-Control
     gcTime:    30 * 60 * 1000,
-    retry:     1,
+    // Retries follow the app default (`retryTransientRead`): once, and only
+    // when a second try can pass.
   });
 }

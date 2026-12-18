@@ -88,20 +88,18 @@ export function useComments(
     queryKey: commentsListQueryKey(feedId, sort),
     enabled: enabled && feedId !== "",
     initialPageParam: null,
+    // The signal aborts a page still loading when nothing waits for it any
+    // more (the drawer closed, or the sort changed).
     queryFn: ({ pageParam, signal }) =>
-      listComments({
-        feedId,
-        cursor: pageParam ?? undefined,
-        limit: PAGE_SIZE,
-        sort,
-      }).then((res) => {
-        // signal is forwarded by react-query for cancellation; the
-        // typed wrapper doesn't accept one yet, so we just return.
-        // The fetch itself is short-lived so cancellation cost is
-        // bounded if the user closes the drawer mid-flight.
-        void signal;
-        return res;
-      }),
+      listComments(
+        {
+          feedId,
+          cursor: pageParam ?? undefined,
+          limit: PAGE_SIZE,
+          sort,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     staleTime: 30_000,
     // Keep the current tab's rows on screen while a newly-selected sort
