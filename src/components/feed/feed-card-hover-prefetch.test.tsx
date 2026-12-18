@@ -138,6 +138,22 @@ describe("feed card hover prefetch", () => {
     expect(router.prefetch).toHaveBeenCalledTimes(1);
   });
 
+  it("a second pointer-enter with no leave keeps one wait, which a leave still cancels", async () => {
+    const { card } = renderCard();
+    fireEvent.mouseEnter(card);
+    await wait(100);
+    fireEvent.mouseEnter(card);
+    await wait(HOVER_PREFETCH_DWELL_MS);
+    expect(router.prefetch).toHaveBeenCalledTimes(1);
+
+    router.prefetch.mockClear();
+    fireEvent.mouseEnter(card);
+    fireEvent.mouseEnter(card);
+    fireEvent.mouseLeave(card);
+    await wait(1_000);
+    expect(router.prefetch).not.toHaveBeenCalled();
+  });
+
   it("a card that unmounts during the wait asks for nothing", async () => {
     const { card, unmount } = renderCard();
     fireEvent.mouseEnter(card);
