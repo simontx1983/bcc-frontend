@@ -14,9 +14,12 @@
  * request URL (a string matches when the URL contains it), and for a
  * same-origin request also against the pathname. So `/^\//` matches every
  * request to this site, relative or absolute, and nothing else: no
- * absolute URL starts with "/". The SDK's default also lists "localhost";
- * it is left out because it matches ANY URL containing that word, a
- * WordPress search for it included.
+ * absolute URL starts with "/". That is also what the SDK (10.75.2) does
+ * with no list at all; the list stays explicit so the choice is written
+ * down and tested, whatever a later SDK's default becomes. The list here
+ * used to start with "localhost" too, an older SDK default: it is gone
+ * because it matches ANY URL containing that word, a WordPress search for
+ * it included.
  *
  * The server and edge configs keep their own list. A request from the
  * Next server is not subject to CORS, so the headers cost nothing there.

@@ -47,7 +47,7 @@ describe("which requests carry the trace headers", () => {
     "https://cms.bluecollarcrypto.io/wp-json/bcc-trust/v1/device-fingerprint",
     "https://cms.bluecollarcrypto.io/wp-json/bcc-search/v1/search?q=atlas",
     "https://stage.cms.example.test/wp-json/bcc/v1/me/badges",
-    // A URL that merely CONTAINS "localhost" (the SDK default target).
+    // A URL that merely CONTAINS "localhost" (the old list's first entry).
     "https://cms.bluecollarcrypto.io/wp-json/bcc/v1/search?q=localhost",
   ])("the WordPress API, on the live site: never (%s)", (url) => {
     expect(attachesHeaders(url, SITE, BROWSER_TRACE_PROPAGATION_TARGETS)).toBe(false);

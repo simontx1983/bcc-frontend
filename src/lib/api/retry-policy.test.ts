@@ -48,6 +48,8 @@ describe("retryTransientRead: never retried", () => {
     ["403 bcc_blocked", apiError("bcc_blocked", 403)],
     ["403 profile_private", apiError("bcc_forbidden", 403, { reason: "profile_private" })],
     ["400 bcc_invalid_request", apiError("bcc_invalid_request", 400)],
+    // No refusing code, so only the status rule can stop it: pins `>= 400`.
+    ["400 WordPress's own rest_invalid_param", apiError("rest_invalid_param", 400)],
     ["409 bcc_conflict", apiError("bcc_conflict", 409)],
     ["422, a code this client does not know", apiError("bcc_future_code", 422)],
     ["403 from the host (HTML page)", apiError("bcc_invalid_response", 403)],

@@ -160,11 +160,12 @@ export function retryUnlessProfilePrivate(failureCount: number, err: unknown): b
 }
 
 /**
- * Pauses before each retry of a rate-limited read. bcc-trust #716 throttles
- * `GET /cards?q=` at 10 requests per 5 s per caller, so a 429 means "wait
- * for the window to roll", and the app-wide retry (once, after 1 s) would
- * usually land inside the same window and show a load failure. These add
- * up to 12 s: past two full windows.
+ * Pauses before each retry of a rate-limited read when the 429 names no
+ * wait (`retry_after_seconds`). bcc-trust #716 throttles `GET /cards?q=` at
+ * 10 requests per 5 s per caller, so a 429 means "wait for the window to
+ * roll". The reads behind such a limit (`retryRateLimitedRead`) get up to
+ * three retries at these pauses, which add up to 12 s: past two full
+ * windows. Any other read (`retryTransientRead`) gets one, after the first.
  */
 export const RATE_LIMIT_RETRY_DELAYS_MS: readonly number[] = [2_000, 4_000, 6_000];
 
