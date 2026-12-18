@@ -20,6 +20,9 @@
  * round-trip per page render for ~quarterly-changing data.
  */
 
+import { findWalletChain } from "@/lib/wallet/chain-catalog";
+import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
+
 export interface CommunityChainOption {
   /** `bcc_onchain_chains.slug` — the value sent to `/bcc/v1/groups`. */
   slug: string;
@@ -43,10 +46,16 @@ export const COMMUNITY_CHAIN_CATALOG: ReadonlyArray<CommunityChainOption> = [
 ];
 
 /**
- * A chain slug's display label from the catalog ("cosmos" → "Cosmos Hub"),
- * or null when the catalog has no entry. The ONE lookup; each caller picks
+ * A chain slug's display label ("cosmos" → "Cosmos Hub"), or null when
+ * none of the site's chain lists has it. The ONE lookup; each caller picks
  * its own fallback (the slug as sent, or upper-cased).
+ *
+ * The filter list above is only the 7 chains holder groups bind to, but a
+ * Hall exists for every indexed chain (Akash, THORChain, Cronos POS,
+ * Arbitrum, ...), so a name that is not in it comes from the validator
+ * pages' list, then the wallet picker's (the EVM chains), instead of
+ * showing the bare code. No new list: both already exist.
  */
 export function communityChainLabel(slug: string): string | null {
-  return COMMUNITY_CHAIN_CATALOG.find((o) => o.slug === slug)?.label ?? null;
+  return COMMUNITY_CHAIN_CATALOG.find((o) => o.slug === slug)?.label ?? validatorPageChainLabel(slug) ?? findWalletChain(slug)?.label ?? null;
 }
