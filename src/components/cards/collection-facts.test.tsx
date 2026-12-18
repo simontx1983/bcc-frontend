@@ -61,7 +61,7 @@ describe("collectionFacts: holders and supply, never market data", () => {
 
 describe("the community card's back", () => {
   it("shows HOLDERS and SUPPLY, and no price or market figure even when the server sends them", () => {
-    const { container } = render(<CommunityDossierBack dossier={dossier(stats())} />);
+    const { container } = render(<CommunityDossierBack dossier={dossier(stats())} requirementInStrip />);
     expect(screen.getByText("HOLDERS")).toBeInTheDocument();
     expect(screen.getByText("SUPPLY")).toBeInTheDocument();
     const text = container.textContent ?? "";
@@ -69,9 +69,24 @@ describe("the community card's back", () => {
     expect(text).not.toMatch(/0\.42 ETH|88 ETH|3%|5%/);
   });
 
-  it("keeps the holding requirement and the marketplace link", () => {
-    render(<CommunityDossierBack dossier={dossier(stats())} />);
+  it("keeps the marketplace link", () => {
+    render(<CommunityDossierBack dossier={dossier(stats())} requirementInStrip />);
     expect(screen.getByRole("link", { name: /View on Market/ })).toHaveAttribute("href", "https://market.example/c/smiths");
+  });
+
+  it("leaves the holding requirement to the strip when the strip says it", () => {
+    render(<CommunityDossierBack dossier={dossier(stats())} requirementInStrip />);
+    expect(screen.queryByText("Requires 1 NFT")).toBeNull();
+  });
+
+  it("says the holding requirement itself when the strip does not", () => {
+    render(<CommunityDossierBack dossier={dossier(stats())} requirementInStrip={false} />);
+    expect(screen.getAllByText("Requires 1 NFT")).toHaveLength(1);
+  });
+
+  it("says nothing about a requirement a collection does not have", () => {
+    render(<CommunityDossierBack dossier={dossier(stats({ min_balance_display: null }))} requirementInStrip={false} />);
+    expect(screen.queryByText(/Requires/)).toBeNull();
   });
 });
 

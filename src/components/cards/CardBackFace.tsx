@@ -20,7 +20,7 @@
 import { cardHeaderWord, figuresChainSlug, handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
-import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
+import { CardStandingStrip, standingStripShowsRequirement } from "@/components/cards/CardStandingStrip";
 import { CommunityDossierBack } from "@/components/cards/CommunityDossier";
 import { MemberDossierBack } from "@/components/cards/MemberDossier";
 import type { Card } from "@/lib/api/types";
@@ -126,7 +126,10 @@ export function CardBackFace({
           {card.card_kind === "member" && card.member_dossier != null ? (
             <MemberDossierBack dossier={card.member_dossier} />
           ) : card.card_kind === "community" && card.community_dossier != null ? (
-            <CommunityDossierBack dossier={card.community_dossier} />
+            <CommunityDossierBack
+              dossier={card.community_dossier}
+              requirementInStrip={standingStripShowsRequirement(card)}
+            />
           ) : (
             // A column, so the figures can share the room left under the
             // heading (see .bcc-card-back-rows).

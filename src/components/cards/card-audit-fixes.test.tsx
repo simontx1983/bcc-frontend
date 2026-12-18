@@ -5,7 +5,8 @@
  *    hit-test a turned-over, tilted card, so the first click on "Front"
  *    often landed on the outer frame);
  *  - the back's title is the front's word (HOLDER GROUP, CHAIN HALL, ...);
- *  - "Requires 1 NFT" is said once on a back, by the standing strip.
+ *  - "Requires 1 NFT" is said exactly once on a back: by the standing strip
+ *    when it leads there, by the collection block when it does not.
  */
 
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
@@ -194,9 +195,25 @@ describe("a community card's back", () => {
     expect((back().querySelector(".bcc-stencil")?.textContent ?? "").trim().toLowerCase()).toBe("community");
   });
 
-  it('says "Requires 1 NFT" once on the back (the strip), not twice', () => {
+  it('says "Requires 1 NFT" once on the back, in the strip, when the strip leads with it', () => {
     render(<CardFactory card={nftCard()} />);
     expect(within(back()).getAllByText("Requires 1 NFT")).toHaveLength(1);
     expect(back().querySelector(".bcc-card-standing")?.textContent).toContain("Requires 1 NFT");
+  });
+
+  it('says it once, in the collection block, when an alarm takes the strip', () => {
+    render(<CardFactory card={{ ...nftCard(), flags: ["suspended"] } as Card} />);
+    const strip = back().querySelector(".bcc-card-standing");
+    expect(strip?.textContent).toContain("Suspended");
+    expect(strip?.textContent).not.toContain("Requires 1 NFT");
+    expect(within(back()).getAllByText("Requires 1 NFT")).toHaveLength(1);
+  });
+
+  it('says it once, in the collection block, to a member (the strip shows no barrier to one)', () => {
+    const card = nftCard();
+    const dossier = { ...card.community_dossier, viewer_is_member: true } as Card["community_dossier"];
+    render(<CardFactory card={{ ...card, community_dossier: dossier } as Card} />);
+    expect(back().querySelector(".bcc-card-standing")?.textContent).not.toContain("Requires 1 NFT");
+    expect(within(back()).getAllByText("Requires 1 NFT")).toHaveLength(1);
   });
 });
