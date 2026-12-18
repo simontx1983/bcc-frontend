@@ -12,7 +12,8 @@
  * back, just with permissions locked.
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetch, bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type { CardsListQueryParams, CardsListResponse } from "@/lib/api/types";
 
 function cardsListPath(params: CardsListQueryParams): string {
@@ -70,4 +71,12 @@ export function getCardsList(
  */
 export function getCardsListAnon(params: CardsListQueryParams, revalidate: number): Promise<CardsListResponse> {
   return bccFetch<CardsListResponse>(cardsListPath(params), { method: "GET", token: null, revalidate });
+}
+
+/** The same read as a seed (`anon-seed.ts`): the page, with how old the shared copy is. */
+export function getCardsListAnonSeed(
+  params: CardsListQueryParams,
+  revalidate: number,
+): Promise<AnonSeed<CardsListResponse>> {
+  return bccFetchAnonSeed<CardsListResponse>(cardsListPath(params), revalidate);
 }

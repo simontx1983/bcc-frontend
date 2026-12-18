@@ -17,25 +17,23 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, type AnonSeed } from "@/lib/api/anon-seed";
 import { getTrendingHashtags, TRENDING_HASHTAGS_LIMIT } from "@/lib/api/hashtags-endpoints";
 import type { TrendingHashtagsResponse } from "@/lib/api/types";
 
 export const TRENDING_HASHTAGS_QUERY_KEY = ["hashtags", "trending"] as const;
 
-/** The list as the server read it. `updatedAt` is when the server's read
- * started, and staleness counts from it, not from when the page opened. The
- * read may be answered from the shared copy (300 s, served stale while it
- * refreshes), so the list can be older than its stamp. */
-export interface TrendingHashtagsSeed {
-  data: TrendingHashtagsResponse;
-  updatedAt: number;
-}
+/** The list as the server read it, with how old the shared copy is
+ * (`lib/api/anon-seed`): staleness counts from when the copy was read, not
+ * from when the page opened, and the browser trusts it for the copy's
+ * window (300 s). */
+export type TrendingHashtagsSeed = AnonSeed<TrendingHashtagsResponse>;
 
 export function useTrendingHashtags(seed?: TrendingHashtagsSeed) {
   return useQuery<TrendingHashtagsResponse>({
     queryKey: TRENDING_HASHTAGS_QUERY_KEY,
     queryFn: ({ signal }) => getTrendingHashtags(TRENDING_HASHTAGS_LIMIT, signal),
     staleTime: 5 * 60_000,
-    ...(seed !== undefined ? { initialData: seed.data, initialDataUpdatedAt: seed.updatedAt } : {}),
+    ...anonSeedQueryOptions(seed),
   });
 }

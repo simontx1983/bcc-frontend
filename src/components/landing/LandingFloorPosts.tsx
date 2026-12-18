@@ -18,7 +18,7 @@ import { getServerSession } from "next-auth";
 import { LandingFloorPeek, LandingFloorPeekSkeleton } from "@/components/landing/LandingFloorPeek";
 import type { HotFeedPeekSeed } from "@/hooks/useFeed";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { getHotFeedPeekAnon } from "@/lib/api/feed-endpoints";
+import { getHotFeedPeekAnonSeed } from "@/lib/api/feed-endpoints";
 import { authOptions } from "@/lib/auth";
 
 export const PEEK_COUNT = 3;
@@ -26,9 +26,8 @@ export const PEEK_COUNT = 3;
 async function readSeed(): Promise<HotFeedPeekSeed | undefined> {
   if ((await getServerSession(authOptions)) !== null) return undefined;
   try {
-    const updatedAt = Date.now();
-    const data = await getHotFeedPeekAnon(PEEK_COUNT, ANON_SSR_REVALIDATE_SECONDS);
-    return Array.isArray(data?.items) ? { data, updatedAt } : undefined;
+    const seed = await getHotFeedPeekAnonSeed(PEEK_COUNT, ANON_SSR_REVALIDATE_SECONDS);
+    return Array.isArray(seed.data?.items) ? seed : undefined;
   } catch {
     return undefined;
   }

@@ -61,10 +61,12 @@ import { isProfilePrivate } from "@/lib/api/errors";
 import { getMeReliability } from "@/lib/api/me-reliability-endpoints";
 import { getUser } from "@/lib/api/user-endpoints";
 import {
-  getAttestationRosterAnon,
+  getAttestationRosterAnonSeed,
   PROFILE_ROSTER_PARAMS,
 } from "@/lib/api/attestations-endpoints";
+import { getUserActivityAnonSeed } from "@/lib/api/user-activity-endpoints";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
+import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
@@ -266,19 +268,38 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   let rosterSeed: RosterSeed | undefined;
   if (session === null && requested["tab"] === "backing") {
     try {
-      const fetchedAt = Date.now();
-      const data = await getAttestationRosterAnon(
+      // The seed carries when the shared copy was read and how old it is
+      // (`lib/api/anon-seed`): initialData alone would restart the hook's
+      // staleTime on the client and let a shared copy look fresh.
+      rosterSeed = await getAttestationRosterAnonSeed(
         "user_profile",
         profile.user_id,
         PROFILE_ROSTER_PARAMS,
         ANON_SSR_REVALIDATE_SECONDS,
       );
-      // The real read time, not now: initialData alone would restart the
-      // hook 30s staleTime on the client and let a cached-60s payload look
-      // permanently fresh.
-      rosterSeed = { data, updatedAt: fetchedAt };
     } catch {
       rosterSeed = undefined;
+    }
+  }
+
+  // Activity is where every visitor lands, so a signed-out visit to it
+  // carries the wall's first page too: the same token-less shared read, and
+  // only for viewers who are themselves anonymous, for the same two reasons
+  // as the roster above. A wall a guest may not read is refused by the
+  // server, so there is no seed; on that or any other failure the panel
+  // reads in the browser as it always did.
+  let activitySeed: UserActivitySeed | undefined;
+  if (
+    session === null &&
+    (requested["tab"] === undefined || requested["tab"] === "activity")
+  ) {
+    try {
+      activitySeed = await getUserActivityAnonSeed(
+        profile.handle,
+        ANON_SSR_REVALIDATE_SECONDS,
+      );
+    } catch {
+      activitySeed = undefined;
     }
   }
 
@@ -420,6 +441,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               receivedCount={profile.counts.reviews_received}
               writtenCount={profile.counts.reviews_written}
               {...(rosterSeed !== undefined ? { rosterSeed } : {})}
+              {...(activitySeed !== undefined ? { activitySeed } : {})}
               // Owner-only Account tab needs the signed-in address for the
               // change-email form. Forwarded only to the owner.
               viewerEmail={

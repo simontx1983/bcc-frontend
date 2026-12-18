@@ -26,7 +26,7 @@ import { tokenFromSession } from "@/lib/api/client";
 import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import {
-  getAttestationRosterAnon,
+  getAttestationRosterAnonSeed,
   PROFILE_ROSTER_PARAMS,
 } from "@/lib/api/attestations-endpoints";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
@@ -95,17 +95,15 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
   let rosterSeed: RosterSeed | undefined;
   if (session === null) {
     try {
-      const fetchedAt = Date.now();
-      const data = await getAttestationRosterAnon(
+      // The seed carries when the shared copy was read and how old it is
+      // (`lib/api/anon-seed`): initialData alone would restart the hook's
+      // staleTime on the client and let a shared copy look fresh.
+      rosterSeed = await getAttestationRosterAnonSeed(
         "validator_card",
         card.id,
         PROFILE_ROSTER_PARAMS,
         ANON_SSR_REVALIDATE_SECONDS,
       );
-      // The real read time, not now: initialData alone would restart the
-      // hook's 30s staleTime on the client and let a payload cached for 60s
-      // look permanently fresh.
-      rosterSeed = { data, updatedAt: fetchedAt };
     } catch {
       rosterSeed = undefined;
     }

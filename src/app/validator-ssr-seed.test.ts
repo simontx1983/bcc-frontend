@@ -37,6 +37,7 @@ const PAGE = read("src/app/(main)/(app)/v/[slug]/page.tsx");
 const PROFILE = read("src/components/entity/EntityProfile.tsx");
 const ROSTER = read("src/components/profile/AttestationRoster.tsx");
 const HOOK = read("src/hooks/useAttestationRoster.ts");
+const SEED = read("src/lib/api/anon-seed.ts");
 const ENDPOINTS = read("src/lib/api/attestations-endpoints.ts");
 
 /** The seed block, isolated so the assertions cannot drift onto other code. */
@@ -51,7 +52,7 @@ describe("authenticated data cannot enter the shared anonymous cache", () => {
   });
 
   it("reads through the token-less anonymous endpoint", () => {
-    expect(SEED_BLOCK).toContain("getAttestationRosterAnon(");
+    expect(SEED_BLOCK).toContain("getAttestationRosterAnonSeed(");
     // The page must not reach for the authed reader on this path.
     expect(code(SEED_BLOCK)).not.toContain("getAttestationRoster(");
     expect(code(SEED_BLOCK)).not.toContain("token");
@@ -59,7 +60,7 @@ describe("authenticated data cannot enter the shared anonymous cache", () => {
 
   it("the anonymous endpoint still has no token parameter to get wrong", () => {
     const fn = ENDPOINTS.slice(
-      ENDPOINTS.indexOf("export function getAttestationRosterAnon("),
+      ENDPOINTS.indexOf("export function getAttestationRosterAnonSeed("),
     );
     expect(fn.slice(0, fn.indexOf("}"))).not.toContain("token");
   });
@@ -101,13 +102,14 @@ describe("an unseeded loading state must not claim there are no attestations", (
   });
 
   it("carries initialDataUpdatedAt, not initialData alone", () => {
-    expect(HOOK).toContain("initialData: seed.data");
-    expect(HOOK).toContain("initialDataUpdatedAt: seed.updatedAt");
-    // Timestamp taken BEFORE the await, so it is the real read time and the
-    // 30s staleTime is measured from when the data was actually read.
-    expect(SEED_BLOCK).toMatch(
-      /const fetchedAt = Date\.now\(\);[\s\S]{0,400}?await getAttestationRosterAnon/,
-    );
+    // The seed is the shared copy with its read time and age
+    // (lib/api/anon-seed), so staleness is measured from when the copy was
+    // read; anon-seed.test.ts and anon-read-cache.test.ts pin the values.
+    expect(HOOK).toContain("...anonSeedQueryOptions(seed)");
+    expect(SEED).toContain("initialData: seed.data");
+    expect(SEED).toContain("initialDataUpdatedAt: () => seedUpdatedAt(seed)");
+    expect(SEED_BLOCK).toContain("rosterSeed = await getAttestationRosterAnonSeed(");
+    expect(ENDPOINTS).toContain("bccFetchAnonSeed<AttestationRosterResponse>(rosterPath(");
   });
 });
 

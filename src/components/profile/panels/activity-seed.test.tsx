@@ -1,0 +1,172 @@
+/**
+ * A signed-out visitor's Activity tab starts from the server's read.
+ *
+ * The profile page reads the wall's first page for a guest (`/u/[handle]`,
+ * `getUserActivityAnonSeed`) and hands it down: ProfileTabs → ActivityPanel →
+ * useUserActivity, which seeds its infinite query. These tests run that real
+ * chain and the real query cache; only the wire and the other tabs' panels
+ * are faked.
+ *
+ *   - A seed inside its window is the wall: the browser does not read it.
+ *   - Load more goes on from the seed's own cursor.
+ *   - A seed past its window shows, then is read again in the browser.
+ *   - A wall that turned private since the server's read is withdrawn when
+ *     the browser's read is refused.
+ *   - No seed: the browser reads, as before.
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { toAnonSeed, type AnonSeed } from "@/lib/api/anon-seed";
+import { BccApiError, type ApiErrorBody, type FeedResponse } from "@/lib/api/types";
+import type * as UserActivityEndpoints from "@/lib/api/user-activity-endpoints";
+
+const api = vi.hoisted(() => ({ getUserActivity: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("") }));
+vi.mock("next/dynamic", () => ({
+  default: () => {
+    const Stub = () => <div data-testid="lazy-panel" />;
+    Stub.displayName = "LazyPanelStub";
+    return Stub;
+  },
+}));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
+vi.mock("@/lib/api/user-activity-endpoints", async (importOriginal) => ({
+  ...(await importOriginal<typeof UserActivityEndpoints>()),
+  getUserActivity: (...args: unknown[]) => api.getUserActivity(...args),
+}));
+
+function stub(testId: string) {
+  const S = () => <div data-testid={testId} />;
+  S.displayName = testId;
+  return S;
+}
+
+// The other tabs, and what a wall row looks like, are not under test.
+vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("panel-reviews") }));
+vi.mock("@/components/profile/panels/BackingPanel", () => ({ BackingPanel: stub("panel-backing") }));
+vi.mock("@/components/profile/panels/DisputesPanel", () => ({ DisputesPanel: stub("panel-disputes") }));
+vi.mock("@/components/profile/panels/GroupsPanel", () => ({ GroupsPanel: stub("panel-groups") }));
+vi.mock("@/components/profile/panels/PhotosPanel", () => ({ PhotosPanel: stub("panel-photos") }));
+vi.mock("@/components/profile/panels/ProfileEditPanel", () => ({ ProfileEditPanel: stub("panel-profile") }));
+vi.mock("@/components/profile/panels/ReviewsPanel", () => ({ ReviewsPanel: stub("panel-written") }));
+vi.mock("@/components/profile/panels/SetupPanel", () => ({ SetupPanel: stub("panel-setup") }));
+vi.mock("@/components/profile/panels/WatchingPanel", () => ({ WatchingPanel: stub("panel-watching") }));
+vi.mock("@/components/composer/Composer", () => ({ Composer: () => null }));
+vi.mock("@/components/profile/LivingHeader", () => ({ LivingHeader: () => null }));
+vi.mock("@/components/feed/FeedItemCard", () => ({
+  FeedItemCard: ({ item }: { item: { body: { text: string } } }) => <article>{item.body.text}</article>,
+}));
+
+const { ProfileTabs } = await import("@/components/profile/ProfileTabs");
+
+function wall(texts: string[], nextCursor: string | null = null): FeedResponse {
+  return {
+    items: texts.map((text) => ({ id: `feed_${text}`, body: { text } })),
+    pagination: { next_cursor: nextCursor, has_more: nextCursor !== null },
+  } as unknown as FeedResponse;
+}
+
+/** A guest's copy of the wall, read `ageMs` ago, from the 60 s shared cache. */
+function seed(data: FeedResponse, ageMs = 0): AnonSeed<FeedResponse> {
+  return toAnonSeed(data, Date.now() - ageMs, 60);
+}
+
+function guestTabs(activitySeed?: AnonSeed<FeedResponse>) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <ProfileTabs
+        handle="dana"
+        displayName="Dana"
+        targetUserId={42}
+        reputationScore={50}
+        profile={{ handle: "dana", display_name: "Dana", user_id: 42, bio: "" } as never}
+        receivedCount={0}
+        writtenCount={0}
+        {...(activitySeed !== undefined ? { activitySeed } : {})}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+const firstPage = (call: unknown[] | undefined) => call?.slice(0, 2);
+
+beforeAll(() => {
+  // The tab strip reads the reduced-motion setting on mount, and jsdom has
+  // no matchMedia. Same stub the sibling ProfileTabs tests use.
+  window.matchMedia = ((q: string) => ({
+    matches: false,
+    media: q,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  Element.prototype.scrollIntoView = () => {};
+});
+
+beforeEach(() => {
+  api.getUserActivity.mockReset();
+  api.getUserActivity.mockResolvedValue(wall(["From the browser"]));
+});
+afterEach(cleanup);
+
+describe("a guest's Activity tab with the server's read", () => {
+  it("shows the server's first page, and the browser does not read it again", async () => {
+    guestTabs(seed(wall(["Upgraded the relay", "Second post"])));
+    expect(screen.getByText("Upgraded the relay")).toBeInTheDocument();
+    expect(screen.getByText("Second post")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.getUserActivity).not.toHaveBeenCalled();
+  });
+
+  it("trusts it for its own window (60 s), past the hook's 30 s", async () => {
+    guestTabs(seed(wall(["Upgraded the relay"]), 45_000));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.getUserActivity).not.toHaveBeenCalled();
+  });
+
+  it("Load more goes on from the seed's own cursor", async () => {
+    guestTabs(seed(wall(["Upgraded the relay"], "c2")));
+    api.getUserActivity.mockResolvedValue(wall(["Older post"]));
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Older post")).toBeInTheDocument();
+    expect(screen.getByText("Upgraded the relay")).toBeInTheDocument();
+    expect(firstPage(api.getUserActivity.mock.calls[0])).toEqual(["dana", { cursor: "c2", limit: 20 }]);
+  });
+
+  it("past its window: shown, then read again in the browser", async () => {
+    guestTabs(seed(wall(["Upgraded the relay"]), 61_000));
+    expect(screen.getByText("Upgraded the relay")).toBeInTheDocument();
+    expect(await screen.findByText("From the browser")).toBeInTheDocument();
+    expect(api.getUserActivity).toHaveBeenCalledTimes(1);
+    expect(firstPage(api.getUserActivity.mock.calls[0])).toEqual(["dana", { cursor: null, limit: 20 }]);
+  });
+
+  it("a wall made private since the server's read: the refused browser read takes the rows away", async () => {
+    const body: ApiErrorBody = {
+      error: { code: "bcc_forbidden", message: "x", status: 403, data: { reason: "profile_private" } },
+      _meta: {} as ApiErrorBody["_meta"],
+    };
+    api.getUserActivity.mockRejectedValue(new BccApiError("bcc_forbidden", "x", 403, body));
+    guestTabs(seed(wall(["Upgraded the relay"]), 61_000));
+    expect(screen.getByText("Upgraded the relay")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Upgraded the relay")).toBeNull());
+    expect(api.getUserActivity).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("no server read (a member, another tab, or a failed read)", () => {
+  it("the browser reads the first page, as before", async () => {
+    guestTabs();
+    expect(await screen.findByText("From the browser")).toBeInTheDocument();
+    expect(api.getUserActivity).toHaveBeenCalledTimes(1);
+    expect(firstPage(api.getUserActivity.mock.calls[0])).toEqual(["dana", { cursor: null, limit: 20 }]);
+  });
+});

@@ -17,10 +17,12 @@ import { resolve } from "node:path";
 import { isValidElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as AttestationEndpoints from "@/lib/api/attestations-endpoints";
+import type * as UserActivityEndpoints from "@/lib/api/user-activity-endpoints";
+import { toAnonSeed } from "@/lib/api/anon-seed";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 const getUser = vi.hoisted(() => vi.fn());
-const secondary = vi.hoisted(() => ({ reliability: vi.fn(), roster: vi.fn() }));
+const secondary = vi.hoisted(() => ({ reliability: vi.fn(), roster: vi.fn(), activity: vi.fn() }));
 
 vi.mock("next-auth", () => ({ getServerSession: async () => session.current }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
@@ -30,7 +32,11 @@ vi.mock("@/lib/api/me-reliability-endpoints", () => ({
 }));
 vi.mock("@/lib/api/attestations-endpoints", async (importOriginal) => ({
   ...await importOriginal<typeof AttestationEndpoints>(),
-  getAttestationRosterAnon: secondary.roster,
+  getAttestationRosterAnonSeed: secondary.roster,
+}));
+vi.mock("@/lib/api/user-activity-endpoints", async (importOriginal) => ({
+  ...await importOriginal<typeof UserActivityEndpoints>(),
+  getUserActivityAnonSeed: secondary.activity,
 }));
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
@@ -53,6 +59,7 @@ afterEach(() => {
   getUser.mockReset();
   secondary.reliability.mockReset();
   secondary.roster.mockReset();
+  secondary.activity.mockReset();
   session.current = null;
 });
 
@@ -128,15 +135,53 @@ describe("inactive profile sections do not hold up Activity", () => {
   });
 
   it("seeds anonymous direct Backing links, keeping the public cache out of authenticated views", async () => {
-    const roster = { items: [] };
-    secondary.roster.mockResolvedValue(roster);
+    const seed = toAnonSeed({ items: [] }, Date.now(), 60);
+    secondary.roster.mockResolvedValue(seed);
     const tabs = findAll(await renderTree({ tab: "backing" }), ProfileTabs);
     expect(secondary.roster).toHaveBeenCalledTimes(1);
-    expect(tabs[0]?.props["rosterSeed"]).toEqual({ data: roster, updatedAt: expect.any(Number) });
+    expect(tabs[0]?.props["rosterSeed"]).toBe(seed);
+    expect(secondary.activity).not.toHaveBeenCalled();
     secondary.roster.mockClear();
     signedInAs("bob");
     await renderTree({ tab: "backing" });
     expect(secondary.roster).not.toHaveBeenCalled();
+  });
+});
+
+describe("a signed-out visit to Activity carries the wall's first page", () => {
+  const seed = () => toAnonSeed({ items: [], pagination: { next_cursor: null, has_more: false } }, Date.now(), 60);
+
+  it.each([
+    ["the default tab", {}],
+    ["a direct Activity link", { tab: "activity" }],
+  ])("%s: one shared read of the canonical handle's wall, handed to the tabs", async (_label, query) => {
+    const activity = seed();
+    secondary.activity.mockResolvedValue(activity);
+    const tabs = findAll(await renderTree(query), ProfileTabs);
+    expect(secondary.activity.mock.calls).toEqual([["alice", 60]]);
+    expect(tabs[0]?.props["activitySeed"]).toBe(activity);
+  });
+
+  it.each([
+    ["the owner", "alice"],
+    ["another member", "bob"],
+  ])("%s: no shared read, the panel reads as them", async (_label, viewer) => {
+    signedInAs(viewer);
+    const tabs = findAll(await renderTree(), ProfileTabs);
+    expect(secondary.activity).not.toHaveBeenCalled();
+    expect(tabs[0]?.props).not.toHaveProperty("activitySeed");
+  });
+
+  it("another tab: no read", async () => {
+    await renderTree({ tab: "photos" });
+    expect(secondary.activity).not.toHaveBeenCalled();
+  });
+
+  it("a refused or failed read: no seed, and the profile still renders", async () => {
+    secondary.activity.mockRejectedValue(new Error("refused"));
+    const tabs = findAll(await renderTree(), ProfileTabs);
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0]?.props).not.toHaveProperty("activitySeed");
   });
 });
 

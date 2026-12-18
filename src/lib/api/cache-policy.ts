@@ -11,6 +11,10 @@
  * replaces the saved copy within a window (Next's own fetch cache would
  * not store it). See `lib/api/client.ts` (`revalidate` on RequestOptions).
  *
+ * A window is not the most a copy can age. While WordPress answers, a copy
+ * is served at most two windows old, and during an outage the last good
+ * copy is served (`anon-read-cache.ts`, "How old a served copy can be").
+ *
  * Why these numbers:
  *   - ANON_SSR_REVALIDATE_SECONDS mirrors the backend's existing ~30s
  *     per-viewer view-model cache; 60s here keeps the Vercel→WP round-trip

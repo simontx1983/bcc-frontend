@@ -20,6 +20,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, type AnonSeed } from "@/lib/api/anon-seed";
 import { getMembers } from "@/lib/api/members-endpoints";
 import type {
   BccApiError,
@@ -34,17 +35,12 @@ export const MEMBERS_QUERY_KEY_ROOT = ["members"] as const;
 
 /**
  * The unfiltered first page as the server read it, with the page size it is
- * for. `updatedAt` is when the server's read started, and staleness counts
- * from it, not from when the page opened. The read may be answered from the
- * shared anonymous copy (60 s), which is served stale while it refreshes in
- * the background, so the list can be older than its stamp: up to about a
- * minute under steady traffic, and however old the copy is for the first
- * visitor after a quiet spell.
+ * for and how old the shared anonymous copy is (`lib/api/anon-seed`):
+ * staleness counts from when the copy was read, not from when the page
+ * opened, and the browser trusts it for the copy's window (60 s).
  */
-export interface MembersSeed {
+export interface MembersSeed extends AnonSeed<MembersResponse> {
   perPage: number;
-  data: MembersResponse;
-  updatedAt: number;
 }
 
 export interface UseMembersOptions {
@@ -115,6 +111,6 @@ export function useMembers(options: UseMembersOptions = {}) {
     ...(options.keepPreviousData === true
       ? { placeholderData: keepPreviousData }
       : {}),
-    ...(seed !== undefined ? { initialData: seed.data, initialDataUpdatedAt: seed.updatedAt } : {}),
+    ...anonSeedQueryOptions(seed),
   });
 }

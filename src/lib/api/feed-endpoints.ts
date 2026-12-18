@@ -11,7 +11,8 @@
  * passes the same cursor back as the `cursor` query param.
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetch, bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type { FeedItem, FeedResponse, FeedScope } from "@/lib/api/types";
 
 export interface FeedQueryParams {
@@ -57,10 +58,11 @@ export function getHotFeedPeek(count: number, signal?: AbortSignal): Promise<Fee
 /**
  * ANONYMOUS server-side read of the same peek, so the posts are in the
  * landing page's HTML. It takes no token: the answer goes into a Data Cache
- * entry every signed-out reader shares.
+ * entry every signed-out reader shares. A seed (`anon-seed.ts`): the posts,
+ * with how old the shared copy is.
  */
-export function getHotFeedPeekAnon(count: number, revalidate: number): Promise<FeedResponse> {
-  return bccFetch<FeedResponse>(hotFeedPeekPath(count), { method: "GET", token: null, revalidate });
+export function getHotFeedPeekAnonSeed(count: number, revalidate: number): Promise<AnonSeed<FeedResponse>> {
+  return bccFetchAnonSeed<FeedResponse>(hotFeedPeekPath(count), revalidate);
 }
 
 /**

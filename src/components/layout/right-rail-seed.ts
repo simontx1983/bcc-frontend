@@ -31,8 +31,8 @@
 import type { MembersSeed } from "@/hooks/useMembers";
 import type { TrendingHashtagsSeed } from "@/hooks/useTrendingHashtags";
 import { ANON_SSR_REVALIDATE_SECONDS, TRENDING_HASHTAGS_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { getTrendingHashtagsAnon, TRENDING_HASHTAGS_LIMIT } from "@/lib/api/hashtags-endpoints";
-import { getMembersAnon } from "@/lib/api/members-endpoints";
+import { getTrendingHashtagsAnonSeed, TRENDING_HASHTAGS_LIMIT } from "@/lib/api/hashtags-endpoints";
+import { getMembersAnonSeed } from "@/lib/api/members-endpoints";
 
 /** How many newest members the rail shows. The widget and the seed agree. */
 export const NEWEST_MEMBERS_COUNT = 5;
@@ -72,29 +72,26 @@ export async function withinDeadline<T>(read: () => Promise<T>, ms: number): Pro
 }
 
 /*
- * Each seed is stamped when its read STARTS, and the stamp can't say more:
- * the shared copy is stale-while-revalidate, so it may answer with a copy
- * older than its window (trending 300 s, members 60 s). Under steady traffic
- * that is at most one window. After a quiet spell longer than the window,
- * the first hard load gets the copy from before the spell, however old, and
- * the browser treats it as fresh for its staleTime (trending 5 min, members
- * 30 s) while the shared copy refreshes for the next visitor.
+ * Each seed carries when its shared copy was read from WordPress and how old
+ * it was at render (`lib/api/anon-seed`), and the browser trusts it for one
+ * window (trending 300 s, members 60 s) from that read. The shared copy is
+ * at most two windows old while WordPress answers: past that (a quiet
+ * spell) the read waits for a fresh one, and while WordPress is down it
+ * serves the last good copy, as before (`lib/api/anon-read-cache`).
  */
 
 export function readTrendingHashtagsSeed(): Promise<TrendingHashtagsSeed | undefined> {
   return withinDeadline(async () => {
-    const updatedAt = Date.now();
-    const data = await getTrendingHashtagsAnon(TRENDING_HASHTAGS_LIMIT, TRENDING_HASHTAGS_REVALIDATE_SECONDS);
-    return Array.isArray(data?.items) ? { data, updatedAt } : undefined;
+    const seed = await getTrendingHashtagsAnonSeed(TRENDING_HASHTAGS_LIMIT, TRENDING_HASHTAGS_REVALIDATE_SECONDS);
+    return Array.isArray(seed.data?.items) ? seed : undefined;
   }, SEED_DEADLINE_MS);
 }
 
 export function readNewestMembersSeed(): Promise<MembersSeed | undefined> {
   return withinDeadline(async () => {
-    const updatedAt = Date.now();
-    const data = await getMembersAnon({ page: 1, perPage: NEWEST_MEMBERS_COUNT }, ANON_SSR_REVALIDATE_SECONDS);
-    return Array.isArray(data?.items) && data.pagination != null
-      ? { perPage: NEWEST_MEMBERS_COUNT, data, updatedAt }
+    const seed = await getMembersAnonSeed({ page: 1, perPage: NEWEST_MEMBERS_COUNT }, ANON_SSR_REVALIDATE_SECONDS);
+    return Array.isArray(seed.data?.items) && seed.data.pagination != null
+      ? { ...seed, perPage: NEWEST_MEMBERS_COUNT }
       : undefined;
   }, SEED_DEADLINE_MS);
 }

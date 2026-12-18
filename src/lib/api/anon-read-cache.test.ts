@@ -54,11 +54,17 @@ import { BccApiError } from "@/lib/api/types";
 
 // ── The counting origin ───────────────────────────────────────────────
 
-type Answer = { status: number; body: unknown } | "network-error" | "html";
+/** `hang-direct`: a direct read (it carries a signal) hangs until aborted;
+ * Next's refresh (it never does) fails at once, as a network error. */
+type Answer = { status: number; body: unknown } | "network-error" | "html" | "hang-direct";
 
 const origin = {
   answers: new Map<string, Answer>(),
-  reads: [] as Array<{ url: string; authorization: string | null }>,
+  /** `direct`: the read carried an abort signal, which only a direct read
+   * does (Next drops the signal from its own refresh). */
+  reads: [] as Array<{ url: string; authorization: string | null; direct: boolean }>,
+  /** While set, direct reads wait for it before answering. */
+  hold: null as Promise<void> | null,
 };
 
 function ok(data: unknown): Answer {
@@ -68,12 +74,20 @@ function fail(status: number, code = "bcc_not_found"): Answer {
   return { status, body: { error: { code, message: `${code} (${status})`, status }, _meta: {} } };
 }
 
-function originFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+async function originFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
   const auth = new Headers(init?.headers).get("authorization");
-  origin.reads.push({ url, authorization: auth });
+  const signal = init?.signal ?? null;
+  origin.reads.push({ url, authorization: auth, direct: signal !== null });
+  if (signal !== null && origin.hold !== null) await origin.hold;
   const answer = origin.answers.get(url);
   if (answer === undefined) throw new Error(`origin has no answer for ${url}`);
+  if (answer === "hang-direct") {
+    if (signal === null) throw new TypeError("fetch failed");
+    return new Promise<Response>((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  }
   if (answer === "network-error") return Promise.reject(new TypeError("fetch failed"));
   if (answer === "html") {
     return Promise.resolve(
@@ -140,6 +154,10 @@ async function request<T>(work: () => Promise<T>, store: WorkStore = newWorkStor
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** Longer than a one-second window, by Next's own clock. */
 const PAST_THE_WINDOW = 1150;
+/** Longer than two one-second windows: the most a served copy may age. */
+const PAST_TWO_WINDOWS = 2300;
+/** Tests that wait past two windows and for a direct read's timeout. */
+const SLOW_TEST_MS = 15_000;
 
 const WINDOW = 1;
 const PATH = "/cards/project/anvil";
@@ -195,7 +213,10 @@ beforeEach(() => {
   url = `${URL_}-${slug}`;
   origin.answers.clear();
   origin.reads.length = 0;
+  origin.hold = null;
 });
+
+const directReads = () => origin.reads.filter((r) => r.direct).length;
 
 /** Any `bccFetch` options, with the usual window unless one is given. */
 async function readWith(options: Record<string, unknown>) {
@@ -416,6 +437,168 @@ describe("saved copies from the old mechanism are not served", () => {
   });
 });
 
+// ── How old a served copy can be ─────────────────────────────────────
+
+describe("a copy more than two windows old is not served while the API answers", () => {
+  it("past one window but inside two: the old copy at once, and only Next's refresh reads the API", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(2);
+    expect(directReads()).toBe(0);
+  });
+
+  it("past two windows: the reader is served a direct read, and the URL is read twice", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_WINDOWS);
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+    // The cost after a quiet spell: the direct read, and Next's refresh.
+    expect(origin.reads).toHaveLength(3);
+    expect(directReads()).toBe(1);
+    expect(origin.reads.every((r) => r.authorization === null)).toBe(true);
+    // The refresh rewrote the entry: the next reader is served from it.
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+    expect(origin.reads).toHaveLength(3);
+  }, SLOW_TEST_MS);
+
+  it.each([404, 403])("past two windows, a %i: not-found at once, and never a pause", async (status: number) => {
+    const { directReadsPaused } = await import("@/lib/api/anon-read-cache");
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_WINDOWS);
+    origin.answers.set(url, fail(status, "bcc_forbidden"));
+
+    expect(await request(() => outcomeOf(read()))).toEqual({ gone: status });
+    expect(directReads()).toBe(1);
+    expect(directReadsPaused(JSON.stringify([path, []]), Date.now())).toBe(false);
+  }, SLOW_TEST_MS);
+
+  it("past two windows, any other failure: the last good copy, and that key pauses", async () => {
+    const { directReadsPaused } = await import("@/lib/api/anon-read-cache");
+    const failures: Answer[] = [
+      fail(500, "bcc_internal"),
+      fail(503, "bcc_unavailable"),
+      fail(429, "bcc_rate_limited"),
+      "network-error",
+      "html",
+    ];
+    const read_ = (p: string) => request(async () => {
+      const { bccFetch } = await import("@/lib/api/client");
+      return outcomeOf(bccFetch<{ name: string }>(p, { token: null, revalidate: WINDOW }));
+    });
+    const paths = failures.map((_answer, i) => `${path}/f${i}`);
+    for (const [i, p] of paths.entries()) {
+      origin.answers.set(`${url}/f${i}`, ok({ name: `Copy ${i}` }));
+      await read_(p);
+    }
+    await sleep(PAST_TWO_WINDOWS);
+    for (const [i, answer] of failures.entries()) origin.answers.set(`${url}/f${i}`, answer);
+
+    for (const [i, p] of paths.entries()) {
+      expect(await read_(p)).toEqual({ name: `Copy ${i}` });
+      expect(directReadsPaused(JSON.stringify([p, []]), Date.now())).toBe(true);
+    }
+    expect(directReads()).toBe(failures.length);
+  }, SLOW_TEST_MS);
+
+  it("a hanging API: the first reader waits out the timeout, the rest of the window is served at once", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_WINDOWS);
+    origin.answers.set(url, "hang-direct");
+
+    let started = Date.now();
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    const firstWait = Date.now() - started;
+    expect(firstWait).toBeGreaterThanOrEqual(2_900);
+    expect(firstWait).toBeLessThan(5_000);
+
+    started = Date.now();
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(directReads()).toBe(1);
+
+    // After one window the pause is over: the next reader tries again, and
+    // an answer ends it.
+    await sleep(PAST_THE_WINDOW);
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+    expect(directReads()).toBe(2);
+  }, SLOW_TEST_MS);
+
+  it("a paused key recovers with the API: the first request's refresh rewrites the copy", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_WINDOWS);
+    origin.answers.set(url, "network-error");
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(directReads()).toBe(1);
+
+    // Back inside the pause: this reader gets the old copy at once, and the
+    // refresh it starts brings the new one ...
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    // ... which the next reader is served, with no direct read.
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+    expect(directReads()).toBe(1);
+  }, SLOW_TEST_MS);
+
+  it("concurrent requests for a copy that is too old share one direct read", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_WINDOWS);
+    origin.answers.set(url, ok({ name: "Anvil v2" }));
+
+    let release: () => void = () => {};
+    origin.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const readers = [1, 2, 3].map(() => request(() => outcomeOf(read())));
+    await sleep(100);
+    release();
+    expect(await Promise.all(readers)).toEqual([{ name: "Anvil v2" }, { name: "Anvil v2" }, { name: "Anvil v2" }]);
+    expect(directReads()).toBe(1);
+  }, SLOW_TEST_MS);
+});
+
+describe("a read says when the copy it serves was read", () => {
+  it("the copy's own read time, not the request's, and the seed's age from it", async () => {
+    const { readAnonCachedWithAge } = await import("@/lib/api/anon-read-cache");
+    const { bccFetchAnonSeed } = await import("@/lib/api/client");
+    origin.answers.set(url, ok({ name: "Anvil" }));
+
+    const before = Date.now();
+    const first = await request(() => readAnonCachedWithAge<{ name: string }>(path, undefined, WINDOW));
+    expect(first.data).toEqual({ name: "Anvil" });
+    expect(first.fetchedAt).toBeGreaterThanOrEqual(before);
+    expect(first.fetchedAt).toBeLessThanOrEqual(Date.now());
+
+    await sleep(300);
+    const second = await request(() => readAnonCachedWithAge<{ name: string }>(path, undefined, WINDOW));
+    expect(second.fetchedAt).toBe(first.fetchedAt);
+
+    const seed = await request(() => bccFetchAnonSeed<{ name: string }>(path, WINDOW));
+    expect(seed).toMatchObject({ data: { name: "Anvil" }, fetchedAt: first.fetchedAt, windowMs: 1_000 });
+    expect(seed.ageMs).toBeGreaterThanOrEqual(300);
+    expect(origin.reads).toHaveLength(1);
+  });
+
+  it("an uncached window is read now", async () => {
+    const { readAnonCachedWithAge } = await import("@/lib/api/anon-read-cache");
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    const before = Date.now();
+    const out = await request(() => readAnonCachedWithAge<{ name: string }>(path, undefined, 0));
+    expect(out.fetchedAt).toBeGreaterThanOrEqual(before);
+    expect(origin.reads).toHaveLength(1);
+  });
+});
+
 // ── The guards that keep a read out of the shared cache ───────────────
 //
 // Each test is written so that removing ONE guard fails it: the read it
@@ -492,7 +675,7 @@ describe("what the cache key is made of", () => {
   it("the version and the API base are key parts", () => {
     // `unstable_cache` is made once per window, so by now it has been made.
     expect(cacheKeyParts.length).toBeGreaterThan(0);
-    for (const parts of cacheKeyParts) expect(parts).toEqual(["bcc-anon-read-v1", "https://wp.example"]);
+    for (const parts of cacheKeyParts) expect(parts).toEqual(["bcc-anon-read-v2", "https://wp.example"]);
   });
 
   it("the same path under another API base is another entry", async () => {
@@ -533,5 +716,59 @@ describe("what the cache key is made of", () => {
     await request(() => outcomeOf(readWith({ headers: { "Accept-Language": "en", "X-Probe": "1" } })));
     await request(() => outcomeOf(readWith({ headers: { "x-probe": "1", "accept-language": "en" } })));
     expect(origin.reads).toHaveLength(1);
+  });
+});
+
+// ── The limits themselves, on a clock the test controls ───────────────
+
+describe("the age limit is two windows, and a copy with no read time is too old", () => {
+  it.each<[string, unknown, boolean]>([
+    ["exactly two windows", 10_000 - 2_000, true],
+    ["one millisecond past two windows", 10_000 - 2_001, false],
+    ["read just now", 10_000, true],
+    ["no read time", undefined, false],
+    ["a read time that is not a number", "8000", false],
+    ["NaN", Number.NaN, false],
+    ["minus infinity", Number.NEGATIVE_INFINITY, false],
+  ])("%s", async (_label, fetchedAt, served) => {
+    const { withinMaxAge } = await import("@/lib/api/anon-read-cache");
+    expect(withinMaxAge(fetchedAt === undefined ? {} : { fetchedAt }, 1, 10_000)).toBe(served);
+  });
+});
+
+describe("a paused key", () => {
+  it("is paused for one window from the failure, then not", async () => {
+    const { directReadsPaused, pauseDirectReads } = await import("@/lib/api/anon-read-cache");
+    pauseDirectReads("unit:a", 60, 1_000);
+    expect(directReadsPaused("unit:a", 1_000)).toBe(true);
+    expect(directReadsPaused("unit:a", 60_999)).toBe(true);
+    expect(directReadsPaused("unit:a", 61_000)).toBe(false);
+    expect(directReadsPaused("unit:never", 1_000)).toBe(false);
+  });
+
+  it("at most 500 keys are kept: the oldest goes first, and a key paused again is the newest", async () => {
+    const { directReadsPaused, pauseDirectReads } = await import("@/lib/api/anon-read-cache");
+    const now = 5_000_000;
+    for (let i = 0; i < 500; i++) pauseDirectReads(`unit:cap:${i}`, 60, now);
+    // Paused again, so no longer the oldest.
+    pauseDirectReads("unit:cap:0", 60, now);
+    pauseDirectReads("unit:cap:new", 60, now);
+    expect(directReadsPaused("unit:cap:1", now)).toBe(false);
+    expect(directReadsPaused("unit:cap:0", now)).toBe(true);
+    expect(directReadsPaused("unit:cap:2", now)).toBe(true);
+    expect(directReadsPaused("unit:cap:499", now)).toBe(true);
+    expect(directReadsPaused("unit:cap:new", now)).toBe(true);
+  });
+
+  it("ended pauses are dropped before a live one", async () => {
+    const { directReadsPaused, pauseDirectReads } = await import("@/lib/api/anon-read-cache");
+    const now = 9_000_000;
+    pauseDirectReads("unit:sweep:live", 600, now);
+    for (let i = 0; i < 499; i++) pauseDirectReads(`unit:sweep:${i}`, 1, now);
+    // Two seconds later the 499 one-second pauses have ended; the next key
+    // makes room by dropping them, not the older live one.
+    pauseDirectReads("unit:sweep:new", 1, now + 2_000);
+    expect(directReadsPaused("unit:sweep:live", now + 2_000)).toBe(true);
+    expect(directReadsPaused("unit:sweep:new", now + 2_000)).toBe(true);
   });
 });

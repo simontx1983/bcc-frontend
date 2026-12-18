@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/user-activity-endpoints", () => ({
+  ACTIVITY_PAGE_SIZE: 20,
   getUserReviews: api.getUserReviews,
   getUserActivity: api.getUserActivity,
   getUserDisputes: vi.fn(),

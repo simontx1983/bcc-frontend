@@ -28,7 +28,11 @@ import { LivingHeader } from "@/components/profile/LivingHeader";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { PanelEmpty } from "@/components/ui/PanelParts";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
-import { USER_ACTIVITY_QUERY_KEY_ROOT, useUserActivity } from "@/hooks/useUserActivity";
+import {
+  USER_ACTIVITY_QUERY_KEY_ROOT,
+  useUserActivity,
+  type UserActivitySeed,
+} from "@/hooks/useUserActivity";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
@@ -45,6 +49,9 @@ interface ActivityPanelProps {
    *  ships these on is_self; pass undefined for visitor views. */
   living?: MemberLiving | undefined;
   progression?: MemberProgression | undefined;
+  /** The server's anonymous read of the first page, for a signed-out
+   *  visitor (`useUserActivity`). Undefined: the panel reads it. */
+  seed?: UserActivitySeed | undefined;
 }
 
 /** Shown once the server has withdrawn permission to read this wall. */
@@ -74,9 +81,10 @@ function ActivityPanelData({
   isOwner = false,
   living,
   progression,
+  seed,
   onDenied,
 }: ActivityPanelProps & { onDenied: (cause?: unknown) => void }) {
-  const query = useUserActivity(handle);
+  const query = useUserActivity(handle, seed);
 
   // A denied REFRESH of the rows already on screen withdraws them. A denied
   // next page does not — it says nothing about the pages already served.

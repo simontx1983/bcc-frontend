@@ -10,7 +10,8 @@
  * renders, which is the directory-style call per §V1.5.
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetch, bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type {
   MembersResponse,
   MembersTypeFilter,
@@ -87,4 +88,12 @@ export function getMembersAnon(
   revalidate: number,
 ): Promise<MembersResponse> {
   return bccFetch<MembersResponse>(membersPath(params), { method: "GET", token: null, revalidate });
+}
+
+/** The same read as a seed (`anon-seed.ts`): the page, with how old the shared copy is. */
+export function getMembersAnonSeed(
+  params: Omit<MembersQueryParams, "q">,
+  revalidate: number,
+): Promise<AnonSeed<MembersResponse>> {
+  return bccFetchAnonSeed<MembersResponse>(membersPath(params), revalidate);
 }

@@ -16,12 +16,12 @@ import { cache } from "react";
 
 import type { DirectoryFilters, DirectorySeed } from "@/hooks/useDirectory";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { getCardsListAnon } from "@/lib/api/cards-list-endpoints";
+import { getCardsListAnonSeed } from "@/lib/api/cards-list-endpoints";
 import { cardsListParams } from "@/lib/directory/cards-list-params";
 import { DEFAULT_VALIDATOR_FILTERS, isPlainValidatorList } from "@/lib/directory/validator-list-url";
 
 const readPlainList = cache((chain: string | null, page: number) =>
-  getCardsListAnon(cardsListParams({ ...DEFAULT_VALIDATOR_FILTERS, chain }, page), ANON_SSR_REVALIDATE_SECONDS),
+  getCardsListAnonSeed(cardsListParams({ ...DEFAULT_VALIDATOR_FILTERS, chain }, page), ANON_SSR_REVALIDATE_SECONDS),
 );
 
 export async function readValidatorListSeed(
@@ -30,9 +30,8 @@ export async function readValidatorListSeed(
 ): Promise<DirectorySeed | undefined> {
   if (signedIn || !isPlainValidatorList(filters)) return undefined;
   try {
-    const updatedAt = Date.now();
-    const data = await readPlainList(filters.chain, filters.startPage ?? 1);
-    return Array.isArray(data?.items) && data.pagination != null ? { filters, data, updatedAt } : undefined;
+    const seed = await readPlainList(filters.chain, filters.startPage ?? 1);
+    return Array.isArray(seed.data?.items) && seed.data.pagination != null ? { ...seed, filters } : undefined;
   } catch {
     return undefined;
   }

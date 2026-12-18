@@ -14,8 +14,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toAnonSeed } from "@/lib/api/anon-seed";
 import { BccApiError } from "@/lib/api/types";
 import type { AttestationRosterItem, AttestationRosterResponse } from "@/lib/api/types";
+import type { AnonSeed } from "@/lib/api/anon-seed";
 
 const api = vi.hoisted(() => ({ getAttestationRoster: vi.fn() }));
 
@@ -70,7 +72,7 @@ const fail = (code: string, status: number, data?: Record<string, unknown>) =>
     _meta: { version: "v1" },
   });
 
-function mount(seed?: { data: AttestationRosterResponse; updatedAt: number }) {
+function mount(seed?: AnonSeed<AttestationRosterResponse>) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
@@ -134,7 +136,7 @@ describe("Backing roster: a failed read is not 'no backers'", () => {
   it("rows from an earlier read stay on screen through a failed refresh", async () => {
     // A stale seed makes the client read again on mount; that read fails.
     api.getAttestationRoster.mockRejectedValue(fail("bcc_unavailable", 503));
-    mount({ data: roster([row(1, "Ada Backer")]), updatedAt: 0 });
+    mount(toAnonSeed(roster([row(1, "Ada Backer")]), 0, 60));
     expect(screen.getByText("Ada Backer")).toBeInTheDocument();
     await waitFor(() => expect(api.getAttestationRoster).toHaveBeenCalledTimes(2), AFTER_RETRY);
     expect(screen.getByText("Ada Backer")).toBeInTheDocument();

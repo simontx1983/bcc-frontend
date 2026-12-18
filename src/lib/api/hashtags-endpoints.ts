@@ -14,7 +14,8 @@
  * for the hover title only.
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type { TrendingHashtagsResponse } from "@/lib/api/types";
 
 /** How many the rail shows. The hook and the server seed read the same list. */
@@ -35,10 +36,11 @@ export function getTrendingHashtags(
  * ANONYMOUS server-side read of the same list. It takes no token: the
  * endpoint keeps no per-viewer state, so the answer goes into the shared
  * anonymous read cache and one copy serves every reader, signed in or out.
+ * A seed (`anon-seed.ts`): the list, with how old the shared copy is.
  */
-export function getTrendingHashtagsAnon(
+export function getTrendingHashtagsAnonSeed(
   limit: number,
   revalidate: number,
-): Promise<TrendingHashtagsResponse> {
-  return bccFetch<TrendingHashtagsResponse>(trendingPath(limit), { method: "GET", token: null, revalidate });
+): Promise<AnonSeed<TrendingHashtagsResponse>> {
+  return bccFetchAnonSeed<TrendingHashtagsResponse>(trendingPath(limit), revalidate);
 }
