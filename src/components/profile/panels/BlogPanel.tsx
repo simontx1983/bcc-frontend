@@ -139,7 +139,14 @@ export function BlogPanel({
   // restores the entry on Back without asking the server. A push, not a
   // replace, so Back still returns to the previous sub-tab. Like
   // `scroll: false` before, it leaves the scroll position alone.
+  //
+  // Pressing the sub-tab that is already showing adds no entry, or the
+  // next Back would seem to do nothing (router.push skipped it too: Next
+  // pushes only when the URL changes). Compared as URLs, not as `active`,
+  // so CREATE while editing a post still moves to a blank form.
   const goTo = (url: Route): void => {
+    const next = new URL(url, window.location.href);
+    if (next.pathname === window.location.pathname && next.search === window.location.search) return;
     window.history.pushState(null, "", url);
   };
 

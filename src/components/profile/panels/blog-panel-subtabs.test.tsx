@@ -160,6 +160,36 @@ describe("BlogPanel sub-tabs move with the History API", () => {
     await screen.findByText("Post list");
   });
 
+  it("adds no history entry when the sub-tab already showing is pressed again", () => {
+    renderPanel({ isOwner: false });
+    const before = window.history.length;
+
+    fireEvent.click(screen.getByRole("tab", { name: "VIEW" }));
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(window.history.length).toBe(before);
+
+    // The real push runs once; history.length is not compared here, since an
+    // earlier test that went Back leaves jsdom mid-stack, where a push
+    // replaces the forward entry instead of growing the list.
+    fireEvent.click(screen.getByRole("tab", { name: "CREATE" }));
+    fireEvent.click(screen.getByRole("tab", { name: "CREATE" }));
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe("?tab=blog&blogsub=create");
+    expectNoRouterNavigation();
+  });
+
+  it("moves to a blank form when CREATE is pressed while editing a post", () => {
+    window.history.replaceState(null, "", "/u/alice?tab=blog&blogsub=create&edit=7");
+    renderPanel({ isOwner: true });
+    expect(screen.getByText("LOADING POST…")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "CREATE" }));
+    expect(window.location.search).toBe("?tab=blog&blogsub=create");
+    expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    expectNoRouterNavigation();
+  });
+
   it("opens the edit form for a row with a push", () => {
     renderPanel({ isOwner: true });
 
