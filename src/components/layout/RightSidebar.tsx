@@ -17,10 +17,12 @@
  * widget's own Suspense, so a widget waits only for its own seed and shows
  * its usual skeleton meanwhile. A seed that resolves to `undefined` (failed,
  * slow, or none passed, as from the (detail) layout) leaves the widget
- * loading in the browser as before.
+ * loading in the browser as before, and so does one that rejects
+ * (SeedFailOpen).
  */
 
-import { Suspense, use, useCallback, useState } from "react";
+import { Component, Suspense, use, useCallback, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
@@ -42,20 +44,45 @@ export function RightSidebar({ trendingSeed, newestSeed }: RightRailSeeds = {}) 
     <div className="bcc-sidebar-inner">
 
       {/* ── Newest members ── */}
-      <Suspense fallback={<NewestMembersSkeleton />}>
-        <NewestMembersWidget seed={newestSeed} />
-      </Suspense>
+      <SeedFailOpen fallback={<NewestMembersWidget seed={undefined} />}>
+        <Suspense fallback={<NewestMembersSkeleton />}>
+          <NewestMembersWidget seed={newestSeed} />
+        </Suspense>
+      </SeedFailOpen>
 
       {/* ── Trending hashtags ── */}
-      <Suspense fallback={<TrendingSkeleton />}>
-        <TrendingWidget seed={trendingSeed} />
-      </Suspense>
+      <SeedFailOpen fallback={<TrendingWidget seed={undefined} />}>
+        <Suspense fallback={<TrendingSkeleton />}>
+          <TrendingWidget seed={trendingSeed} />
+        </Suspense>
+      </SeedFailOpen>
 
       {/* ── Suggested members ── */}
       <SuggestedWidget />
 
     </div>
   );
+}
+
+/**
+ * A seed that REJECTS: render the same widget without it, so the browser read
+ * runs as before (fail open). The server's promise never rejects
+ * (`withinDeadline`), but the browser's copy of it can: when the page's
+ * stream ends before the seed arrives (the visitor stops the load, the
+ * connection drops), React rejects every chunk still pending. The rail sits
+ * in the (app) layout, outside `(app)/error.tsx`, so without this the
+ * rejection would reach the root error page and replace the whole page.
+ */
+class SeedFailOpen extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 // ── Newest members widget ───────────────────────────────────────────────────

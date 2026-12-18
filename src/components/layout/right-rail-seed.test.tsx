@@ -243,6 +243,27 @@ describe("the rail with seeds", () => {
     expect(api.getMembers).toHaveBeenCalledTimes(1);
   });
 
+  it("a seed that rejects (the page's stream ended before it arrived): each widget reads in the browser, and nothing escapes the rail", async () => {
+    // What React's Flight client does to every chunk still pending when the
+    // stream closes. Handled here so the test itself raises nothing.
+    const closed = (): Promise<never> => {
+      const rejected = Promise.reject(new Error("Connection closed."));
+      rejected.catch(() => {});
+      return rejected;
+    };
+    // React reports the caught error on the console.
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await renderRail({ trendingSeed: closed(), newestSeed: closed() });
+      expect(await screen.findByText("#browserread")).toBeInTheDocument();
+      expect(await screen.findByText("Crucible")).toBeInTheDocument();
+      expect(api.getTrendingHashtags).toHaveBeenCalledTimes(1);
+      expect(api.getMembers).toHaveBeenCalledTimes(1);
+    } finally {
+      quiet.mockRestore();
+    }
+  });
+
   it("no seeds (the (detail) layout): the browser reads as before", async () => {
     await renderRail({});
     expect(await screen.findByText("#browserread")).toBeInTheDocument();
