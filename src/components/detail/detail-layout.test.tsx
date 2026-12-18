@@ -411,7 +411,8 @@ describe("3. a Hall on the shared layout", () => {
     const aside = screen.getByRole("complementary");
     const blocks = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(blocks).toEqual(["Your status here", "About", "Facts"]);
-    expect(within(aside).getByRole("region", { name: "Facts" })).toHaveTextContent("akash");
+    // The chain's name, not its code (communityChainLabel).
+    expect(within(aside).getByRole("region", { name: "Facts" })).toHaveTextContent("Akash");
     // The tab strip is in the main column, not the side.
     expect(within(aside).queryByTestId("tabs")).toBeNull();
     expect(screen.getByTestId("tabs")).toBeInTheDocument();
