@@ -6,7 +6,14 @@
  * everyone who used the browser afterwards — each of whom qualifies for a
  * different set of communities, and none of whom chose to skip it.
  *
+ * The same key also remembers "checked, nothing to offer" (`none:<time>`)
+ * for 30 minutes, so a hard load in that window doesn't ask
+ * /me/holder-groups again. A Skip ("1") never expires.
+ *
  * Fixtures only: a mocked session and a mocked holder-groups response.
+ * `holder.reads` counts mounts of the holder-groups read: one per load that
+ * asks the server. `holder.cached` makes later mounts use the cached answer
+ * instead, as after an account switch without a page load.
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -50,18 +57,42 @@ const eligible: HolderGroupItem[] = [
   },
 ];
 
-vi.mock("@/hooks/useHolderGroups", () => ({
-  useMyHolderGroups: () => ({
-    data: { joined: [], eligible_to_join: eligible },
-    isLoading: false,
-    error: null,
-  }),
-  useJoinHolderGroupMutation: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-    error: null,
-  }),
+const holder = vi.hoisted(() => ({
+  eligible: null as unknown[] | null,
+  isSuccess: true,
+  reads: 0,
+  /**
+   * A mount from now on is served the answer already in the cache and
+   * doesn't read, as a fresh query would be. The list's key isn't split by
+   * viewer, so after an account switch that answer is the previous viewer's.
+   */
+  cached: false,
 }));
+
+vi.mock("@/hooks/useHolderGroups", async () => {
+  const { useEffect, useState } = await import("react");
+  return {
+    useMyHolderGroups: () => {
+      // Decided at mount, like React Query's `isFetchedAfterMount`.
+      const [fromCache] = useState(() => holder.cached);
+      useEffect(() => {
+        if (!fromCache) holder.reads += 1;
+      }, [fromCache]);
+      return {
+        data: holder.isSuccess ? { joined: [], eligible_to_join: holder.eligible ?? eligible } : undefined,
+        isLoading: false,
+        isSuccess: holder.isSuccess,
+        isFetchedAfterMount: !fromCache,
+        error: null,
+      };
+    },
+    useJoinHolderGroupMutation: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+      error: null,
+    }),
+  };
+});
 
 import { EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
 
@@ -80,10 +111,15 @@ beforeEach(() => {
   window.sessionStorage.clear();
   sessionState.data = null;
   sessionState.status = "loading";
+  holder.eligible = null;
+  holder.isSuccess = true;
+  holder.reads = 0;
+  holder.cached = false;
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe("the activation prompt is dismissed per viewer", () => {
@@ -133,6 +169,130 @@ describe("the activation prompt is dismissed per viewer", () => {
     window.sessionStorage.setItem("bcc.communities.dismissed", "1");
     signedIn("a");
     render(<EligibleCommunitiesModal />);
+    expect(prompt()).not.toBeNull();
+  });
+});
+
+describe("an empty answer is remembered for 30 minutes, per viewer", () => {
+  const MINUTE = 60_000;
+  const T0 = Date.UTC(2026, 11, 18, 12, 0, 0);
+
+  function at(ms: number): void {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(ms);
+  }
+
+  /** A hard load: a fresh mount of the prompt. */
+  function load(): void {
+    cleanup();
+    render(<EligibleCommunitiesModal />);
+  }
+
+  it("records it, and a later load in the window doesn't ask the server", () => {
+    at(T0);
+    holder.eligible = [];
+    signedIn("a");
+    load();
+    expect(holder.reads).toBe(1);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe(`none:${T0}`);
+
+    at(T0 + 29 * MINUTE);
+    load();
+    expect(holder.reads).toBe(1);
+  });
+
+  it("asks again once the window has passed (an expired 'none' re-checks)", () => {
+    window.sessionStorage.setItem(DISMISS_KEY("a"), `none:${T0}`);
+    at(T0 + 30 * MINUTE);
+    signedIn("a");
+    load();
+    expect(holder.reads).toBe(1);
+    expect(prompt()).not.toBeNull();
+  });
+
+  it("never asks again after a Skip ('1'), however much later", () => {
+    window.sessionStorage.setItem(DISMISS_KEY("a"), "1");
+    at(T0 + 24 * 60 * MINUTE);
+    signedIn("a");
+    load();
+    expect(holder.reads).toBe(0);
+    expect(prompt()).toBeNull();
+  });
+
+  it("an empty answer never replaces a dismissal: joining the last one closes it for the session", () => {
+    at(T0);
+    signedIn("a");
+    const view = render(<EligibleCommunitiesModal />);
+    expect(prompt()).not.toBeNull();
+    // The member joins the last one: the bucket drains while the prompt is
+    // open, and the auto-close records a dismissal, not a 30-minute window.
+    holder.eligible = [];
+    view.rerender(<EligibleCommunitiesModal />);
+    expect(prompt()).toBeNull();
+    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe("1");
+  });
+
+  it("asks again for a time in the future (the clock moved back) or one that doesn't parse", () => {
+    signedIn("a");
+    at(T0);
+    window.sessionStorage.setItem(DISMISS_KEY("a"), `none:${T0 + MINUTE}`);
+    load();
+    expect(holder.reads).toBe(1);
+    window.sessionStorage.setItem(DISMISS_KEY("a"), "none:soon");
+    load();
+    expect(holder.reads).toBe(2);
+  });
+
+  it("is one viewer's: another viewer on this browser is still asked", () => {
+    at(T0);
+    holder.eligible = [];
+    signedIn("a");
+    load();
+    expect(holder.reads).toBe(1);
+    signedIn("b");
+    load();
+    expect(holder.reads).toBe(2);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${T0}`);
+  });
+
+  it("an account switch without a page load doesn't file the first viewer's answer under the second", () => {
+    at(T0);
+    holder.eligible = [];
+    signedIn("a");
+    const view = render(<EligibleCommunitiesModal />);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe(`none:${T0}`);
+
+    // In place: no page load, so the second viewer's reader is first served
+    // the cached answer, which is the first viewer's.
+    holder.cached = true;
+    signedIn("b");
+    view.rerender(<EligibleCommunitiesModal />);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBeNull();
+
+    // Their own answer, on their next load, is recorded as usual.
+    holder.cached = false;
+    load();
+    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${T0}`);
+  });
+
+  it("records nothing when the read fails, so the next load asks again", () => {
+    at(T0);
+    holder.isSuccess = false;
+    signedIn("a");
+    load();
+    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBeNull();
+    load();
+    expect(holder.reads).toBe(2);
+  });
+
+  it("still opens within the same page when the list later has one (a join elsewhere refreshed it)", () => {
+    at(T0);
+    holder.eligible = [];
+    signedIn("a");
+    const view = render(<EligibleCommunitiesModal />);
+    expect(prompt()).toBeNull();
+    holder.eligible = eligible;
+    view.rerender(<EligibleCommunitiesModal />);
     expect(prompt()).not.toBeNull();
   });
 });

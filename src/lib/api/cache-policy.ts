@@ -34,3 +34,12 @@ export const ANON_SSR_REVALIDATE_SECONDS = 60;
  * reader is safe.
  */
 export const FLOOR_LEDGER_REVALIDATE_SECONDS = 300;
+
+/**
+ * The right rail's trending hashtags, GET /hashtags/trending, read once on
+ * the server for every visitor (`components/layout/right-rail-seed`). The
+ * endpoint answers `Cache-Control: public, max-age=300` and keeps no
+ * per-viewer state, so one cached copy for every reader is safe and goes
+ * stale with the endpoint's own window.
+ */
+export const TRENDING_HASHTAGS_REVALIDATE_SECONDS = 300;

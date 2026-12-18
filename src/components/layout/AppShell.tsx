@@ -9,6 +9,7 @@ import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { Skeleton } from "@/components/ui/Skeleton";
+import type { RightRailSeeds } from "./right-rail-seed";
 
 function RightRailSkeleton() {
   return <div className="bcc-sidebar-inner"><Skeleton className="mb-3 h-40" count={3} /></div>;
@@ -19,7 +20,9 @@ const RightRailOutlet = dynamic(
   { ssr: false, loading: RightRailSkeleton },
 );
 
-interface AppShellProps {
+/** The seeds come from the (app) layout; the client (detail) layout has none,
+ * and then the rail loads in the browser as before. */
+interface AppShellProps extends RightRailSeeds {
   children: React.ReactNode;
   hideRightSidebar?: boolean;
   hideLeftSidebar?: boolean;
@@ -29,6 +32,8 @@ export function AppShell({
   children,
   hideRightSidebar = false,
   hideLeftSidebar = false,
+  trendingSeed,
+  newestSeed,
 }: AppShellProps) {
   const centerRef = useRef<HTMLElement>(null);
   const glowRef   = useRef<HTMLDivElement>(null);
@@ -147,7 +152,7 @@ export function AppShell({
 
         {!hideRightSidebar && (
           <aside className="bcc-col bcc-col-right">
-            {desktop ? <RightRailOutlet /> : <RightRailSkeleton />}
+            {desktop ? <RightRailOutlet trendingSeed={trendingSeed} newestSeed={newestSeed} /> : <RightRailSkeleton />}
           </aside>
         )}
 

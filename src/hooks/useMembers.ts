@@ -13,6 +13,9 @@
  * is mid-edit on the search input).
  *
  * `keepPreviousData` is opt-in, off by default: see the option.
+ *
+ * `seed` is the server's read of the unfiltered first page, for a
+ * signed-out visitor (the right rail's newest members): see the option.
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -28,6 +31,21 @@ import type {
 const DEFAULT_PER_PAGE = 24;
 
 export const MEMBERS_QUERY_KEY_ROOT = ["members"] as const;
+
+/**
+ * The unfiltered first page as the server read it, with the page size it is
+ * for. `updatedAt` is when the server's read started, and staleness counts
+ * from it, not from when the page opened. The read may be answered from the
+ * shared anonymous copy (60 s), which is served stale while it refreshes in
+ * the background, so the list can be older than its stamp: up to about a
+ * minute under steady traffic, and however old the copy is for the first
+ * visitor after a quiet spell.
+ */
+export interface MembersSeed {
+  perPage: number;
+  data: MembersResponse;
+  updatedAt: number;
+}
 
 export interface UseMembersOptions {
   page?: number;
@@ -51,6 +69,11 @@ export interface UseMembersOptions {
    *  picker, DM recipient search, sidebar) whose own states were written
    *  for a pending query, and a failed fetch still carries no data. */
   keepPreviousData?: boolean;
+  /** The server's anonymous read of the unfiltered first page. Applied only
+   *  to that exact listing (page 1 of `seed.perPage`, no search or filter);
+   *  any other key loads in the browser. `/members` answers per viewer, so
+   *  pass a seed only for a signed-out visitor. */
+  seed?: MembersSeed | undefined;
 }
 
 export function useMembers(options: UseMembersOptions = {}) {
@@ -64,6 +87,16 @@ export function useMembers(options: UseMembersOptions = {}) {
   const verifiedKey = verified.join(",");
   const mentors = options.mentors === true;
   const enabled = options.enabled ?? true;
+  const seed =
+    options.seed !== undefined &&
+    page === 1 &&
+    perPage === options.seed.perPage &&
+    q === "" &&
+    type === null &&
+    verifiedKey === "" &&
+    !mentors
+      ? options.seed
+      : undefined;
 
   return useQuery<MembersResponse, BccApiError>({
     queryKey: [
@@ -82,5 +115,6 @@ export function useMembers(options: UseMembersOptions = {}) {
     ...(options.keepPreviousData === true
       ? { placeholderData: keepPreviousData }
       : {}),
+    ...(seed !== undefined ? { initialData: seed.data, initialDataUpdatedAt: seed.updatedAt } : {}),
   });
 }
