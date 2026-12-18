@@ -34,8 +34,11 @@ export const MEMBERS_QUERY_KEY_ROOT = ["members"] as const;
 
 /**
  * The unfiltered first page as the server read it, with the page size it is
- * for. `updatedAt` is the server's read time, so staleness is counted from
- * the read and not from when the page opened.
+ * for. `updatedAt` is when the server's read started, and staleness counts
+ * from it, not from when the page opened. The read may be answered from the
+ * shared anonymous copy (60 s), which is served stale while it refreshes in
+ * the background, so the list can be older than its stamp: up to about a
+ * minute, longer for the first visitor after a quiet spell.
  */
 export interface MembersSeed {
   perPage: number;

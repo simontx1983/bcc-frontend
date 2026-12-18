@@ -22,8 +22,10 @@ import type { TrendingHashtagsResponse } from "@/lib/api/types";
 
 export const TRENDING_HASHTAGS_QUERY_KEY = ["hashtags", "trending"] as const;
 
-/** The list as the server read it. `updatedAt` is the server's read time, so
- * staleness is counted from the read and not from when the page opened. */
+/** The list as the server read it. `updatedAt` is when the server's read
+ * started, and staleness counts from it, not from when the page opened. The
+ * read may be answered from the shared copy (300 s, served stale while it
+ * refreshes), so the list can be older than its stamp. */
 export interface TrendingHashtagsSeed {
   data: TrendingHashtagsResponse;
   updatedAt: number;
