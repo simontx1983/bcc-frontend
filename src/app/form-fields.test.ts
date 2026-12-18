@@ -146,6 +146,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/settings/profile/AccountConfirm.tsx": 2,
   "src/components/settings/profile/AccountSection.tsx": 4,
   "src/components/settings/profile/BioEditor.tsx": 1,
+  "src/components/settings/profile/ConfirmEmailCard.tsx": 1,
   "src/components/settings/profile/DeleteAccountCard.tsx": 1,
   "src/components/settings/profile/ProfileFieldsList.tsx": 7,
   "src/components/settings/profile/ProfileHero.tsx": 1,
