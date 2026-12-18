@@ -117,6 +117,19 @@ describe("1–2. which card the Halls tab draws", () => {
     }
   });
 
+  it.each([
+    ["bitcoin", "Nothing chartered on Bitcoin."],
+    ["akash", "Nothing chartered on Akash."],
+    // The chain is a URL parameter (?tab=halls&chain=...): a name from an object's prototype is no chain.
+    ["constructor", "Nothing chartered on constructor."],
+    ["__proto__", "Nothing chartered on __proto__."],
+    ["made-up", "Nothing chartered on made-up."],
+  ])("an empty Halls list for ?chain=%s says %s", (chain, title) => {
+    const result = { items: [], pagination: { page: 1, page_size: 24, total: 0, total_pages: 0 } };
+    render(<HallsTabPanel chain={chain} load={{ result, fetchError: null }} />);
+    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+  });
+
   it("every Hall carries a card → the shared community cards", () => {
     render(<HallsList items={[hall(1, hallCard("Akash Hall", [])), hall(2, hallCard("Osmosis Hall", []))]} />);
     expect(screen.getAllByTestId("community-card").map((el) => el.textContent)).toEqual(["Akash Hall", "Osmosis Hall"]);

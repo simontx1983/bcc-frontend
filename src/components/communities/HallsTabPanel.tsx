@@ -28,6 +28,7 @@ import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
 import type { Card, HallItem, HallsResponse } from "@/lib/api/types";
+import { communityChainLabel } from "@/lib/communities/chain-catalog";
 
 /** One read of the Halls list. The page holds it so the tab can show the total. */
 export interface HallsLoad {
@@ -236,7 +237,7 @@ function EmptyState({ chain }: { chain: string | null }) {
       <p className="bcc-mono text-bcc-text-safety">NO HALLS</p>
       <h2 className="bcc-stencil mt-2 text-3xl text-bcc-text">
         {chain !== null
-          ? `Nothing chartered on ${chain}.`
+          ? `Nothing chartered on ${communityChainLabel(chain) ?? chain}.`
           : "No Halls chartered yet."}
       </h2>
       <p className="mt-3 font-serif leading-relaxed text-bcc-text-secondary">

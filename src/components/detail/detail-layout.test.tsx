@@ -418,6 +418,11 @@ describe("3. a Hall on the shared layout", () => {
     expect(screen.getByTestId("tabs")).toBeInTheDocument();
   });
 
+  it("the Facts block names Bitcoin, not its code", () => {
+    render(<GroupDetailShell group={group(communityCard([members], "hall"), { chain_tag: "bitcoin" })} />);
+    expect(within(screen.getByRole("region", { name: "Facts" })).getByText("Bitcoin")).toBeInTheDocument();
+  });
+
   it("an empty description drops the About block", () => {
     render(<GroupDetailShell group={group(communityCard([members], "hall"), { description: "  " })} />);
     const blocks = within(screen.getByRole("complementary"))

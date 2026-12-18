@@ -135,6 +135,15 @@ describe("3. the About tab", () => {
     expect(screen.getByText("ACTIVITY")).toBeInTheDocument();
     expect(screen.getByText("Warm · 3/7d")).toBeInTheDocument();
   });
+
+  it.each([
+    ["akash", "Akash"],
+    ["bitcoin", "Bitcoin"],
+    ["made-up", "MADE-UP"],
+  ])("names the chain %s as %s", (tag, name) => {
+    render(<GroupAboutPanel group={{ ...group(known("warm", 3)), chain_tag: tag }} />);
+    expect(screen.getByText(name)).toBeInTheDocument();
+  });
 });
 
 const row = (id: number, name: string, activity: GroupActivity) =>
