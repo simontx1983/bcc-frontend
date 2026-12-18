@@ -60,10 +60,10 @@ describe("retryUnlessProfilePrivate", () => {
     expect(retryUnlessProfilePrivate(0, PRIVATE)).toBe(false);
   });
 
-  it("keeps the app-wide single retry for everything else", () => {
+  it("one retry for a failure a second try can pass; any other 403 is final too", () => {
     const transient = apiError("bcc_unavailable", 503);
     expect(retryUnlessProfilePrivate(0, transient)).toBe(true);
     expect(retryUnlessProfilePrivate(1, transient)).toBe(false);
-    expect(retryUnlessProfilePrivate(0, apiError("bcc_permission_denied", 403))).toBe(true);
+    expect(retryUnlessProfilePrivate(0, apiError("bcc_permission_denied", 403))).toBe(false);
   });
 });

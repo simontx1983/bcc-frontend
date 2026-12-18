@@ -10,10 +10,11 @@
  * copy registry — each call site owns its own copy map because UX copy
  * evolves per surface (settings vs composer vs auth). What we centralize
  * is the branching primitive (`isCode`), the safe code→copy lookup
- * (`humanizeCode`) that REFUSES to fall back to `err.message`, and one
- * two retryability predicates — `isPermissionDenial` (valid for any
- * read, paged included) and the narrower
- * `isNonRetryableFixedReadFailure` (fixed reads only).
+ * (`humanizeCode`) that REFUSES to fall back to `err.message`, two
+ * retryability predicates — `isPermissionDenial` (valid for any read,
+ * paged included) and the narrower `isNonRetryableFixedReadFailure`
+ * (fixed reads only) — and the React Query `retry` / `retryDelay`
+ * functions, the app-wide default (`retryTransientRead`) among them.
  *
  * The safety property: every UI string returned by `humanizeCode` is
  * either authored at the call site or the explicit `defaultCopy`
@@ -148,12 +149,14 @@ export function isProfilePrivate(err: unknown): boolean {
 }
 
 /**
- * React Query `retry` for the per-user profile reads: the app-wide single
- * retry, except that a private profile is answered after ONE request. The
- * owner's setting does not change between two attempts a second apart.
+ * React Query `retry` for the per-user profile reads: the app-wide rule
+ * (`retryTransientRead`), which already answers a private profile after
+ * ONE request because the owner's setting does not change between two
+ * attempts a second apart. The profile check is spelled out here so the
+ * rule these hooks rely on cannot be lost by a change to the shared one.
  */
 export function retryUnlessProfilePrivate(failureCount: number, err: unknown): boolean {
-  return !isProfilePrivate(err) && failureCount < 1;
+  return !isProfilePrivate(err) && retryTransientRead(failureCount, err);
 }
 
 /**
@@ -171,18 +174,14 @@ const RETRY_AFTER_MARGIN_MS = 250;
 /**
  * React Query `retry` for reads that can be rate-limited: a 429 is retried
  * after a pause (RATE_LIMIT_RETRY_DELAYS_MS) instead of becoming a load
- * failure; any other error keeps the app-wide single retry.
+ * failure; any other error follows the app-wide rule (`retryTransientRead`).
  */
 export function retryRateLimitedRead(failureCount: number, err: unknown): boolean {
   if (isCode(err, "bcc_rate_limited")) {
-    // #328 review: a wait longer than the retry cap cannot succeed early,
-    // so a capped retry would be refused again. Fail now; the failure copy
-    // says to give it a moment.
-    const hinted = retryAfterMs(err);
-    if (hinted !== null && hinted > RETRY_AFTER_CAP_MS) return false;
+    if (rateLimitOutlastsCap(err)) return false;
     return failureCount < RATE_LIMIT_RETRY_DELAYS_MS.length;
   }
-  return failureCount < 1;
+  return retryTransientRead(failureCount, err);
 }
 
 /** The server's `data.retry_after_seconds` in ms, or null when absent or unusable. */
@@ -194,20 +193,45 @@ function retryAfterMs(err: unknown): number | null {
 /** Longest single wait before a retry. */
 const RETRY_AFTER_CAP_MS = 30_000;
 
-/** React Query `retryDelay` to pair with retryRateLimitedRead. */
+/**
+ * #328 review: a rate limit whose wait is longer than the retry cap cannot
+ * succeed early, so a capped retry would be refused again. Fail now; the
+ * failure copy says to give it a moment.
+ */
+function rateLimitOutlastsCap(err: unknown): boolean {
+  const hinted = retryAfterMs(err);
+  return hinted !== null && hinted > RETRY_AFTER_CAP_MS;
+}
+
+/**
+ * React Query `retryDelay`: the app-wide default (app/providers.tsx, as
+ * `transientRetryDelay`) and the pair of `retryRateLimitedRead`.
+ *
+ * A rate limit waits exactly as the server says, because a retry before
+ * its wait is over is refused again. Anything else takes React Query's own
+ * backoff (1 s, 2 s, …) spread over 0.5×–1.5×: a server that refuses
+ * connections refuses everyone at the same moment, and a fixed delay would
+ * bring all of them back at the same moment too.
+ */
 export function rateLimitedRetryDelay(failureCount: number, err: unknown): number {
   if (isCode(err, "bcc_rate_limited")) {
     // Contract §1.4.4 (v1.176, F-289): a rate limit's 429 carries
     // `data.retry_after_seconds`, the time LEFT on the limit that refused.
     // Wait that (plus a small margin for clock and network); without it,
-    // the fixed pauses.
+    // the fixed pauses. Neither is spread: earlier would be refused again.
     const hinted = retryAfterMs(err);
     if (hinted !== null) return Math.min(hinted + RETRY_AFTER_MARGIN_MS, RETRY_AFTER_CAP_MS);
     return RATE_LIMIT_RETRY_DELAYS_MS[Math.min(failureCount, RATE_LIMIT_RETRY_DELAYS_MS.length - 1)] ?? 2_000;
   }
-  // React Query's own default backoff.
-  return Math.min(1000 * 2 ** failureCount, 30_000);
+  const backoff = Math.min(1000 * 2 ** failureCount, RETRY_AFTER_CAP_MS);
+  return Math.min(Math.round(backoff * (0.5 + Math.random())), RETRY_AFTER_CAP_MS);
 }
+
+/**
+ * The app-wide `retryDelay` (app/providers.tsx). The same function as
+ * `rateLimitedRetryDelay`, named for what it does there.
+ */
+export const transientRetryDelay = rateLimitedRetryDelay;
 
 const NON_RETRYABLE_FIXED_READ_CODES: ReadonlySet<string> = new Set([
   ...PERMISSION_DENIAL_CODES,
@@ -217,6 +241,71 @@ const NON_RETRYABLE_FIXED_READ_CODES: ReadonlySet<string> = new Set([
 
 export function isNonRetryableFixedReadFailure(err: unknown): boolean {
   return err instanceof BccApiError && NON_RETRYABLE_FIXED_READ_CODES.has(err.code);
+}
+
+/**
+ * Codes the contract says never to retry (§1.4.2: the client-error,
+ * resource-state and configuration classes). An AUTOMATIC retry re-sends
+ * the identical request, so the "fixed read" caveat above always holds.
+ *
+ * `bcc_token_invalid` (§1.4.3, "do not retry") is deliberately absent: see
+ * RETRYABLE_CLIENT_ERROR_STATUSES.
+ */
+const NON_RETRYABLE_CODES: ReadonlySet<string> = new Set([
+  ...NON_RETRYABLE_FIXED_READ_CODES,
+  "bcc_conflict",
+  "bcc_push_not_configured",
+  "x_not_configured",
+  "github_not_configured",
+]);
+
+/**
+ * The 4xx answers that can change on a second try.
+ *
+ * 401, whatever its code: the API client handles a 401 itself first (a
+ * newer bearer, one refresh, a moved session; lib/api/client.ts) and is
+ * what signs the member out when the token is dead. A 401 still reaches
+ * React Query when that refresh could not finish (its own 5xx, 429 or no
+ * network) and the session was kept; the one retry here runs the refresh
+ * again. That includes `bcc_token_invalid`, which is also the answer for
+ * a token superseded by another tab's refresh. Nothing else on the server
+ * turns a bearer swap into a failure: an unreadable token state answers
+ * 503 `bcc_unavailable` (F-462), never a 403.
+ *
+ * 408: the request timed out.
+ *
+ * A rate limit (429 `bcc_rate_limited`) is handled on its own. A 429
+ * without that code came from the host, not the API, says no wait, and is
+ * not retried.
+ */
+const RETRYABLE_CLIENT_ERROR_STATUSES: ReadonlySet<number> = new Set([401, 408]);
+
+/**
+ * The app-wide React Query `retry` (app/providers.tsx): one retry for a
+ * failure that can pass on a second try, none for one that cannot.
+ *
+ * Not retried:
+ *   - a code the contract marks non-retryable (NON_RETRYABLE_CODES);
+ *   - any other 4xx except 401 and 408. By status, not only by code, on
+ *     purpose: the contract tells clients to treat an unknown code as
+ *     non-retryable, and a 4xx says the request itself was answered;
+ *   - a rate limit whose wait is longer than the retry cap.
+ *
+ * Retried once: everything else — 5xx (a host's "Error establishing a
+ * database connection" page arrives as a 500 `bcc_invalid_response`),
+ * network failures, 401 and 408, and a rate limit within the cap.
+ *
+ * Every request starts a full WordPress request with its own database
+ * connection, so a retry that cannot succeed only adds load, and most of
+ * it lands on a server that is already refusing connections.
+ */
+export function retryTransientRead(failureCount: number, err: unknown): boolean {
+  if (failureCount >= 1) return false;
+  if (!(err instanceof BccApiError)) return true;
+  if (err.code === "bcc_rate_limited") return !rateLimitOutlastsCap(err);
+  if (NON_RETRYABLE_CODES.has(err.code)) return false;
+  const clientError = err.status >= 400 && err.status < 500;
+  return !clientError || RETRYABLE_CLIENT_ERROR_STATUSES.has(err.status);
 }
 
 /**
