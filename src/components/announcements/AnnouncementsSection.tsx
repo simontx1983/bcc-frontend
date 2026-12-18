@@ -22,12 +22,16 @@
  *
  * ## What it reads
  *
- * The rotator, as the strip did. Whether there is more to open is answered
- * from that where it can be (it returns more than two). Where it can't, the
- * archive is asked for, and for the operator the drafts, scheduled and
- * held-back ones: the same reads the open list makes, under the same keys, so
- * opening it doesn't ask again. A page with nothing posted asks for nothing
- * more on a visitor's behalf.
+ * The rotator, as the strip did, but only when it can have something to
+ * show: the card says so (`hasAny`), the viewer is the operator (whose first
+ * post must show at once), or the address asks for the section. Most pages
+ * have no announcements, so most visits ask for nothing.
+ *
+ * Whether there is more to open is answered from that where it can be (it
+ * returns more than two). Where it can't, the archive is asked for, and for
+ * the operator the drafts, scheduled and held-back ones: the same reads the
+ * open list makes, under the same keys, so opening it doesn't ask again. A
+ * page with nothing posted asks for nothing more on a visitor's behalf.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -70,12 +74,26 @@ interface AnnouncementsSectionProps {
   validatorName: string;
   capabilities: AnnouncementFeatureCapabilities;
   /**
-   * `card.announcements.has_any` — whether the rotator has anything to show.
-   * Holds the section's height while the read is in flight, and ONLY then: a
-   * late insertion would push the counts and the whole page down, while an
-   * unconditional placeholder would flash an empty panel on the majority of
-   * pages, which have no announcements. Defaults to false, so an older
-   * backend that omits the field behaves as before.
+   * `card.announcements.has_any` — whether the rotator has anything to show
+   * (the server answers it through the rotator's own query, so it can't be
+   * true where the rotator is empty).
+   *
+   * Two jobs:
+   *   - It decides whether a visitor's browser asks for the rotator at all.
+   *     The operator and an address that asks for the section always do.
+   *   - It holds the section's height while that read is in flight, and ONLY
+   *     then: a late insertion would push the counts and the whole page
+   *     down, while an unconditional placeholder would flash an empty panel
+   *     on the majority of pages, which have no announcements.
+   *
+   * Defaults to false (the detail card has carried it since contract v1.85).
+   * Signed out, the card comes from the shared copy (60 s window,
+   * stale-while-revalidate): under steady visits a page's first announcement
+   * reaches a visitor up to 60 s late, and after a quiet spell the first
+   * visit gets the copy from before it while the copy refreshes for the next.
+   * The server also answers false when its own read fails, so that render
+   * shows a visitor none. Either way late or missing for a render, never a
+   * wrong announcement.
    */
   hasAny?: boolean;
   /** Nobody can ever claim this page (a stopped network): promise no operator. */
@@ -90,14 +108,23 @@ export function AnnouncementsSection({
   noOperator = false,
 }: AnnouncementsSectionProps) {
   const [open, setOpen] = useState(false);
+  // A link asked for the section. It stays asked for while the page is up,
+  // so "Show less" after arriving that way leaves the latest on the page,
+  // also where the card wrongly says nothing is posted (see `hasAny`).
+  const [linked, setLinked] = useState(false);
   const [askedFor, setAskedFor] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
 
   const canManage = isAllowed(capabilities, "can_manage");
   const isOperator = canManage || isAllowed(capabilities, "can_create");
 
-  const rotator = useAnnouncementRotator(pageId);
-  const posted = rotator.data?.items ?? [];
+  // Asked for only when it can have something to show (see `hasAny`).
+  const asks = hasAny || isOperator || open || linked;
+  const rotator = useAnnouncementRotator(pageId, { enabled: asks });
+  // Read only while it is asked for. A switched-off query still hands back
+  // what an earlier visit left in the cache, and the card's `false` is newer
+  // than that copy: its rows may since have been archived or taken down.
+  const posted = asks ? (rotator.data?.items ?? []) : [];
   // The server's order, cut short. Never sorted here.
   const latest = posted.slice(0, LATEST_SHOWN);
 
@@ -110,6 +137,7 @@ export function AnnouncementsSection({
   useEffect(() => {
     const open = () => {
       setOpen(true);
+      setLinked(true);
       setAskedFor(true);
     };
     if (asksForAnnouncements(window.location)) open();
@@ -156,7 +184,8 @@ export function AnnouncementsSection({
   // a transient refresh failure must not swap the announcements already
   // showing for an error.
   const denied = isPermissionDenial(rotator.error);
-  const failed = rotator.isLoadingError || (rotator.isRefetchError && denied);
+  // An earlier visit's cached failure doesn't count either.
+  const failed = asks && (rotator.isLoadingError || (rotator.isRefetchError && denied));
   const loading = rotator.isPending && hasAny;
 
   if (!open && !isOperator && !failed && !loading && latest.length === 0) return null;
@@ -189,6 +218,8 @@ export function AnnouncementsSection({
       ref={sectionRef}
       id={ANNOUNCEMENTS_SECTION_ID}
       aria-label="Announcements"
+      // Takes focus when closing the list takes its button away (below).
+      tabIndex={-1}
       // scroll-mt clears the fixed site header when a link lands here.
       className="mt-5 scroll-mt-20"
     >
@@ -213,7 +244,13 @@ export function AnnouncementsSection({
           (open ? canClose : hasMore) ? (
             <button
               type="button"
-              onClick={() => setOpen((was) => !was)}
+              onClick={() => {
+                // With nothing more to open, closing takes this button away
+                // with the list: the section takes focus, so it doesn't fall
+                // to the page.
+                if (open && !hasMore) sectionRef.current?.focus({ preventScroll: true });
+                setOpen((was) => !was);
+              }}
               className={BUTTON_ROLE.quiet}
               data-testid="announcements-toggle"
             >

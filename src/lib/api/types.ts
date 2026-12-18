@@ -8262,18 +8262,25 @@ export type AnnouncementCommentDeniedReason =
 export interface AnnouncementsBlock {
   capabilities: AnnouncementFeatureCapabilities;
   /**
-   * Does the rotator have anything to show? Its only job is letting
-   * the page reserve the section's height before the client fetch
-   * resolves — it sits in the header, above the counts, so inserting
-   * it late displaces them and everything beneath.
+   * Does the rotator have anything to show? The server computes it
+   * through the rotator's own query, so it can't be true where the
+   * rotator is empty. Two jobs:
+   *   - whether a visitor's browser asks for the rotator at all (the
+   *     operator, and an address that asks for the section, always do);
+   *   - reserving the section's height while that read is in flight —
+   *     it sits in the header, above the counts, so inserting it late
+   *     displaces them and everything beneath.
    *
    * ⚠ Present on the DETAIL card only. `getPageCardForList()` runs
    * once per card and the directory grid never renders the section, so
    * the backend omits it there rather than paying a query per card.
-   * Absent (or false) means reserve nothing — which is correct for
-   * the grid and the right failure mode everywhere else, since most
-   * pages have no announcements and a blank strip on all of them
-   * would be worse than a shift on the few that do.
+   * Absent counts as false.
+   *
+   * ⚠ A wrong false hides a visitor's announcements for that render.
+   * The server answers false when its own read fails, and a signed-out
+   * card is the shared copy, which can be older than its 60 s window
+   * after a quiet spell. Signed-in reads are uncached. It is late or
+   * missing, never wrong: the rotator's own route is not cached.
    */
   has_any?: boolean;
 }
