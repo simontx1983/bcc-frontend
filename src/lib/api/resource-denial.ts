@@ -212,11 +212,14 @@ const withdrawnSeeds = new Set<string>();
  * "Recovery" rule above still holds. A reload starts with an empty memory.
  * It is not a security control, for the same reason the latch is not.
  *
- * Call it from an effect, never during render. Then the server never writes
- * it, and a page's first render in the browser (hydration) finds it as
- * empty as the server did, so the two cannot disagree.
+ * Call it from an effect, never during render. Then a page's first render
+ * in the browser (hydration) finds it as empty as the server did, so the
+ * two cannot disagree. On the server it does nothing, whoever calls it:
+ * there one module serves every request, so one visitor's withdrawn wall
+ * must not drop another visitor's seed.
  */
 export function rememberWithdrawnSeed(queryKey: QueryKey): void {
+  if (typeof window === "undefined") return;
   withdrawnSeeds.add(JSON.stringify(queryKey));
   for (const oldest of withdrawnSeeds) {
     if (withdrawnSeeds.size <= WITHDRAWN_SEED_LIMIT) return;

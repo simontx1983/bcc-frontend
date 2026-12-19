@@ -12,7 +12,7 @@
  * components/profile/panels/activity-seed.test.tsx.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   forgetWithdrawnSeeds,
@@ -48,6 +48,18 @@ describe("remembering a withdrawn seed", () => {
   it("forgetting clears it (a reload starts with an empty memory)", () => {
     rememberWithdrawnSeed(wall("dana"));
     forgetWithdrawnSeeds();
+    expect(isSeedWithdrawn(wall("dana"))).toBe(false);
+  });
+
+  it("the server never writes it: there one module serves every visitor", () => {
+    vi.stubGlobal("window", undefined);
+    try {
+      expect(typeof window).toBe("undefined");
+      rememberWithdrawnSeed(wall("dana"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(typeof window).toBe("object");
     expect(isSeedWithdrawn(wall("dana"))).toBe(false);
   });
 });
