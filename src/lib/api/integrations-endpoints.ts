@@ -16,8 +16,9 @@ import { bccFetchAsClient } from "@/lib/api/client";
 import type { GiphyIntegrationConfig } from "@/lib/api/types";
 
 /** GET /bcc/v1/integrations/giphy. Auth-required. */
-export function getGiphyIntegration(): Promise<GiphyIntegrationConfig> {
+export function getGiphyIntegration(signal?: AbortSignal): Promise<GiphyIntegrationConfig> {
   return bccFetchAsClient<GiphyIntegrationConfig>("integrations/giphy", {
     method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
   });
 }

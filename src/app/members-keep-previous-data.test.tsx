@@ -16,12 +16,17 @@
  *   - an empty answer to the OLD filters is not shown under the new ones;
  *   - a failed new key still falls back to the error + last-good pager;
  *   - the option is opt-in: other callers still see a pending query.
+ *
+ * And the address: a search term, a chip and a page step go into the URL
+ * through `history.replaceState`, never through the router, which asked
+ * the server for the page on every one of them.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -34,9 +39,10 @@ import { BccApiError } from "@/lib/api/types";
 
 const state = vi.hoisted(() => ({ searchParams: new URLSearchParams() }));
 const getMembers = vi.hoisted(() => vi.fn());
+const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
   useSearchParams: () => state.searchParams,
   // The Everyone · Mentors tabs mark the current route.
   usePathname: () => "/members",
@@ -71,6 +77,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   getMembers.mockReset();
+  router.replace.mockReset();
+  router.push.mockReset();
   state.searchParams = new URLSearchParams();
 });
 
@@ -250,5 +258,47 @@ describe("useMembers — keepPreviousData is opt-in", () => {
     expect(result.current.isPending).toBe(false);
     expect(result.current.isPlaceholderData).toBe(true);
     expect(result.current.data?.items).toEqual([{ id: 1 }]);
+  });
+});
+
+describe("/members — the address changes without asking the server for the page", () => {
+  it("a search term goes into ?q= through history.replaceState after the debounce", async () => {
+    vi.useFakeTimers();
+    const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    try {
+      getMembers.mockResolvedValue(page([1]));
+      renderPage(client());
+      fireEvent.change(screen.getByRole("searchbox", { name: "SEARCH" }), { target: { value: "ab" } });
+      await act(async () => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(replaceState).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(replaceState).toHaveBeenCalledTimes(1);
+      expect(replaceState).toHaveBeenLastCalledWith(null, "", "/members?q=ab");
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    } finally {
+      replaceState.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("a role chip and a page step do the same", async () => {
+    const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    try {
+      getMembers.mockResolvedValue(page([1]));
+      renderPage(client());
+      fireEvent.click(await screen.findByRole("button", { name: "VALIDATORS · 3" }));
+      expect(replaceState).toHaveBeenLastCalledWith(null, "", "/members?type=validator");
+      fireEvent.click(screen.getByRole("button", { name: /next/i }));
+      expect(replaceState).toHaveBeenLastCalledWith(null, "", "/members?page=2");
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    } finally {
+      replaceState.mockRestore();
+    }
   });
 });

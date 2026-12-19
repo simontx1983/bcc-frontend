@@ -76,9 +76,8 @@ export function useMyHolderGroups() {
 }
 
 /**
- * The auto-join preference read, defined once (as useUser.ts does for
- * usePrefetchUser): the query and the prefetch below both use it, so they
- * always ask the same way and share one read.
+ * The auto-join preference read, defined once: the query and the prefetch
+ * below both use it, so they always ask the same way and share one read.
  */
 const holderGroupPreferencesQueryOptions = {
   queryKey: HOLDER_GROUPS_PREFS_QUERY_KEY,
@@ -92,8 +91,7 @@ export function useHolderGroupPreferences() {
 
 /**
  * Starts the auto-join preference read on mount, without subscribing the
- * caller (usePrefetchUser instead hands back a callback for pointer
- * intent; here the trigger is the page itself). CommunitiesList calls it
+ * caller: the trigger is the page itself. CommunitiesList calls it
  * so the read runs alongside the holder list: the toggle that reads it
  * mounts only once the list has answered, so on its own the read began a
  * whole round trip later. A read already under way is shared, and a fresh

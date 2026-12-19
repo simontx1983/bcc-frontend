@@ -14,9 +14,13 @@
  * "fresh" long enough that re-opening the card serves cache with no
  * refetch, and a generous `gcTime` keeps it in cache across the
  * open/close unmounts of the hover portal — so the skeleton shows only on
- * the first-ever load of an author, never on a re-hover. `usePrefetchUser`
- * warms the cache on pointer-intent (before the hover open delay elapses),
- * so even that first hover usually resolves before the card mounts.
+ * the first-ever load of an author, never on a re-hover. Nothing reads
+ * before the card opens: a pointer that only passes, or a tap on a touch
+ * screen, where the card never opens, costs no request.
+ *
+ * The signed-in feed hands the server's read of the viewer's own profile to
+ * this cache (`SeedUserQuery`, under `userQueryKey`), so the header's
+ * `useUser(me)` does not read it a second time.
  *
  * Perf note: `/users/:handle` returns the full profile view-model, which
  * is more than a card needs. If avatar-hover traffic ever makes that
@@ -24,8 +28,7 @@
  * summary endpoint on bcc-trust — swap the queryFn, keep this signature.
  */
 
-import { useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { getUserAsClient } from "@/lib/api/user-endpoints";
 import type { BccApiError, MemberProfile } from "@/lib/api/types";
@@ -36,9 +39,14 @@ import type { BccApiError, MemberProfile } from "@/lib/api/types";
 const USER_STALE_TIME = 5 * 60_000;
 const USER_GC_TIME = 30 * 60_000;
 
+/** The cache entry `useUser(handle)` reads. */
+export function userQueryKey(handle: string) {
+  return ["user", handle] as const;
+}
+
 function userQueryOptions(handle: string) {
   return {
-    queryKey: ["user", handle] as const,
+    queryKey: userQueryKey(handle),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getUserAsClient(handle, signal),
     staleTime: USER_STALE_TIME,
@@ -59,22 +67,4 @@ export function useUser(handle: string, opts?: { enabled?: boolean }) {
     ...userQueryOptions(handle),
     enabled: (opts?.enabled ?? true) && handle !== "",
   });
-}
-
-/**
- * Returns a stable `prefetch(handle)` that warms the same cache entry
- * `useUser` reads. Call it on pointer-enter of a hover trigger so the
- * profile is usually already loaded by the time the hover open delay
- * elapses and the card mounts. No-ops on empty handles and when the entry
- * is already fresh (React Query dedupes against `staleTime`).
- */
-export function usePrefetchUser() {
-  const queryClient = useQueryClient();
-  return useCallback(
-    (handle: string) => {
-      if (handle === "") return;
-      void queryClient.prefetchQuery(userQueryOptions(handle));
-    },
-    [queryClient],
-  );
 }
