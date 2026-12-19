@@ -40,7 +40,8 @@ import {
   listComments,
   type DeleteCommentParams,
 } from "@/lib/api/comment-endpoints";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
+import { updateFeedItemInLists } from "@/hooks/useFeedCache";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 import type {
   BccApiError,
@@ -297,12 +298,14 @@ export function useDeleteCommentMutation(
 //
 // When a comment is added/removed the parent FeedItem's
 // `comment_count` should reflect the change immediately. We walk every
-// feed-namespace infinite query (Floor + Hot + per-user wall) and
-// patch the matching item in place. Same shape as useReactions's
-// `patchFeedItem` — the count is one field on `FeedItem`.
+// feed-namespace infinite query (Floor, which takes in the Hot feed by
+// prefix, and the per-user wall) and patch the matching item in place,
+// through the same guarded walker as Stoke's `patchFeedItem`
+// (useFeedCache) — the count is one field on `FeedItem`. Naming
+// `["feed","hot"]` again would count the comment twice in the Hot feed.
 // ─────────────────────────────────────────────────────────────────────
 
-import type { FeedItem, FeedResponse } from "@/lib/api/types";
+import type { FeedItem } from "@/lib/api/types";
 import type { QueryClient } from "@tanstack/react-query";
 
 function bumpFeedCommentCount(
@@ -310,26 +313,13 @@ function bumpFeedCommentCount(
   feedId: string,
   delta: number
 ): void {
-  const update = (item: FeedItem): FeedItem => ({
-    ...item,
-    comment_count: Math.max(0, (item.comment_count ?? 0) + delta),
-  });
-
-  for (const key of [FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY, USER_ACTIVITY_QUERY_KEY_ROOT]) {
-    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
-      { queryKey: key },
-      (oldData) => {
-        if (oldData === undefined) return oldData;
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({
-            ...page,
-            items: page.items.map((item) =>
-              item.id === feedId ? update(item) : item
-            ),
-          })),
-        };
-      }
-    );
-  }
+  updateFeedItemInLists(
+    queryClient,
+    [FEED_QUERY_KEY_ROOT, USER_ACTIVITY_QUERY_KEY_ROOT],
+    feedId,
+    (item: FeedItem): FeedItem => ({
+      ...item,
+      comment_count: Math.max(0, (item.comment_count ?? 0) + delta),
+    })
+  );
 }

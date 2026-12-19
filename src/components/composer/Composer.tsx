@@ -84,7 +84,7 @@ import {
   type ReviewGrade,
 } from "@/lib/api/types";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
 import {
   USER_ACTIVITY_QUERY_KEY_ROOT,
@@ -1453,8 +1453,8 @@ function ReviewForm({
       } else {
         await createReview({ target_kind: "user_profile", target_user_id: target.userId, grade, content: trimmed });
       }
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: USER_ACTIVITY_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
       // The target's received-reviews list (entity Reviews tab, or the
