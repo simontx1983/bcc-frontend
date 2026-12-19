@@ -10,7 +10,12 @@
  *      after its visitor signs in. A stoke, a comment, a helpful mark and
  *      a delete still reach the server and patch the lists, and the peek
  *      is left exactly as it is.
- *   3. One refresh per action. Each action that refreshes the feeds asks
+ *   3. The Discover panel's cold-start entry (`["feed","cold-start"]`) is
+ *      the other entry under `["feed"]` that is not a list in pages. Its
+ *      `hot_posts` render as full post cards. A stoke, a comment, a
+ *      helpful mark and a delete from one of them are sent, and the card
+ *      changes with the lists; the rest of the entry is kept as it is.
+ *   4. One refresh per action. Each action that refreshes the feeds asks
  *      the on-screen Hot feed for its pages once. A second call for
  *      `["feed","hot"]` right after `["feed"]` cancelled that refresh and
  *      started another.
@@ -100,6 +105,7 @@ vi.mock("@/lib/api/admin-reports-endpoints", async (importOriginal) => ({
 import { Composer } from "@/components/composer/Composer";
 import { useResolveAdminReport, useUndoAdminReport } from "@/hooks/useAdminReports";
 import { useBlockUser, useUnblockUser } from "@/hooks/useBlocks";
+import { COLD_START_QUERY_KEY } from "@/hooks/useColdStart";
 import { useCreateCommentMutation, useDeleteCommentMutation } from "@/hooks/useComments";
 import {
   useCreateGifPostMutation,
@@ -118,7 +124,12 @@ import { useMarkHelpful } from "@/hooks/useMarkHelpful";
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
 import { useStokeMutation } from "@/hooks/useStoke";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
-import type { FeedItem, FeedReactions, FeedResponse } from "@/lib/api/types";
+import type {
+  ColdStartResponse,
+  FeedItem,
+  FeedReactions,
+  FeedResponse,
+} from "@/lib/api/types";
 
 // ─────────────────────────────────────────────────────────────────────
 // Fixtures
@@ -331,7 +342,105 @@ describe("with the landing peek still cached", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// 3. One refresh of the on-screen Hot feed per action
+// 3. The Discover panel's cold-start cards
+// ─────────────────────────────────────────────────────────────────────
+
+describe("with the Discover panel's cold-start entry cached", () => {
+  function clientWithColdStart(): { qc: QueryClient; entry: ColdStartResponse } {
+    const qc = newClient();
+    const entry: ColdStartResponse = {
+      halls: [{ slug: "general", name: "General", chain_slug: null, member_count: 3 }],
+      recent_operators: [],
+      hot_posts: [makeItem("f1"), makeItem("f2")],
+    };
+    qc.setQueryData(COLD_START_QUERY_KEY, entry);
+    qc.setQueryData(HOT_FEED_QUERY_KEY, feedPages(["f1", "f2"]));
+    return { qc, entry };
+  }
+
+  function card(qc: QueryClient, id: string): FeedItem | undefined {
+    return qc
+      .getQueryData<ColdStartResponse>(COLD_START_QUERY_KEY)
+      ?.hot_posts.find((item) => item.id === id);
+  }
+
+  it("a stoke from a card is sent; the card and the lists show it, the rest is kept", async () => {
+    const { qc, entry } = clientWithColdStart();
+
+    await runMutation(qc, () => useStokeMutation(), "f1");
+
+    expect(api.setStoke).toHaveBeenCalledTimes(1);
+    expect(card(qc, "f1")?.reactions.viewer_has_stoked).toBe(true);
+    expect(itemIn(qc, HOT_FEED_QUERY_KEY, "f1")?.reactions.viewer_has_stoked).toBe(true);
+    const after = qc.getQueryData<ColdStartResponse>(COLD_START_QUERY_KEY);
+    expect(after?.hot_posts[1]).toBe(entry.hot_posts[1]);
+    expect(after?.halls).toBe(entry.halls);
+    expect(after?.recent_operators).toBe(entry.recent_operators);
+    expect(Object.keys(after ?? {}).sort()).toEqual(["halls", "hot_posts", "recent_operators"]);
+  });
+
+  it("a refused stoke shows on the card at once, then puts the card back", async () => {
+    const { qc, entry } = clientWithColdStart();
+    let refuse: (error: Error) => void = () => {};
+    api.setStoke.mockImplementation(
+      () => new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    const { result, unmount } = renderHook(() => useStokeMutation(), { wrapper: wrapperFor(qc) });
+
+    let settled: Promise<unknown> = Promise.resolve();
+    act(() => {
+      settled = result.current.mutateAsync("f1").catch(() => undefined);
+    });
+    await waitFor(() => expect(card(qc, "f1")?.reactions.viewer_has_stoked).toBe(true));
+    await waitFor(() => expect(api.setStoke).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      refuse(new Error("refused"));
+      await settled;
+    });
+    expect(qc.getQueryData(COLD_START_QUERY_KEY)).toEqual(entry);
+    unmount();
+  });
+
+  it("a comment from a card is sent and counted on it", async () => {
+    const { qc } = clientWithColdStart();
+
+    await runMutation(qc, () => useCreateCommentMutation(), { feed_id: "f1", body: "hi" });
+
+    expect(api.createComment).toHaveBeenCalledTimes(1);
+    expect(card(qc, "f1")?.comment_count).toBe(3);
+    expect(itemIn(qc, HOT_FEED_QUERY_KEY, "f1")?.comment_count).toBe(3);
+  });
+
+  it("a helpful mark from a card is sent and shown on it", async () => {
+    const { qc } = clientWithColdStart();
+
+    await runMutation(qc, () => useMarkHelpful(), { feedId: "f1", hasMarked: false });
+
+    expect(api.markHelpful).toHaveBeenCalledTimes(1);
+    expect(card(qc, "f1")?.viewer_has_marked).toBe(true);
+    expect(card(qc, "f1")?.helpful_count).toBe(1);
+  });
+
+  it("deleting your own post removes its card; a post not on the panel leaves it as it is", async () => {
+    const { qc, entry } = clientWithColdStart();
+
+    await runMutation(qc, () => useDeletePostMutation(), "f9");
+    expect(qc.getQueryData(COLD_START_QUERY_KEY)).toBe(entry);
+
+    await runMutation(qc, () => useDeletePostMutation(), "f1");
+    expect(api.deleteFeedItem).toHaveBeenCalledTimes(2);
+    expect(card(qc, "f1")).toBeUndefined();
+    expect(card(qc, "f2")).toEqual(entry.hot_posts[1]);
+    expect(itemIn(qc, HOT_FEED_QUERY_KEY, "f1")).toBeUndefined();
+    expect(qc.getQueryData<ColdStartResponse>(COLD_START_QUERY_KEY)?.halls).toBe(entry.halls);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────
+// 4. One refresh of the on-screen Hot feed per action
 // ─────────────────────────────────────────────────────────────────────
 
 /**

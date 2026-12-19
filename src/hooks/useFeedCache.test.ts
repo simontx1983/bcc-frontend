@@ -14,6 +14,7 @@ vi.mock("next-auth/react", () => ({
 }));
 
 import { patchFeedItem, removeFeedItem, snapshotFeed } from "@/hooks/useFeedCache";
+import { COLD_START_QUERY_KEY } from "@/hooks/useColdStart";
 import {
   FEED_ITEM_QUERY_KEY,
   HOT_FEED_PEEK_QUERY_KEY,
@@ -21,7 +22,12 @@ import {
   PAGE_FEED_QUERY_KEY_ROOT,
 } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
-import type { FeedItem, FeedReactions, FeedResponse } from "@/lib/api/types";
+import type {
+  ColdStartResponse,
+  FeedItem,
+  FeedReactions,
+  FeedResponse,
+} from "@/lib/api/types";
 
 /**
  * Regression pin for the group-stream patch gap (2026-08-06): Stoke's
@@ -181,5 +187,58 @@ describe("a cached entry under a feed root that is not a list in pages", () => {
     const hot = qc.getQueryData<InfiniteData<FeedResponse>>(HOT_FEED_QUERY_KEY);
     expect(hot?.pages[0]?.items.map((item) => item.id)).toEqual(["f2"]);
     expect(qc.getQueryData(PEEK_KEY)).toBe(peek);
+  });
+});
+
+/**
+ * The Discover panel's cold-start entry (`["feed","cold-start"]`) is the
+ * other entry under `["feed"]` that is not a list in pages. Its
+ * `hot_posts` render as full post cards, so the walkers patch them in
+ * place and keep the rest of the entry as it is.
+ */
+describe("the Discover panel's cold-start entry", () => {
+  function clientWithColdStart(): { qc: QueryClient; entry: ColdStartResponse } {
+    const qc = new QueryClient();
+    const entry: ColdStartResponse = {
+      halls: [{ slug: "general", name: "General", chain_slug: null, member_count: 3 }],
+      recent_operators: [],
+      hot_posts: [makeItem("f1"), makeItem("f2")],
+    };
+    qc.setQueryData(COLD_START_QUERY_KEY, entry);
+    return { qc, entry };
+  }
+
+  it("snapshotFeed captures it when one of its cards is the target, and only then", () => {
+    const { qc } = clientWithColdStart();
+
+    expect(snapshotFeed(qc, "f1").snapshots.map((snapshot) => snapshot.queryKey)).toEqual([
+      COLD_START_QUERY_KEY,
+    ]);
+    expect(snapshotFeed(qc, "f9").snapshots).toEqual([]);
+  });
+
+  it("patchFeedItem patches the card and keeps the rest of the entry", () => {
+    const { qc, entry } = clientWithColdStart();
+
+    patchFeedItem(qc, "f1", () => stokedReactions());
+
+    const after = qc.getQueryData<ColdStartResponse>(COLD_START_QUERY_KEY);
+    expect(after?.hot_posts[0]?.reactions.viewer_has_stoked).toBe(true);
+    expect(after?.hot_posts[1]).toBe(entry.hot_posts[1]);
+    expect(after?.halls).toBe(entry.halls);
+    expect(after?.recent_operators).toBe(entry.recent_operators);
+    expect(Object.keys(after ?? {}).sort()).toEqual(["halls", "hot_posts", "recent_operators"]);
+  });
+
+  it("removeFeedItem drops the post from its cards; another post leaves it as it is", () => {
+    const { qc, entry } = clientWithColdStart();
+
+    removeFeedItem(qc, "f9");
+    expect(qc.getQueryData(COLD_START_QUERY_KEY)).toBe(entry);
+
+    removeFeedItem(qc, "f1");
+    const after = qc.getQueryData<ColdStartResponse>(COLD_START_QUERY_KEY);
+    expect(after?.hot_posts.map((item) => item.id)).toEqual(["f2"]);
+    expect(after?.halls).toBe(entry.halls);
   });
 });
