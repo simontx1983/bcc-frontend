@@ -22,8 +22,10 @@ import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-// The kind `router.prefetch` takes; Next has no public name for it.
+// The kind `router.prefetch` takes, and the router type that accepts it;
+// Next has no public names for them.
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
+import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
 import {
   BlogExcerptBody,
@@ -140,7 +142,11 @@ function FeedItemCardImpl({
     cancelPrefetch();
     dwell.current = setTimeout(() => {
       dwell.current = null;
-      router.prefetch(selfHref, { kind: PrefetchKind.AUTO });
+      // `typedRoutes` declares `useRouter().prefetch` with the href only,
+      // but the router behind it takes `{ kind }`, as `<Link>` passes it.
+      // Next's own router type keeps the option.
+      const nextRouter: AppRouterInstance = router;
+      nextRouter.prefetch(selfHref, { kind: PrefetchKind.AUTO });
     }, HOVER_PREFETCH_DWELL_MS);
   }, [cancelPrefetch, router, selfHref]);
   useEffect(() => cancelPrefetch, [cancelPrefetch]);
