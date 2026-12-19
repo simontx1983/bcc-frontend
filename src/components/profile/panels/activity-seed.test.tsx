@@ -23,6 +23,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToReadableStream } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toAnonSeed, type AnonSeed } from "@/lib/api/anon-seed";
@@ -101,22 +102,38 @@ async function guestTabs(
   const seed = activitySeed === undefined || activitySeed instanceof Promise ? activitySeed : Promise.resolve(activitySeed);
   let view: ReturnType<typeof render> | undefined;
   await act(async () => {
-    view = render(
-      <QueryClientProvider client={client}>
-        <ProfileTabs
-          handle={handle}
-          displayName="Dana"
-          targetUserId={42}
-          reputationScore={50}
-          profile={{ handle, display_name: "Dana", user_id: 42, bio: "" } as never}
-          receivedCount={0}
-          writtenCount={0}
-          {...(seed !== undefined ? { activitySeed: seed } : {})}
-        />
-      </QueryClientProvider>,
-    );
+    view = render(guestTabsElement(seed, client, handle));
   });
   return view as ReturnType<typeof render>;
+}
+
+function guestTabsElement(seed: Promise<Seed | undefined> | undefined, client: QueryClient, handle = "dana") {
+  return (
+    <QueryClientProvider client={client}>
+      <ProfileTabs
+        handle={handle}
+        displayName="Dana"
+        targetUserId={42}
+        reputationScore={50}
+        profile={{ handle, display_name: "Dana", user_id: 42, bio: "" } as never}
+        receivedCount={0}
+        writtenCount={0}
+        {...(seed !== undefined ? { activitySeed: seed } : {})}
+      />
+    </QueryClientProvider>
+  );
+}
+
+/** The whole HTML of a server render stream. */
+async function readAll(stream: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let html = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return html + decoder.decode();
+    html += decoder.decode(value, { stream: true });
+  }
 }
 
 const firstPage = (call: unknown[] | undefined) => call?.slice(0, 2);
@@ -266,6 +283,47 @@ describe("a seed the page did not wait for", () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+});
+
+describe("the server's HTML (what a crawler reads)", () => {
+  it("a slow seed: the tabs and the loading line are sent first, then the rows, in the same response", async () => {
+    let arrive: (value: Seed | undefined) => void = () => {};
+    const pending = new Promise<Seed | undefined>((resolve) => {
+      arrive = resolve;
+    });
+    // Resolves once the shell is ready, with the seed still out.
+    const stream = await renderToReadableStream(guestTabsElement(pending, newClient()));
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    const first = decoder.decode((await reader.read()).value, { stream: true });
+    expect(first).toContain('id="tab-activity"');
+    expect(first).toContain("Loading activity…");
+    expect(first).not.toContain("Upgraded the relay");
+
+    arrive(seed(wall(["Upgraded the relay"])));
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += decoder.decode(value, { stream: true });
+    }
+    expect(rest).toContain("Upgraded the relay");
+    expect(api.getUserActivity).not.toHaveBeenCalled();
+  });
+
+  it("a seed that has arrived when the panel renders: the rows are in the HTML", async () => {
+    const stream = await renderToReadableStream(guestTabsElement(Promise.resolve(seed(wall(["Upgraded the relay"]))), newClient()));
+    await stream.allReady;
+    expect(await readAll(stream)).toContain("Upgraded the relay");
+  });
+
+  it("a seed that resolved to nothing: the loading line, and the browser reads", async () => {
+    const stream = await renderToReadableStream(guestTabsElement(Promise.resolve(undefined), newClient()));
+    await stream.allReady;
+    const html = await readAll(stream);
+    expect(html).toContain("Loading activity…");
+    expect(html).not.toContain("Upgraded the relay");
   });
 });
 
