@@ -11,26 +11,29 @@
  *   - this tab's session is that same viewer, so a page shown again after a
  *     sign-out or an account switch (Back/Forward) writes nothing;
  *   - no session teardown is running (`isEndingSession`);
- *   - the cache holds nothing newer for that viewer.
+ *   - the cache holds no copy for that viewer yet. The seed only saves the
+ *     first read: a page shown again later never replaces a copy this tab
+ *     already holds, however the two are stamped.
  * A later sign-out or account switch clears the entry like any other
  * (`lib/auth/session-boundary`).
  *
- * It writes during render, not in an effect. The header renders before the
- * page, and its query would start its own read when it subscribes, which
- * comes first. TanStack's HydrationBoundary places new queries the same
- * way. TanStack tells observers on a timer, so no other component updates
- * during this render. Once the entry holds this read, nothing is written
- * again.
+ * It writes in a layout effect, not during render. On the server the page
+ * streams in after the rest of the layout has rendered, the side menu
+ * included, while the browser hydrates in tree order: a write during render
+ * would give the side menu a profile the server's HTML did not have, and
+ * hydration would fail. Layout effects run after hydration and before any
+ * query subscribes (subscriptions are passive effects), so the header still
+ * finds the entry and reads nothing. The server writes nothing.
  *
- * The stamp is when the server started its read, capped at now: a page
- * shown again later keeps its real age, and a server clock ahead of the
- * browser's cannot make the copy look newer than it is.
+ * The stamp is when the server started its read, capped at now: a server
+ * clock ahead of the browser's cannot make the copy look newer than it is.
  *
  * Renders nothing.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
+import { useLayoutEffect } from "react";
 
 import { userQueryKey } from "@/hooks/useUser";
 import type { MemberProfile } from "@/lib/api/types";
@@ -49,14 +52,14 @@ export function SeedUserQuery({
 }) {
   const queryClient = useQueryClient();
   const { data: session, status } = useSession();
+  const viewer = status === "authenticated" ? session.user.handle : null;
 
-  if (status === "authenticated" && session.user.handle === handle && !isEndingSession()) {
+  useLayoutEffect(() => {
+    if (viewer !== handle || isEndingSession()) return;
     const key = userQueryKey(handle);
-    const updatedAt = Math.min(Date.now(), readAt);
-    const cachedAt = queryClient.getQueryState(key)?.dataUpdatedAt ?? 0;
-    if (cachedAt < updatedAt) {
-      queryClient.setQueryData(key, profile, { updatedAt });
-    }
-  }
+    if (queryClient.getQueryState(key)?.data !== undefined) return;
+    queryClient.setQueryData(key, profile, { updatedAt: Math.min(Date.now(), readAt) });
+  }, [queryClient, viewer, handle, profile, readAt]);
+
   return null;
 }
