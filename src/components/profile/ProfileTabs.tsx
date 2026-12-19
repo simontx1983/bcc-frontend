@@ -547,17 +547,19 @@ export interface ProfileTabsProps {
   /**
    * Anonymous server-rendered first page of the Supporters roster, seeded
    * into React Query so a crawler gets real content instead of an empty
-   * skeleton. Undefined for authed viewers and whenever the server read
-   * failed — the panel then fetches client-side exactly as before.
+   * skeleton. A promise the page started without waiting for it; it
+   * resolves to `undefined` when the server read failed or ran past its
+   * deadline. Undefined for authed viewers and other tabs. Without a seed
+   * the panel fetches client-side exactly as before.
    */
-  rosterSeed?: RosterSeed | undefined;
+  rosterSeed?: Promise<RosterSeed | undefined> | undefined;
   /**
    * Anonymous server-rendered first page of the Activity wall, for a
-   * signed-out visitor who lands on it. Undefined for authed viewers, other
-   * tabs, and whenever the server read failed or was refused — the panel
-   * then fetches client-side exactly as before.
+   * signed-out visitor who lands on it: a promise, as `rosterSeed`. It
+   * resolves to `undefined` when the server read failed, was refused or ran
+   * past its deadline. Undefined for authed viewers and other tabs.
    */
-  activitySeed?: UserActivitySeed | undefined;
+  activitySeed?: Promise<UserActivitySeed | undefined> | undefined;
   /**
    * Own-profile-only LIVE SHIFT data — passed through to the Activity
    * panel so the LivingHeader renders at the top for the owner.
@@ -643,12 +645,6 @@ export function ProfileTabs({
   const fallbackTab: TabKey = "activity";
   const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
   const [active, setActive] = useState<TabKey>(initialTab);
-
-  // Once the server refuses the wall, the seed is not used again on this
-  // page: a tab switch remounts the Activity panel, which would rebuild the
-  // withdrawn rows from it. The next mount is then a real first load.
-  const [activitySeedWithdrawn, setActivitySeedWithdrawn] = useState(false);
-  const dropActivitySeed = useCallback(() => setActivitySeedWithdrawn(true), []);
 
   // Tab we just wrote to the URL. Until the History update propagates
   // back through useSearchParams we ignore the (still stale) URL, so a
@@ -1012,8 +1008,7 @@ export function ProfileTabs({
               <ActivityPanel
                 handle={handle}
                 isOwner={isOwner}
-                seed={activitySeedWithdrawn ? undefined : activitySeed}
-                onWithdrawn={dropActivitySeed}
+                seed={activitySeed}
                 {...(living !== undefined ? { living } : {})}
                 {...(progression !== undefined ? { progression } : {})}
               />

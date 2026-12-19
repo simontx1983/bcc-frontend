@@ -24,9 +24,13 @@ import type { MemberProfile } from "@/lib/api/types";
  * GET /users/:handle — full member-profile view-model.
  *
  * The server caches per-viewer for 30s (no-store when viewer == self).
- * SSR re-fetches on every navigation, so React Query is not in this
- * path; client-side refresh hooks can be added later if a logged-in
- * viewer wants live updates from a tab they're already viewing.
+ * Server renders call it per request; an anonymous read may be shared
+ * through the Data Cache (`revalidate`). Two of them hand their read of
+ * the signed-in viewer's OWN profile to the browser's React Query cache
+ * under `userQueryKey` (`SeedUserQuery`): the feed, and the viewer's own
+ * profile page. The header and side menu start from that copy instead of
+ * reading it again, and `useUser` reads it through `getUserAsClient` below
+ * once that copy is stale.
  */
 export function getUser(
   handle: string,

@@ -85,7 +85,8 @@ describe("LandingLedger — real events or no panel", () => {
     await renderServer();
     expect(mockedGet).toHaveBeenCalledWith(LEDGER_LIMIT, { revalidate: FLOOR_LEDGER_REVALIDATE_SECONDS });
     // It names members, so the project owner chose the profile pages' 60 s
-    // over the endpoint's own 300 s.
+    // rather than 300 s (the endpoint's own copy: 60 s from contract v1.310,
+    // 300 s in a bcc-trust release from before it).
     expect(FLOOR_LEDGER_REVALIDATE_SECONDS).toBe(60);
   });
 

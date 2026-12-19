@@ -34,13 +34,14 @@ export const ANON_SSR_REVALIDATE_SECONDS = 60;
  * The landing page's reputation ledger, GET /floor/ledger (contract §4.36).
  * It names members (who reviewed, vouched for or backed whom), so its copy
  * is kept as short as the profile pages': at most about two minutes old
- * here while the API answers. The endpoint's own server object cache keeps
- * 300 s (`Cache-Control: public, max-age=300`), which adds up to five more
- * minutes until that cache is shortened too. The project owner chose this
- * over the endpoint's 300 s: a few more ledger reads a minute, for a change
- * on a member's side showing here within about three minutes. The answer is
- * viewer-independent by contract, so one cached copy for every reader is
- * safe.
+ * here while the API answers. The endpoint keeps its own copy on top of
+ * that: 60 s from contract v1.310 (bcc-trust #1052), 300 s in a bcc-trust
+ * release from before it. So a change on a member's side shows here within
+ * about three minutes, or about seven while the deployed release still
+ * keeps 300 s. The project owner chose 60 s here rather than 300 s: at most
+ * one ledger read a minute per cache instead of one every 5 minutes. The
+ * answer is viewer-independent by contract, so one cached copy for every
+ * reader is safe.
  */
 export const FLOOR_LEDGER_REVALIDATE_SECONDS = 60;
 

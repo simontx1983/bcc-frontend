@@ -18,9 +18,11 @@
  * before the card opens: a pointer that only passes, or a tap on a touch
  * screen, where the card never opens, costs no request.
  *
- * The signed-in feed hands the server's read of the viewer's own profile to
- * this cache (`SeedUserQuery`, under `userQueryKey`), so the header's
- * `useUser(me)` does not read it a second time.
+ * Two server renders hand their read of the signed-in viewer's own profile
+ * to this cache (`SeedUserQuery`, under `userQueryKey`): the feed, and the
+ * viewer's own profile page. So the header's and the side menu's
+ * `useUser(me)` do not read it a second time (see `getUser`'s docblock in
+ * `lib/api/user-endpoints.ts`).
  *
  * Perf note: `/users/:handle` returns the full profile view-model, which
  * is more than a card needs. If avatar-hover traffic ever makes that

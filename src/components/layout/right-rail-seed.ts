@@ -19,8 +19,9 @@
  *
  * They fail OPEN. A failed, malformed or slow read resolves to `undefined`
  * and never rejects, and the widget then loads in the browser exactly as
- * it did before the seed existed. The deadline also bounds how long a slow
- * WordPress can keep the page's response stream open.
+ * it did before the seed existed (`withinDeadline` and `SEED_DEADLINE_MS`,
+ * `lib/api/anon-seed`). The deadline also bounds how long a slow WordPress
+ * can keep the page's response stream open.
  *
  * The cost, paid on purpose: the seeds ride in every hard load's payload,
  * also where the rail can't use them (a phone, where the rail never
@@ -30,6 +31,7 @@
 
 import type { MembersSeed } from "@/hooks/useMembers";
 import type { TrendingHashtagsSeed } from "@/hooks/useTrendingHashtags";
+import { SEED_DEADLINE_MS, withinDeadline } from "@/lib/api/anon-seed";
 import { ANON_SSR_REVALIDATE_SECONDS, TRENDING_HASHTAGS_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getTrendingHashtagsAnonSeed, TRENDING_HASHTAGS_LIMIT } from "@/lib/api/hashtags-endpoints";
 import { getMembersAnonSeed } from "@/lib/api/members-endpoints";
@@ -37,38 +39,10 @@ import { getMembersAnonSeed } from "@/lib/api/members-endpoints";
 /** How many newest members the rail shows. The widget and the seed agree. */
 export const NEWEST_MEMBERS_COUNT = 5;
 
-/**
- * How long a seed read may take before the browser reads instead. A warm
- * shared copy answers in milliseconds; a cold read of either list took
- * about 0.4 s against production. Five times that is still well under a
- * page's own render, and past it the browser's own read is no slower.
- */
-export const SEED_DEADLINE_MS = 2_000;
-
 /** The seed promises the rail accepts. Each resolves to a seed or `undefined`. */
 export interface RightRailSeeds {
   trendingSeed?: Promise<TrendingHashtagsSeed | undefined> | undefined;
   newestSeed?: Promise<MembersSeed | undefined> | undefined;
-}
-
-/**
- * `read()`'s value, or `undefined` if it throws or takes longer than `ms`.
- * Never rejects. A read past the deadline keeps running and fills the
- * shared cache for the next visitor.
- */
-export async function withinDeadline<T>(read: () => Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), ms);
-  });
-  try {
-    return await Promise.race([
-      read().catch(() => undefined),
-      deadline,
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /*

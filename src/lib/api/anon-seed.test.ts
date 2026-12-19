@@ -5,15 +5,25 @@
  * The stamp the browser uses is the EARLIER of two estimates of when the
  * copy was read, so every error makes the copy look older (one more
  * browser read), never younger. The cases below are the ways each estimate
- * goes wrong on its own: a page replayed later (Back/Forward, or a page
- * built once and served for days) and a device clock that disagrees with
- * the server's.
+ * goes wrong on its own: a page shown again later (Back/Forward, or a tab
+ * left open before the seeded panel mounts; a page built ahead of time
+ * would be another, though no (app) page is kept from the build today) and
+ * a device clock that disagrees with the server's.
+ *
+ * Also `withinDeadline`, which bounds a server render's seed read.
  */
 
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { anonSeedQueryOptions, mapAnonSeed, seedUpdatedAt, toAnonSeed } from "@/lib/api/anon-seed";
+import {
+  anonSeedQueryOptions,
+  mapAnonSeed,
+  SEED_DEADLINE_MS,
+  seedUpdatedAt,
+  toAnonSeed,
+  withinDeadline,
+} from "@/lib/api/anon-seed";
 
 const T = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -117,5 +127,38 @@ describe("anonSeedQueryOptions", () => {
 
   it("a copy past its window starts stale", () => {
     expect(startsStale(61_000)).toBe(true);
+  });
+});
+
+describe("withinDeadline: a seed read that never holds a page up for long, and never fails it", () => {
+  it("a read that fails resolves to undefined, never a rejection", async () => {
+    await expect(withinDeadline(() => Promise.reject(new Error("bcc_unavailable")), SEED_DEADLINE_MS)).resolves.toBeUndefined();
+  });
+
+  it("a read that throws before it starts: the same", async () => {
+    const read = (): Promise<string> => {
+      throw new Error("bcc_unavailable");
+    };
+    await expect(withinDeadline(read, SEED_DEADLINE_MS)).resolves.toBeUndefined();
+  });
+
+  it("fails open on a read past the deadline, and the read before it wins", async () => {
+    vi.useFakeTimers();
+    const late = withinDeadline(() => new Promise<string>(() => {}), SEED_DEADLINE_MS);
+    await vi.advanceTimersByTimeAsync(SEED_DEADLINE_MS);
+    await expect(late).resolves.toBeUndefined();
+
+    const inTime = withinDeadline(
+      () => new Promise<string>((resolve) => setTimeout(() => resolve("seed"), SEED_DEADLINE_MS - 1)),
+      SEED_DEADLINE_MS,
+    );
+    await vi.advanceTimersByTimeAsync(SEED_DEADLINE_MS - 1);
+    await expect(inTime).resolves.toBe("seed");
+    // The deadline's timer is cleared once the read wins.
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("the deadline is two seconds", () => {
+    expect(SEED_DEADLINE_MS).toBe(2_000);
   });
 });

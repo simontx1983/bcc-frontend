@@ -20,15 +20,23 @@
  *
  * Empty state per §N10: tells the visitor what would appear here once
  * the user posts, rather than reading as a missing surface.
+ *
+ * A signed-out visitor's first page can come from the server (`seed`): a
+ * promise the page started without waiting for it, read here with `use()`
+ * inside the panel's own Suspense, so the rest of the profile paints first
+ * and the wall shows its usual loading line until the seed arrives (at
+ * most the deadline, `SEED_DEADLINE_MS`). A seed that resolves to nothing
+ * or rejects leaves the panel reading in the browser, as with no seed.
  */
 
-import { useEffect } from "react";
+import { Suspense, use, useEffect } from "react";
 
 import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { LivingHeader } from "@/components/profile/LivingHeader";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { PanelEmpty } from "@/components/ui/PanelParts";
+import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
   USER_ACTIVITY_QUERY_KEY_ROOT,
@@ -37,6 +45,8 @@ import {
 } from "@/hooks/useUserActivity";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
+  isSeedWithdrawn,
+  rememberWithdrawnSeed,
   shouldWithdrawOnDenial,
   useDenialGate,
   useReportDenial,
@@ -52,12 +62,10 @@ interface ActivityPanelProps {
   living?: MemberLiving | undefined;
   progression?: MemberProgression | undefined;
   /** The server's anonymous read of the first page, for a signed-out
-   *  visitor (`useUserActivity`). Undefined: the panel reads it. */
-  seed?: UserActivitySeed | undefined;
-  /** Called once the wall is withdrawn, so the owner of `seed` can drop
-   *  it: a remount (a tab switch) would otherwise rebuild the removed
-   *  query from the seed and paint the withdrawn rows again. */
-  onWithdrawn?: (() => void) | undefined;
+   *  visitor (`useUserActivity`): a promise the page did not wait for,
+   *  resolving to `undefined` when it has none. Undefined: the panel
+   *  reads it. */
+  seed?: Promise<UserActivitySeed | undefined> | undefined;
 }
 
 /** Shown once the server has withdrawn permission to read this wall. */
@@ -69,12 +77,15 @@ const WALL_WITHDRAWN_COPY = "You can’t view this wall.";
  * `lib/api/resource-denial`.
  */
 export function ActivityPanel(props: ActivityPanelProps) {
-  const gate = useDenialGate([...USER_ACTIVITY_QUERY_KEY_ROOT, props.handle]);
-  const { onWithdrawn } = props;
+  const { handle } = props;
+  const gate = useDenialGate([...USER_ACTIVITY_QUERY_KEY_ROOT, handle]);
 
+  // Once the wall is withdrawn, its seed is not used again in this tab: a
+  // tab switch, Back/Forward or an in-app return would otherwise rebuild
+  // the removed query from the seed and paint the withdrawn rows again.
   useEffect(() => {
-    if (gate.withdrawn) onWithdrawn?.();
-  }, [gate.withdrawn, onWithdrawn]);
+    if (gate.withdrawn) rememberWithdrawnSeed([...USER_ACTIVITY_QUERY_KEY_ROOT, handle]);
+  }, [gate.withdrawn, handle]);
 
   if (gate.withdrawn) {
     return (
@@ -84,7 +95,16 @@ export function ActivityPanel(props: ActivityPanelProps) {
     );
   }
 
-  return <ActivityPanelData {...props} onDenied={gate.withdraw} />;
+  // A withdrawn seed is dropped, never the browser's read: the next mount
+  // is a first load, so a wall that may be read again shows as usual.
+  const seed = isSeedWithdrawn([...USER_ACTIVITY_QUERY_KEY_ROOT, handle]) ? undefined : props.seed;
+  return (
+    <SeedFailOpen fallback={<ActivityPanelData {...props} seed={undefined} onDenied={gate.withdraw} />}>
+      <Suspense fallback={<ActivityLoading />}>
+        <ActivityPanelData {...props} seed={seed} onDenied={gate.withdraw} />
+      </Suspense>
+    </SeedFailOpen>
+  );
 }
 
 function ActivityPanelData({
@@ -95,7 +115,7 @@ function ActivityPanelData({
   seed,
   onDenied,
 }: ActivityPanelProps & { onDenied: (cause?: unknown) => void }) {
-  const query = useUserActivity(handle, seed);
+  const query = useUserActivity(handle, seed !== undefined ? use(seed) : undefined);
 
   // A denied REFRESH of the rows already on screen withdraws them. A denied
   // next page does not — it says nothing about the pages already served.
@@ -175,11 +195,7 @@ function ActivityPanelData({
   }
 
   if (query.isPending) {
-    return (
-      <div className="py-8">
-        <p className="bcc-mono text-bcc-text-secondary">Loading activity…</p>
-      </div>
-    );
+    return <ActivityLoading />;
   }
 
   const items = query.data.pages.flatMap((page) => page.items);
@@ -253,6 +269,15 @@ function ActivityPanelData({
           End of the wall.
         </p>
       )}
+    </div>
+  );
+}
+
+/** Before the first page: while the browser reads it, or the server's seed is on its way. */
+function ActivityLoading() {
+  return (
+    <div className="py-8">
+      <p className="bcc-mono text-bcc-text-secondary">Loading activity…</p>
     </div>
   );
 }
