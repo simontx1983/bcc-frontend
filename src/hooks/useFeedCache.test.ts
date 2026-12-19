@@ -13,8 +13,13 @@ vi.mock("next-auth/react", () => ({
   getSession: async () => null,
 }));
 
-import { patchFeedItem, snapshotFeed } from "@/hooks/useFeedCache";
-import { FEED_ITEM_QUERY_KEY, PAGE_FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
+import { patchFeedItem, removeFeedItem, snapshotFeed } from "@/hooks/useFeedCache";
+import {
+  FEED_ITEM_QUERY_KEY,
+  HOT_FEED_PEEK_QUERY_KEY,
+  HOT_FEED_QUERY_KEY,
+  PAGE_FEED_QUERY_KEY_ROOT,
+} from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import type { FeedItem, FeedReactions, FeedResponse } from "@/lib/api/types";
 
@@ -127,5 +132,54 @@ describe("patchFeedItem group-stream coverage", () => {
         (snapshot) => JSON.stringify(snapshot.queryKey) === JSON.stringify(GROUP_STREAM_KEY),
       ),
     ).toBe(true);
+  });
+});
+
+/**
+ * A feed root also matches the guest landing page's peek
+ * (`["feed","hot","peek", n]`), a plain FeedResponse rather than a list in
+ * pages, and it can still be cached after its visitor signs in. The
+ * walkers step over it and leave it exactly as it is.
+ */
+describe("a cached entry under a feed root that is not a list in pages", () => {
+  const PEEK_KEY = [...HOT_FEED_PEEK_QUERY_KEY, 3];
+
+  function clientWithPeek(): { qc: QueryClient; peek: FeedResponse } {
+    const qc = new QueryClient();
+    const peek = makePage(["f1"]).pages[0] as FeedResponse;
+    qc.setQueryData(PEEK_KEY, peek);
+    qc.setQueryData(HOT_FEED_QUERY_KEY, makePage(["f1", "f2"]));
+    return { qc, peek };
+  }
+
+  it("snapshotFeed skips it and still captures the Hot list", () => {
+    const { qc } = clientWithPeek();
+
+    const context = snapshotFeed(qc, "f1");
+
+    expect(context.snapshots.map((snapshot) => snapshot.queryKey)).toEqual([HOT_FEED_QUERY_KEY]);
+  });
+
+  it("patchFeedItem leaves it as it is and patches the Hot list once", () => {
+    const { qc, peek } = clientWithPeek();
+
+    patchFeedItem(qc, "f1", (item) => ({
+      ...item.reactions,
+      stoke_count: (item.reactions.stoke_count ?? 0) + 1,
+    }));
+
+    const hot = qc.getQueryData<InfiniteData<FeedResponse>>(HOT_FEED_QUERY_KEY);
+    expect(hot?.pages[0]?.items[0]?.reactions.stoke_count).toBe(4);
+    expect(qc.getQueryData(PEEK_KEY)).toBe(peek);
+  });
+
+  it("removeFeedItem leaves it as it is and drops the post from the Hot list", () => {
+    const { qc, peek } = clientWithPeek();
+
+    removeFeedItem(qc, "f1");
+
+    const hot = qc.getQueryData<InfiniteData<FeedResponse>>(HOT_FEED_QUERY_KEY);
+    expect(hot?.pages[0]?.items.map((item) => item.id)).toEqual(["f2"]);
+    expect(qc.getQueryData(PEEK_KEY)).toBe(peek);
   });
 });

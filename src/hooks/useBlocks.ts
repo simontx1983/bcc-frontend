@@ -42,7 +42,7 @@ import type {
   MyBlocksResponse,
   UnblockUserResponse,
 } from "@/lib/api/types";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { SUGGESTED_MEMBERS_QUERY_KEY } from "@/hooks/useSuggestedMembers";
 import { patchViewerWatchInCache } from "@/hooks/useWatch";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
@@ -84,8 +84,8 @@ export function useBlockUser(
       //   cached copy of this member stops reading "Watching" now, and
       //   the watching list and suggestions re-read
       void queryClient.invalidateQueries({ queryKey: MY_BLOCKS_QUERY_KEY_ROOT });
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       patchViewerWatchInCache(queryClient, "member", userId, null);
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
@@ -113,8 +113,8 @@ export function useUnblockUser(
     mutationFn: (userId) => unblockUser(userId),
     onSuccess: (data, userId) => {
       void queryClient.invalidateQueries({ queryKey: MY_BLOCKS_QUERY_KEY_ROOT });
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       // An unblock restores no watches; the member may be suggested again.
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
       callerOnSuccess?.(data, userId);

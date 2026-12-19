@@ -9,20 +9,28 @@
  * query and lose the viewer's scroll position. The pattern a mutation
  * follows:
  *
- *   1. snapshotMatchingPages → capture every infinite-query page that
- *      contains the target feed_id (restorable on error)
- *   2. patchFeedItem         → mutate the matching item's `reactions`
- *      block in place
- *   3. restoreSnapshots      → roll back on error
+ *   1. snapshotFeed  → capture every feed list that contains the target
+ *      feed_id, and its detail cache (restorable on error)
+ *   2. patchFeedItem → mutate the matching item's `reactions` block in
+ *      place
+ *   3. restoreFeed   → roll back on error
  *
  * Cache scope: all `["feed", ...]` infinite queries are scanned. The
  * viewer probably has at most 2-3 active at a time (different scope
  * tabs); per-mutation cost is bounded.
  *
+ * Not everything a feed root matches is a feed list in pages: the guest
+ * landing page's peek (`["feed","hot","peek", n]`, useHotFeedPeek) is a
+ * plain `FeedResponse`, and it can still be cached after its visitor
+ * signs in. Every walker here goes through `isInfiniteFeedData` and leaves
+ * anything else exactly as it is (`mapFeedPages`).
+ *
  * These were extracted from the former reaction hooks. The reaction
- * rail was replaced by Stoke, so `useStoke` is the sole consumer today.
- * They're reaction-shape-agnostic — they locate an item by `id` and
- * replace its whole `reactions` block, whatever it contains.
+ * rail was replaced by Stoke. `patchFeedItem` is reaction-shape-agnostic:
+ * it locates an item by `id` and replaces its whole `reactions` block,
+ * whatever it contains. The walker under it (`updateFeedItemInLists`)
+ * also serves the comment count (useComments) and the helpful mark
+ * (useMarkHelpful), each with its own roots.
  */
 
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
@@ -39,6 +47,62 @@ import type { FeedItem, FeedReactions, FeedResponse } from "@/lib/api/types";
  * group-stream patch un-rolled-back on error.
  */
 const FEED_PAGE_ROOTS = [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT] as const;
+
+/**
+ * Is a cached value a feed list in pages (`InfiniteData<FeedResponse>`)?
+ * A query key prefix says where a value lives, not what shape it has (see
+ * the peek above), so every walker checks this first. Also read by
+ * useCachedFeedItemByPath, which scans the whole cache.
+ */
+export function isInfiniteFeedData(data: unknown): data is InfiniteData<FeedResponse> {
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    "pages" in data &&
+    Array.isArray((data as { pages: unknown }).pages)
+  );
+}
+
+/**
+ * Rewrite the items of every cached feed list under `roots`, page by page.
+ * Anything else under those roots is left exactly as it is: the updater
+ * returns `undefined`, and React Query leaves an entry untouched then.
+ */
+function mapFeedPages(
+  queryClient: QueryClient,
+  roots: ReadonlyArray<readonly unknown[]>,
+  mapItems: (items: FeedItem[]) => FeedItem[]
+): void {
+  for (const root of roots) {
+    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
+      { queryKey: root },
+      (oldData) => {
+        if (!isInfiniteFeedData(oldData)) return undefined;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({ ...page, items: mapItems(page.items) })),
+        };
+      }
+    );
+  }
+}
+
+/**
+ * Replace the item with `feedId` by `update(item)` in every cached feed
+ * list under `roots`. A query key matches by prefix, so name each root
+ * once: `["feed"]` already covers `["feed","hot"]`, and naming both would
+ * apply `update` twice there.
+ */
+export function updateFeedItemInLists(
+  queryClient: QueryClient,
+  roots: ReadonlyArray<readonly unknown[]>,
+  feedId: string,
+  update: (item: FeedItem) => FeedItem
+): void {
+  mapFeedPages(queryClient, roots, (items) =>
+    items.map((item) => (item.id === feedId ? update(item) : item))
+  );
+}
 
 export interface SetMutationContext {
   /** Snapshot of every feed page we touched, keyed by query key (JSON). */
@@ -69,7 +133,7 @@ export function snapshotFeed(
       queryKey: root,
     });
     for (const [key, data] of queries) {
-      if (data === undefined) continue;
+      if (!isInfiniteFeedData(data)) continue;
       if (containsFeedId(data, feedId)) {
         snapshots.push({ queryKey: key, data });
       }
@@ -109,25 +173,10 @@ export function patchFeedItem(
   // 2026-08-06 only the main feed was patched, so a Stoke inside a
   // community stream recorded server-side but stayed visually inert
   // until refetch (the gap the helpful-mark patch fixed first).
-  for (const root of FEED_PAGE_ROOTS) {
-    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
-      { queryKey: root },
-      (oldData) => {
-        if (oldData === undefined) return oldData;
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({
-            ...page,
-            items: page.items.map((item) =>
-              item.id === feedId
-                ? { ...item, reactions: update(item) }
-                : item
-            ),
-          })),
-        };
-      }
-    );
-  }
+  updateFeedItemInLists(queryClient, FEED_PAGE_ROOTS, feedId, (item) => ({
+    ...item,
+    reactions: update(item),
+  }));
 
   queryClient.setQueryData<FeedItem>(FEED_ITEM_QUERY_KEY(feedId), (old) =>
     old === undefined ? old : { ...old, reactions: update(old) }
@@ -148,21 +197,9 @@ const FEED_LISTING_ROOTS = [...FEED_PAGE_ROOTS, USER_ACTIVITY_QUERY_KEY_ROOT] as
  * delete, so there is nothing to snapshot.
  */
 export function removeFeedItem(queryClient: QueryClient, feedId: string): void {
-  for (const root of FEED_LISTING_ROOTS) {
-    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
-      { queryKey: root },
-      (oldData) => {
-        if (oldData === undefined) return oldData;
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({
-            ...page,
-            items: page.items.filter((item) => item.id !== feedId),
-          })),
-        };
-      }
-    );
-  }
+  mapFeedPages(queryClient, FEED_LISTING_ROOTS, (items) =>
+    items.filter((item) => item.id !== feedId)
+  );
   queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
 }
 

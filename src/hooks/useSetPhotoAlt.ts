@@ -30,7 +30,7 @@ import {
 
 import { setPhotoAlt } from "@/lib/api/posts-endpoints";
 import type { BccApiError } from "@/lib/api/types";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 
@@ -56,8 +56,8 @@ export function useSetPhotoAltMutation(
     mutationFn: ({ pho_id, alt }) => setPhotoAlt(pho_id, alt),
     ...options,
     onSuccess: (...args) => {
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: USER_ACTIVITY_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
       return options.onSuccess?.(...args);
