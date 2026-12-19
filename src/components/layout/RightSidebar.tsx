@@ -21,13 +21,13 @@
  * (SeedFailOpen).
  */
 
-import { Component, Suspense, use, useCallback, useState } from "react";
-import type { ReactNode } from "react";
+import { Suspense, use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
 import { Avatar } from "@/components/identity/Avatar";
 import { AvatarHovercard } from "@/components/identity/AvatarHovercard";
+import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { NEWEST_MEMBERS_COUNT, type RightRailSeeds } from "@/components/layout/right-rail-seed";
 import { useMembers } from "@/hooks/useMembers";
@@ -62,27 +62,6 @@ export function RightSidebar({ trendingSeed, newestSeed }: RightRailSeeds = {}) 
 
     </div>
   );
-}
-
-/**
- * A seed that REJECTS: render the same widget without it, so the browser read
- * runs as before (fail open). The server's promise never rejects
- * (`withinDeadline`), but the browser's copy of it can: when the page's
- * stream ends before the seed arrives (the visitor stops the load, the
- * connection drops), React rejects every chunk still pending. The rail sits
- * in the (app) layout, outside `(app)/error.tsx`, so without this the
- * rejection would reach the root error page and replace the whole page.
- */
-class SeedFailOpen extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  override render(): ReactNode {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
 }
 
 // ── Newest members widget ───────────────────────────────────────────────────

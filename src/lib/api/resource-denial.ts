@@ -53,6 +53,10 @@
  * reload). The next mount is an ordinary first load: if permission has been
  * restored, it fetches and renders normally. Nothing needs to clear the
  * latch explicitly, and nothing polls the denied resource in the meantime.
+ *
+ * One thing outlives the page: a withdrawn resource's SEED (a server's copy
+ * handed down with a page) is not used again in this tab. See
+ * `rememberWithdrawnSeed` at the end of this file.
  */
 
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
@@ -177,4 +181,55 @@ export function useReportDenial(
     if (!shouldWithdraw) return;
     withdraw(cause);
   }, [shouldWithdraw, withdraw, cause]);
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// A withdrawn seed, remembered for the life of the tab
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * How many withdrawn seeds a tab remembers. Each is a resource this tab was
+ * refused while showing it, so a tab that reaches the cap is far past any
+ * ordinary visit. Past it the oldest is forgotten, which costs that resource
+ * no more than it cost before this memory existed (see below).
+ */
+export const WITHDRAWN_SEED_LIMIT = 100;
+
+/** Serialised query keys, in the order they were first withdrawn. */
+const withdrawnSeeds = new Set<string>();
+
+/**
+ * Remember that `queryKey`'s resource was withdrawn, so a SEED for it is not
+ * used again in this tab.
+ *
+ * Why outside the page: the latch above lasts as long as the component that
+ * holds it. Back/Forward, or an in-app return to the page, mounts a new one
+ * from the browser's copy of the page, seed included, which would paint the
+ * withdrawn rows again until the browser's read was refused once more.
+ *
+ * It drops only the seed, never the browser's read: the next mount is a
+ * first load, so a resource the server allows again shows normally and the
+ * "Recovery" rule above still holds. A reload starts with an empty memory.
+ * It is not a security control, for the same reason the latch is not.
+ *
+ * Call it from an effect, never during render. Then the server never writes
+ * it, and a page's first render in the browser (hydration) finds it as
+ * empty as the server did, so the two cannot disagree.
+ */
+export function rememberWithdrawnSeed(queryKey: QueryKey): void {
+  withdrawnSeeds.add(JSON.stringify(queryKey));
+  for (const oldest of withdrawnSeeds) {
+    if (withdrawnSeeds.size <= WITHDRAWN_SEED_LIMIT) return;
+    withdrawnSeeds.delete(oldest);
+  }
+}
+
+/** A seed for `queryKey` was withdrawn earlier in this tab: don't use it. */
+export function isSeedWithdrawn(queryKey: QueryKey): boolean {
+  return withdrawnSeeds.has(JSON.stringify(queryKey));
+}
+
+/** Test seam: forget every withdrawn seed (module state outlives a test). */
+export function forgetWithdrawnSeeds(): void {
+  withdrawnSeeds.clear();
 }

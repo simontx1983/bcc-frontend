@@ -87,23 +87,29 @@ describe("server-rendered Backing deep links — seed correctness", () => {
     expect(HOOK).toContain("...anonSeedQueryOptions(seed)");
     expect(SEED).toContain("initialData: seed.data");
     expect(SEED).toContain("initialDataUpdatedAt: () => seedUpdatedAt(seed)");
-    expect(PAGE).toContain("rosterSeed = await getAttestationRosterAnonSeed(");
+    expect(PAGE).toMatch(/rosterSeed = withinDeadline\(\s*\(\) =>\s*getAttestationRosterAnonSeed\(/);
   });
 
   it("an unseeded roster keeps the hook's 30 s stale time (a seed uses its own 60 s window)", () => {
     expect(HOOK).toContain("staleTime: STALE_TIME_MS");
   });
 
-  it("a roster failure cannot take down the profile", () => {
+  it("a roster failure cannot take down the profile, and a slow one cannot hold it up", () => {
     const block = PAGE.slice(
       PAGE.indexOf("let rosterSeed"),
       PAGE.indexOf("// §J page title"),
     );
-    expect(block).toContain("try {");
-    expect(block).toContain("catch {");
-    expect(block).toContain("rosterSeed = undefined;");
-    // No rethrow, no notFound() — the panel just fetches client-side.
-    expect(block).not.toContain("throw");
+    // Both seed reads are bounded and never reject: a failure, or a read
+    // past the deadline, is `undefined` (anon-seed.test.ts pins
+    // withinDeadline), and the panel fetches client-side.
+    expect(code(block).match(/withinDeadline\(/g)).toHaveLength(2);
+    expect(code(block).match(/SEED_DEADLINE_MS/g)).toHaveLength(2);
+    // No rethrow, no notFound().
+    expect(code(block)).not.toContain("throw");
+    // Not awaited: the page streams without them, and each panel waits in
+    // its own Suspense (recovery-nudge-mount.test.tsx renders the page with
+    // a read that never answers).
+    expect(code(block)).not.toContain("await");
   });
 
   it("does not server-render owner-only panels", () => {

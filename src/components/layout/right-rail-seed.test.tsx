@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RightRailSeeds } from "@/components/layout/right-rail-seed";
 import type * as HashtagsModule from "@/lib/api/hashtags-endpoints";
 import type * as MembersModule from "@/lib/api/members-endpoints";
-import { toAnonSeed } from "@/lib/api/anon-seed";
+import { SEED_DEADLINE_MS, toAnonSeed } from "@/lib/api/anon-seed";
 import type { MembersResponse, TrendingHashtagsResponse } from "@/lib/api/types";
 
 const session = vi.hoisted(() => ({ status: "unauthenticated" as "authenticated" | "unauthenticated" | "loading" }));
@@ -71,10 +71,8 @@ vi.mock("@/components/layout/AppShell", () => ({
 
 const {
   NEWEST_MEMBERS_COUNT,
-  SEED_DEADLINE_MS,
   readNewestMembersSeed,
   readTrendingHashtagsSeed,
-  withinDeadline,
 } = await import("@/components/layout/right-rail-seed");
 const { RightSidebar } = await import("@/components/layout/RightSidebar");
 const { useMembers } = await import("@/hooks/useMembers");
@@ -187,22 +185,7 @@ describe("the seed reads", () => {
     await expect(trending).resolves.toBeUndefined();
     await expect(newest).resolves.toBeUndefined();
   });
-
-  it("fails open on a read past the deadline, and the read before it wins", async () => {
-    vi.useFakeTimers();
-    const late = withinDeadline(() => new Promise<string>(() => {}), SEED_DEADLINE_MS);
-    await vi.advanceTimersByTimeAsync(SEED_DEADLINE_MS);
-    await expect(late).resolves.toBeUndefined();
-
-    const inTime = withinDeadline(
-      () => new Promise<string>((resolve) => setTimeout(() => resolve("seed"), SEED_DEADLINE_MS - 1)),
-      SEED_DEADLINE_MS,
-    );
-    await vi.advanceTimersByTimeAsync(SEED_DEADLINE_MS - 1);
-    await expect(inTime).resolves.toBe("seed");
-    // The deadline's timer is cleared once the read wins.
-    expect(vi.getTimerCount()).toBe(0);
-  });
+  // `withinDeadline` itself is pinned in lib/api/anon-seed.test.ts.
 });
 
 describe("the (app) layout", () => {

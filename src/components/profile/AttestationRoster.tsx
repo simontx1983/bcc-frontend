@@ -220,6 +220,11 @@ export function AttestationRoster({
 // invitation. NEVER renders "0 attestations" or a numeric zero.
 // ─────────────────────────────────────────────────────────────────────
 
+/** The roster's loading box, for a parent that waits before mounting it. */
+export function AttestationRosterLoading() {
+  return <EmptyState />;
+}
+
 function EmptyState({ body }: { body?: string }) {
   return (
     // The panel every other tab's empty state has (PanelParts). It was a

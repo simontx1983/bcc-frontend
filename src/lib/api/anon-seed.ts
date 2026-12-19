@@ -8,8 +8,13 @@
  * two windows old, so the seed says when the copy was read and the browser
  * trusts it only until that read plus one window. It then reads for itself.
  *
+ * A server render need not wait for its seed: it can start the read bounded
+ * by `withinDeadline` and hand the promise down, and the component reads it
+ * with `use()` inside its own Suspense (the right rail, a member profile's
+ * tabs).
+ *
  * Pure and import-safe from both sides: no `next/cache`, no React, no
- * browser globals beyond `Date`.
+ * globals beyond `Date` and timers.
  */
 
 export interface AnonSeed<T> {
@@ -72,4 +77,34 @@ export function anonSeedQueryOptions<T>(seed: AnonSeed<T> | undefined): Partial<
     initialDataUpdatedAt: () => seedUpdatedAt(seed),
     staleTime: seed.windowMs,
   };
+}
+
+/**
+ * How long a server render's seed read may take before the browser reads
+ * instead. A warm shared copy answers in milliseconds; a cold read of a
+ * right-rail list took about 0.4 s against production. Five times that is
+ * still well under a page's own render, and past it the browser's own read
+ * is no slower.
+ */
+export const SEED_DEADLINE_MS = 2_000;
+
+/**
+ * `read()`'s value, or `undefined` if it fails or takes longer than `ms`.
+ * Never rejects, also when `read` throws before it returns its promise (a
+ * path built from a malformed handle, say). A read past the deadline keeps
+ * running and fills the shared cache for the next visitor.
+ */
+export async function withinDeadline<T>(read: () => Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([
+      (async () => read())().catch(() => undefined),
+      deadline,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
