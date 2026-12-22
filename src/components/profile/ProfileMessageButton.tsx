@@ -21,10 +21,12 @@ import { MessagePill } from "@/components/cards/CardActionBar";
 export function ProfileMessageButton({
   permissions,
   recipientId,
+  recipientHandle,
   recipientName,
 }: {
   permissions: unknown;
   recipientId: number;
+  recipientHandle: string;
   recipientName: string;
 }) {
   const [reason, setReason] = useState<string | null>(null);
@@ -33,6 +35,7 @@ export function ProfileMessageButton({
       <MessagePill
         permissions={permissions}
         recipientId={recipientId}
+        recipientHandle={recipientHandle}
         recipientName={recipientName}
         onLocked={setReason}
         look="button"

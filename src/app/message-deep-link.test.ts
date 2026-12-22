@@ -1,11 +1,14 @@
 /**
- * `?to_user=` / `?to_page=` parsing.
+ * `?to_page=` / `?to_handle=` parsing.
  *
  * The rule this file exists to pin: validate the WHOLE string before
  * converting. The previous idiom was `Number.parseInt(raw, 10)` guarded by
  * `Number.isFinite(parsed) && parsed > 0`, which is a PREFIX parse —
  * parseInt("1e9", 10) is 1, so "1e9", "12abc" and "+12" all resolved to a
- * real user id. Anything accepted here becomes a conversation recipient.
+ * real id. Anything accepted here becomes a conversation recipient.
+ *
+ * What the page then asks the server for is pinned in
+ * components/messages/message-link-handle.test.tsx.
  */
 
 import { readFileSync } from "node:fs";
@@ -33,7 +36,7 @@ function readPositiveIntParam(search: URLSearchParams, name: string): number | n
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-const parse = (qs: string, name = "to_user") =>
+const parse = (qs: string, name = "to_page") =>
   readPositiveIntParam(new URLSearchParams(qs), name);
 
 describe("accepts only a plain positive integer", () => {
@@ -42,37 +45,37 @@ describe("accepts only a plain positive integer", () => {
     ["42", 42],
     ["9007199254740991", 9007199254740991],
   ])("accepts %s", (raw, expected) => {
-    expect(parse(`to_user=${raw}`)).toBe(expected);
+    expect(parse(`to_page=${raw}`)).toBe(expected);
   });
 });
 
 describe("rejects everything else", () => {
   it.each([
     ["missing", ""],
-    ["empty", "to_user="],
-    ["whitespace", "to_user=%20"],
-    ["padded", "to_user=%2012%20"],
-    ["zero", "to_user=0"],
-    ["leading zero", "to_user=012"],
-    ["negative", "to_user=-1"],
-    ["signed", "to_user=%2B12"],
-    ["decimal", "to_user=1.5"],
-    ["exponential", "to_user=1e9"],
-    ["mixed text", "to_user=12abc"],
-    ["pure text", "to_user=abc"],
-    ["hex", "to_user=0x1f"],
-    ["infinity", "to_user=Infinity"],
-    ["NaN", "to_user=NaN"],
-    ["unsafe integer", "to_user=9007199254740993"],
+    ["empty", "to_page="],
+    ["whitespace", "to_page=%20"],
+    ["padded", "to_page=%2012%20"],
+    ["zero", "to_page=0"],
+    ["leading zero", "to_page=012"],
+    ["negative", "to_page=-1"],
+    ["signed", "to_page=%2B12"],
+    ["decimal", "to_page=1.5"],
+    ["exponential", "to_page=1e9"],
+    ["mixed text", "to_page=12abc"],
+    ["pure text", "to_page=abc"],
+    ["hex", "to_page=0x1f"],
+    ["infinity", "to_page=Infinity"],
+    ["NaN", "to_page=NaN"],
+    ["unsafe integer", "to_page=9007199254740993"],
   ])("rejects %s", (_label, qs) => {
     expect(parse(qs)).toBeNull();
   });
 
   it("rejects a REPEATED parameter instead of guessing", () => {
     // URLSearchParams.get would silently return the first value, so
-    // ?to_user=1&to_user=2 would quietly address user 1.
-    expect(new URLSearchParams("to_user=1&to_user=2").get("to_user")).toBe("1");
-    expect(parse("to_user=1&to_user=2")).toBeNull();
+    // ?to_page=1&to_page=2 would quietly address page 1.
+    expect(new URLSearchParams("to_page=1&to_page=2").get("to_page")).toBe("1");
+    expect(parse("to_page=1&to_page=2")).toBeNull();
   });
 });
 
@@ -84,7 +87,7 @@ describe("the shipped page uses this validator, not a prefix parse", () => {
 
   it("reads getAll, never a bare get, for the pinned ids", () => {
     expect(SRC).toContain("searchParams.getAll(name)");
-    expect(SRC).not.toMatch(/searchParams\.get\(["']to_user["']\)/);
+    expect(SRC).not.toMatch(/searchParams\.get\(["']to_handle["']\)/);
     expect(SRC).not.toMatch(/searchParams\.get\(["']to_page["']\)/);
   });
 
@@ -94,9 +97,9 @@ describe("the shipped page uses this validator, not a prefix parse", () => {
     expect(SRC).not.toMatch(/Number\.parseInt\s*\(/);
   });
 
-  it("routes both pins through the same validator", () => {
+  it("reads the page pin as an id and the member pin as a handle", () => {
     expect(SRC).toContain('readPositiveIntParam(searchParams, "to_page")');
-    expect(SRC).toContain('readPositiveIntParam(searchParams, "to_user")');
+    expect(SRC).toContain('readHandleParam(searchParams, "to_handle")');
   });
 });
 
