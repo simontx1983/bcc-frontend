@@ -19,18 +19,19 @@
  * unpublished body must never land somewhere another viewer reads.
  *
  * Pictures: "Add picture" uploads one and puts it in at the cursor, as a
- * paragraph of its own (`BodyPictureUpload`).
+ * paragraph of its own (`BodyPictureUpload`). A writer who went on writing
+ * meanwhile, here or in another field, isn't moved.
  *
  * Excerpt is a separate field on the composer, NOT in this editor.
  * The excerpt textarea is small + bounded; the body is the unbounded
  * markdown surface.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_FULL_TEXT_MAX_LENGTH } from "@/lib/api/types";
-import { insertBlock, pictureMarkup, withoutPictures } from "@/lib/blog/body-pictures";
+import { insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
 
 import { BodyPictureUpload } from "./BodyPictureUpload";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
@@ -93,23 +94,39 @@ export function BodyEditor({
   const valueRef = useRef(value);
   valueRef.current = value;
 
+  const pictureAreaRef = useRef<HTMLDivElement>(null);
+  // New text sends the field's cursor to its end; this is where it belongs.
+  const selectionRef = useRef<{ start: number; end: number } | null>(null);
+  useLayoutEffect(() => {
+    const selection = selectionRef.current;
+    selectionRef.current = null;
+    if (selection === null || textareaRef.current === null) return;
+    textareaRef.current.focus();
+    textareaRef.current.setSelectionRange(selection.start, selection.end);
+  }, [value]);
+
   const insertPicture = ({ url, description }: { url: string; description: string }) => {
     const text = valueRef.current;
     const field = textareaRef.current;
-    const at =
-      field !== null && field === document.activeElement
-        ? field.selectionEnd
-        : (lastCursorRef.current ?? text.length);
-    const next = insertBlock(text, at, pictureMarkup(url, description));
-    onChange(next.text);
+    const focused = document.activeElement;
+    const picture = pictureMarkup(url, description);
+
+    if (field !== null && field === focused) {
+      const { selectionStart: start, selectionEnd: end } = field;
+      const place = placeWhileTyping(text, end);
+      const next = insertBlock(text, place.at, picture);
+      selectionRef.current = place.onEmptyLine ? { start: next.cursor, end: next.cursor } : { start, end };
+      onChange(next.text);
+      return;
+    }
+
+    const next = insertBlock(text, lastCursorRef.current ?? text.length, picture);
     lastCursorRef.current = next.cursor;
-    // After React has put the new text in the field.
-    requestAnimationFrame(() => {
-      const now = textareaRef.current;
-      if (now === null) return;
-      now.focus();
-      now.setSelectionRange(next.cursor, next.cursor);
-    });
+    // Go on in the text, unless the writer is already in another field.
+    if (focused === null || focused === document.body || pictureAreaRef.current?.contains(focused) === true) {
+      selectionRef.current = { start: next.cursor, end: next.cursor };
+    }
+    onChange(next.text);
   };
 
   const len = value.length;
@@ -146,7 +163,9 @@ export function BodyEditor({
         </div>
       </div>
 
-      <BodyPictureUpload onInsert={insertPicture} onPendingChange={onPicturePendingChange} disabled={disabled} />
+      <div ref={pictureAreaRef}>
+        <BodyPictureUpload onInsert={insertPicture} onPendingChange={onPicturePendingChange} disabled={disabled} />
+      </div>
 
       <div
         className={

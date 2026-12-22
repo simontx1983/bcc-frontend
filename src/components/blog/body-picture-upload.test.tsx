@@ -102,6 +102,53 @@ describe("where the picture lands", () => {
   });
 });
 
+describe("a writer who went on writing while the picture uploaded", () => {
+  /** Sends a picture and gives back what makes it land. */
+  async function sending(): Promise<() => Promise<void>> {
+    let finish: (value: unknown) => void = () => {};
+    upload.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await pick();
+    send();
+    await screen.findByText("Uploading the picture…");
+    return () => act(async () => finish({ attachment_id: 9, url: SAVED, width: 1, height: 1 }));
+  }
+
+  it("stays in the title, and the picture still goes to the place left in the text", async () => {
+    open("Before. After.");
+    text().focus();
+    text().setSelectionRange(7, 7);
+    const land = await sending();
+    const title = screen.getByDisplayValue("T");
+    title.focus();
+    await land();
+    expect(text().value).toBe(`Before.\n\n![](${SAVED})\n\n After.`);
+    // Long enough for a focus moved a frame later to show.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(title).toHaveFocus();
+  });
+
+  it("keeps their place in the text, and the picture goes after the paragraph", async () => {
+    open("A sentence here.\n\nThe next one.");
+    const land = await sending();
+    text().focus();
+    text().setSelectionRange(5, 8);
+    await land();
+    expect(text().value).toBe(`A sentence here.\n\n![](${SAVED})\n\nThe next one.`);
+    expect(text()).toHaveFocus();
+    expect([text().selectionStart, text().selectionEnd]).toEqual([5, 8]);
+  });
+
+  it("goes on after the picture when they were on an empty line", async () => {
+    open("A sentence here.\n\n");
+    const land = await sending();
+    text().focus();
+    text().setSelectionRange(18, 18);
+    await land();
+    expect(text().value).toBe(`A sentence here.\n\n![](${SAVED})\n\n`);
+    expect(text().selectionStart).toBe(text().value.length);
+  });
+});
+
 describe("nothing happens by accident", () => {
   it("picking sends nothing, and the article can't be published until the picture is added or cancelled", async () => {
     open("Text");

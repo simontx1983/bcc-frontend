@@ -256,9 +256,14 @@ describe("search engines", () => {
     expect((await view({ cursor: "x" })).meta.robots).toEqual(NOINDEX);
   });
 
-  it("a failed read: out", async () => {
+  it("a failed read hides nothing", async () => {
     bccFetch.mockRejectedValue(new Error("down"));
-    expect((await view()).meta.robots).toEqual(NOINDEX);
+    expect((await view()).meta.robots).toBeUndefined();
+  });
+
+  it("nothing on the first page, but older articles behind it: not empty, so still in", async () => {
+    bccFetch.mockResolvedValue({ items: [], pagination: { next_cursor: "older", has_more: true } });
+    expect((await view()).meta.robots).toBeUndefined();
   });
 
   it("off the live site nothing is added, so the root layout's noindex, nofollow stands", async () => {
