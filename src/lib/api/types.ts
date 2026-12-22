@@ -4224,9 +4224,15 @@ export const MENTIONS_PER_POST_MAX = 10;
  * notification dispatcher fires.
  *
  * Source of truth: `peepso/classes/tags.php` `get_tag_template`.
+ *
+ * The name goes in without round brackets: every parser ends the token at the
+ * first ")", so the rest of "Jane (CEO) Doe" would stay in the text. Only the
+ * id says who is meant (notification and overlay), and the overlay brings the
+ * full name back. The name can't be empty either, or the token isn't read.
  */
 export function buildMentionToken(userId: number, displayName: string): string {
-  return `@peepso_user_${userId}(${displayName})`;
+  const name = displayName.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  return `@peepso_user_${userId}(${name || `member-${userId}`})`;
 }
 
 /**
