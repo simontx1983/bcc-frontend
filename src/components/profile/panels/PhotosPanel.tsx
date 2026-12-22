@@ -43,6 +43,7 @@ import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { exactPhotoId } from "@/lib/api/photo-id";
 import {
   shouldWithdrawOnDenial,
   useDenialGate,
@@ -772,8 +773,10 @@ function AlbumDetailData({
           className="mt-6 grid gap-2"
           style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}
         >
-          {query.data.items.map((photo) => (
-            <AlbumPhotoTile key={photo.id} photo={photo} />
+          {/* An older server's numeric ids arrive rounded, so two photos can
+              share one: those tiles are keyed by position instead. */}
+          {query.data.items.map((photo, index) => (
+            <AlbumPhotoTile key={exactPhotoId(photo.id) ?? `at-${index}`} photo={photo} />
           ))}
         </ul>
       )}
