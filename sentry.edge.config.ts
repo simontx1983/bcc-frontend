@@ -7,7 +7,7 @@ import * as Sentry from "@sentry/nextjs";
 
 import { filterErrorEvent, filterTransaction, scrubServerTraceHeader } from "@/lib/sentry/scrub";
 
-const client = Sentry.init({
+Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
 
   // See sentry.server.config.ts for rationale.
@@ -48,4 +48,5 @@ const client = Sentry.init({
 });
 
 // See sentry.server.config.ts: the trace header is built outside both hooks.
-client?.on("createDsc", scrubServerTraceHeader);
+// Ask for the client: the edge build's `init` returns none, whatever its type says.
+Sentry.getClient()?.on("createDsc", scrubServerTraceHeader);

@@ -286,6 +286,7 @@ const requestDataIntegration = vi.hoisted(() =>
 );
 vi.mock("@sentry/nextjs", () => ({
   init,
+  getClient: () => undefined,
   requestDataIntegration,
   captureRouterTransitionStart: vi.fn(),
   captureRequestError: vi.fn(),
@@ -348,17 +349,8 @@ describe("each Sentry config runs the scrubber", () => {
     expect(rd?.options).toMatchObject({ include: { cookies: false, data: false } });
   });
 
-  // The server's hook runs in the real SDK in scrub-real-server.test.ts.
-  it("edge: the trace header is cleaned too", async () => {
-    const on = vi.fn();
-    init.mockReturnValue({ on });
-    await import("../../../sentry.edge.config");
-    const hook = on.mock.calls.find(([name]) => name === "createDsc")?.[1] as (header: object) => void;
-    const header = { transaction: "GET /u/alice?tab=x", trace_id: "t" };
-    hook(header);
-    expect(header).toEqual({ transaction: "GET /u/[handle]", trace_id: "t" });
-  });
-
+  // The trace-header hooks run in the real SDKs: scrub-real-server.test.ts and
+  // scrub-real-edge.test.ts.
   it("edge sends no request headers either (minimal data)", async () => {
     await import("../../../sentry.edge.config");
     const opts = init.mock.calls[0]?.[0] as Hooks;
