@@ -80,6 +80,8 @@ export interface SecurityHeaderEnv {
   posthogHost?: string | undefined;
   /** NEXT_PUBLIC_SENTRY_DSN. */
   sentryDsn?: string | undefined;
+  /** `false` leaves `report-uri` out of the report-only CSP. */
+  reports?: boolean | undefined;
 }
 
 /** Fixed CMS hosts: prod WP (pre- and post-cutover) and staging. */
@@ -180,7 +182,9 @@ export function buildReportOnlyCsp(env: SecurityHeaderEnv): string {
     ["form-action", ["'self'"]],
     ["frame-ancestors", ["'none'"]],
   ];
-  if (sentry !== null) directives.push(["report-uri", [sentry.reportUri]]);
+  if (sentry !== null && env.reports !== false) {
+    directives.push(["report-uri", [sentry.reportUri]]);
+  }
 
   return directives.map(([name, values]) => `${name} ${values.join(" ")}`).join("; ");
 }
@@ -193,5 +197,19 @@ export function buildSecurityHeaders(env: SecurityHeaderEnv): SecurityHeader[] {
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
     { key: "Content-Security-Policy-Report-Only", value: buildReportOnlyCsp(env) },
+  ];
+}
+
+/**
+ * Overrides for a page whose emailed link carries a credential in its
+ * query. The browser sends CSP reports itself, page address included, so
+ * lib/sentry/scrub never sees them: such a page gets no report address.
+ */
+export function buildCredentialLinkHeaders(env: SecurityHeaderEnv): SecurityHeader[] {
+  return [
+    {
+      key: "Content-Security-Policy-Report-Only",
+      value: buildReportOnlyCsp({ ...env, reports: false }),
+    },
   ];
 }
