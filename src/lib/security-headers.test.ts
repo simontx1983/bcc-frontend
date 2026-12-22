@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { buildReportOnlyCsp, buildSecurityHeaders } from "./security-headers";
+import { buildCredentialLinkHeaders, buildReportOnlyCsp, buildSecurityHeaders } from "./security-headers";
 
 const PROD = {
   dev: false,
@@ -120,6 +120,24 @@ describe("S5 security headers", () => {
     expect(directive(csp, "connect-src")).toContain("https://cms.bluecollarcrypto.io");
     expect(directive(csp, "connect-src")).not.toContain("not");
     expect(directive(csp, "report-uri")).toEqual([]);
+  });
+
+  it("a credential-link page overrides two headers: same report-only CSP with no report address, origin-only Referer", () => {
+    const overrides = buildCredentialLinkHeaders(PROD);
+    expect(overrides.map((h) => h.key)).toEqual(["Content-Security-Policy-Report-Only", "Referrer-Policy"]);
+    expect(overrides[1]?.value).toBe("strict-origin");
+    const csp = overrides[0]?.value ?? "";
+    expect(csp).not.toContain("report-");
+    expect(`${csp}; report-uri ${directive(buildReportOnlyCsp(PROD), "report-uri").join(" ")}`).toBe(
+      buildReportOnlyCsp(PROD),
+    );
+  });
+
+  it("next.config.ts gives /reset-password that override, after the every-route rule", () => {
+    const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
+    expect(cfg).toMatch(
+      /source: "\/:path\*"[^\n]*\n[^{]*\{ source: "\/reset-password", headers: buildCredentialLinkHeaders\(/,
+    );
   });
 
   it("next.config.ts applies them to every route", () => {

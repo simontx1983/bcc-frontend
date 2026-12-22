@@ -5,7 +5,10 @@
  *
  * Reads `key` and `login` from the URL — both were emailed to the user
  * via /auth/forgot-password. POSTs to /auth/reset-password with the
- * pair plus the chosen new password. On success, loads
+ * pair plus the chosen new password. The pair is a credential: it is read
+ * once, kept in memory only, and removed from the address bar on arrival,
+ * so a reload needs the emailed link again. (next.config.ts also sends this
+ * route no CSP report address, and an origin-only Referer.) On success, loads
  * /login?authNotice=password-reset in place of this page: the (auth)
  * layout's AuthRedirectNotice says the password was reset, then scrubs the
  * param (B-09; the old `?reset=1` promised that banner but nothing read it).
@@ -28,7 +31,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { type FormEvent, useState, Suspense } from "react";
+import { type FormEvent, useEffect, useState, Suspense } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
@@ -52,10 +55,27 @@ const ERROR_ID = "reset-error";
 /** Which field the form-level error is about, if one. */
 type ErrorField = "password" | "confirm" | null;
 
+/**
+ * Remove the reset pair from the address bar, without a navigation or a new
+ * history entry. Other params stay.
+ */
+function scrubResetLinkFromUrl(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("key") && !url.searchParams.has("login")) return;
+  url.searchParams.delete("key");
+  url.searchParams.delete("login");
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
-  const key   = searchParams.get("key")   ?? "";
-  const login = searchParams.get("login") ?? "";
+  // Read once: useSearchParams follows history.replaceState, so after the
+  // scrub below it no longer has the pair.
+  const [{ key, login }] = useState(() => ({
+    key:   searchParams.get("key")   ?? "",
+    login: searchParams.get("login") ?? "",
+  }));
+  useEffect(scrubResetLinkFromUrl, []);
 
   const [password, setPassword]   = useState("");
   const [confirm,  setConfirm]    = useState("");
