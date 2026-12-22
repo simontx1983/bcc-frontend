@@ -32,17 +32,10 @@ import { formatRelativeTime } from "@/lib/format";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
+import { readBlogChainTags } from "@/lib/blog/article-body";
 
+import { ArticleLabels } from "./ArticleLabels";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
-
-const CATEGORY_LABELS: Record<string, string> = {
-  news:     "News",
-  analysis: "Analysis",
-  guide:    "Guide",
-  opinion:  "Opinion",
-  tools:    "Tools",
-  events:   "Events",
-};
 
 export interface UserBlogListProps {
   handle: string;
@@ -184,7 +177,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
   const fullText = readString(item.body, "full_text") ?? "";
   const category = readString(item.body, "category");
   const coverUrl = readString(item.body, "cover_image_url");
-  const chainTags = readChainTags(item.body);
+  const chainTags = readBlogChainTags(item.body);
   const disclosure = readDisclosure(item.body);
   const sources = readSources(item.body);
 
@@ -204,22 +197,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
       )}
 
       <header className="flex flex-col gap-2 border-b border-bcc-border pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {category !== null && (
-            <span className="bcc-mono rounded-full border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
-              {(CATEGORY_LABELS[category] ?? category).toUpperCase()}
-            </span>
-          )}
-          {chainTags.map((c) => (
-            <span
-              key={c.slug}
-              className="bcc-mono inline-flex items-center gap-1 rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text"
-              style={c.color !== null ? { borderColor: c.color, color: c.color } : { borderColor: "var(--bcc-border)", color: "var(--bcc-text-secondary)" }}
-            >
-              {c.name.toUpperCase()}
-            </span>
-          ))}
-        </div>
+        <ArticleLabels category={category} chainTags={chainTags} />
 
         {title !== "" && (
           <h2 className="bcc-stencil text-2xl text-bcc-text leading-tight sm:text-3xl">
@@ -334,24 +312,6 @@ function DisclosureFooter({ disclosure }: { disclosure: { tickers: string[]; not
 function readString(body: Record<string, unknown>, key: string): string | null {
   const value = body[key];
   return typeof value === "string" && value !== "" ? value : null;
-}
-
-function readChainTags(
-  body: Record<string, unknown>
-): Array<{ slug: string; name: string; color: string | null }> {
-  const raw = body["chain_tags"];
-  if (!Array.isArray(raw)) return [];
-  const out: Array<{ slug: string; name: string; color: string | null }> = [];
-  for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue;
-    const obj = item as Record<string, unknown>;
-    const slug = typeof obj["slug"] === "string" ? obj["slug"] : "";
-    const name = typeof obj["name"] === "string" ? obj["name"] : slug;
-    if (slug === "") continue;
-    const color = typeof obj["color"] === "string" && obj["color"] !== "" ? obj["color"] : null;
-    out.push({ slug, name, color });
-  }
-  return out;
 }
 
 function readDisclosure(body: Record<string, unknown>): { tickers: string[]; note: string } | null {
