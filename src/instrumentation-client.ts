@@ -5,7 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 
 import { initAnalytics } from "@/lib/analytics/posthog";
-import { scrubSentryEvent, scrubTraceHeader } from "@/lib/sentry/scrub";
+import { filterErrorEvent, filterSpan, filterTransaction, scrubTraceHeader } from "@/lib/sentry/scrub";
 import { BROWSER_TRACE_PROPAGATION_TARGETS } from "@/lib/sentry/trace-targets";
 
 // Product analytics is opt-in: this starts PostHog only when the build is
@@ -42,10 +42,10 @@ const client = Sentry.init({
 
   // See sentry.server.config.ts: URLs lose their query string and
   // fragment before any event leaves.
-  beforeSend: scrubSentryEvent,
-  beforeSendTransaction: scrubSentryEvent,
+  beforeSend: filterErrorEvent,
+  beforeSendTransaction: filterTransaction,
   // Interaction timings leave in their own envelope, past the two hooks above.
-  beforeSendSpan: scrubSentryEvent,
+  beforeSendSpan: filterSpan,
 });
 
 // The envelope's trace header is built outside every hook above.

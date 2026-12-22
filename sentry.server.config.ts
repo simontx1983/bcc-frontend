@@ -4,7 +4,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { scrubSentryEvent } from "@/lib/sentry/scrub";
+import { filterErrorEvent, filterTransaction } from "@/lib/sentry/scrub";
 
 Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
@@ -57,6 +57,6 @@ Sentry.init({
   // any event leaves: `?pt=`, the password-reset `?key=&login=` and OAuth
   // `?code=` would otherwise be stored as sent. Sentry's own scrubber
   // matches field names, not these keys. See lib/sentry/scrub.
-  beforeSend: scrubSentryEvent,
-  beforeSendTransaction: scrubSentryEvent,
+  beforeSend: filterErrorEvent,
+  beforeSendTransaction: filterTransaction,
 });

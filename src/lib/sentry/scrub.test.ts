@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ELEMENT_OTHER,
+  FILTER_FAILED,
   SCRUB_CIRCULAR,
   SCRUB_TRUNCATED,
   scrubSentryEvent,
@@ -194,6 +195,13 @@ describe("element labels and console text", () => {
     expect(click("<unknown>")).toBe(ELEMENT_OTHER);
   });
 
+  it("covers an element written out as text, whole or cut short", () => {
+    const out = scrubSentryEvent({
+      extra: { target: '[HTMLElement: div > img[alt="Avatar of [alice]"]]', cut: '[HTMLElement: a[title="ali...' },
+    });
+    expect(out.extra).toEqual({ target: "[HTMLElement: img]", cut: "[HTMLElement: a]" });
+  });
+
   it("applies to interaction timings and to layout elements in a trace", () => {
     const out = scrubSentryEvent({
       contexts: { trace: { data: { "lcp.element": 'div > img[alt="alice"]', "cls.source.1": 'h1[title="alice"]' } } },
@@ -307,6 +315,27 @@ describe("each Sentry config runs the scrubber", () => {
     const opts = init.mock.calls[0]?.[0] as Hooks;
     expect(leaks(opts.beforeSend(errorEvent(), {}))).toEqual([]);
     expect(leaks(opts.beforeSendTransaction(transactionEvent(), {}))).toEqual([]);
+  });
+
+  it.each([
+    ["browser", () => import("@/instrumentation-client")],
+    ["server", () => import("../../../sentry.server.config")],
+    ["edge", () => import("../../../sentry.edge.config")],
+  ])("%s: an event the filter cannot read is replaced, and a trace is not sent", async (_name, load) => {
+    await load();
+    const opts = init.mock.calls[0]?.[0] as Hooks;
+    const unreadable = {
+      message: PT,
+      extra: {
+        get value(): string {
+          throw new Error(PT);
+        },
+      },
+    };
+    const sent = JSON.stringify(opts.beforeSend(unreadable, {}));
+    expect(sent).toContain(FILTER_FAILED);
+    expect(sent).not.toContain(PT);
+    expect(opts.beforeSendTransaction(unreadable, {})).toBeNull();
   });
 
   it.each([

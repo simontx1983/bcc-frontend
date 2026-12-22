@@ -1,9 +1,10 @@
 /**
  * scrubSentryEvent — strips the query string and fragment from every URL
  * in a Sentry event, and what identifies a person, before it leaves the
- * process. Wired as `beforeSend` and `beforeSendTransaction` in all three
- * Sentry configs (browser, server, edge), and as `beforeSendSpan` in the
- * browser, where interaction timings are sent on their own.
+ * process. Wired through `filterErrorEvent` and `filterTransaction` in all
+ * three Sentry configs (browser, server, edge), and `filterSpan` in the
+ * browser, where interaction timings are sent on their own. The hooks never
+ * throw (see "Hooks" below).
  *
  * Why: Sentry records page and request URLs whole. Several BCC links
  * carry secrets in the query string: `?pt=` on /signup/complete-profile
@@ -35,8 +36,9 @@
  *     layout elements on a page load keep only the element type (`button`);
  *   - request cookies recorded as trace fields, whatever their name;
  *   - Vercel's own request headers (`x-vercel-*`: visitor location and
- *     address, platform credentials) except the request id, and the two
- *     Next.js headers that repeat the page address in an encoded form.
+ *     address, platform credentials) except the request id, and the headers
+ *     that repeat the page address in an encoded form (two from Next.js, and
+ *     `baggage`).
  *
  * Also drops what identifies or authenticates the request (#322 review):
  * `request.cookies`, `request.data` (the body), and the `cookie`,
@@ -89,7 +91,7 @@ const COOKIE_ATTRIBUTE = /^http\.(?:request|response)\.header\.(?:set[-_])?cooki
  * `x-vercel-id` stays: it finds the request in the Vercel log.
  */
 const DROPPED_HEADER =
-  /^(?:http\.request\.header\.)?(?:x[-_]vercel[-_](?!id$)|next[-_]router[-_]state[-_]tree$|x[-_]now[-_]route[-_]matches$)/i;
+  /^(?:http\.request\.header\.)?(?:x[-_]vercel[-_](?!id$)|next[-_]router[-_]state[-_]tree$|baggage$|x[-_]now[-_]route[-_]matches$)/i;
 
 /** Stack-trace fields that name code, not pages. */
 const CODE_KEYS: ReadonlySet<string> = new Set([
@@ -124,6 +126,13 @@ function elementType(selector: string): string {
   return ELEMENT_TYPES.has(type) ? type : ELEMENT_OTHER;
 }
 
+/**
+ * An element the SDK wrote out as text: `[HTMLElement: div > img[alt="…"]]`.
+ * Everything from the marker on is replaced: the label may hold brackets, and
+ * the SDK may have cut the text short.
+ */
+const ELEMENT_TEXT = /\[HTMLElement: ([\s\S]*)$/;
+
 /** Deeper than any real event. Anything below is replaced, not passed on. */
 const MAX_DEPTH = 24;
 export const SCRUB_TRUNCATED = "[truncated]";
@@ -138,7 +147,9 @@ function isPlainObject(value: object): boolean {
 function scrubText(text: string, key: string): string {
   if (ELEMENT_KEYS.test(key)) return elementType(text);
   if (CODE_KEYS.has(key)) return generaliseUrlPath(stripEmbeddedQueryStrings(text));
-  return scrubEmbeddedUrls(text);
+  return scrubEmbeddedUrls(
+    text.replace(ELEMENT_TEXT, (_match, selector: string) => `[HTMLElement: ${elementType(selector)}]`),
+  );
 }
 
 function isDroppedKey(key: string): boolean {
@@ -208,9 +219,8 @@ function dropRequestSecrets(event: Record<string, unknown>): void {
  * handles replaced, and the request's credentials and body dropped. Returns
  * a new object; the input is not changed (class instances inside it are
  * shared, not copied).
- * Typed loosely on purpose so the same function fits `beforeSend` (error
- * events), `beforeSendTransaction` (transaction events) and `beforeSendSpan`
- * (one span).
+ * Typed loosely on purpose so the same function fits error events,
+ * transaction events and single spans.
  */
 export function scrubSentryEvent<T>(event: T): T {
   if (event === null || typeof event !== "object" || Array.isArray(event)) {
@@ -223,6 +233,59 @@ export function scrubSentryEvent<T>(event: T): T {
   return out as T;
 }
 
+// ── Hooks ───────────────────────────────────────────────────────────────
+// What Sentry calls. None may throw: a failure is handled here, and what goes
+// out then is fixed text, times and random ids.
+
+/** The error type to look for in Sentry if the filter ever fails. */
+export const FILTER_FAILED = "TelemetryFilterFailed";
+
+/** `beforeSend`. On failure, a fixed event that says only that it failed. */
+export function filterErrorEvent<T extends { event_id?: string; timestamp?: number }>(event: T): T {
+  try {
+    return scrubSentryEvent(event);
+  } catch {
+    return {
+      event_id: event.event_id,
+      timestamp: event.timestamp,
+      platform: "javascript",
+      level: "error",
+      exception: {
+        values: [{ type: FILTER_FAILED, value: "The privacy filter failed. The original event was not sent." }],
+      },
+    } as unknown as T;
+  }
+}
+
+/** `beforeSendTransaction`. On failure, the trace is not sent. */
+export function filterTransaction<T>(event: T): T | null {
+  try {
+    return scrubSentryEvent(event);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `beforeSendSpan`. On failure, the span without its name and fields. Not
+ * `null`: the SDK reads that as "send it as it was".
+ */
+export function filterSpan<
+  T extends { span_id: string; trace_id: string; start_timestamp: number; timestamp?: number },
+>(span: T): T {
+  try {
+    return scrubSentryEvent(span);
+  } catch {
+    return {
+      span_id: span.span_id,
+      trace_id: span.trace_id,
+      start_timestamp: span.start_timestamp,
+      timestamp: span.timestamp,
+      data: {},
+    } as unknown as T;
+  }
+}
+
 /**
  * The trace header sent next to every event names the page it belongs to.
  * An interaction timing with no page load around it puts the element's
@@ -231,7 +294,12 @@ export function scrubSentryEvent<T>(event: T): T {
  * is how that hook works.
  */
 export function scrubTraceHeader(header: { transaction?: string | undefined }): void {
-  if (header.transaction === undefined) return;
-  if (header.transaction.startsWith("/")) header.transaction = scrubEmbeddedUrls(header.transaction);
-  else delete header.transaction;
+  const name = header.transaction;
+  delete header.transaction;
+  if (typeof name !== "string" || !name.startsWith("/")) return;
+  try {
+    header.transaction = scrubEmbeddedUrls(name);
+  } catch {
+    // On failure the header goes out without a name.
+  }
 }

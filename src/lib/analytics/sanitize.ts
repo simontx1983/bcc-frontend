@@ -232,13 +232,20 @@ const EMBEDDED_ABSOLUTE = /([a-z][a-z0-9+.-]*:\/\/[^\s?#"'<>()]*)[?#][^\s"'<>()]
 const EMBEDDED_RELATIVE = /(^|[\s"'(=])(\/[^\s?#"'<>()]*)[?#][^\s"'<>()]*/g;
 
 /**
+ * A path without a leading slash and its query, as our API client writes them
+ * (`feed?cursor=…`). The `=` tells a query from a question mark in prose. The
+ * tail runs to the next space, because a value may hold quotes or brackets.
+ */
+const EMBEDDED_BARE_QUERY = /(^|[^\w./%-])([a-z][\w./%~-]*)\?[^\s=]*=\S*/g;
+
+/**
  * Person-identifying path segments quoted inside free text. Pages, plus the
- * two API addresses that take a handle.
+ * two API addresses that take a handle, with or without a leading slash.
  */
 const EMBEDDED_PERSON_SEGMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\/u\/[^\s/?#"'<>()[\]]+/g, "/u/[handle]"],
-  [/\/users\/[^\s/?#"'<>()[\]]+/g, "/users/[handle]"],
-  [/\/cards\/member\/[^\s/?#"'<>()[\]]+/g, "/cards/member/[handle]"],
+  [/(^|[^\w.%-])users\/[^\s/?#"'<>()[\]]+/g, "$1users/[handle]"],
+  [/(^|[^\w.%-])cards\/member\/[^\s/?#"'<>()[\]]+/g, "$1cards/member/[handle]"],
   [/\/post\/[^\s/?#"'<>()[\]]+/g, "/post/[id]"],
   [/\/disputes\/[^\s/?#"'<>()[\]]+/g, "/disputes/[id]"],
 ];
@@ -253,12 +260,13 @@ export function stripEmbeddedQueryStrings(text: string): string {
 }
 
 /**
- * `stripEmbeddedQueryStrings`, and every person-identifying segment in the
- * text replaced by its route pattern. Shared with the Sentry scrubber, so
- * both privacy filters treat addresses the same way.
+ * `stripEmbeddedQueryStrings`, the same for paths without a leading slash,
+ * and every person-identifying segment in the text replaced by its route
+ * pattern. Shared with the Sentry scrubber, so both privacy filters treat
+ * addresses the same way.
  */
 export function scrubEmbeddedUrls(text: string): string {
-  let out = stripEmbeddedQueryStrings(text);
+  let out = stripEmbeddedQueryStrings(text).replace(EMBEDDED_BARE_QUERY, "$1$2");
   for (const [re, pattern] of EMBEDDED_PERSON_SEGMENTS) out = out.replace(re, pattern);
   return out;
 }

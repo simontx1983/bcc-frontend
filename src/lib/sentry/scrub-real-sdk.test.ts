@@ -112,6 +112,7 @@ describe("scrubSentryEvent on real SDK events", () => {
       "next-url": `/u/${secrets.handle}`,
       "next-router-state-tree": encodeURIComponent(JSON.stringify(["", { children: [["handle", secrets.handle, "d"], {}] }])),
       "x-now-route-matches": `1=${secrets.handle}`,
+      baggage: `sentry-transaction=${encodeURIComponent(`/u/${secrets.handle}`)}`,
     };
     return { headers, secrets: Object.values(secrets) };
   }
