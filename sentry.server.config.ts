@@ -4,9 +4,9 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { filterErrorEvent, filterTransaction } from "@/lib/sentry/scrub";
+import { filterErrorEvent, filterTransaction, scrubServerTraceHeader } from "@/lib/sentry/scrub";
 
-Sentry.init({
+const client = Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
 
   // Tag every event with the runtime environment so dev/prod/test can
@@ -60,3 +60,6 @@ Sentry.init({
   beforeSend: filterErrorEvent,
   beforeSendTransaction: filterTransaction,
 });
+
+// The trace header is built outside both hooks above.
+client?.on("createDsc", scrubServerTraceHeader);

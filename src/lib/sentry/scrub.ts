@@ -240,14 +240,26 @@ export function scrubSentryEvent<T>(event: T): T {
 /** The error type to look for in Sentry if the filter ever fails. */
 export const FILTER_FAILED = "TelemetryFilterFailed";
 
-/** `beforeSend`. On failure, a fixed event that says only that it failed. */
-export function filterErrorEvent<T extends { event_id?: string; timestamp?: number }>(event: T): T {
+/**
+ * `beforeSend`. On failure, a fixed event that says only that it failed, and in
+ * which release and environment (both set by our own build and config).
+ */
+export function filterErrorEvent<
+  T extends {
+    event_id?: string;
+    timestamp?: number;
+    release?: string | undefined;
+    environment?: string | undefined;
+  },
+>(event: T): T {
   try {
     return scrubSentryEvent(event);
   } catch {
     return {
       event_id: event.event_id,
       timestamp: event.timestamp,
+      release: event.release,
+      environment: event.environment,
       platform: "javascript",
       level: "error",
       exception: {
@@ -286,20 +298,33 @@ export function filterSpan<
   }
 }
 
+/** What the SDK's `createDsc` hook passes in. The hook edits it in place. */
+type TraceHeader = { transaction?: string | undefined };
+
 /**
- * The trace header sent next to every event names the page it belongs to.
- * An interaction timing with no page load around it puts the element's
- * description there instead, so anything that is not a route is removed.
- * Wired as the browser client's `createDsc` hook; edits its argument, which
- * is how that hook works.
+ * The trace header sent next to every event, and with calls to our API, names
+ * the request it belongs to: `GET /u/[handle]` once Next.js knows the route,
+ * the address as requested before that. The name is kept, its address cleaned.
+ * Wired as the server and edge clients' `createDsc` hook.
  */
-export function scrubTraceHeader(header: { transaction?: string | undefined }): void {
+export function scrubServerTraceHeader(header: TraceHeader): void {
   const name = header.transaction;
   delete header.transaction;
-  if (typeof name !== "string" || !name.startsWith("/")) return;
+  if (typeof name !== "string") return;
   try {
     header.transaction = scrubEmbeddedUrls(name);
   } catch {
     // On failure the header goes out without a name.
   }
+}
+
+/**
+ * The same for the browser, where the name is a bare route. An interaction
+ * timing with no page load around it puts the element's description there
+ * instead, so anything that is not a route is removed.
+ */
+export function scrubTraceHeader(header: TraceHeader): void {
+  const name = header.transaction;
+  if (typeof name === "string" && name.startsWith("/")) scrubServerTraceHeader(header);
+  else delete header.transaction;
 }

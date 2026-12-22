@@ -13,6 +13,7 @@ import {
   filterErrorEvent,
   filterSpan,
   filterTransaction,
+  scrubServerTraceHeader,
   scrubTraceHeader,
 } from "@/lib/sentry/scrub";
 
@@ -31,6 +32,7 @@ vi.mock("@sentry/nextjs", async () => {
     init: (options: Parameters<typeof real.init>[0]) =>
       real.init({
         ...options,
+        release: "release-1",
         dsn: "https://public@o0.ingest.sentry.io/0",
         tracesSampleRate: 1,
         transport: () => ({
@@ -78,6 +80,8 @@ describe("a failing filter, in the real SDK", () => {
     expect(events[0]?.["exception"]).toEqual({
       values: [{ type: FILTER_FAILED, value: "The privacy filter failed. The original event was not sent." }],
     });
+    // Which release broke the filter, and where.
+    expect(events[0]).toMatchObject({ release: "release-1", environment: "test" });
     for (const key of ["request", "breadcrumbs", "transaction", "contexts", "extra", "tags", "user"]) {
       expect(events[0]).not.toHaveProperty(key);
     }
@@ -104,8 +108,10 @@ describe("the hooks themselves", () => {
     expect(filterTransaction({ transaction: text })).toBeNull();
     const span = { span_id: "s", trace_id: "t", start_timestamp: 1, timestamp: 2, description: text, data: { a: text } };
     expect(filterSpan(span)).toEqual({ span_id: "s", trace_id: "t", start_timestamp: 1, timestamp: 2, data: {} });
-    const header = { trace_id: "t", transaction: "/feed" };
-    scrubTraceHeader(header);
-    expect(header).toEqual({ trace_id: "t" });
+    for (const hook of [scrubTraceHeader, scrubServerTraceHeader]) {
+      const header = { trace_id: "t", transaction: "/feed" };
+      hook(header);
+      expect(header).toEqual({ trace_id: "t" });
+    }
   });
 });

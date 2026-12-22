@@ -232,7 +232,7 @@ describe("Composer — after a successful post (F-258 M6)", () => {
   });
 
   it("a photo post gets the same line and focus", async () => {
-    fx.createPhotoPost.mockResolvedValue({ ok: true, feed_id: "feed_photo", post_id: 5, act_id: 6, photo_id: 7 });
+    fx.createPhotoPost.mockResolvedValue({ ok: true, feed_id: "feed_photo", post_id: 5, act_id: 6, photo_id: "4000000000000000007" });
     renderInline();
     fireEvent.click(trigger());
     await waitFor(() => expect(document.activeElement).toBe(textarea()));
