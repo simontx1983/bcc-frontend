@@ -11,6 +11,7 @@
  * the address. The page already verifies with the token alone, and when it
  * has no address it asks for one, so a token-only link works. A legacy
  * `?email=` is taken once into storage and scrubbed from the address bar.
+ * The token is read once and scrubbed too.
  */
 
 import { StrictMode } from "react";
@@ -45,10 +46,11 @@ vi.mock("@/lib/analytics/posthog", () => ({
 vi.mock("@/components/auth/WalletAuthButton", () => ({ WalletAuthButton: () => null }));
 vi.mock("@/components/auth/WalletSignupPrompt", () => ({ WalletSignupPrompt: () => null }));
 
-const searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: h.replace, push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => searchParams,
+  // Like Next's hook, this follows history.replaceState: arriveAt() sets the
+  // URL, and a scrubbed param is gone on the next render.
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const { BccApiError } = await import("@/lib/api/types");
@@ -65,12 +67,9 @@ const JWT = {
   in_good_standing: true, linked_wallet_count: 0,
 };
 
-/** Put the page at `path`, and mirror its query in the hook. */
+/** Put the page at `path`. */
 function arriveAt(path: string) {
   window.history.replaceState(null, "", path);
-  // Snapshot the keys: deleting inside forEach skips every other entry.
-  for (const k of [...searchParams.keys()]) searchParams.delete(k);
-  new URL(path, "https://x.test").searchParams.forEach((v, k) => searchParams.set(k, v));
 }
 
 const codeInput = () => screen.getByLabelText("Verification code");
@@ -249,6 +248,25 @@ describe("a link that carries only the token (the backend's next link)", () => {
     expect(h.verifyEmail).toHaveBeenCalledWith({ token: "link-token" });
   });
 
+  it("removes the token from the address bar in place, keeps other params, and verifies once", async () => {
+    arriveAt("/verify-email?token=link-token&utm_source=mail");
+    const lengthBefore = window.history.length;
+    render(<VerifyEmailPage />);
+
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/onboarding"));
+    expect(window.location.search).toBe("?utm_source=mail");
+    expect(window.history.length).toBe(lengthBefore);
+    expect(h.verifyEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes an expired link's token too", async () => {
+    arriveAt("/verify-email?token=used");
+    h.verifyEmail.mockRejectedValue(new BccApiError("bcc_invalid_verify_token", "raw", 400, null));
+    render(<VerifyEmailPage />);
+    await screen.findByRole("button", { name: "Get a new code" });
+    expect(window.location.search).toBe("");
+  });
+
   it("expired, with no address in this tab: 'Get a new code' opens the form, which asks for it", async () => {
     arriveAt("/verify-email?token=used");
     h.verifyEmail.mockRejectedValue(new BccApiError("bcc_invalid_verify_token", "raw", 400, null));
@@ -302,13 +320,12 @@ describe("legacy ?email= (earlier redirects, and the emailed link until the back
     expect(readPendingVerificationEmail()).toBe(ADDRESS);
   });
 
-  it("with a token: verifies by token, scrubs the address and keeps the token", async () => {
+  it("with a token: verifies by token, and scrubs both", async () => {
     arriveAt("/verify-email?email=jo%40example.com&token=link-token");
     render(<VerifyEmailPage />);
 
     await waitFor(() => expect(h.verifyEmail).toHaveBeenCalledWith({ token: "link-token" }));
-    expect(window.location.href).not.toContain("example.com");
-    expect(new URLSearchParams(window.location.search).get("token")).toBe("link-token");
+    expect(window.location.search).toBe("");
   });
 
   it("wins over an address already stashed (the link names the account it is for)", async () => {

@@ -9,7 +9,10 @@
  *      address arrives in sessionStorage, never the URL (F-410,
  *      lib/auth/pending-verification-email). OTP form shown.
  *   2. Email link click → ?token=yyy (auto-verifies on mount). The token
- *      alone verifies; no address is needed.
+ *      alone verifies; no address is needed. It is a credential: read
+ *      once, kept in memory only, and removed from the address bar on
+ *      arrival, so a reload shows the OTP form. (next.config.ts also sends
+ *      this route no CSP report address, and an origin-only Referer.)
  *
  * The address is needed only to verify a code and to resend one. When this
  * tab has none (a new tab, blocked storage, a link opened elsewhere), the
@@ -109,16 +112,16 @@ type PageState =
   | "already-verified";
 
 /**
- * LEGACY LINKS ONLY — remove once the emailed link carries only the token
- * and its 24h life has passed. Remove `?email=` from the address bar,
- * without a navigation or a new history entry. Other params (a link's
- * token) stay. Next keeps `useSearchParams` in step with
- * `history.replaceState`.
+ * Remove a link's `?token=`, and the `?email=` legacy links carry, from the
+ * address bar, without a navigation or a new history entry. Other params
+ * stay. Next keeps `useSearchParams` in step with `history.replaceState`,
+ * so both are read before this runs.
  */
-function scrubEmailParam(): void {
+function scrubLinkParams(): void {
   const url = new URL(window.location.href);
-  if (!url.searchParams.has("email")) return;
+  if (!url.searchParams.has("email") && !url.searchParams.has("token")) return;
   url.searchParams.delete("email");
+  url.searchParams.delete("token");
   window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
@@ -127,7 +130,8 @@ function VerifyEmailContent() {
   const searchParams  = useSearchParams();
   // Only a legacy redirect or emailed link still carries ?email=.
   const legacyEmail   = searchParams.get("email") ?? "";
-  const tokenParam    = searchParams.get("token") ?? "";
+  // Read once: after the scrub below, searchParams no longer has it.
+  const [tokenParam]  = useState(() => searchParams.get("token") ?? "");
 
   /**
    * The address being verified, from sessionStorage (or a legacy ?email=,
@@ -140,10 +144,8 @@ function VerifyEmailContent() {
   const [typedEmail, setTypedEmail] = useState("");
   const emailInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (legacyEmail !== "") {
-      stashPendingVerificationEmail(legacyEmail);
-      scrubEmailParam();
-    }
+    if (legacyEmail !== "") stashPendingVerificationEmail(legacyEmail);
+    scrubLinkParams();
     setKnownEmail(legacyEmail !== "" ? legacyEmail : readPendingVerificationEmail());
     // Mount-only: the address is read once; a scrubbed URL must not re-run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
