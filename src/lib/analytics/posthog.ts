@@ -30,6 +30,9 @@
  * off. Page views are sent manually by `AnalyticsPageview` with a bare
  * pathname, and every event passes `sanitizeAnalyticsEvent` (no query
  * strings or fragments; sensitive routes dropped).
+ *
+ * Feature flags are off altogether (`advanced_disable_flags`), so that
+ * events, which pass that filter, are the only thing sent.
  */
 
 import type {
@@ -208,6 +211,12 @@ export function buildPostHogOptions(
     disable_product_tours: true,
     disable_conversations: true,
     disable_web_experiments: true,
+    // No feature flags: the app reads none, and `before_send` covers events
+    // only. Not `advanced_disable_feature_flags`, which does not rule out the
+    // request itself. This also stops the SDK fetching PostHog's remote
+    // settings, so what is collected is decided by this file and not by the
+    // PostHog dashboard. Pinned by posthog-real-sdk.test.ts.
+    advanced_disable_flags: true,
     save_campaign_params: false,
     // The SDK keeps the landing URL in its persistence ($initial_person_info,
     // session entry URL) as location.href, fragment included. A page may carry

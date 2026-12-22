@@ -231,9 +231,21 @@ const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:\/\//i;
 const EMBEDDED_ABSOLUTE = /([a-z][a-z0-9+.-]*:\/\/[^\s?#"'<>()]*)[?#][^\s"'<>()]*/gi;
 const EMBEDDED_RELATIVE = /(^|[\s"'(=])(\/[^\s?#"'<>()]*)[?#][^\s"'<>()]*/g;
 
-/** Person-identifying path segments quoted inside free text. */
+/**
+ * A path without a leading slash and its query, as our API client writes them
+ * (`feed?cursor=…`). The `=` tells a query from a question mark in prose. The
+ * tail runs to the next space, because a value may hold quotes or brackets.
+ */
+const EMBEDDED_BARE_QUERY = /(^|[^\w./%-])([a-z][\w./%~-]*)\?[^\s=]*=\S*/g;
+
+/**
+ * Person-identifying path segments quoted inside free text. Pages, plus the
+ * two API addresses that take a handle, with or without a leading slash.
+ */
 const EMBEDDED_PERSON_SEGMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\/u\/[^\s/?#"'<>()[\]]+/g, "/u/[handle]"],
+  [/(^|[^\w.%-])users\/[^\s/?#"'<>()[\]]+/g, "$1users/[handle]"],
+  [/(^|[^\w.%-])cards\/member\/[^\s/?#"'<>()[\]]+/g, "$1cards/member/[handle]"],
   [/\/post\/[^\s/?#"'<>()[\]]+/g, "/post/[id]"],
   [/\/disputes\/[^\s/?#"'<>()[\]]+/g, "/disputes/[id]"],
 ];
@@ -241,14 +253,20 @@ const EMBEDDED_PERSON_SEGMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 /**
  * Remove the `?…` / `#…` tail of every URL inside free text, absolute or
  * root-relative, and nothing else. Shared with the Sentry scrubber
- * (lib/sentry/scrub), so both privacy filters cut URLs the same way.
+ * (lib/sentry/scrub), which uses it alone on stack-frame file names.
  */
 export function stripEmbeddedQueryStrings(text: string): string {
   return text.replace(EMBEDDED_ABSOLUTE, "$1").replace(EMBEDDED_RELATIVE, "$1$2");
 }
 
-function scrubEmbeddedUrls(text: string): string {
-  let out = stripEmbeddedQueryStrings(text);
+/**
+ * `stripEmbeddedQueryStrings`, the same for paths without a leading slash,
+ * and every person-identifying segment in the text replaced by its route
+ * pattern. Shared with the Sentry scrubber, so both privacy filters treat
+ * addresses the same way.
+ */
+export function scrubEmbeddedUrls(text: string): string {
+  let out = stripEmbeddedQueryStrings(text).replace(EMBEDDED_BARE_QUERY, "$1$2");
   for (const [re, pattern] of EMBEDDED_PERSON_SEGMENTS) out = out.replace(re, pattern);
   return out;
 }
