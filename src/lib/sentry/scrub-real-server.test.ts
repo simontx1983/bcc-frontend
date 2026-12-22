@@ -7,6 +7,7 @@
  * SDK builds the header from the name at that moment, outside `beforeSend`.
  */
 
+import type * as NextSdk from "@sentry/nextjs";
 // The parts of the SDK that @sentry/nextjs re-exports (see scrub-real-sdk.test.ts
 // on why this resolves).
 import * as Sentry from "@sentry/node";
@@ -16,7 +17,7 @@ type Envelope = [{ trace?: { transaction?: string } }, unknown];
 const envelopes = vi.hoisted((): unknown[] => []);
 
 vi.mock("@sentry/nextjs", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@sentry/nextjs")>();
+  const real = await importOriginal<typeof NextSdk>();
   return {
     // Named re-exports get lost when the package is loaded this way.
     ...(await import("@sentry/node")),
