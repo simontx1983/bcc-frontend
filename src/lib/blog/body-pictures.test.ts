@@ -46,6 +46,22 @@ describe("placeWhileTyping", () => {
   ])("%j, typing at %i → %i, empty line: %s", (text, at, place, onEmptyLine) => {
     expect(placeWhileTyping(text, at)).toEqual({ at: place, onEmptyLine });
   });
+
+  // "|" is where the writer types, "^" where the picture goes.
+  it.each([
+    ["a blank line in the block", "```\none|\n\ntwo\n```^\n\nafter"],
+    ["on the blank line itself", "```\none\n|\ntwo\n```^\n\nafter"],
+    ["the block touches the paragraph before it", "in|tro\n~~~\none\n\ntwo\n~~~^\nafter"],
+    ["a shorter fence does not end it", "````\none|\n\n```\n\ntwo\n````^\n\nafter"],
+    ["a block nobody closed", "```\none|\n\ntwo^"],
+    ["a closed block before the paragraph", "```\none\n```\n\ntw|o^\n\nafter"],
+    ["three backticks around words in a line are no block", "```one``` tw|o^\n\nafter\n\n```\nx\n```"],
+  ])("never inside a code block: %s", (_name, marked) => {
+    const text = marked.replace(/[|^]/g, "");
+    const at = marked.replace("^", "").indexOf("|");
+    const place = marked.replace("|", "").indexOf("^");
+    expect(placeWhileTyping(text, at)).toEqual({ at: place, onEmptyLine: false });
+  });
 });
 
 it("withoutPictures leaves the words and drops every picture", () => {
