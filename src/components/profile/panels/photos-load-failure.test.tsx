@@ -403,6 +403,30 @@ describe("AlbumDetail — failure, header survival and album switching", () => {
   });
 });
 
+describe("AlbumDetail — one tile per photo", () => {
+  const items = (ids: string[]) =>
+    (JSON.parse(`[${ids.map((id) => `{"id":${id},"photo_url":"","source_post":null}`).join(",")}]`)) as unknown[];
+
+  it.each([
+    ["text ids", ['"4000000000000000007"', '"4000000000000000008"']],
+    ["large numeric ids, which arrive as one number", ["4000000000000000007", "4000000000000000008"]],
+    ["small numeric ids", ["7", "8"]],
+  ])("%s give every tile its own key", (_label, ids) => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    state.activity = infinite([[photo(1)]]);
+    state.albums = plain("albums", { isSuccess: true, data: { items: [album(11, "Rigs")] } });
+    state.albumPhotos[11] = plain("albumPhotos", { isSuccess: true, data: { items: items(ids) } });
+
+    render(<PhotosPanel handle="ada" />);
+    openAlbumsTab();
+    fireEvent.click(screen.getByRole("button", { name: /rigs/i }));
+
+    expect(screen.getAllByText("UNAVAILABLE")).toHaveLength(2);
+    expect(consoleError.mock.calls.filter(([message]) => String(message).includes("same key"))).toEqual([]);
+    consoleError.mockRestore();
+  });
+});
+
 // ── refetch failures (retained data + failed refresh) ─────────────────
 //
 // Reachable on all three: USER_ACTIVITY is invalidated by Composer,

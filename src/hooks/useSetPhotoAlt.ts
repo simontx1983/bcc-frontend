@@ -29,18 +29,19 @@ import {
 } from "@tanstack/react-query";
 
 import { setPhotoAlt } from "@/lib/api/posts-endpoints";
-import type { BccApiError } from "@/lib/api/types";
+import type { BccApiError, WirePhotoId } from "@/lib/api/types";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 
 export interface SetPhotoAltVariables {
-  pho_id: number;
+  /** From `exactPhotoId()`. */
+  pho_id: string;
   alt: string;
 }
 
 export interface SetPhotoAltResponse {
-  pho_id: number;
+  pho_id: WirePhotoId;
   alt: string | null;
 }
 

@@ -499,7 +499,7 @@ const ACTIONS: ReadonlyArray<{ name: string; run: (qc: QueryClient) => Promise<v
   },
   {
     name: "a photo's alt text",
-    run: (qc) => runMutation(qc, () => useSetPhotoAltMutation(), { pho_id: 9, alt: "a rig" }),
+    run: (qc) => runMutation(qc, () => useSetPhotoAltMutation(), { pho_id: "9", alt: "a rig" }),
   },
   { name: "blocking a member", run: (qc) => runMutation(qc, () => useBlockUser(), 7) },
   { name: "unblocking a member", run: (qc) => runMutation(qc, () => useUnblockUser(), 7) },

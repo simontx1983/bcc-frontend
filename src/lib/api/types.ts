@@ -3192,6 +3192,13 @@ export interface UserAlbumsResponse {
 }
 
 /**
+ * A photo id on the wire: text, or a number from an older server. Read it
+ * with `exactPhotoId()` (lib/api/photo-id), never `Number()`: PeepSo's photo
+ * ids are larger than `Number.MAX_SAFE_INTEGER`.
+ */
+export type WirePhotoId = string | number;
+
+/**
  * One photo row from GET /users/:handle/albums/:id/photos.
  *
  * `photo_url` is `""` when the photo lives on S3 and V1's PHP resolver
@@ -3200,7 +3207,7 @@ export interface UserAlbumsResponse {
  * (rare; only when the post was deleted out from under the album row).
  */
 export interface AlbumPhoto {
-  id: number;
+  id: WirePhotoId;
   photo_url: string;
   source_post: {
     id: number;
@@ -4124,7 +4131,7 @@ export interface CreatePhotoPostResponse {
   feed_id: string;
   post_id: number;
   act_id: number;
-  photo_id: number;
+  photo_id: WirePhotoId;
 }
 
 /**
