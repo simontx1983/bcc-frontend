@@ -51,6 +51,7 @@ describe("what the browser SDK sends", () => {
 
     document.body.innerHTML = '<div><button aria-label="Approve zoltan" class="w-[10px]">Go</button></div>';
     document.querySelector("button")?.click();
+    // eslint-disable-next-line no-console -- console capture is what is tested
     console.info("extension says 0xfeedbeef");
     window.history.pushState(null, "", "/u/zoltan/about?tab=x");
     Sentry.captureException(new Error("GET /wp-json/bcc/v1/users/zoltan failed"));
