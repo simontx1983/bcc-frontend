@@ -227,16 +227,24 @@ const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:\/\//i;
  * URLs embedded in free text (exception messages, stack frames): an
  * absolute URL, or a root-relative path preceded by start/whitespace/quote/
  * paren. Only the `?…` / `#…` tail is removed.
+ *
+ * Every pattern from here down takes time in proportion to the text. Error
+ * text can be any length, and they run while a page is in use. That is why
+ * the tail is optional here (an address without one is stepped over whole,
+ * not tried again from each of its characters) and why an absolute URL is
+ * found by its `://`. Keep that when editing: sanitize-speed.test.ts.
  */
-const EMBEDDED_ABSOLUTE = /([a-z][a-z0-9+.-]*:\/\/[^\s?#"'<>()]*)[?#][^\s"'<>()]*/gi;
-const EMBEDDED_RELATIVE = /(^|[\s"'(=])(\/[^\s?#"'<>()]*)[?#][^\s"'<>()]*/g;
+const EMBEDDED_ABSOLUTE = /(:\/\/[^\s?#"'<>()]*)(?:[?#][^\s"'<>()]*)?/g;
+const EMBEDDED_RELATIVE = /(^|[\s"'(=])(\/[^\s?#"'<>()]*)(?:[?#][^\s"'<>()]*)?/g;
 
 /**
  * A path without a leading slash and its query, as our API client writes them
- * (`feed?cursor=…`). The `=` tells a query from a question mark in prose. The
+ * (`feed?cursor=…`). A parameter name and one `=` tell a query from a question
+ * mark in prose or in code: Safari quotes the failing source line in its error
+ * text (`evaluating 'e?.data.map(t=>t.id)'`), and that stays readable. The
  * tail runs to the next space, because a value may hold quotes or brackets.
  */
-const EMBEDDED_BARE_QUERY = /(^|[^\w./%-])([a-z][\w./%~-]*)\?[^\s=]*=\S*/g;
+const EMBEDDED_BARE_QUERY = /(^|[^\w./%~-])([a-z~][\w./%~-]*)\?[\w.%&+[\]-]+=(?![=>])\S*/g;
 
 /**
  * Person-identifying path segments quoted inside free text. Pages, plus the

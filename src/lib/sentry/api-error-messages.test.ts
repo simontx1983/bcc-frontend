@@ -73,8 +73,26 @@ describe("API client errors carry no handle and no query", () => {
     expect(toSentry(message)).toBe(`Non-JSON response from ${expected} (502)`);
   });
 
-  it("leaves ordinary text alone", () => {
-    for (const text of ["Why? Because a=b.", "superusers/admin", "Is x defined?", "a ? b : c"]) {
+  it("cuts a query whatever the parameter is called", async () => {
+    for (const query of ["a%5B%5D=x", "a[]=x", "a.b=x", "flag&q=x", "q=", "q=a=b", "q=x?y=z"]) {
+      const message = await messageOf(notJson(), () => bccFetch(`feed?${query}`));
+      expect(message).toContain(query);
+      expect(toSentry(message)).toBe("Non-JSON response from feed (502)");
+    }
+  });
+
+  it("leaves ordinary text alone, also the source line Safari quotes", () => {
+    for (const text of [
+      "Why? Because a=b.",
+      "superusers/admin",
+      "Is x defined?",
+      "a ? b : c",
+      "undefined is not an object (evaluating 'e?.data.map(t=>t.id)')",
+      "undefined is not an object (evaluating 'e?.a.b===n')",
+      "null is not an object (evaluating 't?n.x:r==null')",
+      "undefined is not an object (evaluating 'e??t.items.length>=2')",
+      "e.map is not a function. (In 'e.map(t=>t?.id==n)', 'e.map' is undefined)",
+    ]) {
       expect(toSentry(text)).toBe(text);
     }
   });
