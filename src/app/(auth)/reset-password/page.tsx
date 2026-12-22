@@ -8,7 +8,7 @@
  * pair plus the chosen new password. The pair is a credential: it is read
  * once, kept in memory only, and removed from the address bar on arrival,
  * so a reload needs the emailed link again. (next.config.ts also sends this
- * route no CSP report address.) On success, loads
+ * route no CSP report address, and an origin-only Referer.) On success, loads
  * /login?authNotice=password-reset in place of this page: the (auth)
  * layout's AuthRedirectNotice says the password was reset, then scrubs the
  * param (B-09; the old `?reset=1` promised that banner but nothing read it).

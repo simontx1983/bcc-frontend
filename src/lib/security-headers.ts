@@ -204,6 +204,8 @@ export function buildSecurityHeaders(env: SecurityHeaderEnv): SecurityHeader[] {
  * Overrides for a page whose emailed link carries a credential in its
  * query. The browser sends CSP reports itself, page address included, so
  * lib/sentry/scrub never sees them: such a page gets no report address.
+ * Its Referer is the origin alone, for our own pages too; other origins
+ * already get no more than that.
  */
 export function buildCredentialLinkHeaders(env: SecurityHeaderEnv): SecurityHeader[] {
   return [
@@ -211,5 +213,6 @@ export function buildCredentialLinkHeaders(env: SecurityHeaderEnv): SecurityHead
       key: "Content-Security-Policy-Report-Only",
       value: buildReportOnlyCsp({ ...env, reports: false }),
     },
+    { key: "Referrer-Policy", value: "strict-origin" },
   ];
 }

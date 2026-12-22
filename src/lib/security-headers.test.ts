@@ -122,9 +122,10 @@ describe("S5 security headers", () => {
     expect(directive(csp, "report-uri")).toEqual([]);
   });
 
-  it("a credential-link page overrides only the report-only CSP: same policy, no report address", () => {
+  it("a credential-link page overrides two headers: same report-only CSP with no report address, origin-only Referer", () => {
     const overrides = buildCredentialLinkHeaders(PROD);
-    expect(overrides.map((h) => h.key)).toEqual(["Content-Security-Policy-Report-Only"]);
+    expect(overrides.map((h) => h.key)).toEqual(["Content-Security-Policy-Report-Only", "Referrer-Policy"]);
+    expect(overrides[1]?.value).toBe("strict-origin");
     const csp = overrides[0]?.value ?? "";
     expect(csp).not.toContain("report-");
     expect(`${csp}; report-uri ${directive(buildReportOnlyCsp(PROD), "report-uri").join(" ")}`).toBe(
