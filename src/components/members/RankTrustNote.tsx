@@ -9,14 +9,15 @@
  * `markSeen`): server-synced for a signed-in member, so it stays dismissed
  * on their other devices, and local for a guest. It waits for that set to
  * be trustworthy (`seenReady`) so it never flashes for someone who has
- * already dismissed it on another device.
+ * already dismissed it on another device, and declares the id it needs
+ * (`needSeen`), which is what lets the set ask the server.
  *
  * Optional chrome: it reads the context directly rather than through
  * `useTour` (which throws outside the provider), so a surface without
  * <TourProvider> simply renders no note.
  */
 
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 
 import { TourContext } from "@/components/tour/tour-context";
 
@@ -25,6 +26,9 @@ export const RANK_TRUST_NOTE_ID = "members-intro";
 
 export function RankTrustNote() {
   const tour = useContext(TourContext);
+  const needSeen = tour?.needSeen;
+  useEffect(() => needSeen?.(RANK_TRUST_NOTE_ID), [needSeen]);
+
   if (tour === null || !tour.seenReady || tour.hasSeen(RANK_TRUST_NOTE_ID)) {
     return null;
   }

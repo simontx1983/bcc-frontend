@@ -39,6 +39,12 @@ export interface TourContextValue {
    */
   markSeen: (tourId: string) => void;
   /**
+   * Declare that a mounted surface needs `hasSeen(tourId)` answered; the
+   * returned function withdraws it. The server is asked only for a declared
+   * id the browser's own record doesn't hold. See useToursSeen.
+   */
+  needSeen: (tourId: string) => () => void;
+  /**
    * Can `hasSeen` be trusted yet (the server's seen-set has answered for a
    * signed-in viewer)? Auto-start waits on this. See useToursSeen.
    */
