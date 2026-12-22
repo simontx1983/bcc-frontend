@@ -363,8 +363,8 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
               </span>
               <span className="bcc-mono mt-1 block text-[10px] text-bcc-text-secondary">
                 Direct links to your profile and posts still work. Pages already on Google can take a few weeks to
-                drop out. Your name and posts can still show on other pages, like the home page, hashtag pages, groups,
-                comments and member lists.
+                drop out. Your name and posts can still show on other pages, like the home page, the Articles page,
+                hashtag pages, groups, comments and member lists.
               </span>
             </span>
           </label>
