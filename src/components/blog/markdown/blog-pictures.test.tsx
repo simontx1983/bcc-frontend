@@ -135,3 +135,9 @@ describe("an announcement keeps the plain rules", () => {
     expect(container.querySelector("img")).toHaveAttribute("src", "https://example.com/chart.png");
   });
 });
+
+it("a # heading in the text is an h2: the page's one h1 is the article's title", () => {
+  const container = show("# Part one\n\n## Part two");
+  expect(container.querySelector("h1")).toBeNull();
+  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Part one", "Part two"]);
+});

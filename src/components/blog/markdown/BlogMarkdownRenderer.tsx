@@ -113,6 +113,24 @@ const MEMBER_LINK_REL = "ugc nofollow noopener noreferrer";
 
 const LINK_CLASS = "text-bcc-text-safety underline-offset-2 hover:underline";
 
+/**
+ * An article's text. The CSS reset takes the space between paragraphs, the
+ * size of headings and the bullets of lists away, so they are given back
+ * here. Wide things (code, tables) scroll in their own box, never the page.
+ */
+const ARTICLE_TEXT = [
+  "break-words leading-relaxed [&>:first-child]:mt-0 [&>:last-child]:mb-0",
+  "[&_p]:my-4",
+  "[&_h2]:mb-3 [&_h2]:mt-8 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:leading-tight",
+  "[&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:leading-tight",
+  "[&_h4]:mb-2 [&_h4]:mt-6 [&_h4]:font-bold",
+  "[&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1",
+  "[&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-bcc-border-strong [&_blockquote]:pl-4 [&_blockquote]:text-bcc-text-secondary",
+  "[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-bcc-md [&_pre]:border [&_pre]:border-bcc-border [&_pre]:p-3 [&_code]:font-mono [&_code]:text-sm",
+  "[&_table]:my-4 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-bcc-border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-bcc-border [&_th]:px-3 [&_th]:py-2 [&_th]:text-left",
+  "[&_hr]:my-6 [&_hr]:border-bcc-border",
+].join(" ");
+
 /** True inside a link's own content, where another link can't be drawn. */
 const InsideLink = createContext(false);
 
@@ -131,7 +149,7 @@ function MarkdownPicture({ src, alt, title }: { src?: unknown; alt?: string | un
   if (upload !== null) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a member's upload: its size isn't known here, which next/image needs
-      <img src={upload} alt={alt ?? ""} loading="lazy" decoding="async" className="h-auto max-w-full" {...titleProp} />
+      <img src={upload} alt={alt ?? ""} loading="lazy" decoding="async" className="my-4 h-auto max-w-full" {...titleProp} />
     );
   }
 
@@ -167,7 +185,7 @@ export function BlogMarkdownRenderer({
   }, [shiki]);
 
   return (
-    <div className="bcc-blog-prose">
+    <div className={memberArticle ? `bcc-blog-prose ${ARTICLE_TEXT}` : "bcc-blog-prose"}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, ...bccRemarkPlugins]}
         disallowedElements={[...DISALLOWED_ELEMENTS]}
@@ -230,7 +248,11 @@ export function BlogMarkdownRenderer({
             );
           },
           ...(memberArticle
-            ? { img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} /> }
+            ? {
+                img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} />,
+                // The page's one <h1> is the article's title.
+                h1: ({ children }) => <h2>{children}</h2>,
+              }
             : {}),
         }}
       >
