@@ -14,6 +14,7 @@
 // lock-file edit is blocked here, so this test relies on that; if the
 // import ever fails to resolve, add @sentry/node to devDependencies at
 // @sentry/nextjs's version.
+import { httpHeadersToSpanAttributes } from "@sentry/core";
 import * as Sentry from "@sentry/node";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -95,5 +96,66 @@ describe("scrubSentryEvent on real SDK events", () => {
       expect(s).not.toContain(leak);
     }
     expect(got.ms).toBeLessThan(100);
+  });
+
+  /** Built at run time, like the secrets above. */
+  function visitorHeaders() {
+    const rand = () => Math.random().toString(36).slice(2, 10);
+    const secrets = { analytics: rand(), plain: rand(), session: rand(), city: rand(), signature: rand(), handle: rand() };
+    const headers = {
+      cookie: `ph_phc_abc_posthog=${secrets.analytics}; theme=${secrets.plain}; __Secure-next-auth.session-token=${secrets.session}`,
+      "user-agent": "Mozilla/5.0",
+      referer: `https://app.example/u/${secrets.handle}/about?tab=x`,
+      "x-vercel-id": "iad1::abc",
+      "x-vercel-ip-city": secrets.city,
+      "x-vercel-proxy-signature": secrets.signature,
+      "next-url": `/u/${secrets.handle}`,
+      "next-router-state-tree": encodeURIComponent(JSON.stringify(["", { children: [["handle", secrets.handle, "d"], {}] }])),
+      "x-now-route-matches": `1=${secrets.handle}`,
+    };
+    return { headers, secrets: Object.values(secrets) };
+  }
+
+  it("a server error: location, platform and address-bearing headers go, the useful ones stay", async () => {
+    const { headers, secrets } = visitorHeaders();
+    Sentry.withScope((scope) => {
+      scope.setSDKProcessingMetadata({ normalizedRequest: { url: "https://app.example/", method: "GET", headers } });
+      Sentry.captureException(new Error("boom"));
+    });
+    await Sentry.flush(2000);
+    const got = errors.at(-1);
+    expect(got).toBeDefined();
+    if (got === undefined) return;
+    // The SDK does pass these on to us; without that this test proves nothing.
+    expect(JSON.stringify(got.event["request"])).toContain("x-vercel-ip-city");
+    expect((got.out["request"] as { headers: unknown }).headers).toEqual({
+      "user-agent": "Mozilla/5.0",
+      referer: "https://app.example/u/[handle]/about",
+      "x-vercel-id": "iad1::abc",
+      "next-url": "/u/[handle]",
+    });
+    const s = JSON.stringify(got.out["request"]);
+    for (const secret of secrets) expect(s).not.toContain(secret);
+  });
+
+  it("a server trace: no cookie field at all, and the same headers go", async () => {
+    const { headers, secrets } = visitorHeaders();
+    const attributes = httpHeadersToSpanAttributes(headers);
+    // The SDK records each cookie as a field; without that this test proves nothing.
+    expect(Object.keys(attributes).some((k) => k.startsWith("http.request.header.cookie."))).toBe(true);
+    Sentry.startSpan({ name: "GET /u/[handle]", op: "http.server", attributes }, () =>
+      Sentry.startSpan({ name: "child", attributes }, () => undefined),
+    );
+    await Sentry.flush(2000);
+    const got = transactions.at(-1);
+    expect(got).toBeDefined();
+    if (got === undefined) return;
+    const sent: Record<string, unknown> = { ...got.out };
+    delete sent["sdkProcessingMetadata"];
+    const s = JSON.stringify(sent);
+    expect(s).not.toContain("header.cookie");
+    expect(s).toContain("http.request.header.user_agent");
+    for (const secret of secrets) expect(s).not.toContain(secret);
+    expect((sent["spans"] as unknown[]).length).toBe(1);
   });
 });

@@ -1,8 +1,9 @@
 /**
  * scrubSentryEvent — strips the query string and fragment from every URL
- * in a Sentry event before it leaves the process. Wired as `beforeSend`
- * and `beforeSendTransaction` in all three Sentry configs (browser,
- * server, edge).
+ * in a Sentry event, and what identifies a person, before it leaves the
+ * process. Wired as `beforeSend` and `beforeSendTransaction` in all three
+ * Sentry configs (browser, server, edge), and as `beforeSendSpan` in the
+ * browser, where interaction timings are sent on their own.
  *
  * Why: Sentry records page and request URLs whole. Several BCC links
  * carry secrets in the query string: `?pt=` on /signup/complete-profile
@@ -20,8 +21,22 @@
  *     `query_string`, and the `http.query` / `http.fragment` /
  *     `url.query` / `url.fragment` span attributes.
  *
- * Paths are kept (they are what makes an error findable); only what
- * follows `?` or `#` goes. Non-URL text is left alone.
+ * Paths are kept (they are what makes an error findable), except that a
+ * segment naming a person becomes its route pattern (`/u/alice` →
+ * `/u/[handle]`), by the same function the analytics filter uses. File
+ * names and source lines in a stack trace only get this when the whole
+ * value is a page address, so code paths stay readable and source maps
+ * still match. Non-URL text is left alone.
+ *
+ * Also drops, wherever they appear:
+ *   - console breadcrumbs: free text, some of it written by the visitor's
+ *     browser extensions;
+ *   - element labels: click breadcrumbs, interaction timings and the
+ *     layout elements on a page load keep only the element type (`button`);
+ *   - request cookies recorded as trace fields, whatever their name;
+ *   - Vercel's own request headers (`x-vercel-*`: visitor location and
+ *     address, platform credentials) except the request id, and the two
+ *     Next.js headers that repeat the page address in an encoded form.
  *
  * Also drops what identifies or authenticates the request (#322 review):
  * `request.cookies`, `request.data` (the body), and the `cookie`,
@@ -43,7 +58,11 @@
  * Pure and dependency-free so it can be tested without the SDK.
  */
 
-import { stripEmbeddedQueryStrings } from "@/lib/analytics/sanitize";
+import {
+  generaliseUrlPath,
+  scrubEmbeddedUrls,
+  stripEmbeddedQueryStrings,
+} from "@/lib/analytics/sanitize";
 
 /** Keys whose whole value is a query string or a fragment. */
 const QUERY_ONLY_KEYS: ReadonlySet<string> = new Set([
@@ -61,6 +80,50 @@ const CREDENTIAL_HEADERS: ReadonlySet<string> = new Set([
   "proxy-authorization",
 ]);
 
+/** Trace fields that hold one cookie each (`http.request.header.cookie.<name>`). */
+const COOKIE_ATTRIBUTE = /^http\.(?:request|response)\.header\.(?:set[-_])?cookie/i;
+
+/**
+ * Request headers dropped under either spelling: as sent (`x-vercel-ip-city`)
+ * on error events, or as a trace field (`http.request.header.x_vercel_ip_city`).
+ * `x-vercel-id` stays: it finds the request in the Vercel log.
+ */
+const DROPPED_HEADER =
+  /^(?:http\.request\.header\.)?(?:x[-_]vercel[-_](?!id$)|next[-_]router[-_]state[-_]tree$|x[-_]now[-_]route[-_]matches$)/i;
+
+/** Stack-trace fields that name code, not pages. */
+const CODE_KEYS: ReadonlySet<string> = new Set([
+  "filename",
+  "abs_path",
+  "code_file",
+  "module",
+  "context_line",
+  "pre_context",
+  "post_context",
+]);
+
+/** Trace fields whose value describes a page element. */
+const ELEMENT_KEYS = /(?:^|\.)(?:lcp\.element|cls\.source\.\d+)$/;
+
+/** Element types reported as they are. Anything else becomes ELEMENT_OTHER. */
+const ELEMENT_TYPES: ReadonlySet<string> = new Set(
+  ("a article aside body button canvas code dd details dialog div dl dt em fieldset figure footer form " +
+    "h1 h2 h3 h4 h5 h6 header iframe img input label legend li main nav ol option p path picture pre " +
+    "section select small span strong summary svg table tbody td textarea th thead time tr ul video").split(" "),
+);
+export const ELEMENT_OTHER = "element";
+
+/**
+ * The type of the element a Sentry selector points at: `div > button.x
+ * [aria-label="…"]` → `button`. The label is free text and could itself look
+ * like a selector, so only a known type is ever returned.
+ */
+function elementType(selector: string): string {
+  const last = selector.split(" > ").at(-1) ?? "";
+  const type = /^[a-z][a-z0-9]*/.exec(last)?.[0] ?? "";
+  return ELEMENT_TYPES.has(type) ? type : ELEMENT_OTHER;
+}
+
 /** Deeper than any real event. Anything below is replaced, not passed on. */
 const MAX_DEPTH = 24;
 export const SCRUB_TRUNCATED = "[truncated]";
@@ -71,8 +134,34 @@ function isPlainObject(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
-  if (typeof value === "string") return stripEmbeddedQueryStrings(value);
+/** One string, by the name of the field that holds it. */
+function scrubText(text: string, key: string): string {
+  if (ELEMENT_KEYS.test(key)) return elementType(text);
+  if (CODE_KEYS.has(key)) return generaliseUrlPath(stripEmbeddedQueryStrings(text));
+  return scrubEmbeddedUrls(text);
+}
+
+function isDroppedKey(key: string): boolean {
+  return QUERY_ONLY_KEYS.has(key) || COOKIE_ATTRIBUTE.test(key) || DROPPED_HEADER.test(key);
+}
+
+function isConsoleBreadcrumb(value: unknown): boolean {
+  return value !== null && typeof value === "object" && "category" in value && value.category === "console";
+}
+
+/** Replace the element description in a click breadcrumb or interaction span. */
+function dropElementLabels(copy: Record<string, unknown>): void {
+  const { category, message, op, description } = copy;
+  if (typeof category === "string" && category.startsWith("ui.") && typeof message === "string") {
+    copy["message"] = elementType(message);
+  }
+  if (typeof op === "string" && op.startsWith("ui.interaction.") && typeof description === "string") {
+    copy["description"] = elementType(description);
+  }
+}
+
+function scrub(value: unknown, depth: number, seen: WeakSet<object>, key = ""): unknown {
+  if (typeof value === "string") return scrubText(value, key);
   if (value === null || typeof value !== "object") return value;
   const isArray = Array.isArray(value);
   // A class instance (Scope, Date, Error, …) is never walked or copied.
@@ -82,13 +171,16 @@ function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   seen.add(value);
   let out: unknown;
   if (isArray) {
-    out = (value as unknown[]).map((v) => scrub(v, depth + 1, seen));
+    const items = value as unknown[];
+    const kept = key === "breadcrumbs" ? items.filter((v) => !isConsoleBreadcrumb(v)) : items;
+    out = kept.map((v) => scrub(v, depth + 1, seen, key));
   } else {
     const copy: Record<string, unknown> = {};
-    for (const [key, v] of Object.entries(value)) {
-      if (QUERY_ONLY_KEYS.has(key)) continue;
-      copy[key] = scrub(v, depth + 1, seen);
+    for (const [name, v] of Object.entries(value)) {
+      if (isDroppedKey(name)) continue;
+      copy[name] = scrub(v, depth + 1, seen, name);
     }
+    dropElementLabels(copy);
     out = copy;
   }
   seen.delete(value);
@@ -112,11 +204,13 @@ function dropRequestSecrets(event: Record<string, unknown>): void {
 }
 
 /**
- * The event with every URL's query string and fragment removed and the
- * request's credentials and body dropped. Returns a new object; the input
- * is not changed (class instances inside it are shared, not copied).
+ * The event with every URL's query string and fragment removed, people's
+ * handles replaced, and the request's credentials and body dropped. Returns
+ * a new object; the input is not changed (class instances inside it are
+ * shared, not copied).
  * Typed loosely on purpose so the same function fits `beforeSend` (error
- * events) and `beforeSendTransaction` (transaction events).
+ * events), `beforeSendTransaction` (transaction events) and `beforeSendSpan`
+ * (one span).
  */
 export function scrubSentryEvent<T>(event: T): T {
   if (event === null || typeof event !== "object" || Array.isArray(event)) {
@@ -127,4 +221,17 @@ export function scrubSentryEvent<T>(event: T): T {
   dropRequestSecrets(out);
   if (sdkProcessingMetadata !== undefined) out["sdkProcessingMetadata"] = sdkProcessingMetadata;
   return out as T;
+}
+
+/**
+ * The trace header sent next to every event names the page it belongs to.
+ * An interaction timing with no page load around it puts the element's
+ * description there instead, so anything that is not a route is removed.
+ * Wired as the browser client's `createDsc` hook; edits its argument, which
+ * is how that hook works.
+ */
+export function scrubTraceHeader(header: { transaction?: string | undefined }): void {
+  if (header.transaction === undefined) return;
+  if (header.transaction.startsWith("/")) header.transaction = scrubEmbeddedUrls(header.transaction);
+  else delete header.transaction;
 }

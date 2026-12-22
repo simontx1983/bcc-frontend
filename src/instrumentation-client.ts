@@ -5,7 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 
 import { initAnalytics } from "@/lib/analytics/posthog";
-import { scrubSentryEvent } from "@/lib/sentry/scrub";
+import { scrubSentryEvent, scrubTraceHeader } from "@/lib/sentry/scrub";
 import { BROWSER_TRACE_PROPAGATION_TARGETS } from "@/lib/sentry/trace-targets";
 
 // Product analytics is opt-in: this starts PostHog only when the build is
@@ -13,7 +13,7 @@ import { BROWSER_TRACE_PROPAGATION_TARGETS } from "@/lib/sentry/trace-targets";
 // banner (or the Privacy page control) starts it on "Allow".
 initAnalytics();
 
-Sentry.init({
+const client = Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
 
   // See sentry.server.config.ts for rationale.
@@ -44,6 +44,11 @@ Sentry.init({
   // fragment before any event leaves.
   beforeSend: scrubSentryEvent,
   beforeSendTransaction: scrubSentryEvent,
+  // Interaction timings leave in their own envelope, past the two hooks above.
+  beforeSendSpan: scrubSentryEvent,
 });
+
+// The envelope's trace header is built outside every hook above.
+client?.on("createDsc", scrubTraceHeader);
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
