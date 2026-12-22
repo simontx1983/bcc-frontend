@@ -36,8 +36,9 @@ const METADATA: Metadata = staticPageMetadata({
 });
 
 /**
- * Only the first page, with something on it, belongs in search. Off the
- * indexable deployment nothing is added: the root layout's "noindex,
+ * Only the first page belongs in search, and not while the server says there
+ * are no articles. A failed read never hides it (`lib/seo/empty-pages`). Off
+ * the indexable deployment nothing is added: the root layout's "noindex,
  * nofollow" stands there.
  */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -45,7 +46,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   const cursor = readArticlesCursor((await searchParams).cursor);
   if (cursor === null) {
     const load = await loadArticles(null);
-    if (load.kind === "ok" && load.items.length > 0) return METADATA;
+    const isEmpty = load.kind === "ok" && load.items.length === 0 && load.nextCursor === null;
+    if (!isEmpty) return METADATA;
   }
   return { ...METADATA, robots: EMPTY_PAGE_ROBOTS };
 }

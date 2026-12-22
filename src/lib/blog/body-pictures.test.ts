@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { insertBlock, pictureMarkup, withoutPictures } from "@/lib/blog/body-pictures";
+import { insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
 
 const URL = "https://cms.bluecollarcrypto.io/wp-content/uploads/2026/12/x.png";
 
@@ -29,6 +29,22 @@ describe("insertBlock", () => {
     expect(result.text).toBe(expected);
     // The cursor is after the picture, never inside it.
     expect(result.cursor).toBeGreaterThan(result.text.indexOf("P"));
+  });
+});
+
+describe("placeWhileTyping", () => {
+  it.each([
+    ["one two\n\nthree", 5, 7, false],
+    ["one\ntwo\n\nthree", 1, 7, false],
+    ["one\n \nthree", 3, 3, false],
+    ["one two", 7, 7, false],
+    ["one two", 0, 7, false],
+    ["", 0, 0, true],
+    ["one\n\n", 5, 5, true],
+    ["one\n", 4, 4, true],
+    ["one\n\n\n\ntwo", 5, 5, true],
+  ])("%j, typing at %i → %i, empty line: %s", (text, at, place, onEmptyLine) => {
+    expect(placeWhileTyping(text, at)).toEqual({ at: place, onEmptyLine });
   });
 });
 
