@@ -45,6 +45,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: buildSecurityHeaders(env) },
       // After the rule above: for the same header key, the last match wins.
       { source: "/reset-password", headers: buildCredentialLinkHeaders(env) },
+      { source: "/verify-email", headers: buildCredentialLinkHeaders(env) },
     ];
   },
   // Permanent (308) route moves: the retired /settings/* space and the
