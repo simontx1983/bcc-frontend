@@ -335,6 +335,15 @@ function VerifyEmailContent() {
     ? `Resend in ${String(resendCooldown)}s`
     : "Resend code";
 
+  // F-263 (M30): a used link reads as expired (see ALREADY_VERIFIED_CODE),
+  // and Resend does nothing for a verified account, so the way in is
+  // offered there and on the OTP form, which a reload of that page shows.
+  const alreadyVerifiedHint = (
+    <p className="bcc-auth-hint" style={{ marginTop: "12px", textAlign: "center" }}>
+      Already verified this address? <Link href="/login">Sign in</Link>.
+    </p>
+  );
+
   // ── Signed in; "is this wallet yours?" before onboarding ───────
   if (pageState === "wallet-check") {
     return <WalletOwnershipPrompt onDone={() => router.replace("/onboarding")} />;
@@ -475,12 +484,7 @@ function VerifyEmailContent() {
           </div>
         )}
 
-        {/* F-263 (M30): a used link reads as expired (see
-            ALREADY_VERIFIED_CODE), and Resend does nothing for a verified
-            account, so the way in is offered here too. */}
-        <p className="bcc-auth-hint" style={{ marginTop: "12px", textAlign: "center" }}>
-          Already verified this address? <Link href="/login">Sign in</Link>.
-        </p>
+        {alreadyVerifiedHint}
       </AuthCard>
     );
   }
@@ -593,6 +597,8 @@ function VerifyEmailContent() {
           </p>
         )}
       </div>
+
+      {alreadyVerifiedHint}
     </AuthCard>
   );
 }

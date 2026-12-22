@@ -267,6 +267,19 @@ describe("a link that carries only the token (the backend's next link)", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("reloaded after a used link: the code form, which offers Sign in", async () => {
+    arriveAt("/verify-email?token=used");
+    h.verifyEmail.mockRejectedValue(new BccApiError("bcc_invalid_verify_token", "raw", 400, null));
+    render(<VerifyEmailPage />);
+    await screen.findByText("Link expired");
+    cleanup();
+
+    render(<VerifyEmailPage />);
+    expect(await screen.findByLabelText("Verification code")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(h.verifyEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("expired, with no address in this tab: 'Get a new code' opens the form, which asks for it", async () => {
     arriveAt("/verify-email?token=used");
     h.verifyEmail.mockRejectedValue(new BccApiError("bcc_invalid_verify_token", "raw", 400, null));
