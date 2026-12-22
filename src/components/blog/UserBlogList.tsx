@@ -346,7 +346,7 @@ function SourceEntry({ value }: { value: string }) {
       <a
         href={trimmed}
         target="_blank"
-        rel="noopener noreferrer nofollow"
+        rel="ugc nofollow noopener noreferrer"
         className="min-w-0 break-all text-bcc-accent-text hover:underline underline-offset-2"
       >
         {trimmed}

@@ -161,3 +161,9 @@ it("a picture isn't counted in the words or the reading time", () => {
   open(`one two ![three four](${SAVED})`);
   expect(screen.getByText(/2 words/)).toBeInTheDocument();
 });
+
+it("the preview shows a picture from another site as a link, like the published article", () => {
+  open("![A chart](https://example.com/chart.png)");
+  expect(document.querySelector('img[src*="example.com"]')).toBeNull();
+  expect(screen.getByRole("link", { name: "A chart" })).toHaveAttribute("href", "https://example.com/chart.png");
+});
