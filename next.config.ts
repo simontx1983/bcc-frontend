@@ -84,7 +84,7 @@ export default withSentryConfig(nextConfig, {
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 
-  org: "blue-collar-crypto",
+  org: "blue-collar-crypto-wf",
 
   project: "javascript-nextjs",
 
