@@ -18,16 +18,21 @@
  * means the viewer is not known yet, and nothing is written — an
  * unpublished body must never land somewhere another viewer reads.
  *
+ * Pictures: "Add picture" uploads one and puts it in at the cursor, as a
+ * paragraph of its own (`BodyPictureUpload`).
+ *
  * Excerpt is a separate field on the composer, NOT in this editor.
  * The excerpt textarea is small + bounded; the body is the unbounded
  * markdown surface.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_FULL_TEXT_MAX_LENGTH } from "@/lib/api/types";
+import { insertBlock, pictureMarkup, withoutPictures } from "@/lib/blog/body-pictures";
 
+import { BodyPictureUpload } from "./BodyPictureUpload";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
 
 type EditorMode = "compose" | "preview" | "both";
@@ -41,6 +46,8 @@ export interface BodyEditorProps {
    * the viewer is unknown, which means "do not autosave".
    */
   autosaveKey?: string;
+  /** True while a picked picture is neither added nor cancelled. */
+  onPicturePendingChange?: (pending: boolean) => void;
   disabled?: boolean;
 }
 
@@ -48,6 +55,7 @@ export function BodyEditor({
   value,
   onChange,
   autosaveKey,
+  onPicturePendingChange,
   disabled = false,
 }: BodyEditorProps) {
   const [mode, setMode] = useState<EditorMode>("both");
@@ -74,6 +82,35 @@ export function BodyEditor({
     }, 5000);
     return () => window.clearInterval(id);
   }, [autosaveKey, value]);
+
+  // Where a picture goes: the cursor, or where it was when the writer left
+  // the text (the textarea is gone in preview mode). Before the first visit
+  // to the text that is null, and the picture goes at the end.
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastCursorRef = useRef<number | null>(null);
+  // The text as it is NOW: a picture lands seconds after it was sent, and
+  // the writer may have typed since.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const insertPicture = ({ url, description }: { url: string; description: string }) => {
+    const text = valueRef.current;
+    const field = textareaRef.current;
+    const at =
+      field !== null && field === document.activeElement
+        ? field.selectionEnd
+        : (lastCursorRef.current ?? text.length);
+    const next = insertBlock(text, at, pictureMarkup(url, description));
+    onChange(next.text);
+    lastCursorRef.current = next.cursor;
+    // After React has put the new text in the field.
+    requestAnimationFrame(() => {
+      const now = textareaRef.current;
+      if (now === null) return;
+      now.focus();
+      now.setSelectionRange(next.cursor, next.cursor);
+    });
+  };
 
   const len = value.length;
   const overCap = len > BLOG_FULL_TEXT_MAX_LENGTH;
@@ -109,6 +146,8 @@ export function BodyEditor({
         </div>
       </div>
 
+      <BodyPictureUpload onInsert={insertPicture} onPendingChange={onPicturePendingChange} disabled={disabled} />
+
       <div
         className={
           "flex gap-3 " +
@@ -117,8 +156,12 @@ export function BodyEditor({
       >
         {(mode === "compose" || mode === "both") && (
           <textarea
+            ref={textareaRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}
+            onBlur={(e) => {
+              lastCursorRef.current = e.currentTarget.selectionEnd;
+            }}
             onKeyDown={(e) => {
               // Tab inserts two spaces instead of changing focus —
               // markdown lists / code blocks need it. Shift-Tab still
@@ -155,7 +198,7 @@ export function BodyEditor({
                 Live preview renders here.
               </p>
             ) : (
-              <BlogMarkdownRenderer body={previewSrc} />
+              <BlogMarkdownRenderer body={previewSrc} memberArticle />
             )}
           </div>
         )}
@@ -191,7 +234,7 @@ export function BodyEditor({
 const READ_WORDS_PER_MINUTE = 200;
 
 function countWords(text: string): number {
-  const trimmed = text.trim();
+  const trimmed = withoutPictures(text).trim();
   if (trimmed === "") return 0;
   // Split on any run of whitespace. Markdown noise (asterisks,
   // brackets, backticks) doesn't get stripped — a "word" here is a

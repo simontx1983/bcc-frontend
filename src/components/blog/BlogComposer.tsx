@@ -135,6 +135,8 @@ export function BlogComposer({
   const [status,    setStatus]    = useState<BlogStatus>(initialValues?.status ?? "publish");
 
   const [submitting, setSubmitting] = useState(false);
+  // A picked picture that isn't in the text yet would be lost on publish.
+  const [picturePending, setPicturePending] = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
 
@@ -191,6 +193,7 @@ export function BlogComposer({
 
   const canSubmit =
     !submitting &&
+    !picturePending &&
     title.trim() !== "" &&
     body.trim() !== "" &&
     excerptTrimmed.length >= BLOG_EXCERPT_MIN_LENGTH &&
@@ -343,6 +346,7 @@ export function BlogComposer({
         // missing key as "do not autosave", which is what an unresolved
         // viewer means.
         {...(autosaveKey !== null ? { autosaveKey } : {})}
+        onPicturePendingChange={setPicturePending}
         disabled={submitting}
       />
 
@@ -373,6 +377,12 @@ export function BlogComposer({
                 : "PUBLISH ARTICLE"}
         </button>
       </div>
+
+      {picturePending && !submitting && (
+        <p className="text-[12px] text-bcc-text-secondary">
+          A picture is waiting above the text. Add it to the article or cancel it first.
+        </p>
+      )}
 
       {error !== null && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">

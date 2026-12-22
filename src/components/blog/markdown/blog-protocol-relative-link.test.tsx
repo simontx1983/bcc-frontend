@@ -38,7 +38,7 @@ describe("BlogMarkdownRenderer link classification", () => {
 
     expect(link.getAttribute("data-internal")).toBeNull();
     expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("ugc nofollow noopener noreferrer");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   });
 
   it("control: a root-relative path still renders as an internal link", () => {

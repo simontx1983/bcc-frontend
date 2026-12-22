@@ -27,12 +27,14 @@
  *
  * The renderer overrides anchor (`a`) rendering: internal links
  * (starting with `/`) use Next.js `<Link>` for client-side nav;
- * external links open in a new tab with {@link MEMBER_LINK_REL}
+ * external links open in a new tab with `rel="noopener noreferrer"`
  * + a subtle external-link chip styling.
  *
- * It overrides pictures (`img`) too: only a picture uploaded to BCC loads.
- * Any other address becomes a link, so opening an article never sends a
- * reader's browser to a site the author picked ({@link MarkdownPicture}).
+ * A member's article (`memberArticle`) gets two more rules. Its external
+ * links carry {@link MEMBER_LINK_REL}. And only a picture uploaded to BCC
+ * loads: any other address becomes a link, so opening an article never
+ * sends a reader's browser to a site the author picked
+ * ({@link MarkdownPicture}). An announcement keeps the plain rules.
  *
  * §3.3.12 invariant: mentions[] offsets reference RAW stored content.
  * The remarkBccMentions plugin renders `@handle` as a plain
@@ -85,6 +87,8 @@ function isFencedCode(
 
 interface BlogMarkdownRendererProps {
   body: string;
+  /** The text is a member's article: pass it wherever one is shown. */
+  memberArticle?: boolean;
   /**
    * §3.3.12 overlay. Reserved for V1.5 mention-resolution polish;
    * V1 renderer accepts the prop but doesn't yet use it.
@@ -144,6 +148,7 @@ function MarkdownPicture({ src, alt, title }: { src?: unknown; alt?: string | un
 
 export function BlogMarkdownRenderer({
   body,
+  memberArticle = false,
 }: BlogMarkdownRendererProps) {
   // Shiki warm-up tracker — seeds from the singleton (already-warm on
   // every render after the first post), otherwise re-renders once the
@@ -216,7 +221,7 @@ export function BlogMarkdownRenderer({
               <a
                 href={url}
                 target="_blank"
-                rel={MEMBER_LINK_REL}
+                rel={memberArticle ? MEMBER_LINK_REL : "noopener noreferrer"}
                 className={LINK_CLASS}
                 {...(title !== undefined ? { title } : {})}
               >
@@ -224,7 +229,9 @@ export function BlogMarkdownRenderer({
               </a>
             );
           },
-          img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} />,
+          ...(memberArticle
+            ? { img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} /> }
+            : {}),
         }}
       >
         {body}

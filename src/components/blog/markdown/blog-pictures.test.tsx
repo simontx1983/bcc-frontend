@@ -20,7 +20,7 @@ afterEach(cleanup);
 
 const UPLOAD = "https://cms.bluecollarcrypto.io/wp-content/uploads/2026/12/x.png";
 const REL = "ugc nofollow noopener noreferrer";
-const show = (body: string) => render(<BlogMarkdownRenderer body={body} />).container;
+const show = (body: string) => render(<BlogMarkdownRenderer body={body} memberArticle />).container;
 
 describe("a BCC upload", () => {
   it("loads lazily, no wider than the text, with its description", () => {
@@ -123,5 +123,15 @@ describe("links to other sites", () => {
     const link = within(show("[me](/u/ada)")).getByRole("link", { name: "me" });
     expect(link).not.toHaveAttribute("rel");
     expect(link).not.toHaveAttribute("target");
+  });
+});
+
+describe("an announcement keeps the plain rules", () => {
+  it("its links have no ugc nofollow, and its pictures load", () => {
+    const { container } = render(
+      <BlogMarkdownRenderer body={"[docs](https://example.com/docs)\n\n![A chart](https://example.com/chart.png)"} />,
+    );
+    expect(within(container).getByRole("link", { name: "docs" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(container.querySelector("img")).toHaveAttribute("src", "https://example.com/chart.png");
   });
 });

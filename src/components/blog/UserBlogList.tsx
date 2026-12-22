@@ -235,7 +235,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
       </header>
 
       {fullText !== "" ? (
-        <BlogMarkdownRenderer body={fullText} />
+        <BlogMarkdownRenderer body={fullText} memberArticle />
       ) : (
         <p className="bcc-mono text-bcc-text-secondary">
           (Body unavailable.)
