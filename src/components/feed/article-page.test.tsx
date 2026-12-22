@@ -29,7 +29,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/feed/CommentDrawer", () => ({ CommentDrawer: () => null }));
 vi.mock("@/components/feed/PostRailRegistrar", () => ({ PostRailRegistrar: () => null }));
 vi.mock("@/lib/api/feed-endpoints", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api/feed-endpoints")>()),
+  ...(await importOriginal<object>()),
   getFeedItemByIdAsClient: client.read,
 }));
 
