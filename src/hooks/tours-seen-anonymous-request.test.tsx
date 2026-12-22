@@ -25,6 +25,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({
@@ -54,7 +55,8 @@ import { __resetViewerScopePurgeForTests } from "@/hooks/useViewerScope";
 import { scopedKey } from "@/lib/auth/viewer-scope";
 
 function Probe({ tourId = "welcome" }: { tourId?: string }) {
-  const { hasSeen } = useToursSeen();
+  const { hasSeen, needSeen } = useToursSeen();
+  useEffect(() => needSeen(tourId), [needSeen, tourId]);
   return <span data-testid="seen">{String(hasSeen(tourId))}</span>;
 }
 
