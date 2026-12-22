@@ -3,11 +3,12 @@
 /**
  * BlogMarkdownRenderer — shared §D6 markdown rendering pipeline.
  *
- * Mounted in two places:
+ * Mounted in three places:
  *   1. Composer preview (`<BodyEditor>`) — renders the author's
  *      in-progress draft as they type.
  *   2. Post-view (`<UserBlogList>`) — renders the final body on the
- *      blog tab.
+ *      Articles tab.
+ *   3. A validator page's announcement (`<AnnouncementDetailView>`).
  *
  * Single source of truth so the preview cannot drift from the
  * published render. Wraps `react-markdown` with:
@@ -26,8 +27,12 @@
  *
  * The renderer overrides anchor (`a`) rendering: internal links
  * (starting with `/`) use Next.js `<Link>` for client-side nav;
- * external links open in a new tab with `rel="noopener noreferrer"`
+ * external links open in a new tab with {@link MEMBER_LINK_REL}
  * + a subtle external-link chip styling.
+ *
+ * It overrides pictures (`img`) too: only a picture uploaded to BCC loads.
+ * Any other address becomes a link, so opening an article never sends a
+ * reader's browser to a site the author picked ({@link MarkdownPicture}).
  *
  * §3.3.12 invariant: mentions[] offsets reference RAW stored content.
  * The remarkBccMentions plugin renders `@handle` as a plain
@@ -39,7 +44,9 @@
 import Link from "next/link";
 import type { Route } from "next";
 import {
+  createContext,
   isValidElement,
+  useContext,
   useEffect,
   useState,
   type ReactElement,
@@ -49,10 +56,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import type { Mention } from "@/lib/api/types";
+import { wpUploadHref } from "@/lib/media";
 import { getShiki, highlightCode, shikiReady } from "@/lib/shiki";
 
 import { bccRemarkPlugins } from "./plugins";
-import { internalPathOf, safeUrlTransform } from "./url-allowlist";
+import { internalPathOf, pictureLinkOf, safeUrlTransform } from "./url-allowlist";
 
 // Syntax highlighting — path (b) from the old V1 note, now shipped:
 // Shiki's grammar loader is async and react-markdown 10.x calls the
@@ -91,6 +99,48 @@ const DISALLOWED_ELEMENTS = [
   "embed",
   "style",
 ] as const;
+
+/**
+ * What a link a member wrote tells the browser and search engines: `ugc`
+ * and `nofollow` say the site doesn't vouch for it, `noopener noreferrer`
+ * keep the new tab apart from this one.
+ */
+const MEMBER_LINK_REL = "ugc nofollow noopener noreferrer";
+
+const LINK_CLASS = "text-bcc-text-safety underline-offset-2 hover:underline";
+
+/** True inside a link's own content, where another link can't be drawn. */
+const InsideLink = createContext(false);
+
+/**
+ * A picture in the text. A BCC upload loads. Any other address is a link
+ * with the picture's description as its words, or the site's name when it
+ * has none. Inside a link (`[![alt](src)](href)`) it is the words alone:
+ * a link can't hold another link.
+ */
+function MarkdownPicture({ src, alt, title }: { src?: unknown; alt?: string | undefined; title?: string | undefined }) {
+  const insideLink = useContext(InsideLink);
+  const address = typeof src === "string" ? src : "";
+  const titleProp = title !== undefined ? { title } : {};
+
+  const upload = wpUploadHref(address);
+  if (upload !== null) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a member's upload: its size isn't known here, which next/image needs
+      <img src={upload} alt={alt ?? ""} loading="lazy" decoding="async" className="h-auto max-w-full" {...titleProp} />
+    );
+  }
+
+  const link = pictureLinkOf(address);
+  const description = (alt ?? "").trim();
+  const words = description !== "" ? description : link !== null && link.host !== "" ? link.host : "Picture";
+  if (link === null || insideLink) return <>{words}</>;
+  return (
+    <a href={link.href} target="_blank" rel={MEMBER_LINK_REL} className={LINK_CLASS} {...titleProp}>
+      {words}
+    </a>
+  );
+}
 
 export function BlogMarkdownRenderer({
   body,
@@ -154,10 +204,10 @@ export function BlogMarkdownRenderer({
               return (
                 <Link
                   href={internalPath as Route}
-                  className="text-bcc-text-safety underline-offset-2 hover:underline"
+                  className={LINK_CLASS}
                   {...(title !== undefined ? { title } : {})}
                 >
-                  {children}
+                  <InsideLink.Provider value>{children}</InsideLink.Provider>
                 </Link>
               );
             }
@@ -166,14 +216,15 @@ export function BlogMarkdownRenderer({
               <a
                 href={url}
                 target="_blank"
-                rel="noopener noreferrer"
-                className="text-bcc-text-safety underline-offset-2 hover:underline"
+                rel={MEMBER_LINK_REL}
+                className={LINK_CLASS}
                 {...(title !== undefined ? { title } : {})}
               >
-                {children}
+                <InsideLink.Provider value>{children}</InsideLink.Provider>
               </a>
             );
           },
+          img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} />,
         }}
       >
         {body}

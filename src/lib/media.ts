@@ -66,3 +66,31 @@ export function isWpMediaUrl(url: string): boolean {
   }
   return true;
 }
+
+/**
+ * The address of a picture uploaded to BCC, as the URL parser reads it, or
+ * null when `url` is anything else.
+ *
+ * For a picture address a member typed (an article's text): the browser
+ * loads it from every reader's device, so only our own uploads may load.
+ * Decided on the PARSED address, and the parsed address is what callers
+ * render, so what was checked is what is requested. On top of
+ * {@link isWpMediaUrl}'s host, scheme and SVG rules it takes only
+ * `/wp-content/uploads/`, the default port, and no user name or password.
+ * The parser has already resolved plain and percent-encoded dot segments;
+ * an encoded slash or backslash can hide one from it, so those are refused.
+ */
+export function wpUploadHref(url: string): string | null {
+  if (!isWpMediaUrl(url)) return null;
+  const parsed = new URL(url);
+  if (parsed.username !== "" || parsed.password !== "" || parsed.port !== "") return null;
+  if (/%(?:2f|5c)/i.test(parsed.pathname)) return null;
+  let path: string;
+  try {
+    path = decodeURIComponent(parsed.pathname);
+  } catch {
+    return null;
+  }
+  if (!path.startsWith("/wp-content/uploads/") || /\.svgz?$/i.test(path)) return null;
+  return parsed.href;
+}
