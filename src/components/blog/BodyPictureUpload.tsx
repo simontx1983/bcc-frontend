@@ -210,7 +210,7 @@ export function BodyPictureUpload({ onInsert, onPendingChange, disabled = false 
       )}
 
       {/* Always mounted, so screen readers announce the text when it changes. */}
-      <p role="status" className="text-[12px] text-bcc-text-secondary empty:hidden">
+      <p aria-live="polite" className="text-[12px] text-bcc-text-secondary">
         {step === "preparing"
           ? "Preparing the picture…"
           : step === "uploading"

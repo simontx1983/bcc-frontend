@@ -4,9 +4,10 @@
  * the parsed address is what comes back.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://cms.bluecollarcrypto.io" } }));
+const env = vi.hoisted(() => ({ BCC_API_URL: "https://cms.bluecollarcrypto.io" }));
+vi.mock("@/lib/env", () => ({ clientEnv: env }));
 
 const { wpUploadHref } = await import("@/lib/media");
 
@@ -15,12 +16,18 @@ const UPLOAD = "https://cms.bluecollarcrypto.io/wp-content/uploads/2026/12/x.png
 describe("wpUploadHref takes a BCC upload", () => {
   it.each([
     ["the WordPress host", UPLOAD],
-    ["plain http", "http://cms.bluecollarcrypto.io/wp-content/uploads/x.jpg"],
+    ["a resized copy", "https://cms.bluecollarcrypto.io/wp-content/uploads/2026/12/x-300x200.png"],
+    ["WordPress's own large size, in capitals", "https://cms.bluecollarcrypto.io/wp-content/uploads/IMG_0042-scaled.JPG"],
+    ["the older jpg endings", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.jpeg"],
     ["the apex, on older rows", "https://bluecollarcrypto.io/wp-content/uploads/x.webp"],
-    ["staging", "https://stage.bluecollarcrypto.io/wp-content/uploads/x.gif"],
+    ["a GIF", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.gif"],
     ["a space in the name", "https://cms.bluecollarcrypto.io/wp-content/uploads/my%20photo.png"],
   ])("%s", (_label, url) => {
     expect(wpUploadHref(url)).toBe(url);
+  });
+
+  it("drops the query and the fragment", () => {
+    expect(wpUploadHref(`${UPLOAD}?a=b&c=d#e`)).toBe(UPLOAD);
   });
 
   it("gives back the parsed address, not the typed one", () => {
@@ -69,8 +76,41 @@ describe("wpUploadHref refuses everything else", () => {
     ["an SVG", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.svg"],
     ["an SVG in capitals", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.SVG?v=1"],
     ["an SVG spelled with an escape", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.sv%67"],
+    ["an SVG with a space after it", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.svg%20"],
+    ["a script", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.php"],
+    ["a picture name in the query of a script", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.php?y=x.png"],
+    ["a web page", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.html"],
+    ["no ending", "https://cms.bluecollarcrypto.io/wp-content/uploads/x"],
+    ["a folder named like a picture", "https://cms.bluecollarcrypto.io/wp-content/uploads/x.png/"],
+    ["plain http", "http://cms.bluecollarcrypto.io/wp-content/uploads/x.png"],
+    ["staging, on the live site", "https://stage.bluecollarcrypto.io/wp-content/uploads/x.png"],
+    ["local, on the live site", "http://blue-collar-crypto-custom.local/wp-content/uploads/x.png"],
     ["nothing", ""],
   ])("%s", (_label, url) => {
     expect(wpUploadHref(url)).toBeNull();
+  });
+});
+
+describe("a build that talks to another WordPress", () => {
+  afterEach(() => {
+    env.BCC_API_URL = "https://cms.bluecollarcrypto.io";
+  });
+
+  it.each([
+    ["a preview on staging", "https://stage.bluecollarcrypto.io"],
+    ["local development, plain http", "http://blue-collar-crypto-custom.local"],
+    ["local development, with a port", "http://localhost:8080"],
+  ])("%s takes its own uploads and the live ones", (_label, api) => {
+    env.BCC_API_URL = api;
+    expect(wpUploadHref(`${api}/wp-content/uploads/x.png`)).toBe(`${api}/wp-content/uploads/x.png`);
+    expect(wpUploadHref(UPLOAD)).toBe(UPLOAD);
+    expect(wpUploadHref("https://evil.com/wp-content/uploads/x.png")).toBeNull();
+    expect(wpUploadHref(`${api}/wp-content/uploads/x.svg`)).toBeNull();
+  });
+
+  it("an unreadable API address opens nothing up", () => {
+    env.BCC_API_URL = "";
+    expect(wpUploadHref("blob:null/wp-content/uploads/x.png")).toBeNull();
+    expect(wpUploadHref("data:/wp-content/uploads/x.png")).toBeNull();
   });
 });

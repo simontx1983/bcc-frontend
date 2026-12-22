@@ -126,13 +126,17 @@ describe("links to other sites", () => {
   });
 });
 
-describe("an announcement keeps the plain rules", () => {
-  it("its links have no ugc nofollow, and its pictures load", () => {
+describe("an announcement", () => {
+  it("loads no picture from another site either; its links carry no ugc nofollow", () => {
     const { container } = render(
-      <BlogMarkdownRenderer body={"[docs](https://example.com/docs)\n\n![A chart](https://example.com/chart.png)"} />,
+      <BlogMarkdownRenderer
+        body={`[docs](https://example.com/docs)\n\n![A chart](https://example.com/chart.png)\n\n![Ours](${UPLOAD})`}
+      />,
     );
-    expect(within(container).getByRole("link", { name: "docs" })).toHaveAttribute("rel", "noopener noreferrer");
-    expect(container.querySelector("img")).toHaveAttribute("src", "https://example.com/chart.png");
+    expect([...container.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([UPLOAD]);
+    for (const name of ["docs", "A chart"]) {
+      expect(within(container).getByRole("link", { name })).toHaveAttribute("rel", "noopener noreferrer");
+    }
   });
 });
 

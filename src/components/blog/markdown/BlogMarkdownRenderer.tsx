@@ -30,11 +30,12 @@
  * external links open in a new tab with `rel="noopener noreferrer"`
  * + a subtle external-link chip styling.
  *
- * A member's article (`memberArticle`) gets two more rules. Its external
- * links carry {@link MEMBER_LINK_REL}. And only a picture uploaded to BCC
- * loads: any other address becomes a link, so opening an article never
- * sends a reader's browser to a site the author picked
- * ({@link MarkdownPicture}). An announcement keeps the plain rules.
+ * It overrides pictures (`img`) too: only a picture uploaded to BCC loads.
+ * Any other address becomes a link, so reading never sends a browser to a
+ * site the author picked ({@link MarkdownPicture}).
+ *
+ * In a member's article (`memberArticle`) external links also carry
+ * {@link MEMBER_LINK_REL}, and the text gets {@link ARTICLE_TEXT}.
  *
  * §3.3.12 invariant: mentions[] offsets reference RAW stored content.
  * The remarkBccMentions plugin renders `@handle` as a plain
@@ -110,6 +111,7 @@ const DISALLOWED_ELEMENTS = [
  * keep the new tab apart from this one.
  */
 const MEMBER_LINK_REL = "ugc nofollow noopener noreferrer";
+const PLAIN_LINK_REL = "noopener noreferrer";
 
 const LINK_CLASS = "text-bcc-text-safety underline-offset-2 hover:underline";
 
@@ -140,7 +142,17 @@ const InsideLink = createContext(false);
  * has none. Inside a link (`[![alt](src)](href)`) it is the words alone:
  * a link can't hold another link.
  */
-function MarkdownPicture({ src, alt, title }: { src?: unknown; alt?: string | undefined; title?: string | undefined }) {
+function MarkdownPicture({
+  src,
+  alt,
+  title,
+  linkRel,
+}: {
+  src?: unknown;
+  alt?: string | undefined;
+  title?: string | undefined;
+  linkRel: string;
+}) {
   const insideLink = useContext(InsideLink);
   const address = typeof src === "string" ? src : "";
   const titleProp = title !== undefined ? { title } : {};
@@ -158,7 +170,7 @@ function MarkdownPicture({ src, alt, title }: { src?: unknown; alt?: string | un
   const words = description !== "" ? description : link !== null && link.host !== "" ? link.host : "Picture";
   if (link === null || insideLink) return <>{words}</>;
   return (
-    <a href={link.href} target="_blank" rel={MEMBER_LINK_REL} className={LINK_CLASS} {...titleProp}>
+    <a href={link.href} target="_blank" rel={linkRel} className={LINK_CLASS} {...titleProp}>
       {words}
     </a>
   );
@@ -168,6 +180,8 @@ export function BlogMarkdownRenderer({
   body,
   memberArticle = false,
 }: BlogMarkdownRendererProps) {
+  const linkRel = memberArticle ? MEMBER_LINK_REL : PLAIN_LINK_REL;
+
   // Shiki warm-up tracker — seeds from the singleton (already-warm on
   // every render after the first post), otherwise re-renders once the
   // module-level warm-up promise lands. `shikiReady` resolves null on
@@ -239,7 +253,7 @@ export function BlogMarkdownRenderer({
               <a
                 href={url}
                 target="_blank"
-                rel={memberArticle ? MEMBER_LINK_REL : "noopener noreferrer"}
+                rel={linkRel}
                 className={LINK_CLASS}
                 {...(title !== undefined ? { title } : {})}
               >
@@ -247,13 +261,9 @@ export function BlogMarkdownRenderer({
               </a>
             );
           },
-          ...(memberArticle
-            ? {
-                img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} />,
-                // The page's one <h1> is the article's title.
-                h1: ({ children }) => <h2>{children}</h2>,
-              }
-            : {}),
+          img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} linkRel={linkRel} />,
+          // The page's one <h1> is the article's title.
+          ...(memberArticle ? { h1: ({ children }) => <h2>{children}</h2> } : {}),
         }}
       >
         {body}

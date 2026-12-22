@@ -65,7 +65,7 @@ describe("where the picture lands", () => {
     await waitFor(() => expect(text().value).toBe(`Before.\n\n![A rack](${SAVED})\n\n After.`));
     await waitFor(() => expect(text()).toHaveFocus());
     expect(text().selectionStart).toBe(text().value.indexOf(" After."));
-    expect(screen.getByRole("status")).toHaveTextContent("Picture added to the text.");
+    expect(screen.getByText("Picture added to the text.")).toHaveAttribute("aria-live", "polite");
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
   });
 
