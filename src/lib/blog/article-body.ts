@@ -53,10 +53,16 @@ export function isArticleSummary(item: Pick<FeedItem, "post_kind" | "body">): bo
   return item.post_kind === "blog_excerpt" && readFullText(item.body) === null;
 }
 
-/** When the article was last changed, or null unless that is after `postedAt`. */
+const DAY_MS = 86_400_000;
+
+/**
+ * When the article was last changed, for the line under its title: null
+ * unless that is a day or more after `postedAt`. Sooner would only repeat
+ * the date beside it.
+ */
 export function readUpdatedAt(body: Record<string, unknown>, postedAt: string): string | null {
   const updated = readText(body, "updated_at");
-  return updated !== null && Date.parse(updated) > Date.parse(postedAt) ? updated : null;
+  return updated !== null && Date.parse(updated) - Date.parse(postedAt) >= DAY_MS ? updated : null;
 }
 
 /** The author's free tags, shown as plain text. */

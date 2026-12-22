@@ -136,8 +136,9 @@ export function PostDetail({
           hovercard={false}
           trailing={
             <div className="flex shrink-0 items-baseline gap-2">
-              {/* "POSTED" adds nothing; keep action kinds only. */}
-              {kindLabel !== "POSTED" && (
+              {/* "POSTED" adds nothing, nor does "PUBLISHED" beside an
+                  article's title; keep action kinds only. */}
+              {kindLabel !== "POSTED" && !isBlog && (
                 <span
                   className="bcc-mono shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--bcc-text-secondary)]"
                   style={{ background: "var(--bcc-surface-active)" }}

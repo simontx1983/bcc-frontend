@@ -102,7 +102,7 @@ describe("an article the reader may have in full", () => {
     expect(container.querySelector('img[src*="cover.jpg"]')).not.toBeNull();
     expect(container.querySelector('time[datetime="2026-12-01T10:00:00Z"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: /More articles from this author/ })).toHaveAttribute("href", "/u/ada/articles");
-    expect(container.textContent).not.toMatch(/Only the summary|READ ARTICLE/);
+    expect(container.textContent).not.toMatch(/Only the summary|READ ARTICLE|PUBLISHED/);
   });
 
   it("has the text and the heading in the server's own HTML", () => {
@@ -111,11 +111,11 @@ describe("an article the reader may have in full", () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
   });
 
-  it("says when it was updated, only if that was after it was posted", () => {
+  it("says when it was updated, only if that was a day or more after it was posted", () => {
     const { container, unmount } = mount(<PostDetail item={article({ updated_at: "2026-12-05T10:00:00Z" })} />);
     expect(container.querySelector('time[datetime="2026-12-05T10:00:00Z"]')?.parentElement?.textContent).toMatch(/^Updated /);
     unmount();
-    for (const updated_at of [undefined, "2026-12-01T10:00:00Z", "2026-11-30T10:00:00Z", "soon", 5]) {
+    for (const updated_at of [undefined, "2026-12-01T10:00:00Z", "2026-12-02T09:59:59Z", "2026-11-30T10:00:00Z", "soon", 5]) {
       qc.clear();
       const view = mount(<PostDetail item={article({ updated_at })} />);
       expect(view.container.textContent).not.toContain("Updated");
