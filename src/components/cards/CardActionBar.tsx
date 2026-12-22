@@ -350,12 +350,15 @@ const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: st
 export function MessagePill({
   permissions,
   recipientId,
+  recipientHandle,
   recipientName,
   onLocked,
   look = "pill",
 }: {
   permissions: unknown;
+  /** Names this control's hint element only; the link carries the handle. */
   recipientId: number;
+  recipientHandle: string;
   recipientName: string;
   onLocked: (reason: string) => void;
   look?: MessageLook;
@@ -391,7 +394,7 @@ export function MessagePill({
 
   return (
     <MessageLinkPill
-      href={`/messages/new?to_user=${recipientId}`}
+      href={`/messages/new?to_handle=${encodeURIComponent(recipientHandle)}`}
       ariaLabel={`Message ${recipientName}`}
       look={look}
     />
@@ -795,6 +798,7 @@ export function ActionBar({
         <MessagePill
           permissions={messagePermissions}
           recipientId={card.id}
+          recipientHandle={card.handle}
           recipientName={card.name}
           onLocked={explainMessage}
         />

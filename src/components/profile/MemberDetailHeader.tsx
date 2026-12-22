@@ -182,8 +182,9 @@ function VisitorActions({
       {viewerAuthed && (
         <ProfileMessageButton
           permissions={profile.permissions}
-          // card.id, exactly what the card's MessagePill received.
+          // The card's own id and handle, as the card's MessagePill gets them.
           recipientId={profile.card.id}
+          recipientHandle={profile.card.handle}
           recipientName={name}
         />
       )}

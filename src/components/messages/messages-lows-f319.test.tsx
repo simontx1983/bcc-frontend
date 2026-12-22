@@ -113,7 +113,7 @@ describe("L-me1: the small messages controls have a 44px target", () => {
   });
 
   it("/messages/new: SEND → is 44px tall; ← INBOX and CHANGE keep their look with a 44px area", () => {
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     state.memberPin = { data: member(42, "pinned"), isPending: false, isError: false, error: null };
     wrap(<NewMessagePage />);
     expect(screen.getByRole("button", { name: "SEND →" })).toHaveClass("min-h-[44px]");

@@ -15,11 +15,12 @@ describe("ProfileMessageButton (Message entry on the redesigned profile)", () =>
       <ProfileMessageButton
         permissions={{ can_message: { allowed: true } }}
         recipientId={42}
+        recipientHandle="alice"
         recipientName="Alice"
       />,
     );
     const link = screen.getByRole("link", { name: "Message Alice" });
-    expect(link.getAttribute("href")).toBe("/messages/new?to_user=42");
+    expect(link.getAttribute("href")).toBe("/messages/new?to_handle=alice");
   });
 
   it("denied with no hint → nothing at all", () => {
@@ -27,6 +28,7 @@ describe("ProfileMessageButton (Message entry on the redesigned profile)", () =>
       <ProfileMessageButton
         permissions={{ can_message: { allowed: false } }}
         recipientId={42}
+        recipientHandle="alice"
         recipientName="Alice"
       />,
     );
@@ -39,7 +41,7 @@ describe("ProfileMessageButton (Message entry on the redesigned profile)", () =>
   // it takes the gated look of the Vouch / Back / Report cluster beside it.
   it("allowed: the secondary role; locked: the gated look; never the card pill", () => {
     const { unmount } = render(
-      <ProfileMessageButton permissions={{ can_message: { allowed: true } }} recipientId={42} recipientName="Alice" />,
+      <ProfileMessageButton permissions={{ can_message: { allowed: true } }} recipientId={42} recipientHandle="alice" recipientName="Alice" />,
     );
     const link = screen.getByRole("link", { name: "Message Alice" });
     expect(link.className).toBe(BUTTON_ROLE.secondary);
@@ -49,6 +51,7 @@ describe("ProfileMessageButton (Message entry on the redesigned profile)", () =>
       <ProfileMessageButton
         permissions={{ can_message: { allowed: false, unlock_hint: "Sign in to send a message." } }}
         recipientId={42}
+        recipientHandle="alice"
         recipientName="Alice"
       />,
     );
