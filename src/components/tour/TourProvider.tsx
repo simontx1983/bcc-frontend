@@ -32,13 +32,6 @@ interface ActiveTour {
   step: number;
 }
 
-/**
- * Pages whose first-visit note reads the seen-set without a TourAutoStart:
- * the path, and the note's id (Members' RankTrustNote). The provider
- * declares the need for them.
- */
-const PAGE_NOTES: ReadonlyMap<string, string> = new Map([["/members", "members-intro"]]);
-
 export { TourContext, type TourContextValue } from "@/components/tour/tour-context";
 
 function routeMatches(pathname: string, route: string): boolean {
@@ -51,9 +44,6 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { hasSeen, markSeen, needSeen, ready: seenReady } = useToursSeen();
   const scope = useViewerScope();
-
-  const noteId = PAGE_NOTES.get(pathname);
-  useEffect(() => (noteId === undefined ? undefined : needSeen(noteId)), [needSeen, noteId]);
 
   const [active, setActive] = useState<ActiveTour | null>(null);
 

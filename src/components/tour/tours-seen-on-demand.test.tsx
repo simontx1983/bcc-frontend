@@ -13,7 +13,8 @@
  *     can't open on it;
  *   - the record is one member's own, and sign-out clears it: the next
  *     sign-in asks again and still opens nothing;
- *   - Members' first-visit note still gets its answer.
+ *   - Members' first-visit note declares its own need, on whatever page
+ *     mounts it.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -216,11 +217,8 @@ describe("the server's answer is saved in the local record", () => {
 });
 
 describe("Members' first-visit note", () => {
-  beforeEach(() => {
-    nav.pathname = "/members";
-  });
-
-  it("still shows for a member who hasn't dismissed it", async () => {
+  it.each(["/members", "/some/other/page"])("on %s, still shows for a member who hasn't dismissed it", async (path) => {
+    nav.pathname = path;
     api.getToursSeen.mockResolvedValue({ seen: [] });
     loadPage(<RankTrustNote />);
     expect(await screen.findByRole("complementary", NOTE)).toBeInTheDocument();
