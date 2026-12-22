@@ -32,15 +32,20 @@ export interface HallsQueryParams {
   chain?: string;
 }
 
+/**
+ * GET /halls. `revalidate` keeps a signed-out answer in the shared guest
+ * copy (`anon-read-cache.ts`); `bccFetch` ignores it when there is a token.
+ */
 export function getHalls(
   params: HallsQueryParams = {},
   token: string | null,
-  signal?: AbortSignal
+  opts?: { signal?: AbortSignal; revalidate?: number }
 ): Promise<HallsResponse> {
   return bccFetch<HallsResponse>(hallsListPath(params), {
     method: "GET",
     token,
-    ...(signal !== undefined ? { signal } : {}),
+    ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
+    ...(opts?.revalidate !== undefined ? { revalidate: opts.revalidate } : {}),
   });
 }
 

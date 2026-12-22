@@ -19,6 +19,11 @@
  *
  * Auth: anon allowed. When a session exists the bearer is forwarded so
  * each item's `viewer_membership` block is populated.
+ *
+ * Signed out, the list comes from the shared guest copy, at most two
+ * minutes old while the API answers (`lib/api/cache-policy`). That suits
+ * Halls because only staff create or archive them; /communities, whose
+ * groups members can hide, is read fresh (GroupListResults).
  */
 
 import type { Route } from "next";
@@ -27,6 +32,7 @@ import Link from "next/link";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { groupListHref } from "@/components/communities/group-list-url";
 import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
+import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
 import type { Card, HallItem, HallsResponse } from "@/lib/api/types";
@@ -61,7 +67,8 @@ export async function loadHalls({
   try {
     result = await getHalls(
       { ...(chain !== null ? { chain } : {}), page, page_size: 24 },
-      token
+      token,
+      token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined
     );
   } catch (err) {
     result = null;
