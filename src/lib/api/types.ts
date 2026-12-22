@@ -5545,8 +5545,19 @@ export interface AdminHall {
   /** Chain Halls only: the chain's slug. */
   chain: string | null;
   member_count: number;
+  /** Absent on a server before §4.34.1. */
+  owner?: AdminHallOwner;
   editable: AdminHallEditable;
   links: { self: string };
+}
+
+/**
+ * Who owns a Hall. `none`: the owner's account doesn't exist. `unknown`:
+ * the owner couldn't be read just now; never show it as "no owner".
+ */
+export interface AdminHallOwner {
+  state: "ok" | "none" | "unknown";
+  user: AdminUserRef | null;
 }
 
 /** GET /admin/halls — page-numbered, not a cursor. */
@@ -5593,6 +5604,47 @@ export interface UpdateAdminHallRequest {
 
 export interface UpdateAdminHallResponse {
   hall: AdminHall;
+  audit_degraded: boolean;
+}
+
+/**
+ * A row of GET /admin/communities/without-owner (contract §4.34.1): a
+ * community of any kind whose owner's account doesn't exist.
+ */
+export interface OwnerlessCommunity {
+  id: number;
+  slug: string;
+  name: string;
+  /** Null when it couldn't be read. */
+  kind: "user" | "hall" | "nft" | "validator" | "system" | null;
+  /** Null when it couldn't be read. Administrators can't open a secret one. */
+  privacy: "open" | "closed" | "secret" | null;
+  member_count: number;
+  can_appoint: {
+    allowed: boolean;
+    reason_code: "kind_not_supported" | "kind_unknown" | "several_owners" | null;
+  };
+  /** An earlier appointment stopped halfway; only this member's can finish it. */
+  unfinished_for: AdminUserRef | null;
+  links: { self: string };
+}
+
+/** Cursor-paged by community number. A page can be short while `has_more`. */
+export interface OwnerlessCommunitiesResponse {
+  items: OwnerlessCommunity[];
+  pagination: { has_more: boolean; next_cursor: number | null };
+}
+
+/** POST /admin/communities/:id/owner — the administrator's own password. */
+export interface AppointCommunityOwnerRequest {
+  user_id: number;
+  current_password: string;
+}
+
+export interface AppointCommunityOwnerResponse {
+  group_id: number;
+  /** Null only when the name couldn't be read; the appointment stands. */
+  owner: AdminUserRef | null;
   audit_degraded: boolean;
 }
 
