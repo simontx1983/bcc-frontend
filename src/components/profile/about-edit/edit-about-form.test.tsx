@@ -136,12 +136,12 @@ describe("EditAboutForm", () => {
     expect(pill(container, "Articles")).toHaveAttribute("aria-checked", "false");
   });
 
-  it("the Articles switch says it also covers the Articles page and search engines, not direct links", async () => {
+  it("the Articles switch says where the articles stop showing, and what a link still opens", async () => {
     const { container } = renderForm();
     await loaded(container);
     const card = within(container).getByTestId("edit-card-blogs");
     expect(card).toHaveTextContent(
-      "Turning this off also keeps your articles out of the Articles page and out of search engines. Direct links to them keep working.",
+      "When this is off, your articles don't appear on your profile, on the Articles page or in Google. Someone with a link sees only the title and the summary.",
     );
     expect(card).toHaveTextContent("Write an article");
     expect(card.textContent).not.toMatch(/blog/i);

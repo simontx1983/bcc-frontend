@@ -374,8 +374,8 @@ export function EditAboutForm({
           {/* Beside the switch, because it reaches past the profile (project
               owner, 2026-12-22). */}
           <p className={`${NOTE_CLASS} mt-2`}>
-            Turning this off also keeps your articles out of the Articles page and out of search
-            engines. Direct links to them keep working.
+            When this is off, your articles don&apos;t appear on your profile, on the Articles page
+            or in Google. Someone with a link sees only the title and the summary.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-6">
             <Link href={BLOG_HREF} className={ACTION_LINK_CLASS}>
