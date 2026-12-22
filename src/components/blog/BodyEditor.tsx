@@ -136,7 +136,7 @@ export function BodyEditor({
                 });
               }
             }}
-            placeholder="Write your post in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
+            placeholder="Write your article in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
             rows={20}
             maxLength={BLOG_FULL_TEXT_MAX_LENGTH + 1000}
             disabled={disabled}

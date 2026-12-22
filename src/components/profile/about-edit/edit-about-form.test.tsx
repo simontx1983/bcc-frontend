@@ -133,7 +133,18 @@ describe("EditAboutForm", () => {
     for (const section of ["Your bio", "Verifications", "Operator / Projects", "Pages you run", "reviews you wrote"]) {
       expect(pill(container, section)).toHaveAttribute("aria-checked", "true");
     }
-    expect(pill(container, "Blogs")).toHaveAttribute("aria-checked", "false");
+    expect(pill(container, "Articles")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("the Articles switch says it also covers the Articles page and search engines, not direct links", async () => {
+    const { container } = renderForm();
+    await loaded(container);
+    const card = within(container).getByTestId("edit-card-blogs");
+    expect(card).toHaveTextContent(
+      "Turning this off also keeps your articles out of the Articles page and out of search engines. Direct links to them keep working.",
+    );
+    expect(card).toHaveTextContent("Write an article");
+    expect(card.textContent).not.toMatch(/blog/i);
   });
 
   it("Save stays disabled until something changes, and again once it is changed back", async () => {

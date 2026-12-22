@@ -46,7 +46,7 @@ export function CategoryPicker({ value, onChange, disabled = false }: CategoryPi
       </legend>
       <div
         role="radiogroup"
-        aria-label="Post category"
+        aria-label="Article category"
         className="flex flex-wrap gap-2"
       >
         {OPTIONS.map((opt) => {

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * UserBlogList — paginated blog post list for the §D6 Blog tab.
+ * UserBlogList — a member's paginated article list, for the profile's
+ * Articles tab (`?tab=blog`) and /u/[handle]/articles.
  *
  * Each FeedItem comes back with the rich §D6 body shape (PR-A
  * hydrator):
@@ -17,8 +18,8 @@
  * markdown pipeline), so the published surface and the composer
  * preview cannot drift.
  *
- * No reactions, no inline composer — the blog tab is read-only in V1.
- * Posting happens through the Blog tab CREATE sub-tab.
+ * No reactions, no inline composer — the list is read-only in V1.
+ * Writing happens through the Articles tab's CREATE sub-tab.
  */
 
 import { Fragment } from "react";
@@ -63,7 +64,7 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
   if (query.isPending) {
     return (
       <div aria-busy="true" className="flex flex-col gap-3">
-        <p className="sr-only">Loading posts…</p>
+        <p className="sr-only">Loading articles…</p>
         <Skeleton className="h-24" count={3} />
       </div>
     );
@@ -73,11 +74,11 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
   const failureCopy = humanizeCode(
     query.error,
     {
-      bcc_unauthorized: "Sign in to read these posts.",
+      bcc_unauthorized: "Sign in to read these articles.",
       bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-      bcc_unavailable: "Posts are temporarily unavailable. Try again shortly.",
+      bcc_unavailable: "Articles are temporarily unavailable. Try again shortly.",
     },
-    "Couldn't load posts. Try again in a moment.",
+    "Couldn't load articles. Try again in a moment.",
   );
 
   const pages = query.data?.pages ?? [];
@@ -118,7 +119,7 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
     return (
       <div className="bcc-panel p-6">
         <p className="bcc-mono text-bcc-text-secondary">
-          No blog posts yet.
+          No articles yet.
         </p>
       </div>
     );
