@@ -11,17 +11,15 @@
  * link is prefetched: one read on every page a visitor opens.
  */
 
-import type { Metadata, Route } from "next";
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { ArticlesResults, ArticlesSkeleton } from "@/components/blog/ArticlesResults";
+import { WriteArticleLink } from "@/components/blog/WriteArticleLink";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { authOptions } from "@/lib/auth";
-import { blogUrl } from "@/lib/blog/blog-url";
 import { loadArticles, readArticlesCursor } from "@/lib/blog/load-articles";
 import { EMPTY_PAGE_ROBOTS } from "@/lib/seo/empty-pages";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
@@ -63,7 +61,14 @@ export default async function ArticlesPage({ searchParams }: PageProps) {
         eyebrow="ARTICLES · WRITING"
         title="Articles"
         lede="Written by members."
-        action={<WriteArticleCta handle={session === null ? null : session.user.handle} />}
+        action={
+          <WriteArticleLink
+            handle={session === null ? null : session.user.handle}
+            role="primary"
+            label="Write an article"
+            signedOutLabel="Sign in to write"
+          />
+        }
         containerClassName="px-4"
       />
       <section aria-label="Articles" className="mt-8 px-4">
@@ -72,21 +77,5 @@ export default async function ArticlesPage({ searchParams }: PageProps) {
         </Suspense>
       </section>
     </div>
-  );
-}
-
-/** Opens the member's own composer; signed out, sign-in first, as on Communities. */
-function WriteArticleCta({ handle }: { handle: string | null }) {
-  if (handle === null) {
-    return (
-      <Link href={"/login" as Route} className={BUTTON_ROLE.primary} title="Sign in to write an article">
-        Sign in to write
-      </Link>
-    );
-  }
-  return (
-    <Link href={blogUrl(handle, { create: true })} className={BUTTON_ROLE.primary}>
-      Write an article
-    </Link>
   );
 }

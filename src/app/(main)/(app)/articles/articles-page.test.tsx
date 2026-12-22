@@ -172,16 +172,28 @@ describe("what it shows", () => {
     expect(link("Older articles")).toBeNull();
   });
 
-  it("nothing published: says so, and nothing to retry", async () => {
+  it("nothing published, signed out: says so and what belongs here, and the way to write goes through sign-in", async () => {
     bccFetch.mockResolvedValue(answer([]));
-    const { text, doc } = await view();
-    expect(text).toContain("No articles here yet.");
+    const { text, doc, link } = await view();
+    expect(text).toContain("No articles yet");
+    expect(text).toContain("This is where members write about what they know");
+    expect(link("Sign in to write the first article")).toBe("/login?callbackUrl=/articles");
+    // Nothing failed, so nothing to retry.
     expect(doc.querySelector("button")).toBeNull();
+  });
+
+  it("nothing published, signed in: the way to write opens the member's composer", async () => {
+    session.value = SIGNED_IN;
+    bccFetch.mockResolvedValue(answer([]));
+    expect((await view()).link("Write the first article")).toBe("/u/ada?tab=blog&blogsub=create");
   });
 
   it("an empty page with older ones behind it keeps the way to them", async () => {
     bccFetch.mockResolvedValue(answer([], "next"));
-    expect((await view()).link("Older articles")).toBe("/articles?cursor=next");
+    const { text, link } = await view();
+    expect(link("Older articles")).toBe("/articles?cursor=next");
+    // Articles exist, so nobody is asked for the first one.
+    expect(text).not.toContain("first article");
   });
 
   it("a failed read says so and offers Retry, never 'no articles'", async () => {
@@ -189,7 +201,7 @@ describe("what it shows", () => {
     const { text, doc } = await view();
     expect(doc.querySelector('[role="alert"]')?.textContent).toBe("Articles are temporarily unavailable. Try again shortly.");
     expect(doc.querySelector("button")?.textContent).toBe("Retry");
-    expect(text).not.toContain("No articles here yet.");
+    expect(text).not.toMatch(/No articles/);
   });
 
   it.each([["no list", {}], ["null", null], ["no pagination", { items: [] }]])(
@@ -220,7 +232,7 @@ describe("Write an article", () => {
 
   it("signed out: sign in first", async () => {
     const { link } = await view();
-    expect(link("Sign in to write")).toBe("/login");
+    expect(link("Sign in to write")).toBe("/login?callbackUrl=/articles");
     expect(link("Write an article")).toBeNull();
   });
 });

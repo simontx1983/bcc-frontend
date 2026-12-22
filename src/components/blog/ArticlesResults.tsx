@@ -2,17 +2,22 @@
  * ArticlesResults — the list on /articles, read on the server: one page of
  * articles, the way to the older ones and back to the newest. A failed read
  * says so and offers Retry; it never reads as "no articles".
+ *
+ * With no article at all, it says what members write here and how to start.
  */
 
 import type { Route } from "next";
+import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { ArticleCard } from "@/components/blog/ArticleCard";
+import { WriteArticleLink } from "@/components/blog/WriteArticleLink";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
-import { PanelEmpty } from "@/components/ui/PanelParts";
+import { PanelEmpty, StateBox } from "@/components/ui/PanelParts";
 import { RefreshLoadFailure } from "@/components/ui/RefreshLoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { authOptions } from "@/lib/auth";
 import { loadArticles } from "@/lib/blog/load-articles";
 
 export async function ArticlesResults({ cursor }: { cursor: string | null }) {
@@ -28,6 +33,7 @@ export async function ArticlesResults({ cursor }: { cursor: string | null }) {
   }
 
   const { items, nextCursor } = load;
+  if (items.length === 0 && cursor === null && nextCursor === null) return <NoArticlesYet />;
   return (
     <>
       {items.length > 0 ? (
@@ -64,6 +70,24 @@ export async function ArticlesResults({ cursor }: { cursor: string | null }) {
         </nav>
       )}
     </>
+  );
+}
+
+/** The site has no article this reader can see: what belongs here, and the way to write one. */
+async function NoArticlesYet() {
+  const session = await getServerSession(authOptions);
+  return (
+    <StateBox
+      heading="No articles yet"
+      hint="This is where members write about what they know: how to run a node, how a chain works, or a view they want to explain."
+    >
+      <WriteArticleLink
+        handle={session === null ? null : session.user.handle}
+        role="secondary"
+        label="Write the first article"
+        signedOutLabel="Sign in to write the first article"
+      />
+    </StateBox>
   );
 }
 
