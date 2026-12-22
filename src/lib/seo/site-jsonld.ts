@@ -98,6 +98,8 @@ export interface BlogPostingInput {
   headline: string;
   /** ISO 8601. An unparseable value means no posting. */
   datePublished: string;
+  /** ISO 8601. Left out unless it is after `datePublished`. */
+  dateModified?: string | undefined;
   authorName: string;
   /** App path or absolute URL of the author's profile. */
   authorPath: string;
@@ -130,6 +132,9 @@ export function buildBlogPosting(
     author,
     mainEntityOfPage: canonical,
   };
+  if (input.dateModified !== undefined && Date.parse(input.dateModified) > Date.parse(input.datePublished)) {
+    posting["dateModified"] = input.dateModified;
+  }
   // One line, cut where the page's own meta description is (F-673).
   const description = metaDescription(input.description ?? "");
   if (description !== "") posting["description"] = description;
@@ -161,10 +166,27 @@ export function blogPostingForFeedItem(
   return buildBlogPosting(origin, {
     headline,
     datePublished: item.posted_at,
+    dateModified: readString(item.body, "updated_at"),
     authorName: item.author.display_name ?? item.author.handle,
     authorPath: `/u/${encodeURIComponent(item.author.handle)}`,
     canonicalPath: item.links.self !== "" ? item.links.self : routePath,
     description: readString(item.body, "excerpt"),
     imageUrl: readString(item.body, "cover_image_url"),
   });
+}
+
+/** Home, Articles, this article: under the same conditions as its BlogPosting. */
+export function articleBreadcrumbs(
+  origin: string,
+  item: Pick<FeedItem, "post_kind" | "body" | "links" | "indexable">,
+  routePath: string,
+): Record<string, unknown> | null {
+  if (item.post_kind !== "blog_excerpt" || !postIsIndexable(item)) return null;
+  const title = readString(item.body, "title");
+  if (title === undefined) return null;
+  return buildBreadcrumbList(origin, [
+    { name: "Home", path: "/" },
+    { name: "Articles", path: "/articles" },
+    { name: title, path: item.links.self !== "" ? item.links.self : routePath },
+  ]);
 }

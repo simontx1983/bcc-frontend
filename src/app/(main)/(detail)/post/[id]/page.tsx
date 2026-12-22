@@ -25,7 +25,7 @@ import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { buildPostMetadata } from "@/lib/og/post-metadata";
 import { BccApiError } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
-import { blogPostingForFeedItem } from "@/lib/seo/site-jsonld";
+import { articleBreadcrumbs, blogPostingForFeedItem } from "@/lib/seo/site-jsonld";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -84,6 +84,7 @@ export default async function PostPage({ params, searchParams }: PageProps) {
     <div className="mx-auto max-w-2xl px-2 py-4 sm:px-0">
       <PostBackButton />
       <StructuredData graph={blogPostingForFeedItem(appOrigin(), item, `/post/${encodeURIComponent(id)}`)} />
+      <StructuredData graph={articleBreadcrumbs(appOrigin(), item, `/post/${encodeURIComponent(id)}`)} />
       <PostRailRegistrar author={item.author} feedId={item.id} />
       <PostDetail item={item} focusComposer={intent === "comment"} />
     </div>

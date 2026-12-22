@@ -1448,9 +1448,10 @@ export interface HelpfulMarkResponse {
  *   - blog_excerpt
  *       Floor context  → { title, excerpt, full_text: null, author_handle, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Blog tab ctx   → { title, excerpt, full_text: string, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
+ *       Article page   → as the blog tab, plus updated_at?; full_text is empty when the reader may only have the summary
  *     Frontend reads `full_text` to decide whether to render the full
- *     body inline (blog tab) or show an excerpt + "Read full post"
- *     affordance (Floor) — see §D6 / FeedItemNormalizer. The new
+ *     text (blog tab, article page) or the excerpt with a "Read article"
+ *     link (Floor) — see §D6 / FeedItemNormalizer. The new
  *     post-PR-A fields (title, category, tags, chain_tags, disclosure,
  *     sources, cover_image_url) are nullable/optional for backward
  *     compat with blog posts created before the schema expansion.
