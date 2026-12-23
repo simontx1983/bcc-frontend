@@ -416,7 +416,7 @@ function PhotoTile({
         {caption !== "" && (
           <span
             aria-hidden
-            className="bcc-mono pointer-events-none absolute inset-x-0 bottom-0 line-clamp-1 bg-ink/70 px-2 py-1 text-cardstock opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            className="bcc-mono pointer-events-none absolute inset-x-0 bottom-0 truncate bg-ink/70 px-2 py-1 text-cardstock opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
             style={{ fontSize: "10px", letterSpacing: "0.12em" }}
           >
             {caption}
