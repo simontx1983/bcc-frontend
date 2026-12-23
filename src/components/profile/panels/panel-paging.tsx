@@ -75,7 +75,7 @@ export function usePanelPager(paging: ReturnType<typeof usePanelPaging>, query: 
   // back would bring up the rows from before.
   const gone = settled && page > last && query.data?.hidden !== true;
   if (gone) stepBack(last, total);
-  const { topRef, pageTurned } = useListTop<HTMLElement>(page, settled && !gone);
+  const { topRef, pageTurned } = useListTop<HTMLElement>(page, settled);
 
   useEffect(() => {
     if (isReturn) void query.refetch().then(arrived);
