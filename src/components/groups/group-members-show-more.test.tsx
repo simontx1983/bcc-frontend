@@ -72,7 +72,7 @@ const press = (button: HTMLElement) => {
 const shown = () => screen.getAllByRole("listitem").length;
 const member = (id: number) => screen.getByRole("link", { name: new RegExp(`Member ${id}\\b`) });
 
-beforeEach(() => api.mockReset());
+beforeEach(() => { api.mockReset(); });
 afterEach(cleanup);
 
 describe("SHOW MORE MEMBERS", () => {
