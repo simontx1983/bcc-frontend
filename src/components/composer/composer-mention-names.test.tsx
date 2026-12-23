@@ -92,16 +92,22 @@ describe("a mention in the post box", () => {
     expect(sent()).toBe("Hi  bye");
   });
 
-  it("the list stays closed at the end of a mention, and opens for a new @", () => {
+  it("the list stays closed at the end of a mention, and opens when it becomes another name or for a new @", () => {
     type("@b");
     pick(/Bo/);
     change(3, 4); // the space
     expect(box()).toHaveValue("@Bo");
     expect(picker()).toBeNull();
-    type("x");
+    type("!");
     expect(picker()).toBeNull();
+    change(3, 4);
+    type("b");
+    expect(box()).toHaveValue("@Bob");
+    expect(picker()).not.toBeNull();
     type(" @m");
     expect(picker()).not.toBeNull();
+    fireEvent.click(post());
+    expect(sent()).toBe("@Bob @m");
   });
 
   it("a mention put in front of another keeps both", () => {

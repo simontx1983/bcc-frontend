@@ -154,6 +154,16 @@ describe("a name that comes back whole", () => {
     expect(wire(draft)).toBe(wire(sample()));
   });
 
+  it.each(["b", "bby", "1", "_x", "é"])("%s right behind a name makes it another name, and taking it away brings the member back", (letters) => {
+    const bo = change(pickInto(EMPTY_DRAFT, BO), 3, 4).draft;
+    expect(wire(bo)).toBe("@peepso_user_7(Bo)");
+    const longer = typeAll(bo, letters);
+    expect(wire(longer)).toBe(`@Bo${letters}`);
+    expect(wire(change(bo, 3, 3, letters).draft)).toBe(`@Bo${letters}`);
+    const back = [...letters].reduce((d) => change(d, d.text.length - 1, d.text.length).draft, longer);
+    expect(wire(back)).toBe("@peepso_user_7(Bo)");
+  });
+
   it("typing a name by hand never makes a mention, nor does shortening a longer one", () => {
     const picked = change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft;
     expect(picked.text).toBe("");
@@ -203,6 +213,15 @@ describe("a name that comes back whole", () => {
       const empty = change(twins, 0, 8).draft;
       const between = change(change(empty, 0, 0, "x").draft, 0, 1).draft;
       expect(wire(change(between, 0, 0, "@Bo @Bo ").draft)).toBe(TOKENS);
+    });
+
+    it("a new pick is never swapped for the one that was there before", () => {
+      let draft = typeAll(pickInto(EMPTY_DRAFT, BO), "ok");
+      draft = change(draft, 0, 3).draft;
+      draft = insertMention(draft, 0, 1, { ...BO, user_id: 9, handle: "bo2" }).draft;
+      expect(draft.text).toBe("@Bo ok");
+      const cut = change(draft, 3, 6).draft;
+      expect(wire(change(cut, 3, 3, " ok").draft)).toBe("@peepso_user_9(Bo) ok");
     });
 
     it("are not guessed at when it is another text", () => {
