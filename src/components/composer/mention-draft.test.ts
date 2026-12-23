@@ -103,7 +103,7 @@ describe("changing a mention itself", () => {
 
   it("a selection that cuts into both takes both, and the text between", () => {
     const { draft, caret } = change(sample(), maraEnd - 2, marc + 2);
-    expect(draft).toEqual({ text: "Hi  bye", mentions: [] });
+    expect(draft).toMatchObject({ text: "Hi  bye", mentions: [] });
     expect(caret).toBe(mara);
   });
 
@@ -117,6 +117,73 @@ describe("changing a mention itself", () => {
   });
 
   it("clearing the box clears the mentions", () => {
-    expect(editDraft(sample(), "", 0).draft).toEqual(EMPTY_DRAFT);
+    expect(editDraft(sample(), "", 0).draft).toMatchObject({ text: "", mentions: [] });
+  });
+});
+
+describe("a name that comes back whole", () => {
+  const BO = { user_id: 7, handle: "bo", display_name: "Bo" };
+  const wire = (draft: MentionDraft) => draftToWire(draft);
+  const typeAll = (draft: MentionDraft, text: string) =>
+    [...text].reduce((d, letter) => change(d, d.text.length, d.text.length, letter).draft, draft);
+  const pickInto = (draft: MentionDraft, member: typeof MARA) =>
+    insertMention(draft, draft.text.length, draft.text.length, member).draft;
+
+  it("everything cut and pasted, or deleted and undone, keeps both mentions", () => {
+    const empty = change(sample(), 0, HI.length).draft;
+    expect(wire(change(empty, 0, 0, HI).draft)).toBe(wire(sample()));
+  });
+
+  it("one mention cut and pasted somewhere else is still that member", () => {
+    const cut = change(sample(), mara, maraEnd).draft;
+    const pasted = change(cut, cut.text.length, cut.text.length, " @Mara Quinn").draft;
+    expect(wire(pasted)).toBe("Hi  and @peepso_user_43(Marc CEO Duval) bye @peepso_user_42(Mara Quinn)");
+  });
+
+  it("copied twice, both are mentions, and the first one stays", () => {
+    const twice = change(sample(), 0, 0, "@Mara Quinn ").draft;
+    expect(labels(twice)).toEqual(["@Mara Quinn", "@Mara Quinn", "@Marc (CEO) Duval"]);
+  });
+
+  it("letters typed inside a name and deleted again, one by one", () => {
+    let draft = sample();
+    for (const [i, letter] of [..."Big "].entries()) draft = change(draft, marc + 6 + i, marc + 6 + i, letter).draft;
+    expect(draft.text).toContain("@Marc Big (CEO) Duval");
+    expect(labels(draft)).toEqual(["@Mara Quinn"]);
+    for (let i = 3; i >= 0; i -= 1) draft = change(draft, marc + 6 + i, marc + 7 + i).draft;
+    expect(wire(draft)).toBe(wire(sample()));
+  });
+
+  it("typing a name by hand never makes a mention, nor does shortening a longer one", () => {
+    const picked = change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft;
+    expect(picked.text).toBe("");
+    expect(typeAll(picked, "@Bo").mentions).toEqual([]);
+    const longer = typeAll(picked, "@Bob");
+    expect(change(longer, 3, 4).draft).toMatchObject({ text: "@Bo", mentions: [] });
+  });
+
+  it.each(["@Bob", "@Bo_1", "me@Bo.example", "Bo"])("%s pasted in is not Bo", (text) => {
+    const cleared = change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft;
+    expect(change(cleared, 0, 0, text).draft.mentions).toEqual([]);
+  });
+
+  it("the longest name wins", () => {
+    const both = pickInto(pickInto(EMPTY_DRAFT, BO), { user_id: 8, handle: "bod", display_name: "Bo Diddley" });
+    const cleared = change(both, 0, both.text.length).draft;
+    expect(wire(change(cleared, 0, 0, "yo @Bo Diddley, @Bo").draft)).toBe("yo @peepso_user_8(Bo Diddley), @peepso_user_7(Bo)");
+  });
+
+  describe("two members with the same name", () => {
+    const twins = pickInto(pickInto(EMPTY_DRAFT, BO), { ...BO, user_id: 9, handle: "bo2" });
+    const TOKENS = "@peepso_user_7(Bo) @peepso_user_9(Bo) ";
+
+    it("are told apart when exactly the same text comes back", () => {
+      expect(wire(change(change(twins, 0, 8).draft, 0, 0, "@Bo @Bo ").draft)).toBe(TOKENS);
+      expect(wire(change(change(twins, 0, 4).draft, 0, 0, "@Bo ").draft)).toBe(TOKENS);
+    });
+
+    it("are not guessed at when it is another text", () => {
+      expect(wire(change(change(twins, 0, 8).draft, 0, 0, "yo @Bo").draft)).toBe("yo @Bo");
+    });
   });
 });

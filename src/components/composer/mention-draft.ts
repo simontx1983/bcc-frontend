@@ -6,39 +6,81 @@
  *
  * A textarea holds plain text only, so each edit moves the mentions along
  * (`editDraft`). One that is changed is no longer a mention: what's left of it
- * is ordinary text.
+ * is ordinary text. When the name comes back whole (cut and pasted, brought
+ * back with Ctrl+Z, or repaired) it is a mention again (`relink`).
  */
 
 import { buildMentionToken, MENTION_TOKEN_RE } from "@/lib/api/types";
 
-export interface DraftMention {
-  /** Where it stands in `text`, "@" included: `[start, end)`. */
-  start: number;
-  end: number;
+interface PickedMember {
   userId: number;
   handle: string;
   displayName: string;
+}
+
+export interface DraftMention extends PickedMember {
+  /** Where it stands in `text`, "@" included: `[start, end)`. */
+  start: number;
+  end: number;
 }
 
 export interface MentionDraft {
   text: string;
   /** In the order of the text, never overlapping. */
   mentions: readonly DraftMention[];
+  /** Everyone picked while this post was written, each once. */
+  picked: readonly PickedMember[];
+  /** The draft before the last edit that cost a mention: what an undo brings back. */
+  lost?: Pick<MentionDraft, "text" | "mentions">;
 }
 
-export const EMPTY_DRAFT: MentionDraft = { text: "", mentions: [] };
+export const EMPTY_DRAFT: MentionDraft = { text: "", mentions: [], picked: [] };
+
+/** How a member reads in the box. */
+const labelOf = (m: PickedMember) => `@${m.displayName.replace(/\s+/g, " ").trim() || m.handle}`;
 
 /** Puts `insert` in place of `[from, to)`. A mention that is touched becomes ordinary text. */
-function replaceRange({ text, mentions }: MentionDraft, from: number, to: number, insert: string): MentionDraft {
+function replaceRange(draft: MentionDraft, from: number, to: number, insert: string): MentionDraft {
+  const { text, mentions } = draft;
   const shift = insert.length - (to - from);
+  const kept = mentions.flatMap((m) => {
+    if (m.end <= from) return [m];
+    if (m.start >= to) return [{ ...m, start: m.start + shift, end: m.end + shift }];
+    return [];
+  });
   return {
+    ...draft,
     text: text.slice(0, from) + insert + text.slice(to),
-    mentions: mentions.flatMap((m) => {
-      if (m.end <= from) return [m];
-      if (m.start >= to) return [{ ...m, start: m.start + shift, end: m.end + shift }];
-      return [];
-    }),
+    mentions: kept,
+    ...(kept.length < mentions.length ? { lost: { text, mentions } } : {}),
   };
+}
+
+const WORD = /[\p{L}\p{N}_]/u;
+
+/**
+ * Makes a picked member's name a mention again where the edit `[from, to)`
+ * completed it. The whole name must be there, and nothing that makes it
+ * another word or an address. Two picked members can share a name; the text
+ * can't say which one is meant, so theirs stays ordinary text, unless the edit
+ * brought back exactly the text that was there (`editDraft`).
+ */
+function relink(draft: MentionDraft, from: number, to: number): MentionDraft {
+  const { text, picked } = draft;
+  const mentions = [...draft.mentions];
+  for (let at = text.indexOf("@"); at !== -1 && at < to; at = text.indexOf("@", at + 1)) {
+    const matches = picked.filter((m) => {
+      const end = at + labelOf(m).length;
+      return end > from && text.startsWith(labelOf(m), at) && !WORD.test(text.charAt(end));
+    });
+    const longest = Math.max(...matches.map((m) => labelOf(m).length));
+    const [member, namesake] = matches.filter((m) => labelOf(m).length === longest);
+    if (member === undefined || namesake !== undefined || WORD.test(text.charAt(at - 1))) continue;
+    const end = at + longest;
+    if (mentions.some((m) => m.start < end && m.end > at)) continue;
+    mentions.push({ ...member, start: at, end });
+  }
+  return { ...draft, mentions: mentions.sort((a, b) => a.start - b.start) };
 }
 
 /**
@@ -48,6 +90,9 @@ function replaceRange({ text, mentions }: MentionDraft, from: number, to: number
  * Deleting any part of a mention deletes the whole of it, so a name that no
  * longer works as a mention is never left behind. `caret` in the answer is
  * where the caret belongs.
+ *
+ * A single typed letter never makes a mention: "@Bo" would become one while
+ * the member is still typing "@Bob".
  */
 export function editDraft(draft: MentionDraft, next: string, caret: number): { draft: MentionDraft; caret: number } {
   const { text, mentions } = draft;
@@ -64,7 +109,12 @@ export function editDraft(draft: MentionDraft, next: string, caret: number): { d
   let to = text.length - after;
   const insert = next.slice(from, next.length - after);
 
-  if (insert !== "" || from === to) return { draft: replaceRange(draft, from, to, insert), caret };
+  if (insert !== "" || from === to) {
+    const edited = replaceRange(draft, from, to, insert);
+    if (insert.length <= 1) return { draft: edited, caret };
+    if (next === draft.lost?.text) return { draft: { ...edited, mentions: draft.lost.mentions }, caret };
+    return { draft: relink(edited, from, from + insert.length), caret };
+  }
 
   for (const m of mentions) {
     if (m.start < to && m.end > from) {
@@ -72,7 +122,7 @@ export function editDraft(draft: MentionDraft, next: string, caret: number): { d
       to = Math.max(to, m.end);
     }
   }
-  return { draft: replaceRange(draft, from, to, ""), caret: from };
+  return { draft: relink(replaceRange(draft, from, to, ""), from, from), caret: from };
 }
 
 /** Puts a mention and a space in place of `[from, to)`, the "@" and the letters typed to find it. */
@@ -82,17 +132,16 @@ export function insertMention(
   to: number,
   member: { user_id: number; handle: string; display_name: string },
 ): { draft: MentionDraft; caret: number } {
-  const label = `@${member.display_name.replace(/\s+/g, " ").trim() || member.handle}`;
-  const { text, mentions } = replaceRange(draft, from, to, `${label} `);
-  const mention: DraftMention = {
-    start: from,
-    end: from + label.length,
-    userId: member.user_id,
-    handle: member.handle,
-    displayName: member.display_name,
-  };
+  const picked: PickedMember = { userId: member.user_id, handle: member.handle, displayName: member.display_name };
+  const label = labelOf(picked);
+  const edited = replaceRange(draft, from, to, `${label} `);
+  const mention: DraftMention = { ...picked, start: from, end: from + label.length };
   return {
-    draft: { text, mentions: [...mentions, mention].sort((a, b) => a.start - b.start) },
+    draft: {
+      ...edited,
+      mentions: [...edited.mentions, mention].sort((a, b) => a.start - b.start),
+      picked: [...draft.picked.filter((m) => m.userId !== picked.userId), picked],
+    },
     caret: mention.end + 1,
   };
 }

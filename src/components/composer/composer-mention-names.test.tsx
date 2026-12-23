@@ -136,6 +136,29 @@ describe("a mention in the post box", () => {
     expect(box().value.match(/@Bo/g)).toHaveLength(MENTIONS_PER_POST_MAX);
   });
 
+  it("cut and pasted, it still notifies the member", () => {
+    type("Hi @ma");
+    pick(/Mara Quinn/);
+    const { value } = box();
+    change(0, value.length);
+    expect(box()).toHaveValue("");
+    change(0, 0, value);
+    fireEvent.click(post());
+    expect(sent()).toBe("Hi @peepso_user_42(Mara Quinn)");
+  });
+
+  it("the box has the focus again after a pick, and typing on clears an error", () => {
+    for (let n = 0; n <= MENTIONS_PER_POST_MAX; n += 1) {
+      type("@b");
+      box().blur();
+      pick(/Bo/);
+      if (n < MENTIONS_PER_POST_MAX) expect(box()).toHaveFocus();
+    }
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    type("x");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("the discard button clears the box", () => {
     type("@b");
     pick(/Bo/);
