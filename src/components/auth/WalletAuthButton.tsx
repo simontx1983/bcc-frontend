@@ -225,7 +225,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
       if (progress.created !== null) {
         markUnfinished(progress.created, err);
       } else {
-        setError(humanizeError(err));
+        setError((isSignup ? emailSignupErrorCopy(err, props) : null) ?? humanizeError(err));
         setNotInstalled(walletInstallUrl(err) !== null ? chainType : null);
       }
     } finally {
@@ -475,6 +475,27 @@ async function signInWithFreshSignature(
 ): Promise<void> {
   const signed = await fetchAndSign(chainSlug, chainType, connection);
   await runLogin(connection, signed);
+}
+
+/**
+ * F-263 (M23): two refusals can be about the email once a sign-up sends one,
+ * and in both the code alone doesn't say so. The copy names the email without
+ * claiming it is the cause.
+ *
+ *   - bcc_invalid_request: the address (the server's is_email is stricter
+ *     than the browser), or a signature request that expired.
+ *   - bcc_conflict: the email or the handle is taken. Same words as the
+ *     password form on /signup.
+ */
+const EMAIL_SIGNUP_ERROR_COPY: Record<string, string> = {
+  bcc_invalid_request: "Sign-up didn't go through. Check the email above, then try again.",
+  bcc_conflict:        "That handle or email is already taken.",
+};
+
+/** The copy above, or null when no email was sent or the refusal is another one. */
+function emailSignupErrorCopy(err: unknown, props: WalletAuthButtonProps): string | null {
+  if (!(err instanceof BccApiError) || (props.email ?? "").trim() === "") return null;
+  return EMAIL_SIGNUP_ERROR_COPY[err.code] ?? null;
 }
 
 function humanizeError(err: unknown): string {
