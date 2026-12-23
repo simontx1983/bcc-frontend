@@ -41,7 +41,7 @@ export function WhoRunsWhat() {
             </div>
           ))}
         </div>
-        <svg viewBox="0 0 100 54" preserveAspectRatio="none" className="block h-[54px] w-full text-bcc-accent">
+        <svg viewBox="0 0 100 54" preserveAspectRatio="none" className="block h-[54px] w-full">
           {runs.map(([account, page]) => (
             <line
               key={`${account}-${page}`}
@@ -49,7 +49,7 @@ export function WhoRunsWhat() {
               y1={2}
               x2={middle(page, pages.length)}
               y2={52}
-              stroke="currentColor"
+              stroke="var(--bcc-accent)"
               strokeWidth={2}
               vectorEffect="non-scaling-stroke"
             />
