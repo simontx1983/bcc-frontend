@@ -139,6 +139,8 @@ export function Dialog({
   glass = false,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Did the current press start or end on the panel? See the backdrop below.
+  const pressTouchedPanel = useRef(false);
   const seqRef = useRef(0);
   if (seqRef.current === 0) seqRef.current = ++dialogSeq;
   const reducedMotion = usePrefersReducedMotion();
@@ -255,8 +257,18 @@ export function Dialog({
         (mobileSheet ? "p-0 md:p-4 " : "p-4 ") +
         (fade ? "transition-opacity duration-200 " + (shown ? "opacity-100" : "opacity-0") : "")
       }
+      // A click beside the panel closes. Selecting text and letting go
+      // outside is not that: the browser still sends a click, to the element
+      // that holds both ends of the press, which is this backdrop. Capture,
+      // so a child that stops the event can't hide it.
+      onMouseDownCapture={(e) => {
+        pressTouchedPanel.current = e.target !== e.currentTarget;
+      }}
+      onMouseUpCapture={(e) => {
+        if (e.target !== e.currentTarget) pressTouchedPanel.current = true;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !pressTouchedPanel.current) onClose();
       }}
     >
       <div

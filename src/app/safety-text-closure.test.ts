@@ -24,7 +24,7 @@
  *      opacity suffix) and zero inline `color:` uses of the safety colour;
  *   4. every `role="alert"` element painted with a status utility uses the
  *      error-text token — not safety, not danger;
- *   5. the error-line inventory (74 lines), and `text-bcc-danger` confined
+ *   5. the error-line inventory (75 lines), and `text-bcc-danger` confined
  *      to the destructive headings and buttons it still owns.
  * A control proves the scanners find planted offenders.
  *
@@ -402,6 +402,8 @@ describe("#205 — control: the scanners find planted offenders", () => {
  * 75 since F-319: the ?to_user pin's failure line on /messages/new.
  * 74 since #501: the moderation queue's load failure moved to the shared
  * LoadFailure (retryable).
+ * 75 since the backing picker says above its list that the limit is still
+ * reached, when the row it would belong to is gone.
  */
 const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/app/(main)/(app)/communities/new/page.tsx": 1,
@@ -440,7 +442,7 @@ const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/components/profile/BlockToggle.tsx": 1,
   "src/components/profile/FindingsSection.tsx": 1,
   "src/components/profile/ReportMemberModal.tsx": 2,
-  "src/components/profile/SlotHoldersPicker.tsx": 1,
+  "src/components/profile/SlotHoldersPicker.tsx": 2,
   "src/components/review/ReviewCallout.tsx": 1,
   "src/components/settings/BlocksList.tsx": 1,
   "src/components/settings/CommunitiesList.tsx": 1,
@@ -471,8 +473,8 @@ const countIn = (re: RegExp, src: string, file: string) =>
   uncommented(src, file).split(/\r?\n/).filter((l) => re.test(l)).length;
 
 describe("#205 — error-line inventory", () => {
-  it("74 error lines in total", () => {
-    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(74);
+  it("75 error lines in total", () => {
+    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(75);
   });
 
   for (const [file, n] of Object.entries(ERROR_LINES)) {
