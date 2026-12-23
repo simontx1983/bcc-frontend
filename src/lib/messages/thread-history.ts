@@ -33,7 +33,9 @@ const fromPage = (page: ThreadPage): ThreadHistory => ({
 /**
  * The reader blocked or unblocked somebody since the older pages were read.
  * The server swaps the text of a blocked member's messages, so older ones
- * can't be put right here; they have to be read again.
+ * can't be put right here; they have to be read again. It shows by what the
+ * newest page says about each author, so older messages of somebody who
+ * wrote none of the newest ones stay as they were read.
  */
 function blockChanged(older: readonly MessageItem[], latest: readonly MessageItem[]): boolean {
   const blocked = new Map(latest.map((m) => [m.author?.id, m.sender_blocked_by_viewer]));

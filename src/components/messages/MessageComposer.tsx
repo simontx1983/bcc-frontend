@@ -76,7 +76,10 @@ export function MessageComposer({ conversationId, canReply, viewerId = null }: M
 }
 
 function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewerId: number | null }) {
-  const [body, setBody] = useMessageDraft(viewerId, `conversation-${conversationId}`);
+  const draft = useMessageDraft(viewerId, `conversation-${conversationId}`);
+  const body = draft.text;
+  /** Set while a reply is on its way: puts its text back if it fails. */
+  const putBackRef = useRef(() => {});
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const touchOnly = useTouchOnly();
@@ -89,7 +92,7 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
   const mutation = useReplyInConversationMutation({
     onSuccess: () => {
       captureAnalyticsEvent("message_sent");
-      setBody("");
+      draft.clearBox();
       setError(null);
       // Ready for the next message without a tap: on a phone this keeps
       // the keyboard up; for keyboard and screen-reader users it keeps
@@ -97,6 +100,7 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
       textareaRef.current?.focus();
     },
     onError: (err) => {
+      putBackRef.current();
       setError(
         humanizeCode(
           err,
@@ -123,6 +127,7 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
     if (!canSend || sendingRef.current) return;
     sendingRef.current = true;
     setError(null);
+    putBackRef.current = draft.take();
     mutation.mutate({ conversationId, body: trimmed });
   };
 
@@ -149,7 +154,7 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
           id="message-composer-body"
           aria-describedby="message-composer-counter"
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => draft.setText(e.target.value)}
           onKeyDown={onKeyDown}
           maxLength={MESSAGE_BODY_MAX_LENGTH}
           rows={3}

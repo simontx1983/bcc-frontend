@@ -10,6 +10,10 @@
  * here: it knows only the permission codes, and it keeps the earlier pages
  * when a further page is refused. Here every refusal is about the whole
  * conversation, so it goes by status: 401, 403 and 404, whatever the code.
+ *
+ * One gap, accepted: the app tries a 401 once more after a short pause.
+ * Leaving the page in that pause makes React Query put back what was there
+ * before the read. A session that has really ended clears the whole cache.
  */
 
 import type { QueryClient, QueryKey } from "@tanstack/react-query";

@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/messages/5",
 }));
 vi.mock("next-auth/react", () => ({
-  useSession: () => ({ status: "authenticated", data: { user: { id: state.viewer, handle: "me" } } }),
+  useSession: () => ({ status: "authenticated", data: { user: { id: state.viewer === "" ? undefined : state.viewer, handle: "me" } } }),
 }));
 vi.mock("@/hooks/useBadges", () => ({ BADGES_QUERY_KEY_ROOT: ["me", "badges"], useOpenThreadHint: () => null }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
@@ -34,6 +34,9 @@ const api = vi.hoisted(() => ({
   startConversation: vi.fn(),
 }));
 vi.mock("@/lib/api/messages-endpoints", async (orig) => ({ ...(await orig<object>()), ...api }));
+
+const members = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/useMembers", () => ({ useMembers: members }));
 
 import ConversationPage from "@/app/(main)/(app)/messages/[id]/page";
 import NewMessagePage from "@/app/(main)/(app)/messages/new/page";
@@ -79,6 +82,8 @@ function holdNextRead(): () => void {
   return release;
 }
 
+const broken = () => new BccApiError("bcc_unavailable", "x", 503, null);
+
 let qc: QueryClient;
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 
@@ -107,6 +112,7 @@ beforeEach(() => {
   Object.assign(state, { conversationId: "5", viewer: "1", params: "" });
   for (const fn of Object.values(api)) fn.mockReset();
   api.getConversation.mockImplementation(answer);
+  members.mockReset().mockReturnValue({ data: undefined, isPending: false, isError: false });
   qc = newClient();
   scrollIntoView.mockReset();
   Element.prototype.scrollIntoView = scrollIntoView;
@@ -439,8 +445,6 @@ describe("a refresh that fails", () => {
     ["404 without our code", new BccApiError("rest_no_route", "x", 404, null)],
     ["401", new BccApiError("bcc_token_expired", "x", 401, null)],
   ] as const;
-  const broken = new BccApiError("bcc_unavailable", "x", 503, null);
-
   it.each(refused)("once refused (%s) it stays away until a read succeeds", async (_why, error) => {
     const view = open();
     await waitFor(() => expect(shown()).toHaveLength(30));
@@ -448,7 +452,7 @@ describe("a refresh that fails", () => {
     await refresh();
     await waitFor(() => expect(shown()).toHaveLength(0));
 
-    api.getConversation.mockRejectedValue(broken);
+    api.getConversation.mockRejectedValue(broken());
     await refresh();
     expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
     expect(shown()).toHaveLength(0);
@@ -469,7 +473,7 @@ describe("a refresh that fails", () => {
     await waitFor(() => expect(shown()).toHaveLength(30));
     fireEvent.click(earlierButton() as HTMLElement);
     await waitFor(() => expect(shown().length).toBeGreaterThan(30));
-    api.getConversation.mockRejectedValue(broken);
+    api.getConversation.mockRejectedValue(broken());
     api.getConversation.mockRejectedValueOnce(refused[0][1]);
     fireEvent.click(earlierButton() as HTMLElement);
     expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
@@ -478,6 +482,21 @@ describe("a refresh that fails", () => {
     api.getConversation.mockImplementation(answer);
     await refresh();
     await waitFor(() => expect(shown()).toEqual(upTo(95, 66)));
+  });
+
+  it("a refresh already on its way doesn't bring a refused conversation back", async () => {
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    const release = holdNextRead();
+    act(() => void qc.invalidateQueries({ queryKey: ["conversation", 5] }));
+    await waitFor(() => expect(api.getConversation).toHaveBeenCalledTimes(2));
+    api.getConversation.mockRejectedValue(broken());
+    api.getConversation.mockRejectedValueOnce(refused[0][1]);
+    fireEvent.click(earlierButton() as HTMLElement);
+    await waitFor(() => expect(shown()).toHaveLength(0));
+    await act(async () => release());
+    expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
+    expect(shown()).toHaveLength(0);
   });
 
   it("older messages are not left in any cache", async () => {
@@ -508,7 +527,7 @@ describe("a refresh that fails", () => {
     api.listConversations.mockRejectedValue(new BccApiError("bcc_forbidden", "x", 403, null));
     await again();
     await waitFor(() => expect(screen.queryByText("Dana")).toBeNull());
-    api.listConversations.mockRejectedValue(broken);
+    api.listConversations.mockRejectedValue(broken());
     await again();
     await screen.findByText(/temporarily unavailable/);
     expect(screen.queryByText("Dana")).toBeNull();
@@ -567,16 +586,21 @@ describe("a message that hasn't been sent", () => {
     go(<ConversationPage />);
     await waitFor(() => expect(replyBox()).toHaveValue("for number 5"));
 
-    state.params = "to_handle=dana";
-    go(<NewMessagePage />);
-    const box = () => screen.findByRole("textbox", { name: "MESSAGE" });
-    fireEvent.change(await box(), { target: { value: "for Dana" } });
-    state.params = "to_handle=erin";
-    go(<NewMessagePage />);
-    expect(await box()).toHaveValue("");
-    state.params = "to_handle=dana";
-    go(<NewMessagePage />);
-    expect(await box()).toHaveValue("for Dana");
+
+    // The same for a change of member, without leaving the page.
+    state.viewer = "9";
+    go(<ConversationPage />);
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    expect(replyBox()).toHaveValue("");
+  });
+
+  it("isn't kept while the member isn't known", async () => {
+    state.viewer = "";
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.change(replyBox(), { target: { value: "half a reply" } });
+    await reopen();
+    expect(replyBox()).toHaveValue("");
   });
 
   it("is gone once it was sent", async () => {
@@ -588,6 +612,208 @@ describe("a message that hasn't been sent", () => {
     await waitFor(() => expect(replyBox()).toHaveValue(""));
     await reopen();
     expect(replyBox()).toHaveValue("");
+  });
+
+  /** Sends a reply, leaves, and comes back before the answer. */
+  async function comeBackWhileSending() {
+    let settle = { ok: () => {}, fail: () => {} };
+    api.replyInConversation.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          settle = {
+            ok: () => resolve({ conversation_id: 5, message_id: 96, is_new_conversation: false }),
+            fail: () => reject(broken()),
+          };
+        }),
+    );
+    cleanup();
+    api.replyInConversation.mockClear();
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.change(replyBox(), { target: { value: "a whole reply" } });
+    fireEvent.click(screen.getByRole("button", { name: "SEND" }));
+    await waitFor(() => expect(api.replyInConversation).toHaveBeenCalledTimes(1));
+    await reopen();
+    expect(replyBox()).toHaveValue("");
+    expect(screen.getByRole("button", { name: "SEND" })).toBeDisabled();
+    return settle;
+  }
+
+  it("a reply on its way can't be sent again after coming back, and leaves newer text alone", async () => {
+    const settle = await comeBackWhileSending();
+    fireEvent.change(replyBox(), { target: { value: "and one more thing" } });
+    await act(async () => settle.ok());
+    expect(replyBox()).toHaveValue("and one more thing");
+    await reopen();
+    expect(replyBox()).toHaveValue("and one more thing");
+  });
+
+  it("a reply that fails after the member left is back in the box", async () => {
+    const settle = await comeBackWhileSending();
+    await act(async () => settle.fail());
+    await waitFor(() => expect(replyBox()).toHaveValue("a whole reply"));
+    // The member can still empty it.
+    fireEvent.change(replyBox(), { target: { value: "" } });
+    expect(replyBox()).toHaveValue("");
+    await reopen();
+    expect(replyBox()).toHaveValue("");
+  });
+
+  it("a reply that fails doesn't replace what was written since, or come back after signing out", async () => {
+    const settle = await comeBackWhileSending();
+    fireEvent.change(replyBox(), { target: { value: "newer" } });
+    await act(async () => settle.fail());
+    await reopen();
+    expect(replyBox()).toHaveValue("newer");
+
+    fireEvent.change(replyBox(), { target: { value: "" } });
+    const again = await comeBackWhileSending();
+    cleanup();
+    qc.clear();
+    await act(async () => again.fail());
+    expect(JSON.stringify(qc.getQueryCache().getAll().map((q) => q.state.data))).not.toContain("whole");
+  });
+});
+
+describe("the text of a new message belongs to its recipient", () => {
+  const card = (id: number, handle: string) => ({
+    id,
+    card_kind: "member",
+    name: handle.toUpperCase(),
+    handle,
+    crest: { image_url: null },
+    permissions: {},
+  });
+  const box = () => screen.findByRole("textbox", { name: "MESSAGE" });
+  const to = (name: string) => screen.findByText(`@${name}`);
+  const write = async (value: string) => fireEvent.change(await box(), { target: { value } });
+  const sendButton = () => screen.getByRole("button", { name: "SEND →" });
+
+  beforeEach(() => {
+    qc.setQueryDefaults(["card"], { staleTime: Infinity, gcTime: Infinity });
+    qc.setQueryData(["card", "member", "dana"], card(2, "dana"));
+    qc.setQueryData(["card", "member", "erin"], card(3, "erin"));
+    members.mockReturnValue({ data: { items: [card(2, "dana"), card(3, "erin")] }, isPending: false, isError: false, isSuccess: true });
+  });
+
+  /** Open the page at this link, as a fresh visit. */
+  const visit = (params: string) => {
+    cleanup();
+    state.params = params;
+    return open(<NewMessagePage />);
+  };
+  async function pick(name: string) {
+    fireEvent.change(document.getElementById("new-message-to") as HTMLElement, { target: { value: name } });
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`@${name}`) }));
+    await to(name);
+  }
+  const change = () => fireEvent.click(screen.getByRole("button", { name: /change/i }));
+
+  it("Dana's link, CHANGE, written for Erin: Erin has it, Dana's link is empty", async () => {
+    visit("to_handle=dana");
+    await to("dana");
+    change();
+    await pick("erin");
+    await write("for Erin");
+
+    visit("to_handle=dana");
+    await to("dana");
+    expect(await box()).toHaveValue("");
+    expect(sendButton()).toBeDisabled();
+    visit("to_handle=erin");
+    await to("erin");
+    expect(await box()).toHaveValue("for Erin");
+  });
+
+  it("text that goes along to Erin is no longer kept for Dana", async () => {
+    visit("to_handle=dana");
+    await to("dana");
+    await write("hello");
+    change();
+    expect(await box()).toHaveValue("hello");
+    await pick("erin");
+    expect(await box()).toHaveValue("hello");
+
+    visit("to_handle=dana");
+    await to("dana");
+    expect(await box()).toHaveValue("");
+    visit("to_handle=erin");
+    expect(await box()).toHaveValue("hello");
+  });
+
+  it("without a recipient nothing is kept, and what was picked by hand is found by its link", async () => {
+    visit("");
+    await write("for nobody yet");
+    visit("");
+    expect(await box()).toHaveValue("");
+    await pick("dana");
+    await write("for Dana");
+    visit("");
+    expect(await box()).toHaveValue("");
+    // Choosing Dana again brings it back; choosing Erin doesn't.
+    await pick("erin");
+    expect(await box()).toHaveValue("");
+    change();
+    await pick("dana");
+    expect(await box()).toHaveValue("for Dana");
+    visit("to_handle=dana");
+    expect(await box()).toHaveValue("for Dana");
+  });
+
+  it("holds when only the address or the member changes, also with the browser's back button", async () => {
+    const view = visit("to_handle=dana");
+    const go = (params: string) => {
+      state.params = params;
+      view.rerender(
+        <QueryClientProvider client={qc}>
+          <main data-testid="column" style={{ overflowY: "auto" }}>
+            <NewMessagePage />
+          </main>
+        </QueryClientProvider>,
+      );
+    };
+    await to("dana");
+    await write("for Dana");
+    go("to_handle=erin");
+    await to("erin");
+    expect(await box()).toHaveValue("");
+    await write("for Erin");
+    go("to_handle=dana");
+    await to("dana");
+    expect(await box()).toHaveValue("for Dana");
+    state.viewer = "9";
+    go("to_handle=dana");
+    await to("dana");
+    expect(await box()).toHaveValue("");
+  });
+
+  it("is gone after sending, and the recipient can't be changed on the way", async () => {
+    let settle: (error: Error) => void = () => {};
+    api.startConversation.mockImplementation(() => new Promise((_ok, fail) => (settle = fail)));
+    visit("to_handle=dana");
+    await to("dana");
+    await write("for Dana");
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(screen.getByRole("button", { name: /change/i })).toBeDisabled());
+    // Leave while it is on its way, and come back: not there to send twice.
+    visit("to_handle=dana");
+    await to("dana");
+    expect(await box()).toHaveValue("");
+    // It failed after all: back, for Dana only.
+    await act(async () => settle(broken()));
+    await waitFor(async () => expect(await box()).toHaveValue("for Dana"));
+    visit("to_handle=erin");
+    await to("erin");
+    expect(await box()).toHaveValue("");
+
+    visit("to_handle=dana");
+    api.startConversation.mockResolvedValue({ conversation_id: 5, message_id: 1, is_new_conversation: true });
+    await to("dana");
+    fireEvent.click(sendButton());
+    await waitFor(async () => expect(await box()).toHaveValue(""));
+    visit("to_handle=dana");
+    await to("dana");
+    expect(await box()).toHaveValue("");
   });
 });
 

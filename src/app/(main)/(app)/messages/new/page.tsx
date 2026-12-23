@@ -171,12 +171,6 @@ function NewMessagePageContent() {
     [searchParams],
   );
 
-  // Kept per link target, so a text begun for one person never shows up in
-  // a message to another.
-  const [body, setBody] = useMessageDraft(
-    isAuthed && session.data?.user.id !== undefined ? Number(session.data.user.id) : null,
-    `new-${pinnedPageId !== null ? `page-${pinnedPageId}` : (pinnedHandle ?? "")}`,
-  );
   const sendingRef = useRef(false);
 
   // Only validator pages are addressable this way today. An unknown
@@ -222,6 +216,16 @@ function NewMessagePageContent() {
       : null;
 
   const activeRecipient = pinnedCard ?? pinnedUserCard ?? recipient;
+
+  // Kept under whoever it will be sent to now, not under the link: after
+  // CHANGE the link's person is no longer the recipient.
+  const draft = useMessageDraft(
+    isAuthed && session.data?.user.id !== undefined ? Number(session.data.user.id) : null,
+    activeRecipient !== null ? `${activeRecipient.card_kind}-${activeRecipient.id}` : null,
+  );
+  const body = draft.text;
+  /** Set while a message is on its way: puts its text back if it fails. */
+  const putBackRef = useRef(() => {});
   // M-me6: while a member pin loads, the picker stays shut, so a pin that
   // lands late can't replace a recipient picked meanwhile.
   const userPinLoading = wantsUserPin && pinnedUserQuery.isPending;
@@ -256,7 +260,7 @@ function NewMessagePageContent() {
       // `queued` is a literal-true discriminant and the two response
       // variants share no keys, so its presence IS the whole test. The
       // queued branch has no conversation to open — stay put.
-      setBody("");
+      draft.clearBox();
       if ("queued" in data) {
         setQueuedNotice(QUEUED_CONFIRMATION);
         return;
@@ -264,6 +268,7 @@ function NewMessagePageContent() {
       router.push(`/messages/${data.conversation_id}` as Route);
     },
     onError: (err) => {
+      putBackRef.current();
       setError(
         humanizeCode(
           err,
@@ -320,6 +325,7 @@ function NewMessagePageContent() {
     sendingRef.current = true;
     setError(null);
     setQueuedNotice(null);
+    putBackRef.current = draft.take();
     // Pinned pages address the PAGE — the server re-resolves it to an
     // operator inbox or the queue at send time. Never resolve it here.
     if (pinnedCard !== null) {
@@ -468,6 +474,7 @@ function NewMessagePageContent() {
                 <SelectedRecipient
                   recipient={activeRecipient}
                   onClear={clearRecipient}
+                  sending={mutation.isPending}
                 />
               ) : (
                 (!wantsPin || pinnedQuery.isError) &&
@@ -505,7 +512,7 @@ function NewMessagePageContent() {
                 id="new-message-body"
                 aria-describedby="new-message-counter"
                 value={body}
-                onChange={(e) => setBody(e.target.value)}
+                onChange={(e) => draft.setText(e.target.value)}
                 maxLength={MESSAGE_BODY_MAX_LENGTH}
                 rows={5}
                 // Read-only, not disabled, while sending: disabling the box
@@ -594,9 +601,12 @@ function NewMessageForTarget() {
 function SelectedRecipient({
   recipient,
   onClear,
+  sending,
 }: {
   recipient: Card;
   onClear: () => void;
+  /** The text is on its way to this person; it can't go to another now. */
+  sending: boolean;
 }) {
   return (
     <div className="flex items-center gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover px-3 py-2">
@@ -619,8 +629,9 @@ function SelectedRecipient({
       <button
         type="button"
         onClick={onClear}
+        disabled={sending}
         // F-319 (L-me1): a 44px tap target without changing its look.
-        className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text`}
+        className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition enabled:hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50`}
       >
         CHANGE
       </button>
