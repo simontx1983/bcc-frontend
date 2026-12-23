@@ -44,6 +44,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import { exactPhotoId } from "@/lib/api/photo-id";
+import { readMentions, textWithMentions } from "@/lib/format/stored-text";
 import {
   shouldWithdrawOnDenial,
   useDenialGate,
@@ -383,19 +384,21 @@ function PhotoTile({
 }) {
   const href = (item.links.self !== "" ? item.links.self : "#") as Route;
   const photoUrl = item.body.photo_url;
-  const alt = item.body.alt ?? item.body.caption ?? "Photo";
+  // Plain text: the tile is one link, so a mention in it can't be another.
+  const caption = textWithMentions(item.body.caption ?? "", readMentions(item.body)).trim();
+  const alt = item.body.alt || caption || "Photo";
 
   return (
     <li>
       <Link
         href={href}
         className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
-        aria-label={typeof alt === "string" && alt !== "" ? alt : "Open photo"}
+        aria-label={alt}
       >
         {isWpMediaUrl(photoUrl) ? (
           <Image
             src={photoUrl}
-            alt={typeof alt === "string" ? alt : ""}
+            alt={alt}
             fill
             sizes="(max-width: 420px) 100vw, 240px"
             className="object-cover transition-transform duration-200 motion-safe:group-hover:scale-105"
@@ -404,19 +407,19 @@ function PhotoTile({
           // eslint-disable-next-line @next/next/no-img-element -- non-WP host — outside the next/image allowlist; see lib/media.ts
           <img
             src={photoUrl}
-            alt={typeof alt === "string" ? alt : ""}
+            alt={alt}
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 motion-safe:group-hover:scale-105"
           />
         )}
-        {item.body.caption !== null && item.body.caption !== "" && (
+        {caption !== "" && (
           <span
             aria-hidden
             className="bcc-mono pointer-events-none absolute inset-x-0 bottom-0 line-clamp-1 bg-ink/70 px-2 py-1 text-cardstock opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
             style={{ fontSize: "10px", letterSpacing: "0.12em" }}
           >
-            {item.body.caption}
+            {caption}
           </span>
         )}
       </Link>
