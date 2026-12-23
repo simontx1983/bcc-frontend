@@ -240,7 +240,7 @@ describe("GroupMembershipStrip — CONNECT ANOTHER WALLET on an NFT collection",
 
     fireEvent.click(screen.getByRole("button", { name: "JOIN" }));
 
-    expect(await alert()).toHaveTextContent("We couldn’t check your wallets just now. Nothing changed. Try again.");
+    expect(await alert()).toHaveTextContent("We couldn’t check your wallets just now. Try again.");
     expect(connectAnother()).toBeNull();
   });
 

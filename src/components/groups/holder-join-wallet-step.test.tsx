@@ -37,13 +37,35 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(calls.query),
 }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: null }) }));
-vi.mock("@/hooks/useWallets", () => ({
+vi.mock("@/hooks/useWallets", async () => {
+  const { useState } = await import("react");
+  return {
   useMyWallets: () =>
     calls.wallets === null ? { isSuccess: false } : { isSuccess: true, data: { items: calls.wallets } },
-  useLinkWalletMutation: () => ({ isPending: false, error: null, reset: vi.fn(), mutateAsync: calls.link }),
-}));
+  // Pending and error follow the wallet, as the real mutation's do.
+  useLinkWalletMutation: () => {
+    const [state, setState] = useState<{ isPending: boolean; error: unknown }>({ isPending: false, error: null });
+    return {
+      ...state,
+      reset: () => setState({ isPending: false, error: null }),
+      mutateAsync: async (chain: unknown) => {
+        setState({ isPending: true, error: null });
+        try {
+          const linked = await calls.link(chain);
+          setState({ isPending: false, error: null });
+          return linked;
+        } catch (error) {
+          setState({ isPending: false, error });
+          throw error;
+        }
+      },
+    };
+  },
+  };
+});
 vi.mock("@/components/groups/GroupTransferOwnership", () => ({ GroupTransferOwnership: () => null }));
 vi.mock("@/lib/wallet/linkFlow", () => ({ humanizeLinkError: () => "link failed" }));
+vi.mock("@/lib/wallet/dispatch", () => ({ walletInstallUrl: () => null }));
 
 import { GroupMembershipStrip } from "@/components/groups/GroupMembershipStrip";
 
@@ -135,6 +157,8 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
 
   it("a linked wallet joins with one press and is never asked for again", async () => {
     show();
+    // Opening the page moves nobody: only an answer takes the focus.
+    expect(document.body).toHaveFocus();
     expect(buttons()).toEqual(["JOIN"]);
     expect(screen.getByText("Own 1 NFT from this collection to join. We check the wallets you linked.")).toBeInTheDocument();
     press("JOIN");
@@ -221,7 +245,7 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
     show();
     press("JOIN");
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "We couldn’t check your wallets just now. Nothing changed. Try again.",
+      "We couldn’t check your wallets just now. Try again.",
     );
     expect(buttons()).toEqual(["TRY AGAIN"]);
     press("TRY AGAIN");
@@ -264,6 +288,48 @@ describe("arriving from a card whose check found nothing (?wallet=another)", () 
     await waitFor(() => expect(calls.refresh).toHaveBeenCalledTimes(1));
     expect(calls.link).toHaveBeenCalledTimes(1);
     expect(calls.link.mock.invocationCallOrder[0]).toBeLessThan(calls.join.mock.invocationCallOrder[0]!);
+  });
+
+  /** As a member does it: the button has the focus when it is pressed. */
+  const pressAnother = () => {
+    const button = screen.getByRole("button", { name: "CONNECT ANOTHER WALLET" });
+    button.focus();
+    fireEvent.click(button);
+    return button;
+  };
+
+  it("keeps the pressed button and its focus while the wallet is open, and after a cancel", async () => {
+    calls.query = "wallet=another";
+    let cancel: (why: Error) => void = () => {};
+    calls.link.mockReturnValue(new Promise((_, reject) => (cancel = reject)));
+    show();
+    const button = pressAnother();
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(calls.link).toHaveBeenCalledTimes(1);
+
+    cancel(new Error("cancelled"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("link failed");
+    expect(button).toHaveAttribute("aria-disabled", "false");
+    expect(button).toHaveFocus();
+    expect(calls.join).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["nothing found there either", refusal("not_eligible"), "alert"],
+    ["the check failed", new BccApiError("bcc_upstream_unavailable", "raw", 503, null), "alert"],
+    ["too many tries", new BccApiError("bcc_rate_limited", "raw", 429, null), "button"],
+  ])("%s: the focus is on the answer or stays on the button, never on the page", async (_what, err, where) => {
+    calls.query = "wallet=another";
+    calls.join.mockRejectedValue(err);
+    show();
+    const button = pressAnother();
+    const answer = await screen.findByRole("alert");
+    if (where === "button") expect(button).toHaveFocus();
+    else expect(answer).toHaveFocus();
   });
 
   it("not twice: with no wallet on the chain there is only the first one to connect", () => {

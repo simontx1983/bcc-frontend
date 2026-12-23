@@ -160,6 +160,15 @@ describe("JOIN on a collection's card", () => {
     expect(h.push).not.toHaveBeenCalled();
   });
 
+  it("a chain no wallet connects to here: the join is sent, not the page with nothing to connect", async () => {
+    h.wallets.mockResolvedValue({ items: [] });
+    const card = nftCard();
+    mount(<CommunityJoinCard card={{ ...card, community_dossier: { ...card.community_dossier!, chain_tag: "not-a-wallet-chain" } }} />);
+    pressJoin();
+    await waitFor(() => expect(h.join).toHaveBeenCalledExactlyOnceWith("me/holder-groups/42/join"));
+    expect(h.push).not.toHaveBeenCalled();
+  });
+
   it("the NFT isn't in the linked wallets: says so, and links to the page's other-wallet step", async () => {
     h.join.mockRejectedValue(refusal("not_eligible"));
     mount(<CommunityJoinCard card={nftCard()} />);
@@ -171,7 +180,7 @@ describe("JOIN on a collection's card", () => {
 
   it.each([
     ["a moderator's removal", refusal("opt_out_active"), "A moderator removed you from this community."],
-    ["a failed check", new BccApiError("bcc_upstream_unavailable", "raw", 503, null), "We couldn’t check your wallets just now. Nothing changed. Try again."],
+    ["a failed check", new BccApiError("bcc_upstream_unavailable", "raw", 503, null), "We couldn’t check your wallets just now. Try again."],
     ["a suspension", new BccApiError("bcc_forbidden", "raw", 403, null), "Your account is suspended, so you can't join communities right now."],
   ])("%s: its own sentence and no wallet offer", async (_what, err, words) => {
     h.join.mockRejectedValue(err);

@@ -497,7 +497,7 @@ describe("4. any other community", () => {
     expect(Array.from(how.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
       "Own 1 NFT from this collection. We check the wallets you linked to BCC.",
       "Joining shows others that you own one: members see who’s in, and your profile lists your communities.",
-      "If you no longer own one, you leave the community automatically.",
+      "If you later own fewer than that, you leave the community automatically.",
     ]);
 
     const order = within(screen.getByRole("complementary"))

@@ -30,7 +30,8 @@ export function ownToJoin(stats: Pick<CollectionStats, "min_balance_display"> | 
   return `${ownNfts(stats)} from this collection to join.`;
 }
 
-export const CHECK_FAILED = "We couldn’t check your wallets just now. Nothing changed. Try again.";
+/** Not "nothing changed": a wallet may have been linked just before. */
+export const CHECK_FAILED = "We couldn’t check your wallets just now. Try again.";
 export const REMOVED_BY_MODERATOR = "A moderator removed you from this community.";
 
 /**

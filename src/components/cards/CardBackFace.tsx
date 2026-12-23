@@ -64,7 +64,7 @@ export function CardBackFace({
             color: kindTextColor(card.card_kind),
           }}
         >
-          {/* The same word as the front's header (HOLDER GROUP, CHAIN HALL, ...). */}
+          {/* The same word as the front's header (NFT COLLECTION, CHAIN HALL, ...). */}
           {cardHeaderWord(card)}
         </span>
       </div>

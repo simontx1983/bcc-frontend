@@ -888,9 +888,9 @@ const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
  *   otherwise                                                → locked, label + reason
  *                                                               from can_join
  *
- * The nft / validator rule is the one GroupMembershipStrip
- * (HolderEligibilityCheck / ValidatorEligibilityCheck) and the profile
- * Groups tab (ValidatorEligibilityRow) already apply: the server sends
+ * The nft / validator rule is the one the community's own page (NftJoinBox /
+ * ValidatorEligibilityCheck) and the profile Communities tab (GroupsPanel)
+ * already apply: the server sends
  * `not_eligible` for a delegator group always, and for a holder group on
  * the detail card, because no live on-chain check runs at render time —
  * the verified join settles it, and its refusal is mapped under the card.

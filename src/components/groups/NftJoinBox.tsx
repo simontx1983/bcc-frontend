@@ -134,8 +134,18 @@ export function NftJoinBox({
           {step.button.label}
         </button>
       )}
-      {wantsAnotherWallet && refusal === null && !busy && !gated.needsWallet && chain !== undefined && (
-        <button type="button" onClick={connectAnother.press} className={`${BUTTON_ROLE.secondary} mt-2 w-full`}>
+      {/* It stays while the wallet is open and after a refusal that keeps the
+          step, for the same reason: whoever pressed it has the focus on it. */}
+      {wantsAnotherWallet && (refusal === null || refusal === "other") && !gated.needsWallet && chain !== undefined && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!busy) connectAnother.press();
+          }}
+          aria-disabled={busy}
+          aria-busy={busy}
+          className={`${buttonRoleClass(connectAnother.role, busy)} mt-2 w-full`}
+        >
           {connectAnother.label}
         </button>
       )}

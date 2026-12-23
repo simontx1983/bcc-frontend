@@ -11,19 +11,18 @@
  * Server component. Composes:
  *   1. FileRail      — top status strip (FLOOR // KIND  {SLUG}  ·  FILE / OPEN)
  *   2. DetailHeader  — avatar · the card's kind word · name · @slug · chips
- *                      (access, a holder group's holding requirement for a
- *                      non-member, chain, verification) · membership
- *                      actions · Share · the card's counts
+ *                      (access, chain, verification) · membership actions ·
+ *                      Share · the card's counts. An NFT collection shows
+ *                      no access chip, @slug or counts here
  *   3. DetailBody    — GroupTabs (Stream / About / Members [+ a Hall's
  *                      Collections / Validators]) beside the side column
- *                      (the page's own blocks · a holder group's
- *                      Collection · About · Facts; an NFT collection has
- *                      The collection · How joining works)
+ *                      (the page's own blocks · About · Facts; an NFT
+ *                      collection has The collection · How joining works)
  *
  * The trading card is not in the header (option B, Phillip 2026-11-25); it
  * stays on the Communities lists. Join lives in the header's actions, as it
- * did beside the card. What the card's back said about a holder group's
- * collection moves to the Collection block, so nothing is lost with it.
+ * did beside the card. What the card's back says about an NFT collection
+ * is in The collection block, so nothing is lost with it.
  *
  * Server component: the card rules it shares come from the hook-free
  * modules (card-face-stats, community-access), never from a card component.
@@ -320,7 +319,7 @@ function HowJoiningWorks({ stats }: { stats: GroupDetailResponse["collection_sta
         <p>
           Joining shows others that you own one: members see who’s in, and your profile lists your communities.
         </p>
-        <p>If you no longer own one, you leave the community automatically.</p>
+        <p>If you later own fewer than that, you leave the community automatically.</p>
       </div>
     </SideBlock>
   );
