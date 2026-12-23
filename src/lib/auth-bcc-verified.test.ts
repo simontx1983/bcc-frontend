@@ -81,6 +81,11 @@ describe("resolveBccSession", () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it.each([["absent", undefined], ["a string", "true"], ["null", null]])("good standing %s counts as false", async (_l, value) => {
+    fetchMock.mockResolvedValue(ok({ ...ANSWER, in_good_standing: value }));
+    expect((await resolveBccSession("tok-1")).inGoodStanding).toBe(false);
+  });
+
   it.each([
     [401, "bcc_unauthorized"],
     [409, "bcc_invalid_state"],

@@ -148,14 +148,25 @@ describe("the token is all a page hands over", () => {
   });
 });
 
-describe("the sign-in fails: the page stays, with a way in", () => {
+describe.each([
+  ["the server refuses it", () => h.signIn.mockResolvedValue({ ok: false, error: "bcc_network_error" })],
+  // signIn() itself rejects when the page's own request is lost, or its
+  // answer isn't JSON (a gateway's error page).
+  ["the request is lost", () => h.signIn.mockRejectedValue(new TypeError("Failed to fetch"))],
+] as const)("the sign-in fails (%s): the page stays, with a way in", (how, arrange) => {
   beforeEach(() => {
-    h.signIn.mockResolvedValue({ ok: false, error: "bcc_network_error" });
+    arrange();
   });
 
   it("/login: says so, and the same form can be sent again", async () => {
     await PAGES["/login"]();
-    expect(await screen.findByText("Sign-in failed. Try again.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        how === "the request is lost"
+          ? "Couldn't reach BCC. Check your connection and try again."
+          : "Sign-in failed. Try again.",
+      ),
+    ).toBeInTheDocument();
     expect(h.replace).not.toHaveBeenCalled();
 
     h.signIn.mockResolvedValue({ ok: true, error: null });

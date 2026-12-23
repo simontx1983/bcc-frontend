@@ -176,7 +176,8 @@ function CompleteProfileContent() {
       if (needsEmail) mailedTo.current ??= email.trim();
 
       setSigningIn(true);
-      const result = await signIn("bcc-verified", { token: jwt.token, redirect: false });
+      // A lost request rejects; that is a failed sign-in like any other.
+      const result = await signIn("bcc-verified", { token: jwt.token, redirect: false }).catch(() => undefined);
 
       if (result?.ok) {
         // The OAuth account now exists. Owed to the next allowed pageview:

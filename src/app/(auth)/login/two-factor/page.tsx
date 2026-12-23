@@ -119,7 +119,8 @@ function TwoFactorContent() {
     try {
       const tokenResp = await verify2fa(ct, code);
       setSigningIn(true);
-      const result = await signIn("bcc-verified", { token: tokenResp.token, redirect: false });
+      // A lost request rejects; that is a failed sign-in like any other.
+      const result = await signIn("bcc-verified", { token: tokenResp.token, redirect: false }).catch(() => undefined);
       if (result?.ok) {
         clearChallengeToken();
         router.replace(targetAfterLogin());
