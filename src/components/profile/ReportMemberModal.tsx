@@ -27,6 +27,7 @@
 import { useEffect, useState } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 import { useReportUser } from "@/hooks/useReportUser";
 import { humanizeCode } from "@/lib/api/errors";
 import {
@@ -99,6 +100,14 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     submittedState === null &&
     (!detailRequired || trimmedDetail.length >= USER_REPORT_DETAIL_MIN_LENGTH);
 
+  const { requestClose, question } = useDiscardGuard({
+    title: "Discard this report?",
+    // Once it is sent there is nothing left to lose.
+    hasText: submittedState === null && trimmedDetail !== "",
+    sending: mutation.isPending,
+    onClose,
+  });
+
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!canSubmit || reason === null) return;
@@ -117,7 +126,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     // Dialog's default adds backdrop-blur-sm, which this surface never had.
     <Dialog
       title="Report this member"
-      onClose={onClose}
+      onClose={requestClose}
       center
       bare
       backdropClassName="bg-ink/70"
@@ -138,8 +147,9 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
             </h2>
             <button
               type="button"
-              onClick={onClose}
-              className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text"
+              onClick={requestClose}
+              disabled={mutation.isPending}
+              className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
             >
               CLOSE
             </button>
@@ -217,8 +227,9 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
           <div className="flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
-              onClick={onClose}
-              className="bcc-mono border-2 rounded-bcc-md border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
+              onClick={requestClose}
+              disabled={mutation.isPending}
+              className="bcc-mono border-2 rounded-bcc-md border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
             >
               CANCEL
             </button>
@@ -238,6 +249,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
           </div>
       </form>
     )}
+      {question}
     </Dialog>
   );
 }
