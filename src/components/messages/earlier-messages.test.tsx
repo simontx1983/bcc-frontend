@@ -318,9 +318,37 @@ describe("a refresh that fails", () => {
     fireEvent.change(replyBox(), { target: { value: "half a reply" } });
     api.getConversation.mockRejectedValue(new BccApiError("bcc_internal_error", "x", 500, null));
     await refresh();
-    expect(await screen.findByText(/Couldn't check for new messages/)).toBeInTheDocument();
+    const notice = await screen.findByText(/Couldn't check for new messages/);
+    // Above the reply box, where it is seen without scrolling on.
+    expect(notice.compareDocumentPosition(replyBox()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(shown()).toHaveLength(30);
     expect(replyBox()).toHaveValue("half a reply");
+    api.getConversation.mockImplementation(answer);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't check for new messages/)).toBeNull());
+    expect(replyBox()).toHaveValue("half a reply");
+  });
+
+  it("doesn't move the reply box, or a reader who is further up", async () => {
+    const line = (top: number) =>
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top, height: 40 }) as DOMRect);
+    const failAndRetry = async (during: number) => {
+      api.getConversation.mockRejectedValue(new BccApiError("bcc_internal_error", "x", 500, null));
+      await refresh();
+      const retry = await screen.findByRole("button", { name: "Retry" });
+      expect(column().scrollTop).toBe(during);
+      api.getConversation.mockImplementation(answer);
+      fireEvent.click(retry);
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
+      expect(column().scrollTop).toBe(300);
+    };
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    scrollTo(300);
+    line(window.innerHeight - 200);
+    await failAndRetry(340);
+    line(window.innerHeight + 500);
+    await failAndRetry(300);
   });
 
   it.each([

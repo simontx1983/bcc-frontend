@@ -18,16 +18,17 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { MessageComposer } from "@/components/messages/MessageComposer";
 import { ThreadView } from "@/components/messages/ThreadView";
 import { useConversationThread } from "@/hooks/useConversationThread";
-import { LoadFailure } from "@/components/ui/LoadFailure";
+import { LOAD_FAILURE_TOKENS, LoadFailure } from "@/components/ui/LoadFailure";
 import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import { BccApiError, type ConversationThreadResponse } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
@@ -57,6 +58,10 @@ export default function ConversationPage() {
   // written, when a later refresh fails. Not when the answer is that the
   // reader may no longer see it.
   const data = query.isSuccess || (query.isError && !closesThread(query.error)) ? query.data : undefined;
+
+  const failure = query.isError
+    ? describeFailure(query.error, data !== undefined, () => void query.refetch())
+    : null;
 
   if (!validId) {
     return (
@@ -122,13 +127,13 @@ export default function ConversationPage() {
               isLoadingEarlier={thread.isLoadingEarlier}
               earlierFailed={thread.earlierFailed}
             />
-            {/* The wrapper is what scrolls into view, so the failed refresh
-                below it never moves the thread. It stops above a phone's
+            {/* The wrapper is what scrolls into view. It stops above a phone's
                 bottom bar, which would otherwise cover the reply box. */}
             <div
               ref={composerRef}
               className="mt-6 scroll-mb-[calc(var(--bcc-mobile-nav-total-h)+16px)]"
             >
+              {failure !== null && <RefreshFailure {...failure} />}
               <MessageComposer
                 conversationId={conversationId}
                 canReply={data.conversation.can_reply}
@@ -138,39 +143,73 @@ export default function ConversationPage() {
           </>
         )}
 
-        {isAuthed && query.isError && (query.error.code === "bcc_not_found"
+        {isAuthed && data === undefined && query.isError && (query.error.code === "bcc_not_found"
           ? <NotFound />
-          : (
-            // F-300: a failed read is a 503 now (it used to look like an
-            // empty thread). Retryable unless it is a permission denial.
-            <div className={data !== undefined ? "mt-6" : "bcc-panel p-6"}>
-              <LoadFailure
-                message={humanizeCode(
-                  query.error,
-                  {
-                    bcc_unauthorized:
-                      "Your session expired — sign in again to view this conversation.",
-                    bcc_forbidden:
-                      "You're not a participant in this conversation.",
-                    bcc_unavailable:
-                      "Messages are temporarily unavailable. Try again shortly.",
-                  },
-                  data !== undefined
-                    ? "Couldn't check for new messages. Try again in a moment."
-                    : "Couldn't load this conversation. Try again in a moment.",
-                )}
-                {...(isPermissionDenial(query.error) ||
-                // No retry on a sign-in failure. Keyed on the 401 status, not
-                // the code: since bcc-trust F-288 a 401 can say
-                // bcc_token_expired / bcc_token_invalid instead.
-                query.error.status === 401
-                  ? {}
-                  : { onRetry: () => void query.refetch() })}
-              />
+          : failure !== null && (
+            <div className="bcc-panel p-6">
+              <LoadFailure {...failure} />
             </div>
           ))}
 
       </section>
+    </div>
+  );
+}
+
+/**
+ * What to say about a failed read, and whether trying again can help.
+ * F-300: a failed read is a 503 now (it used to look like an empty thread).
+ */
+function describeFailure(
+  error: BccApiError,
+  hasThread: boolean,
+  retry: () => void,
+): { message: string; onRetry?: () => void } {
+  const message = humanizeCode(
+    error,
+    {
+      bcc_unauthorized: "Your session expired — sign in again to view this conversation.",
+      bcc_forbidden: "You're not a participant in this conversation.",
+      bcc_unavailable: "Messages are temporarily unavailable. Try again shortly.",
+    },
+    hasThread
+      ? "Couldn't check for new messages. Try again in a moment."
+      : "Couldn't load this conversation. Try again in a moment.",
+  );
+  // No retry on a permission denial or a sign-in failure. The latter is keyed
+  // on the 401 status, not the code: since bcc-trust F-288 a 401 can say
+  // bcc_token_expired / bcc_token_invalid instead.
+  return isPermissionDenial(error) || error.status === 401 ? { message } : { message, onRetry: retry };
+}
+
+/** One line above the reply box: the conversation itself is still there. */
+function RefreshFailure({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // It comes and goes by itself, above a box someone may be typing in. When
+  // it's in view, move the column by its height so the box and SEND stay put.
+  useLayoutEffect(() => {
+    const line = ref.current;
+    const scroller = findScrollAncestor(line);
+    const moveBy = (direction: 1 | -1) => {
+      const box = line?.getBoundingClientRect();
+      if (box === undefined || box.top >= window.innerHeight) return;
+      setScrollTop(scroller, readScrollTop(scroller) + direction * box.height);
+    };
+    moveBy(1);
+    return () => moveBy(-1);
+  }, []);
+
+  return (
+    <div ref={ref} className="flex items-center justify-between gap-3 pb-3">
+      <p role="alert" className="text-[13px] text-bcc-text-secondary">
+        {message}
+      </p>
+      {onRetry !== undefined && (
+        <button type="button" onClick={onRetry} className={LOAD_FAILURE_TOKENS.theme.button}>
+          Retry
+        </button>
+      )}
     </div>
   );
 }
