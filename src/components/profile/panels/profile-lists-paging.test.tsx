@@ -302,6 +302,17 @@ describe("Reviews written", () => {
     expect(pager()).toBeInTheDocument();
   });
 
+  it("only SHOW MORE does that: stepping back from a page that failed leaves the focus on the button", async () => {
+    render(wrap(<ReviewsPanel handle="ada" />));
+    fireEvent.click(await screen.findByRole("button", { name: /SHOW 15 MORE/ }));
+    api.getUserReviews.mockRejectedValue(failed(503, "bcc_unavailable"));
+    press(/NEXT/);
+    await screen.findByRole("alert");
+    press(/PREV/);
+    await waitFor(() => expect(shown()).toEqual(from(1, 20)));
+    expect(chip(/PREV/)).toHaveFocus();
+  });
+
   it("a reviewed member can be opened; a page can't, because its kind isn't known", async () => {
     api.getUserReviews.mockResolvedValue({
       items: [

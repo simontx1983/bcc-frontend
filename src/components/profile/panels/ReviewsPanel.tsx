@@ -159,10 +159,14 @@ function ReviewsPanelStatic({
   notice: ReactNode;
 }) {
   // SHOW MORE goes away when pressed, so the focus goes to the first row it
-  // brought.
+  // brought. Only then: these rows also mount already unfolded, after a page
+  // that failed and was tried again.
   const firstUnfolded = useRef<HTMLLIElement>(null);
+  const pressed = useRef(false);
   useEffect(() => {
-    if (expanded) firstUnfolded.current?.focus({ preventScroll: true });
+    if (!expanded || !pressed.current) return;
+    pressed.current = false;
+    firstUnfolded.current?.focus({ preventScroll: true });
   }, [expanded]);
 
   const visible = expanded
@@ -249,7 +253,10 @@ function ReviewsPanelStatic({
             <li className="border-t border-bcc-border pt-3 text-center">
               <button
                 type="button"
-                onClick={onExpand}
+                onClick={() => {
+                  pressed.current = true;
+                  onExpand();
+                }}
                 className={PANEL_LOAD_MORE}
                 aria-expanded={false}
               >
