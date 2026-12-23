@@ -173,6 +173,23 @@ describe("a name that comes back whole", () => {
     expect(wire(change(cleared, 0, 0, "yo @Bo Diddley, @Bo").draft)).toBe("yo @peepso_user_8(Bo Diddley), @peepso_user_7(Bo)");
   });
 
+  it("a mention that is there stays, whatever is pasted behind it", () => {
+    const both = pickInto(pickInto(EMPTY_DRAFT, { user_id: 8, handle: "bod", display_name: "Bo Diddley" }), BO);
+    const onlyBo = change(both, 0, "@Bo Diddley ".length).draft;
+    expect(wire(change(onlyBo, 3, 4, " Diddley").draft)).toBe("@peepso_user_7(Bo) Diddley");
+  });
+
+  it("a name typed by hand further on stays text when something is pasted before it", () => {
+    const typed = typeAll(change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft, "@Bo");
+    expect(change(typed, 0, 0, "with ").draft).toMatchObject({ text: "with @Bo", mentions: [] });
+  });
+
+  it("a member picked twice is still one member", () => {
+    const twice = pickInto(pickInto(EMPTY_DRAFT, BO), BO);
+    const cut = change(twice, 0, 4).draft;
+    expect(wire(change(cut, 4, 4, "and @Bo").draft)).toBe("@peepso_user_7(Bo) and @peepso_user_7(Bo)");
+  });
+
   describe("two members with the same name", () => {
     const twins = pickInto(pickInto(EMPTY_DRAFT, BO), { ...BO, user_id: 9, handle: "bo2" });
     const TOKENS = "@peepso_user_7(Bo) @peepso_user_9(Bo) ";
@@ -180,6 +197,12 @@ describe("a name that comes back whole", () => {
     it("are told apart when exactly the same text comes back", () => {
       expect(wire(change(change(twins, 0, 8).draft, 0, 0, "@Bo @Bo ").draft)).toBe(TOKENS);
       expect(wire(change(change(twins, 0, 4).draft, 0, 0, "@Bo ").draft)).toBe(TOKENS);
+    });
+
+    it("also after something else was typed and taken out in between", () => {
+      const empty = change(twins, 0, 8).draft;
+      const between = change(change(empty, 0, 0, "x").draft, 0, 1).draft;
+      expect(wire(change(between, 0, 0, "@Bo @Bo ").draft)).toBe(TOKENS);
     });
 
     it("are not guessed at when it is another text", () => {

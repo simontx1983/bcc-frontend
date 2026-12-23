@@ -404,6 +404,8 @@ describe("#205 — control: the scanners find planted offenders", () => {
  * LoadFailure (retryable).
  * 75 since the backing picker says above its list that the limit is still
  * reached, when the row it would belong to is gone.
+ * 74 since the post composer's GIF search failure moved to the shared
+ * LoadFailure (retryable).
  */
 const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/app/(main)/(app)/communities/new/page.tsx": 1,
@@ -422,7 +424,6 @@ const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/components/claim/ClaimFlow.tsx": 1,
   "src/components/communities/CommunityJoinCard.tsx": 1,
   "src/components/composer/Composer.tsx": 4,
-  "src/components/composer/GifPicker.tsx": 1,
   "src/components/composer/MentionPopover.tsx": 1,
   "src/components/composer/PhotoPicker.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
@@ -473,8 +474,8 @@ const countIn = (re: RegExp, src: string, file: string) =>
   uncommented(src, file).split(/\r?\n/).filter((l) => re.test(l)).length;
 
 describe("#205 — error-line inventory", () => {
-  it("75 error lines in total", () => {
-    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(75);
+  it("74 error lines in total", () => {
+    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(74);
   });
 
   for (const [file, n] of Object.entries(ERROR_LINES)) {
