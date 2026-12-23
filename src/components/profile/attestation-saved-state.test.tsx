@@ -215,7 +215,12 @@ describe("making room for a new backing", () => {
     expect(row("Bo").getByRole("button", { name: "RELEASE" })).toBeDisabled();
     expect(close()).toBeEnabled();
 
-    const again = () => fireEvent.click(row("Ada").getByRole("button", { name: "TRY AGAIN" }));
+    // Twice, as an impatient member does.
+    const again = () => {
+      const button = row("Ada").getByRole("button", { name: "TRY AGAIN" });
+      fireEvent.click(button);
+      fireEvent.click(button);
+    };
     again();
     await waitFor(() => expect(castErrors).toHaveLength(0));
     expect(await row("Ada").findByRole("alert")).toHaveTextContent(`${RELEASED} Try again.`);
@@ -241,6 +246,24 @@ describe("making room for a new backing", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     press("BACK");
     await waitFor(() => expect(button("BACKING")).toBeEnabled());
+  });
+
+  it("the pressed button keeps the focus while it works, and a double click sends one release", async () => {
+    await openPicker();
+    let answer = () => {};
+    server.revoke.mockImplementationOnce(() => new Promise((_ok, fail) => (answer = () => fail(down()))));
+    const pressed = row("Ada").getByRole("button", { name: "RELEASE" });
+    pressed.focus();
+    fireEvent.click(pressed);
+    fireEvent.click(pressed);
+    await waitFor(() => expect(pressed).toHaveTextContent("RELEASING…"));
+    // A switched-off button loses the focus in a browser (not in jsdom).
+    expect(pressed).toBeEnabled();
+    expect(pressed).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(pressed);
+    await act(async () => answer());
+    expect(server.revoke).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(pressed);
   });
 
   it("the free place was taken meanwhile: shows the new list and why", async () => {

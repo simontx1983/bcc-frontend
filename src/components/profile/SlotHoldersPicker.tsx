@@ -276,11 +276,13 @@ function HolderRow({
         </div>
         <button
           type="button"
-          onClick={onRelease}
-          disabled={dimmed}
+          onClick={isReleasing ? undefined : onRelease}
+          // The pressed button is only marked: switched off, it would drop
+          // the keyboard focus, and a failure is answered on this button.
+          disabled={disabled}
           aria-busy={isReleasing || isRetryingCast}
           aria-disabled={dimmed}
-          className="bcc-mono shrink-0 rounded-bcc-md border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text disabled:cursor-not-allowed"
+          className="bcc-mono shrink-0 rounded-bcc-md border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text aria-disabled:cursor-not-allowed"
         >
           {isRetryingCast
             ? "ADDING…"

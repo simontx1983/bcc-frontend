@@ -293,7 +293,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   });
 
   const handleReleaseAndRetry = async (holderId: number) => {
-    if (picker.pendingCast === null) {
+    if (picker.pendingCast === null || inPickerFlow.current) {
       return;
     }
     setPicker((s) => ({
@@ -540,7 +540,9 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         released={picker.released}
         onRelease={handleReleaseAndRetry}
         onRetryCast={() =>
-          picker.released !== null ? castIntoFreePlace(picker.released.holderId) : undefined
+          picker.released !== null && !inPickerFlow.current
+            ? castIntoFreePlace(picker.released.holderId)
+            : undefined
         }
         onDismiss={handleDismissPicker}
       />
