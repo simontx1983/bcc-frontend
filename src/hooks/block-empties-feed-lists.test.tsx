@@ -1,7 +1,7 @@
 /**
  * After a block, Home never shows that member's posts again: not from a
  * kept list, not while the fresh read runs, not when it fails, and not from
- * a read or a refused Stoke that began before the block.
+ * a read, a refused Stoke or a refused helpful mark that began before the block.
  *
  * The REAL hooks and FeedView against the app's own QueryClient; only the
  * endpoints and the card are mocked. Member 42 is the one blocked.
@@ -14,7 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BccApiError, type FeedResponse } from "@/lib/api/types";
 
-const api = vi.hoisted(() => ({ getFeed: vi.fn(), blockUser: vi.fn(), unblockUser: vi.fn(), setStoke: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getFeed: vi.fn(), blockUser: vi.fn(), unblockUser: vi.fn(), setStoke: vi.fn(), markHelpful: vi.fn(),
+}));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://x" } }));
 vi.mock("next-auth/react", () => ({
@@ -24,6 +26,10 @@ vi.mock("next-auth/react", () => ({
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("@/lib/api/feed-endpoints", () => ({ getFeed: api.getFeed }));
 vi.mock("@/lib/api/stoke-endpoints", () => ({ setStoke: api.setStoke, removeStoke: vi.fn() }));
+vi.mock("@/lib/api/helpful-endpoints", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  markHelpful: api.markHelpful,
+}));
 vi.mock("@/lib/api/blocks-endpoints", () => ({
   blockUser: api.blockUser,
   unblockUser: api.unblockUser,
@@ -38,6 +44,7 @@ vi.mock("@/components/feed/FeedItemCard", () => ({
 import { createQueryClient } from "@/app/providers";
 import { FeedView } from "@/components/feed/FeedView";
 import { useBlockUser, useUnblockUser } from "@/hooks/useBlocks";
+import { useMarkHelpful } from "@/hooks/useMarkHelpful";
 import { useStokeMutation } from "@/hooks/useStoke";
 
 const BLOCKED = 42;
@@ -45,6 +52,8 @@ const post = (id: string, userId: number) => ({
   id,
   author: { user_id: userId },
   reactions: { viewer_has_stoked: false, stoke_count: 0 },
+  helpful_count: 0,
+  viewer_has_marked: false,
   links: { self: `/post/${id}` },
 });
 const list = (...items: Array<ReturnType<typeof post>>) =>
@@ -74,6 +83,15 @@ async function block() {
   const { result } = renderHook(() => useBlockUser(), { wrapper: Wrapper });
   await act(async () => { await result.current.mutateAsync(BLOCKED); });
 }
+/** The two actions that undo themselves in the lists when refused. */
+const ACTIONS = [
+  { name: "a Stoke", call: api.setStoke, useAct: () => { const m = useStokeMutation(); return () => m.mutate("other"); } },
+  {
+    name: "a helpful mark",
+    call: api.markHelpful,
+    useAct: () => { const m = useMarkHelpful(); return () => m.mutate({ feedId: "other", hasMarked: false }); },
+  },
+];
 const failed = () => new BccApiError("bcc_unavailable", "x", 503, null, null);
 
 beforeEach(() => {
@@ -152,13 +170,13 @@ describe("after a block", () => {
     expect(rows()).toEqual(["other"]);
   });
 
-  it("a Stoke refused after the block does not bring them back", async () => {
+  it.each(ACTIONS)("$name refused after the block does not bring them back", async ({ call, useAct }) => {
     const view = home();
     await settle();
-    const stoke = deferred<never>();
-    api.setStoke.mockReturnValue(stoke.promise);
-    const { result } = renderHook(() => useStokeMutation(), { wrapper: Wrapper });
-    act(() => { result.current.mutate("other"); });
+    const answer = deferred<never>();
+    call.mockReturnValue(answer.promise);
+    const { result } = renderHook(useAct, { wrapper: Wrapper });
+    act(() => result.current());
     await settle();
     view.unmount();
 
@@ -168,23 +186,25 @@ describe("after a block", () => {
     await settle();
     expect(rows()).toEqual(["other"]);
 
-    stoke.reject(failed());
+    expect(call).toHaveBeenCalledTimes(1);
+    answer.reject(failed());
     await settle();
     expect(rows()).toEqual(["other"]);
     for (const scope of SCOPES) expect(kept(scope) ?? []).not.toContain("theirs");
   });
 
-  it("a Stoke refused before Home is open again leaves no list behind", async () => {
+  it.each(ACTIONS)("$name refused before Home is open again leaves no list behind", async ({ call, useAct }) => {
     const view = home();
     await settle();
-    const stoke = deferred<never>();
-    api.setStoke.mockReturnValue(stoke.promise);
-    const { result } = renderHook(() => useStokeMutation(), { wrapper: Wrapper });
-    act(() => { result.current.mutate("other"); });
+    const answer = deferred<never>();
+    call.mockReturnValue(answer.promise);
+    const { result } = renderHook(useAct, { wrapper: Wrapper });
+    act(() => result.current());
     await settle();
     view.unmount();
     await block();
-    stoke.reject(failed());
+    expect(call).toHaveBeenCalledTimes(1);
+    answer.reject(failed());
     await settle();
     // Every tab: the one Home opened on is the last one chosen.
     for (const scope of SCOPES) expect(kept(scope)).toBeUndefined();

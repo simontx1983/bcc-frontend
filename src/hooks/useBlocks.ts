@@ -47,6 +47,7 @@ import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { SUGGESTED_MEMBERS_QUERY_KEY } from "@/hooks/useSuggestedMembers";
 import { patchViewerWatchInCache } from "@/hooks/useWatch";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
+import { askOtherWindowsToEmptyFeeds } from "@/lib/feed-lists-channel";
 
 const DEFAULT_PER_PAGE = 20;
 
@@ -90,6 +91,7 @@ export function useBlockUser(
       // before the block, and reads the list on screen again. If that read
       // fails, the feed shows its load error with Retry, not the old posts.
       void queryClient.resetQueries({ queryKey: FEED_QUERY_KEY_ROOT });
+      askOtherWindowsToEmptyFeeds();
       patchViewerWatchInCache(queryClient, "member", userId, null);
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
