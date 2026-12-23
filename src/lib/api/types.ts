@@ -2080,7 +2080,10 @@ export type NotificationKind =
   | "bcc_validator_ownership_removed"
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
-  | "bcc_validator_team_invited";
+  | "bcc_validator_team_invited"
+  // To a member whom staff made the owner of a community that had none. Bell
+  // only; the link opens the community.
+  | "bcc_community_owner_appointed";
 
 export interface NotificationActor {
   id: number;
@@ -5613,7 +5616,8 @@ export interface UpdateAdminHallResponse {
  */
 export interface OwnerlessCommunity {
   id: number;
-  slug: string;
+  /** Null, like `links.self`, for a secret community and when the privacy couldn't be read. */
+  slug: string | null;
   name: string;
   /** Null when it couldn't be read. */
   kind: "user" | "hall" | "nft" | "validator" | "system" | null;
@@ -5626,7 +5630,7 @@ export interface OwnerlessCommunity {
   };
   /** An earlier appointment stopped halfway; only this member's can finish it. */
   unfinished_for: AdminUserRef | null;
-  links: { self: string };
+  links: { self: string | null };
 }
 
 /** Cursor-paged by community number. A page can be short while `has_more`. */

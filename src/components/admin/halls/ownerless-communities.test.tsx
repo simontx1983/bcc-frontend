@@ -80,6 +80,9 @@ function community(id: number, over: Partial<OwnerlessCommunity> = {}): Ownerles
   };
 }
 
+/** What the server sends instead of the address when it keeps it back. */
+const NO_ADDRESS = { slug: null, links: { self: null } };
+
 const page = (
   items: OwnerlessCommunity[],
   next: number | null = null,
@@ -157,7 +160,7 @@ describe("the list", () => {
 
   it("does not guess a kind or a privacy that couldn't be read", async () => {
     api.list.mockResolvedValue(
-      page([community(1, { kind: null, privacy: null, can_appoint: { allowed: false, reason_code: "kind_unknown" } })]),
+      page([community(1, { ...NO_ADDRESS, kind: null, privacy: null, can_appoint: { allowed: false, reason_code: "kind_unknown" } })]),
     );
     renderSection();
     const row = await screen.findByRole("listitem", { name: "Night shift 1" });
@@ -230,7 +233,7 @@ describe("who can be appointed", () => {
   });
 
   it("a secret community is named, explained and never linked", async () => {
-    api.list.mockResolvedValue(page([community(1, { privacy: "secret" })]));
+    api.list.mockResolvedValue(page([community(1, { ...NO_ADDRESS, privacy: "secret" })]));
     renderSection();
     fireEvent.click(await trigger("Night shift 1"));
     expect(screen.getByText(OWNER_COPY.secretNote)).toBeTruthy();

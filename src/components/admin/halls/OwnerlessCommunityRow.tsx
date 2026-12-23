@@ -225,7 +225,7 @@ function ChooseOwner({ community, onCancel, onAppointed, onReload }: ChooseOwner
             {error}
           </p>
         )}
-        {started === null && community.privacy !== "secret" && community.privacy !== null && (
+        {started === null && community.links.self !== null && (
           <Link
             href={community.links.self as Route}
             className="bcc-mono self-start py-2 text-[11px] text-bcc-text underline underline-offset-2"
