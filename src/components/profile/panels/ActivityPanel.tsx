@@ -20,15 +20,33 @@
  *
  * Empty state per §N10: tells the visitor what would appear here once
  * the user posts, rather than reading as a missing surface.
+ *
+ * A signed-out visitor's first page can come from the server (`seed`): a
+ * promise the page started without waiting for it, read here with `use()`
+ * inside the panel's own Suspense, so the rest of the profile paints first
+ * and the wall shows its usual loading line until the seed arrives (at
+ * most the deadline, `SEED_DEADLINE_MS`). A seed that resolves to nothing
+ * or rejects leaves the panel reading in the browser, as with no seed.
  */
+
+import { Suspense, use, useEffect } from "react";
 
 import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { LivingHeader } from "@/components/profile/LivingHeader";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
-import { USER_ACTIVITY_QUERY_KEY_ROOT, useUserActivity } from "@/hooks/useUserActivity";
+import { PanelEmpty } from "@/components/ui/PanelParts";
+import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import {
+  USER_ACTIVITY_QUERY_KEY_ROOT,
+  useUserActivity,
+  type UserActivitySeed,
+} from "@/hooks/useUserActivity";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
+  isSeedWithdrawn,
+  rememberWithdrawnSeed,
   shouldWithdrawOnDenial,
   useDenialGate,
   useReportDenial,
@@ -43,6 +61,11 @@ interface ActivityPanelProps {
    *  ships these on is_self; pass undefined for visitor views. */
   living?: MemberLiving | undefined;
   progression?: MemberProgression | undefined;
+  /** The server's anonymous read of the first page, for a signed-out
+   *  visitor (`useUserActivity`): a promise the page did not wait for,
+   *  resolving to `undefined` when it has none. Undefined: the panel
+   *  reads it. */
+  seed?: Promise<UserActivitySeed | undefined> | undefined;
 }
 
 /** Shown once the server has withdrawn permission to read this wall. */
@@ -54,7 +77,15 @@ const WALL_WITHDRAWN_COPY = "You can’t view this wall.";
  * `lib/api/resource-denial`.
  */
 export function ActivityPanel(props: ActivityPanelProps) {
-  const gate = useDenialGate([...USER_ACTIVITY_QUERY_KEY_ROOT, props.handle]);
+  const { handle } = props;
+  const gate = useDenialGate([...USER_ACTIVITY_QUERY_KEY_ROOT, handle]);
+
+  // Once the wall is withdrawn, its seed is not used again in this tab: a
+  // tab switch, Back/Forward or an in-app return would otherwise rebuild
+  // the removed query from the seed and paint the withdrawn rows again.
+  useEffect(() => {
+    if (gate.withdrawn) rememberWithdrawnSeed([...USER_ACTIVITY_QUERY_KEY_ROOT, handle]);
+  }, [gate.withdrawn, handle]);
 
   if (gate.withdrawn) {
     return (
@@ -64,7 +95,16 @@ export function ActivityPanel(props: ActivityPanelProps) {
     );
   }
 
-  return <ActivityPanelData {...props} onDenied={gate.withdraw} />;
+  // A withdrawn seed is dropped, never the browser's read: the next mount
+  // is a first load, so a wall that may be read again shows as usual.
+  const seed = isSeedWithdrawn([...USER_ACTIVITY_QUERY_KEY_ROOT, handle]) ? undefined : props.seed;
+  return (
+    <SeedFailOpen fallback={<ActivityPanelData {...props} seed={undefined} onDenied={gate.withdraw} />}>
+      <Suspense fallback={<ActivityLoading />}>
+        <ActivityPanelData {...props} seed={seed} onDenied={gate.withdraw} />
+      </Suspense>
+    </SeedFailOpen>
+  );
 }
 
 function ActivityPanelData({
@@ -72,9 +112,10 @@ function ActivityPanelData({
   isOwner = false,
   living,
   progression,
+  seed,
   onDenied,
 }: ActivityPanelProps & { onDenied: (cause?: unknown) => void }) {
-  const query = useUserActivity(handle);
+  const query = useUserActivity(handle, seed !== undefined ? use(seed) : undefined);
 
   // A denied REFRESH of the rows already on screen withdraws them. A denied
   // next page does not — it says nothing about the pages already served.
@@ -154,11 +195,7 @@ function ActivityPanelData({
   }
 
   if (query.isPending) {
-    return (
-      <div className="py-8">
-        <p className="bcc-mono text-bcc-text-secondary">Loading activity…</p>
-      </div>
-    );
+    return <ActivityLoading />;
   }
 
   const items = query.data.pages.flatMap((page) => page.items);
@@ -177,11 +214,11 @@ function ActivityPanelData({
   // Empty stays success-only: a failed refresh is not a quiet wall.
   if (items.length === 0 && !query.isError) {
     return (
-      <>
+      <div className="flex flex-col gap-4 py-4">
         {liveShiftBlock}
         {isOwner && <Composer variant="inline" defaultMode="status" />}
         <ActivityEmpty />
-      </>
+      </div>
     );
   }
 
@@ -217,7 +254,7 @@ function ActivityPanelData({
             type="button"
             onClick={() => { void query.fetchNextPage(); }}
             disabled={query.isFetchingNextPage}
-            className="bcc-stencil mx-auto mt-4 border border-bcc-border px-6 py-2.5 text-bcc-text transition hover:border-bcc-border-strong disabled:opacity-50"
+            className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
           >
             {query.isFetchingNextPage ? "Loading…" : "Load more"}
           </button>
@@ -236,6 +273,15 @@ function ActivityPanelData({
   );
 }
 
+/** Before the first page: while the browser reads it, or the server's seed is on its way. */
+function ActivityLoading() {
+  return (
+    <div className="py-8">
+      <p className="bcc-mono text-bcc-text-secondary">Loading activity…</p>
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────
 // ActivityEmpty — most users have a quiet wall when they first land.
 // Frame the empty state as "nothing yet" rather than "missing feature."
@@ -243,16 +289,12 @@ function ActivityPanelData({
 
 function ActivityEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET WALL</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        Nothing on file yet.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Reviews, blog posts, claimed pages, and pulled batches all show
-        up here. Once this member posts on the floor, it lands on this
-        wall.
-      </p>
+    <div className="bcc-panel mx-auto max-w-2xl">
+      <PanelEmpty
+        headingAs="h2"
+        heading="Nothing here yet."
+        hint="Reviews, blog posts, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
+      />
     </div>
   );
 }

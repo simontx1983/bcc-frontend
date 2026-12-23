@@ -183,10 +183,10 @@ export function WatchingCardsPanel({
             trust. The card lands here. The floor remembers.
           </p>
           <Link
-            href="/directory"
+            href="/explore/validators"
             className="bcc-btn bcc-btn-primary mt-6 inline-flex"
           >
-            Browse the Directory
+            Explore pages
           </Link>
         </div>
       </section>
@@ -211,7 +211,18 @@ export function WatchingCardsPanel({
       {/* Header and pager render from `pagination`, which survives a page
           change — only the grid area swaps to the skeleton, and PagerNav's
           `isBusy` lock finally has chips to lock. */}
-      <WatchingHeader total={pagination.total} summary={summary.data} />
+      <WatchingHeader
+        total={pagination.total}
+        summary={summary.data}
+        summaryPending={summary.isPending}
+        summaryError={summary.isError
+          ? humanizeCode(summary.error, {
+              bcc_unauthorized: "Sign in again to see your watchlist summary.",
+              bcc_rate_limited: "Too many requests. Wait a moment, then try again.",
+            }, "Your watchlist summary is temporarily unavailable.")
+          : null}
+        {...(!isPermissionDenial(summary.error) ? { onRetrySummary: () => void summary.refetch() } : {})}
+      />
 
       <div className="mt-10">
         {watching.isError ? (
@@ -291,7 +302,7 @@ function UnresolvedRow({ item }: { item: WatchingItem }) {
           });
         }}
         disabled={unwatch.isPending}
-        className="bcc-mono shrink-0 text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
+        className="bcc-mono inline-flex min-h-6 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
       >
         {unwatch.isPending ? "…" : "UNWATCH"}
       </button>

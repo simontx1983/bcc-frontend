@@ -41,7 +41,6 @@ export const VALIDATOR_CHAIN_CATALOG: ReadonlyArray<ValidatorChainOption> = [
   { slug: "injective",      label: "Injective" },
   { slug: "jackal",         label: "Jackal" },
   { slug: "juno",           label: "Juno" },
-  { slug: "kujira",         label: "Kujira" },
   { slug: "osmosis",        label: "Osmosis" },
   { slug: "thorchain",      label: "THORChain" },
 
@@ -50,3 +49,31 @@ export const VALIDATOR_CHAIN_CATALOG: ReadonlyArray<ValidatorChainOption> = [
   { slug: "polkadot", label: "Polkadot" },
   { slug: "solana",   label: "Solana" },
 ];
+
+/**
+ * Chains the server has switched off: GET /cards refuses them, so they have
+ * no filter option, no list and no list title. Their validators' pages are
+ * still up and still name the chain. If the server switches one back on,
+ * move its row into the catalog above.
+ */
+// A Map, not an object: a slug comes from a URL (`?chain=constructor`), and a
+// plain object answers that with a function from its prototype.
+const SWITCHED_OFF_CHAIN_LABELS: ReadonlyMap<string, string> = new Map([["kujira", "Kujira"]]);
+
+/**
+ * The name of the chain a validator's own page is on, listed or switched
+ * off, or null when neither has it. For a list or a filter use
+ * `validatorChainLabel`.
+ */
+export function validatorPageChainLabel(slug: string): string | null {
+  return validatorChainLabel(slug) ?? SWITCHED_OFF_CHAIN_LABELS.get(slug) ?? null;
+}
+
+/**
+ * A chain slug's display label from this catalog ("cosmos" → "Cosmos Hub"),
+ * or null when it has no entry. Same shape as `communityChainLabel`; each
+ * caller picks its own fallback.
+ */
+export function validatorChainLabel(slug: string): string | null {
+  return VALIDATOR_CHAIN_CATALOG.find((o) => o.slug === slug)?.label ?? null;
+}

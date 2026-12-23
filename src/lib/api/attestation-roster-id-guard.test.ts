@@ -40,7 +40,7 @@ vi.mock("next-auth/react", () => ({
 import {
   InvalidAttestationTargetError,
   getAttestationRoster,
-  getAttestationRosterAnon,
+  getAttestationRosterAnonSeed,
 } from "@/lib/api/attestations-endpoints";
 
 const ROSTER = {
@@ -85,7 +85,7 @@ describe("an unusable target id issues no request", () => {
   for (const [label, value] of UNUSABLE) {
     it(`refuses the ANONYMOUS server read for ${label}`, async () => {
       await expect(
-        getAttestationRosterAnon(
+        getAttestationRosterAnonSeed(
           "user_profile",
           value as number,
           { include_revoked: true },
@@ -107,10 +107,11 @@ describe("an unusable target id issues no request", () => {
   }
 
   it("never lets the literal string 'undefined' into a path", async () => {
-    await getAttestationRosterAnon(
+    await getAttestationRosterAnonSeed(
       "user_profile",
       undefined as unknown as number,
       {},
+      60,
     ).catch(() => undefined);
 
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
@@ -120,7 +121,7 @@ describe("an unusable target id issues no request", () => {
 
 describe("controls — a valid id still fetches, with the right path", () => {
   it("performs the anonymous server read for a positive integer", async () => {
-    const out = await getAttestationRosterAnon(
+    const out = await getAttestationRosterAnonSeed(
       "user_profile",
       1001,
       { include_revoked: true },
@@ -131,7 +132,7 @@ describe("controls — a valid id still fetches, with the right path", () => {
     const url = String(fetchMock.mock.calls[0]?.[0]);
     expect(url).toContain("entities/user_profile/1001/attestations");
     expect(url).toContain("include_revoked=1");
-    expect(out).toEqual(ROSTER);
+    expect(out.data).toEqual(ROSTER);
   });
 
   it("performs the client read for a positive integer", async () => {

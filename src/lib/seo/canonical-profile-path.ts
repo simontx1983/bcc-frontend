@@ -18,15 +18,9 @@
  *   current handle matches and renders in place.
  */
 
-export type ProfileSearchParams = Record<string, string | string[] | undefined>;
+import { decodeSafely } from "@/lib/format";
 
-function decodeSafely(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
+export type ProfileSearchParams = Record<string, string | string[] | undefined>;
 
 export function canonicalProfilePath(
   requestedHandle: string,

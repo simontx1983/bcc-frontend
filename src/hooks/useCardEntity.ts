@@ -7,8 +7,8 @@
  * The entity ROUTES (/v, /p, /c, /u) fetch this server-side during SSR
  * via `getCardEntity`. This hook is for the surfaces that need the same
  * view-model from the browser, where there's no `getServerSession()` to
- * pull a token from — today: /messages/new resolving the validator it
- * was deep-linked to.
+ * pull a token from — today: /messages/new resolving the validator or
+ * member it was deep-linked to.
  *
  * Query key: `["card", kind, idOrSlug]`. That deliberately nests under
  * the pre-existing `["card"]` root that useEndorse / usePageAvatar /
@@ -40,7 +40,9 @@ export interface UseCardEntityOptions {
 /**
  * @param kind     Card kind, or null when the caller hasn't resolved one
  *                 yet (query stays idle).
- * @param idOrSlug Numeric post id or slug/handle, or null when unknown.
+ * @param idOrSlug For a page kind, its numeric post id or its slug. For
+ *                 `member`, the member's handle, never a user id. Null when
+ *                 unknown.
  */
 export function useCardEntity(
   kind: CardKind | null,

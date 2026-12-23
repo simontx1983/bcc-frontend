@@ -181,10 +181,30 @@ const SELECTORS = [
   ".bcc-btn-vouch-on:hover",
 ] as const;
 
-const RULES = Object.fromEntries(SELECTORS.map((s) => [s, ruleOf(s)])) as Record<
-  (typeof SELECTORS)[number],
-  string
->;
+/**
+ * The un-cast hover rule is written with the locked states excluded (a locked
+ * button answers no hover), so its selector in the stylesheet is longer than
+ * the name this guard uses for it.
+ */
+const SELECTOR_IN_CSS: Partial<Record<(typeof SELECTORS)[number], string>> = {
+  ".bcc-btn-vouch:hover": '.bcc-btn-vouch:where(:not(:disabled):not([aria-disabled="true"])):hover',
+};
+
+const RULES = Object.fromEntries(
+  SELECTORS.map((s) => [s, ruleOf(SELECTOR_IN_CSS[s] ?? s)]),
+) as Record<(typeof SELECTORS)[number], string>;
+
+/**
+ * The fill a state really paints: its own, or the rest rule's when it
+ * declares none. The un-cast hover declares none: grey means locked, so a
+ * working Vouch does not change its fill under the pointer (owner ruling
+ * 2026-12-15); it strengthens its edge instead.
+ */
+function fillOf(selector: (typeof SELECTORS)[number]): string {
+  const own = declIn(RULES[selector], "background");
+  if (own !== "" || selector !== ".bcc-btn-vouch:hover") return own;
+  return declIn(RULES[".bcc-btn-vouch"], "background");
+}
 
 /** The two branches of the byline `pillStyle` object literal. */
 const PILL_STYLE = /const pillStyle = hasVouched\s*\?\s*\{([\s\S]*?)\}\s*:\s*\{([\s\S]*?)\};/.exec(TSX);
@@ -321,14 +341,22 @@ describe("un-cast is NEUTRAL", () => {
   const hover = RULES[".bcc-btn-vouch:hover"];
 
   it("rest: neutral fill, neutral text, neutral border", () => {
-    expect(declIn(rest, "background")).toBe("var(--bcc-surface-hover)");
+    // An empty outline: the panel's own colour as an opaque plate (grey is
+    // for a LOCKED button only, owner ruling 2026-12-15), with a strong edge.
+    expect(declIn(rest, "background")).toBe("var(--bcc-surface)");
     expect(declIn(rest, "color")).toBe("var(--bcc-text)");
-    expect(borderColour(declIn(rest, "border"))).toBe("var(--bcc-border)");
+    expect(borderColour(declIn(rest, "border"))).toBe("var(--bcc-border-strong)");
   });
 
-  it("hover advances one interaction step and stays neutral", () => {
-    expect(declIn(hover, "background")).toBe("var(--bcc-surface-active)");
+  it("hover strengthens the edge and keeps the plate: no fill change, so no grey", () => {
+    // Grey means locked, under the pointer too (owner ruling 2026-12-15).
+    expect(declIn(hover, "background")).toBe("");
+    expect(fillOf(".bcc-btn-vouch:hover")).toBe("var(--bcc-surface)");
+    expect(declIn(hover, "border-color")).toBe("var(--bcc-text)");
+    expect(declIn(hover, "box-shadow")).toBe("inset 0 0 0 1px var(--bcc-text)");
     expect(declIn(hover, "opacity")).toBe("1");
+    // No border-width or padding change: the edge cannot move the layout.
+    expect(hover).not.toMatch(/border(-\w+)?-width|\bborder\s*:|padding/);
   });
 
   it("it is the same token set as the canonical neutral Vouch already shipped", () => {
@@ -336,7 +364,7 @@ describe("un-cast is NEUTRAL", () => {
     // this state was matched to. If that moves, this should be reviewed too.
     const cluster = read("src/components/profile/AttestationActionCluster.tsx");
     expect(cluster).toContain(
-      "border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active",
+      "border border-bcc-border-strong text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]",
     );
   });
 });
@@ -369,8 +397,8 @@ describe("cast is VERIFIED", () => {
 describe("the byline variant did not stay behind", () => {
   it("un-cast uses the card's neutral tokens at byline weight", () => {
     expect(PILL_UNCAST).toContain('color: "var(--bcc-text)"');
-    expect(PILL_UNCAST).toContain('background: "var(--bcc-surface-hover)"');
-    expect(PILL_UNCAST).toContain('border: "1px solid var(--bcc-border)"');
+    expect(PILL_UNCAST).toContain('background: "var(--bcc-surface)"');
+    expect(PILL_UNCAST).toContain('border: "1px solid var(--bcc-border-strong)"');
   });
 
   it("cast uses the card's verified tokens at byline weight", () => {
@@ -444,8 +472,8 @@ describe("the opaque backing is present, in both themes", () => {
 
   it("every vouch state declares a fill, and none of them is transparent", () => {
     for (const [selector] of STATES) {
-      const fill = declIn(RULES[selector], "background");
-      expect(fill, `${selector} declares no background`).not.toBe("");
+      const fill = fillOf(selector);
+      expect(fill, `${selector} paints no background`).not.toBe("");
       expect(fill).not.toBe("transparent");
       expect(fill).not.toMatch(/\/\s*0?\.\d+\s*\)/); // no alpha wash
       expect(fill).not.toMatch(/color-mix/);
@@ -454,7 +482,7 @@ describe("the opaque backing is present, in both themes", () => {
 
   it("every fill resolves to an opaque hex in BOTH themes", () => {
     for (const [selector] of STATES) {
-      const resolved = resolveOpaque(declIn(RULES[selector], "background"));
+      const resolved = resolveOpaque(fillOf(selector));
       expect(resolved, `${selector} fill is not an opaque per-theme token`).not.toBeNull();
       expect(OPAQUE_HEX.test(resolved?.light ?? "")).toBe(true);
       expect(OPAQUE_HEX.test(resolved?.dark ?? "")).toBe(true);
@@ -484,7 +512,7 @@ function measure(theme: Theme, selector: (typeof SELECTORS)[number], backdrop: s
   const restRule = selector.endsWith(":hover")
     ? RULES[selector.replace(":hover", "") as (typeof SELECTORS)[number]]
     : rule;
-  const fillValue = declIn(rule, "background");
+  const fillValue = fillOf(selector);
   const textValue = declIn(rule, "color") || declIn(restRule, "color");
 
   const panel = panelOver(theme, backdrop);
@@ -516,12 +544,14 @@ describe("contrast is backdrop-independent, and clears 4.5:1 everywhere", () => 
       ),
     );
     expect(table).toEqual({
-      "light un-cast rest": 16.12,
-      "light un-cast hover": 15.54,
+      "light un-cast rest": 17.74,
+      // The hover keeps the rest plate (no grey under the pointer), so its
+      // label number is the rest number; the edge carries the hover.
+      "light un-cast hover": 17.74,
       "light cast rest": 5.38,
       "light cast hover": 5.11,
-      "dark un-cast rest": 12.88,
-      "dark un-cast hover": 11.57,
+      "dark un-cast rest": 14.64,
+      "dark un-cast hover": 14.64,
       "dark cast rest": 5.04,
       "dark cast hover": 4.72,
     });
@@ -565,15 +595,15 @@ describe("the control's boundary", () => {
   });
 
   it("the un-cast border is recorded as decorative, not claimed as compliant", () => {
-    // --bcc-border against its own fill is 1.13 light / 1.25 dark. That is
-    // NOT asserted as passing 1.4.11 — the chip is identified by its own
-    // "VOUCH" label (16.12 / 12.88) and by the Follow pill beside it, which
-    // is how the canonical neutral Vouch already ships. Recorded so a future
-    // reader does not mistake silence for a measurement.
+    // --bcc-border-strong against its own fill is 1.47 light / 2.09 dark.
+    // That is NOT asserted as passing 1.4.11 — the chip is identified by its
+    // own "VOUCH" label (17.74 / 14.64) and by the Follow pill beside it,
+    // which is how the canonical neutral Vouch already ships. Recorded so a
+    // future reader does not mistake silence for a measurement.
     const colour = resolveColour(borderColour(declIn(RULES[".bcc-btn-vouch"], "border")));
     const fill = resolveOpaque(declIn(RULES[".bcc-btn-vouch"], "background"));
-    expect(round2(ratio(colour?.light ?? "", fill?.light ?? ""))).toBe(1.13);
-    expect(round2(ratio(colour?.dark ?? "", fill?.dark ?? ""))).toBe(1.25);
+    expect(round2(ratio(colour?.light ?? "", fill?.light ?? ""))).toBe(1.47);
+    expect(round2(ratio(colour?.dark ?? "", fill?.dark ?? ""))).toBe(2.09);
     // The label carrying the identification is the thing that must not slip.
     expect(round2(measure("light", ".bcc-btn-vouch", "#ffffff"))).toBeGreaterThanOrEqual(7);
     expect(round2(measure("dark", ".bcc-btn-vouch", "#ffffff"))).toBeGreaterThanOrEqual(7);
@@ -661,13 +691,13 @@ describe("mutation controls — each detector is shown to fail on a real break",
   it("M2 — safety as literal channels, the spelling that hides from a token grep (1)", () => {
     const mutated = substitute(
       RULES[".bcc-btn-vouch:hover"],
-      "background: var(--bcc-surface-active);",
-      "background: rgba(240, 90, 40, 0.12);",
+      "border-color: var(--bcc-text);",
+      "border-color: rgba(240, 90, 40, 0.12);",
       1,
     );
     expect(safetyHits(mutated)).toEqual(["safety channels 240 90 40"]);
-    // …and it is also no longer an opaque fill, so two detectors fire.
-    expect(resolveOpaque(declIn(mutated, "background"))).toBeNull();
+    // …and the hover edge is no longer the full-strength text token.
+    expect(declIn(mutated, "border-color")).not.toBe("var(--bcc-text)");
   });
 
   it("M3 — safety as a literal hex in the byline branch (1)", () => {
@@ -683,7 +713,7 @@ describe("mutation controls — each detector is shown to fail on a real break",
   it("M4 — the fill goes transparent again (1 substitution)", () => {
     const mutated = substitute(
       RULES[".bcc-btn-vouch"],
-      "background: var(--bcc-surface-hover);",
+      "background: var(--bcc-surface);",
       "background: transparent;",
       1,
     );
@@ -740,7 +770,7 @@ describe("mutation controls — each detector is shown to fail on a real break",
   it("M9 — NEGATIVE control: an equivalent opaque token must NOT flip anything", () => {
     const mutated = substitute(
       RULES[".bcc-btn-vouch"],
-      "background: var(--bcc-surface-hover);",
+      "background: var(--bcc-surface);",
       "background: var(--bcc-surface-active);",
       1,
     );

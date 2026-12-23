@@ -43,7 +43,7 @@ export function AnalyticsConsentControl() {
         <button
           type="button"
           aria-pressed={consent === "granted"}
-          onClick={() => setAnalyticsConsent("granted")}
+          onClick={() => void setAnalyticsConsent("granted")}
           className={`bcc-btn bcc-btn-sm min-h-[44px] ${
             consent === "granted"
               ? "bcc-btn-primary"
@@ -55,7 +55,7 @@ export function AnalyticsConsentControl() {
         <button
           type="button"
           aria-pressed={consent === "denied"}
-          onClick={() => setAnalyticsConsent("denied")}
+          onClick={() => void setAnalyticsConsent("denied")}
           className={`bcc-btn bcc-btn-sm min-h-[44px] ${
             consent === "denied"
               ? "bcc-btn-primary"

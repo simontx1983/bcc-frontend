@@ -15,6 +15,17 @@
  *   3. user has not dismissed in this sessionStorage
  *   4. modal not already showing
  *
+ * "Nothing to offer" is remembered too, so a hard load doesn't re-ask: an
+ * empty eligible bucket writes `none:<time>` to the same scoped key, and a
+ * later load in this tab skips GET /me/holder-groups for
+ * NONE_ELIGIBLE_WINDOW_MS. Eligibility can change mid-tab (a newly linked
+ * wallet, a new NFT) and nothing re-reads this list when it does, so the
+ * window is short: a member who becomes eligible sees the prompt on their
+ * first hard load after it, instead of on their next hard load as before (a
+ * load inside the window doesn't mount the read at all). Within one page's
+ * life nothing changes: the read stays mounted and still follows a join,
+ * leave or preference change.
+ *
  * "Skip" semantics (locked, see settings/communities/CLAUDE-style design):
  *   - Skip / Esc / click-outside set the dismissal flag and close.
  *   - Skip is NOT a leave — it does NOT call POST /:id/leave. Calling
@@ -26,7 +37,7 @@
  * eligible bucket on success and the modal closes when empty.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 
 import {
@@ -34,40 +45,48 @@ import {
   useMyHolderGroups,
 } from "@/hooks/useHolderGroups";
 import { FallbackImg } from "@/components/ui/FallbackImg";
+import { hasHeat, sortByHeat } from "@/components/groups/group-activity";
 import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { Dialog } from "@/components/ui/Dialog";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
-import type { GroupActivity, HolderGroupItem } from "@/lib/api/types";
+import type { HolderGroupItem } from "@/lib/api/types";
 
 const SESSION_DISMISS_KEY = "bcc.communities.dismissed";
 
-const HEAT_ORDER: Record<GroupActivity["heat"], number> = {
-  hot: 0,
-  warm: 1,
-  cold: 2,
-};
+/** Skip / Esc / click-outside, or the last eligible one joined. Kept for the session. */
+const DISMISSED = "1";
 
-function sortByHeat(items: HolderGroupItem[]): HolderGroupItem[] {
-  return [...items].sort((a, b) => {
-    const heatDelta =
-      HEAT_ORDER[a.activity.heat] - HEAT_ORDER[b.activity.heat];
-    if (heatDelta !== 0) return heatDelta;
-    return b.activity.posts_last_7d - a.activity.posts_last_7d;
-  });
+/** "Checked: nothing to offer", as `none:<epoch ms>`. Kept for the window below. */
+const NONE_ELIGIBLE_PREFIX = "none:";
+const NONE_ELIGIBLE_WINDOW_MS = 30 * 60_000;
+
+function readStored(scope: ViewerScope): string | null {
+  const key = scopedKey(SESSION_DISMISS_KEY, scope);
+  if (key === null) return null;
+  return window.sessionStorage.getItem(key);
 }
 
-function readDismissed(scope: ViewerScope): boolean {
+/**
+ * Should the prompt stay shut without asking the server? Yes after a
+ * dismissal, and for NONE_ELIGIBLE_WINDOW_MS after an empty answer. A
+ * `none:` time in the future (the clock moved back) or one that does not
+ * parse counts as expired, so the list is read again.
+ */
+function readSuppressed(scope: ViewerScope, now: number): boolean {
   if (typeof window === "undefined") return true;
-  const key = scopedKey(SESSION_DISMISS_KEY, scope);
   // Scope unknown — treat it as dismissed. The modal is suppressed for a
   // tick rather than opened against a viewer we cannot record a dismissal
   // for, which would re-open it on every navigation.
-  if (key === null) return true;
+  if (scopedKey(SESSION_DISMISS_KEY, scope) === null) return true;
   try {
-    return window.sessionStorage.getItem(key) === "1";
+    const stored = readStored(scope);
+    if (stored === DISMISSED) return true;
+    if (stored === null || !stored.startsWith(NONE_ELIGIBLE_PREFIX)) return false;
+    const age = now - Number(stored.slice(NONE_ELIGIBLE_PREFIX.length));
+    return Number.isFinite(age) && age >= 0 && age < NONE_ELIGIBLE_WINDOW_MS;
   } catch {
     // sessionStorage can throw in private-browsing edge cases — bias
     // toward showing the modal once and letting the user dismiss it
@@ -76,43 +95,70 @@ function readDismissed(scope: ViewerScope): boolean {
   }
 }
 
-function writeDismissed(scope: ViewerScope): void {
+function writeStored(scope: ViewerScope, value: string): void {
   if (typeof window === "undefined") return;
   const key = scopedKey(SESSION_DISMISS_KEY, scope);
   if (key === null) return;
   try {
-    window.sessionStorage.setItem(key, "1");
+    window.sessionStorage.setItem(key, value);
   } catch {
     // Non-fatal — worst case, user sees the modal again next page nav.
   }
+}
+
+function writeDismissed(scope: ViewerScope): void {
+  writeStored(scope, DISMISSED);
+}
+
+/** Never over a dismissal: "not now" outlasts "nothing to offer". */
+function writeNoneEligible(scope: ViewerScope, now: number): void {
+  try {
+    if (typeof window !== "undefined" && readStored(scope) === DISMISSED) return;
+  } catch {
+    return;
+  }
+  writeStored(scope, `${NONE_ELIGIBLE_PREFIX}${now}`);
 }
 
 /**
  * Outer component — handles auth + dismiss gating WITHOUT firing the
  * holder-groups query. The query only mounts via the inner authed
  * component, so signed-out visitors don't hit /me/holder-groups (401)
- * and dismissed sessions don't hit it either.
+ * and dismissed sessions don't hit it either, nor does a load inside the
+ * "nothing to offer" window.
  */
 export function EligibleCommunitiesModal() {
   const { status } = useSession();
   const scope = useViewerScope();
-  const [dismissed, setDismissed] = useState<boolean>(true);
-  // Keyed on the scope rather than running once: the dismissal is one
-  // viewer's, so a second account signing in on this browser must be asked
-  // again instead of inheriting the first one's "not now".
+  // What the stored record says, and WHOSE record it was read from. Re-read
+  // on every scope change rather than once: the dismissal is one viewer's,
+  // so a second account signing in on this browser must be asked again
+  // instead of inheriting the first one's "not now".
+  const [stored, setStored] = useState<{ scope: ViewerScope; suppressed: boolean } | null>(null);
   useEffect(() => {
-    setDismissed(readDismissed(scope));
+    setStored({ scope, suppressed: readSuppressed(scope, Date.now()) });
+  }, [scope]);
+
+  // Recorded only; the inner read stays mounted for this page's life.
+  const handleNoneEligible = useCallback(() => {
+    writeNoneEligible(scope, Date.now());
   }, [scope]);
 
   if (status !== "authenticated") return null;
-  if (dismissed) return null;
+  // The inner reader renders only while the record was read for the CURRENT
+  // viewer. On an account switch without a page load it unmounts in the
+  // switch's own commit, so none of its effects can run with the new
+  // viewer's key while it still holds the previous viewer's answer (the
+  // list's query key isn't split by viewer). It mounts again, fresh, once
+  // the new viewer's own record has been read.
+  if (stored === null || stored.scope !== scope || stored.suppressed) return null;
 
   const handleDismiss = () => {
     writeDismissed(scope);
-    setDismissed(true);
+    setStored({ scope, suppressed: true });
   };
 
-  return <EligibleCommunitiesModalInner onDismiss={handleDismiss} />;
+  return <EligibleCommunitiesModalInner onDismiss={handleDismiss} onNoneEligible={handleNoneEligible} />;
 }
 
 /**
@@ -120,9 +166,20 @@ export function EligibleCommunitiesModal() {
  * dismissed. This is where the holder-groups query lives, so the
  * authed/dismissed gates above protect it from running unnecessarily.
  */
-function EligibleCommunitiesModalInner({ onDismiss }: { onDismiss: () => void }) {
+function EligibleCommunitiesModalInner({
+  onDismiss,
+  onNoneEligible,
+}: {
+  onDismiss: () => void;
+  onNoneEligible: () => void;
+}) {
   const listQuery = useMyHolderGroups();
   const eligible = listQuery.data?.eligible_to_join ?? [];
+  // Only a successful answer read for THIS viewer counts as "nothing to
+  // offer": one read after this mount (the outer component mounts this per
+  // viewer), not a cached answer, which may be the previous viewer's. A
+  // failed read records nothing and is asked again on the next load.
+  const answeredEmpty = listQuery.isSuccess && listQuery.isFetchedAfterMount && eligible.length === 0;
 
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -139,6 +196,13 @@ function EligibleCommunitiesModalInner({ onDismiss }: { onDismiss: () => void })
       setOpen(false);
     }
   }, [open, eligible.length, onDismiss]);
+
+  // After the auto-close above, in the same commit: when the last one was
+  // just joined, the dismissal is already written and this must not
+  // replace it (writeNoneEligible checks).
+  useEffect(() => {
+    if (answeredEmpty) onNoneEligible();
+  }, [answeredEmpty, onNoneEligible]);
 
   const handleDismiss = () => {
     setOpen(false);
@@ -175,7 +239,7 @@ function ModalContent({ items, onSkip }: ModalContentProps) {
   return (
     <>
       <header className="mb-6 pr-10">
-        <p className="bcc-mono mb-2 text-[10px] tracking-[0.24em] text-blueprint">
+        <p className="bcc-mono mb-2 text-[10px] tracking-[0.24em] text-bcc-accent-text">
           ELIGIBLE COMMUNITIES
         </p>
         <h2 className="bcc-stencil text-2xl text-bcc-text md:text-3xl">
@@ -257,8 +321,13 @@ function EligibleRow({ item }: { item: HolderGroupItem }) {
           <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 truncate text-[11px] text-bcc-text-secondary">
             <span>{item.member_count.toLocaleString()} members</span>
             <span aria-hidden className="text-bcc-text-muted">·</span>
-            <HeatBadge activity={item.activity} />
-            <span aria-hidden className="text-bcc-text-muted">·</span>
+            {/* No heat when the server couldn't count: drop it and its dot. */}
+            {hasHeat(item.activity) && (
+              <>
+                <HeatBadge activity={item.activity} />
+                <span aria-hidden className="text-bcc-text-muted">·</span>
+              </>
+            )}
             <VerificationBadge label={item.verification.label} />
           </p>
           {errorMessage !== null && (

@@ -39,7 +39,10 @@ import {
 
 import { useCreatePlainGroupMutation } from "@/hooks/useMyGroups";
 import { COMMUNITY_CHAIN_CATALOG } from "@/lib/communities/chain-catalog";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { FIELD_INPUT_CLASS, FIELD_SELECT_CLASS, FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { humanizeCode } from "@/lib/api/errors";
+import { CARD_DESCRIPTION_HINT } from "@/lib/copy/card";
 import {
   BccApiError,
   type CommunityCustodyDenyReason,
@@ -173,18 +176,18 @@ export default function CreateCommunityPage() {
   const isSubmitting = mutation.isPending;
 
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-2xl px-6 pt-12 sm:px-8">
         <Link
           href="/communities"
-          className="bcc-mono inline-flex items-center gap-1 text-[10px] tracking-[0.24em] text-cardstock-deep hover:text-cardstock"
+          className="bcc-mono inline-flex items-center gap-1 text-[10px] tracking-[0.24em] text-bcc-text-secondary hover:text-bcc-text"
         >
           <span aria-hidden>←</span> BACK TO COMMUNITIES
         </Link>
-        <h1 className="bcc-stencil mt-3 text-4xl text-cardstock md:text-5xl">
+        <h1 className="bcc-stencil mt-3 text-4xl text-bcc-text md:text-5xl">
           Start a community
         </h1>
-        <p className="mt-3 font-serif text-lg text-cardstock-deep">
+        <p className="mt-3 font-serif text-lg text-bcc-text-secondary">
           A room of your own on the floor. Pick a name, write the door sign,
           and decide who walks in. You can rename and edit later.
         </p>
@@ -193,14 +196,14 @@ export default function CreateCommunityPage() {
       <section className="mx-auto mt-10 max-w-2xl px-6 sm:px-8">
         <form
           onSubmit={handleSubmit}
-          className="bcc-panel flex flex-col gap-6 bg-cardstock p-6 sm:p-8"
+          className="bcc-panel flex flex-col gap-6 p-6 sm:p-8"
           noValidate
         >
           {/* Name */}
           <div className="flex flex-col gap-2">
             <label
               htmlFor="community-name"
-              className="bcc-mono text-[10px] tracking-[0.24em] text-ink-soft"
+              className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
             >
               NAME
             </label>
@@ -213,10 +216,10 @@ export default function CreateCommunityPage() {
               value={name}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
               placeholder="e.g. Akash Operators"
-              className="bcc-mono bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-soft/60 ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
+              className={FIELD_INPUT_CLASS}
               disabled={isSubmitting}
             />
-            <p className="bcc-mono text-[9px] tracking-[0.18em] text-ink-soft/70">
+            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary">
               {name.trim().length} / {NAME_MAX}
             </p>
           </div>
@@ -225,21 +228,25 @@ export default function CreateCommunityPage() {
           <div className="flex flex-col gap-2">
             <label
               htmlFor="community-description"
-              className="bcc-mono text-[10px] tracking-[0.24em] text-ink-soft"
+              className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
             >
               DESCRIPTION · OPTIONAL
             </label>
             <textarea
               id="community-description"
+              aria-describedby="community-description-card-hint"
               maxLength={DESCRIPTION_MAX}
               value={description}
               onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
               rows={5}
               placeholder="What's this room for? Who should walk in?"
-              className="bcc-mono bg-paper px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-soft/60 ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
+              className={`leading-relaxed ${FIELD_TEXTAREA_CLASS}`}
               disabled={isSubmitting}
             />
-            <p className="bcc-mono text-[9px] tracking-[0.18em] text-ink-soft/70">
+            <p id="community-description-card-hint" className="font-serif text-sm text-bcc-text-secondary">
+              {CARD_DESCRIPTION_HINT}
+            </p>
+            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary">
               {description.length} / {DESCRIPTION_MAX}
             </p>
           </div>
@@ -251,15 +258,14 @@ export default function CreateCommunityPage() {
           <div className="flex flex-col gap-2">
             <label
               htmlFor="community-chain"
-              className="bcc-mono flex flex-wrap items-center gap-2 text-[10px] tracking-[0.24em] text-ink-soft"
+              className="bcc-mono flex flex-wrap items-center gap-2 text-[10px] tracking-[0.24em] text-bcc-text-secondary"
             >
               <span>CHAIN TAG</span>
-              <span
-                className="bcc-mono cursor-help rounded-sm border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety"
-                title="Chain tag locks at creation and can't be updated or changed later."
-                aria-label="Chain tag locks at creation and can't be updated or changed later."
-              >
+              <span className="bcc-mono rounded-full border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety">
                 LOCKED AT CREATION
+                <span className="sr-only">
+                  {". Chain tag locks at creation and can't be updated or changed later."}
+                </span>
               </span>
             </label>
             <select
@@ -269,7 +275,7 @@ export default function CreateCommunityPage() {
               value={chain}
               onChange={(e: ChangeEvent<HTMLSelectElement>) => setChain(e.target.value)}
               disabled={isSubmitting}
-              className="bcc-mono bg-paper px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
+              className={FIELD_SELECT_CLASS}
             >
               <option value="" disabled>
                 Pick a chain…
@@ -281,10 +287,9 @@ export default function CreateCommunityPage() {
               ))}
             </select>
             <p
-              className="bcc-mono text-[9px] tracking-[0.18em] text-ink-soft/70"
-              title="Chain tag locks at creation and can't be updated or changed later."
+              className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary"
             >
-              ⚠ This choice is permanent. Hover the chip above for details.
+              ⚠ This choice is permanent.
             </p>
           </div>
 
@@ -293,7 +298,7 @@ export default function CreateCommunityPage() {
               four are IMMUTABLE after creation — server enforces
               privacy + trust_min lock at the meta layer. */}
           <fieldset className="flex flex-col gap-2">
-            <legend className="bcc-mono text-[10px] tracking-[0.24em] text-ink-soft">
+            <legend className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
               PRIVACY · LOCKED AT CREATION
             </legend>
 
@@ -331,10 +336,10 @@ export default function CreateCommunityPage() {
             />
 
             {privacy === "trust" && (
-              <div className="ml-7 flex flex-col gap-2 border-l-2 border-blueprint/40 bg-blueprint/5 px-4 py-3">
+              <div className="ml-7 flex flex-col gap-2 border-l-2 border-bcc-accent bg-bcc-accent-subtle px-4 py-3">
                 <label
                   htmlFor="trust-min"
-                  className="bcc-mono text-[10px] tracking-[0.24em] text-ink-soft"
+                  className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
                 >
                   MINIMUM TRUST SCORE
                 </label>
@@ -345,7 +350,7 @@ export default function CreateCommunityPage() {
                     setTrustMin(Number(e.target.value) as 25 | 50 | 75)
                   }
                   disabled={isSubmitting}
-                  className="bcc-mono w-fit bg-paper px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
+                  className={`${FIELD_SELECT_CLASS} !w-fit`}
                 >
                   {TRUST_THRESHOLDS.map((n) => (
                     <option key={n} value={n}>
@@ -353,7 +358,7 @@ export default function CreateCommunityPage() {
                     </option>
                   ))}
                 </select>
-                <p className="font-serif text-xs leading-relaxed text-ink-soft">
+                <p className="font-serif text-xs leading-relaxed text-bcc-text-secondary">
                   Only viewers whose reputation score is at or above
                   this threshold can join. Their score is checked at
                   the join moment — a viewer below the bar today can
@@ -374,10 +379,10 @@ export default function CreateCommunityPage() {
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 border-t border-cardstock-edge/40 pt-5">
+          <div className="flex items-center justify-end gap-3 border-t border-bcc-border pt-5">
             <Link
               href="/communities"
-              className="bcc-mono rounded-sm px-4 py-2 text-[11px] tracking-[0.16em] text-ink-soft hover:text-ink"
+              className={BUTTON_ROLE.quiet}
             >
               CANCEL
             </Link>
@@ -398,14 +403,14 @@ export default function CreateCommunityPage() {
               // halves back to the resting pair, because disabled:hover:bg-
               // safety already pins the ground and a lone hover:text-cardstock
               // would otherwise land cream on orange again.
-              className="bcc-stencil inline-flex items-center gap-2 rounded-sm bg-safety px-5 py-3 text-sm tracking-[0.12em] text-bcc-on-accent transition hover:bg-ink hover:text-cardstock disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-safety disabled:hover:text-bcc-on-accent"
+              className="bcc-stencil inline-flex items-center gap-2 rounded-bcc-md bg-safety px-5 py-3 text-sm tracking-[0.12em] text-bcc-on-accent transition hover:bg-ink hover:text-cardstock disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-safety disabled:hover:text-bcc-on-accent"
             >
               {isSubmitting ? "Creating…" : "Create community"}
             </button>
           </div>
         </form>
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -431,19 +436,19 @@ function PrivacyOption({
   disabled: boolean;
 }) {
   return (
-    <label className="bcc-mono flex cursor-pointer items-start gap-3 border border-cardstock-edge bg-paper px-3 py-3 ring-1 ring-cardstock-edge transition has-[:checked]:border-blueprint has-[:checked]:bg-blueprint/5">
+    <label className="bcc-mono flex cursor-pointer items-start gap-3 rounded-bcc-md border border-bcc-border bg-bcc-surface-hover px-3 py-3 transition has-[:checked]:border-bcc-accent has-[:checked]:bg-bcc-accent-subtle">
       <input
         type="radio"
         name="privacy"
         value={value}
         checked={current === value}
         onChange={() => onSelect(value)}
-        className="mt-0.5 accent-blueprint"
+        className="mt-0.5 accent-[var(--bcc-accent)]"
         disabled={disabled}
       />
-      <span className="flex flex-col gap-1 text-ink">
+      <span className="flex flex-col gap-1 text-bcc-text">
         <span className="text-sm tracking-[0.14em]">{label}</span>
-        <span className="font-serif text-xs leading-relaxed text-ink-soft">
+        <span className="font-serif text-xs leading-relaxed text-bcc-text-secondary">
           {copy}
         </span>
       </span>

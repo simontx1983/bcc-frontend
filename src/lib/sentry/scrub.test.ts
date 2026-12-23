@@ -13,7 +13,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SCRUB_CIRCULAR, SCRUB_TRUNCATED, scrubSentryEvent } from "@/lib/sentry/scrub";
+import {
+  ELEMENT_OTHER,
+  FILTER_FAILED,
+  SCRUB_CIRCULAR,
+  SCRUB_TRUNCATED,
+  scrubSentryEvent,
+  scrubTraceHeader,
+} from "@/lib/sentry/scrub";
 
 const PT = "pt-secret-7f3a";
 const KEY = "reset-key-91bc";
@@ -141,6 +148,98 @@ describe("request credentials and body (#322 review)", () => {
   });
 });
 
+describe("people in addresses", () => {
+  it.each([
+    ["https://app.example/u/alice/about", "https://app.example/u/[handle]/about"],
+    ["GET /wp-json/bcc/v1/users/alice/followers?page=2", "GET /wp-json/bcc/v1/users/[handle]/followers"],
+    ["https://cms.example/wp-json/bcc/v1/cards/member/alice", "https://cms.example/wp-json/bcc/v1/cards/member/[handle]"],
+    ["/u/[handle]", "/u/[handle]"],
+    ["/communities/iron-hall", "/communities/iron-hall"],
+    ["/wp-json/bcc/v1/cards/validator/some-node", "/wp-json/bcc/v1/cards/validator/some-node"],
+  ])("%s", (value, expected) => {
+    expect(scrubSentryEvent({ transaction: value }).transaction).toBe(expected);
+  });
+
+  it("leaves code paths and source lines alone, but not a page address used as a file name", () => {
+    const frame = {
+      filename: "app:///_next/static/chunks/app/(main)/(detail)/u/%5Bhandle%5D/post/%5Bshortcode%5D/page-1a2b.js",
+      abs_path: "webpack-internal:///./src/components/post/PostCard.tsx",
+      module: "components/post/PostCard",
+      context_line: 'import { PostCard } from "@/components/post/PostCard";',
+      pre_context: ["  const href = `/u/${handle}`;"],
+    };
+    const inline = { filename: "https://app.example/u/alice?x=1" };
+    const out = scrubSentryEvent({
+      exception: { values: [{ stacktrace: { frames: [frame, inline] } }] },
+      debug_meta: { images: [{ type: "sourcemap", code_file: frame.filename }] },
+    });
+    expect(out.exception.values[0]?.stacktrace.frames).toEqual([
+      frame,
+      { filename: "https://app.example/u/[handle]" },
+    ]);
+    expect(out.debug_meta.images[0]?.code_file).toBe(frame.filename);
+  });
+});
+
+describe("element labels and console text", () => {
+  const click = (message: string) =>
+    scrubSentryEvent({ breadcrumbs: [{ category: "ui.click", message }] }).breadcrumbs[0]?.message;
+
+  it("keeps only the type of the element", () => {
+    expect(click('body > div#x.y > button.w-[10px][aria-label="Approve alice"]')).toBe("button");
+    expect(click("a")).toBe("a");
+  });
+
+  it("never returns label text, even when a label looks like a selector", () => {
+    expect(click('div > button[aria-label="Approve > alice"]')).toBe(ELEMENT_OTHER);
+    expect(click("<unknown>")).toBe(ELEMENT_OTHER);
+  });
+
+  it("covers an element written out as text, whole or cut short", () => {
+    const out = scrubSentryEvent({
+      extra: { target: '[HTMLElement: div > img[alt="Avatar of [alice]"]]', cut: '[HTMLElement: a[title="ali...' },
+    });
+    expect(out.extra).toEqual({ target: "[HTMLElement: img]", cut: "[HTMLElement: a]" });
+  });
+
+  it("applies to interaction timings and to layout elements in a trace", () => {
+    const out = scrubSentryEvent({
+      contexts: { trace: { data: { "lcp.element": 'div > img[alt="alice"]', "cls.source.1": 'h1[title="alice"]' } } },
+      spans: [
+        { op: "ui.interaction.press", description: 'input[name="alice"]' },
+        { op: "resource.script", description: "https://app.example/_next/a.js" },
+      ],
+    });
+    expect(out.contexts.trace.data).toEqual({ "lcp.element": "img", "cls.source.1": "h1" });
+    expect(out.spans.map((s) => s.description)).toEqual(["input", "https://app.example/_next/a.js"]);
+  });
+
+  it("drops console breadcrumbs and keeps the others in order", () => {
+    const out = scrubSentryEvent({
+      breadcrumbs: [
+        { category: "navigation", data: { to: "/feed" } },
+        { category: "console", message: "wallet 0xabc" },
+        { category: "fetch", data: { url: "/x" } },
+      ],
+    });
+    expect(out.breadcrumbs.map((b) => b.category)).toEqual(["navigation", "fetch"]);
+  });
+});
+
+describe("scrubTraceHeader", () => {
+  it.each([
+    ["/u/:handle", "/u/[handle]"],
+    ["/u/alice", "/u/[handle]"],
+    ["/feed", "/feed"],
+    ['button[aria-label="Approve alice"]', undefined],
+  ])("%s", (transaction, expected) => {
+    const header = { transaction, trace_id: "t" };
+    scrubTraceHeader(header);
+    expect(header.transaction).toBe(expected);
+    expect(header.trace_id).toBe("t");
+  });
+});
+
 describe("bounded walk (#322 review)", () => {
   it("fails closed past the depth limit: the deep subtree is replaced, not passed on", () => {
     let deep: Record<string, unknown> = { url: "/reset-password?key=" + KEY };
@@ -187,6 +286,7 @@ const requestDataIntegration = vi.hoisted(() =>
 );
 vi.mock("@sentry/nextjs", () => ({
   init,
+  getClient: () => undefined,
   requestDataIntegration,
   captureRouterTransitionStart: vi.fn(),
   captureRequestError: vi.fn(),
@@ -219,6 +319,27 @@ describe("each Sentry config runs the scrubber", () => {
   });
 
   it.each([
+    ["browser", () => import("@/instrumentation-client")],
+    ["server", () => import("../../../sentry.server.config")],
+    ["edge", () => import("../../../sentry.edge.config")],
+  ])("%s: an event the filter cannot read is replaced, and a trace is not sent", async (_name, load) => {
+    await load();
+    const opts = init.mock.calls[0]?.[0] as Hooks;
+    const unreadable = {
+      message: PT,
+      extra: {
+        get value(): string {
+          throw new Error(PT);
+        },
+      },
+    };
+    const sent = JSON.stringify(opts.beforeSend(unreadable, {}));
+    expect(sent).toContain(FILTER_FAILED);
+    expect(sent).not.toContain(PT);
+    expect(opts.beforeSendTransaction(unreadable, {})).toBeNull();
+  });
+
+  it.each([
     ["server", () => import("../../../sentry.server.config")],
     ["edge", () => import("../../../sentry.edge.config")],
   ])("%s: never collects request cookies or the body", async (_name, load) => {
@@ -228,6 +349,8 @@ describe("each Sentry config runs the scrubber", () => {
     expect(rd?.options).toMatchObject({ include: { cookies: false, data: false } });
   });
 
+  // The trace-header hooks run in the real SDKs: scrub-real-server.test.ts and
+  // scrub-real-edge.test.ts.
   it("edge sends no request headers either (minimal data)", async () => {
     await import("../../../sentry.edge.config");
     const opts = init.mock.calls[0]?.[0] as Hooks;

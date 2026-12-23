@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * DisputesPanel — paper sheet listing disputes the member has opened
+ * DisputesPanel — panel listing disputes the member has opened
  * against downvotes on pages they own. Status pill on the left
  * (open/resolved/dismissed via data-status), subject + body in the
  * middle, time on the right.
@@ -19,6 +19,7 @@ import type { ReactNode } from "react";
 
 import { useUserDisputes } from "@/hooks/useUserActivity";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
+import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { MemberDispute } from "@/lib/api/types";
 
@@ -31,10 +32,10 @@ export function DisputesPanel({ handle }: DisputesPanelProps) {
 
   if (query.isPending) {
     return (
-      <article className="bcc-paper">
-        <Header />
-        <div className="px-8 py-12">
-          <p className="bcc-mono text-ink-soft">Loading disputes…</p>
+      <article className="bcc-panel">
+        <PanelTitle>Disputes opened</PanelTitle>
+        <div className="py-8 text-center">
+          <p className="bcc-mono text-bcc-text-secondary">Loading disputes…</p>
         </div>
       </article>
     );
@@ -43,7 +44,6 @@ export function DisputesPanel({ handle }: DisputesPanelProps) {
   const failure = query.isError ? (
     <ProfileReadFailure
       error={query.error}
-      surface="paper"
       /* §γ — copy is keyed on err.code; never render err.message. */
       message={humanizeCode(
         query.error,
@@ -64,42 +64,25 @@ export function DisputesPanel({ handle }: DisputesPanelProps) {
   // refused refresh keeps the old whole-panel state rather than stale rows.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
     return (
-      <article className="bcc-paper">
-        <Header />
-        <div className="px-8 py-12">{failure}</div>
+      <article className="bcc-panel">
+        <PanelTitle>Disputes opened</PanelTitle>
+        <div className="py-8">{failure}</div>
       </article>
     );
   }
 
   // A failed REFRESH keeps what loaded; the recovery sits under the header.
-  const notice = query.isRefetchError ? <div className="px-8">{failure}</div> : null;
+  const notice = query.isRefetchError ? <div>{failure}</div> : null;
 
   if (query.data.hidden) {
     return (
-      <article className="bcc-paper">
-        <Header />
+      <article className="bcc-panel">
+        <PanelTitle>Disputes opened</PanelTitle>
         {notice}
-        <div className="px-8 py-12">
-          <p
-            className="bcc-mono mb-3 text-bcc-text-safety"
-            style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-          >
-            PRIVATE
-          </p>
-          <h4
-            className="bcc-stencil text-ink"
-            style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-          >
-            Disputes are hidden.
-          </h4>
-          <p
-            className="font-serif italic text-ink-soft"
-            style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-          >
-            This member has chosen to keep their dispute history off the
-            public page. The record persists.
-          </p>
-        </div>
+        <PanelEmpty
+          heading="Disputes are hidden."
+          hint="This member has chosen to keep their dispute history off the public page. The record persists."
+        />
       </article>
     );
   }
@@ -121,39 +104,44 @@ function DisputesPanelStatic({
   notice: ReactNode;
 }) {
   return (
-    <article className="bcc-paper">
-      <Header />
+    <article className="bcc-panel">
+      <PanelTitle>Disputes opened</PanelTitle>
       {notice}
 
       {disputes.length === 0 ? (
-        notice === null ? <DisputesEmpty /> : null
+        notice === null ? (
+          <PanelEmpty
+            heading="No disputes opened"
+            hint="When a downvote on a page you own looks invalid, you open a dispute — the community votes on the case and decides. Filed disputes land here, open or resolved."
+          />
+        ) : null
       ) : (
         <ul>
           {disputes.map((dispute) => (
             <li
               key={dispute.id}
-              className="grid grid-cols-[auto_1fr_auto] items-start gap-4 border-b border-dashed border-ink/20 px-5 py-4 last:border-b-0"
+              className="grid grid-cols-[auto_1fr_auto] items-start gap-4 border-b border-dashed border-bcc-border py-4 last:border-b-0 last:pb-0"
             >
               <span className="bcc-pill mt-1" data-status={dispute.status}>
                 {dispute.status_label}
               </span>
-              <div className="font-serif text-ink" style={{ fontSize: "13.5px", lineHeight: 1.4 }}>
+              <div className="font-serif text-bcc-text" style={{ fontSize: "13.5px", lineHeight: 1.4 }}>
                 <strong
-                  className="bcc-stencil block text-ink"
+                  className="bcc-stencil block text-bcc-text"
                   style={{ fontSize: "15px", letterSpacing: "0.02em", marginBottom: "4px", fontWeight: 800 }}
                 >
                   {dispute.subject}
                 </strong>
                 {dispute.body}
                 <em
-                  className="bcc-mono mt-2 block text-ink-ghost"
+                  className="bcc-mono mt-2 block text-bcc-text-secondary"
                   style={{ fontSize: "8.5px", letterSpacing: "0.16em", fontStyle: "normal" }}
                 >
                   {dispute.scope_label}
                 </em>
               </div>
               <span
-                className="bcc-mono text-ink-ghost"
+                className="bcc-mono text-bcc-text-secondary"
                 style={{ fontSize: "9px", letterSpacing: "0.12em" }}
               >
                 {dispute.posted_at_label}
@@ -163,51 +151,5 @@ function DisputesPanelStatic({
         </ul>
       )}
     </article>
-  );
-}
-
-function Header() {
-  return (
-    <header className="bcc-paper-head">
-      <h3 className="bcc-stencil" style={{ fontSize: "16px", letterSpacing: "0.18em" }}>
-        Disputes opened
-      </h3>
-      <span className="bcc-mono text-weld" style={{ fontSize: "9px" }}>
-        FILED AGAINST DOWNVOTES
-      </span>
-    </header>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────
-// DisputesEmpty — paper-sheet empty state. Disputes are a heavy
-// instrument; the copy is sober rather than encouraging — we don't
-// want to read like we're rooting for the user to file one.
-// ──────────────────────────────────────────────────────────────────────
-
-function DisputesEmpty() {
-  return (
-    <div className="px-8 py-12">
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        NONE ON FILE
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        No disputes opened.
-      </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        When a downvote on a page you own looks invalid, you open a
-        dispute &mdash; the community votes on the case and decides.
-        Filed disputes land here, open or resolved.
-      </p>
-    </div>
   );
 }

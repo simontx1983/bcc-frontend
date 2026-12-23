@@ -23,11 +23,14 @@ import { tokenFromSession } from "@/lib/api/client";
 import { isProfilePrivate } from "@/lib/api/errors";
 import { getUser } from "@/lib/api/user-endpoints";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
-import { presentationName } from "@/lib/format";
+import { presentationTitle } from "@/lib/format";
 import { canonicalProfilePath } from "@/lib/seo/canonical-profile-path";
-import { isIndexableEnvironment, isIndexableProfile } from "@/lib/seo/indexing";
+import { EMPTY_PAGE_ROBOTS } from "@/lib/seo/empty-pages";
+import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
+import { memberSubpageDescription } from "@/lib/profile/member-search-text";
 
-export type MemberSubpage = "about" | "blogs" | "reviews";
+/** "about/edit" is owner-only; its page does the gating (see that page). */
+export type MemberSubpage = "about" | "about/edit" | "blogs" | "reviews";
 
 export type MemberSubpageLoad =
   | {
@@ -80,8 +83,19 @@ export async function loadMemberSubpage(
 }
 
 /**
+ * Whether the profile says this sub-page has nothing on it. Exactly 0: an
+ * absent count (an older backend) is not an answer.
+ */
+function isEmptySubpage(profile: MemberProfile, subpage: MemberSubpage): boolean {
+  if (subpage === "reviews") return profile.counts?.reviews_received === 0;
+  if (subpage === "blogs") return profile.counts?.blog_posts_written === 0;
+  return false;
+}
+
+/**
  * Metadata for a sub-page, on the same anon read and the same two
- * fail-closed index gates as the profile page.
+ * fail-closed index gates as the profile page. A member who may be indexed
+ * still keeps an empty Reviews or Blogs page out of search.
  */
 export async function memberSubpageMetadata(
   handle: string,
@@ -95,32 +109,38 @@ export async function memberSubpageMetadata(
     });
   } catch (err) {
     // Only a real 404 may say "not found" — a 503, a denial or a network
-    // failure gets a neutral title rather than a false claim.
+    // failure gets a neutral title rather than a false claim. Every failure
+    // head is noindex: the private and denied states render as HTTP 200
+    // (see the profile page's generateMetadata).
     return {
       title: isProfilePrivate(err)
-        ? "Private profile · Blue Collar Crypto"
+        ? "Private profile"
         : err instanceof BccApiError && err.status === 404
-          ? "Profile not found · Blue Collar Crypto"
-          : "Profile · Blue Collar Crypto",
+          ? "Profile not found"
+          : "Profile",
+      robots: { index: false, follow: false },
     };
   }
 
-  const name = presentationName(profile);
+  const name = presentationTitle(profile);
   const title = `${titlePrefix} ${name}`;
-  const bio = profile.bio.trim();
-  const description =
-    bio !== ""
-      ? bio
-      : `${name} on the Floor — trust, identity, and reputation for crypto operators.`;
+  // The owner's edit form is no page of its own to a search engine: it
+  // reads as the page it edits.
+  const description = memberSubpageDescription(profile, subpage === "about/edit" ? "about" : subpage);
   const canonical = `/u/${encodeURIComponent(profile.handle)}/${subpage}`;
+  // The server's own answer (v1.228), never `flags` (empty for non-owners).
   const indexable =
-    isIndexableEnvironment() && isIndexableProfile(profile.flags);
+    isIndexableEnvironment() && profileIsIndexable(profile);
 
   return {
     title,
     description,
     alternates: { canonical },
-    ...(indexable ? {} : { robots: { index: false, follow: false } }),
+    ...(!indexable
+      ? { robots: { index: false, follow: false } }
+      : isEmptySubpage(profile, subpage)
+        ? { robots: EMPTY_PAGE_ROBOTS }
+        : {}),
     openGraph: { title, description, url: canonical, type: "profile" },
     twitter: { card: "summary", title, description },
   };

@@ -24,7 +24,9 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, mapAnonSeed, type AnonSeed } from "@/lib/api/anon-seed";
 import {
+  ACTIVITY_PAGE_SIZE,
   getAlbumPhotos,
   getUserActivity,
   getUserAlbums,
@@ -50,7 +52,6 @@ import type {
 } from "@/lib/api/types";
 
 const DEFAULT_PER_PAGE = 20;
-const ACTIVITY_PAGE_SIZE = 20;
 
 export const USER_REVIEWS_QUERY_KEY_ROOT = ["users", "reviews"] as const;
 export const USER_DISPUTES_QUERY_KEY_ROOT = ["users", "disputes"] as const;
@@ -84,7 +85,15 @@ export function useUserDisputes(handle: string, page: number = 1) {
   });
 }
 
-export function useUserActivity(handle: string) {
+/**
+ * The first Activity page as the server read it for a signed-out visitor,
+ * with how old the shared copy is (`lib/api/anon-seed`). There is none for
+ * a profile a guest may not see: the server's read is refused, so the page
+ * passes no seed and the panel reads as it always did.
+ */
+export type UserActivitySeed = AnonSeed<FeedResponse>;
+
+export function useUserActivity(handle: string, seed?: UserActivitySeed) {
   return useInfiniteQuery<
     FeedResponse,
     BccApiError,
@@ -101,6 +110,7 @@ export function useUserActivity(handle: string) {
     retry: retryUnlessProfilePrivate,
     enabled: handle !== "",
     staleTime: 30_000,
+    ...anonSeedQueryOptions(mapAnonSeed(seed, (data) => ({ pages: [data], pageParams: [null] }))),
   });
 }
 

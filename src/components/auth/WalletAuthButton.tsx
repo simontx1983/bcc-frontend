@@ -34,16 +34,18 @@
 import { CheckCircle2, ChevronDown } from "lucide-react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   getPublicWalletNonce,
   walletSignup,
 } from "@/lib/api/auth-endpoints";
+import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
 import { BccApiError } from "@/lib/api/types";
 import {
   groupedWalletChains,
   findWalletChain,
+  resolveWalletChainSlug,
   type WalletChainType,
 } from "@/lib/wallet/chain-catalog";
 import {
@@ -51,8 +53,10 @@ import {
   humanizeWalletProviderError,
   signWalletChallenge,
   walletHintFor,
+  walletInstallUrl,
   type WalletConnection,
 } from "@/lib/wallet/dispatch";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 
 // ─────────────────────────────────────────────────────────────────────
 // Chain options — full catalog of providers BCC has signing flows for
@@ -61,8 +65,7 @@ import {
 // see provider context at a glance.
 // ─────────────────────────────────────────────────────────────────────
 
-const GROUPED_CHAINS = groupedWalletChains();
-const DEFAULT_SLUG = GROUPED_CHAINS[0]?.options[0]?.slug ?? "ethereum";
+const DEFAULT_SLUG = groupedWalletChains()[0]?.options[0]?.slug ?? "ethereum";
 
 // Stable error-code → user copy mapping. §γ: anything unmapped falls
 // through to generic copy, never the server's raw err.message.
@@ -137,13 +140,20 @@ export interface WalletAuthButtonProps {
 }
 
 export function WalletAuthButton(props: WalletAuthButtonProps) {
-  const [chainSlug, setChainSlug] = useState<string>(() =>
+  // The options: the signing catalog narrowed by GET /chains, never
+  // waiting on it (hooks/useWalletChainGroups.ts).
+  const { data: chainGroups } = useWalletChainGroups();
+  const [pickedSlug, setPickedSlug] = useState<string>(() =>
     props.initialChainSlug !== undefined && findWalletChain(props.initialChainSlug) !== undefined
       ? props.initialChainSlug
       : DEFAULT_SLUG,
   );
+  // A chain the server turns off after it was picked is not signed for.
+  const chainSlug = resolveWalletChainSlug(chainGroups, pickedSlug);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The chain type whose wallet wasn't installed, for the phone step. */
+  const [notInstalled, setNotInstalled] = useState<WalletChainType | null>(null);
   /** Which of a sign-up's two prompts is running; 0 when none is. */
   const [step, setStep] = useState<0 | 1 | 2>(0);
   /** Set once a sign-up created the account but signing in did not finish. */
@@ -166,11 +176,14 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
   }, [unfinishedSeq]);
 
   const selectedChain = findWalletChain(chainSlug);
+  /** The "SIGNS WITH …" line describes the chain select (B-09). */
+  const walletHintId = useId();
   const isSignup = props.mode === "signup";
   const buttonLabel = isSignup ? "Sign up with wallet" : "Sign in with wallet";
 
   async function run() {
     setError(null);
+    setNotInstalled(null);
 
     if (selectedChain === undefined) {
       setError("Pick a supported chain.");
@@ -211,10 +224,9 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
     } catch (err) {
       if (progress.created !== null) {
         markUnfinished(progress.created, err);
-      } else if (isSignup && emailRefused(err, props)) {
-        setError(EMAIL_REFUSED_COPY);
       } else {
-        setError(humanizeError(err));
+        setError((isSignup ? emailSignupErrorCopy(err, props) : null) ?? humanizeError(err));
+        setNotInstalled(walletInstallUrl(err) !== null ? chainType : null);
       }
     } finally {
       setPending(false);
@@ -291,11 +303,12 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
               <select
                 id="wallet-chain"
                 value={chainSlug}
-                onChange={(e) => setChainSlug(e.target.value)}
+                onChange={(e) => setPickedSlug(e.target.value)}
                 disabled={pending || props.disabled === true}
+                aria-describedby={selectedChain !== undefined ? walletHintId : undefined}
                 className="bcc-auth-input bcc-auth-select"
               >
-                {GROUPED_CHAINS.map((group) => (
+                {chainGroups.map((group) => (
                   <optgroup key={group.chainType} label={group.label} style={{
                       background: "var(--bcc-primary)",
                       fontWeight: "bold",
@@ -334,11 +347,14 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
             </p>
           )}
 
+          {/* The chain select's description, read with it. It was a live
+              region, so a screen reader repeated it on every page load and
+              chain change (B-09). */}
           {selectedChain !== undefined && (
             <p
+              id={walletHintId}
               className="bcc-mono"
               style={{ textAlign: "center", fontSize: 10, letterSpacing: "0.18em", color: "var(--bcc-text-secondary)" }}
-              aria-live="polite"
             >
               {walletHintFor(selectedChain.chainType)}
             </p>
@@ -347,6 +363,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
           {error !== null && (
             <p role="alert" className="bcc-auth-error">{error}</p>
           )}
+          {notInstalled !== null && <OpenInWalletApp chainType={notInstalled} />}
         </div>
       )}
 
@@ -461,19 +478,24 @@ async function signInWithFreshSignature(
 }
 
 /**
- * F-263 (M23): a sign-up that sent an email and got `bcc_invalid_request`
- * back was refused for that address (the server checks it with WordPress's
- * is_email, which is stricter than the browser). "Wallet request was
- * malformed" pointed nowhere; this points at the field.
+ * F-263 (M23): two refusals can be about the email once a sign-up sends one,
+ * and in both the code alone doesn't say so. The copy names the email without
+ * claiming it is the cause.
+ *
+ *   - bcc_invalid_request: the address (the server's is_email is stricter
+ *     than the browser), or a signature request that expired.
+ *   - bcc_conflict: the email or the handle is taken. Same words as the
+ *     password form on /signup.
  */
-const EMAIL_REFUSED_COPY = "Check the email above. It doesn't look like a complete address.";
+const EMAIL_SIGNUP_ERROR_COPY: Record<string, string> = {
+  bcc_invalid_request: "Sign-up didn't go through. Check the email above, then try again.",
+  bcc_conflict:        "That handle or email is already taken.",
+};
 
-function emailRefused(err: unknown, props: WalletAuthButtonProps): boolean {
-  return (
-    err instanceof BccApiError &&
-    err.code === "bcc_invalid_request" &&
-    (props.email ?? "").trim() !== ""
-  );
+/** The copy above, or null when no email was sent or the refusal is another one. */
+function emailSignupErrorCopy(err: unknown, props: WalletAuthButtonProps): string | null {
+  if (!(err instanceof BccApiError) || (props.email ?? "").trim() === "") return null;
+  return EMAIL_SIGNUP_ERROR_COPY[err.code] ?? null;
 }
 
 function humanizeError(err: unknown): string {

@@ -37,6 +37,7 @@ import {
 } from "@/components/groups/membership-gate";
 import { Avatar } from "@/components/identity/Avatar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useMembers } from "@/hooks/useMembers";
@@ -148,7 +149,7 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No one is waiting to join.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
             <JoinRequestRow key={item.id} groupId={groupId} item={item} onDone={setDone} />
           ))}
@@ -176,9 +177,24 @@ function JoinRequestRow({
 }) {
   const router = useRouter();
   const name = displayName(item.display_name, item.handle);
-  const approve = useApproveJoinRequestMutation();
-  const deny = useDenyJoinRequestMutation();
   const [confirmingDeny, setConfirmingDeny] = useState(false);
+  // Success callbacks live on the hooks, not on mutate(): TanStack skips a
+  // mutate() callback when the observer has no listener yet, which happens
+  // if the tap lands before this row's subscription effect runs.
+  const approve = useApproveJoinRequestMutation({
+    onSuccess: () => {
+      onDone(`${name} is now a member.`);
+      // The page's request count and roster are server-rendered.
+      router.refresh();
+    },
+  });
+  const deny = useDenyJoinRequestMutation({
+    onSuccess: () => {
+      setConfirmingDeny(false);
+      onDone(`Request from ${name} denied.`);
+      router.refresh();
+    },
+  });
   const busy = approve.isPending || deny.isPending;
 
   return (
@@ -191,16 +207,7 @@ function JoinRequestRow({
           onClick={() => {
             approve.reset();
             deny.reset();
-            approve.mutate(
-              { groupId, userId: item.id },
-              {
-                onSuccess: () => {
-                  onDone(`${name} is now a member.`);
-                  // The page's request count and roster are server-rendered.
-                  router.refresh();
-                },
-              },
-            );
+            approve.mutate({ groupId, userId: item.id });
           }}
           aria-label={`Approve ${name}`}
           className={PRIMARY_BUTTON}
@@ -237,16 +244,7 @@ function JoinRequestRow({
           pending={deny.isPending}
           onConfirm={() => {
             deny.reset();
-            deny.mutate(
-              { groupId, userId: item.id },
-              {
-                onSuccess: () => {
-                  setConfirmingDeny(false);
-                  onDone(`Request from ${name} denied.`);
-                  router.refresh();
-                },
-              },
-            );
+            deny.mutate({ groupId, userId: item.id });
           }}
           onCancel={() => {
             deny.reset();
@@ -279,7 +277,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No outstanding invitations.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
             <OutstandingInviteRow key={item.id} groupId={groupId} item={item} />
           ))}
@@ -328,7 +326,7 @@ function InvitePicker({ groupId }: { groupId: number }) {
           onChange={(e) => setInput(e.target.value)}
           aria-describedby={hintId}
           autoComplete="off"
-          className="min-h-[44px] border border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text outline-none focus:border-bcc-accent"
+          className="min-h-[44px] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 text-bcc-text focus:border-bcc-accent"
         />
       </label>
       <p id={hintId} className="bcc-mono text-[10px] leading-snug text-bcc-text-secondary">
@@ -345,7 +343,7 @@ function InvitePicker({ groupId }: { groupId: number }) {
         ) : people.length === 0 ? (
           <p className="font-serif text-bcc-text-secondary">No members match.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+          <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
             {people.map((m) => (
               <InviteCandidateRow
                 key={m.id}
@@ -384,7 +382,8 @@ function InviteCandidateRow({
   invited: boolean;
   onInvited: (name: string) => void;
 }) {
-  const invite = useInviteToGroupMutation();
+  // On the hook, not on mutate() (see JoinRequestRow).
+  const invite = useInviteToGroupMutation({ onSuccess: () => onInvited(name) });
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
       <PersonCell handle={handle} name={name} avatarUrl={avatarUrl} meta={`@${handle}`} />
@@ -393,7 +392,7 @@ function InviteCandidateRow({
         disabled={invite.isPending || invited}
         onClick={() => {
           invite.reset();
-          invite.mutate({ groupId, userId }, { onSuccess: () => onInvited(name) });
+          invite.mutate({ groupId, userId });
         }}
         aria-label={invited ? `Invited ${name}` : `Invite ${name}`}
         className={PRIMARY_BUTTON}
@@ -442,7 +441,7 @@ function OutstandingInviteRow({ groupId, item }: { groupId: number; item: GroupO
 // ──────────────────────────────────────────────────────────────────────
 
 const PRIMARY_BUTTON =
-  "bcc-mono inline-flex min-h-[44px] items-center border-2 border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text hover:border-bcc-border-strong disabled:opacity-60";
+  "bcc-mono inline-flex min-h-[44px] items-center border-2 rounded-bcc-md border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text hover:border-bcc-border-strong disabled:opacity-60";
 const QUIET_BUTTON =
   "bcc-mono inline-flex min-h-[44px] items-center px-3 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-60";
 
@@ -507,7 +506,7 @@ function MoreButton({
         if (!isFetchingNextPage) onMore();
       }}
       disabled={isFetchingNextPage}
-      className={`${PRIMARY_BUTTON} self-start`}
+      className={`${BUTTON_ROLE.quiet} self-start`}
     >
       {isFetchingNextPage ? "LOADING…" : "SHOW MORE"}
     </button>

@@ -30,6 +30,7 @@
 
 import { useEffect, useState } from "react";
 
+import { StepFooter } from "@/components/onboarding/StepFooter";
 import {
   useNotificationPrefs,
   useUpdateNotificationPrefs,
@@ -228,22 +229,26 @@ export function NotificationsStep({
         </div>
       </div>
 
-      <footer className="bcc-onb-foot">
-        <button type="button" className="bcc-onb-link" onClick={onBack} disabled={saving}>
-          ← Back
-        </button>
-        <div className="bcc-onb-foot-end">
-          {error !== null && (
-            <span role="alert" className="bcc-onb-err">{error}</span>
-          )}
+      {error !== null && (
+        <p role="alert" className="bcc-onb-err" style={{ marginTop: "14px" }}>{error}</p>
+      )}
+
+      <StepFooter
+        back={
+          <button type="button" className="bcc-onb-link" onClick={onBack} disabled={saving}>
+            ← Back
+          </button>
+        }
+        skip={
           <button type="button" className="bcc-onb-link" onClick={onDone} disabled={saving}>
             Skip
           </button>
-          <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={handleContinue} disabled={saving}>
-            {saving ? "Saving…" : "Continue"}
-          </button>
-        </div>
-      </footer>
+        }
+      >
+        <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" onClick={handleContinue} disabled={saving}>
+          {saving ? "Saving…" : "Continue"}
+        </button>
+      </StepFooter>
     </section>
   );
 }

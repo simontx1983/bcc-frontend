@@ -266,7 +266,7 @@ describe("a first-load failure is the only one that may replace the list", () =>
     mount();
 
     await waitFor(() =>
-      expect(screen.getByText("NOTHING POSTED YET")).toBeInTheDocument(),
+      expect(screen.getByText(/No announcements from Blacksmith Node yet/i)).toBeInTheDocument(),
     );
     expect(retryBtn()).toBeNull();
   });
@@ -431,5 +431,30 @@ describe("the archive does not hide its own failures", () => {
     );
     expect(screen.getByText(/temporarily unavailable/i)).toBeInTheDocument();
     expect(retryBtn()).not.toBeNull();
+  });
+});
+
+describe("the empty list's hint on a page nobody can claim", () => {
+  const HINT = /When the operator posts an update/;
+  const READ_ONLY = { can_create: { allowed: false }, can_manage: { allowed: false } } as never;
+
+  function show(noOperator: boolean) {
+    activeQueue([announcementListResponse([])]);
+    return render(
+      <QueryClientProvider client={client}>
+        <AnnouncementsPanel pageId={PAGE_ID} validatorName="Blacksmith Node" capabilities={READ_ONLY} noOperator={noOperator} />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("promises no operator, and keeps the heading", async () => {
+    show(true);
+    await screen.findByText("No announcements from Blacksmith Node yet.");
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it("is unchanged otherwise", async () => {
+    show(false);
+    expect(await screen.findByText(HINT)).toBeInTheDocument();
   });
 });

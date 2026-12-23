@@ -40,6 +40,7 @@ import {
 } from "@/hooks/useDisputes";
 import { USER_DISPUTES_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeCode } from "@/lib/api/errors";
 import {
   DISPUTE_REASON_MAX_LENGTH,
@@ -133,15 +134,14 @@ export function OpenDisputeModal({
       </header>
 
       {votesQuery.isPending && (
-        <div className="bcc-paper p-6">
-          <p className="bcc-mono text-ink-soft">Loading downvotes…</p>
+        <div className="bcc-panel p-6">
+          <p className="bcc-mono text-bcc-text-secondary">Loading downvotes…</p>
         </div>
       )}
 
       {votesQuery.isError && (
-        <div className="bcc-paper p-6">
+        <div className="bcc-panel p-6">
           <LoadFailure
-            surface="paper"
             /* §γ — copy is keyed on err.code; never render err.message. */
             message={humanizeCode(
               votesQuery.error,
@@ -158,12 +158,12 @@ export function OpenDisputeModal({
       )}
 
       {votesQuery.isSuccess && downvotes.length === 0 && (
-        <div className="bcc-paper p-6 text-center">
-          <p className="bcc-mono mb-2 text-ink-ghost">CLEAN SLATE</p>
-          <h4 className="bcc-stencil text-2xl text-ink">
+        <div className="bcc-panel p-6 text-center">
+          <p className="bcc-mono mb-2 text-bcc-text-secondary">CLEAN SLATE</p>
+          <h4 className="bcc-stencil text-2xl text-bcc-text">
             No downvotes to dispute.
           </h4>
-          <p className="mt-2 font-serif italic text-ink-soft">
+          <p className="mt-2 font-serif italic text-bcc-text-secondary">
             Only downvotes are disputable. Your page hasn&apos;t taken any.
           </p>
         </div>
@@ -286,7 +286,7 @@ export function OpenDisputeModal({
               type="button"
               onClick={onClose}
               disabled={submit.isPending}
-              className="bcc-mono rounded-sm px-4 py-2 text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
+              className={`${BUTTON_ROLE.quiet} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               CANCEL
             </button>
@@ -294,12 +294,7 @@ export function OpenDisputeModal({
               type="submit"
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
-              className={
-                "bcc-stencil rounded-sm px-5 py-2.5 text-[12px] tracking-[0.2em] transition " +
-                (canSubmit
-                  ? "bg-ink text-cardstock hover:bg-blueprint"
-                  : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-              }
+              className={buttonRoleClass("primary", !canSubmit)}
             >
               {submit.isPending ? "FILING…" : "OPEN DISPUTE"}
             </button>
@@ -336,23 +331,23 @@ function VoteOption({
       onClick={onSelect}
       disabled={disabled}
       className={
-        "bcc-paper w-full p-3 text-left transition " +
+        "bcc-panel w-full p-3 text-left transition " +
         (selected
-          ? "ring-2 ring-safety"
+          ? "border-bcc-accent bg-bcc-accent-subtle"
           : disabled
             ? "cursor-not-allowed opacity-50"
-            : "hover:ring-1 hover:ring-cardstock-edge")
+            : "hover:border-bcc-border-strong")
       }
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className="bcc-stencil text-ink">{vote.voter_name}</span>
-        <span className="bcc-mono text-ink-ghost">
+        <span className="bcc-stencil text-bcc-text">{vote.voter_name}</span>
+        <span className="bcc-mono text-bcc-text-secondary">
           weight {vote.weight.toFixed(2)}
           {disabled && " · ALREADY DISPUTED"}
         </span>
       </div>
       {vote.reason !== "" && (
-        <p className="mt-1 font-serif italic text-ink-soft">
+        <p className="mt-1 font-serif italic text-bcc-text-secondary">
           &ldquo;{vote.reason}&rdquo;
         </p>
       )}
@@ -381,7 +376,7 @@ function humanizeError(err: unknown): string {
       vote_no_longer_active:
         "That vote was removed before the dispute landed. Refresh and pick another.",
       dispute_subsystem_unhealthy:
-        "Dispute filing is temporarily unavailable. An operator has been notified.",
+        "Dispute filing is temporarily unavailable. Our team has been notified.",
       db_transient: "Connection blip — please try again.",
       bcc_rate_limited: "Too many dispute attempts — wait a moment.",
     },

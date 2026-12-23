@@ -67,19 +67,13 @@ function TagFeedViewData({ tag, onDenied }: { tag: string; onDenied: () => void 
 
 // ─────────────────────────────────────────────────────────────────────
 // Quiet empty tile — replaces DiscoverPanel for a tag with no posts.
-// Matches the feed's panel voice (bcc-panel + mono kicker + serif line).
+// Matches the feed's panel voice (bcc-panel + serif line).
 // ─────────────────────────────────────────────────────────────────────
 
 function TagFeedEmpty({ tag }: { tag: string }) {
   return (
     <div className="bcc-panel my-6 px-5 py-8 text-center">
-      <p
-        className="bcc-mono text-bcc-text-secondary"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        NOTHING ON FILE
-      </p>
-      <p className="font-serif italic text-bcc-text-secondary mt-3" style={{ fontSize: "15px" }}>
+      <p className="font-serif italic text-bcc-text-secondary" style={{ fontSize: "15px" }}>
         No posts tagged #{tag} yet.
       </p>
     </div>

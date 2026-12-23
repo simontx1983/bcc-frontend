@@ -44,6 +44,7 @@ import { useSearchParams } from "next/navigation";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TabRail } from "@/components/ui/TabRail";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
+import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
 import {
   SettingsDirtyProvider,
@@ -62,11 +63,11 @@ import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 
 import { ActivityPanel } from "./panels/ActivityPanel";
 import { BackingPanel } from "./panels/BackingPanel";
-import { ComingSoonPanel } from "./panels/ComingSoonPanel";
 import { DisputesPanel } from "./panels/DisputesPanel";
 import { GroupsPanel } from "./panels/GroupsPanel";
 import { PhotosPanel } from "./panels/PhotosPanel";
 import { ProfileEditPanel } from "./panels/ProfileEditPanel";
+import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewsPanel } from "./panels/ReviewsPanel";
 import { SetupPanel } from "./panels/SetupPanel";
 import { WatchingPanel } from "./panels/WatchingPanel";
@@ -124,7 +125,7 @@ const AccountSettingsPanel = dynamic(
  * Local TabKey supersets MemberTabCount["key"] with frontend-only
  * tabs that aren't yet part of the §9 Phase-4 tab metadata contract
  * (e.g. "photos" — placeholder slot for the upcoming media gallery,
- * shown as ComingSoonPanel until the server ships counts for it).
+ * a placeholder until the server ships counts for it).
  *
  * Caveat: when a server `tabs` prop is passed it REPLACES the default
  * list wholesale — FE-only tabs (photos/backing/setup/profile/blog)
@@ -420,10 +421,11 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
     key: "network",
     label: "Network",
     children: [
-      // Supporters is who stands behind this operator — a relationship, which
-      // is what this group is about. §J.6: the label is the genus term over
-      // vouches AND backings (contract v1.56), deliberately not named after
-      // either primitive. The `backing` key is unchanged.
+      // Who stands behind this member — a relationship, which is what this
+      // group is about. The panel lists vouches AND backings (contract
+      // v1.56); it was labelled with the genus term "Supporters" (§J.6)
+      // until Phillip's vocabulary (2026-11-24): "Vouches" everywhere.
+      // The `backing` key is unchanged, so deep links keep working.
       { key: "backing",   label: ATTESTATION_COPY.supporters_tab },
       // Direction is load-bearing and was previously buried inside one panel's
       // local state: `watching` → useUserFollowers (people watching this
@@ -545,10 +547,19 @@ export interface ProfileTabsProps {
   /**
    * Anonymous server-rendered first page of the Supporters roster, seeded
    * into React Query so a crawler gets real content instead of an empty
-   * skeleton. Undefined for authed viewers and whenever the server read
-   * failed — the panel then fetches client-side exactly as before.
+   * skeleton. A promise the page started without waiting for it; it
+   * resolves to `undefined` when the server read failed or ran past its
+   * deadline. Undefined for authed viewers and other tabs. Without a seed
+   * the panel fetches client-side exactly as before.
    */
-  rosterSeed?: RosterSeed | undefined;
+  rosterSeed?: Promise<RosterSeed | undefined> | undefined;
+  /**
+   * Anonymous server-rendered first page of the Activity wall, for a
+   * signed-out visitor who lands on it: a promise, as `rosterSeed`. It
+   * resolves to `undefined` when the server read failed, was refused or ran
+   * past its deadline. Undefined for authed viewers and other tabs.
+   */
+  activitySeed?: Promise<UserActivitySeed | undefined> | undefined;
   /**
    * Own-profile-only LIVE SHIFT data — passed through to the Activity
    * panel so the LivingHeader renders at the top for the owner.
@@ -567,7 +578,7 @@ export interface ProfileTabsProps {
   /**
    * Self-mirror payload for the owner. PR-11b: drives the Setup tab
    * RELIABILITY sub-tab. Fetched server-side in /u/[handle]/page.tsx
-   * via getMeReliability when isOwner, undefined otherwise. The
+   * via getMeReliability on an owner's direct Reliability link, undefined otherwise. The
    * sub-tab falls back to a soft "unavailable" state when missing.
    */
   reliability?: MeReliabilityResponse | undefined;
@@ -608,6 +619,7 @@ export function ProfileTabs({
   targetUserId,
   reputationScore,
   rosterSeed,
+  activitySeed,
   living,
   progression,
   profile,
@@ -627,8 +639,9 @@ export function ProfileTabs({
 
   // Every viewer — owner and visitor alike — lands on "activity"
   // (Figma Handoff v1 dev note 31, user-approved design). The trust
-  // headline now lives in the TrustHeader above the tabs, so the tab
-  // strip no longer has to carry it by opening on Supporters.
+  // headline lives in the member's header above the tabs
+  // (MemberDetailHeader), so the tab strip no longer has to carry it by
+  // opening on Supporters.
   const fallbackTab: TabKey = "activity";
   const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
   const [active, setActive] = useState<TabKey>(initialTab);
@@ -942,10 +955,14 @@ export function ProfileTabs({
               : {})}
         >
         {activeHidden && activeLeaf !== undefined ? (
-          <ComingSoonPanel
-            label={activeLeaf.label}
-            hint={`${displayName} has hidden their ${activeLeaf.label.toLowerCase()}.`}
-          />
+          <div className="bcc-panel">
+            <ProfilePrivateNotice
+              copy={{
+                heading: "This tab is hidden.",
+                detail: `${displayName} has chosen to hide it.`,
+              }}
+            />
+          </div>
         ) : (
           <>
             {effectiveActive === "profile"  && (
@@ -956,6 +973,7 @@ export function ProfileTabs({
                 handle={handle}
                 targetUserId={targetUserId}
                 reputationScore={reputationScore}
+                isOwner={isOwner}
                 rosterSeed={rosterSeed}
               />
             )}
@@ -964,9 +982,10 @@ export function ProfileTabs({
                 kind="user_profile"
                 cardId={targetUserId}
                 cardName={displayName}
+                isSelf={isOwner}
               />
             )}
-            {effectiveActive === "written"  && <ReviewsPanel handle={handle} />}
+            {effectiveActive === "written"  && <ReviewsPanel handle={handle} isSelf={isOwner} />}
             {effectiveActive === "disputes" && <DisputesPanel handle={handle} />}
             {/* Two leaves, one component, one direction each. `watching` is
                 Watchers because that is the sub-tab `?tab=watching` already
@@ -989,6 +1008,7 @@ export function ProfileTabs({
               <ActivityPanel
                 handle={handle}
                 isOwner={isOwner}
+                seed={activitySeed}
                 {...(living !== undefined ? { living } : {})}
                 {...(progression !== undefined ? { progression } : {})}
               />

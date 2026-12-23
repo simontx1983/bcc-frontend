@@ -4,7 +4,7 @@
  * #74 asked for two components to follow the theme; both had been deleted
  * as orphans (4379145). The live chrome — SiteHeader, LeftSidebar,
  * MobileNav, MainOffcanvas, and the theme picker (built four times:
- * SiteHeader popover, ThemeSwitcher, MainOffcanvas, LegalThemeToggle) — was
+ * SiteHeader popover, ThemeSwitcher, MainOffcanvas) — was
  * audited instead, in both themes and both accents, by computed style in
  * a real browser. Every failing pair fell into one of three shapes, and
  * each is pinned here by its mechanism rather than by a list of lines.
@@ -47,14 +47,12 @@ const CHROME = [
   "src/components/layout/nav/MobileNav.tsx",
   "src/components/layout/offcanvas/MainOffcanvas.tsx",
   "src/components/layout/ThemeSwitcher.tsx",
-  "src/components/legal/LegalThemeToggle.tsx",
 ] as const;
 
 const THEME_PICKERS = [
   "src/components/layout/SiteHeader.tsx",
   "src/components/layout/ThemeSwitcher.tsx",
   "src/components/layout/offcanvas/MainOffcanvas.tsx",
-  "src/components/legal/LegalThemeToggle.tsx",
 ] as const;
 
 function rule(selectorLine: string): string {

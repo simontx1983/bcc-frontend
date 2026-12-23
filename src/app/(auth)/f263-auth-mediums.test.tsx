@@ -9,7 +9,6 @@
  *      onboarding's "Secure your account" step under the NEW account's
  *      scope, as /login's prompt does. A malformed one holds the button,
  *      including "a@b", which the browser accepts and the server refuses.
- *      (Its own PR, held until bcc-trust #717 is in production.)
  * M30  /verify-email: an already-verified address was a dead end. By code
  *      (the only path the server answers bcc_already_verified on) it is now
  *      its own card with Sign in. By link the server can't tell a used
@@ -33,6 +32,7 @@ type StubProps = {
   email?: string;
   initialChainSlug?: string;
   disabled?: boolean;
+  onStart?: () => void;
   onSuccess: () => void;
   onWalletNotLinked?: (chainSlug: string) => void;
 };
@@ -75,9 +75,17 @@ vi.mock("@/components/auth/WalletAuthButton", () => ({
     }
     h.lastSignupProps = props;
     return (
-      <button type="button" disabled={props.disabled} onClick={() => props.onSuccess()}>
-        Stub wallet signup succeeds
-      </button>
+      <>
+        <button type="button" disabled={props.disabled} onClick={() => { props.onStart?.(); props.onSuccess(); }}>
+          Stub wallet signup succeeds
+        </button>
+        <button type="button" disabled={props.disabled} onClick={() => props.onStart?.()}>
+          Stub wallet signup creates the account only
+        </button>
+        <button type="button" onClick={() => props.onSuccess()}>
+          Stub finish signing in
+        </button>
+      </>
     );
   },
 }));
@@ -150,7 +158,7 @@ describe("M23 — /signup's wallet path keeps the email typed on the page", () =
     const { email } = signupPage();
     fireEvent.change(email, { target: { value: "  jo@example.com " } });
     expect(h.lastSignupProps?.email).toBe("jo@example.com");
-    expect(screen.getByText(/An email typed above becomes your recovery email\./)).toBeInTheDocument();
+    expect(screen.getByText(/An email typed above becomes your recovery email once you confirm it\./)).toBeInTheDocument();
   });
 
   it("passes no email when none was typed", () => {
@@ -168,6 +176,17 @@ describe("M23 — /signup's wallet path keeps the email typed on the page", () =
     expect(window.sessionStorage.getItem(RECOVERY_KEY_FOR_7)).toBe("jo@example.com");
     // Never the URL.
     expect(h.replace.mock.calls[0]?.[0]).toBe("/onboarding");
+  });
+
+  it("signing in finished later: onboarding gets the email the sign-up sent, not one typed since", async () => {
+    const { email } = signupPage();
+    fireEvent.change(email, { target: { value: "jo@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Stub wallet signup creates the account only" }));
+    fireEvent.change(email, { target: { value: "other@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Stub finish signing in" }));
+
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/onboarding"));
+    expect(window.sessionStorage.getItem(RECOVERY_KEY_FOR_7)).toBe("jo@example.com");
   });
 
   it("stores nothing when no email was typed, and still goes to /onboarding", async () => {
@@ -197,6 +216,7 @@ describe("M23 — /signup's wallet path keeps the email typed on the page", () =
     fireEvent.change(email, { target: { value: "" } });
     expect(h.lastSignupProps?.disabled).not.toBe(true);
   });
+
   it("an address with no dot in its domain (a@b) holds the button too: the server refuses it", () => {
     const { email } = signupPage();
     fireEvent.change(email, { target: { value: "jo@example" } });

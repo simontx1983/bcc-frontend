@@ -114,7 +114,7 @@ export function PostBackButton() {
       : "sticky top-[72px] z-30 mb-3 w-fit";
 
   const buttonClass =
-    "group flex items-center shadow-sm motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out hover:text-[var(--bcc-accent)] " +
+    "group flex items-center shadow-sm motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out hover:text-[var(--bcc-accent-text)] " +
     (mobileBar
       ? "h-[var(--bcc-header-h)] w-full justify-start rounded-none border-x-0 border-b border-t-0 pl-4"
       : collapsed

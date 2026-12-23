@@ -19,6 +19,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { PANEL_LOAD_MORE } from "@/components/ui/PanelParts";
+
 const PANEL_FILES = [
   "src/components/entity/panels/CardReviewsPanel.tsx",
   "src/components/entity/panels/CardWatchersPanel.tsx",
@@ -61,7 +63,8 @@ describe("44px minimum on every interactive control", () => {
       for (const region of regions) {
         expect(
           region.includes("min-h-[44px]") ||
-            region.includes('minHeight: "44px"'),
+            region.includes('minHeight: "44px"') ||
+            (region.includes("PANEL_LOAD_MORE") && PANEL_LOAD_MORE.includes("min-h-[44px]")),
           `a <button> in ${file} declares no 44px minimum: ${region.slice(0, 140)}`,
         ).toBe(true);
       }

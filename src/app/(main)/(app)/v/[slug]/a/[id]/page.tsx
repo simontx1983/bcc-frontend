@@ -31,6 +31,7 @@ import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { BccApiError } from "@/lib/api/types";
 import type { Card } from "@/lib/api/types";
+import { metaDescription } from "@/lib/seo/meta-description";
 
 interface PageProps {
   params: Promise<{ slug: string; id: string }>;
@@ -76,8 +77,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return {
       title: `${announcement.title} — ${card.name}`,
       // The summary is operator-written and required, so it is the right
-      // description. The Markdown body never becomes metadata.
-      description: announcement.summary,
+      // description, cut to a description's length. The Markdown body
+      // never becomes metadata.
+      description: metaDescription(announcement.summary),
     };
   } catch {
     // Metadata must never break the page; the route itself decides 404.
@@ -106,12 +108,12 @@ export default async function AnnouncementDetailPage({ params }: PageProps) {
   }
 
   return (
-    <main className="mx-auto mt-10 max-w-[1440px] px-4 pb-20 sm:px-7">
+    <div className="mx-auto mt-10 max-w-[1440px] px-4 pb-20 sm:px-7">
       <AnnouncementDetailView
         announcement={announcement}
         validatorName={card.name}
         viewerAuthed={session !== null}
       />
-    </main>
+    </div>
   );
 }

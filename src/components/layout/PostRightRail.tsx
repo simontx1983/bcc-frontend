@@ -6,11 +6,9 @@
  * `/post/[id]` registers its author + id. Composes:
  *   - the author card (same component as the avatar hover card)
  *   - "more from this author" (dynamic; hides when there are none)
- *   - the ad slot
  */
 
 import { AuthorCard } from "@/components/identity/AuthorCard";
-import { AdCarousel } from "@/components/layout/AdCarousel";
 import { MoreFromAuthor } from "@/components/layout/MoreFromAuthor";
 import type { RightRailData } from "@/components/layout/RightRailContext";
 
@@ -50,7 +48,6 @@ export function PostRightRail({ author, feedId }: RightRailData) {
 
       <MoreFromAuthor handle={author.handle} authorName={authorName} excludeFeedId={feedId} />
 
-      <AdCarousel />
     </div>
   );
 }

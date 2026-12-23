@@ -7,12 +7,19 @@
  *
  *   <TourAutoStart tourId="home-feed" />
  *
- * All the "don't nag" guards live in useAutoStartTour.
+ * All the "don't nag" guards live in useAutoStartTour. It also
+ * declares the tour id it needs, which is what lets the seen-set ask the
+ * server (useToursSeen): a page without one makes no request.
  */
 
+import { useEffect } from "react";
+
+import { useTour } from "@/components/tour/useTour";
 import { useAutoStartTour } from "@/hooks/useAutoStartTour";
 
 export function TourAutoStart({ tourId, enabled = true }: { tourId: string; enabled?: boolean }) {
+  const { needSeen } = useTour();
+  useEffect(() => (enabled ? needSeen(tourId) : undefined), [enabled, needSeen, tourId]);
   useAutoStartTour(tourId, enabled);
   return null;
 }

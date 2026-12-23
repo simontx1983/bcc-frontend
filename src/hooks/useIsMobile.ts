@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /** The app's one mobile breakpoint — SiteHeader's search-bar-vs-icon
  * switch, the (detail) shell's chrome swap. Matches the mobile overlay's
@@ -14,12 +14,5 @@ const MOBILE_BREAKPOINT = 599;
  * for not needing server-side UA sniffing for a CSS-driven design.
  */
 export function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= MOBILE_BREAKPOINT);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-  return isMobile;
+  return useMediaQuery(`(max-width: ${MOBILE_BREAKPOINT}px)`);
 }

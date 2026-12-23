@@ -14,14 +14,16 @@
  * stale seed: a just-uploaded avatar and cover, and a just-saved bio,
  * showed as gone, and a typed bio was thrown away. Back now keeps all of
  * it; Skip still drops only the unsaved bio. Reuses the same mutation hooks and
- * size/type guards as the settings ProfileHero — this is a lean editor
- * on the `bcc-onb-*` page-chrome namespace, not the cardstock hero.
+ * photo preparation (lib/images, inside those hooks) as the settings
+ * ProfileHero — this is a lean editor on the `bcc-onb-*` page-chrome
+ * namespace, not the cardstock hero.
  */
 
 import Image from "next/image";
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { LandingReveal } from "@/components/landing/LandingReveal";
+import { StepFooter } from "@/components/onboarding/StepFooter";
 import { isPeepSoPlaceholder } from "@/components/identity/Avatar";
 import {
   useDeleteAvatar,
@@ -32,10 +34,9 @@ import {
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
 import { deriveInitials } from "@/lib/format/initials";
 import { isWpMediaUrl } from "@/lib/media";
+import { CARD_BIO_HINT } from "@/lib/copy/card";
+import { imageAccept, UnusableImageError } from "@/lib/images/prepare-image";
 
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-const COVER_MAX_BYTES = 5 * 1024 * 1024;
-const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 const BIO_MAX = 400;
 
 const ERROR_COPY: Record<string, string> = {
@@ -49,6 +50,13 @@ const ERROR_COPY: Record<string, string> = {
 function humanize(err: BccApiError | Error): string {
   if (err instanceof BccApiError) return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
   return "Something went wrong. Try again.";
+}
+
+/** A photo this browser couldn't get ready; anything else went to the server. */
+function humanizeUpload(err: BccApiError | Error, label: "Avatar" | "Cover photo"): string {
+  if (!(err instanceof UnusableImageError)) return humanize(err);
+  if (err.reason === "unreadable") return `${label} must be JPEG, PNG, or WebP.`;
+  return `${label} must be ${humanFileSize(err.maxBytes)} or smaller (yours is ${humanFileSize(err.fileBytes)}).`;
 }
 
 function humanFileSize(bytes: number): string {
@@ -111,17 +119,19 @@ export function IdentityStep({
     }));
     setError(null);
   };
-  const onMediaError = (err: BccApiError | Error) => setError(humanize(err));
 
   const uploadAvatar = useUploadAvatar({
     onSuccess: (updated) => onMediaSuccess(updated, true),
-    onError: onMediaError,
+    onError: (err) => setError(humanizeUpload(err, "Avatar")),
   });
   const removeAvatar = useDeleteAvatar({
     onSuccess: (updated) => onMediaSuccess(updated, false),
-    onError: onMediaError,
+    onError: (err) => setError(humanize(err)),
   });
-  const uploadCover = useUploadCover({ onSuccess: (updated) => onMediaSuccess(updated), onError: onMediaError });
+  const uploadCover = useUploadCover({
+    onSuccess: (updated) => onMediaSuccess(updated),
+    onError: (err) => setError(humanizeUpload(err, "Cover photo")),
+  });
   const updateBio = useUpdateBio();
 
   const busy =
@@ -133,21 +143,12 @@ export function IdentityStep({
   const hasAvatar = current.avatar_url !== "" && !isPeepSoPlaceholder(current.avatar_url);
   const hasCover = current.cover_photo_url !== null && current.cover_photo_url !== "";
 
-  function pick(
-    event: React.ChangeEvent<HTMLInputElement>,
-    maxBytes: number,
-    label: string,
-    fire: (file: File) => void,
-  ) {
+  function pick(event: React.ChangeEvent<HTMLInputElement>, upload: (file: File) => void) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (file === undefined) return;
     setError(null);
-    if (file.size > maxBytes) {
-      setError(`${label} must be ${humanFileSize(maxBytes)} or smaller (yours is ${humanFileSize(file.size)}).`);
-      return;
-    }
-    fire(file);
+    upload(file);
   }
 
   function handleContinue() {
@@ -198,7 +199,7 @@ export function IdentityStep({
               src={current.cover_photo_url ?? ""}
               alt=""
               fill
-              sizes="(max-width: 1080px) 100vw, 1024px"
+              sizes="(max-width: 760px) 100vw, 680px"
               style={{ objectFit: "cover", objectPosition: `${current.cover_photo_position.x}% ${current.cover_photo_position.y}%` }}
             />
           ) : hasCover ? (
@@ -210,10 +211,10 @@ export function IdentityStep({
           <input
             ref={coverInputRef}
             type="file"
-            accept={ACCEPT_IMAGES}
+            accept={imageAccept("cover")}
             className="hidden"
             disabled={busy}
-            onChange={(e) => pick(e, COVER_MAX_BYTES, "Cover photo", (f) => uploadCover.mutate(f))}
+            onChange={(e) => pick(e, (f) => uploadCover.mutate(f))}
           />
           <button
             type="button"
@@ -242,10 +243,10 @@ export function IdentityStep({
         <input
           ref={avatarInputRef}
           type="file"
-          accept={ACCEPT_IMAGES}
+          accept={imageAccept("avatar")}
           className="hidden"
           disabled={busy}
-          onChange={(e) => pick(e, AVATAR_MAX_BYTES, "Avatar", (f) => uploadAvatar.mutate(f))}
+          onChange={(e) => pick(e, (f) => uploadAvatar.mutate(f))}
         />
         <div style={{ display: "flex", gap: "10px", margin: "16px 0 0 4px", flexWrap: "wrap" }}>
           <button type="button" className="bcc-onb-mini-btn" disabled={busy} onClick={() => avatarInputRef.current?.click()}>
@@ -265,6 +266,7 @@ export function IdentityStep({
           </label>
           <textarea
             id="onb-bio"
+            aria-describedby="onb-bio-card-hint"
             className="bcc-onb-textarea"
             value={bio}
             maxLength={BIO_MAX}
@@ -272,9 +274,12 @@ export function IdentityStep({
             placeholder="What do you build, run, or watch? A line is plenty."
             onChange={(e) => setBio(e.target.value)}
           />
-          <p className="bcc-onb-note" style={{ marginTop: "6px", textAlign: "right" }}>
-            {bio.length}/{BIO_MAX}
-          </p>
+          <div className="flex items-baseline justify-between gap-3" style={{ marginTop: "6px" }}>
+            <p id="onb-bio-card-hint" className="bcc-onb-note">{CARD_BIO_HINT}</p>
+            <p className="bcc-onb-note" style={{ textAlign: "right" }}>
+              {bio.length}/{BIO_MAX}
+            </p>
+          </div>
         </div>
 
         {error !== null && (
@@ -282,29 +287,32 @@ export function IdentityStep({
         )}
       </div>
 
-      <footer className="bcc-onb-foot">
-        {/*
-          Back and Skip are NEVER gated on `busy`. A hung avatar or cover
-          upload used to freeze every control on the step, leaving no way
-          out. Media commits server-side on its own; navigating away does
-          not cancel an upload the server already accepted, and Skip
-          deliberately abandons only the UNSAVED bio draft.
+      {/*
+        Back and Skip are NEVER gated on `busy`. A hung avatar or cover
+        upload used to freeze every control on the step, leaving no way
+        out. Media commits server-side on its own; navigating away does
+        not cancel an upload the server already accepted, and Skip
+        deliberately abandons only the UNSAVED bio draft.
 
-          Continue stays gated — that one submits, and double-submitting a
-          bio is a real duplicate write.
-        */}
-        <button type="button" className="bcc-onb-link" onClick={onBack}>
-          ← Back
-        </button>
-        <div className="bcc-onb-foot-end">
+        Continue stays gated — that one submits, and double-submitting a
+        bio is a real duplicate write.
+      */}
+      <StepFooter
+        back={
+          <button type="button" className="bcc-onb-link" onClick={onBack}>
+            ← Back
+          </button>
+        }
+        skip={
           <button type="button" className="bcc-onb-link" onClick={handleSkip}>
             Skip
           </button>
-          <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" disabled={busy} onClick={handleContinue}>
-            {updateBio.isPending ? "Saving…" : "Continue"}
-          </button>
-        </div>
-      </footer>
+        }
+      >
+        <button type="button" className="bcc-onb-btn bcc-onb-btn-primary" disabled={busy} onClick={handleContinue}>
+          {updateBio.isPending ? "Saving…" : "Continue"}
+        </button>
+      </StepFooter>
     </section>
   );
 }

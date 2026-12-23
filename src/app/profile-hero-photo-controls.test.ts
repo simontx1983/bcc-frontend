@@ -61,18 +61,16 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { removeComments } from "@/app/source-comments.testing";
+
 const HERO = "src/components/settings/profile/ProfileHero.tsx";
 const MENU = "src/components/ui/ActionMenu.tsx";
 const HERO_SRC = readFileSync(resolve(process.cwd(), HERO), "utf-8");
 const MENU_SRC = readFileSync(resolve(process.cwd(), MENU), "utf-8");
 
-/** Strip block and line comments so prose can never satisfy a detector. */
-function stripComments(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-}
-
-const HERO_CODE = stripComments(HERO_SRC);
-const MENU_CODE = stripComments(MENU_SRC);
+/** Block and line comments deleted, so prose can never satisfy a detector. */
+const HERO_CODE = removeComments(HERO_SRC, HERO);
+const MENU_CODE = removeComments(MENU_SRC, MENU);
 const BOTH = `${HERO_CODE}\n${MENU_CODE}`;
 
 // ── detectors ────────────────────────────────────────────────────────────

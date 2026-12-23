@@ -11,15 +11,18 @@
  * Deep-link mode, two flavours, both skipping the member picker:
  *
  *   ?to_page=<id>&to_kind=validator  pins a validator PAGE
- *   ?to_user=<id>                    pins a MEMBER (the profile card's
+ *   ?to_handle=<handle>              pins a MEMBER (the profile card's
  *                                    Message action)
  *
  * The param is `to_page`, NOT `page` — `?page=N` is already the inbox
- * pagination convention and reusing it here would collide. `to_user` takes
- * a member card id, which IS the user id.
+ * pagination convention and reusing it here would collide. `to_handle`
+ * takes the member's handle, which is what GET /cards/member/:handle looks
+ * a member up by. The message itself is sent to the id on the card that
+ * comes back.
  *
- * Both ids go through `readPositiveIntParam`, which validates the WHOLE
- * string. A prefix parse would accept "1e9" as 1.
+ * `to_page` goes through `readPositiveIntParam` and `to_handle` through
+ * `readHandleParam`. Both validate the WHOLE string. A prefix parse would
+ * accept "1e9" as 1.
  *
  * Neither URL is authorization. The server re-runs the messaging policy on
  * every POST, so a hand-typed pin reaches the composer and is refused at
@@ -36,6 +39,22 @@
  * we render existing groups read-only but don't expose the
  * multi-recipient picker). PeepSo's native UI still creates groups
  * the old-fashioned way.
+ *
+ * F-319:
+ *  - M-me5: TO and MESSAGE were bare spans over placeholder-only fields,
+ *    so the fields had no name. MESSAGE is the textarea's label. TO names
+ *    the whole recipient section as a group (its search box, a picked
+ *    recipient's chip, or a pinned member loading), and the search box by
+ *    the same text: a <label for> pointed at the search box alone, which
+ *    isn't rendered while a chip or a loading pin shows.
+ *  - M-me6: a member pin showed nothing while it loaded, and a failure
+ *    other than a private profile fell back to the picker without a word.
+ *    The picker was open meanwhile, so a pin landing late replaced a
+ *    recipient the viewer had already picked. Now the pin says it is
+ *    loading and keeps the picker shut (as the validator pin does), says
+ *    when it failed, and a manual pick drops the pin for good. CHANGE
+ *    also clears the last send error, which belonged to the old recipient.
+ *  - Signed out, the page links to sign in and come back (?to_handle kept).
  */
 
 import type { Route } from "next";
@@ -50,6 +69,9 @@ import { useCardEntity } from "@/hooks/useCardEntity";
 import { useMembers } from "@/hooks/useMembers";
 import { useStartConversationMutation } from "@/hooks/useStartConversation";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
   MESSAGE_BODY_MAX_LENGTH,
   type Card,
@@ -60,7 +82,17 @@ import { resolveDmGate, type DmGate } from "@/lib/validators/messaging";
 const SEARCH_DEBOUNCE_MS = 250;
 const PER_PAGE = 12;
 
+/** The TO heading: names the recipient section and its search box (M-me5). */
+const TO_LABEL_ID = "new-message-to-label";
+/** The search box's own words, after TO (RA2's #372 nit). */
+const TO_SEARCH_HINT_ID = "new-message-to-search";
+/** The search box, so a click on the visible TO can focus it. */
+const TO_INPUT_ID = "new-message-to";
+
 /** Shown after a send that parked in the unclaimed-page queue. */
+/** The link after the queued confirmation (F-319 L-me2). */
+const SEE_QUEUED_COPY = "See it in Queued";
+
 const QUEUED_CONFIRMATION =
   "Message queued. It will be delivered when the validator is claimed by a verified operator.";
 
@@ -72,7 +104,7 @@ const QUEUED_CONFIRMATION =
  * the entire string first, then convert.
  *
  * getAll, not get: URLSearchParams.get returns only the FIRST value, so a
- * repeated ?to_user=1&to_user=2 would quietly resolve to user 1. An
+ * repeated ?to_page=1&to_page=2 would quietly resolve to page 1. An
  * ambiguous request is rejected rather than guessed.
  */
 function readPositiveIntParam(
@@ -91,11 +123,32 @@ function readPositiveIntParam(
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+/** The characters GET /cards/member/:handle takes, whole string. */
+const HANDLE_PARAM = /^[a-z0-9][a-z0-9_-]*$/i;
+
+/**
+ * The member deep-link's handle, or null when it is missing, repeated or
+ * holds a character the /cards/member/:handle route doesn't take. Whether
+ * the member exists is the server's answer, so length and reserved words
+ * aren't checked here.
+ */
+function readHandleParam(
+  searchParams: ReturnType<typeof useSearchParams>,
+  name: string,
+): string | null {
+  const all = searchParams.getAll(name);
+  if (all.length !== 1) return null;
+
+  const raw = all[0];
+  return raw !== undefined && HANDLE_PARAM.test(raw) ? raw : null;
+}
+
 function NewMessagePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const session = useSession();
   const isAuthed = session.status === "authenticated";
+  const signIn = useSignInLink("/messages/new");
 
   const [recipient, setRecipient] = useState<Card | null>(null);
   const [pinCleared, setPinCleared] = useState(false);
@@ -111,9 +164,9 @@ function NewMessagePageContent() {
     [searchParams],
   );
 
-  // Member pin. A member card id IS the user id, so no extra lookup.
-  const pinnedUserId = useMemo(
-    () => readPositiveIntParam(searchParams, "to_user"),
+  // Member pin: the member is looked up by handle.
+  const pinnedHandle = useMemo(
+    () => readHandleParam(searchParams, "to_handle"),
     [searchParams],
   );
 
@@ -142,11 +195,11 @@ function NewMessagePageContent() {
 
   // Member pin — same shape as the validator pin above, different kind and
   // a different send branch. useCardEntity is already generic over CardKind.
-  const wantsUserPin = !pinCleared && pinnedUserId !== null;
+  const wantsUserPin = !pinCleared && pinnedHandle !== null;
 
   const pinnedUserQuery = useCardEntity(
     "member",
-    wantsUserPin && pinnedUserId !== null ? String(pinnedUserId) : null,
+    wantsUserPin ? pinnedHandle : null,
     { enabled: isAuthed && wantsUserPin },
   );
 
@@ -160,6 +213,11 @@ function NewMessagePageContent() {
       : null;
 
   const activeRecipient = pinnedCard ?? pinnedUserCard ?? recipient;
+  // M-me6: while a member pin loads, the picker stays shut, so a pin that
+  // lands late can't replace a recipient picked meanwhile.
+  const userPinLoading = wantsUserPin && pinnedUserQuery.isPending;
+  const userPinFailed =
+    wantsUserPin && pinnedUserQuery.isError && !isProfilePrivate(pinnedUserQuery.error);
 
   // Debounce the search input → debouncedSearch.
   const debounceRef = useRef<number | null>(null);
@@ -256,7 +314,7 @@ function NewMessagePageContent() {
     // A pinned MEMBER addresses the person, not a page — the existing
     // recipient_id branch, unchanged. The URL is an entry point only:
     // MessagesService re-runs the full policy on POST, so a hand-typed
-    // ?to_user= reaches the composer and is refused at send.
+    // ?to_handle= reaches the composer and is refused at send.
     const person = pinnedUserCard ?? recipient;
     if (person !== null) {
       mutation.mutate({ recipient_id: person.id, body: trimmed });
@@ -271,6 +329,8 @@ function NewMessagePageContent() {
     setSearchInput("");
     setDebouncedSearch("");
     setQueuedNotice(null);
+    // The last send's error was about the recipient being replaced.
+    setError(null);
   };
 
   // Server-owned composer notice: names the real destination before the
@@ -290,13 +350,14 @@ function NewMessagePageContent() {
   }, [pinnedCard]);
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label={"DIRECT \u00a0//\u00a0 NEW"} />
 
       <header className="mx-auto max-w-3xl px-2 sm:px-3 pt-12">
         <Link
           href={"/messages" as Route}
-          className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text"
+          // F-319 (L-me1): a 44px tap target without changing its look.
+          className={`${HIT_AREA_44} bcc-mono inline-block text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text`}
         >
           ← INBOX
         </Link>
@@ -310,15 +371,47 @@ function NewMessagePageContent() {
 
       <section className="mx-auto mt-10 max-w-3xl px-2 sm:px-3">
         {!isAuthed && session.status !== "loading" && (
-          <p className="bcc-mono text-bcc-text-secondary">Sign in to start a conversation.</p>
+          <p className="bcc-mono text-bcc-text-secondary">
+            <Link href={signIn.href} onClick={signIn.onClick} className="text-bcc-text underline underline-offset-2">
+              Sign in
+            </Link>{" "}
+            to start a conversation.
+          </p>
         )}
 
         {isAuthed && (
           <form onSubmit={submit} className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-              <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+            <div role="group" aria-labelledby={TO_LABEL_ID} className="flex flex-col gap-2">
+              {/* A click on the visible TO focuses the search box when it is
+                  shown, as a <label> would (RA2's #372 nit); with a chip
+                  or a loading pin there is no box, and nothing happens. */}
+              <span
+                id={TO_LABEL_ID}
+                onClick={() => document.getElementById(TO_INPUT_ID)?.focus()}
+                className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
+              >
                 TO
               </span>
+              {userPinLoading && (
+                <p className="bcc-mono text-[10px] tracking-[0.16em] text-bcc-text-secondary">
+                  Loading member…
+                </p>
+              )}
+
+              {userPinFailed && (
+                <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
+                  {humanizeCode(
+                    pinnedUserQuery.error,
+                    {
+                      bcc_not_found: "That member no longer exists. Pick a recipient instead.",
+                      bcc_unauthorized:
+                        "Your session expired — sign in again to message this member.",
+                    },
+                    "Couldn't load that member. Pick a recipient instead.",
+                  )}
+                </p>
+              )}
+
               {wantsPin && pinnedQuery.isPending && (
                 <p className="bcc-mono text-[10px] tracking-[0.16em] text-cardstock-deep/50">
                   Loading validator…
@@ -362,12 +455,16 @@ function NewMessagePageContent() {
                   onClear={clearRecipient}
                 />
               ) : (
-                (!wantsPin || pinnedQuery.isError) && (
+                (!wantsPin || pinnedQuery.isError) &&
+                !userPinLoading && (
                   <RecipientPicker
                     searchInput={searchInput}
                     onSearchChange={setSearchInput}
                     query={memberQuery}
                     onSelect={(m) => {
+                      // A manual pick wins: drop any pin, so one that
+                      // resolves later (a refetch) can't replace it.
+                      setPinCleared(true);
                       setRecipient(m);
                       setSearchInput("");
                     }}
@@ -383,9 +480,12 @@ function NewMessagePageContent() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+              <label
+                htmlFor="new-message-body"
+                className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
+              >
                 MESSAGE
-              </span>
+              </label>
               <textarea
                 id="new-message-body"
                 aria-describedby="new-message-counter"
@@ -395,7 +495,7 @@ function NewMessagePageContent() {
                 rows={5}
                 disabled={mutation.isPending}
                 placeholder="Write your first message…"
-                className="font-serif resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
+                className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
               />
               <span
                 id="new-message-counter"
@@ -418,17 +518,29 @@ function NewMessagePageContent() {
               </p>
             )}
 
-            {queuedNotice !== null && (
-              <p role="status" className="bcc-mono text-[11px] text-cardstock">
-                {queuedNotice}
-              </p>
-            )}
+            {/* F-319 (L-me2): the confirmation links to where the message
+                now waits. The region is mounted empty and filled per send
+                (#328), so it is announced; a polite region with no role, so
+                an idle one adds no match to the page's getByRole("status"). */}
+            <p aria-live="polite" aria-atomic="true" className="bcc-mono text-[11px] text-cardstock">
+              {queuedNotice !== null && (
+                <span>
+                  {queuedNotice}{" "}
+                  <Link
+                    href={"/messages?tab=queued" as Route}
+                    className="underline underline-offset-2"
+                  >
+                    {SEE_QUEUED_COPY}
+                  </Link>
+                </span>
+              )}
+            </p>
 
             <div>
               <button
                 type="submit"
                 disabled={!canSend}
-                className="bcc-mono inline-flex items-center gap-2 border-2 border-bcc-border px-3 py-1.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover hover:border-bcc-border-strong disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                className={BUTTON_ROLE.primary}
               >
                 {mutation.isPending ? "SENDING…" : "SEND →"}
               </button>
@@ -436,7 +548,7 @@ function NewMessagePageContent() {
           </form>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -458,7 +570,7 @@ function SelectedRecipient({
   onClear: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-sm border border-bcc-border bg-bcc-surface-hover px-3 py-2">
+    <div className="flex items-center gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover px-3 py-2">
       <Avatar
         avatarUrl={recipient.crest.image_url}
         avatarFallbackUrl={recipient.crest.image_fallback_url}
@@ -478,7 +590,8 @@ function SelectedRecipient({
       <button
         type="button"
         onClick={onClear}
-        className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text"
+        // F-319 (L-me1): a 44px tap target without changing its look.
+        className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text`}
       >
         CHANGE
       </button>
@@ -499,13 +612,18 @@ function RecipientPicker({
 }) {
   return (
     <div className="flex flex-col gap-2">
+      <span id={TO_SEARCH_HINT_ID} className="sr-only">
+        search members
+      </span>
       <input
+        id={TO_INPUT_ID}
+        aria-labelledby={`${TO_LABEL_ID} ${TO_SEARCH_HINT_ID}`}
         type="search"
         value={searchInput}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder="Search by handle or display name…"
         maxLength={64}
-        className="bcc-mono w-full rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
+        className="bcc-mono w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
       />
 
       {searchInput.length < 2 && (
@@ -527,7 +645,7 @@ function RecipientPicker({
       )}
 
       {searchInput.length >= 2 && query.isSuccess && query.data.items.length > 0 && (
-        <ul className="flex flex-col divide-y divide-bcc-border rounded-sm border border-bcc-border">
+        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {query.data.items.map((m) => {
             const gate = resolveDmGate(cardMessageGate(m));
             // Your own card: nothing to pick.
@@ -544,7 +662,7 @@ function RecipientPicker({
                 aria-disabled={unavailable || undefined}
                 aria-describedby={unavailable ? reasonId : undefined}
                 className={
-                  "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition " +
+                  "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition focus-visible:outline-offset-[-2px] " +
                   (unavailable ? "cursor-not-allowed opacity-60" : "hover:bg-bcc-surface-hover")
                 }
               >

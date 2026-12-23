@@ -20,14 +20,20 @@
  *   - #5: show what's scarce, hide what's abundant. Vouch has no
  *     counter. Backing always shows allocation when known.
  *   - #7: negative signals visible BUT calibrated. Disabled states
- *     surface the unlock path as an inline subtitle, not a tooltip.
+ *     surface the unlock path as a visible note, not a tooltip.
  *   - #8: the action label IS the explanation. The cluster does NOT
  *     add subtitles, hover copy, or onboarding hints — those would
  *     violate the heuristic. The only secondary copy is the inline
  *     unlock_hint on disabled buttons.
  *
+ * The three are part of the header's one row of buttons, at its size and
+ * lettering (project owner, 2026-12-17). Their notes sit under the whole row
+ * (DetailLayout, HEADER_ACTIONS), tied to their button by
+ * `aria-describedby`; when the server gives two buttons the same reason, it
+ * is said once, for both.
+ *
  * §N7 visibility rule: every gated action renders disabled with
- * inline unlock_hint UNLESS it's structurally impossible
+ * a visible unlock_hint UNLESS it's structurally impossible
  * (`allowed: false, unlock_hint: null`), in which case it's hidden.
  *
  * §J.4.1 synthesis invisibility: no math surfaces. The Backing
@@ -51,9 +57,11 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
+import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_SIZE } from "@/components/ui/button-roles";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 
 // Code-split — the report dialog only mounts behind the REPORT click,
 // so its chunk stays out of the profile bundle until then.
@@ -71,6 +79,7 @@ import {
 import { humanizeCode } from "@/lib/api/errors";
 import { ATTESTATION_COPY, formatBackLabel } from "@/lib/copy/trust-layer";
 import type {
+  AttestationKind,
   AttestationCastRequest,
   AttestationTargetKind,
   BandwidthExhaustedData,
@@ -177,6 +186,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerState>(INITIAL_PICKER);
   const [reportOpen, setReportOpen] = useState(false);
+  const noteId = useId();
 
   // Ref-flag the picker-driven release + retry-cast flow so the
   // global mutation onError handlers don't double-handle errors
@@ -230,6 +240,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       setErrorText(
         humanizeAttestationError(err, {
           pageTargetCast: targetKind !== undefined && targetKind !== "user_profile",
+          kind: castMutation.variables?.kind,
         }),
       );
     },
@@ -244,7 +255,14 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       if (inPickerFlow.current) {
         return;
       }
-      setErrorText(humanizeAttestationError(err));
+      const revokedId = revokeMutation.variables;
+      const kind: AttestationKind | undefined =
+        revokedId !== undefined && revokedId === props.viewerAttestation?.stand_behind?.id
+          ? "stand_behind"
+          : revokedId !== undefined && revokedId === props.viewerAttestation?.vouch?.id
+            ? "vouch"
+            : undefined;
+      setErrorText(humanizeAttestationError(err, { pageTargetCast: false, kind }));
     },
   });
 
@@ -343,81 +361,109 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       revokeMutation.variables ===
         props.viewerAttestation?.stand_behind?.id);
 
+  const actions: ClusterAction[] = [];
+  if (props.canVouch !== undefined) {
+    actions.push({
+      key: "vouch",
+      name: "Vouch",
+      label: isVouchPending
+        ? hasVouched
+          ? "REVOKING…"
+          : "VOUCHING…"
+        : hasVouched
+          ? "VOUCHED"
+          : "VOUCH",
+      description: "Trust signal. Not a like.",
+      permission: props.canVouch,
+      isCast: hasVouched,
+      tone: "positive",
+      onClick: canMutate ? handleVouchClick : undefined,
+      isPending: isVouchPending,
+    });
+  }
+  if (props.canStandBehind !== undefined) {
+    actions.push({
+      key: "back",
+      name: "Back",
+      label: isStandBehindPending
+        ? isStandingBehind
+          ? "REVOKING…"
+          : ATTESTATION_COPY.backing_pending
+        : isStandingBehind
+          ? ATTESTATION_COPY.backing_active
+          : formatBackLabel(props.standBehindSlotsUsed, props.standBehindSlotsTotal),
+      description: "Strongest conviction. Not a follow.",
+      permission: props.canStandBehind,
+      isCast: isStandingBehind,
+      tone: "conviction",
+      onClick: canMutate ? handleStandBehindClick : undefined,
+      isPending: isStandBehindPending,
+    });
+  }
+  if (props.canReport !== undefined) {
+    actions.push({
+      key: "report",
+      name: "Report",
+      label: "REPORT",
+      description: "Moderation flag. Not disagreement.",
+      permission: props.canReport,
+      isCast: false,
+      tone: "utility",
+      onClick: canReportMember ? () => setReportOpen(true) : undefined,
+      isPending: false,
+    });
+  }
+  // §N7 structural-deny: allowed=false AND unlock_hint=null → hidden, not
+  // rendered as disabled. Covers self-attest etc.
+  const shown = actions.filter((a) => a.permission.allowed || a.permission.unlock_hint !== null);
+
+  // Each note once, and the buttons it belongs to. A hint is the server's
+  // sentence; a working button's caption needs its button's name in front,
+  // because under the row it no longer sits beneath it.
+  const notes: ClusterNote[] = [];
+  const noteIdFor = new Map<string, string>();
+  for (const action of shown) {
+    const hint = action.permission.allowed ? null : action.permission.unlock_hint;
+    const usable = action.permission.allowed && action.onClick !== undefined;
+    if (hint === null && !usable) continue;
+    const name = hint === null ? action.name : null;
+    const text = hint ?? action.description;
+    let note = notes.find((n) => n.name === name && n.text === text);
+    if (note === undefined) {
+      note = { id: `${noteId}-${action.key}`, name, text };
+      notes.push(note);
+    }
+    noteIdFor.set(action.key, note.id);
+  }
+
   return (
-    <section
-      aria-label="Trust attestation actions"
-      className="grid grid-cols-1 justify-items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-    >
-      {/* §J trust-not-adversarial weighting (per 2026-05-13 UX review):
-          VOUCH + BACK occupy the 2fr left column at peer prominence;
-          REPORT occupies the 1fr right column at quieter weight. The visual
-          hierarchy reads "trust signals are the headline, the moderation
-          path is the quiet right channel." Mobile collapses to a single
-          column with reading order: VOUCH → BACK → REPORT — the
-          trust buttons stack above the moderation action so the hierarchy
-          survives the reflow. */}
-      {props.canVouch !== undefined && (
-        <ActionButton
-          label={
-            isVouchPending
-              ? hasVouched
-                ? "REVOKING…"
-                : "VOUCHING…"
-              : hasVouched
-                ? "VOUCHED"
-                : "VOUCH"
-          }
-          description="Trust signal. Not a like."
-          permission={props.canVouch}
-          isCast={hasVouched}
-          tone="positive"
-          size="primary"
-          onClick={canMutate ? handleVouchClick : undefined}
-          isPending={isVouchPending}
-        />
-      )}
+    // `contents`: the buttons and the notes are items of the header's row,
+    // while the group keeps its name. In reading order VOUCH → BACK → REPORT,
+    // one size and one lettering with Share, Watch and Message. REPORT stays
+    // the quietest by tone (§J trust-not-adversarial weighting).
+    <section aria-label="Vouch, back and report" className="contents">
+      {shown.map((action) => (
+        <ActionButton key={action.key} action={action} describedBy={noteIdFor.get(action.key)} />
+      ))}
 
-      {props.canStandBehind !== undefined && (
-        <ActionButton
-          label={
-            isStandBehindPending
-              ? isStandingBehind
-                ? "REVOKING…"
-                : ATTESTATION_COPY.backing_pending
-              : isStandingBehind
-                ? ATTESTATION_COPY.backing_active
-                : formatBackLabel(
-                    props.standBehindSlotsUsed,
-                    props.standBehindSlotsTotal,
-                  )
-          }
-          description="Strongest conviction. Not a follow."
-          permission={props.canStandBehind}
-          isCast={isStandingBehind}
-          tone="conviction"
-          size="primary"
-          onClick={canMutate ? handleStandBehindClick : undefined}
-          isPending={isStandBehindPending}
-        />
-      )}
-
-      {props.canReport !== undefined && (
-        <ActionButton
-          label="REPORT"
-          description="Moderation flag. Not disagreement."
-          permission={props.canReport}
-          isCast={false}
-          tone="utility"
-          size="secondary"
-          onClick={canReportMember ? () => setReportOpen(true) : undefined}
-          isPending={false}
-        />
-      )}
+      {notes.map((note) => (
+        <DisabledReason key={note.id} id={note.id}>
+          {note.name !== null && (
+            <>
+              {/* Said by its button already; kept out of the description. */}
+              <span className="text-bcc-text" aria-hidden="true">
+                {note.name}
+              </span>{" "}
+            </>
+          )}
+          {note.text}
+        </DisabledReason>
+      ))}
 
       {errorText !== null && (
         <p
           role="alert"
-          className="bcc-mono pl-1 text-[11px] tracking-[0.14em] text-bcc-text-error"
+          className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-error"
         >
           {errorText}
         </p>
@@ -478,33 +524,35 @@ function parseBandwidthExhaustedData(
 
 type ActionTone = "positive" | "conviction" | "utility";
 
-type ActionSize = "primary" | "secondary";
-
-function ActionButton({
-  label,
-  description,
-  permission,
-  isCast,
-  tone,
-  size,
-  onClick,
-  isPending,
-}: {
+interface ClusterAction {
+  key: "vouch" | "back" | "report";
+  /** The action's own word, put before its caption under the row. */
+  name: string;
   label: string;
-  /** Action-intent copy rendered as a visible 2-line mono caption
-   *  beneath the button. Reminds operators that this surface is about
-   *  TRUST, not "liking" — short tight copy ("Trust signal. Not a like.")
-   *  reads in the brutalist voice without requiring hover. */
-  description?: string;
+  /** What the action means, shown while it can be used. Reminds operators
+   *  that this surface is about TRUST, not "liking". */
+  description: string;
   permission: ActionPermission;
   isCast: boolean;
   tone: ActionTone;
-  /** "primary" → larger padding + label; "secondary" → quieter weight.
-   *  Drives the visual hierarchy between trust signals (vouch / stand
-   *  behind) and adversarial paths (dispute / report) per the §J review. */
-  size: ActionSize;
-  onClick?: (() => void) | undefined;
+  onClick: (() => void) | undefined;
   isPending: boolean;
+}
+
+/** A line under the row. `name` is null on a server hint, which names its own action. */
+interface ClusterNote {
+  id: string;
+  name: string | null;
+  text: string;
+}
+
+function ActionButton({
+  action: { label, permission, isCast, tone, onClick, isPending },
+  describedBy,
+}: {
+  action: ClusterAction;
+  /** The note under the row that belongs to this button. */
+  describedBy: string | undefined;
 }) {
   // Cast confirmation flash — when isCast flips from false → true the
   // button briefly pulses. (It is an opacity pulse, not a colour one; the
@@ -514,9 +562,6 @@ function ActionButton({
   // change; the pulse gives the cast moment a confirmation beat so the
   // user feels "yes, that landed." Respects prefers-reduced-motion via
   // the global motion-gate in globals.css.
-  //
-  // Hooks run before the §N7 structural-deny early return so React's
-  // rules-of-hooks ordering invariant holds across renders.
   const prevIsCast = useRef(isCast);
   const [flashing, setFlashing] = useState(false);
   useEffect(() => {
@@ -530,25 +575,13 @@ function ActionButton({
     return undefined;
   }, [isCast]);
 
-  // §N7 structural-deny: allowed=false AND unlock_hint=null →
-  // hidden, not rendered as disabled. Covers self-attest etc.
-  const isStructuralDeny =
-    !permission.allowed && permission.unlock_hint === null;
-  if (isStructuralDeny) {
-    return null;
-  }
-
   const isEnabled = permission.allowed && onClick !== undefined && !isPending;
-  const className = buttonClassFor(tone, isCast, !isEnabled, size);
-
-  // Description renders ONLY when the button is enabled — on disabled
-  // states the unlock_hint is the operator-actionable copy, and stacking
-  // two mono lines under each button doubled the caption density without
-  // adding signal (per the 2026-05-13 UX review).
-  const showDescription =
-    isEnabled && description !== undefined && description !== "";
-  const showUnlockHint =
-    !permission.allowed && permission.unlock_hint !== null;
+  // Locked (not allowed, or nothing to do) takes the gated look. Busy (a
+  // request in flight) keeps its tone and dims with BUTTON_LOCKED, as
+  // BUTTON_GATED's docblock says: a gated look there flashed "locked" at a
+  // viewer who had just pressed it.
+  const isLocked = !permission.allowed || onClick === undefined;
+  const className = `${buttonClassFor(tone, isCast, isLocked)}${isPending && !isLocked ? ` ${BUTTON_LOCKED}` : ""}`;
 
   // VOUCH is the page's most likely visitor action when permitted —
   // surface a quiet rail-dot prefix on the label to nudge attention
@@ -562,73 +595,55 @@ function ActionButton({
     : "";
 
   return (
-    <div className="flex w-full max-w-[320px] flex-col gap-1">
-      <button
-        type="button"
-        disabled={!isEnabled}
-        aria-disabled={!isEnabled}
-        aria-busy={isPending}
-        onClick={onClick}
-        className={`${className} ${flashClass}`}
-      >
-        {showPrimaryNudge && (
-          <span
-            aria-hidden
-            className="bcc-rail-dot mr-2"
-            style={{ background: "var(--safety)" }}
-          />
-        )}
-        {label}
-      </button>
-      {showDescription && (
-        <p
-          className="bcc-mono pl-1 leading-snug text-bcc-text-secondary"
-          style={{ fontSize: "10px", letterSpacing: "0.14em" }}
-        >
-          {description}
-        </p>
+    <button
+      type="button"
+      disabled={!isEnabled}
+      aria-disabled={!isEnabled}
+      aria-busy={isPending}
+      aria-describedby={describedBy}
+      onClick={onClick}
+      className={`${className} ${flashClass}`}
+    >
+      {showPrimaryNudge && (
+        // mr-0: `.bcc-btn`'s 8px gap already spaces it from the label;
+        // the dot's own 8px margin doubled it.
+        <span
+          aria-hidden
+          className="bcc-rail-dot mr-0"
+          style={{ background: "var(--safety)" }}
+        />
       )}
-      {showUnlockHint && (
-        <p
-          className="bcc-mono pl-1 leading-snug text-bcc-text-safety"
-          style={{ fontSize: "10px", letterSpacing: "0.14em" }}
-        >
-          {permission.unlock_hint}
-        </p>
-      )}
-    </div>
+      {label}
+    </button>
   );
 }
 
-// Brutalist hover treatment — a sharp 2px safety-orange shadow offset
-// 3px down-right (no blur, no soft fade) plus a letter-spacing pop
-// from 0.18em → 0.22em over 80ms. Reads as "the button just hardened
-// under your cursor." Disabled buttons skip the pop. Motion-safe gate
-// keeps reduced-motion users at neutral.
-const BASE_BUTTON_CLASS =
-  "bcc-mono inline-flex w-full items-center justify-center tracking-[0.18em] transition motion-safe:hover:tracking-[0.22em] motion-safe:hover:shadow-[3px_3px_0_0_var(--safety)] disabled:cursor-not-allowed disabled:motion-safe:hover:tracking-[0.18em] disabled:motion-safe:hover:shadow-none";
+// The shared size (button-roles): 44px, 13px label, the roles' lettering and
+// padding, as Share, Watch and Message beside them. The tones below add only
+// colour and edge. REPORT was a smaller 11px label, and all three filled a
+// grid column of their own, so they read as a different set of buttons.
+const BASE_BUTTON_CLASS = BUTTON_SIZE;
 
-/** Size drives padding + label-size weight per the §J trust-not-adversarial
- *  hierarchy: "primary" tones (vouch / back) ship the larger box;
- *  "secondary" tones (dispute / report) stay quieter and sit in the right
- *  column of the 2fr/1fr grid. */
-const SIZE_CLASS: Record<ActionSize, string> = {
-  primary:   "px-4 py-3 text-sm",
-  secondary: "px-3 py-2 text-[11px]",
-};
+/** `.bcc-btn` sets `border: none`; the tones' 1px edge needs its style set too. */
+const SOLID_EDGE = "border-solid";
 
 function buttonClassFor(
   tone: ActionTone,
   isCast: boolean,
   isDisabled: boolean,
-  size: ActionSize,
 ): string {
-  const sizeClass = SIZE_CLASS[size];
   if (isDisabled) {
-    // Disabled state reads as quiet, not exclusionary. The
-    // unlock_hint below the button carries the path forward.
-    return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-muted`;
+    // Locked: visible but disabled (§N7), with the unlock_hint under the row
+    // carrying the path forward. The shared gated look (button-roles):
+    // readable secondary text and a grey fill and solid edge that say "locked", not
+    // "empty", at the size the button has when it unlocks. It was muted
+    // text on the faint app border, which a signed-out visitor read as
+    // three empty grey boxes (credibility audit 2026-12-03, #4). The
+    // coordinator's call on 2026-12-03 lifts this control out of E3's
+    // "disabled controls stay muted".
+    return `${BASE_BUTTON_CLASS} ${BUTTON_GATED}`;
   }
+  const base = `${BASE_BUTTON_CLASS} ${SOLID_EDGE}`;
   if (isCast) {
     // Already cast — action remains enabled (the click revokes).
     // Verified border + verified label signal completion: the attestation
@@ -637,8 +652,10 @@ function buttonClassFor(
     // No verified fill behind that label. A verified tint under verified text
     // lifts the background toward the text and costs ~0.9 of contrast — on a
     // dark card it lands at 4.16:1. The hover feedback is a neutral surface
-    // wash, which changes the background without closing that gap.
-    return `${BASE_BUTTON_CLASS} ${sizeClass} border border-verified/60 text-verified hover:bg-bcc-surface-hover`;
+    // wash, which changes the background without closing that gap: the
+    // RAISED surface (4.72:1 in dark), as `.bcc-btn-vouch-on:hover` uses.
+    // `--bcc-surface-hover` measured 4.44:1 under verified text.
+    return `${base} border border-verified/60 text-verified hover:bg-bcc-surface-raised`;
   }
   switch (tone) {
     case "conviction":
@@ -659,16 +676,16 @@ function buttonClassFor(
       //
       // This stays distinct from the cast state above, which is verified
       // border + verified tint + verified text.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-text bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-text text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
     case "utility":
       // Report — least prominent. Functional moderation surface,
       // not a primary trust signal.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border text-bcc-text-secondary hover:bg-bcc-surface-hover`;
+      return `${base} border border-bcc-border text-bcc-text-secondary hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
     case "positive":
     default:
       // Vouch — primary positive action. Always available to
       // eligible viewers.
-      return `${BASE_BUTTON_CLASS} ${sizeClass} border border-bcc-border bg-bcc-surface-hover text-bcc-text hover:bg-bcc-surface-active`;
+      return `${base} border border-bcc-border-strong text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
   }
 }
 
@@ -681,13 +698,36 @@ function buttonClassFor(
  * `pageTargetCast`: a CAST against a page target (validator / project /
  * creator) that 404s means the page has no claimed operator to attest
  * to, so `bcc_not_found` gets the unclaimed-page line. Revokes and member
- * targets keep "Attestation not found." — there the missing thing really
- * is the attestation row.
+ * targets keep "We couldn't find that vouch." — there the missing thing
+ * really is the attestation row.
+ *
+ * `kind` picks the words (F-264): this one map serves VOUCH and BACK, so a
+ * Back failure says "back" / "backing" (ATTESTATION_COPY's noun) and a
+ * Vouch failure says "vouch" (F-579's word). Unknown kind → "vouch", the
+ * genus term (the Vouches tab lists both). "attestation" stays in code
+ * names only.
  */
+const ATTESTATION_WORDS: Record<
+  AttestationKind,
+  { noun: string; plural: string; verb: string; verbFor: string; gerund: string }
+> = {
+  vouch: { noun: "vouch", plural: "vouches", verb: "vouch", verbFor: "vouch for", gerund: "vouching" },
+  stand_behind: {
+    noun: ATTESTATION_COPY.backing_noun.toLowerCase(),
+    plural: `${ATTESTATION_COPY.backing_noun.toLowerCase()}s`,
+    verb: "back",
+    verbFor: "back",
+    gerund: ATTESTATION_COPY.backing_noun.toLowerCase(),
+  },
+};
+
 function humanizeAttestationError(
   err: BccApiError,
-  { pageTargetCast }: { pageTargetCast: boolean } = { pageTargetCast: false },
+  { pageTargetCast, kind }: { pageTargetCast: boolean; kind?: AttestationKind | undefined } = {
+    pageTargetCast: false,
+  },
 ): string {
+  const w = ATTESTATION_WORDS[kind ?? "vouch"];
   if (err.code === "bcc_attestation_ineligible") {
     const data = err.data;
     if (data !== null && typeof data === "object" && !Array.isArray(data)) {
@@ -700,21 +740,20 @@ function humanizeAttestationError(
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in to attest.",
+      bcc_unauthorized: `Sign in to ${w.verb}.`,
       bcc_rate_limited: "Too many actions just now. Wait a moment.",
-      bcc_invalid_request: "We couldn't record that attestation.",
-      bcc_attestation_self: "You can't attest on yourself.",
+      bcc_invalid_request: `We couldn't record that ${w.noun}.`,
+      bcc_attestation_self: `You can't ${w.verbFor} yourself.`,
       bcc_attestation_bandwidth_exhausted:
         "You're at your Backing limit. Revoke one to free a slot.",
       bcc_attestation_fraud_blocked:
-        "Your account is temporarily restricted from attesting.",
-      bcc_attestation_revoked:
-        "That attestation was already revoked.",
+        `Your account is temporarily restricted from ${w.gerund}.`,
+      bcc_attestation_revoked: `That ${w.noun} was already revoked.`,
       bcc_not_found: pageTargetCast
         ? ATTESTATION_COPY.unclaimed_page_target
-        : "Attestation not found.",
-      bcc_forbidden: "You can only act on your own attestations.",
+        : `We couldn't find that ${w.noun}.`,
+      bcc_forbidden: `You can only change your own ${w.plural}.`,
     },
-    "Couldn't update attestation. Try again.",
+    `Couldn't update your ${w.noun}. Try again.`,
   );
 }

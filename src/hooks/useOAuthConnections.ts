@@ -27,12 +27,14 @@ import {
   getGitHubStatus,
   getXAuthUrl,
   getXStatus,
+  refreshGitHub,
   verifyXShare,
 } from "@/lib/api/oauth-endpoints";
 import type {
   BccApiError,
   GitHubAuthUrlResponse,
   GitHubDisconnectResponse,
+  GitHubRefreshResponse,
   GitHubStatusResponse,
   XAuthUrlResponse,
   XDisconnectResponse,
@@ -58,12 +60,12 @@ export function useXStatus(enabled: boolean = true) {
 
 export function useStartXConnect(
   options: Omit<
-    UseMutationOptions<XAuthUrlResponse, BccApiError, string | undefined>,
+    UseMutationOptions<XAuthUrlResponse, BccApiError, void>,
     "mutationFn"
   > = {},
 ) {
-  return useMutation<XAuthUrlResponse, BccApiError, string | undefined>({
-    mutationFn: (returnPath) => getXAuthUrl(returnPath),
+  return useMutation<XAuthUrlResponse, BccApiError, void>({
+    mutationFn: () => getXAuthUrl(),
     ...options,
   });
 }
@@ -125,12 +127,12 @@ export function useGitHubStatus(enabled: boolean = true) {
 
 export function useStartGitHubConnect(
   options: Omit<
-    UseMutationOptions<GitHubAuthUrlResponse, BccApiError, string | undefined>,
+    UseMutationOptions<GitHubAuthUrlResponse, BccApiError, void>,
     "mutationFn"
   > = {},
 ) {
-  return useMutation<GitHubAuthUrlResponse, BccApiError, string | undefined>({
-    mutationFn: (returnPath) => getGitHubAuthUrl(returnPath),
+  return useMutation<GitHubAuthUrlResponse, BccApiError, void>({
+    mutationFn: () => getGitHubAuthUrl(),
     ...options,
   });
 }
@@ -148,6 +150,27 @@ export function useDisconnectGitHub(
 
   return useMutation<GitHubDisconnectResponse, BccApiError, void>({
     mutationFn: () => disconnectGitHub(),
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: GITHUB_STATUS_QUERY_KEY });
+      callerOnSuccess?.(data);
+    },
+    ...rest,
+  });
+}
+
+export function useRefreshGitHub(
+  options: Omit<
+    UseMutationOptions<GitHubRefreshResponse, BccApiError, void>,
+    "mutationFn" | "onSuccess"
+  > & {
+    onSuccess?: (data: GitHubRefreshResponse) => void;
+  } = {},
+) {
+  const queryClient = useQueryClient();
+  const { onSuccess: callerOnSuccess, ...rest } = options;
+
+  return useMutation<GitHubRefreshResponse, BccApiError, void>({
+    mutationFn: () => refreshGitHub(),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: GITHUB_STATUS_QUERY_KEY });
       callerOnSuccess?.(data);

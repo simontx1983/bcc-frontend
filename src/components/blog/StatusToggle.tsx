@@ -26,7 +26,7 @@ export function StatusToggle({ value, onChange, disabled = false }: StatusToggle
     <div
       role="radiogroup"
       aria-label="Publish state"
-      className="inline-flex items-center gap-1 rounded-sm border border-bcc-input-border bg-bcc-input-bg p-1"
+      className="inline-flex items-center gap-1 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg p-1"
     >
       {OPTIONS.map((opt) => {
         const active = value === opt.key;

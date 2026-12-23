@@ -42,6 +42,10 @@ const submitMutation = {
   error: null,
 };
 
+// ReviewsPanel renders review replies, and a page reply's crest goes
+// through Avatar → lib/media, which reads the API origin from the env.
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+
 vi.mock("@/hooks/useDisputes", () => ({
   useMyDisputes: () => state.myDisputes,
   useDisputableVotes: () => state.disputableVotes,
@@ -168,7 +172,7 @@ const PANELS: PanelCase[] = [
     setFailed: (c) => (state.myDisputes = failed(c, "myDisputes")),
     setEmpty: () => (state.myDisputes = ok([], "myDisputes")),
     message: /disputes are temporarily unavailable/i,
-    emptyCopy: /clean record/i,
+    emptyCopy: /haven.t filed any disputes/i,
   },
   {
     name: "DisputesPanel",
@@ -187,8 +191,8 @@ const PANELS: PanelCase[] = [
     setFailed: (c) => (state.userGroups = failed(c, "userGroups")),
     setEmpty: () =>
       (state.userGroups = ok({ hidden: false, items: [] }, "userGroups")),
-    message: /groups are temporarily unavailable/i,
-    emptyCopy: /group/i,
+    message: /communities are temporarily unavailable/i,
+    emptyCopy: /communit/i,
   },
   {
     name: "ReviewsPanel",
@@ -203,7 +207,7 @@ const PANELS: PanelCase[] = [
 ];
 
 for (const p of PANELS) {
-  describe(`${p.name} — paper load failure`, () => {
+  describe(`${p.name} — load failure on the theme panel`, () => {
     it("renders the shared failure state with a Retry", () => {
       p.setFailed("bcc_unavailable");
       wrap(p.ui);
@@ -211,12 +215,12 @@ for (const p of PANELS) {
       expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
     });
 
-    it("uses the PAPER palette, not the theme palette", () => {
+    it("uses the palette of the surface it sits on", () => {
       p.setFailed("bcc_unavailable");
       wrap(p.ui);
       const alert = screen.getByRole("alert");
-      expect(alert.className).toContain("text-ink-soft");
-      expect(alert.className).not.toContain("--bcc-text");
+      expect(alert.className).toContain("--bcc-text-secondary");
+      expect(alert.className).not.toContain("text-ink");
     });
 
     it("preserves the existing error copy", () => {
@@ -262,10 +266,10 @@ describe("OpenDisputeModal — retry inside a live Dialog", () => {
     return waitFor(() => screen.getByRole("dialog"));
   }
 
-  it("renders the paper failure inside the open dialog", async () => {
+  it("renders the failure inside the open dialog", async () => {
     await openModal();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("alert").className).toContain("text-ink-soft");
+    expect(screen.getByRole("alert").className).toContain("text-[var(--bcc-text-secondary)]");
   });
 
   it("Retry refetches ONLY votesQuery — no other query, no mutation", async () => {

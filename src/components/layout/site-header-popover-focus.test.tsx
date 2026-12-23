@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TOUR_REQUEST_EVENT } from "@/lib/tour/replay";
 
+vi.mock("@/hooks/useValidatorTeamsEntry", () => ({ useValidatorTeamsEntry: () => false }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { handle: "welder" } }, status: "authenticated" }),
 }));
@@ -31,6 +32,8 @@ vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { unread_count: 0 } }) }));
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
+// MainOffcanvas / SiteHeader read the open-case count from /me/badges.
+vi.mock("@/hooks/useOpenCaseCount", () => ({ useOpenCaseCount: () => null }));
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 vi.mock("@/components/messages/ConversationsPanel", () => ({ ConversationsPanel: () => null }));

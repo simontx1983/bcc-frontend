@@ -29,10 +29,12 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, type AnonSeed } from "@/lib/api/anon-seed";
 import {
   getFeed,
   getFeedItemByIdAsClient,
   getHotFeed,
+  getHotFeedPeek,
   getPageFeed,
   getTagFeed,
   type FeedQueryParams,
@@ -129,18 +131,40 @@ export function useHotFeed() {
  * with (or get invalidated alongside) it. */
 export const HOT_FEED_PEEK_QUERY_KEY = ["feed", "hot", "peek"] as const;
 
+/** The peek as the server read it, with how old the shared copy is
+ * (`lib/api/anon-seed`), so staleness is counted from the read and not from
+ * when the page opened. */
+export type HotFeedPeekSeed = AnonSeed<FeedResponse>;
+
 /**
  * useHotFeedPeek — the guest landing page's bounded "on the floor now"
  * section (handover Item 1). A plain `useQuery` (not `useInfiniteQuery`)
  * for a small fixed slice — `useHotFeed` always pages at PAGE_SIZE=20
  * with cursor pagination, which is the wrong shape for 3 static cards
  * with no load-more.
+ *
+ * Posts people WROTE, only (`authored_only`, contract §4 `GET /feed/hot`):
+ * the server's allowlist keeps "Started watching N cards" and the other
+ * platform-written items off a surface headed "right now" (credibility
+ * audit 2026-12-03, #1). The flag shipped server-side without a caller,
+ * so the strip went on showing them (second pass 2026-12-08, #3). The
+ * paginated hot feed (`useHotFeed`) keeps its full shape: there the
+ * automatic items are part of the stream.
+ *
+ * The authored page can come back short, or empty — the server filters a
+ * candidate page and does not read more — and `LandingFloorPeek` omits
+ * the section when it is empty rather than padding it.
+ *
+ * `seed` is the server's read for a signed-out visitor: the posts render in
+ * the HTML and the browser doesn't ask again until they are stale. Without
+ * it the hook loads in the browser, as it always did.
  */
-export function useHotFeedPeek(count: number) {
+export function useHotFeedPeek(count: number, seed?: HotFeedPeekSeed) {
   return useQuery<FeedResponse, BccApiError>({
     queryKey: [...HOT_FEED_PEEK_QUERY_KEY, count],
-    queryFn: ({ signal }) => getHotFeed({ cursor: null, limit: count }, signal),
+    queryFn: ({ signal }) => getHotFeedPeek(count, signal),
     staleTime: 30_000,
+    ...anonSeedQueryOptions(seed),
   });
 }
 

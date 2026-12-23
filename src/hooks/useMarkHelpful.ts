@@ -36,6 +36,7 @@ import { markHelpful, unmarkHelpful } from "@/lib/api/helpful-endpoints";
 import {
   restoreFeed,
   snapshotFeed,
+  updateFeedItemInLists,
   type SetMutationContext,
 } from "@/hooks/useFeedCache";
 import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
@@ -50,7 +51,6 @@ import type {
   Comment,
   CommentsResponse,
   FeedItem,
-  FeedResponse,
   HelpfulMarkResponse,
 } from "@/lib/api/types";
 
@@ -92,30 +92,21 @@ interface PostHelpfulVars {
  * pages, the group/Hall stream pages (`["groups","feed"]` — same
  * FeedResponse envelope, see useGroupFeed) and the single-post detail.
  * Skipping the group namespace was the bug that left a helpful mark
- * cast inside a community stream visually inert until a refetch.
+ * cast inside a community stream visually inert until a refetch. The
+ * list pages go through the shared guarded walker, which steps over any
+ * cache entry under these roots that is not a page list.
  */
 function patchFeedHelpful(
   queryClient: QueryClient,
   feedId: string,
   update: (item: FeedItem) => HelpfulFields,
 ): void {
-  for (const root of [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT] as const) {
-    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
-      { queryKey: root },
-      (old) => {
-        if (old === undefined) return old;
-        return {
-          ...old,
-          pages: old.pages.map((page) => ({
-            ...page,
-            items: page.items.map((item) =>
-              item.id === feedId ? { ...item, ...update(item) } : item,
-            ),
-          })),
-        };
-      },
-    );
-  }
+  updateFeedItemInLists(
+    queryClient,
+    [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT],
+    feedId,
+    (item) => ({ ...item, ...update(item) }),
+  );
 
   queryClient.setQueryData<FeedItem>(FEED_ITEM_QUERY_KEY(feedId), (old) =>
     old === undefined ? old : { ...old, ...update(old) },

@@ -1,11 +1,15 @@
 /**
- * Pending recovery email — the hand-off between /login's wallet-signup
- * modal and onboarding's "Secure your account" step (F-332).
+ * Pending recovery email — the hand-off between a sign-up that typed an
+ * email and onboarding's "Secure your account" step (F-332).
  *
- * When a wallet signup includes an email, the server mails a 6-digit code
- * to it at signup (bcc-trust #658). The modal records the address here so
- * the step can say where the code went and verify it, without asking the
- * new member to type the address a second time.
+ * Three sign-ups write it: /login's wallet-signup modal, when the optional
+ * email was filled in (bcc-trust #658); /signup's wallet button, when the
+ * page's email was (F-263 M23); and /signup/complete-profile, when the
+ * provider confirmed no email and the form asked for one (X always; any
+ * other provider without a confirmed address). In each, the server mailed a
+ * 6-digit code to the address at signup. It is recorded here so the step can
+ * say where the code went and verify it, without asking the new member to
+ * type the address a second time.
  *
  * Viewer-scoped by KEY (`bcc:pending-recovery-email::<user id>`, see
  * lib/auth/viewer-scope): if a session ages out with no teardown and
@@ -17,7 +21,7 @@
  * sessionStorage, not localStorage: the code is short-lived and the
  * address should not outlive the tab. Every accessor is SSR-safe and
  * swallows storage errors (private mode, quota, disabled storage) — the
- * worst case is that the step falls back to its add-an-email form.
+ * worst case is that the step asks for the address.
  */
 
 import { ANON_SCOPE, scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
@@ -49,7 +53,7 @@ export function writePendingRecoveryEmail(email: string, scope: ViewerScope): vo
   try {
     window.sessionStorage.setItem(key, email);
   } catch {
-    // Ignore — the step shows the add-an-email form instead.
+    // Ignore — the step asks for the address instead.
   }
 }
 

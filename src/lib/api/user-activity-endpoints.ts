@@ -7,7 +7,8 @@
  * route prefix, just with different paging semantics per surface.
  */
 
-import { bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type {
   AlbumPhotosResponse,
   FeedResponse,
@@ -62,6 +63,21 @@ export interface ActivityQueryParams {
   limit?: number;
 }
 
+/** Posts per Activity page. The tab's query and the guest seed both use it. */
+export const ACTIVITY_PAGE_SIZE = 20;
+
+function activityPath(handle: string, params: ActivityQueryParams): string {
+  const search = new URLSearchParams();
+  if (params.cursor !== undefined && params.cursor !== null && params.cursor !== "") {
+    search.set("cursor", params.cursor);
+  }
+  if (params.limit !== undefined) {
+    search.set("limit", String(params.limit));
+  }
+  const qs = search.toString();
+  return `users/${encodeURIComponent(handle)}/activity${qs !== "" ? `?${qs}` : ""}`;
+}
+
 /**
  * GET /users/:handle/activity — per-user wall (PeepSo "stream" filtered
  * to one author). Returns the same `FeedResponse` shape as `/feed/hot`
@@ -75,16 +91,24 @@ export function getUserActivity(
   params: ActivityQueryParams = {},
   signal?: AbortSignal,
 ): Promise<FeedResponse> {
-  const search = new URLSearchParams();
-  if (params.cursor !== undefined && params.cursor !== null && params.cursor !== "") {
-    search.set("cursor", params.cursor);
-  }
-  if (params.limit !== undefined) {
-    search.set("limit", String(params.limit));
-  }
-  const qs = search.toString();
-  const path = `users/${encodeURIComponent(handle)}/activity${qs !== "" ? `?${qs}` : ""}`;
-  return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
+  return bccFetchAsClient<FeedResponse>(activityPath(handle, params), { method: "GET", signal });
+}
+
+/**
+ * ANONYMOUS server-side read of a wall's first page, the exact page the
+ * Activity tab asks for first (`ACTIVITY_PAGE_SIZE`, no cursor), as a seed
+ * (`anon-seed.ts`) for a signed-out visitor's profile.
+ *
+ * Token-less, so its answer is the one the API gives every signed-out
+ * reader, and it goes into the shared anonymous read cache. The route
+ * applies the member's profile visibility (`ProfileAccess`): a wall a
+ * signed-out reader may not see answers 403, which the cache keeps as a
+ * "gone" answer and the caller gets as an error, so no seed. A copy is at
+ * most two windows old (see `anon-read-cache.ts`), which bounds how long a
+ * post still shows after its author hides it or restricts their profile.
+ */
+export function getUserActivityAnonSeed(handle: string, revalidate: number): Promise<AnonSeed<FeedResponse>> {
+  return bccFetchAnonSeed<FeedResponse>(activityPath(handle, { limit: ACTIVITY_PAGE_SIZE }), revalidate);
 }
 
 /**

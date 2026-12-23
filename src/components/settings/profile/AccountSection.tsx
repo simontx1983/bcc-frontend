@@ -37,6 +37,14 @@ import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type VerifyAccountEmailChangeErrorCode } from "@/lib/api/types";
 import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
 import { endSession } from "@/lib/auth/session-boundary";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
+import {
+  CODE_LENGTH,
+  Field,
+  fieldClass,
+  textButtonClass,
+} from "@/components/settings/profile/account-card-parts";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "Check the values and try again.",
@@ -117,6 +125,7 @@ interface AccountSectionProps {
 export function AccountSection({ currentEmail }: AccountSectionProps) {
   return (
     <div className="flex flex-col gap-6">
+      <ConfirmEmailCard currentEmail={currentEmail} />
       <ChangeEmailCard currentEmail={currentEmail} />
       <ChangePasswordCard />
     </div>
@@ -392,7 +401,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
             <button
               type="submit"
               disabled={!canConfirm}
-              className="bcc-stencil inline-flex min-h-[44px] items-center bg-ink px-4 py-2 text-cardstock transition disabled:opacity-50"
+              className={BUTTON_ROLE.primary}
             >
               {verify.isPending ? "Confirming…" : "Confirm"}
             </button>
@@ -465,12 +474,6 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
 type EmailStep =
   | { kind: "form" }
   | { kind: "code"; email: string; emailMasked: string; expiresIn: number };
-
-/** The server mails a 6-digit code (PendingEmailService). */
-const CODE_LENGTH = 6;
-
-const textButtonClass =
-  "bcc-mono inline-flex min-h-[44px] items-center px-1 py-2 text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-50";
 
 function isConflict(err: BccApiError | Error): boolean {
   return err instanceof BccApiError && err.code === "bcc_conflict";
@@ -772,20 +775,6 @@ function ChangePasswordCard() {
 // Shared UI bits
 // ─────────────────────────────────────────────────────────────────────
 
-const fieldClass =
-  "min-h-[44px] w-full border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50";
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="bcc-mono text-[10px] tracking-[0.16em] text-bcc-text-secondary">
-        {label.toUpperCase()}
-      </span>
-      {children}
-    </label>
-  );
-}
-
 function SaveRow({
   serverError,
   savedAt,
@@ -819,7 +808,7 @@ function SaveRow({
       <button
         type="submit"
         disabled={!canSubmit}
-        className="bcc-stencil inline-flex min-h-[44px] items-center bg-ink px-4 py-2 text-cardstock transition disabled:opacity-50"
+        className={BUTTON_ROLE.primary}
       >
         {busy ? busyLabel : label}
       </button>

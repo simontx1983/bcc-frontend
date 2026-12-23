@@ -45,17 +45,17 @@ describe("splitMemberHalls", () => {
 
   it("a backend before #671 (no type on any row) claims no Halls: one neutral groups list", () => {
     // halls[] has carried every visible group since v1.127, so an untyped
-    // row may be a Hall or any other group — never route it to /halls/.
+    // row may be a Hall or any other group.
     const { halls, groups } = splitMemberHalls([row(1), row(2)]);
     expect(halls).toEqual([]);
     expect(groups.map((r) => r.id)).toEqual([1, 2]);
-    for (const r of groups) expect(memberHallHref(r, false)).toMatch(/^\/communities\//);
+    for (const r of groups) expect(memberHallHref(r)).toMatch(/^\/communities\//);
   });
 
-  it("links Halls to /halls and groups to /communities", () => {
-    expect(memberHallHref(row(1), true)).toBe("/halls/group-1");
-    expect(memberHallHref(row(2), false)).toBe("/communities/group-2");
-    expect(memberHallHref(row(3, { slug: "" }), true)).toBeNull();
+  it("links every kind, Halls included, to /communities (one Hall page)", () => {
+    expect(memberHallHref(row(1, { type: "hall" }))).toBe("/communities/group-1");
+    expect(memberHallHref(row(2))).toBe("/communities/group-2");
+    expect(memberHallHref(row(3, { slug: "" }))).toBeNull();
   });
 });
 
@@ -101,7 +101,7 @@ describe("About HALLS / GROUPS cards", () => {
       />,
     );
     const card = screen.getByTestId("about-card-groups");
-    expect(card.textContent).toContain("Groups · 1");
+    expect(card.textContent).toContain("Communities · 1");
     expect(card.textContent).toContain("Group 2");
     expect(card.textContent).not.toContain("Group 1");
     expect(screen.getByRole("link", { name: /Group 2/ })).toHaveAttribute(
@@ -112,7 +112,7 @@ describe("About HALLS / GROUPS cards", () => {
 });
 
 describe("About groups card on a backend before #671 (no type)", () => {
-  it("renders ONE neutral Groups card, no Halls card, all rows to /communities", () => {
+  it("renders ONE neutral Communities card, no Halls card, all rows to /communities", () => {
     const profile = withHalls([row(1), row(2), row(3)]);
     const { unmount } = render(<AboutHallsCard profile={profile} />);
     expect(screen.queryByTestId("about-card-halls")).toBeNull();
@@ -120,7 +120,7 @@ describe("About groups card on a backend before #671 (no type)", () => {
 
     render(<AboutGroupsCard profile={profile} />);
     const card = screen.getByTestId("about-card-groups");
-    expect(card.textContent).toMatch(/Groups/i);
+    expect(card.textContent).toMatch(/Communities/i);
     expect(card.textContent).not.toMatch(/Operator/i);
     const hrefs = Array.from(card.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(["/communities/group-1", "/communities/group-2", "/communities/group-3"]);

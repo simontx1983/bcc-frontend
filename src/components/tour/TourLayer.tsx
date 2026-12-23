@@ -25,6 +25,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useTour } from "@/components/tour/useTour";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { firstVisibleMatch } from "@/lib/tour/dom";
@@ -366,11 +367,11 @@ function TourLayerInner({ reduced }: { reduced: boolean }) {
           </button>
           <div className="bcc-tour-pop-nav">
             {!isFirst && (
-              <button type="button" className="bcc-tour-btn bcc-tour-btn-ghost" onClick={back}>
+              <button type="button" className={BUTTON_ROLE.quiet} onClick={back}>
                 Back
               </button>
             )}
-            <button type="button" className="bcc-tour-btn bcc-tour-btn-primary" onClick={next}>
+            <button type="button" className={BUTTON_ROLE.primary} onClick={next}>
               {isLast ? "Done" : "Next"}
             </button>
           </div>

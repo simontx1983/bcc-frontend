@@ -24,9 +24,10 @@ vi.mock("@/hooks/useAttestations", () => ({
 
 const { ActionBar } = await import("@/components/cards/CardActionBar");
 
-/** Minimal member card. `id` IS the user id on this branch. */
+/** Minimal member card. */
 const CARD = {
   id: 42,
+  handle: "dana",
   name: "Dana Reyes",
   card_kind: "member",
   permissions: {
@@ -106,7 +107,7 @@ describe("allowed", () => {
   it("renders a real navigable link to the pinned composer", () => {
     renderBar(allow());
     const link = screen.getByRole("link", { name: /message dana reyes/i });
-    expect(link).toHaveAttribute("href", "/messages/new?to_user=42");
+    expect(link).toHaveAttribute("href", "/messages/new?to_handle=dana");
   });
 
   it("stacks the row so Watch and Vouch keep their own line", () => {

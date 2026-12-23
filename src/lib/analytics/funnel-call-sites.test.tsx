@@ -18,6 +18,20 @@ import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 import type * as AnalyticsModule from "@/lib/analytics/posthog";
 
+import {
+  PROVIDER_TOKEN_COOKIE,
+  PROVIDER_TOKEN_COOKIE_PATH,
+  providerHandoffCookieValue,
+} from "@/lib/auth/provider-token-handoff";
+
+// These tests are about sign-in / linking, not GET /chains: give the picker
+// the whole signing catalog, as it has before (or without) the server list.
+vi.mock("@/hooks/useWalletChainGroups", async () => {
+  const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
+  const data = groupedWalletChains();
+  return { useWalletChainGroups: () => ({ data, isLoading: false, error: null, isFallback: true }) };
+});
+
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
@@ -74,6 +88,12 @@ const { SSOButton } = await import("@/components/auth/AuthCard");
 const VerifyEmailPage = (await import("@/app/(auth)/verify-email/page")).default;
 const CompleteProfilePage = (await import("@/app/(auth)/signup/complete-profile/page")).default;
 
+/** The OAuth callback's handoff cookie (lib/auth.ts), as the browser holds it after the 302. */
+function plantProviderHandoff() {
+  const value = providerHandoffCookieValue({ pt: "provider-token", collectEmail: false });
+  document.cookie = `${PROVIDER_TOKEN_COOKIE}=${encodeURIComponent(value)}; Path=${PROVIDER_TOKEN_COOKIE_PATH}`;
+}
+
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
     matches: false, media: q, onchange: null,
@@ -90,6 +110,7 @@ const JWT = {
 beforeEach(() => {
   vi.clearAllMocks();
   for (const k of [...searchParams.keys()]) searchParams.delete(k);
+  window.history.replaceState(null, "", "/");
   h.signIn.mockResolvedValue({ ok: true, error: null });
   h.signup.mockResolvedValue({ ok: true, email: "a@b.co" });
   h.verifyEmail.mockResolvedValue({ ...JWT, linked_wallet_count: 0 });
@@ -136,8 +157,9 @@ describe("signup_started on /signup", () => {
   it.each([
     [/Sign up with Google/, "google"],
     [/Sign up with X/, "x"],
+    [/Sign up with GitHub/, "github"],
   ])("fires { method } on the SSO button %s", (name, method) => {
-    render(<SignupPageClient />);
+    render(<SignupPageClient githubEnabled />);
     fireEvent.click(screen.getByRole("button", { name }));
     expect(propsOf("signup_started")).toEqual([{ method }]);
     expect(h.signIn).toHaveBeenCalled();
@@ -182,9 +204,11 @@ describe("signup_completed marker at each account-creation point", () => {
   it.each([
     ["google", "google"],
     ["twitter", "x"],
+    ["github", "github"],
   ])("oauth: complete-profile success with ?provider=%s marks %s", async (provider, method) => {
-    searchParams.set("pt", "provider-token");
-    searchParams.set("email", "a@b.co");
+    // The OAuth callback hands the token over in a cookie (lib/auth.ts).
+    window.history.replaceState(null, "", "/signup/complete-profile");
+    plantProviderHandoff();
     searchParams.set("provider", provider);
     render(<CompleteProfilePage />);
     typeHandle("tester");
@@ -194,9 +218,10 @@ describe("signup_completed marker at each account-creation point", () => {
   });
 
   it("oauth: no marker when ?provider= is missing or unknown", async () => {
-    searchParams.set("pt", "provider-token");
-    searchParams.set("email", "a@b.co");
-    searchParams.set("provider", "github");
+    // The OAuth callback hands the token over in a cookie (lib/auth.ts).
+    window.history.replaceState(null, "", "/signup/complete-profile");
+    plantProviderHandoff();
+    searchParams.set("provider", "gitlab");
     render(<CompleteProfilePage />);
     typeHandle("tester");
     fireEvent.submit(screen.getByRole("button", { name: "Join the floor" }));

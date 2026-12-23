@@ -24,15 +24,27 @@ import { Composer } from "@/components/composer/Composer";
 import { FeedView } from "@/components/feed/FeedView";
 import { FloorBriefing } from "@/components/landing/FloorBriefing";
 import { ResumeOnboardingPrompt } from "@/components/onboarding/ResumeOnboardingPrompt";
+import { SeedUserQuery } from "@/components/system/SeedUserQuery";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { getUser } from "@/lib/api/user-endpoints";
 import type { ReputationTier, MemberProfile } from "@/lib/api/types";
 import { authOptions } from "@/lib/auth";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
 interface PageProps {
   // Next 15 App Router: searchParams is async per the routes contract.
   searchParams: Promise<{ compose?: string }>;
 }
+
+/**
+ * The signed-in home is the Floor's feed. Guests (and link previews) get
+ * /welcome at this address instead, which carries the landing's title.
+ */
+export const metadata = staticPageMetadata({
+  title: "The Floor",
+  description: "The Floor — trust, identity, and reputation for crypto operators.",
+  path: "/",
+});
 
 export default async function HomePage({ searchParams }: PageProps) {
   const session = await getServerSession(authOptions);
@@ -42,14 +54,24 @@ export default async function HomePage({ searchParams }: PageProps) {
   // Authed viewers see their own §O3 living-status block. Fetched here
   // so the briefing can SSR alongside the page; FloorBriefing falls
   // back to a bare greeting when the fetch fails.
+  //
+  // The same read then goes to the client cache (SeedUserQuery), so the
+  // header doesn't read the viewer's profile again — but only a read made
+  // WITH the viewer's token: without one the server got the public view.
   let viewerProfile: MemberProfile | null = null;
+  const viewerToken = isAuthenticated ? (session.bccToken ?? null) : null;
+  const viewerProfileReadAt = Date.now();
   if (isAuthenticated) {
     try {
-      viewerProfile = await getUser(session.user.handle, session.bccToken ?? null);
+      viewerProfile = await getUser(session.user.handle, viewerToken);
     } catch {
       viewerProfile = null;
     }
   }
+  const viewerSeed =
+    isAuthenticated && viewerProfile !== null && viewerToken !== null && viewerToken !== ""
+      ? { handle: session.user.handle, profile: viewerProfile, readAt: viewerProfileReadAt }
+      : null;
 
   // §C1 identity-header fields for the Composer's collapsed-card avatar
   // + RankChip — the same derivation the old FloorBriefing IdentityRow used.
@@ -66,7 +88,11 @@ export default async function HomePage({ searchParams }: PageProps) {
       : "";
 
   return (
-    <main className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24">
+      {/* F-565 (testnet audit): the page needs a top-level heading; the
+          design has no visible title, so it is for screen readers only. */}
+      <h1 className="sr-only">The Floor</h1>
+      {viewerSeed !== null && <SeedUserQuery {...viewerSeed} />}
       {/* First-visit walkthrough of the Floor. Self-guards: won't fire if
           already seen, or if another tour is running. */}
       {isAuthenticated && <TourAutoStart tourId="home-feed" />}
@@ -100,6 +126,6 @@ export default async function HomePage({ searchParams }: PageProps) {
       )}
 
       <FeedView isAuthenticated={isAuthenticated} />
-    </main>
+    </div>
   );
 }

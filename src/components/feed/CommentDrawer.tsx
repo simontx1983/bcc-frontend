@@ -37,6 +37,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -55,7 +56,6 @@ import {
 import { useSession } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
-import type { Route } from "next";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
@@ -65,10 +65,19 @@ import { ActionRailButton } from "@/components/feed/ActionRailButton";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ClockIcon, PhotoIcon, ReplyIcon, ShareIcon } from "@/components/feed/actionIcons";
 import { CommentHelpfulButton } from "@/components/feed/HelpfulButton";
+import {
+  ReactionFailureNotice,
+  ReactionSignInLink,
+  REACTION_COPY,
+  useReactionFailure,
+  type ReactionFeedback,
+} from "@/components/feed/ReactionFailureNotice";
 import { CommentGifPicker } from "@/components/feed/CommentGifPicker";
 import { StokeFlame } from "@/components/feed/StokeFlame";
+import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
@@ -80,8 +89,10 @@ import {
 } from "@/hooks/useComments";
 import { useCommentStoke } from "@/hooks/useCommentStoke";
 import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
+import { useMenuButton } from "@/hooks/useMenuButton";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { uploadBlogCoverImage } from "@/lib/api/blog-endpoints";
+import { imageAccept, prepareImage } from "@/lib/images/prepare-image";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
@@ -90,6 +101,7 @@ import {
 } from "@/lib/api/resource-denial";
 import { formatRelativeTime } from "@/lib/format";
 import { renderTextWithMentions } from "@/lib/format/mentions";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
 import type {
   Comment,
   CommentMedia,
@@ -208,11 +220,17 @@ export function CommentDrawer({
 }: CommentDrawerProps) {
   const session = useSession();
   const isAuthed = session.status === "authenticated";
+  // Settled signed-out, not merely "not authed yet": while the session
+  // loads the reaction pills stay as they are rather than flash to links.
+  const signedOut = session.status === "unauthenticated";
 
   // §C15 sort — `relevant` is the server default (lean stoke×recency).
   const [sort, setSort] = useState<CommentSort>("relevant");
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const clearReply = useCallback(() => setReplyTarget(null), []);
+  // Moves each time the thread is withdrawn, so a submit that fails after
+  // a withdrawal can tell, and leaves the dropped target dropped (M2).
+  const replyEpoch = useRef(0);
 
   const gate = useDenialGate(commentsListQueryKey(feedId, sort));
 
@@ -246,9 +264,33 @@ export function CommentDrawer({
    * on null so nothing is refocused or scrolled.
    */
   const withdrawAndDropReplyContext = useCallback(() => {
+    replyEpoch.current += 1;
     setReplyTarget(null);
     gate.withdraw();
   }, [gate]);
+
+  /**
+   * F-258 (audit M2): a failed reply came back as a top-level comment.
+   * The composer clears the "Replying to @x" chip the moment it submits
+   * (the optimistic row is already in the thread), and on failure it put
+   * back the draft and the media but not the target, so the retry posted
+   * at the top level.
+   *
+   * The composer now detaches the target through this, and calls what it
+   * returns if the request fails. It puts the target back except:
+   *  - when the thread was withdrawn since (`replyEpoch` moved): the
+   *    withdrawal drops reply context on purpose, see above;
+   *  - over a target the viewer picked meanwhile (`current ?? detached`).
+   */
+  const detachReply = useCallback((): (() => void) => {
+    const detached = replyTarget;
+    const epoch = replyEpoch.current;
+    setReplyTarget(null);
+    return () => {
+      if (detached === null || replyEpoch.current !== epoch) return;
+      setReplyTarget((current) => current ?? detached);
+    };
+  }, [replyTarget]);
 
   if (!isOpen) return null;
 
@@ -267,6 +309,7 @@ export function CommentDrawer({
           canInteract={canInteract}
           topDivider={topDivider}
           isAuthed={isAuthed}
+          signedOut={signedOut}
           sort={sort}
           onSortChange={setSort}
           onReplyTarget={setReplyTarget}
@@ -284,16 +327,28 @@ export function CommentDrawer({
             autoFocus={focusComposer}
             replyTarget={replyTarget}
             onClearReply={clearReply}
+            onDetachReply={detachReply}
           />
         ) : (
-          <p className="bcc-mono mt-4 text-[11px] text-[var(--bcc-text-secondary)]">
-            <Link href={"/login" as Route} className="text-[var(--bcc-text)] hover:underline">
-              Sign in
-            </Link>{" "}
-            to comment.
-          </p>
+          <SignInToComment />
         ))}
     </>
+  );
+}
+
+/**
+ * F-264: the signed-out prompt. Sign-in comes back to this post
+ * (callbackUrl), as the reaction pills' sign-in links already do.
+ */
+function SignInToComment() {
+  const signIn = useSignInLink();
+  return (
+    <p className="bcc-mono mt-4 text-[11px] text-[var(--bcc-text-secondary)]">
+      <Link href={signIn.href} onClick={signIn.onClick} className="text-[var(--bcc-text)] hover:underline">
+        Sign in
+      </Link>{" "}
+      to comment.
+    </p>
   );
 }
 
@@ -303,6 +358,8 @@ interface CommentThreadProps {
   canInteract: boolean;
   topDivider: boolean;
   isAuthed: boolean;
+  /** Settled signed-out (not loading): the reaction pills become sign-in links. */
+  signedOut: boolean;
   sort: CommentSort;
   onSortChange: (s: CommentSort) => void;
   /** Setter only: the VALUE is read by the composer, which is the gate's
@@ -317,12 +374,14 @@ function CommentThread({
   canInteract,
   topDivider,
   isAuthed,
+  signedOut,
   sort,
   onSortChange,
   onReplyTarget,
   onDenied,
 }: CommentThreadProps) {
   const query = useComments(feedId, { enabled: isOpen, sort });
+  const sharingReasonId = useId();
 
   // A denied re-read of a thread already on screen is reported UP to the
   // gate, which unmounts this component and only then removes the cache
@@ -493,6 +552,10 @@ function CommentThread({
   const rootNodes = isDrilled ? (focusNode !== null ? [focusNode] : []) : tree;
   const baseDepth = focusNode !== null ? focusNode.depth : 0;
   const canStoke = isAuthed && canInteract;
+  // F-258 (M5): signed out on a thread they could react in, Stoke and
+  // Helpful are sign-in links. The non-member teaser (canInteract=false)
+  // stays read-only for everyone, as its composer and prompt do.
+  const signInToReact = signedOut && canInteract;
 
   return (
     <div ref={drawerRootRef} className={dividerPad.trim()}>
@@ -524,6 +587,11 @@ function CommentThread({
             by the empty list itself; the loading branch above still
             renders its skeleton so a load-in-flight isn't confused for
             "no comments yet." */}
+        {items.length > 0 && (
+          <DisabledReason id={sharingReasonId}>
+            Comment sharing is not available yet.
+          </DisabledReason>
+        )}
         <div className="flex flex-col gap-3">
           {rootNodes.map((node) => (
             <CommentBranch
@@ -532,6 +600,8 @@ function CommentThread({
               baseDepth={baseDepth}
               feedId={feedId}
               canStoke={canStoke}
+              signInToReact={signInToReact}
+              sharingReasonId={sharingReasonId}
               onReply={startReply}
               onDelete={requestDelete}
               onContinue={drillInto}
@@ -561,7 +631,7 @@ function CommentThread({
           hasMore &&
           !denied &&
           (query.isFetchingNextPage ? (
-            <div className="mt-3 flex py-1 text-[var(--bcc-accent)]">
+            <div className="mt-3 flex py-1 text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </div>
           ) : (
@@ -635,6 +705,8 @@ function CommentBranch({
   baseDepth,
   feedId,
   canStoke,
+  signInToReact,
+  sharingReasonId,
   onReply,
   onDelete,
   onContinue,
@@ -645,6 +717,9 @@ function CommentBranch({
   feedId: string;
   /** Authed + member gate — shared by Stoke and Reply (identical condition). */
   canStoke: boolean;
+  /** Signed out where they could react: Stoke and Helpful are sign-in links. */
+  signInToReact: boolean;
+  sharingReasonId: string;
   onReply: (comment: Comment) => void;
   /** Opens the thread-level delete confirmation. */
   onDelete: (comment: Comment) => void;
@@ -701,6 +776,8 @@ function CommentBranch({
         feedId={feedId}
         comment={node.comment}
         canStoke={canStoke}
+        signInToReact={signInToReact}
+        sharingReasonId={sharingReasonId}
         canReply={canStoke}
         onReply={onReply}
         onDelete={onDelete}
@@ -756,6 +833,8 @@ function CommentBranch({
                   baseDepth={baseDepth}
                   feedId={feedId}
                   canStoke={canStoke}
+                  signInToReact={signInToReact}
+                  sharingReasonId={sharingReasonId}
                   onReply={onReply}
                   onDelete={onDelete}
                   onContinue={onContinue}
@@ -826,7 +905,7 @@ function ContinueControl({
     >
       {/* Several stacked strokes = "more replies are threaded below". */}
       <HiddenThreadLines />
-      <span className="bcc-mono text-[11px] tracking-[0.08em] text-[var(--bcc-accent)] group-hover:underline">
+      <span className="bcc-mono text-[11px] tracking-[0.08em] text-[var(--bcc-accent-text)] group-hover:underline">
         {CONTINUE_LABEL}
         {count > 0 ? ` (${count})` : ""} →
       </span>
@@ -981,7 +1060,7 @@ function CommentFilterRow({
                 className={
                   "bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] tracking-[0.12em] transition-colors " +
                   (isActive
-                    ? "text-[var(--bcc-accent)]"
+                    ? "text-[var(--bcc-accent-text)]"
                     : "text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]")
                 }
                 style={isActive ? { background: "var(--bcc-accent-subtle)" } : undefined}
@@ -1004,6 +1083,8 @@ function CommentRow({
   feedId,
   comment,
   canStoke,
+  signInToReact,
+  sharingReasonId,
   canReply,
   onReply,
   onDelete,
@@ -1015,6 +1096,9 @@ function CommentRow({
   comment: Comment;
   /** Viewer is authed AND allowed to interact (member on gated posts). */
   canStoke: boolean;
+  /** Signed out where they could react: Stoke and Helpful are sign-in links. */
+  signInToReact: boolean;
+  sharingReasonId: string;
   /** Same gate as canStoke — drives the live Reply affordance. */
   canReply: boolean;
   onReply: (comment: Comment) => void;
@@ -1101,6 +1185,8 @@ function CommentRow({
           feedId={feedId}
           comment={comment}
           canStoke={canStoke}
+          signInToReact={signInToReact}
+          sharingReasonId={sharingReasonId}
           canReply={canReply}
           onReply={onReply}
           timestamp={comment.posted_at}
@@ -1123,6 +1209,8 @@ function CommentActionRail({
   feedId,
   comment,
   canStoke,
+  signInToReact,
+  sharingReasonId,
   canReply,
   onReply,
   timestamp,
@@ -1133,6 +1221,8 @@ function CommentActionRail({
   feedId: string;
   comment: Comment;
   canStoke: boolean;
+  signInToReact: boolean;
+  sharingReasonId: string;
   canReply: boolean;
   onReply: (comment: Comment) => void;
   timestamp: string;
@@ -1141,83 +1231,108 @@ function CommentActionRail({
   collapsed?: boolean;
   onToggleCollapse?: (() => void) | undefined;
 }) {
+  // F-258 (M5): one failure line for the row's Stoke and Helpful, under
+  // the rail (ReactionFailureNotice).
+  const feedback = useReactionFailure();
+  const unavailableReasonId = useId();
   return (
-    // gap-3: every control in this row carries HIT_AREA_44, and its
-    // contract is that neighbours sit far enough apart for the enlarged
-    // areas not to cover each other's visible pill (as PostActionBar).
-    // sm:mt-1: at sm+ the pills' areas would otherwise reach up into the
-    // comment's last line and nick an @mention link there.
-    <div className="-ml-1 flex items-center gap-3 sm:mt-1">
-      <CommentStokeButton feedId={feedId} comment={comment} canStoke={canStoke} />
-      {/* Reply seeds the composer with this comment's parent_id + a
-          "replying to @handle" chip. Icon matches the feed speech-bubble.
-          Optimistic replies (an unsaved comment_optimistic_* id) can't be
-          a parent yet, so Reply is suppressed until the row is confirmed. */}
-      {canReply && !comment.id.startsWith("comment_optimistic_") ? (
-        <ActionRailButton
-          icon={<ReplyIcon size={15} />}
-          label="Reply"
-          hoverClassName="hover:text-[var(--bcc-info)]"
-          onClick={() => onReply(comment)}
-          ariaLabel={`Reply to ${comment.author.display_name}`}
+    <>
+      {/* gap-3: every control in this row carries HIT_AREA_44, and its
+          contract is that neighbours sit far enough apart for the enlarged
+          areas not to cover each other's visible pill (as PostActionBar).
+          sm:mt-1: at sm+ the pills' areas would otherwise reach up into the
+          comment's last line and nick an @mention link there. */}
+      <div className="-ml-1 flex items-center gap-3 sm:mt-1">
+        <CommentStokeButton
+          feedId={feedId}
+          comment={comment}
+          canStoke={canStoke}
+          signIn={signInToReact}
+          feedback={feedback}
         />
-      ) : (
+        {/* Reply seeds the composer with this comment's parent_id + a
+            "replying to @handle" chip. Icon matches the feed speech-bubble.
+            Optimistic replies (an unsaved comment_optimistic_* id) can't be
+            a parent yet, so Reply is suppressed until the row is confirmed. */}
+        {canReply && !comment.id.startsWith("comment_optimistic_") ? (
+          <ActionRailButton
+            icon={<ReplyIcon size={15} />}
+            label="Reply"
+            onClick={() => onReply(comment)}
+            ariaLabel={`Reply to ${comment.author.display_name}`}
+          />
+        ) : (
+          <ActionRailButton
+            icon={<ReplyIcon size={15} />}
+            label="Reply"
+            soon
+            title="Replies — coming soon"
+            ariaLabel="Reply — coming soon"
+            ariaDescribedBy={unavailableReasonId}
+          />
+        )}
+        {/* No comment permalink on the view-model yet — kept a visually
+            consistent stub (same icon + hover grammar as the feed's Share)
+            until a backend comment-permalink field lands. */}
         <ActionRailButton
-          icon={<ReplyIcon size={15} />}
-          label="Reply"
-          hoverClassName="hover:text-[var(--bcc-info)]"
+          icon={<ShareIcon size={15} />}
+          label="Share"
           soon
-          title="Replies — coming soon"
-          ariaLabel="Reply — coming soon"
+          title="Share — coming soon"
+          ariaLabel="Share — coming soon"
+          ariaDescribedBy={sharingReasonId}
         />
-      )}
-      {/* No comment permalink on the view-model yet — kept a visually
-          consistent stub (same icon + hover grammar as the feed's Share)
-          until a backend comment-permalink field lands. */}
-      <ActionRailButton
-        icon={<ShareIcon size={15} />}
-        label="Share"
-        hoverClassName="hover:text-[var(--bcc-success)]"
-        soon
-        title="Share — coming soon"
-        ariaLabel="Share — coming soon"
-      />
-      {/* "Mark helpful" — a distinct endorsement, set apart from the
-          cosmetic Stoke/Reply/Share cluster by a thin divider (same
-          grammar as the feed action bar). Enabled on the same authed +
-          member gate as Stoke. */}
-      <span aria-hidden className="mx-0.5 h-3.5 w-px self-center bg-[var(--bcc-border)]" />
-      <CommentHelpfulButton feedId={feedId} comment={comment} canInteract={canStoke} />
-      <time
-        dateTime={timestamp}
-        title={timestamp}
-        className="bcc-mono hidden items-center gap-1 pl-1 text-[10px] text-[var(--bcc-text-secondary)] sm:inline-flex"
-      >
-        <ClockIcon size={12} />
-        {formatRelativeTime(timestamp)}
-      </time>
-      {/* Collapse toggle lives on the comment it actually controls — a
-          floating icon on the nesting line was ambiguous about which
-          comment it belonged to (confusing even in Reddit's own version).
-          Right after the timestamp so it doesn't compete with the other
-          actions for attention. */}
-      {collapsible && onToggleCollapse !== undefined && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleCollapse();
-          }}
-          aria-label={collapsed ? "Expand replies" : "Collapse replies"}
-          title={collapsed ? "Expand replies" : "Collapse replies"}
-          // ml-0.5: a 16px control's area reaches 14px out, 2px past the
-          // row's gap-3, so it would win the edge of the Helpful pill.
-          className={`${HIT_AREA_44} ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]`}
+        {/* "Mark helpful" — a distinct endorsement, set apart from the
+            cosmetic Stoke/Reply/Share cluster by a thin divider (same
+            grammar as the feed action bar). Enabled on the same authed +
+            member gate as Stoke. */}
+        <span aria-hidden className="mx-0.5 h-3.5 w-px self-center bg-[var(--bcc-border)]" />
+        <CommentHelpfulButton
+          feedId={feedId}
+          comment={comment}
+          canInteract={canStoke}
+          signIn={signInToReact}
+          feedback={feedback}
+        />
+        <time
+          dateTime={timestamp}
+          title={timestamp}
+          className="bcc-mono hidden items-center gap-1 pl-1 text-[10px] text-[var(--bcc-text-secondary)] sm:inline-flex"
         >
-          <CollapseToggleIcon collapsed={collapsed} />
-        </button>
+          <ClockIcon size={12} />
+          {formatRelativeTime(timestamp)}
+        </time>
+        {/* Collapse toggle lives on the comment it actually controls — a
+            floating icon on the nesting line was ambiguous about which
+            comment it belonged to (confusing even in Reddit's own version).
+            Right after the timestamp so it doesn't compete with the other
+            actions for attention. */}
+        {collapsible && onToggleCollapse !== undefined && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleCollapse();
+            }}
+            aria-label={collapsed ? "Expand replies" : "Collapse replies"}
+            title={collapsed ? "Expand replies" : "Collapse replies"}
+            // ml-0.5: a 16px control's area reaches 14px out, 2px past the
+            // row's gap-3, so it would win the edge of the Helpful pill.
+            className={`${HIT_AREA_44} ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]`}
+          >
+            <CollapseToggleIcon collapsed={collapsed} />
+          </button>
+        )}
+      </div>
+      {(!canReply || comment.id.startsWith("comment_optimistic_")) && (
+        <DisabledReason id={unavailableReasonId}>
+          {!canReply
+            ? signInToReact ? "Sign in to reply." : "Replies are unavailable here."
+            : "Reply after this comment is saved."}
+        </DisabledReason>
       )}
-    </div>
+      <ReactionFailureNotice failure={feedback.failure} className="mt-1 block" />
+    </>
   );
 }
 
@@ -1231,10 +1346,16 @@ function CommentStokeButton({
   feedId,
   comment,
   canStoke,
+  signIn,
+  feedback,
 }: {
   feedId: string;
   comment: Comment;
   canStoke: boolean;
+  /** Signed out where they could react: a sign-in link (F-258 M5). */
+  signIn: boolean;
+  /** The row's failure line, shared with its Helpful pill. */
+  feedback: ReactionFeedback;
 }) {
   const stokeMut = useCommentStoke(feedId);
   const [burstKey, setBurstKey] = useState(0);
@@ -1253,22 +1374,15 @@ function CommentStokeButton({
   // when stoked — not the grey-brown stoke-ash, which read as an odd
   // yellow next to the feed's flame.
   const color = hasStoked ? "var(--bcc-secondary)" : "var(--bcc-secondary-dark)";
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        if (disabled) return;
-        if (!hasStoked) setBurstKey((k) => k + 1);
-        stokeMut.mutate({ commentId: comment.id, hasStoked });
-      }}
-      disabled={disabled}
-      aria-pressed={hasStoked}
-      aria-label={hasStoked ? "Stoked — tap to remove" : "Stoke"}
-      title={hasStoked ? "Stoked — tap to remove" : "Stoke"}
-      className={`${HIT_AREA_44} bcc-stoke-button bcc-mono inline-flex min-h-[24px] items-center gap-1 rounded-full px-2 py-0.5 text-[11px] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)] disabled:cursor-not-allowed`}
-      style={{ color }}
-    >
+  // The label is text, so it doesn't take the flame's orange (1.6-3.3:1 on a
+  // light page, UI audit B-03). It follows the post rail's Stoke label:
+  // secondary text at rest, the text-safe orange once stoked.
+  const labelColor = hasStoked ? "var(--bcc-accent-text-secondary)" : "var(--bcc-text-secondary)";
+  // HIT_AREA_44 stays inline on each element: the F-440 source scan reads
+  // a tag's own className (it resolves only a plain string constant).
+  const pillClass = `bcc-stoke-button bcc-mono inline-flex min-h-[24px] items-center gap-1 rounded-full px-2 py-0.5 text-[11px] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)]`;
+  const body = (
+    <>
       <StokeFlame
         boxSize={COMMENT_FLAME_BOX}
         flameSize={COMMENT_FLAME_SIZE}
@@ -1280,6 +1394,37 @@ function CommentStokeButton({
       />
       <span className="hidden sm:inline">Stoke</span>
       {count > 0 ? ` ${count}` : ""}
+    </>
+  );
+
+  if (signIn) {
+    return (
+      <ReactionSignInLink label={REACTION_COPY.stoke.signIn} className={`${HIT_AREA_44} ${pillClass}`} style={{ color: labelColor }}>
+        {body}
+      </ReactionSignInLink>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (disabled) return;
+        feedback.clear();
+        if (!hasStoked) setBurstKey((k) => k + 1);
+        stokeMut.mutate(
+          { commentId: comment.id, hasStoked },
+          { onError: (err) => feedback.report(err, "stoke", hasStoked) },
+        );
+      }}
+      disabled={disabled}
+      aria-pressed={hasStoked}
+      aria-label={stokeAccessibleName(count)}
+      title={hasStoked ? "Remove your stoke" : "Stoke"}
+      className={`${HIT_AREA_44} ${pillClass} disabled:cursor-not-allowed`}
+      style={{ color: labelColor }}
+    >
+      {body}
     </button>
   );
 }
@@ -1385,54 +1530,50 @@ function CommentOverflowMenu({
   /** Opens the confirmation; the delete itself fires from there. */
   onDelete: (comment: Comment) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDocClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("click", onDocClick);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("click", onDocClick);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  // The shared menu-button keyboard contract (useMenuButton), as the post
+  // menu and ActionMenu use it. Report and Copy link are "coming soon":
+  // aria-disabled and inert, but reachable by the arrow keys (ARIA allows a
+  // focusable disabled item). Reporting them disabled to the hook would
+  // leave a non-author's menu with nothing to open.
+  const menu = useMenuButton({ itemCount: canDelete ? 3 : 2 });
+  const unavailableReasonId = useId();
 
   return (
-    <div ref={containerRef} className="relative shrink-0">
+    <div className="relative shrink-0">
       <button
-        ref={triggerRef}
+        ref={menu.triggerRef}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          setOpen((o) => !o);
+          menu.toggle();
         }}
+        onKeyDown={menu.onTriggerKeyDown}
         aria-label="More actions"
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={menu.open}
+        aria-controls={menu.open ? menu.menuId : undefined}
         className={`${HIT_AREA_44} bcc-mono inline-flex min-h-[32px] items-center px-1 text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]`}
       >
         <MoreHorizontal size={16} strokeWidth={2} aria-hidden />
       </button>
-      {open && (
+      {menu.open && (
         <div
+          id={menu.menuId}
+          ref={menu.menuRef}
           role="menu"
+          aria-label="More actions"
+          onKeyDown={menu.onMenuKeyDown}
           onClick={(e) => e.stopPropagation()}
           className="bcc-panel absolute right-0 top-full z-20 mt-1 min-w-[140px] p-1"
         >
           <span
             role="menuitem"
             aria-disabled="true"
+            ref={menu.itemRef(0)}
+            tabIndex={menu.activeIndex === 0 ? 0 : -1}
+            onMouseEnter={() => menu.hover(0)}
             title="Report — coming soon"
+            aria-describedby={unavailableReasonId}
             className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
           >
             Report
@@ -1440,22 +1581,28 @@ function CommentOverflowMenu({
           <span
             role="menuitem"
             aria-disabled="true"
+            ref={menu.itemRef(1)}
+            tabIndex={menu.activeIndex === 1 ? 0 : -1}
+            onMouseEnter={() => menu.hover(1)}
             title="Copy link — coming soon"
+            aria-describedby={unavailableReasonId}
             className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
           >
             Copy link
           </span>
+          <DisabledReason id={unavailableReasonId}>
+            Comment reports and copied links are not available yet.
+          </DisabledReason>
           {canDelete && (
             <button
               type="button"
               role="menuitem"
-              onClick={() => {
-                // The menu item unmounts with the menu; put focus on the
-                // trigger first so the confirm dialog restores it there.
-                triggerRef.current?.focus();
-                setOpen(false);
-                onDelete(comment);
-              }}
+              ref={menu.itemRef(2)}
+              tabIndex={menu.activeIndex === 2 ? 0 : -1}
+              onMouseEnter={() => menu.hover(2)}
+              // The menu item unmounts with the menu: close, put focus on
+              // the trigger, then open the confirm, which restores it there.
+              onClick={() => menu.closeThen(() => onDelete(comment), { returnFocus: true })}
               className="bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-danger)] disabled:cursor-not-allowed"
             >
               Delete
@@ -1478,13 +1625,17 @@ function CommentComposer({
   autoFocus = false,
   replyTarget,
   onClearReply,
+  onDetachReply,
 }: {
   feedId: string;
   /** Focus the textarea + scroll it into view once, on mount. */
   autoFocus?: boolean;
   /** Slice 2 — when set, this submission is a reply (sends `parent_id`). */
   replyTarget: ReplyTarget | null;
+  /** The chip's ✕: the viewer drops the reply. */
   onClearReply: () => void;
+  /** A submit's clear; returns how to put the target back if it fails (M2). */
+  onDetachReply: () => () => void;
 }) {
   const [draft, setDraft] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -1505,6 +1656,19 @@ function CommentComposer({
   const [uploading, setUploading] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
 
+  // F-258 (audit M4): a failed comment or attachment was only a red row,
+  // with no role, inside the expanded footer. It is now also announced:
+  // an assertive region mounted empty with the composer, each failure a
+  // fresh <span key={seq}> so a repeat is read again (#328, as F-252).
+  // aria-live rather than role="alert": the composer sits under every
+  // open thread, and an idle alert would count on every host page.
+  const [notice, setNotice] = useState<{ seq: number; text: string } | null>(null);
+  const noticeSeq = useRef(0);
+  const announce = (text: string) => {
+    noticeSeq.current += 1;
+    setNotice({ seq: noticeSeq.current, text });
+  };
+
   // GIF button mounts only when the admin Giphy integration is on (config
   // is server-owned; anon never reaches here — the composer is authed).
   const giphy = useGiphyIntegration();
@@ -1517,6 +1681,16 @@ function CommentComposer({
   /** Collapsed box has content to summarize — swap the raw textarea for a truncated preview (items 8/9). */
   const showCollapsedPreview = !expanded && (trimmed !== "" || hasMedia);
 
+  // What the member has started since a submit cleared the box, read by
+  // that submit's failure when it lands later (below): text, an attachment
+  // or one still uploading, and the reply target they've picked since.
+  // Assigned during render, not in an effect: an effect runs after paint,
+  // so a failure landing in the same frame as the first keystroke could
+  // still have restored over it.
+  const boxInUse = trimmed !== "" || hasMedia || uploading;
+  const boxNowRef = useRef({ inUse: boxInUse, replyParentId: replyTarget?.parentId ?? null });
+  boxNowRef.current = { inUse: boxInUse, replyParentId: replyTarget?.parentId ?? null };
+
   const clearMedia = () => {
     setPhoto(null);
     setGif(null);
@@ -1528,7 +1702,7 @@ function CommentComposer({
     setGifPickerOpen(false);
     setUploading(true);
     try {
-      const res = await uploadBlogCoverImage(file);
+      const res = await uploadBlogCoverImage(await prepareImage(file, "blogCover"));
       setGif(null);
       setPhoto({
         attachment_id: res.attachment_id,
@@ -1539,17 +1713,17 @@ function CommentComposer({
     } catch (err) {
       // Surface the real reason (too large / bad mime / rate limited)
       // rather than a generic line, reusing the shared code map.
-      setMediaError(
-        humanizeCode(
-          err,
-          {
-            bcc_invalid_request: "That image can't be attached (check size/format).",
-            bcc_rate_limited: "Uploading too fast — wait a moment.",
-            bcc_unauthorized: "Sign in to attach an image.",
-          },
-          "Couldn't attach that image.",
-        ),
+      const text = humanizeCode(
+        err,
+        {
+          bcc_invalid_request: "That image can't be attached (check size/format).",
+          bcc_rate_limited: "Uploading too fast — wait a moment.",
+          bcc_unauthorized: "Sign in to attach an image.",
+        },
+        "Couldn't attach that image.",
       );
+      setMediaError(text);
+      announce(text);
     } finally {
       setUploading(false);
     }
@@ -1637,10 +1811,14 @@ function CommentComposer({
     // round-trip, which visibly lagged behind the comment already
     // appearing in the thread (useCreateCommentMutation's own onMutate
     // inserts it into the cache synchronously). If the request actually
-    // fails, restore exactly what was here so nothing typed is lost.
+    // fails, restore exactly what was here so nothing typed is lost —
+    // the reply target too (M2), through the drawer, which owns it — as
+    // long as the box is still empty (see onError).
     const draftSnapshot = draft;
     const photoSnapshot = photo;
     const gifSnapshot = gif;
+    const restoreReply = onDetachReply();
+    const submittedParentId = replyTarget?.parentId ?? null;
 
     createMut.mutate(
       {
@@ -1662,11 +1840,24 @@ function CommentComposer({
             attachment_type: media?.kind ?? "none",
           });
         },
-        onError: () => {
-          setDraft(draftSnapshot);
-          setPhoto(photoSnapshot);
-          setGif(gifSnapshot);
+        onError: (err) => {
+          // Never overwrite what the member typed while this was in
+          // flight. The failed comment comes back only into an empty box;
+          // otherwise their new draft stays, its reply context too (the old
+          // target would turn it into a reply), and the announcement and
+          // the red row say the earlier comment didn't post. No merging.
+          // A reply target picked on ANOTHER comment meanwhile is the
+          // member's new choice too: keep it and restore nothing.
+          const now = boxNowRef.current;
+          const pickedAnother = now.replyParentId !== null && now.replyParentId !== submittedParentId;
+          if (!now.inUse && !pickedAnother) {
+            setDraft(draftSnapshot);
+            setPhoto(photoSnapshot);
+            setGif(gifSnapshot);
+            restoreReply();
+          }
           setExpanded(true);
+          announce(commentPostErrorCopy(err));
         },
       },
     );
@@ -1675,7 +1866,6 @@ function CommentComposer({
     setExpanded(false);
     clearMedia();
     setGifPickerOpen(false);
-    onClearReply();
   };
 
   const error = createMut.error;
@@ -1686,13 +1876,18 @@ function CommentComposer({
       onSubmit={handleSubmit}
       className="sticky bottom-0 z-10 mt-4 pb-1 pt-2"
     >
+      {/* F-264: the field's name follows the reply target, as its
+          placeholder does; a placeholder alone isn't a reliable name. */}
       <label className="sr-only" htmlFor={`comment-${feedId}`}>
-        Write a comment
+        {replyTarget !== null ? `Reply to @${replyTarget.handle}` : "Write a comment"}
       </label>
+      <p aria-live="assertive" aria-atomic="true" className="sr-only">
+        {notice !== null && <span key={notice.seq}>{notice.text}</span>}
+      </p>
 
       <div
         onClick={expanded ? undefined : expand}
-        className="flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
+        className="bcc-field-frame flex flex-col gap-1.5 rounded-2xl px-3 py-2 shadow-sm"
         style={{
           background: "var(--bcc-glass-bg)",
           backdropFilter: "blur(var(--bcc-glass-blur))",
@@ -1706,7 +1901,7 @@ function CommentComposer({
           <div className="flex items-center gap-1.5">
             <span className="bcc-mono min-w-0 truncate text-[11px] text-[var(--bcc-text-secondary)]">
               Replying to{" "}
-              <span className="text-[var(--bcc-accent)]">@{replyTarget.handle}</span>
+              <span className="text-[var(--bcc-accent-text)]">@{replyTarget.handle}</span>
             </span>
             <button
               type="button"
@@ -1733,7 +1928,13 @@ function CommentComposer({
               ellipsis) rather than a hardcoded character cap — it adapts to
               whatever width the composer actually has at any breakpoint,
               mobile included, instead of guessing a fixed count that's
-              wrong at some viewport. */}
+              wrong at some viewport.
+              F-258 (audit M3): under the preview the textarea is opacity-0,
+              not `invisible`. `visibility: hidden` took it out of the tab
+              order, so a collapsed draft couldn't be reached by keyboard;
+              transparent, it still takes focus, and focus expands the box.
+              The preview is aria-hidden when it repeats the textarea's own
+              text, and read when it names a media-only draft. */}
           <div className="relative w-full flex-1">
             <textarea
               id={`comment-${feedId}`}
@@ -1745,12 +1946,15 @@ function CommentComposer({
               maxLength={COMMENT_MAX_LENGTH * 2 /* soft over-type buffer; canSubmit gates submit */}
               placeholder={replyTarget !== null ? `Reply to @${replyTarget.handle}…` : "Write a comment…"}
               className={
-                "w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
-                (showCollapsedPreview ? " invisible" : "")
+                "bcc-field-frame-input w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none" +
+                (showCollapsedPreview ? " opacity-0" : "")
               }
             />
             {showCollapsedPreview && (
-              <div className="pointer-events-none absolute inset-0 flex items-center gap-1.5 text-[14px] leading-snug text-[var(--bcc-text)]">
+              <div
+                aria-hidden={trimmed !== "" ? true : undefined}
+                className="pointer-events-none absolute inset-0 flex items-center gap-1.5 text-[14px] leading-snug text-[var(--bcc-text)]"
+              >
                 {hasMedia && (
                   <span className="inline-flex shrink-0 text-[var(--bcc-text-secondary)]" aria-hidden>
                     <PhotoIcon size={14} />
@@ -1774,7 +1978,7 @@ function CommentComposer({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept={imageAccept("blogCover")}
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -1789,7 +1993,7 @@ function CommentComposer({
           <div className="flex items-center gap-2">
             <div className="relative inline-flex">
               {uploading ? (
-                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-[var(--bcc-border)] text-[var(--bcc-accent)]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
                   <Spinner size={18} />
                 </div>
               ) : (
@@ -1920,19 +2124,7 @@ function CommentComposer({
                 {mediaError !== null
                   ? mediaError
                   : error !== null
-                    ? humanizeCode(
-                        error,
-                        {
-                          bcc_unauthorized: "Sign in to comment.",
-                          bcc_rate_limited: "Commenting too fast — slow down.",
-                          bcc_forbidden: "You can't comment here.",
-                          bcc_invalid_request: "Comment couldn't be posted.",
-                          bcc_too_many_mentions: "Too many @-mentions in one comment.",
-                          bcc_invalid_mention_target:
-                            "One of your @-mentions can't receive notifications.",
-                        },
-                        "Couldn't post the comment.",
-                      )
+                    ? commentPostErrorCopy(error)
                     : `Over the ${COMMENT_MAX_LENGTH}-char cap.`}
               </p>
             )}
@@ -1940,6 +2132,22 @@ function CommentComposer({
         )}
       </div>
     </form>
+  );
+}
+
+/** A failed comment, in the footer's red row and in the announcement (M4). */
+function commentPostErrorCopy(err: unknown): string {
+  return humanizeCode(
+    err,
+    {
+      bcc_unauthorized: "Sign in to comment.",
+      bcc_rate_limited: "Commenting too fast — slow down.",
+      bcc_forbidden: "You can't comment here.",
+      bcc_invalid_request: "Comment couldn't be posted.",
+      bcc_too_many_mentions: "Too many @-mentions in one comment.",
+      bcc_invalid_mention_target: "One of your @-mentions can't receive notifications.",
+    },
+    "Couldn't post the comment.",
   );
 }
 
@@ -1990,9 +2198,9 @@ function MediaIconButton({
       title={label}
       className={
         `${HIT_AREA_44} inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 transition-colors hover:bg-[var(--bcc-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40 ` +
-        (active ? "" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-accent)]")
+        (active ? "" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-accent-text)]")
       }
-      style={active ? { color: "var(--bcc-accent)" } : undefined}
+      style={active ? { color: "var(--bcc-accent-text)" } : undefined}
     >
       {children}
     </button>

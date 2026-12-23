@@ -25,24 +25,24 @@
  */
 
 import {
+  hashKey,
   useInfiniteQuery,
   type InfiniteData,
   type QueryKey,
 } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, mapAnonSeed, type AnonSeed } from "@/lib/api/anon-seed";
 import { getCardsList } from "@/lib/api/cards-list-endpoints";
 import { rateLimitedRetryDelay, retryRateLimitedRead } from "@/lib/api/errors";
+import { cardsListParams } from "@/lib/directory/cards-list-params";
 import type {
   BccApiError,
-  CardsListQueryParams,
   CardsListResponse,
   DirectoryKind,
   DirectorySort,
   DirectoryTier,
   ValidatorStatusFilter,
 } from "@/lib/api/types";
-
-const PAGE_SIZE = 24;
 
 /** Filter signature consumed by the hook — matches the URL param surface. */
 export interface DirectoryFilters {
@@ -64,12 +64,27 @@ export interface DirectoryFilters {
    */
   chain: string | null;
   /**
-   * Validator-only axes — set by the `/validators` page, left null on
-   * `/directory` (the shared directory never exposes these controls).
+   * Validator-only axes — set by Explore ▸ Validators (`/explore/validators`), left
+   * null on the Projects and Creators tabs (they never expose these).
    * The server treats them as no-ops on non-validator kinds.
    */
   status?: ValidatorStatusFilter | null;
   minSelfStake?: number | null;
+  /**
+   * The page the list opens on (`?page=3`), so "Load more" goes on to 4.
+   * Absent on page 1.
+   */
+  startPage?: number;
+}
+
+/**
+ * The list's first page as the server read it, with the filters it is for
+ * (the visitor can change filters while the page still holds the seed) and
+ * how old the shared copy is (`lib/api/anon-seed`), so staleness counts
+ * from the read.
+ */
+export interface DirectorySeed extends AnonSeed<CardsListResponse> {
+  filters: DirectoryFilters;
 }
 
 export const DIRECTORY_QUERY_KEY_ROOT = ["directory"] as const;
@@ -90,10 +105,15 @@ export function directoryQueryKey(filters: DirectoryFilters): QueryKey {
     filters.chain ?? "any-chain",
     filters.status ?? "any-status",
     filters.minSelfStake ?? "any-stake",
+    ...(filters.startPage !== undefined ? ["from", filters.startPage] : []),
   ] as const;
 }
 
-export function useDirectory(filters: DirectoryFilters) {
+export function useDirectory(filters: DirectoryFilters, seed?: DirectorySeed) {
+  const queryKey = directoryQueryKey(filters);
+  const startPage = filters.startPage ?? 1;
+  const seeded = seed !== undefined && hashKey(directoryQueryKey(seed.filters)) === hashKey(queryKey);
+
   return useInfiniteQuery<
     CardsListResponse,
     BccApiError,
@@ -101,10 +121,10 @@ export function useDirectory(filters: DirectoryFilters) {
     QueryKey,
     number
   >({
-    queryKey: directoryQueryKey(filters),
-    initialPageParam: 1,
+    queryKey,
+    initialPageParam: startPage,
     queryFn: ({ pageParam, signal }) =>
-      getCardsList(buildParams(filters, pageParam), signal),
+      getCardsList(cardsListParams(filters, pageParam), signal),
     getNextPageParam: (lastPage) =>
       lastPage.pagination.has_more
         ? lastPage.pagination.page + 1
@@ -115,35 +135,8 @@ export function useDirectory(filters: DirectoryFilters) {
     // DirectoryGrid says so meanwhile. Covers /directory and /validators.
     retry: retryRateLimitedRead,
     retryDelay: rateLimitedRetryDelay,
+    ...anonSeedQueryOptions(
+      seeded ? mapAnonSeed(seed, (data) => ({ pages: [data], pageParams: [startPage] })) : undefined,
+    ),
   });
-}
-
-function buildParams(filters: DirectoryFilters, page: number): CardsListQueryParams {
-  const params: CardsListQueryParams = {
-    sort: filters.sort,
-    page,
-    per_page: PAGE_SIZE,
-  };
-  if (filters.kind !== null) {
-    params.kind = filters.kind;
-  }
-  if (filters.tier !== null) {
-    params.tier = filters.tier;
-  }
-  if (filters.q !== "") {
-    params.q = filters.q;
-  }
-  if (filters.goodStandingOnly) {
-    params.good_standing_only = true;
-  }
-  if (filters.chain !== null && filters.chain !== "") {
-    params.chain = filters.chain;
-  }
-  if (filters.status !== null && filters.status !== undefined) {
-    params.status = filters.status;
-  }
-  if (filters.minSelfStake !== null && filters.minSelfStake !== undefined) {
-    params.min_self_stake = filters.minSelfStake;
-  }
-  return params;
 }

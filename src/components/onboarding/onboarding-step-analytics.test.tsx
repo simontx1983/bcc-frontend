@@ -119,6 +119,7 @@ const stepsFor = (name: string) =>
   capture.mock.calls.filter((c) => c[0] === name).map((c) => c[1] as { step: string });
 
 beforeAll(() => {
+  window.scrollTo = () => {}; // not in jsdom
   window.matchMedia = ((q: string) => ({
     matches: false, media: q, onchange: null,
     addEventListener: () => {}, removeEventListener: () => {},

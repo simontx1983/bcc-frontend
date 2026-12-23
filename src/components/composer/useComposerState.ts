@@ -20,18 +20,20 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { usePostedEvent } from "@/components/composer/PostedNotice";
 import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
 import {
   buildMentionToken,
   MENTIONS_PER_POST_MAX,
-  PHOTO_ALLOWED_MIME_TYPES,
-  PHOTO_MAX_BYTES,
   STATUS_POST_MAX_LENGTH,
   type GiphySearchResult,
   type GroupPostVisibility,
   type HallFeedChannel,
   type MentionSearchCandidate,
+  MENTION_TOKEN_RE,
 } from "@/lib/api/types";
+
+import { prepareImage, UnusableImageError } from "@/lib/images/prepare-image";
 
 import { useInlineComposerSubmit } from "./useComposerSubmit";
 
@@ -80,9 +82,16 @@ interface UseComposerStateArgs {
   initialExpanded?: boolean | undefined;
   /** Called after a discard or a successful submit. Modal call sites use this to close their wrapping Dialog; the homepage inline composer leaves it unset and just collapses back to the idle row. */
   onClose?: (() => void) | undefined;
+  /**
+   * Called with the new post's activity id (null when the server sent
+   * no usable one) just before `onClose` on a successful submit. A host that closes the
+   * composer on success (the New Post dialog) unmounts the composer's
+   * own "Posted" line with it, so it uses this to show its own.
+   */
+  onPosted?: ((actId: number | null) => void) | undefined;
 }
 
-export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, onClose }: UseComposerStateArgs) {
+export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, onClose, onPosted }: UseComposerStateArgs) {
   const [expanded, setExpanded] = useState(initialExpanded ?? false);
   // Sprint 2 — civic prompt rotation in the collapsed composer.
   // 18s cadence; halts on hover/focus (promptPaused). Group composer
@@ -109,6 +118,10 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   // they're set + cleared together.
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // A picked photo is being made to fit. Counted so that a photo removed,
+  // replaced or left behind meanwhile can't attach itself when it's ready.
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const photoPickRef = useRef(0);
   // v1.5 a11y (§3.3.9): per-photo alt text. Cleared together with the
   // photo state. Submitted via §4.18 PATCH /photos/:pho_id/alt right
   // after the photo upload returns its `photo_id` — the photo post
@@ -137,6 +150,16 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // The collapsed "What's the…" button: focus returns here after a post.
+  const triggerRef   = useRef<HTMLButtonElement>(null);
+
+  // F-258 M6: a successful post used to just collapse the card. Nothing
+  // said it worked (on a ranked feed the post may not even be at the top)
+  // and focus fell to <body> with the unmounted textarea. `posted` feeds
+  // the composer's status line and its "View post" link (PostedNotice);
+  // each post is a fresh event, so a second post is announced as well.
+  const { posted, record: recordPost, clear: clearPosted } = usePostedEvent();
+  const focusTriggerAfterPost = useRef(false);
 
   // Giphy integration — fetched once per session, cached. Drives the
   // GIF button visibility (admin disabled → button hidden entirely
@@ -145,6 +168,8 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   const giphyEnabled = giphyConfig.data?.enabled === true;
 
   const clearAttachment = () => {
+    photoPickRef.current += 1;
+    setPreparingPhoto(false);
     setAttachedFile(null);
     setPreviewUrl((current) => {
       if (current !== null) {
@@ -153,9 +178,6 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
       return null;
     });
     setAltText("");
-    if (fileInputRef.current !== null) {
-      fileInputRef.current.value = "";
-    }
   };
 
   const clearGif = () => {
@@ -168,37 +190,52 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     clearGif();
   };
 
+  // Shared tail of every successful submit: reset the draft, collapse,
+  // say it worked, and send focus back to the trigger once it is
+  // focusable again (it is inert while the form is open).
+  const finishPost = (actId: number | null) => {
+    setContent("");
+    setVisibility("members_only");
+    setError(null);
+    setExpanded(false);
+    recordPost(actId);
+    focusTriggerAfterPost.current = true;
+    onPosted?.(actId);
+    onClose?.();
+  };
+
   const { isPending, submit } = useInlineComposerSubmit({
     groupId,
     visibility,
     hallFeed,
     pageId,
     altText,
-    onStatusSuccess: () => {
-      setContent("");
-      setVisibility("members_only");
-      setError(null);
-      setExpanded(false);
-      onClose?.();
+    onStatusSuccess: (actId) => {
+      finishPost(actId);
     },
-    onPhotoSuccess: () => {
-      setContent("");
+    onPhotoSuccess: (actId) => {
       clearAttachment();
-      setVisibility("members_only");
-      setError(null);
-      setExpanded(false);
-      onClose?.();
+      finishPost(actId);
     },
-    onGifSuccess: () => {
-      setContent("");
+    onGifSuccess: (actId) => {
       clearGif();
-      setVisibility("members_only");
-      setError(null);
-      setExpanded(false);
-      onClose?.();
+      finishPost(actId);
     },
     onError: setError,
   });
+
+  // After a post: the collapse has rendered and the trigger is no longer
+  // inert, so focus lands on it instead of falling to <body>.
+  useEffect(() => {
+    if (expanded || !focusTriggerAfterPost.current) return;
+    focusTriggerAfterPost.current = false;
+    triggerRef.current?.focus();
+  }, [expanded, posted]);
+
+  // A new draft starts: the last post's status line has served its turn.
+  useEffect(() => {
+    if (expanded) clearPosted();
+  }, [expanded, clearPosted]);
 
   const trimmed = content.trim();
   const length  = content.length;
@@ -247,6 +284,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     (trimmed !== "" || attachedFile !== null || selectedGif !== null) &&
     !overCap &&
     !overMentionCap &&
+    !preparingPhoto &&
     !isPending;
 
   // Click-outside-collapse — only when text AND both attachment slots
@@ -255,7 +293,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   useEffect(() => {
     if (!expanded) return undefined;
     const isEmpty = () =>
-      content.trim() === "" && attachedFile === null && selectedGif === null;
+      content.trim() === "" && attachedFile === null && !preparingPhoto && selectedGif === null;
     const onPointerDown = (event: globalThis.PointerEvent) => {
       if (containerRef.current === null) return;
       if (!(event.target instanceof Node)) return;
@@ -276,7 +314,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [expanded, content, attachedFile, selectedGif]);
+  }, [expanded, content, attachedFile, preparingPhoto, selectedGif]);
 
   // Autofocus textarea on expand. The state-driven render means the
   // textarea remounts each time, so the ref is fresh when this fires.
@@ -296,35 +334,48 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     };
   }, [previewUrl]);
 
+  // Leaving the composer also drops a photo still being prepared.
+  useEffect(() => {
+    return () => {
+      photoPickRef.current += 1;
+    };
+  }, []);
+
   const handleFileSelect = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
-    if (file === null) {
-      return;
-    }
-    if (!PHOTO_ALLOWED_MIME_TYPES.includes(file.type)) {
-      setError("Photo must be JPEG, PNG, WebP, or GIF.");
-      // Reset the input so re-picking the same bad file still triggers
-      // a change event next time.
-      if (fileInputRef.current !== null) fileInputRef.current.value = "";
-      return;
-    }
-    if (file.size > PHOTO_MAX_BYTES) {
-      setError("Photo is too large. 5 MB max.");
-      if (fileInputRef.current !== null) fileInputRef.current.value = "";
-      return;
-    }
+    // Reset so picking the same photo again still fires a change event.
+    event.target.value = "";
+    if (file !== null) void attachPhoto(file);
+  };
 
-    // Single-attachment-per-post invariant: picking a photo silently
-    // replaces any selected GIF (and vice versa in handleGifSelect).
-    clearGif();
-
-    // Replace any prior attachment + revoke its preview URL.
+  const attachPhoto = async (file: File): Promise<void> => {
+    photoPickRef.current += 1;
+    const pick = photoPickRef.current;
+    const isCurrent = () => photoPickRef.current === pick;
     setError(null);
-    setPreviewUrl((current) => {
-      if (current !== null) URL.revokeObjectURL(current);
-      return URL.createObjectURL(file);
-    });
-    setAttachedFile(file);
+    setPreparingPhoto(true);
+    try {
+      const photo = await prepareImage(file, "postPhoto");
+      if (!isCurrent()) return;
+      // Single-attachment-per-post invariant: picking a photo silently
+      // replaces any selected GIF (and vice versa in handleGifSelect).
+      clearGif();
+      // Replace any prior attachment + revoke its preview URL.
+      setPreviewUrl((current) => {
+        if (current !== null) URL.revokeObjectURL(current);
+        return URL.createObjectURL(photo);
+      });
+      setAttachedFile(photo);
+    } catch (err) {
+      if (!isCurrent()) return;
+      setError(
+        err instanceof UnusableImageError && err.reason === "too_large"
+          ? "Photo is too large. 5 MB max."
+          : "Photo must be JPEG, PNG, WebP, or GIF.",
+      );
+    } finally {
+      if (isCurrent()) setPreparingPhoto(false);
+    }
   };
 
   const handleGifSelect = (gif: GiphySearchResult) => {
@@ -462,7 +513,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
 
   const hasPhoto = attachedFile !== null;
   const hasGif   = selectedGif !== null;
-  const hasAttachment = hasPhoto || hasGif;
+  const hasAttachment = hasPhoto || preparingPhoto || hasGif;
   // Mirrors the collapsed row's copy so expanding doesn't jump-cut the
   // prompt: groupId pins "Post to this group…", otherwise the rotating
   // suffix carries over frozen at whatever it was showing pre-expand.
@@ -480,6 +531,9 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     setExpanded,
     promptIndex,
     setPromptPaused,
+    // F-258 M6: the last successful post + the trigger focus returns to
+    posted,
+    triggerRef,
     // body + validation
     content,
     setContent,
@@ -496,6 +550,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     setVisibility,
     // photo slot
     attachedFile,
+    preparingPhoto,
     previewUrl,
     altText,
     setAltText,
@@ -539,17 +594,6 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
 // ─────────────────────────────────────────────────────────────────────
 // §3.3.12 — mention helpers (Phase 1d)
 // ─────────────────────────────────────────────────────────────────────
-
-/**
- * Wire-format token regex. Mirrors PeepSo's parser
- * (peepso/classes/tags.php#L77) so what we extract here matches
- * what the server's MentionExtractor / Tags::after_save_post
- * extract on write.
- *
- * findMentionRanges only needs the match boundaries; the two capture
- * groups (user id, display name) feed contentAsPlainText.
- */
-const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
 /**
  * Walk the textarea value and emit `[start, end)` offsets of every

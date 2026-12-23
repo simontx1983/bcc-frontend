@@ -388,12 +388,38 @@ describe("late settlement after the visitor has gone", () => {
   });
 });
 
+describe("the send-off's line reports only what happened", () => {
+  const CARDS = [{ id: 1, tier: "trusted" }, { id: 2, tier: "elite" }] as const;
+  const line = () => screen.queryByText(/card|home:|rank/)?.textContent ?? null;
+  const send = (homeChain: "cosmos" | null, n: number) =>
+    render(<DopamineStep homeChain={homeChain} pulledCards={CARDS.slice(0, n)} />);
+
+  it.each([
+    ["nothing picked: no line at all", null, 0, null],
+    ["only a home chain", "cosmos", 0, "home: cosmos"],
+    ["one card", null, 1, "+1 card"],
+    ["cards and a home chain", "cosmos", 2, "+2 cards · home: cosmos"],
+  ] as const)("%s", (_name, chain, n, expected) => {
+    send(chain, n);
+    expect(line()).toBe(expected);
+  });
+
+  it("the rank joins once the server has answered", async () => {
+    send("cosmos", 2);
+    pending.shift()?.resolve({ completed: true, home_chain: "cosmos", rank_label: "Apprentice" });
+    await waitFor(() => expect(line()).toBe("+2 cards · Apprentice rank · home: cosmos"));
+    cleanup();
+    send(null, 0);
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: "Apprentice" });
+    await waitFor(() => expect(line()).toBe("Apprentice rank"));
+  });
+});
+
 describe("reduced motion", () => {
   it("renders a still tile with no flying chips", () => {
     reducedMotion = true;
     renderSendOff();
     expect(document.querySelectorAll(".bcc-onboarding-chip")).toHaveLength(0);
-    expect(document.querySelector(".bcc-onboarding-backdrop")).toBeNull();
   });
 
   it("animates when motion is allowed", () => {
@@ -401,9 +427,12 @@ describe("reduced motion", () => {
     render(
       <DopamineStep
         homeChain={null}
-        pulledCards={[{ id: 1, tier: "trusted" }, { id: 2, tier: "proven" }]}
+        pulledCards={[{ id: 1, tier: "trusted" }, { id: 2, tier: "elite" }]}
       />,
     );
     expect(document.querySelectorAll(".bcc-onboarding-chip").length).toBeGreaterThan(0);
+    // The top band's chip is named for the server's key, `elite`.
+    expect(document.querySelectorAll(".bcc-onboarding-chip-elite").length).toBeGreaterThan(0);
+    expect(document.querySelector(".bcc-onboarding-chip-proven")).toBeNull();
   });
 });

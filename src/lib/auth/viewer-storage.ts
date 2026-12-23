@@ -97,11 +97,16 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // person's new account, so a sign-out or viewer switch drops it unsent.
   // Arrival does not touch it: it is not a legacy key.
   "bcc.analytics.signup_completed",
-  // The email a wallet signup entered, handed from /login's signup modal to
-  // onboarding's "Secure your account" step (F-332,
-  // `lib/onboarding/pending-recovery-email`), in sessionStorage. It is one
-  // person's email address, so a sign-out or viewer switch clears it.
+  // The email typed at sign-up (a wallet sign-up's, or a provider sign-up's
+  // when the provider confirmed none), handed to onboarding's "Secure your
+  // account" step (F-332, `lib/onboarding/pending-recovery-email`), in
+  // sessionStorage. It is one person's email address, so a sign-out or
+  // viewer switch clears it.
   "bcc:pending-recovery-email",
+  // Which provider that sign-up used (`lib/onboarding/signup-provider`), so
+  // the same step can name it. It is about one person's account, so a
+  // sign-out or viewer switch clears it.
+  "bcc:signup-provider",
   // Where onboarding goes when it finishes: the deep link a new account
   // signed up from (F-332, `lib/onboarding/return-to`), in sessionStorage.
   // It is one person's navigation, so a sign-out or viewer switch clears it.

@@ -8,6 +8,10 @@
  * trailing element (timestamp). Used at feed, comment, and
  * notification surfaces so identity reads continuously across them.
  *
+ * Chip rule (Handoff v1 dev notes 33/35): a POST's byline (feed card, post
+ * permalink) shows the trust chip, `chip="trust"` (tier + score); a person
+ * in conversation (comments, the lightbox) shows the default rank chip.
+ *
  * Critical §A2 boundary (Phillip — this is why this component does NOT
  * compute a tier locally): `RankChip` accepts `reputationTier` (the
  * canonical 5-band signal) and `reputationTier`/`tierLabel` — all server-
@@ -37,7 +41,6 @@ import { AuthorHoverPanel } from "@/components/identity/AuthorHoverPanel";
 import { RankInfoModal } from "@/components/identity/RankInfoModal";
 import { RankChip, TrustChip } from "@/components/profile/RankChip";
 import { useHovercard } from "@/hooks/useHovercard";
-import { usePrefetchUser } from "@/hooks/useUser";
 import type {
   AuthorVouchPermission,
   ReputationTier,
@@ -88,6 +91,13 @@ export interface AuthorBadgeProps {
   trailing?: React.ReactNode;
   /** Pills/badges rendered to the right of the display name. */
   inlineAdornments?: React.ReactNode;
+  /**
+   * Secondary chips that travel WITH the rank / trust chip (e.g. the feed
+   * card's REVIEWED / WATCHED kind label). Beside the name from sm up;
+   * below sm they wrap onto a second line together when the name would
+   * otherwise be squeezed (testnet UX audit S1).
+   */
+  meta?: React.ReactNode;
   /** sm (default) = 28px avatar; md = 36px avatar (composer, prominent rows). */
   size?: "sm" | "md" | undefined;
   /**
@@ -113,6 +123,13 @@ export interface AuthorBadgeProps {
    */
   nameStyle?: "default" | "caps" | undefined;
   /**
+   * Wrap the name in a heading. "h1" where the author line IS the page's
+   * heading: the post permalink (PostDetail), whose title is "<name> on
+   * Blue Collar Crypto". Unset adds no element, so every other byline
+   * keeps its DOM.
+   */
+  nameAs?: "h1" | undefined;
+  /**
    * "trust" swaps the rank chip for the Handoff v1 TrustChip — tier dot +
    * tier word + the author's server trust score ("TRUSTED 72"), dev
    * notes 33/35. Unlike the rank chip it also renders for new members
@@ -132,18 +149,19 @@ function AuthorBadgeImpl({
   author,
   trailing,
   inlineAdornments,
+  meta,
   size = "sm",
   avatarRingColor,
   asLink = true,
   hovercard = true,
   showRank = true,
   nameStyle = "default",
+  nameAs,
   chip = "rank",
   className,
 }: AuthorBadgeProps) {
   const avatarSize = AVATAR_SIZE_BY_BADGE[size];
   const hover = useHovercard();
-  const prefetchUser = usePrefetchUser();
   // Owned here, not by RankChip, specifically so it survives the
   // hovercard closing — see RankChip's onOpenRankInfo doc comment.
   const [rankModalOpen, setRankModalOpen] = useState(false);
@@ -197,13 +215,21 @@ function AuthorBadgeImpl({
   const nameNode = asLink ? (
     <Link
       href={`/u/${author.handle}` as Route}
-      className={`${nameClass} hover:underline`}
+      // 44px tall to a tap (B-10): `truncate` clips a ::before, so the box
+      // grows by 9px of padding each way and the negative margin keeps the
+      // layout. `relative` puts it above the @handle line under it, which
+      // goes to the same profile.
+      className={`${nameClass} relative -my-[9px] py-[9px] hover:underline`}
     >
       {nameText}
     </Link>
   ) : (
     <span className={nameClass}>{nameText}</span>
   );
+  // `flex min-w-0` keeps the name a flex item inside the heading, so its
+  // `truncate` and 44px tap box behave as without one; Tailwind's preflight
+  // resets the heading's own font and margin, so the look is the name's.
+  const nameSlot = nameAs === "h1" ? <h1 className="flex min-w-0">{nameNode}</h1> : nameNode;
 
   const avatarNode = (
     <Avatar
@@ -231,7 +257,7 @@ function AuthorBadgeImpl({
       {avatarNode}
       <div className="flex min-w-0 flex-col">
         <div className="flex min-w-0 items-center gap-1.5">
-          {nameNode}
+          {nameSlot}
           {operatorPill}
           {inlineAdornments}
         </div>
@@ -265,23 +291,30 @@ function AuthorBadgeImpl({
       />
     ) : null;
 
-  // Warm the profile cache the instant the pointer lands on the identity,
-  // before the hover open delay elapses.
-  const onEnter = () => {
-    prefetchUser(author.handle);
-    hover.triggerHandlers.onMouseEnter();
-  };
+  // Testnet UX audit S1: at 375px the name shared one row with the chip
+  // (and the feed's kind label), and was cut to 3–4 characters. Below sm
+  // the row wraps instead: the identity keeps at least 12rem (or the whole
+  // row, if narrower), so when the chips don't fit beside it they move to
+  // a second line. From sm up it never wraps, as before. One DOM copy of
+  // each chip either way.
+  const identityClass = "flex min-w-[min(100%,12rem)] items-center gap-2.5 sm:min-w-0";
 
   return (
     <div
       className={`flex w-full items-start justify-between gap-3 ${className ?? ""}`}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      {/* gap-y-3.5: when the chips wrap under the identity (below sm),
+          14px between the rows keeps the avatar's and the chip's 44px tap
+          areas from overlapping (B-10). From sm up the row never wraps. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-3.5 sm:flex-nowrap">
         {hovercard ? (
           <span
             ref={hover.triggerRef}
-            className="flex min-w-0 items-center gap-2.5"
-            onMouseEnter={onEnter}
+            className={identityClass}
+            // No read on pointer-enter: the card reads the profile once it
+            // opens (AuthorCard's `useUser`), so a pointer that only passes,
+            // or a tap on a touch screen, asks for nothing.
+            onMouseEnter={hover.triggerHandlers.onMouseEnter}
             onMouseLeave={hover.triggerHandlers.onMouseLeave}
           >
             {identityCore}
@@ -309,9 +342,10 @@ function AuthorBadgeImpl({
             )}
           </span>
         ) : (
-          <span className="flex min-w-0 items-center gap-2.5">{identityCore}</span>
+          <span className={identityClass}>{identityCore}</span>
         )}
         {rank}
+        {meta}
       </div>
       {trailing !== undefined && trailing !== null && (
         <div className="flex shrink-0 items-baseline">{trailing}</div>

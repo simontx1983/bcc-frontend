@@ -22,7 +22,7 @@
 export function VerifiedBadge() {
   return (
     <span
-      className="bcc-mono inline-flex shrink-0 items-center rounded-sm border border-verified/50 px-1 py-0.5 text-[9px] leading-none tracking-[0.18em]"
+      className="bcc-mono inline-flex shrink-0 items-center rounded-full border border-verified/50 px-1 py-0.5 text-[9px] leading-none tracking-[0.18em]"
       style={{ color: "var(--verified)" }}
       title="Verified Operator"
     >

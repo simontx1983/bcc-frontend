@@ -115,6 +115,7 @@ export interface ListOwnerAnnouncementsParams {
  */
 export async function listOwnerAnnouncements(
   params: ListOwnerAnnouncementsParams,
+  signal?: AbortSignal,
 ): Promise<OwnerAnnouncementListResponse> {
   const { pageId, status, cursor, limit } = params;
   const search = new URLSearchParams();
@@ -127,12 +128,13 @@ export async function listOwnerAnnouncements(
   }
   return bccFetchAsClient<OwnerAnnouncementListResponse>(
     `me/${announcementsRoot(pageId)}?${search.toString()}`,
-    { method: "GET" },
+    { method: "GET", signal },
   );
 }
 
 export function listAnnouncements(
   params: ListAnnouncementsParams,
+  signal?: AbortSignal,
 ): Promise<AnnouncementListResponse> {
   const { pageId, state, cursor, limit } = params;
   const search = new URLSearchParams();
@@ -148,7 +150,7 @@ export function listAnnouncements(
   const qs = search.toString();
   return bccFetchAsClient<AnnouncementListResponse>(
     `${announcementsRoot(pageId)}${qs ? `?${qs}` : ""}`,
-    { method: "GET" },
+    { method: "GET", signal },
   );
 }
 
@@ -179,10 +181,11 @@ export async function getAnnouncement(
 export async function getAnnouncementAsClient(
   pageId: number,
   announcementId: string,
+  signal?: AbortSignal,
 ): Promise<AnnouncementDetail> {
   return bccFetchAsClient<AnnouncementDetail>(
     `${announcementsRoot(pageId)}/${pathId(announcementId, "announcement")}`,
-    { method: "GET" },
+    { method: "GET", signal },
   );
 }
 
@@ -333,6 +336,7 @@ export interface ListAnnouncementCommentsParams {
  */
 export async function listAnnouncementComments(
   params: ListAnnouncementCommentsParams,
+  signal?: AbortSignal,
 ): Promise<AnnouncementCommentsResponse> {
   const { announcementId, cursor, limit } = params;
   const search = new URLSearchParams();
@@ -345,7 +349,7 @@ export async function listAnnouncementComments(
   const qs = search.toString();
   return bccFetchAsClient<AnnouncementCommentsResponse>(
     `announcements/${pathId(announcementId, "announcement")}/comments${qs ? `?${qs}` : ""}`,
-    { method: "GET" },
+    { method: "GET", signal },
   );
 }
 
@@ -383,12 +387,12 @@ export async function removeAnnouncementComment(
   );
 }
 
-/** How many announcements the bar may ever show (contract §4.32.4). */
+/** The most announcements this route returns (contract §4.32.4). */
 export const ROTATOR_MAX_ITEMS = 5;
 
 /**
  * GET /validators/:pageId/announcements/rotator — the bounded set the
- * announcement bar shows.
+ * page's Announcements section opens with.
  *
  * Distinct from the list route on purpose. The server owns both the
  * bound and the order: pinned first when one exists, then newest first.
@@ -400,9 +404,10 @@ export const ROTATOR_MAX_ITEMS = 5;
  */
 export function getAnnouncementRotator(
   pageId: number,
+  signal?: AbortSignal,
 ): Promise<AnnouncementListResponse> {
   return bccFetchAsClient<AnnouncementListResponse>(
     `${announcementsRoot(pageId)}/rotator`,
-    { method: "GET" },
+    { method: "GET", signal },
   );
 }

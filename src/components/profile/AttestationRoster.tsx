@@ -66,12 +66,18 @@
 
 import { Avatar } from "@/components/identity/Avatar";
 import {
+  ENDORSEMENTS_LOAD_FAILED_COPY,
+  ENDORSEMENTS_UNAVAILABLE_COPY,
+} from "@/components/profile/EndorsementsGivenView";
+import {
   ProfilePrivateNotice,
+  ProfileReadFailure,
   type PrivateNoticeCopy,
 } from "@/components/profile/ProfilePrivateNotice";
 import { RELIABILITY_LABEL } from "@/components/reliability/ReliabilityStandingBadge";
+import { PanelTitle } from "@/components/ui/PanelParts";
 import { PROFILE_ROSTER_PARAMS } from "@/lib/api/attestations-endpoints";
-import { isProfilePrivate } from "@/lib/api/errors";
+import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { useAttestationRoster } from "@/hooks/useAttestationRoster";
 import type {
@@ -133,7 +139,7 @@ export function AttestationRoster({
   // have a target. include_revoked=true so the "SHOW REVOKED" toggle
   // below has rows to reveal without a follow-up request.
   const shouldFetch = items === undefined;
-  const { data, error } = useAttestationRoster(
+  const { data, error, isLoading, retry } = useAttestationRoster(
     shouldFetch ? targetKind : undefined,
     shouldFetch ? targetId : undefined,
     PROFILE_ROSTER_PARAMS,
@@ -149,11 +155,32 @@ export function AttestationRoster({
   const effectiveItems: AttestationRosterItem[] | undefined =
     items ?? data?.items;
 
-  // Rollout posture: during the initial query window AND when the
-  // server returns zero rows, render the SAME empty-state block.
-  // Phillip's note: the surface must progress from empty → populated
-  // without emotional-tone changes; rendering a spinner during load
-  // would create exactly that kind of state flicker.
+  // A failed read is not "no backers": with nothing to show, the failure
+  // renders with a Retry, never the empty invitation, which would claim
+  // nobody has vouched. Rows from an earlier read stay through a failed
+  // refresh. The same rule as the Vouches-given tab (F-421).
+  if (shouldFetch && error !== null && (effectiveItems?.length ?? 0) === 0) {
+    return (
+      <ProfileReadFailure
+        error={error}
+        privateCopy={VOUCHES_HIDDEN_COPY}
+        message={humanizeCode(
+          error,
+          { bcc_unavailable: ENDORSEMENTS_UNAVAILABLE_COPY },
+          ENDORSEMENTS_LOAD_FAILED_COPY,
+        )}
+        onRetry={retry}
+      />
+    );
+  }
+
+  // Until the first read answers, the empty state's box with no words: its
+  // line says nobody has vouched, which isn't known yet. No spinner, so the
+  // surface goes from quiet to filled without flicker.
+  if (shouldFetch && isLoading) {
+    return <EmptyState />;
+  }
+
   if (effectiveItems === undefined || effectiveItems.length === 0) {
     return <EmptyState body={emptyState.body} />;
   }
@@ -193,11 +220,19 @@ export function AttestationRoster({
 // invitation. NEVER renders "0 attestations" or a numeric zero.
 // ─────────────────────────────────────────────────────────────────────
 
-function EmptyState({ body }: { body: string }) {
+/** The roster's loading box, for a parent that waits before mounting it. */
+export function AttestationRosterLoading() {
+  return <EmptyState />;
+}
+
+function EmptyState({ body }: { body?: string }) {
   return (
-    <div className="border border-dashed border-bcc-border px-6 py-8 text-center">
-      <p className="font-serif italic text-bcc-text-secondary">{body}</p>
-    </div>
+    // The panel every other tab's empty state has (PanelParts). It was a
+    // dashed box with an italic line, the one of its kind on the page.
+    <article className="bcc-panel" aria-busy={body === undefined}>
+      <PanelTitle>{ATTESTATION_COPY.supporters_tab}</PanelTitle>
+      <p className="py-8 text-center font-serif text-bcc-text-secondary">{body ?? "\u00a0"}</p>
+    </article>
   );
 }
 

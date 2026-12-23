@@ -159,6 +159,33 @@ describe("JOIN cell from the server's verdict", () => {
     expect(screen.getByRole("link", { name: "Sign in to join Atlas" })).toBeInTheDocument();
   });
 
+  describe("suspended (bcc-trust #908): every join door refuses a suspended account", () => {
+    const suspended = (unlock_hint: string | null): Verdict => ({ allowed: false, unlock_hint, reason_code: "suspended" });
+
+    it("locked, with the server's hint; never calls onJoin", async () => {
+      const onJoin = renderBar(dossier({ can_join: suspended("Your account is suspended.") }));
+      const pill = screen.getByRole("button", { name: "Join Atlas" });
+      expect(pill).toHaveAttribute("title", "Your account is suspended.");
+      fireEvent.click(pill);
+      expect((await filledNotice("status"))).toHaveTextContent("Your account is suspended.");
+      expect(onJoin).not.toHaveBeenCalled();
+    });
+
+    it("on a holder group, a delegator group or a Hall too: never the 'the join is the check' path", () => {
+      for (const type of ["nft", "validator", "hall"] as const) {
+        const onJoin = renderBar(dossier({ type, can_join: suspended("Your account is suspended.") }));
+        fireEvent.click(screen.getByRole("button", { name: "Join Atlas" }));
+        expect(onJoin, type).not.toHaveBeenCalled();
+        cleanup();
+      }
+    });
+
+    it("no hint from the server → the fallback says why", () => {
+      renderBar(dossier({ can_join: suspended(null) }));
+      expect(screen.getByRole("button", { name: "Join Atlas" })).toHaveAttribute("title", "Your account is suspended.");
+    });
+  });
+
   it("a closed group the viewer could ask to join reads Private and points at the group page's request", async () => {
     renderBar(
       dossier({

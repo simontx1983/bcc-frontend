@@ -18,16 +18,30 @@
  *   - No trust score weights (see ReputationSummaryPanel) and nothing about
  *     price (BCC is never about price).
  *
- * The supported-chains list reads `isChainClaimable`, the same answer
- * ClaimFlow acts on, so the page can't promise a chain the flow refuses.
+ * F-552: no chain list. Whether a validator can be claimed is the
+ * server's answer per page (claim_target.claimable), and support is
+ * growing (Solana self-claim, F-550), so a hand-kept list here would go
+ * stale. The page says where to look instead.
  */
 
 import Image from "next/image";
 
-import { LandingReveal } from "@/components/landing/LandingReveal";
+import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
+import {
+  BODY_CLASS,
+  CONTAINER_CLASS,
+  EYEBROW_CLASS,
+  HEADING_CLASS,
+  MEASURE_CLASS,
+  PAGE_HEADING_CLASS,
+  PAGE_HEADING_STYLE,
+  PANEL_CLASS,
+  PageFrame,
+  SUBHEADING_CLASS,
+  TEXT_LINK_CLASS,
+} from "@/components/long-page/frame";
+import { EDUCATION_CRUMB, EDUCATION_PATH } from "@/lib/education/guides";
 import { LEGAL } from "@/lib/legal/config";
-import { VALIDATOR_CHAIN_CATALOG } from "@/lib/validators/chain-catalog";
-import { isChainClaimable } from "@/lib/wallet/claim-support";
 
 /** Displayed location. Deliberately not the street address in legal config. */
 const LOCATION = "Fort Worth, Texas";
@@ -87,65 +101,53 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
 ];
 
 export function ForValidators() {
-  const claimNow = VALIDATOR_CHAIN_CATALOG.filter((c) => isChainClaimable(c.slug));
-  const notYet = VALIDATOR_CHAIN_CATALOG.filter((c) => !isChainClaimable(c.slug));
-
+  const lead = `mt-3 ${MEASURE_CLASS} ${BODY_CLASS}`;
   return (
-    <div className="bcc-ldg-root">
-      <div className="bcc-ldg-field" aria-hidden>
-        <div className="bcc-ldg-field-grid" />
-        <div className="bcc-ldg-field-glow bcc-ldg-field-g1" />
-        <div className="bcc-ldg-field-glow bcc-ldg-field-g2" />
-      </div>
+    <PageFrame kicker={"FLOOR \u00a0//\u00a0 EDUCATION"}>
+      <div className={`${CONTAINER_CLASS} pt-2`}>
+        <PageBreadcrumb
+          current={{ name: "For validators", path: "/for-validators" }}
+          parents={[{ name: EDUCATION_CRUMB, path: EDUCATION_PATH }]}
+        />
 
-      <div className="bcc-ldg-wrap">
         {/* ── Hero ─────────────────────────────────────────────────── */}
-        <section id="find" className="bcc-ldg-section">
-          <p className="bcc-ldg-eyebrow">For validators</p>
-          <h1 className="bcc-ldg-disp text-5xl text-bcc-text sm:text-7xl">
-            Your validator already has a page here.
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-bcc-text-secondary">
-            We build these from public chain data. You don&rsquo;t need to do
-            anything. If you want to run yours, claiming is free and takes one
-            signature.
-          </p>
+        <h1 className={PAGE_HEADING_CLASS} style={PAGE_HEADING_STYLE}>
+          Your validator already has a page here.
+        </h1>
+        <p className={`mt-4 ${MEASURE_CLASS} text-lg leading-relaxed text-bcc-text-secondary`}>
+          We build these from public chain data. You don&rsquo;t need to do
+          anything. If you want to run yours, claiming is free and takes one
+          signature.
+        </p>
 
-          <form method="GET" action="/validators" className="mt-8 flex max-w-xl flex-wrap gap-3">
-            <label htmlFor="for-validators-q" className="sr-only">
-              Your validator&rsquo;s name
-            </label>
-            <input
-              id="for-validators-q"
-              name="q"
-              type="search"
-              required
-              placeholder="Your validator's name"
-              className="min-w-0 flex-1 rounded-sm border border-bcc-border bg-bcc-surface px-4 py-3 text-bcc-text focus:outline-none focus:ring-2 focus:ring-bcc-accent"
-            />
-            <button type="submit" className="bcc-ldg-btn bcc-ldg-btn-primary">
-              Find your validator
-            </button>
-          </form>
-        </section>
+        {/* Stacked on a phone: side by side, the box was too narrow to read a name in. */}
+        <form method="GET" action="/explore/validators" className="mt-6 flex max-w-xl flex-col gap-3 sm:flex-row">
+          <label htmlFor="for-validators-q" className="sr-only">
+            Your validator&rsquo;s name
+          </label>
+          <input
+            id="for-validators-q"
+            name="q"
+            type="search"
+            required
+            placeholder="Your validator's name"
+            className="min-h-[44px] w-full min-w-0 rounded-bcc-md border border-bcc-border bg-bcc-surface px-4 py-3 text-bcc-text focus:outline-none focus:ring-2 focus:ring-bcc-accent sm:flex-1"
+          />
+          <button type="submit" className="bcc-btn bcc-btn-primary min-h-[44px]">
+            Find your validator
+          </button>
+        </form>
 
         {/* ── Safety — deliberately before any pitch ───────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">
-            Before you do anything
-          </LandingReveal>
-          <LandingReveal as="h2" className="bcc-ldg-disp text-4xl text-bcc-text sm:text-5xl">
-            You&rsquo;re right to be careful.
-          </LandingReveal>
-          <ul className="mt-6 max-w-3xl space-y-3 text-bcc-text-secondary">
+        <section className={PANEL_CLASS}>
+          <p className={EYEBROW_CLASS}>Before you do anything</p>
+          <h2 className={`mt-2 ${HEADING_CLASS}`}>You&rsquo;re right to be careful.</h2>
+          <ul className={`mt-4 ${MEASURE_CLASS} list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
             {SAFETY_POINTS.map((point) => (
-              <li key={point} className="flex gap-3">
-                <span aria-hidden>·</span>
-                <span>{point}</span>
-              </li>
+              <li key={point}>{point}</li>
             ))}
           </ul>
-          <div className="mt-8 max-w-3xl rounded-sm border border-bcc-border bg-bcc-surface p-5">
+          <div className={`mt-6 ${MEASURE_CLASS} rounded-bcc-lg border border-bcc-border p-4`}>
             <p className="text-bcc-text">This is exactly what your wallet will show:</p>
             <p className="bcc-mono mt-3 break-words text-sm text-bcc-text-secondary">
               Sign this message to verify your wallet on Blue Collar Crypto.
@@ -153,93 +155,91 @@ export function ForValidators() {
             </p>
             <p className="mt-3 text-bcc-text-secondary">
               If your wallet asks you to approve anything else, stop and{" "}
-              <a href={`mailto:${LEGAL.legalEmail}`} className="underline">tell us</a>.
+              <a href={`mailto:${LEGAL.legalEmail}`} className={TEXT_LINK_CLASS}>tell us</a>.
             </p>
           </div>
         </section>
 
         {/* ── Who we are ───────────────────────────────────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">Who we are</LandingReveal>
-          <p className="max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
+        <section className={PANEL_CLASS}>
+          <h2 className={HEADING_CLASS}>Who we are</h2>
+          <p className={lead}>
             Blue Collar Crypto is run by {LEGAL.entity}, based in {LOCATION}. You
             can reach us at{" "}
-            <a href={`mailto:${LEGAL.legalEmail}`} className="underline">{LEGAL.legalEmail}</a>.
+            <a href={`mailto:${LEGAL.legalEmail}`} className={TEXT_LINK_CLASS}>{LEGAL.legalEmail}</a>.
           </p>
-          <div className="bcc-ldg-pillars mt-8">
+          <div className="mt-6 flex flex-wrap gap-6">
             {PEOPLE.map((person) => (
-              <div key={person.name} className="bcc-ldg-pillar">
+              <div key={person.name} className="w-[220px] max-w-full">
                 <Image
                   src={person.photo}
                   alt={person.name}
                   width={320}
                   height={400}
-                  className="w-full max-w-[220px] rounded-sm"
+                  className="h-auto w-full rounded-bcc-md"
                 />
-                <h3>{person.name}</h3>
-                <p>{LOCATION}</p>
+                <h3 className={`mt-3 ${SUBHEADING_CLASS}`}>{person.name}</h3>
+                <p className={BODY_CLASS}>{LOCATION}</p>
                 {person.profileUrl !== undefined && (
-                  <a href={person.profileUrl} rel="noopener noreferrer" className="mt-3 inline-block underline">
+                  <a href={person.profileUrl} rel="noopener noreferrer" className={`inline-flex min-h-[44px] items-center ${TEXT_LINK_CLASS}`}>
                     Public profile
                   </a>
                 )}
               </div>
             ))}
-            <div className="bcc-ldg-pillar">
+            <div className="w-[220px] max-w-full">
               <Image
                 src="/images/team/bcc-logo.png"
                 alt="Blue Collar Crypto logo"
                 width={220}
                 height={220}
-                className="w-full max-w-[220px] rounded-sm"
+                className="h-auto w-full rounded-bcc-md"
               />
-              <h3>{LEGAL.brand}</h3>
-              <p>{LEGAL.entity}</p>
+              <h3 className={`mt-3 ${SUBHEADING_CLASS}`}>{LEGAL.brand}</h3>
+              <p className={BODY_CLASS}>{LEGAL.entity}</p>
             </div>
           </div>
         </section>
 
         {/* ── What we do ───────────────────────────────────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">What we do</LandingReveal>
-          <p className="max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
+        <section className={PANEL_CLASS}>
+          <h2 className={HEADING_CLASS}>What we do</h2>
+          <p className={lead}>
             We&rsquo;re a place to look up crypto operators and build a public
             track record around the work. It&rsquo;s never about price. We don&rsquo;t show one, and there&rsquo;s nothing here to buy.
           </p>
         </section>
 
         {/* ── Trust score ──────────────────────────────────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">What the Trust Score means</LandingReveal>
-          <LandingReveal as="h2" className="bcc-ldg-disp text-4xl text-bcc-text sm:text-5xl">
-            A 50 means no evidence yet.
-          </LandingReveal>
-          <ul className="mt-6 max-w-3xl space-y-3 text-bcc-text-secondary">
+        <section className={PANEL_CLASS}>
+          <p className={EYEBROW_CLASS}>What the Trust Score means</p>
+          <h2 className={`mt-2 ${HEADING_CLASS}`}>A 50 means no evidence yet.</h2>
+          <ul className={`mt-4 ${MEASURE_CLASS} list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
             <li>Scores run from 0 to 100 and every page starts at 50. That isn&rsquo;t an average or a bad rating. It means nobody has weighed in yet.</li>
             <li>It moves with what people on the platform say about you and with on-chain signals, and it can go down as well as up. The tiers are {TIERS}.</li>
-            <li>It isn&rsquo;t an uptime rating. Uptime and commission appear separately on your page.</li>
+            <li>It isn&rsquo;t an uptime rating. Commission appears separately on your page.</li>
             <li>It can&rsquo;t be bought. There&rsquo;s no way to pay for a score, a tier or a badge.</li>
           </ul>
         </section>
 
         {/* ── How to claim ─────────────────────────────────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">How to claim your page</LandingReveal>
-          <div className="bcc-ldg-pillars">
+        <section className={PANEL_CLASS}>
+          <h2 className={HEADING_CLASS}>How to claim your page</h2>
+          <ol className="mt-4 grid gap-5 sm:grid-cols-2">
             {CLAIM_STEPS.map((step, i) => (
-              <div key={step.title} className="bcc-ldg-pillar">
-                <div className="no">{i + 1}</div>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-              </div>
+              <li key={step.title}>
+                <p aria-hidden="true" className="bcc-stencil text-3xl text-[var(--bcc-accent-text)]">{i + 1}</p>
+                <h3 className={SUBHEADING_CLASS}>{step.title}</h3>
+                <p className={`mt-1 ${BODY_CLASS}`}>{step.body}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
 
         {/* ── After you claim ──────────────────────────────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">After you claim</LandingReveal>
-          <p className="max-w-3xl text-lg leading-relaxed text-bcc-text-secondary">
+        <section className={PANEL_CLASS}>
+          <h2 className={HEADING_CLASS}>After you claim</h2>
+          <p className={lead}>
             Your page is marked as claimed, and you can publish announcements on
             it. We only list what works today, and we&rsquo;ll add more here as
             it&rsquo;s ready.
@@ -247,35 +247,28 @@ export function ForValidators() {
         </section>
 
         {/* ── Chains ───────────────────────────────────────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">Supported chains</LandingReveal>
-          <p className="text-bcc-text">Claim now</p>
-          <p className="mt-2 max-w-3xl text-bcc-text-secondary">
-            {claimNow.map((c) => c.label).join(", ")}
-          </p>
-          <p className="mt-6 text-bcc-text">Not yet</p>
-          <p className="mt-2 max-w-3xl text-bcc-text-secondary">
-            {notYet.map((c) => c.label).join(", ")}
-          </p>
-          <p className="mt-4 max-w-3xl text-bcc-text-secondary">
-            If your chain isn&rsquo;t ready, your page stays visible and
-            there&rsquo;s nothing you need to do.
+        <section className={PANEL_CLASS}>
+          <h2 className={HEADING_CLASS}>Can my page be claimed?</h2>
+          <p className={lead}>
+            Your validator&rsquo;s page shows whether it can be claimed today,
+            and why not if it can&rsquo;t. If your chain isn&rsquo;t ready, your
+            page stays visible and there&rsquo;s nothing you need to do.
           </p>
         </section>
 
         {/* ── FAQ ──────────────────────────────────────────────────── */}
-        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
-          <LandingReveal as="p" className="bcc-ldg-eyebrow">Questions</LandingReveal>
-          <dl className="max-w-3xl space-y-6">
+        <section className={PANEL_CLASS}>
+          <h2 className={HEADING_CLASS}>Questions</h2>
+          <div className="mt-4">
             {FAQ.map((item) => (
-              <div key={item.q}>
-                <dt className="font-semibold text-bcc-text">{item.q}</dt>
-                <dd className="mt-1 text-bcc-text-secondary">{item.a}</dd>
+              <div key={item.q} className="border-t border-dashed border-bcc-border py-5 first:border-t-0 first:pt-0 last:pb-0">
+                <h3 className={SUBHEADING_CLASS}>{item.q}</h3>
+                <p className={`mt-2 ${MEASURE_CLASS} ${BODY_CLASS}`}>{item.a}</p>
               </div>
             ))}
-          </dl>
+          </div>
         </section>
       </div>
-    </div>
+    </PageFrame>
   );
 }

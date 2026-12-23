@@ -126,6 +126,19 @@ export interface AuthTokenResponse {
    * BCC JWT expires + the session re-authenticates).
    */
   in_good_standing: boolean;
+  /**
+   * Whether the user passes the admin routes' own capability check.
+   * DISPLAY ONLY: it shows or hides the avatar menu's Admin group, and
+   * the server re-checks every admin request. Optional: a backend from
+   * before the field sends nothing, which reads as "hide".
+   */
+  can_moderate?: boolean;
+  /**
+   * Contract v1.136 (F-305): the member is suspended and signed in
+   * READ-ONLY. DISPLAY ONLY: it shows the suspension notice (F-582); the
+   * server refuses every write. Optional: absent means "unknown".
+   */
+  suspended?: boolean;
 }
 
 export interface HandleUpdateResponse {
@@ -196,17 +209,13 @@ export type CardKind = "validator" | "project" | "creator" | "member" | "communi
 /**
  * The five-band trust axis.
  *
- * `proven` is the current name for the top band; `elite` is the LEGACY
- * wire value and is retained only until bcc-trust ships the rename.
- * Both are accepted and both render violet, so the two repos can deploy
- * independently instead of needing a flag day — the same dual-accept
- * pattern §J.11 used for `reputation_score` / `trust_score`.
- *
- * Drop `elite` once the backend emits `proven` everywhere (including the
- * directory's `tier` query param).
+ * The top band is `elite`, labelled "Elite": bcc-trust's
+ * `ReputationTierMap::TIER_LABEL`, an owner decision ("Proven" was
+ * considered and rejected; glossary §6). A frontend-only `proven` key
+ * once sat here for a rename the server never shipped; it is gone. Show
+ * the server's `reputation_tier_label` wherever the payload carries one.
  */
 export type ReputationTier =
-  | "proven"
   | "elite"
   | "trusted"
   | "neutral"
@@ -301,6 +310,16 @@ export interface CardPermissions {
    */
   can_edit_image: CardPermissionEntry;
   /**
+   * bcc-trust page-data P1, page cards only: the page's Team management
+   * entry, its links editor and its notification settings. The owner gets
+   * `allowed: true`; everyone else `{allowed: false, unlock_hint: null}`
+   * (hidden). No control reads these yet. Gate on `.allowed`; a refusal
+   * with an `unlock_hint` is a lock to explain, never hide (§N7).
+   */
+  can_manage_team?: CardPermissionEntry;
+  can_edit_links?: CardPermissionEntry;
+  can_edit_notifications?: CardPermissionEntry;
+  /**
    * §J.6 Trust Attestation Layer permission extensions. Optional on
    * the FE type during the Phase 1 backend rollout; backend ships
    * these gates in Week 2 of the Phase 1 plan. Per §N7 the
@@ -312,6 +331,13 @@ export interface CardPermissions {
   can_vouch?: CardPermissionEntry;
   can_stand_behind?: CardPermissionEntry;
   can_report?: CardPermissionEntry;
+  /**
+   * v1.136 (F-301), page cards only: may this viewer claim the page?
+   * reason_code: suspended | signin_required | not_applicable, and since
+   * F-515 not_claimable (checked first; its unlock_hint is the card's
+   * claim_target.unclaimable_hint).
+   */
+  can_claim?: CardPermissionEntry;
   /**
    * §7 owner vote-dispute entry (DisputeCallout → OpenDisputeModal →
    * POST /disputes). Owner-only: mirrors DisputeController's
@@ -395,6 +421,16 @@ export interface CardCommunityDossier {
   trust_min: 25 | 50 | 75 | null;
   collection_stats: CollectionStats | null;
   /**
+   * Topic Halls 2b (bcc-trust #908, contract §3.2.4): a Hall card's kind,
+   * by the same rule as `HallItem.hall_kind` (GET /halls). `null` on every
+   * other kind of community, and on a Hall whose kind is unknown. Optional:
+   * absent on a backend before #908. The card's header word comes from
+   * `kicker` (CHAIN HALL / TOPIC HALL / HALL), not from this field.
+   */
+  hall_kind?: HallKind | null;
+  /** A topic Hall's display label, verbatim (e.g. "DeFi"); else `null`. Optional, as `hall_kind`. */
+  topic_label?: string | null;
+  /**
    * True when the current viewer is an active member of the group.
    * Always false for anonymous viewers. Drives the MEMBER ✓ state of
    * the community action bar and the pinned back-face member line.
@@ -407,7 +443,10 @@ export interface CardCommunityDossier {
    * eligibility from `privacy` / `type` / `trust_min`. List-only
    * `can_join.reason_code` values: `verify_on_join` (holder group in a
    * list: allowed, and the join verifies the wallet) and `unavailable`
-   * (membership unreadable: never offer Join). Optional for deploy skew;
+   * (membership unreadable: never offer Join). `suspended` (bcc-trust
+   * #908, on every community card and §4.7.5): the viewer's account is
+   * suspended, so every join door refuses it; an unknown suspension state
+   * is `unavailable`. Optional for deploy skew;
    * `null` on a surface that has not adopted the verdict yet — treat both
    * as "ask the group page" (§3.2.4).
    */
@@ -439,6 +478,16 @@ export interface CardClaimTarget {
   entity_id: number;
   /** e.g. "cosmos", "osmosis", "ethereum". Drives the wallet picker. */
   chain_slug: string;
+  /**
+   * F-515 (contract v1.221), additive: whether BCC can prove an operator
+   * on this validator's chain from the data it stores. Absent on an older
+   * backend, which means "let the claim route decide".
+   */
+  claimable?: boolean;
+  /** Why not, when `claimable` is false (operator_address_missing, …); else null. */
+  unclaimable_reason_code?: string | null;
+  /** Server copy for why not, naming the chain; rendered verbatim. Null when claimable. */
+  unclaimable_hint?: string | null;
 }
 
 /**
@@ -531,7 +580,18 @@ export type ValidatorOnchainStatus = "active" | "inactive" | "jailed" | "unknown
  */
 export interface OnchainSignals {
   status: ValidatorOnchainStatus;
+  /**
+   * A 0..1 ratio. On Cosmos it is the share of blocks signed, rounded down;
+   * on NEAR, of expected blocks produced; null elsewhere.
+   */
   uptime_30d: number | null;
+  /**
+   * Cosmos only: how many blocks `uptime_30d` was measured over and how many
+   * were missed. Both null on every other chain. Optional only because a
+   * server before them omits them.
+   */
+  uptime_window_blocks?: number | null;
+  uptime_missed_blocks?: number | null;
   commission_rate: number | null;
   voting_power_rank: number | null;
   total_stake: string | null;
@@ -539,13 +599,88 @@ export interface OnchainSignals {
   delegator_count: number | null;
   jailed_count: number | null;
   last_fetched_at: string | null;
+  /**
+   * Contract §3.2: the chain these figures belong to, on every validator card
+   * (claimed pages and list cards too). On a page backed by several chains it
+   * is the one they were read from. Null when the server has no slug for it;
+   * absent from a backend before the field.
+   */
+  chain?: { slug: string; name: string } | null;
+}
+
+export interface ChainStopped {
+  reason: "listed_as_shut_down" | "stopped_by_team";
+  year: number | null;
+}
+
+/** Stored text, entities and all: decode before showing, never as markup. */
+export interface CardOperatorProfile {
+  brand_name: string;
+  bio: string;
+  website_url: string;
+  socials: { x: string; discord: string; telegram: string };
+  logo_url: string | null;
 }
 
 export interface Card {
   id: number;
   name: string;
   handle: string;
+  /**
+   * Contract §3.2: did a PERSON choose that `handle`, or did the indexer
+   * generate it when it minted the page? `true` means generated.
+   *
+   * A minted validator page's slug is
+   * `{moniker-slug}-{chain-slug}-{addr-tail-6}` (or
+   * `{chain-slug}-validator-{addr-tail-6}` when the chain reports no
+   * moniker). Nobody picked it.
+   *
+   * ⭐ SO: `name` IS THE IDENTITY, A MACHINE-MADE `handle` IS A URL. Where
+   * both appear, do not present a `true` handle as a chosen name or an
+   * `@`-style identity - `name` resyncs to the operator's current on-chain
+   * moniker, while the handle is frozen at mint. Nothing in trust, ranking
+   * or eligibility reads this.
+   *
+   * ⚠ It NEVER FLIPS, claiming included: the slug is frozen so an
+   * already-shared `/v/{slug}` link survives a rebrand, and nothing on the
+   * server renames a page. A `true` is permanent and safe to cache with the
+   * rest of the card.
+   *
+   * ⚠⚠ TWO STATES, where `score_state` below has three - there is no
+   * `null` here, and do not add one. The server reads this from the same
+   * page record the card's kind, name and handle come from, so there is no
+   * separate read that could fail on its own: if it could not be read,
+   * there is no card.
+   *
+   * ⚠⚠ THE `?` IS PERMANENT, as `score_state`'s is. `member` and
+   * `community` cards NEVER carry this key - they have no mint concept and
+   * their handles are always chosen - and a backend predating the plugin
+   * release omits it too. So do NOT make the field required after the
+   * rollout: the type would then claim member and community cards carry a
+   * key they never will.
+   *
+   * ⭐ But unlike `score_state`, `?? false` IS SAFE here. Absent means "not
+   * machine-made" in every one of those cases, which is the same answer as
+   * `false` - whereas `?? "unscored"` next door would invent a state the
+   * server never sent. That is the whole difference between the two `?`s.
+   *
+   * ℹ Present on EVERY entity card, not only minted ones: the server does
+   * not kind-gate it, so a project or creator card carries `false`. Gating
+   * would have made "absent" mean two different things on an entity card.
+   *
+   * ℹ Read ONLY through `handleIsMachineMade` / `machineHandleChainLabel`
+   * (components/cards/card-face-stats.ts): the card face, the entity page's
+   * header and file rail, and the share image and title.
+   */
+  handle_is_machine_made?: boolean;
   card_kind: CardKind;
+  /**
+   * Structure A row 17: the card's cover photo, an absolute URL; null when
+   * it has none (members: their profile cover; communities and pages:
+   * their cover meta, never PeepSo's default). Absent on older backends.
+   * The front face's portrait shows it in place of the halftone.
+   */
+  cover_photo_url?: string | null;
   /**
    * Short editorial bio for the back-face render — one paragraph, max
    * ~200 chars, server-truncated at word boundary with "…" suffix.
@@ -554,7 +689,71 @@ export interface Card {
    *   - member → wp_users.description
    */
   bio: string;
+  /**
+   * What a validator's operator wrote about themselves (contract §3.2).
+   * null on other kinds, on a page without one verified operator, and when
+   * nothing is saved or the server is hiding it. Absent on older backends.
+   */
+  operator_profile?: CardOperatorProfile | null;
   trust_score: number;
+  /**
+   * Has anything ever MOVED `trust_score`? (contract v1.NEXT, §3.2)
+   *
+   * `"unscored"` — the server read ran and nothing has moved it yet.
+   * `"scored"`   — something has.
+   * `null`       — the read behind it could not be trusted.
+   *
+   * ⚠⚠ DO NOT DERIVE THIS FROM `trust_score === 50`. Fifty is the
+   * neutral baseline and means at least three different things on the
+   * server: nothing projected yet (the normal state of an indexer-created
+   * page, which is seeded with no score row on purpose), a real score that
+   * genuinely computed to the baseline, or a real score clamped to 50 for
+   * an entity's first 60 days. Only the server knows which, so it answers
+   * from whether a signal exists and the client renders the answer — the
+   * same rule this file already states for the score and the tier:
+   * "Frontend renders, never derives".
+   *
+   * ⚠ `null` is "we could not tell", NOT "no signals". Rendering
+   * "Untested" for `null` would publish a fact nobody established; show
+   * the score alone.
+   *
+   * ⚠ NOT the same word as `divergence_state`'s `"untested"`, which means
+   * "≤ 2 active attestations" and is independent of this — a card can be
+   * `well_regarded` there and `unscored` here at once. That is why the
+   * value is `unscored` while the label a human reads is "Untested".
+   *
+   * ⚠⚠ THE `?` IS PERMANENT, NOT A ROLLOUT ARTEFACT. Two different
+   * reasons make the key absent, and only one of them goes away:
+   *
+   *   - **`community` cards never send it, by design.** They carry no
+   *     trust system — they emit `trust_score: 0` and no `score_state`
+   *     key at all, exactly as they already emit a `null`
+   *     `reputation_tier_label`. That does not change when the plugin
+   *     release ships.
+   *   - and, temporarily, a `member` or entity card built before the
+   *     plugin release carrying the server half omits it too, like
+   *     `reputation_score` below.
+   *
+   * ⚠ So do NOT tighten this to a required field in a later tidy-up: it
+   * would type every community card wrongly.
+   *
+   * ⚠⚠ And in contract §3.2's own words: "a client must handle 'not
+   * present' and not read its absence as `unscored`". That is the one a
+   * `?? "unscored"` gets wrong — on a community card it would invent a
+   * state the server never sent. Absent, `null` and `"unscored"` are THREE
+   * different answers: no such state, could not tell, and nothing has moved
+   * the score.
+   *
+   * ℹ Read through `scoreIsUnscored` (components/cards/card-face-stats.ts)
+   * for ONE purpose: GOOD STANDING / UNDER REVIEW stays hidden while the
+   * answer is `"unscored"`. Every kind prints the server's number and tier
+   * whatever this says (Phillip, 2026-12-15).
+   *
+   * ℹ Card only. `MemberProfile` and `MemberSummary` also carry
+   * `trust_score`, and the server does NOT yet emit `score_state` on
+   * either — the profile hero is deliberately out of item 2's scope.
+   */
+  score_state?: "unscored" | "scored" | null;
   /**
    * §4.20 cosmetic rename of `trust_score`. Backend dual-emits during
    * the Phase 1 release cycle per §J.11. FE prefers `reputation_score`
@@ -592,7 +791,7 @@ export interface Card {
    */
   reputation_tier_label: string | null;
   /**
-   * Group-type kicker ("HOLDER COMMUNITY", "CHAIN HALL", …) — `community`
+   * Group-type kicker ("CHAIN HALL", "HOLDER GROUP", …; §3.2.4) — `community`
    * cards only.
    *
    * Until v1.57 this rode on `tier_label`, overloading a trust field to
@@ -602,6 +801,17 @@ export interface Card {
    */
   kicker?: string;
   rank_label: string | null;
+  /**
+   * Rank redesign Phase 5, the C8 disambiguator, as `MemberProfile.member_state`
+   * has it: `new_member` → the card shows the NEW MEMBER chip (the same one
+   * the profile page shows); `ranked` → the rank chip from `rank_label`.
+   * Sent on every member card (contract §3.1, the server emits it from the
+   * same member-state read as `rank_label`); optional only because entity
+   * cards never carry it and an older backend omits it. ABSENT means "no
+   * information": never read it as "new member", and never work "new member"
+   * out of a null `rank_label`, which also means "no data".
+   */
+  member_state?: MemberState;
   is_in_good_standing: boolean;
   flags: string[];
   /** §N8 — true when an operator/creator has verified the page. */
@@ -635,6 +845,28 @@ export interface Card {
    * conventions (mirrors `reputation_score?` / `attestation_summary?`).
    */
   onchain_signals?: OnchainSignals | null;
+
+  /**
+   * v1.294, SINGLE validator card only: the validator's network. For a
+   * stopped network it is named even where the chain record is gone. Absent
+   * on list reads and on an older backend.
+   */
+  chain?: { slug: string; name: string } | null;
+
+  /**
+   * v1.NEXT (stopped networks): the validator's network has stopped for
+   * good, so no chain figure is current. SINGLE validator card only;
+   * `null` on a running network. Optional: absent on list reads and on an
+   * older backend.
+   */
+  chain_stopped?: ChainStopped | null;
+  /**
+   * v1.294, SINGLE validator and project cards only: whether a search engine
+   * may index the page. Only an exact `false` is an instruction; `null` (the
+   * server's read failed) and an absent key (list reads, older backend) say
+   * nothing.
+   */
+  indexable?: boolean | null;
   /**
    * §D2 — true when the current viewer has already cast a review on
    * this page. Drives ReviewCallout's "WRITE A REVIEW" → "REMOVE
@@ -715,7 +947,7 @@ export interface Card {
    * feature gate** — no client flag, no environment variable.
    *
    * Absent on every backend shipping today (the feature is bcc-trust
-   * A2/A3/A5, unstarted), so the Announcements tab, the composer and the
+   * A2/A3/A5, unstarted), so the Announcements section, the composer and the
    * detail route all render nothing. That is the designed state, not a
    * degraded one: same additive-optional convention as `messaging?` /
    * `onchain_signals?`, and the reason this slice is safe to ship ahead
@@ -730,6 +962,18 @@ export interface Card {
    * viewer and is the only thing that mounts the page composer.
    */
   page_stream?: { can_post: boolean } | null;
+  /**
+   * PR C1: the verified owner's public verification label. Absent on every
+   * backend before bcc-trust's page-data P1, and then no badge renders.
+   */
+  owner_verification?: PublicOwnerVerification | null;
+  /**
+   * PR C1 (bcc-trust page-data P1): the viewer's role on this page, from
+   * the server's fail-closed role read. Until team members exist it's only
+   * "owner" or null. Display context only: every control is gated by its
+   * own permission entry, never by this.
+   */
+  viewer_page_role?: "owner" | "administrator" | "representative" | null;
   /**
    * F-255 (contract v1.NEXT, §3.2) — is the viewer watching this, and the
    * handle to unwatch it with (`DELETE /me/watching/:follow_id?source=`).
@@ -822,10 +1066,31 @@ export interface CardAction {
 // Onboarding suggestions
 // ─────────────────────────────────────────────────────────────────────
 
+/** A suggestions bucket, as `OnboardingSuggestionsBias.applied_to` names it. */
+export type OnboardingSuggestionsBucket = "validators" | "projects" | "creators";
+
+/**
+ * F-439 — what a `?chain=` request actually changed. `applied_to` names a
+ * bucket only when the chain really re-ranked it: it is `[]` when no
+ * validator on that chain made the cut, or when discovery is on its
+ * fallback path and cannot filter by chain. Label from this, never from
+ * the chain the client asked for.
+ */
+export interface OnboardingSuggestionsBias {
+  chain: string;
+  applied_to: OnboardingSuggestionsBucket[];
+}
+
 export interface OnboardingSuggestions {
   validators: Card[];
   projects: Card[];
   creators: Card[];
+  /**
+   * F-439 — `null` when no chain was asked for. ABSENT on backends that
+   * predate the chain bias: those ignore `?chain=` entirely, so an absent
+   * key means the chips cannot change the suggestions.
+   */
+  bias?: OnboardingSuggestionsBias | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -1236,6 +1501,12 @@ export interface FeedSocialProof {
 }
 
 export interface FeedItem {
+  /**
+   * Whether a search engine may index this post's page. Sent by the
+   * single-post read only (`GET /feed/{id}`), never by a list feed.
+   * Read it through `postIsIndexable()`.
+   */
+  indexable?: boolean;
   id: string;
   post_kind: string;
   external_id: number;
@@ -1257,6 +1528,54 @@ export interface FeedItem {
    */
   helpful_count?: number;
   viewer_has_marked?: boolean;
+  /**
+   * Contract §3.3: how many times this post has been read.
+   *
+   * ⭐ PRESENT ONLY WHEN THE FIGURE MAY BE SHOWN. Otherwise the key is
+   * ABSENT - not 0, not null. Render nothing when it is missing, and
+   * NEVER `?? 0`: a zero would be a published lie about a post somebody
+   * is reading.
+   *
+   * ⚠⚠ ABSENT IS DELIBERATELY AMBIGUOUS, and a client must not try to
+   * resolve it. Four situations produce it: the post is under the floor of
+   * ten views, the server could not read the figure, the viewer may not
+   * see engagement signal on that post (a non-member of the group it was
+   * posted in), or the post is outside the authored list the server
+   * publishes counts for (e.g. `watch_batch`, `page_claim`, also
+   * `dispute_signed`). Telling them apart would publish the very number the
+   * floor withholds - a value meaning "under ten" says the post has
+   * between one and nine views. All four mean: show nothing.
+   *
+   * ⚠⚠ PERMANENTLY OPTIONAL. Do not make this field required: the key is
+   * absent on every post below the floor, which is most of them, and on
+   * every kind outside that authored list. Nothing about a later release
+   * changes that.
+   *
+   * ⚠ NOT the same shape as `comment_count` below, and the difference is
+   * deliberate: that one sends 0 when empty wherever it is sent, because a
+   * zero comment count is true and harmless. This one withholds instead.
+   * Both are optional, for different reasons - `comment_count` is omitted
+   * only for the `announcement` kind (§4.32.15), while this is omitted
+   * whenever the figure may not be shown.
+   *
+   * ⚠ Total views, never unique viewers and never a per-source breakdown.
+   * The author's own analytics (`GET /me/posts/:id/analytics`) carry those
+   * from the first view; this is the public figure.
+   *
+   * ⚠ Indicative, not audited. On `/feed/hot` it rides a payload cached
+   * 300s behind a CDN and our own revalidation, so it can lag by up to
+   * about fifteen minutes. Absent on the profile Blog tab, which does not
+   * run the server's feed hydration pipeline.
+   *
+   * ℹ Nothing records views until a client sends the §4 view beacon. Until
+   * one does, every post is under the floor and this key is absent
+   * everywhere - the expected state, not a bug. ⚠ And that is a reason to
+   * handle "absent", NOT a rollout window after which the field could be
+   * tightened: see the permanence note above.
+   *
+   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   */
+  view_count?: number;
   /**
    * v1.5 — number of visible (non-trashed) comments on the post at
    * response-time. Server-computed via batched COUNT(*) GROUP BY.
@@ -1486,8 +1805,8 @@ export type DirectoryKind = "validator" | "project" | "creator";
 
 /**
  * Sort modes accepted by the cards-list endpoint. `self_stake` (bonded
- * self-stake, DESC) is validator-only — meaningful on `/validators`,
- * where every result is a validator.
+ * self-stake, DESC) is validator-only — meaningful on Explore ▸ Validators
+ * (`/explore/validators`), where every result is a validator.
  */
 export type DirectorySort =
   | "trust"
@@ -1546,6 +1865,8 @@ export interface CardsListQueryParams {
 export interface CardsListPagination {
   page: number;
   per_page: number;
+  /** How many cards match the filters, across all pages. */
+  total: number;
   total_pages: number;
   has_more: boolean;
 }
@@ -1645,6 +1966,8 @@ export interface SearchSuggestionsResponse {
 export interface ProjectSearchResult {
   page_id: number;
   page_name: string;
+  /** Public page handle. Optional while older search responses remain cached. */
+  handle?: string;
   page_url: string;
   /** Non-nullable per SearchController::buildResults — falls back to an
    *  empty string when no avatar resolves, not null. */
@@ -1724,6 +2047,7 @@ export type TrendingResponse = ProjectSearchResponse;
 export type NotificationKind =
   | "bcc_reaction"
   | "bcc_review"
+  | "bcc_review_reply"
   | "bcc_card_watched"
   | "bcc_rank_up"
   | "bcc_rank_demoted"
@@ -1746,7 +2070,17 @@ export type NotificationKind =
   | "bcc_content_auto_hidden"
   | "bcc_claim_badge_removed"
   | "bcc_announcement_hidden"
-  | "bcc_announcement_restored";
+  | "bcc_announcement_restored"
+  // Validator admin V1 (bell only). To every admin: an owner linked,
+  // revoked or link cancelled. To the member: ownership granted or removed.
+  | "bcc_validator_owner_linked"
+  | "bcc_validator_owner_revoked"
+  | "bcc_validator_owner_link_cancelled"
+  | "bcc_validator_ownership_granted"
+  | "bcc_validator_ownership_removed"
+  // Validator team. To the invitee: a member or BCC staff invited them to
+  // join a validator page's team. Bell only; the link opens their validator pages.
+  | "bcc_validator_team_invited";
 
 export interface NotificationActor {
   id: number;
@@ -2043,6 +2377,19 @@ export interface HallMembership {
   joined_at: string | null;
 }
 
+/**
+ * What a Hall is about (contract §4.7 `GET /halls`, v1.260 topic Halls):
+ * `"chain"`, a chain's Hall; `"topic"`, a subject such as DeFi.
+ */
+export type HallKind = "chain" | "topic";
+
+/** A topic Hall's subject (§4.7, v1.260). */
+export interface HallTopic {
+  slug: string;
+  /** The display name an admin gave it (the slug when it has none). Render verbatim. */
+  label: string;
+}
+
 export interface HallItem {
   id: number;
   slug: string;
@@ -2052,6 +2399,16 @@ export interface HallItem {
    *  Resolved server-side from the `_bcc_chain_tag` group meta via
    *  ChainRepository — NOT parsed from the display name. */
   chain: string | null;
+  /**
+   * v1.260 (topic Halls): `"chain"` (then `topic` is null), `"topic"` (then
+   * `chain` is null and `validator_count` / `collection_count` are 0), or
+   * `null` when the Hall has neither or the response could not read it:
+   * show no kind-specific label then, and never guess one from the name or
+   * slug. Optional: absent on a backend before v1.260.
+   */
+  hall_kind?: HallKind | null;
+  /** A topic Hall's subject; `null` for a chain Hall or an unknown kind. Optional, as `hall_kind`. */
+  topic?: HallTopic | null;
   member_count: number;
   /**
    * Indexed on-chain content for this Hall's chain. A Hall with one
@@ -2059,13 +2416,26 @@ export interface HallItem {
    * somewhere worth opening — and that is true on day one because the
    * indexers already populated it. `0` when the Hall has no chain or
    * nothing is indexed for it.
+   *
+   * v1.NEXT (stopped networks): `validator_count` is `null` on the Hall of
+   * a network that has stopped: show no figure, never a 0.
    */
-  validator_count: number;
+  validator_count: number | null;
   collection_count: number;
   viewer_membership: HallMembership | null;
   links: {
     self: string;
   };
+  /**
+   * The Hall's community Card (§3.2.4), from the same builder as the
+   * GET /groups items, so Explore ▸ Chain Halls shows the same card as every
+   * other list. A chain Hall's card carries a `validators` stat (SA4 sends
+   * it after `posts_7d`); a topic Hall's omits it. The card face orders a
+   * Hall's row Members · Posts (7d) · Validators itself (CardFrontFace),
+   * so the server's stat order doesn't decide it. Additive: absent on a
+   * backend before it, and the tab then keeps its plain Hall panel.
+   */
+  card?: Card | null;
 }
 
 /** One entry in a Hall's validator preview (§4.7). */
@@ -2152,7 +2522,7 @@ export interface ChainProfile {
  *
  * Both previews are capped server-side (6) and ordered by stake /
  * holder count. They are a "worth a look" teaser, NOT a directory —
- * link to `/validators?chain=` and `/cards` for the full lists rather
+ * link to `/explore/validators?chain=` and `/cards` for the full lists rather
  * than paginating here. Empty arrays (never null) when the Hall has no
  * chain or nothing is indexed.
  */
@@ -2195,23 +2565,28 @@ export interface ClearPrimaryHallResponse {
 /**
  * POST /me/halls/:id/membership success shape. Carries the updated
  * viewer_membership block so the detail page can patch its local
- * state without refetching the whole Hall. New joiners are never
- * primary by default (server returns `is_primary: false`).
+ * state without refetching the whole Hall.
+ *
+ * A new join is never primary (`is_primary: false`). The join is
+ * idempotent, though: a member who joins again gets the same 200 with
+ * their current state, so `is_primary` is `true` when this Hall is
+ * already their primary (contract §4.7, F-664).
  */
 export interface JoinHallResponse {
   ok: true;
   group_id: number;
   viewer_membership: {
     is_member: true;
-    is_primary: false;
+    is_primary: boolean;
     joined_at: string | null;
   };
 }
 
 /**
  * DELETE /me/halls/:id/membership success shape. `primary_cleared`
- * is true when the user just left their own primary Hall (the server
- * atomically clears `bcc_primary_hall_group_id` in that case).
+ * is true when the user just left their own primary Hall: the server
+ * clears `bcc_primary_hall_group_id` once PeepSo has accepted the leave.
+ * Idempotent: leaving a Hall you are not in returns the same shape.
  */
 export interface LeaveHallResponse {
   ok: true;
@@ -2296,19 +2671,28 @@ export interface GroupBlock {
  * Note: the contract doc (§4.7.1 lines 1465–1469) reserves an
  * `active_members_last_7d` field for v2.5 — the current backend does
  * NOT emit it. When the backend starts emitting it, widen this type.
+ *
+ * Unreadable counts: activity counts leave out posts moderation has
+ * hidden. When the server can't read that list it sends no numbers —
+ * `posts_last_7d`, `heat`, `heat_label` and `last_activity_at` all null —
+ * rather than a guess. Null means "unknown": render no number and no heat
+ * label (never 0, never "Quiet"), and sort the row after known ones.
+ * Read it through components/groups/group-activity.ts.
  */
 export interface GroupActivity {
-  posts_last_7d: number;
-  /** ISO 8601 UTC. Null when no posts in window or timestamp invalid. */
+  /** Null when the server couldn't count (see above). */
+  posts_last_7d: number | null;
+  /** ISO 8601 UTC. Null when no posts in window, timestamp invalid, or unreadable. */
   last_activity_at: string | null;
-  heat: "cold" | "warm" | "hot";
+  /** Null when the server couldn't count (see above). */
+  heat: "cold" | "warm" | "hot" | null;
   /**
    * Server-authoritative display string for the heat bucket
    * ("Hot" / "Warm" / "Quiet" by default; filterable server-side via
    * `bcc_group_heat_label`). Frontend renders verbatim per §A2 — no
-   * client-side `heat === "hot" ? "Hot" : ...` mapping.
+   * client-side `heat === "hot" ? "Hot" : ...` mapping. Null with `heat`.
    */
-  heat_label: string;
+  heat_label: string | null;
 }
 
 /**
@@ -2350,6 +2734,41 @@ export interface MyHolderGroupsResponse {
   joined: HolderGroupItem[];
   eligible_to_join: HolderGroupItem[];
   opted_out: HolderGroupItem[];
+}
+
+/**
+ * One delegator-community row of GET /me/validator-groups (§4.7.8). The
+ * shape mirrors `HolderGroupItem` with `validator_stats` in place of
+ * `collection`. Only the `validator_stats` fields the list reads are
+ * declared (`GroupValidatorStats`); the server also sends status,
+ * commission, total stake and delegator count. The block is typed nullable
+ * because the group detail's is (a validator not yet indexed).
+ */
+export interface ValidatorGroupItem {
+  group_id: number;
+  slug: string;
+  name: string;
+  member_count: number;
+  validator_stats: GroupValidatorStats | null;
+  verification: GroupVerification;
+  activity: GroupActivity;
+  /**
+   * Present ONLY on `opted_out` rows (v1.95): `"left"` means the viewer left
+   * and an explicit Join is allowed; `"removed"` means a moderator removed
+   * them and a Join is refused. Absent is treated as `"removed"`.
+   */
+  opt_out_kind?: "left" | "removed";
+}
+
+/**
+ * GET /me/validator-groups — three pre-bucketed lists, none re-bucketed
+ * client-side. A community whose delegation check could not be completed
+ * is OMITTED from `eligible_to_join`: absence is not ineligibility.
+ */
+export interface MyValidatorGroupsResponse {
+  joined: ValidatorGroupItem[];
+  eligible_to_join: ValidatorGroupItem[];
+  opted_out: ValidatorGroupItem[];
 }
 
 /**
@@ -2773,6 +3192,13 @@ export interface UserAlbumsResponse {
 }
 
 /**
+ * A photo id on the wire: text, or a number from an older server. Read it
+ * with `exactPhotoId()` (lib/api/photo-id), never `Number()`: PeepSo's photo
+ * ids are larger than `Number.MAX_SAFE_INTEGER`.
+ */
+export type WirePhotoId = string | number;
+
+/**
  * One photo row from GET /users/:handle/albums/:id/photos.
  *
  * `photo_url` is `""` when the photo lives on S3 and V1's PHP resolver
@@ -2781,7 +3207,7 @@ export interface UserAlbumsResponse {
  * (rare; only when the post was deleted out from under the album row).
  */
 export interface AlbumPhoto {
-  id: number;
+  id: WirePhotoId;
   photo_url: string;
   source_post: {
     id: number;
@@ -2895,6 +3321,97 @@ export interface CardReview {
   text: string;
   posted_at_label: string;
   author: MemberSummary;
+  /**
+   * F-345 — the reviewed party's ONE public response, or null. Optional
+   * until bcc-trust #686 is deployed everywhere: absent reads as "no
+   * reply", exactly like null.
+   */
+  reply?: ReviewReply | null;
+  /**
+   * v1.174 — the VIEWER's own reply after the page changed hands: no
+   * longer the page's response, shown to its author only, deletable, not
+   * editable. Absent or null = none.
+   */
+  viewer_stale_reply?: ReviewReply | null;
+  /** F-345 — viewer-scoped. Absent = no composer (same as a denial). */
+  permissions?: { can_reply?: CardPermissionEntry };
+}
+
+/**
+ * F-345 — the reviewed party's ONE public response to a review (contract
+ * "Replies (v1.159, F-345)"). One per review, no thread: it takes no
+ * comments or reactions.
+ *
+ * `feed_id` ("feed_<act_id>") is only the REPORT target (its number goes to
+ * POST /me/reports as `feed_item`); no feed shows a reply.
+ *
+ * `permissions` is server-decided per viewer; the client never compares
+ * `author` with the viewer. The reply shown is always the one whose author
+ * currently answers for the page — a stale reply (the page changed hands)
+ * comes back as `reply: null` for everyone (its author sees it as
+ * `viewer_stale_reply`, v1.174), and the current party gets `can_reply`.
+ *   - can_edit:   author in good standing (not_author · sender_restricted)
+ *   - can_delete: author, not gated on suspension (not_author)
+ *   - can_report: signed in, not the author, not restricted
+ *                 (sign_in_required → hint "Sign in to report." · own_reply ·
+ *                 sender_restricted)
+ * Ships with `reply` itself, so it is always present on a reply.
+ *
+ * Who it is from (SA5, page-attributed replies): `author_kind` "member"
+ * (or absent: today's backend sends none) carries `author`; "page" carries
+ * `page` and NO `author` key: the reply is shown as the page's own
+ * response, because the author's profile level doesn't admit this viewer.
+ * Render the page's name and avatar, link the page; never read person
+ * fields from it. Only on `/entities/{kind}/:id/reviews`, only in `reply`.
+ */
+export type ReviewReply = ReviewReplyMember | ReviewReplyPage;
+
+interface ReviewReplyShared {
+  id: number;
+  body: string;
+  posted_at: string;
+  edited_at: string | null;
+  feed_id: string;
+  permissions: {
+    can_edit: CardPermissionEntry;
+    can_delete: CardPermissionEntry;
+    can_report: CardPermissionEntry;
+  };
+}
+
+export interface ReviewReplyMember extends ReviewReplyShared {
+  author_kind?: "member";
+  author: MemberSummary;
+}
+
+export interface ReviewReplyPage extends ReviewReplyShared {
+  author_kind: "page";
+  page: ReviewReplyPageAuthor;
+}
+
+/** The reviewed page itself (the card the tab sits on). */
+export interface ReviewReplyPageAuthor {
+  id: number;
+  card_kind: "validator" | "project" | "creator";
+  name: string;
+  handle: string;
+  /** The crest image, or "" when none. */
+  avatar_url: string;
+}
+
+/** POST|PATCH /reviews/{id}/reply body. 1–1000 chars after trim. */
+export interface ReviewReplyRequest {
+  body: string;
+}
+
+/** POST (201) | PATCH (200) /reviews/{id}/reply response. */
+export interface ReviewReplyResponse {
+  reply: ReviewReply;
+}
+
+/** DELETE /reviews/{id}/reply response. */
+export interface DeleteReviewReplyResponse {
+  deleted: true;
 }
 
 /** GET /entities/{kind}/{id}/reviews response. */
@@ -2945,8 +3462,11 @@ export interface HolderGroupPreferencesUpdateResponse {
 // ─────────────────────────────────────────────────────────────────────
 // Groups Discovery (§4.7.4) — cross-kind community browse.
 //
-// Anonymous OR Bearer. Server filters out `secret` privacy and sorts by
-// (verified DESC, heat_score DESC, member_count DESC). Closed groups
+// Anonymous OR Bearer. Server filters out `secret` privacy and ranks by
+// activity: posts in the last 7 days DESC, member_count DESC, then the
+// newest group (id DESC). Being verified is NOT a sort key (contract
+// §4.7.4 and its v1.NEXT entry; F-631). The client renders the order it
+// is given and never re-sorts. Closed groups
 // appear with name + member_count visible; their content stays private
 // at PeepSo's layer. `verification` is null for non-NFT-gated groups
 // (system/user/hall kinds); when present, render `label` verbatim.
@@ -3580,17 +4100,6 @@ export type CreatePostResponse =
  */
 export const PHOTO_ALT_MAX_LENGTH = 500;
 
-/** Hard size cap on uploaded photos (5 MB). Mirrors the server cap. */
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-
-/** Allowed mime types for photo uploads. Mirrors the server allowlist. */
-export const PHOTO_ALLOWED_MIME_TYPES: ReadonlyArray<string> = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-];
-
 /**
  * Multipart photo-post request. Caption is optional (photo-only is a
  * real social use case). Server enforces the same caps.
@@ -3622,7 +4131,7 @@ export interface CreatePhotoPostResponse {
   feed_id: string;
   post_id: number;
   act_id: number;
-  photo_id: number;
+  photo_id: WirePhotoId;
 }
 
 /**
@@ -3715,10 +4224,22 @@ export const MENTIONS_PER_POST_MAX = 10;
  * notification dispatcher fires.
  *
  * Source of truth: `peepso/classes/tags.php` `get_tag_template`.
+ *
+ * The name goes in without round brackets: every parser ends the token at the
+ * first ")", so the rest of "Jane (CEO) Doe" would stay in the text. Only the
+ * id says who is meant (notification and overlay), and the overlay brings the
+ * full name back. The name can't be empty either, or the token isn't read.
  */
 export function buildMentionToken(userId: number, displayName: string): string {
-  return `@peepso_user_${userId}(${displayName})`;
+  const name = displayName.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  return `@peepso_user_${userId}(${name || `member-${userId}`})`;
 }
+
+/**
+ * Reads those tokens: every one in a text, as PeepSo's parser finds them
+ * (peepso/classes/tags.php). Captures the user id and the name literal.
+ */
+export const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
 /**
  * §3.3.12 Mention overlay row.
@@ -3811,6 +4332,29 @@ export interface GiphySearchResult {
 // Wallet challenge / claim (§B5 + §N8)
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * §4 GET /chains: one enabled chain. The server's active-chain list: it
+ * says which chains are ENABLED, not which this client can sign for (that is
+ * `lib/wallet/chain-catalog.ts`). `chain_type` is the server's own tag (it
+ * calls THORChain `thorchain`; the client signs it as Cosmos), so a
+ * signing flow is picked from the client's catalog, never from this field.
+ * Response data is an array of these under the standard `{ data, _meta }`
+ * envelope; the client unwraps it.
+ */
+export interface ChainRecord {
+  id: number;
+  slug: string;
+  name: string;
+  chain_type: string;
+  /** EIP-155 chain id in 0x-hex form; null for non-EVM chains. */
+  chain_id_hex: string | null;
+  explorer_url: string | null;
+  native_token: string | null;
+  icon_url: string | null;
+}
+
+export type ChainsResponse = ChainRecord[];
+
 export interface WalletNonceResponse {
   nonce: string;
   /** UTF-8 message to sign (Keplr signArbitrary input). */
@@ -3878,13 +4422,28 @@ export interface ClaimPageRequest {
   entity_id: number;
 }
 
+/**
+ * POST /pages/:id/claim → 200: the payload under the standard envelope's
+ * `data` (contract §4, `POST /bcc/v1/pages/:id/claim`). There is no `ok`
+ * field. `status` is `already_verified` when the member already held the
+ * verified claim (nothing new was written).
+ */
 export interface ClaimPageResponse {
-  ok: true;
+  claim_id: number;
+  page_id: number;
+  entity_type: "validator" | "collection";
+  entity_id: number;
+  /**
+   * `operator` (a validator) or `creator` (a collection). A wallet that only
+   * holds a collection is refused (403, reason `holder_not_owner`), so a
+   * successful claim is never `holder`.
+   */
+  role: "operator" | "creator";
+  is_primary: boolean;
   status: "verified" | "already_verified";
-  claim_id?: number;
-  role: "operator" | "creator" | "holder";
-  is_primary?: boolean;
-  message?: string;
+  message: string;
+  /** The claimer's public identity. */
+  claimed_by: { user_id: number; handle: string };
 }
 
 /**
@@ -3916,8 +4475,23 @@ export interface WatchingMonthlyActivity {
 
 export interface WatchingSummaryResponse {
   total: number;
+  /** Legacy rarity distribution retained for older clients. */
   tier_distribution: WatchingTierDistribution;
+  /** v1.NEXT: recorded reputation tiers across both watch sources. */
+  reputation_distribution?: WatchingReputationDistribution;
   monthly_activity: WatchingMonthlyActivity;
+}
+
+export interface WatchingReputationDistribution {
+  total: number;
+  buckets: Array<{
+    /** null means no usable reputation-tier snapshot, never an inferred tier. */
+    tier: ReputationTier | null;
+    label: string;
+    count: number;
+    /** Integer-rounded; a positive count can round to zero percent. */
+    percent: number;
+  }>;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -4188,9 +4762,17 @@ export interface MemberProgressionRanked {
   /**
    * §15 own-view findings (Rank Phase 8): active findings + reversals
    * from the last 30 days. `[]` when clean; absent on old backends —
-   * both render nothing.
+   * both render nothing. When `findings_unavailable` is true this is `[]`
+   * and means nothing: the list could not be read.
    */
   findings?: RankFinding[];
+  /**
+   * F-539: `true` when the findings could not be read. `findings` is then
+   * `[]`, and must NOT render as a clean file (all or nothing: never a
+   * partial list). Absent (an older backend, or a progression without
+   * `findings`) means `false`, today's behaviour.
+   */
+  findings_unavailable?: boolean;
   quests: MemberQuestProgress;
 }
 
@@ -4267,8 +4849,12 @@ export interface MemberWallet {
   chain_slug: string;
   chain_name: string;
   is_primary: boolean;
-  /** ISO 8601. May be empty when no verification timestamp was recorded. */
-  verified_at: string;
+  /**
+   * ISO 8601. May be empty when no verification timestamp was recorded,
+   * and may be absent for other viewers (when a wallet was verified is
+   * private). Not rendered on profiles.
+   */
+  verified_at?: string;
 }
 
 /** Hall membership entry inside MemberProfile.halls. */
@@ -4412,12 +4998,25 @@ export interface MemberLinks {
 // wire them when the backend phases up via a §9 contract amendment.
 // ─────────────────────────────────────────────────────────────────────
 
-/** Phase-4 placeholder. Today, use top-level `is_in_good_standing` instead. */
+/**
+ * `standing` on GET /users/:handle (the MemberProfileComposer extras).
+ * For good standing itself, read top-level `is_in_good_standing`.
+ */
 export interface MemberStanding {
   is_in_good_standing: boolean;
   since_label: string;
   /** Pre-rendered facts strip on the green ribbon, max ~3 items. */
   facts: string[];
+  /**
+   * F-582 M1 (trust #902): does a Caution or Risky tier currently limit
+   * this member's reach? ⛔ TRI-STATE, AND NULL IS NOT FALSE:
+   *   true  — you are the member, and your reach IS limited;
+   *   false — you are the member, and it is not;
+   *   null  — not disclosed (you are not this member).
+   * Optional: absent on a backend before #902. Show something only for
+   * exactly `true`, and only on the member's own file.
+   */
+  reach_limited?: boolean | null;
 }
 
 /** A single stat in the platform-tagged stats strip. */
@@ -4453,6 +5052,8 @@ export interface MemberReview {
   text: string;
   scope_label: string;
   posted_at_label: string;
+  /** F-345 — the reviewed party's response, shown read-only. Optional until #686 ships. */
+  reply?: ReviewReply | null;
 }
 
 /**
@@ -4582,6 +5183,545 @@ export interface UndoReportResponse {
   report_id: number;
   undone_action: ModerationAction;
   currently_hidden: boolean;
+}
+
+// Validator admin V1 — directory, global relationship history, audit-log
+// health (GET /admin/validator-pages, /admin/validator-relationships/history,
+// /admin/validator-relationships/health). `manage_options`-gated
+// server-side; the frontend has no role gate.
+//
+// Source of truth until the umbrella contract §4 entries land: the
+// validator admin API V1 agreed with bcc-trust on 2026-11-23.
+
+/**
+ * A user as the validator admin routes carry them. Never an email or a
+ * login: the server never sends either, and this type must not grow them.
+ */
+export interface AdminUserRef {
+  user_id: number;
+  handle: string;
+  display_name: string;
+  /** Empty or null when the user has no avatar. */
+  avatar_url: string | null;
+}
+
+/**
+ * The page owner's verification as the PUBLIC Card carries
+ * it (PR C1). Server copy: render `label` and `description` verbatim, never
+ * text derived from `kind`. It carries no date and no method by design (the
+ * public no-dates rule). A missing or blank `label` means no badge.
+ */
+export interface PublicOwnerVerification {
+  kind: ValidatorOwnerVerificationKind;
+  label: string;
+  description: string;
+}
+
+
+/**
+ * Display only — NEVER the staff lock. Whether staff may act on an owner
+ * is the server's `locked_for_staff` flag (see {@link AdminValidatorPageOwner}).
+ */
+export type ValidatorOwnerVerificationKind = "wallet" | "staff" | "node_key";
+
+/**
+ * How the owner was verified, as stored. A staff link reads back as
+ * kind "staff", method "staff". The server may add methods; an unknown
+ * one renders as its raw value.
+ */
+export type ValidatorOwnerVerificationMethod = "wallet" | "siws" | "solana_identity" | "staff";
+
+export interface ValidatorOwnerVerification {
+  kind: ValidatorOwnerVerificationKind;
+  method: ValidatorOwnerVerificationMethod;
+  /**
+   * Server copy for the verification ("Wallet Verified", "Node Key
+   * Verified", "Staff Verified"). Display this; labels.ts is only the
+   * fallback for a server that sent none.
+   */
+  label?: string;
+  /** ISO 8601 UTC. */
+  verified_at: string;
+}
+
+/**
+ * The EVIDENCE type a staff link was made on: the link form's
+ * `verification_method`, read back as the owner's `evidence_type`.
+ */
+export type ValidatorEvidenceType = "website" | "keybase" | "manual";
+
+/**
+ * Server-decided ownership state of a validator page. The frontend only
+ * labels it; it never derives it from the owner or the addresses.
+ */
+export type AdminValidatorPageState =
+  | "unclaimed"
+  | "wallet_verified"
+  | "staff_verified"
+  | "conflict";
+
+/** Per-state page counts — one entry per {@link AdminValidatorPageState}. */
+export type AdminValidatorStateCounts = Record<AdminValidatorPageState, number>;
+
+export interface AdminValidatorChainRef {
+  slug: string;
+  name: string;
+}
+
+export interface AdminValidatorDirectoryItem {
+  page_id: number;
+  title: string;
+  slug: string;
+  chain: AdminValidatorChainRef;
+  operator_addresses: string[];
+  state: AdminValidatorPageState;
+  owner: {
+    user: AdminUserRef;
+    verification: ValidatorOwnerVerification;
+    /** Server-decided; see {@link AdminValidatorPageOwner.locked_for_staff}. */
+    locked_for_staff?: boolean;
+  } | null;
+  /**
+   * v1.NEXT. `true` when the page's verified owner claim points to a record
+   * that can't be resolved: the claimant's account or the claim row is gone,
+   * or the claim no longer matches the page's bindings. Such a row has
+   * `owner: null` whatever `state` says (`state` still comes from the
+   * claims), its relationships read answers 503, and it offers no owner
+   * action: render it as "owner record missing". `false` on every other row.
+   * A server without this field reads as `false` (the row shows no owner).
+   */
+  owner_unreadable: boolean;
+  uncovered_validator_count: number;
+  /** Server-decided: whether this page's chain supports a wallet claim. */
+  wallet_claim_possible: boolean;
+}
+
+/** The directory's `chains` facet: one entry per chain, with state counts. */
+export interface AdminValidatorDirectoryChain {
+  slug: string;
+  name: string;
+  wallet_claim_possible: boolean;
+  counts: AdminValidatorStateCounts;
+}
+
+/** §1.5 cursor envelope plus the chain facet. */
+export interface AdminValidatorDirectoryResponse {
+  items: AdminValidatorDirectoryItem[];
+  pagination: { next_cursor: string | null; has_more: boolean };
+  chains: AdminValidatorDirectoryChain[];
+  /**
+   * Unique page counts across chains. Always sent. A page with validators on
+   * two chains is in both chains' facets, so "All chains" reads this and
+   * never the facets' sum.
+   */
+  total_counts: AdminValidatorStateCounts;
+}
+
+export type ValidatorRelationshipAction =
+  | "linked"
+  | "revoked"
+  | "cancelled"
+  | "wallet_unlinked"
+  | "account_deleted"
+  | "promoted_by_wallet"
+  | "step_up_failed"
+  | "step_up_expired";
+
+/** Which step-up the acting admin passed; null when none applied. */
+export type ValidatorRelationshipStepUp = "password" | "password+code";
+
+/**
+ * One side of a history row's before → after. The contract names the
+ * three fields without fixing their values, so each may be null (no
+ * relationship on that side) and `role` / `status` render as sent.
+ */
+export interface ValidatorRelationshipSnapshot {
+  role: string | null;
+  status: string | null;
+  /** A verification method or a staff evidence type; an unknown value renders raw. */
+  method: ValidatorOwnerVerificationMethod | ValidatorEvidenceType | null;
+}
+
+export interface ValidatorRelationshipHistoryItem {
+  /** Audit history event ID, separate from the canonical claim ID used by link_id. */
+  id: number;
+  /** ISO 8601 UTC. */
+  created_at: string;
+  /** Existing and future log actions are preserved; known actions have display labels. */
+  action: string;
+  /** Null when the account no longer exists (e.g. after `account_deleted`). */
+  subject: AdminUserRef | null;
+  /** Null for SYSTEM events (re-verify sweep, `step_up_expired`, invite expiry, wallet-proof supersede). */
+  actor: AdminUserRef | null;
+  page: { page_id: number; title: string };
+  prev: ValidatorRelationshipSnapshot;
+  new: ValidatorRelationshipSnapshot;
+  /** A server KEY (e.g. `evidence_withdrawn`); display `reason_label`, never this. */
+  reason: string | null;
+  /** Server copy for `reason`; null when there's no reason. */
+  reason_label: string | null;
+  /**
+   * Staff-entered evidence (≤2000 / ≤500 chars). PLAIN TEXT ONLY — never
+   * rendered as HTML, never as a link (security D5). Null or empty when
+   * the event carries none.
+   */
+  evidence_note: string | null;
+  evidence_ref: string | null;
+  step_up: ValidatorRelationshipStepUp | null;
+}
+
+/** §1.5 cursor envelope, newest first. */
+export interface ValidatorRelationshipHistoryResponse {
+  items: ValidatorRelationshipHistoryItem[];
+  pagination: { next_cursor: string | null; has_more: boolean };
+}
+
+/** Hash-chain check over the relationship audit log. */
+export interface ValidatorRelationshipHealth {
+  chain_ok: boolean;
+  /** ISO 8601 UTC. */
+  checked_at: string;
+  rows_checked: number;
+  head_seq: number;
+}
+
+// Validator admin V1, PR B — one page's relationships, the step-up, and
+// the owner link / revoke / cancel writes (routes 2–6, 7 per page, 8).
+
+/** The page's current owner, as route 2 returns it. */
+export interface AdminValidatorPageOwner {
+  /** Canonical claim ID; the handle for revoke and cancel, separate from history event IDs. */
+  link_id: number;
+  user: AdminUserRef;
+  verification: ValidatorOwnerVerification;
+  /** Null for proof owners (no staff member linked them). */
+  linked_by: AdminUserRef | null;
+  /** ISO 8601 UTC. */
+  linked_at: string;
+  /** What the staff link was made on; null for proof owners. */
+  evidence_type: ValidatorEvidenceType | null;
+  /** PLAIN TEXT ONLY (security D5); null or empty when there is none. */
+  evidence_note: string | null;
+  evidence_ref: string | null;
+  /** Server-decided: whether this link can still be cancelled. */
+  cancellable: boolean;
+  /**
+   * Server-decided staff lock. `false` ONLY for a staff-verified owner;
+   * `true` for wallet, SIWS and node-key owners and any unknown method.
+   * The UI offers revoke / cancel only on an explicit `false`: missing
+   * or not a boolean reads as locked (fail closed).
+   */
+  locked_for_staff?: boolean;
+}
+
+export interface AdminValidatorRevokeReason {
+  /** Sent back as the revoke `reason`. */
+  key: string;
+  label: string;
+}
+
+/** GET /admin/validator-pages/:pageId/relationships. */
+export interface AdminValidatorPageRelationships {
+  page: { page_id: number; title: string; slug: string; chain: AdminValidatorChainRef };
+  state: AdminValidatorPageState;
+  owner: AdminValidatorPageOwner | null;
+  /** Non-empty when competing proven claims put the page in conflict. */
+  conflict_users: Array<{ user: AdminUserRef; verification: ValidatorOwnerVerification }>;
+  /** The revoke reasons to offer, in order. Never hard-coded client-side. */
+  revoke_reasons: AdminValidatorRevokeReason[];
+}
+
+/** The write a step-up is bound to. */
+export type ValidatorStepUpAction = "link_owner" | "revoke_owner" | "cancel_link";
+
+/**
+ * POST /admin/validator-pages/:pageId/step-up. V1's credential is the
+ * password only; the wallet-signature fields come later.
+ */
+export interface ValidatorStepUpStartRequest {
+  action: ValidatorStepUpAction;
+  target_user_id: number;
+  current_password: string;
+}
+
+/** Times are seconds from now. The address the code went to is never sent. */
+export interface ValidatorStepUpStartResponse {
+  /** Opaque; sent back with the code on the action call. */
+  step_up_id: string;
+  expires_in: number;
+  resend_after: number;
+}
+
+/** POST /admin/validator-pages/step-up/:stepUpId/resend. */
+export interface ValidatorStepUpResendResponse {
+  expires_in: number;
+  resend_after: number;
+}
+
+/** What every V1 write carries to prove the step-up. */
+export interface ValidatorStepUpProof {
+  step_up_id: string;
+  code: string;
+}
+
+/** POST /admin/validator-pages/:pageId/relationships. */
+export interface LinkValidatorOwnerRequest extends ValidatorStepUpProof {
+  user_id: number;
+  role: "owner";
+  verification_method: ValidatorEvidenceType;
+  evidence_note: string;
+  evidence_ref: string;
+}
+
+/** 201. */
+export interface LinkValidatorOwnerResponse {
+  /** Canonical claim ID, not an audit history event ID. */
+  link_id: number;
+  owner: AdminValidatorPageOwner;
+}
+
+/** POST /admin/validator-pages/:pageId/relationships/:linkId/revoke. */
+export interface RevokeValidatorOwnerRequest extends ValidatorStepUpProof {
+  /** A `key` from the page's `revoke_reasons`. */
+  reason: string;
+  note: string;
+}
+
+export interface RevokeValidatorOwnerResponse {
+  revoked: true;
+}
+
+/** POST /admin/validator-pages/:pageId/relationships/:linkId/cancel. */
+export interface CancelValidatorOwnerLinkRequest extends ValidatorStepUpProof {
+  note: string;
+}
+
+export interface CancelValidatorOwnerLinkResponse {
+  cancelled: true;
+  /** Compatibility field; the current service only removes the staff link and returns null. */
+  restored_owner: AdminUserRef | null;
+}
+
+/**
+ * POST /admin/users/search with the JSON body `{ q }` — at most 10.
+ * Matches handle or display name, or an exact email or login, and never
+ * echoes either back. Over the per-administrator limit the route answers
+ * 429 `bcc_rate_limited` with `Retry-After`, not an empty result.
+ */
+export interface AdminUserSearchResponse {
+  items: AdminUserRef[];
+}
+
+// Admin Halls (F-597 topic Halls) — GET / POST /admin/halls and
+// PATCH /admin/halls/:id. `manage_options`-gated server-side; the
+// frontend has no role gate.
+//
+// Source of truth: umbrella contract §4.34 (routes in bcc-trust #904).
+
+/** `null` is a Hall the server can't place in either kind. */
+export type AdminHallKind = "chain" | "topic";
+
+/**
+ * Which inputs the edit form may enable. Server-decided: a topic Hall
+ * all three; every other Hall (chain, no kind) description only. The UI
+ * enables an input ONLY on an exact `true`; missing or not a boolean
+ * reads as not editable (fail closed).
+ */
+export interface AdminHallEditable {
+  name: boolean;
+  description: boolean;
+  topic_label: boolean;
+}
+
+export interface AdminHall {
+  id: number;
+  slug: string;
+  name: string;
+  /** Empty or null when the Hall has none. */
+  description: string | null;
+  hall_kind: AdminHallKind | null;
+  /** Topic Halls only. */
+  topic: { slug: string; label: string } | null;
+  /** Chain Halls only: the chain's slug. */
+  chain: string | null;
+  member_count: number;
+  editable: AdminHallEditable;
+  links: { self: string };
+}
+
+/** GET /admin/halls — page-numbered, not a cursor. */
+export interface AdminHallListResponse {
+  items: AdminHall[];
+  pagination: { page: number; page_size: number; total: number; total_pages: number };
+}
+
+/**
+ * POST /admin/halls — creates a topic Hall. `topic_slug` becomes the
+ * PERMANENT address `/communities/{topic_slug}`. The server owns every
+ * rule beyond presence and length.
+ */
+export interface CreateAdminHallRequest {
+  /** 1–80. */
+  name: string;
+  /** ≤50: lowercase letters and digits in hyphen-separated runs. */
+  topic_slug: string;
+  /** 1–60. */
+  topic_label: string;
+  /** ≤1000; omitted when empty. */
+  description?: string;
+}
+
+/**
+ * 201. `incomplete`: the Hall exists but its ownership needs a repair;
+ * submitting the same topic again repairs it. `message` is server copy
+ * and never renders.
+ */
+export interface CreateAdminHallResponse {
+  status: "created" | "incomplete";
+  message: string;
+  hall: AdminHall;
+  /** The audit log couldn't record the write. */
+  audit_degraded: boolean;
+}
+
+/** PATCH /admin/halls/:id — only the fields that change. */
+export interface UpdateAdminHallRequest {
+  name?: string;
+  description?: string;
+  topic_label?: string;
+}
+
+export interface UpdateAdminHallResponse {
+  hall: AdminHall;
+  audit_degraded: boolean;
+}
+
+// Private validator team management, read half (contract §4.37, bcc-trust #991).
+//
+// Users are the same `{user_id, handle, display_name, avatar_url}` object
+// the admin routes carry (AdminUserRef): never an email or a login.
+//
+// ⛔ No relationship history or evidence here. Those are staff-only and
+// never reach a member-facing response, not even the owner's own page.
+
+export type ValidatorTeamRole = "administrator" | "representative";
+
+export interface ValidatorTeamMembership {
+  membership_id: number;
+  user: AdminUserRef;
+  role: ValidatorTeamRole;
+  /** Every role starts as an invite; it becomes active on accept. */
+  status: "pending" | "active";
+  /** Who invited them; null when staff did (see `added_by_staff`) or the account is gone. */
+  added_by: AdminUserRef | null;
+  added_by_staff: boolean;
+  /** ISO 8601 UTC. */
+  invited_at: string;
+  /** ISO 8601 UTC; pending invites only (they expire after 7 days). */
+  expires_at: string | null;
+  accepted_at: string | null;
+  show_publicly: boolean;
+  /**
+   * Added without a password re-confirmation, so delegator-reaching
+   * powers newly granted to their role wait until someone re-confirms
+   * them. Server-decided; the UI only shows it.
+   */
+  needs_reconfirm: boolean;
+}
+
+/** The validator page a team screen belongs to. */
+export interface ValidatorTeamPageRef {
+  page_id: number;
+  title: string;
+  slug: string;
+}
+
+/**
+ * What the viewer may do to their OWN membership on the team screen. Route
+ * 5's `can` also carries the power booleans and the invite and remove
+ * permissions; they belong to the management screens and are left out of
+ * this type until those screens read them. Each key is a permission
+ * triple: read it through `readPermission`, never object truthiness.
+ */
+export interface ValidatorTeamSelfCan {
+  leave: CardPermissionEntry;
+  set_visibility: CardPermissionEntry;
+}
+
+/**
+ * GET /me/validator-pages/:pageId/team. The screen renders the page, the
+ * viewer's role, the roster and the viewer's own membership controls.
+ * `requires_password_to_invite` and `recovery` are part of the response
+ * but belong to the management screens; they are left out of this type
+ * until those screens read them.
+ */
+export interface ValidatorTeamResponse {
+  page: ValidatorTeamPageRef;
+  viewer: {
+    /** "owner" is the page owner; null `membership_id` and `show_publicly` then. */
+    role: "owner" | ValidatorTeamRole;
+    membership_id: number | null;
+    show_publicly: boolean | null;
+  };
+  can: ValidatorTeamSelfCan;
+  /**
+   * Representatives get the active members only (their own membership is
+   * one of them); pending invites go to the owner and administrators
+   * only. Rendered as sent.
+   */
+  items: ValidatorTeamMembership[];
+}
+
+/** Accept (and the management screens' re-confirm): the membership as it now stands. */
+export interface ValidatorTeamMembershipResponse {
+  membership: ValidatorTeamMembership;
+}
+
+/** POST /me/validator-pages/:pageId/team/leave. */
+export interface LeaveValidatorTeamResponse {
+  left: true;
+}
+
+/** PATCH /me/validator-pages/:pageId/team/visibility: body and response (the saved value). */
+export interface ValidatorTeamVisibility {
+  show_publicly: boolean;
+}
+
+/** One pending invite to the viewer (GET /me/team-invites). */
+export interface MyTeamInvite {
+  membership_id: number;
+  page: ValidatorTeamPageRef;
+  role: ValidatorTeamRole;
+  /** Null when staff added them (`added_by_staff`) or the account is gone. */
+  invited_by: AdminUserRef | null;
+  added_by_staff: boolean;
+  /** ISO 8601 UTC. */
+  invited_at: string;
+  /** ISO 8601 UTC. */
+  expires_at: string;
+}
+
+/** GET /me/team-invites; an empty page can carry `has_more: true`. */
+export interface MyTeamInvitesResponse {
+  items: MyTeamInvite[];
+  pagination: FeedPagination;
+}
+
+/** POST /me/team-invites/:membershipId/decline. */
+export interface DeclineTeamInviteResponse {
+  declined: true;
+}
+
+interface MyValidatorTeam {
+  membership_id: number;
+  page: ValidatorTeamPageRef;
+  role: ValidatorTeamRole;
+}
+
+/** GET /me/validator-teams; active memberships only, separate from owner claims. */
+export interface MyValidatorTeamsResponse {
+  items: MyValidatorTeam[];
+  pagination: FeedPagination;
 }
 
 // §K1 Phase B — content reports (POST /me/reports)
@@ -5432,8 +6572,13 @@ export interface MemberProfile {
    * peepso_cover_position_x / peepso_cover_position_y user_meta.
    */
   cover_photo_position: { x: number; y: number };
-  /** ISO 8601 UTC. */
-  joined_at: string;
+  /**
+   * ISO 8601 UTC. For other viewers it is month-truncated (the 1st,
+   * 00:00Z) or absent (bcc-trust privacy change, Phillip 2026-11-24).
+   * Render only through formatJoinDate (month + year); never compute an
+   * age or a day from it.
+   */
+  joined_at?: string | null;
   is_self: boolean;
   trust_score: number;
   /**
@@ -5483,8 +6628,18 @@ export interface MemberProfile {
   /** Pre-rendered rank label. Null for New Members (Phase 5). */
   rank_label: string | null;
   is_in_good_standing: boolean;
-  /** V1 catalogue: suspended, shadow_limited, hidden, under_review. */
+  /**
+   * Moderation flags. ⚠ The member's and administrators' to see (trust #902,
+   * F-582): every other viewer receives `[]`, so an empty list means
+   * "nothing to show YOU", never "no flags". Never infer anything from it.
+   */
   flags: string[];
+  /**
+   * Contract v1.228 (F-518): whether a search engine may index this profile,
+   * the anonymous answer whoever asks. The robots tag reads exactly this.
+   * Optional: absent means "do not index".
+   */
+  indexable?: boolean;
   /** Plain string. Server-sanitized. §3.1 contract. */
   bio: string;
   /**
@@ -5596,6 +6751,27 @@ export interface MemberProfile {
    */
   viewer_is_watching?: boolean | null;
   viewer_watch?: ViewerWatch | null;
+  /**
+   * Profile section visibility (umbrella #290 / bcc-trust #682), already
+   * resolved for THIS viewer: the owner always gets every key true; for
+   * anyone else a section the owner hid comes back false AND its payload
+   * as the documented empty. Driven by the owner's `show_*_on_profile`
+   * prefs (`halls` ← `show_groups_on_profile`; `reviews`/`disputes` are
+   * the inverted §K2 `reviews_hidden`/`disputes_hidden` flags).
+   *
+   * OPTIONAL — absent on older backends; treat every section as visible.
+   */
+  sections?: MemberProfileSections;
+}
+
+export interface MemberProfileSections {
+  about: boolean;
+  verifications: boolean;
+  halls: boolean;
+  operator: boolean;
+  blogs: boolean;
+  reviews: boolean;
+  disputes: boolean;
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -5621,6 +6797,17 @@ export type XStatusResponse =
       verified_at: string | null;
       last_synced: string | null;
     };
+
+/**
+ * POST /x/complete and POST /github/complete (contract §4.25, v1.NEXT).
+ * Bearer required. The request body is `{ ticket }`: a one-time secret
+ * (64 hex) the returning browser received in the URL fragment, sent in the
+ * body only.
+ */
+export interface XCompleteResponse {
+  connected: true;
+  username: string;
+}
 
 /** POST /x/disconnect. */
 export interface XDisconnectResponse {
@@ -5653,10 +6840,28 @@ export type GitHubStatusResponse =
       orgs: number;
     };
 
+export interface GitHubCompleteResponse {
+  connected: true;
+  username: string;
+}
+
 /** POST /github/disconnect. */
 export interface GitHubDisconnectResponse {
   disconnected: true;
   username: string | null;
+}
+
+/**
+ * POST /bcc-trust/v1/github/refresh (contract §4.25). The server
+ * re-fetches the member's GitHub stats and re-applies the page impact.
+ * `trust_boost` and `fraud_reduction` are server-side weights: they are
+ * typed to mirror the contract and are never rendered.
+ */
+export interface GitHubRefreshResponse {
+  refreshed: true;
+  username: string;
+  trust_boost: number;
+  fraud_reduction: number;
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -5714,6 +6919,14 @@ export interface MyWalletsResponse {
      * Optional for deploy skew; absent behaves like `null`.
      */
     has_password?: boolean | null;
+    /**
+     * Is the address on the account confirmed by a code? `true`: confirmed.
+     * `false`: a real address that was never confirmed (a code is pending,
+     * or a legacy account), so the member gets no account notices — Settings
+     * offers "Confirm your email". `null`: nothing to confirm (a placeholder
+     * or no address). Optional for deploy skew; absent behaves like `null`.
+     */
+    email_confirmed?: boolean | null;
   };
 }
 
@@ -5863,6 +7076,7 @@ export type VerifyAccountEmailChangeErrorCode =
 export type BellEventType =
   | "bcc_reaction"
   | "bcc_review"
+  | "bcc_review_reply"
   | "bcc_card_watched"
   | "bcc_rank_up"
   | "bcc_rank_demoted"
@@ -5885,7 +7099,17 @@ export type BellEventType =
   | "bcc_content_auto_hidden"
   | "bcc_claim_badge_removed"
   | "bcc_announcement_hidden"
-  | "bcc_announcement_restored";
+  | "bcc_announcement_restored"
+  // Validator admin V1 (bell only). To every admin: an owner linked,
+  // revoked or link cancelled. To the member: ownership granted or removed.
+  | "bcc_validator_owner_linked"
+  | "bcc_validator_owner_revoked"
+  | "bcc_validator_owner_link_cancelled"
+  | "bcc_validator_ownership_granted"
+  | "bcc_validator_ownership_removed"
+  // Validator team. To the invitee: a member or BCC staff invited them to
+  // join a validator page's team. Bell only; the link opens their validator pages.
+  | "bcc_validator_team_invited";
 
 export interface NotificationPrefs {
   email_digest: boolean;
@@ -5973,8 +7197,11 @@ export interface MemberSummary {
   display_name: string;
   /** Absolute URL or empty string when no avatar resolved. */
   avatar_url: string;
-  /** ISO 8601 UTC. */
-  joined_at: string;
+  /**
+   * ISO 8601 UTC; month-truncated or absent for other viewers (see
+   * MemberProfile.joined_at). Not rendered; never compute an age from it.
+   */
+  joined_at?: string | null;
   /**
    * Pre-rendered tier word. Mirrors the same field on the full
    * `MemberProfile` (`/users/:handle`); the accompanying `reputation_tier`
@@ -6170,7 +7397,9 @@ export interface GroupDetailPermissionEntry {
    * `resolveCanReadFeed`:
    *   `auth_required`, `already_member`, `not_member`,
    *   `not_eligible`, `requires_approval`, `invite_only`,
-   *   `membership_required`. Unknown values tolerated for forward
+   *   `membership_required`, and on `can_join` `suspended` (bcc-trust
+   *   #908: the viewer's account is suspended; `unlock_hint` says so).
+   *   Unknown values tolerated for forward
    *   compat — never branch UI off the message text.
    */
   reason_code: string | null;
@@ -6400,8 +7629,19 @@ export interface GroupMember extends MemberSummary {
    *  "MEMBER" by default; filterable via `bcc_group_role_labels`).
    *  Render verbatim per §A2 — no client-side enum→label mapping. */
   role_label: string;
-  /** ISO 8601 UTC — when this user joined THIS group. */
-  joined_at: string;
+  /**
+   * ISO 8601 UTC — when this user joined THIS group. Leaving the public
+   * roster (Phillip, 2026-11-24): optional, and never rendered.
+   */
+  joined_at?: string | null;
+  /**
+   * The member's Card, from the same builder as the /members directory
+   * (incl. is_mentor), so a group's Members tab shows the same card as
+   * every other list. `null` = show this member as a plain tile (private,
+   * suspended or blocked for this viewer, or a per-item build failure).
+   * Absent on a backend before it; treated the same as null.
+   */
+  card?: Card | null;
 }
 
 /**
@@ -6787,6 +8027,13 @@ export interface BadgesResponse {
   notifications_unread: number;
   /** Map of open conversation root id → latest-message hint. Empty when caller passes no open_threads param. */
   open_thread_hints: Record<string, BadgesOpenThreadHint>;
+  /**
+   * How many disputes the viewer filed that are still open (status
+   * `reviewing`): the open subset of GET /disputes/mine. Null when the
+   * server could not read the count (never a guessed 0); absent on a
+   * backend from before the field. Read it through useOpenCaseCount.
+   */
+  disputes_open?: number | null;
   /** Server timestamp (ISO 8601 UTC). Useful for staleness debugging. */
   polled_at: string;
 }
@@ -6806,8 +8053,13 @@ export interface ColdStartHall {
   slug: string;
   /** Pre-rendered display name per §A2. */
   name: string;
-  /** Server-resolved chain slug (cosmos / osmosis / etc.) — drives the chain accent. */
-  chain_slug: string;
+  /**
+   * Server-resolved chain slug (cosmos / osmosis / etc.) — drives the chain
+   * accent. NULL for a chainless ("GENERAL") Hall: the backend sends
+   * `?string` (FeedColdStartService::composeHalls), and the no-home-chain
+   * cold start takes the first Halls by title, so one can arrive here.
+   */
+  chain_slug: string | null;
   /** Member-count tally — informational only. NOT used for ranking on FE. */
   member_count: number;
 }
@@ -7008,32 +8260,56 @@ export type AnnouncementCommentDeniedReason =
   | "announcement_unavailable"
   | "suspended"
   | "fraud_locked"
-  | "feature_disabled";
+  | "feature_disabled"
+  // The viewer's standing could not be read (bcc-trust PR 857): a retryable
+  // state, not a verdict about the account.
+  | "unavailable";
 
 /**
  * Additive-optional block on the validator Card view-model.
  *
  * Absent on every backend shipping today. A pre-A2 backend omits it and
- * the frontend hides the Announcements tab, the composer and the detail
+ * the frontend hides the Announcements section, the composer and the detail
  * route — which is the designed behaviour, not a degraded one.
  */
 export interface AnnouncementsBlock {
   capabilities: AnnouncementFeatureCapabilities;
   /**
-   * Does the rotator have anything to show? Its only job is letting
-   * the page reserve the bar's height before the client fetch
-   * resolves — the bar sits at the very top, so inserting it late
-   * displaces the heading and everything beneath it.
+   * Does the rotator have anything to show? The server computes it
+   * through the rotator's own query, so it can't be true where the
+   * rotator is empty. Two jobs:
+   *   - whether a visitor's browser asks for the rotator at all (the
+   *     operator, and an address that asks for the section, always do);
+   *   - reserving the section's height while that read is in flight —
+   *     it sits in the header, above the counts, so inserting it late
+   *     displaces them and everything beneath.
    *
    * ⚠ Present on the DETAIL card only. `getPageCardForList()` runs
-   * once per card and the directory grid never renders the bar, so
+   * once per card and the directory grid never renders the section, so
    * the backend omits it there rather than paying a query per card.
-   * Absent (or false) means reserve nothing — which is correct for
-   * the grid and the right failure mode everywhere else, since most
-   * pages have no announcements and a blank strip on all of them
-   * would be worse than a shift on the few that do.
+   * Absent counts as false.
+   *
+   * ⚠ A wrong false hides a visitor's announcements for that render.
+   * The server answers false when its own read fails, and a signed-out
+   * card is the shared copy, which can be older than its 60 s window
+   * after a quiet spell. Signed-in reads are uncached. It is late or
+   * missing, never wrong: the rotator's own route is not cached.
    */
   has_any?: boolean;
+}
+
+/**
+ * F-307 B2 — an administrator took the notice down.
+ *
+ * Only the notice's own operator ever receives a row with `hidden: true`:
+ * every public read refuses a taken-down notice, and the detail route
+ * answers 404 to anyone else. Who took it down and which report it
+ * resolved stay server-side.
+ */
+export interface AnnouncementModeration {
+  hidden: boolean;
+  /** ISO-8601 UTC, or null when hidden but the marker carries no date. */
+  hidden_at: string | null;
 }
 
 /** §4.32.3 — one announcement as list/detail report it. */
@@ -7058,6 +8334,13 @@ export interface Announcement {
   comment_count: number;
   comments_enabled: boolean;
   links: { self: string };
+  /**
+   * F-307 B2 — present on owner rows and detail, absent on public list
+   * rows and on backends before bcc-trust #700. Absent reads as "not
+   * taken down": it only drives an explanatory notice, never a control —
+   * edit and pin stay gated by their own capabilities.
+   */
+  moderation?: AnnouncementModeration;
   /**
    * Per-announcement capabilities, attached by the server **only** for a
    * viewer who may manage this validator. Absent for public readers.
@@ -7181,4 +8464,86 @@ export interface CreateAnnouncementCommentRequest {
   announcementId: string;
   /** Plain text. 1–2000 chars after normalization. Never Markdown-rendered. */
   body: string;
+}
+
+// ── Floor ledger (landing page) — GET /floor/ledger, contract §4.36 ────
+
+/**
+ * Where a ledger event points. `member` targets a profile; the other
+ * three target a page.
+ *
+ * ⚠ A member target carries NO handle — only `name` and `links.self` —
+ * so one row shape renders every kind and the client needs no per-kind
+ * link building.
+ */
+export type FloorLedgerTargetKind = "member" | "validator" | "project" | "creator";
+
+/** The member who did the thing. Always a member, never a page. */
+export interface FloorLedgerActor {
+  handle: string;
+  /** Honours "hide my real name" server-side; render as given. */
+  display_name: string;
+  links: { self: string };
+}
+
+export interface FloorLedgerTarget {
+  kind: FloorLedgerTargetKind;
+  name: string;
+  links: { self: string };
+}
+
+/**
+ * One row of the landing page's reputation ledger.
+ *
+ * A union on `kind`, so `grade` is reachable ONLY on a review — the key
+ * is absent on the other two kinds rather than null, matching the wire.
+ *
+ * ⚠⚠ THERE IS NO ID AND NO TIMESTAMP, AND THERE WILL NOT BE ONE.
+ * Timing is the privacy question on this surface (no public dates of
+ * wallet verification, page claims or group joins), so the server emits
+ * neither. Consequences the client must live with:
+ *   - React keys come from the index, since no row has an identity;
+ *   - nothing can be sorted, grouped by day, or labelled "2h ago". The
+ *     ARRAY ORDER is the only time signal, newest first, and the header
+ *     says "THIS WEEK" rather than anything finer.
+ *
+ * The client builds no copy from these fields beyond the verb per kind.
+ */
+export type FloorLedgerItem =
+  | {
+      kind: "review";
+      actor: FloorLedgerActor;
+      target: FloorLedgerTarget;
+      /**
+       * `ReviewGrade`, the SAME alias the composer and the review view-models
+       * use — not a second copy. This PR first declared its own
+       * `FloorLedgerGrade` with an identical union, which is the duplicate a
+       * §11 scan exists to catch; the scan was skipped on the grounds that a
+       * types-only change could not duplicate anything, and that was wrong.
+       *
+       * Server-resolved from the stored vote type, so the client never maps
+       * it.
+       */
+      grade: ReviewGrade;
+    }
+  | {
+      kind: "vouch" | "stand_behind";
+      actor: FloorLedgerActor;
+      target: FloorLedgerTarget;
+    };
+
+/**
+ * ⚠ A SHORT LIST IS NORMAL, AND AN EMPTY ONE SAYS NOTHING. The server's
+ * privacy gates drop events after the read, and a read it could not
+ * trust also answers `items: []` with a 200 — so the client cannot tell
+ * a quiet week from a gate that could not answer, and must not try.
+ * Both mean the same thing: render nothing.
+ *
+ * The panel is shown only at 5 items or more, it never falls back to
+ * sample data, and the hero does not wait for it.
+ */
+export interface FloorLedgerResponse {
+  items: FloorLedgerItem[];
+  /** A coarse label, `"7d"` today. Not a parseable duration — display only. */
+  window: string;
 }

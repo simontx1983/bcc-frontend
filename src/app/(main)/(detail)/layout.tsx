@@ -13,7 +13,7 @@
  * fetch, duplicate composer DOM id, same class of bug fixed in Lightbox).
  * `.bcc-detail-shell` on the bare branch opts the body out of AppShell's
  * per-column scroll lock (see globals.css), same mechanism as
- * `.bcc-legal-shell`/`.bcc-minimal-shell` — the bare page scrolls natively.
+ * `.bcc-minimal-shell` — the bare page scrolls natively.
  */
 
 import { AppShell } from "@/components/layout/AppShell";
@@ -32,7 +32,11 @@ export default function DetailLayout({
   if (isMobile) {
     return (
       <div className="bcc-detail-shell" style={{ background: "var(--bcc-bg)" }}>
-        {children}
+        {/* No AppShell on this branch, so the page's one <main> is here:
+            the skip link's target (UI audit B-07/B-08). */}
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
         <CelebrationGate />
       </div>
     );

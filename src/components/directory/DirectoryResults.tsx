@@ -21,6 +21,8 @@
 
 "use client";
 
+import type { Route } from "next";
+
 import {
   DirectoryGrid,
   DirectoryThrottleNotice,
@@ -36,12 +38,22 @@ import {
   directoryQueryKey,
   useDirectory,
   type DirectoryFilters,
+  type DirectorySeed,
 } from "@/hooks/useDirectory";
 
 /** Shown once the server has withdrawn permission to read the directory. */
 const DIRECTORY_WITHDRAWN_COPY = "You can’t browse the directory.";
 
-export function DirectoryResults({ filters }: { filters: DirectoryFilters }) {
+interface DirectoryResultsProps {
+  filters: DirectoryFilters;
+  /** The server's read of this list's first page (signed-out visitors). */
+  seed?: DirectorySeed;
+  /** The URL of a page of this list, where its pages are URLs. */
+  pageHref?: (page: number) => Route;
+}
+
+export function DirectoryResults(props: DirectoryResultsProps) {
+  const { filters } = props;
   // Keyed on the FILTER SET, exactly as the hook is — so changing a filter
   // is a different resource and never inherits the previous refusal.
   const gate = useDenialGate(directoryQueryKey(filters));
@@ -54,17 +66,16 @@ export function DirectoryResults({ filters }: { filters: DirectoryFilters }) {
     );
   }
 
-  return <DirectoryResultsData filters={filters} onDenied={gate.withdraw} />;
+  return <DirectoryResultsData {...props} onDenied={gate.withdraw} />;
 }
 
 function DirectoryResultsData({
   filters,
+  seed,
+  pageHref,
   onDenied,
-}: {
-  filters: DirectoryFilters;
-  onDenied: () => void;
-}) {
-  const query = useDirectory(filters);
+}: DirectoryResultsProps & { onDenied: () => void }) {
+  const query = useDirectory(filters, seed);
 
   // A denied REFRESH of the results already on screen withdraws them. A
   // denied next page does not — it says nothing about the page already
@@ -77,7 +88,7 @@ function DirectoryResultsData({
   return (
     <>
       <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
-      <DirectoryGrid query={query} />
+      <DirectoryGrid query={query} searchQuery={filters.q} {...(pageHref !== undefined ? { pageHref } : {})} />
     </>
   );
 }

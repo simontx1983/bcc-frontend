@@ -40,7 +40,8 @@ import {
   listComments,
   type DeleteCommentParams,
 } from "@/lib/api/comment-endpoints";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
+import { updateFeedItemInLists } from "@/hooks/useFeedCache";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 import type {
   BccApiError,
@@ -88,20 +89,18 @@ export function useComments(
     queryKey: commentsListQueryKey(feedId, sort),
     enabled: enabled && feedId !== "",
     initialPageParam: null,
+    // The signal aborts a page still loading when nothing waits for it any
+    // more (the drawer closed, or the sort changed).
     queryFn: ({ pageParam, signal }) =>
-      listComments({
-        feedId,
-        cursor: pageParam ?? undefined,
-        limit: PAGE_SIZE,
-        sort,
-      }).then((res) => {
-        // signal is forwarded by react-query for cancellation; the
-        // typed wrapper doesn't accept one yet, so we just return.
-        // The fetch itself is short-lived so cancellation cost is
-        // bounded if the user closes the drawer mid-flight.
-        void signal;
-        return res;
-      }),
+      listComments(
+        {
+          feedId,
+          cursor: pageParam ?? undefined,
+          limit: PAGE_SIZE,
+          sort,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     staleTime: 30_000,
     // Keep the current tab's rows on screen while a newly-selected sort
@@ -299,12 +298,14 @@ export function useDeleteCommentMutation(
 //
 // When a comment is added/removed the parent FeedItem's
 // `comment_count` should reflect the change immediately. We walk every
-// feed-namespace infinite query (Floor + Hot + per-user wall) and
-// patch the matching item in place. Same shape as useReactions's
-// `patchFeedItem` — the count is one field on `FeedItem`.
+// feed-namespace infinite query (Floor, which takes in the Hot feed by
+// prefix, and the per-user wall) and patch the matching item in place,
+// through the same guarded walker as Stoke's `patchFeedItem`
+// (useFeedCache) — the count is one field on `FeedItem`. Naming
+// `["feed","hot"]` again would count the comment twice in the Hot feed.
 // ─────────────────────────────────────────────────────────────────────
 
-import type { FeedItem, FeedResponse } from "@/lib/api/types";
+import type { FeedItem } from "@/lib/api/types";
 import type { QueryClient } from "@tanstack/react-query";
 
 function bumpFeedCommentCount(
@@ -312,26 +313,13 @@ function bumpFeedCommentCount(
   feedId: string,
   delta: number
 ): void {
-  const update = (item: FeedItem): FeedItem => ({
-    ...item,
-    comment_count: Math.max(0, (item.comment_count ?? 0) + delta),
-  });
-
-  for (const key of [FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY, USER_ACTIVITY_QUERY_KEY_ROOT]) {
-    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
-      { queryKey: key },
-      (oldData) => {
-        if (oldData === undefined) return oldData;
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({
-            ...page,
-            items: page.items.map((item) =>
-              item.id === feedId ? update(item) : item
-            ),
-          })),
-        };
-      }
-    );
-  }
+  updateFeedItemInLists(
+    queryClient,
+    [FEED_QUERY_KEY_ROOT, USER_ACTIVITY_QUERY_KEY_ROOT],
+    feedId,
+    (item: FeedItem): FeedItem => ({
+      ...item,
+      comment_count: Math.max(0, (item.comment_count ?? 0) + delta),
+    })
+  );
 }

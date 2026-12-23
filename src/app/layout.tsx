@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { getServerSession } from "next-auth";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import { Providers } from "./providers";
 import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
 import { Preloader } from "@/components/preloader/Preloader";
+import { PRELOADER_GATE_SCRIPT, PRELOADER_HIDE_CSS } from "@/components/preloader/preloader-gate";
 import { NavigationProgress } from "@/components/preloader/NavigationProgress";
 import { authOptions } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
+import { SITE_NAME, SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
 import "./globals.css";
 
@@ -49,12 +50,28 @@ const script = localFont({
   src: [{ path: "./fonts/HomemadeApple-latin.woff2", weight: "400", style: "normal" }],
   variable: "--font-script",
   display: "swap",
+  // A rare display accent: never compete with the three interface faces.
+  preload: false,
 });
+
+const SITE_DESCRIPTION = "The Floor — trust, identity, and reputation for crypto operators.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(appOrigin()),
-  title: "Blue Collar Crypto",
-  description: "The Floor — trust, identity, and reputation for crypto operators.",
+  // Every page title ends in the site name through this template, so a
+  // route names only its subject ("Members", "Alice (@alice)"). A page
+  // that already spells the brand out (the landing's slogan, a post's
+  // "Name on Blue Collar Crypto") opts out with `title: { absolute }`.
+  // The template never reaches og:title / twitter:title: those carry the
+  // bare subject, and og:site_name carries the brand.
+  title: { default: SITE_NAME, template: SITE_TITLE_TEMPLATE },
+  description: SITE_DESCRIPTION,
+  // Share-preview defaults for a page that sets none of its own (vibe audit
+  // #3): a pasted link shows a title, a line and the branded card from
+  // src/app/opengraph-image.tsx instead of a bare URL. Fixed pages set their
+  // own through staticPageMetadata; subject pages through their builders.
+  openGraph: { title: SITE_NAME, description: SITE_DESCRIPTION, siteName: SITE_NAME, type: "website" },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },
   // Site-wide de-indexing for every deployment that is not the real
   // production host: staging, previews, *.vercel.app project URLs, local,
   // and anything with a missing or unresolvable origin.
@@ -66,9 +83,10 @@ export const metadata: Metadata = {
   // fetch the page and never see this tag.
   //
   // Next merges metadata down the route tree, so a child route can override
-  // this. Nothing does today — no other file in the app exports a `robots`
-  // key except /u/me and /u/[handle], and both only ever tighten it to
-  // noindex, never to index:true.
+  // this. The routes that do (/u/me, the owner-only edit page, /search,
+  // the (auth) group, /communities/new, the NFT piece page, and the
+  // profile heads for a member that may not be indexed) only ever tighten
+  // it to noindex, never to index:true; profile-ssr-seo.test.ts checks.
   ...(isIndexableEnvironment()
     ? {}
     : { robots: { index: false, follow: false } }),
@@ -120,13 +138,26 @@ export default async function RootLayout({
       style={{ backgroundColor: "var(--bcc-night)" }}
     >
       <body>
+        {/* Decides before the first paint whether the logo animation plays
+            (first load of a session only; not for reduced motion; not on
+            sign-in/sign-up), so a skipped overlay never flashes. It must
+            stay directly before <Preloader />. */}
+        <script dangerouslySetInnerHTML={{ __html: PRELOADER_GATE_SCRIPT }} />
+        {/* Without JavaScript the overlay would still fade out by itself
+            (preloader.css), but there is no gate to skip it, so a no-JS
+            visitor would get the animation on every load. Hide it. */}
+        <noscript dangerouslySetInnerHTML={{ __html: `<style>${PRELOADER_HIDE_CSS}</style>` }} />
         <Preloader />
+        {/* First Tab stop on every page (UI audit B-07). Every shell renders
+            exactly one <main id="main"> for it to land on. */}
+        <a href="#main" className="bcc-skip-link">
+          Skip to content
+        </a>
         <NavigationProgress />
         <Providers session={session}>
           {children}
         </Providers>
         <VercelAnalytics />
-        <SpeedInsights />
       </body>
     </html>
   );

@@ -14,20 +14,21 @@
  *
  * Data comes pre-shaped from `GET /me/watching/summary` per §A2/§L5 —
  * counts and percentages are server-computed, the component only
- * renders. When the summary is still loading or errored, the metric
- * slots collapse to a "—" placeholder so the layout doesn't shift
- * once data arrives.
+ * renders. Summary failures keep the collection size and expose recovery.
  *
  * Renamed from `BinderHeader` 2026-05-13 per the §1.1.1 additive-
  * deprecation runway (`docs/api-contract-v1.md §4.5.1`).
  */
 
 import { type ReactNode } from "react";
+import { LoadFailure } from "@/components/ui/LoadFailure";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 import type {
   WatchingMonthlyActivity,
   WatchingSummaryResponse,
-  WatchingTierDistribution,
+  WatchingReputationDistribution,
+  ReputationTier,
 } from "@/lib/api/types";
 
 export interface WatchingHeaderProps {
@@ -39,9 +40,18 @@ export interface WatchingHeaderProps {
    * slot so the header isn't fully blank during the summary fetch.
    */
   summary?: WatchingSummaryResponse | undefined;
+  summaryPending?: boolean;
+  summaryError?: string | null;
+  onRetrySummary?: () => void;
 }
 
-export function WatchingHeader({ total, summary }: WatchingHeaderProps) {
+export function WatchingHeader({
+  total,
+  summary,
+  summaryPending = false,
+  summaryError = null,
+  onRetrySummary,
+}: WatchingHeaderProps) {
   return (
     <section>
       <div className="mt-10 grid gap-6 border-y border-bcc-border py-6 md:grid-cols-3">
@@ -51,9 +61,20 @@ export function WatchingHeader({ total, summary }: WatchingHeaderProps) {
           hint={total === 1 ? "card" : "cards"}
         />
 
-        <TierDistribution distribution={summary?.tier_distribution} />
-
-        <MonthlyActivity activity={summary?.monthly_activity} />
+        {summaryError !== null ? (
+          <div className="md:col-span-2">
+            <LoadFailure message={summaryError} {...(onRetrySummary !== undefined ? { onRetry: onRetrySummary } : {})} />
+          </div>
+        ) : summary === undefined && summaryPending ? (
+          <div className="grid gap-6 md:col-span-2 md:grid-cols-2" role="status" aria-label="Loading watchlist summary">
+            <Skeleton className="h-20" count={2} />
+          </div>
+        ) : (
+          <>
+            <TierDistribution distribution={summary?.reputation_distribution} />
+            <MonthlyActivity activity={summary?.monthly_activity} />
+          </>
+        )}
       </div>
     </section>
   );
@@ -63,60 +84,38 @@ export function WatchingHeader({ total, summary }: WatchingHeaderProps) {
 // Tier distribution — stacked bar + legend
 // ─────────────────────────────────────────────────────────────────────
 
-const TIER_ORDER = [
-  "legendary",
-  "rare",
-  "uncommon",
-  "common",
-  "unknown",
-] as const;
-
-const TIER_LABELS: Record<(typeof TIER_ORDER)[number], string> = {
-  legendary: "Legendary",
-  rare:      "Rare",
-  uncommon:  "Uncommon",
-  common:    "Common",
-  unknown:   "Other",
-};
-
-// Inline tier accents — distinct enough at a glance, deliberately
-// understated to fit the cardstock palette. If/when the design
-// system grows formal tier tokens, swap to CSS vars.
-// color-token-guard:allow — watching rarity palette, deliberately distinct
-// from the --bcc-tier-* / --tier-* tokens (understated to fit the cardstock
-// look). Kept as literals per the note above; mark each so the guard passes.
-const TIER_COLORS: Record<(typeof TIER_ORDER)[number], string> = {
-  legendary: "#d4af37", // color-token-guard:allow — watching rarity palette
-  rare:      "#5a7fb5", // color-token-guard:allow — watching rarity palette
-  uncommon:  "#5b9c66", // color-token-guard:allow — watching rarity palette
-  common:    "#9a8f78", // color-token-guard:allow — watching rarity palette
-  unknown:   "#3d3a35", // color-token-guard:allow — watching rarity palette
+const TIER_COLORS: Record<ReputationTier, string> = {
+  elite: "var(--bcc-trust-elite)",
+  trusted: "var(--bcc-trust-trusted)",
+  neutral: "var(--bcc-trust-neutral)",
+  caution: "var(--bcc-trust-caution)",
+  risky: "var(--bcc-trust-risky)",
 };
 
 function TierDistribution({
   distribution,
 }: {
-  distribution: WatchingTierDistribution | undefined;
+  distribution: WatchingReputationDistribution | undefined;
 }) {
   if (distribution === undefined) {
     return (
       <Metric
         label="Tier distribution"
         value="—"
-        hint="loading…"
+        hint="Tier breakdown unavailable."
         stubbed
       />
     );
   }
 
-  const visibleSlots = TIER_ORDER.filter((t) => distribution[t].percent > 0);
+  const visibleSlots = distribution.buckets.filter((bucket) => bucket.count > 0);
 
   if (visibleSlots.length === 0) {
     return (
       <Metric
         label="Tier distribution"
         value="—"
-        hint="no cards yet"
+        hint={distribution.total === 0 ? "no cards yet" : "Tier breakdown unavailable."}
         stubbed
       />
     );
@@ -132,36 +131,37 @@ function TierDistribution({
         className="mt-3 flex h-2 overflow-hidden rounded-sm bg-bcc-surface-hover"
         role="img"
         aria-label={visibleSlots
-          .map(
-            (t) =>
-              `${TIER_LABELS[t]}: ${distribution[t].count} (${distribution[t].percent}%)`
-          )
+          .map((bucket) => `${bucket.label}: ${bucket.count}`)
           .join(", ")}
       >
-        {visibleSlots.map((tier) => (
+        {visibleSlots.map((bucket) => (
           <div
-            key={tier}
+            key={bucket.tier ?? "unknown"}
             style={{
-              width: `${distribution[tier].percent}%`,
-              background: TIER_COLORS[tier],
+              width: `${bucket.percent}%`,
+              minWidth: 2,
+              background: bucket.tier === null ? "var(--bcc-text-secondary)" : TIER_COLORS[bucket.tier],
             }}
-            title={`${TIER_LABELS[tier]}: ${distribution[tier].count} (${distribution[tier].percent}%)`}
+            title={`${bucket.label}: ${bucket.count}`}
           />
         ))}
       </div>
 
       <ul className="bcc-mono mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-bcc-text-secondary">
-        {visibleSlots.map((tier) => (
-          <li key={tier} className="flex items-center gap-1.5">
+        {visibleSlots.map((bucket) => (
+          <li key={bucket.tier ?? "unknown"} className="flex items-center gap-1.5">
             <span
               className="inline-block h-2 w-2 rounded-sm"
-              style={{ background: TIER_COLORS[tier] }}
+              style={{ background: bucket.tier === null ? "var(--bcc-text-secondary)" : TIER_COLORS[bucket.tier] }}
               aria-hidden
             />
-            {TIER_LABELS[tier]} {distribution[tier].count}
+            {bucket.label} {bucket.count}
           </li>
         ))}
       </ul>
+      <p className="mt-2 font-serif text-sm text-bcc-text-secondary">
+        Tiers recorded when you started watching. A missing or older tier record is shown as “Tier not recorded”; it does not mean unscored.
+      </p>
     </div>
   );
 }
@@ -177,7 +177,7 @@ function MonthlyActivity({
 }) {
   if (activity === undefined) {
     return (
-      <Metric label="This month" value="—" hint="loading…" stubbed />
+      <Metric label="This month" value="—" hint="Activity summary unavailable." stubbed />
     );
   }
 

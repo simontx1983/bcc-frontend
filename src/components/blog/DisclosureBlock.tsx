@@ -19,7 +19,7 @@
  * provides client-side bounds-check hints, no synthesized copy.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   BLOG_DISCLOSURE_NOTE_MAX,
@@ -51,6 +51,7 @@ function normalizeTicker(raw: string): string {
 export function DisclosureBlock({ value, onChange, disabled = false }: DisclosureBlockProps) {
   const [expanded, setExpanded] = useState(value !== null);
   const [tickerDraft, setTickerDraft] = useState("");
+  const tickersLabelId = useId();
 
   const tickers = value?.tickers ?? [];
   const note = value?.note ?? "";
@@ -97,7 +98,7 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
       </button>
 
       {expanded && (
-        <div className="flex flex-col gap-3 rounded-sm border border-bcc-border bg-bcc-surface-hover p-3">
+        <div className="flex flex-col gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover p-3">
           <p className="font-serif text-sm text-bcc-text-secondary">
             Tickers and a brief note disclosing any positions
             relevant to this post. Renders as a fixed footer aside.
@@ -106,14 +107,14 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
 
           {/* Tickers */}
           <div className="flex flex-col gap-1">
-            <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+            <span id={tickersLabelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
               TICKERS · {tickers.length}/{BLOG_DISCLOSURE_TICKERS_MAX}
             </span>
-            <div className="flex flex-wrap items-center gap-2 rounded-sm border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
+            <div className="bcc-field-frame flex flex-wrap items-center gap-2 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-2">
               {tickers.map((t) => (
                 <span
                   key={t}
-                  className="bcc-mono inline-flex items-center gap-2 border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
+                  className="bcc-mono inline-flex items-center gap-2 rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] tracking-[0.12em] text-bcc-text"
                 >
                   {t}
                   <button
@@ -157,7 +158,8 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
                     : "BTC, ETH, AKT…"
                 }
                 disabled={disabled || tickers.length >= BLOG_DISCLOSURE_TICKERS_MAX}
-                className="bcc-mono min-w-[8ch] flex-1 bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
+                aria-labelledby={tickersLabelId}
+                className="bcc-field-frame-input bcc-mono min-w-[8ch] flex-1 bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
               />
             </div>
           </div>
@@ -175,7 +177,7 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
               placeholder="Author holds positions in… / no conflicts to declare."
               rows={3}
               disabled={disabled}
-              className="bcc-mono w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
+              className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
             />
           </label>
 

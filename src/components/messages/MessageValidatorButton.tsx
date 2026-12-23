@@ -22,7 +22,8 @@
  *
  * §N7 visibility rule, as applied to the reason codes:
  *
- *   auth_required        → visible-disabled ("Sign in to send a message.")
+ *   auth_required        → visible-disabled, with "Sign in to send a
+ *                          message." under the row, "Sign in" a link
  *   sender_chat_disabled → visible-disabled + the SERVER's unlock_hint
  *   not_applicable       → hidden
  *   self_action_blocked  → hidden (the viewer IS the operator)
@@ -51,6 +52,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import type { CardMessaging, CardPermissions } from "@/lib/api/types";
 import { reasonCode } from "@/lib/permissions";
 import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
@@ -58,15 +61,14 @@ import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
 /** Generic, identity-free line for the collapsed `unavailable` state. */
 const UNAVAILABLE_LINE = "Messaging temporarily unavailable";
 
-const BUTTON_BASE_CLASS =
-  "bcc-mono mt-4 inline-flex w-fit items-center gap-2 border-2 px-3 py-1.5 " +
-  "text-[11px] tracking-[0.18em] transition";
-
-const BUTTON_ENABLED_CLASS =
-  "border-bcc-border text-bcc-text hover:bg-bcc-surface-active";
-
-const BUTTON_DISABLED_CLASS =
-  "cursor-not-allowed border-cardstock-edge/40 text-cardstock-deep/60";
+/**
+ * Locked: the shared gated look at the roles' size, as WRITE A REVIEW and
+ * VOUCH lock on the same page (button-roles, BUTTON_GATED), so unlocking
+ * moves nothing. The button and its note are siblings, not a column: the
+ * header lines the buttons up in one row and puts the notes under it. In a
+ * column of its own, the note lifted this button out of line with Watch.
+ */
+const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED}`;
 
 export interface MessageValidatorButtonProps {
   /** Page id of the validator — the `page_id` the composer will send. */
@@ -91,41 +93,50 @@ export function MessageValidatorButton({
     // Collapsed two-state shield — one line, no identities, no action.
     case "unavailable":
       return (
-        <p className="bcc-mono mt-4 text-[11px] tracking-[0.16em] text-cardstock-deep/70">
+        <p className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-secondary">
           {UNAVAILABLE_LINE}
         </p>
       );
 
     case "disabled": {
-      // Anonymous: the way forward is signing in, so make the control do
-      // that. Login returns to the composer, which already reads this deep
-      // link. (Other denials stay a disabled control with their hint.)
-      if (reasonCode(permissions, "can_message") === "auth_required") {
-        const composer = `/messages/new?to_page=${pageId}&to_kind=validator`;
-        return (
-          <Link
-            href={`/login?callbackUrl=${encodeURIComponent(composer)}` as Route}
-            className={`${BUTTON_BASE_CLASS} ${BUTTON_ENABLED_CLASS}`}
-          >
-            {action.hint}
-          </Link>
-        );
-      }
+      // The shared visible reason (F-321), linked by aria-describedby, as on
+      // the attestation cluster and a page's VOUCH. It was a 10px
+      // safety-orange line that read as a warning (audit 2026-12-03, #4).
+      // A server component, so the id comes from the page, not useId.
+      const reasonId = `message-validator-${pageId}-reason`;
+      // Signed out, the reason is the way forward: "Sign in" links to the
+      // login and on to the composer, which reads this deep link. The
+      // button keeps its own label; the sentence was the button's label
+      // before, and read as a command in capitals, not as the reason.
+      const signInHref =
+        reasonCode(permissions, "can_message") === "auth_required"
+          ? `/login?callbackUrl=${encodeURIComponent(`/messages/new?to_page=${pageId}&to_kind=validator`)}`
+          : null;
       return (
-        <div className="flex w-fit flex-col gap-1">
+        <>
           <button
             type="button"
             disabled
             aria-disabled
+            aria-describedby={reasonId}
             title={action.hint}
-            className={`${BUTTON_BASE_CLASS} ${BUTTON_DISABLED_CLASS}`}
+            className={LOCKED_CLASS}
           >
             {action.label}
           </button>
-          <p className="bcc-mono pl-1 text-[10px] leading-snug tracking-[0.14em] text-bcc-text-safety">
-            {action.hint}
-          </p>
-        </div>
+          <DisabledReason id={reasonId}>
+            {signInHref !== null ? (
+              <>
+                <Link href={signInHref as Route} className="underline underline-offset-2">
+                  Sign in
+                </Link>{" "}
+                to send a message.
+              </>
+            ) : (
+              action.hint
+            )}
+          </DisabledReason>
+        </>
       );
     }
 
@@ -133,7 +144,7 @@ export function MessageValidatorButton({
       return (
         <Link
           href={action.href as Route}
-          className={`${BUTTON_BASE_CLASS} ${BUTTON_ENABLED_CLASS}`}
+          className={BUTTON_ROLE.secondary}
         >
           {action.label}
         </Link>

@@ -22,6 +22,19 @@ import {
   clearPendingVerificationEmail,
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
+import {
+  PROVIDER_TOKEN_COOKIE,
+  PROVIDER_TOKEN_COOKIE_PATH,
+  providerHandoffCookieValue,
+} from "@/lib/auth/provider-token-handoff";
+
+// These tests are about sign-in / linking, not GET /chains: give the picker
+// the whole signing catalog, as it has before (or without) the server list.
+vi.mock("@/hooks/useWalletChainGroups", async () => {
+  const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
+  const data = groupedWalletChains();
+  return { useWalletChainGroups: () => ({ data, isLoading: false, error: null, isFallback: true }) };
+});
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -63,6 +76,12 @@ const ResetPasswordPage = (await import("@/app/(auth)/reset-password/page")).def
 const CompleteProfilePage = (await import("@/app/(auth)/signup/complete-profile/page")).default;
 const VerifyEmailPage = (await import("@/app/(auth)/verify-email/page")).default;
 
+/** The OAuth callback's handoff cookie (lib/auth.ts), as the browser holds it after the 302. */
+function plantProviderHandoff() {
+  const value = providerHandoffCookieValue({ pt: "provider-token", collectEmail: false });
+  document.cookie = `${PROVIDER_TOKEN_COOKIE}=${encodeURIComponent(value)}; Path=${PROVIDER_TOKEN_COOKIE_PATH}`;
+}
+
 const breached = () =>
   new BccApiError("bcc_password_breached", "RAW SERVER TEXT", 422, null);
 
@@ -85,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   clearPendingVerificationEmail();
+  window.history.replaceState(null, "", "/");
 });
 
 /** The message an input's aria-describedby points at, or null. */
@@ -118,7 +138,8 @@ describe("sign-up: a leaked password", () => {
     expect(alert).toHaveTextContent(PASSWORD_BREACHED_COPY);
     const password = screen.getByLabelText("Password");
     expect(password).toHaveAttribute("aria-invalid", "true");
-    expect(describedText(password)).toBe(PASSWORD_BREACHED_COPY);
+    // The refusal first, then the field's standing rule (B-09).
+    expect(describedText(password)).toBe(`${PASSWORD_BREACHED_COPY} 8+ characters`);
     // One alert only: the form-level line stays empty.
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(screen.queryByText("RAW SERVER TEXT")).toBeNull();
@@ -133,7 +154,9 @@ describe("sign-up: a leaked password", () => {
 
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a-fresh-one-9" } });
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "false");
+    // No aria-invalid at all, not "false": an explicit false overrode the
+    // browser's own invalid state (B-09).
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
     expect(screen.getByLabelText("Email")).toHaveValue("jo@example.com");
     expect(screen.getByLabelText("Handle")).toHaveValue("jo-welds");
   });
@@ -144,11 +167,25 @@ describe("sign-up: a leaked password", () => {
     fillAndSubmit();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("That handle or email is already taken.");
-    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
   });
 });
 
 describe("password reset: a leaked password", () => {
+  // Success is a document load (B-09), so the location is stubbed.
+  const realLocation = window.location;
+  const locationReplace = vi.fn();
+  beforeEach(() => {
+    Object.defineProperty(window, "location", {
+      value: { ...realLocation, replace: locationReplace },
+      writable: true,
+      configurable: true,
+    });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, "location", { value: realLocation, writable: true, configurable: true });
+  });
+
   it("is shown on the new-password field, and the same link can try again", async () => {
     searchParams.set("key", "k");
     searchParams.set("login", "jo");
@@ -168,7 +205,8 @@ describe("password reset: a leaked password", () => {
     fireEvent.change(password, { target: { value: "a-fresh-one-9" } });
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "a-fresh-one-9" } });
     fireEvent.click(screen.getByRole("button", { name: "Set new password" }));
-    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/login?reset=1"));
+    // The (auth) layout's AuthRedirectNotice reads this slug (B-09).
+    await waitFor(() => expect(locationReplace).toHaveBeenCalledWith("/login?authNotice=password-reset"));
     expect(h.confirmPasswordReset).toHaveBeenLastCalledWith("k", "jo", "a-fresh-one-9");
   });
 });
@@ -179,8 +217,9 @@ describe("password reset: a leaked password", () => {
 
 describe("oauth-complete: another submit for this token is in flight", () => {
   it("says to try again and keeps the form, not the session-expired card", async () => {
-    searchParams.set("pt", "provider-token");
-    searchParams.set("email", "jo@example.com");
+    // The OAuth callback hands the token over in a cookie (lib/auth.ts).
+    window.history.replaceState(null, "", "/signup/complete-profile");
+    plantProviderHandoff();
     h.oauthComplete.mockRejectedValue(new BccApiError("bcc_unavailable", "RAW SERVER TEXT", 503, null));
     render(<CompleteProfilePage />);
 

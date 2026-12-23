@@ -41,4 +41,49 @@ describe("Vercel Web Analytics beforeSend", () => {
       url: `${ORIGIN}/feed`,
     });
   });
+
+  it("adds no route to an event that had none", () => {
+    expect(vercelAnalyticsBeforeSend(view(`${ORIGIN}/feed`))).not.toHaveProperty("route");
+  });
+});
+
+describe("Vercel Speed Insights beforeSend", () => {
+  const vital = (url: string, route?: string) =>
+    route === undefined ? { type: "vital" as const, url } : { type: "vital" as const, url, route };
+
+  it("strips and generalises both the URL and the route, keeping the vital", () => {
+    expect(vercelAnalyticsBeforeSend(vital(`${ORIGIN}/u/alice?tab=posts#top`, "/u/alice?tab=posts#top"))).toEqual(
+      vital(`${ORIGIN}/u/[handle]`, "/u/[handle]"),
+    );
+  });
+
+  it("generalises a raw person path the SDK left in the route", () => {
+    // The SDK falls back to the pathname when no param value matches it,
+    // e.g. a percent-encoded handle.
+    expect(vercelAnalyticsBeforeSend(vital(`${ORIGIN}/u/caf%C3%A9`, "/u/caf%C3%A9"))).toEqual(
+      vital(`${ORIGIN}/u/[handle]`, "/u/[handle]"),
+    );
+  });
+
+  it("keeps a route the SDK already generalised", () => {
+    expect(
+      vercelAnalyticsBeforeSend(vital(`${ORIGIN}/u/alice/post/abc123`, "/u/[handle]/post/[shortcode]")),
+    ).toEqual(vital(`${ORIGIN}/u/[handle]/post/[shortcode]`, "/u/[handle]/post/[shortcode]"));
+    expect(vercelAnalyticsBeforeSend(vital(`${ORIGIN}/v/cosmoshub`, "/v/[slug]"))).toEqual(
+      vital(`${ORIGIN}/v/cosmoshub`, "/v/[slug]"),
+    );
+  });
+
+  it.each(ANALYTICS_DENIED_ROUTES)("drops a vital on %s and below", (route) => {
+    expect(vercelAnalyticsBeforeSend(vital(`${ORIGIN}${route}`, route))).toBeNull();
+    expect(vercelAnalyticsBeforeSend(vital(`${ORIGIN}${route}/x?token=t`, `${route}/x`))).toBeNull();
+  });
+
+  it("drops a vital whose route is denied even when its URL is not", () => {
+    expect(vercelAnalyticsBeforeSend(vital(`${ORIGIN}/feed`, "/verify-email"))).toBeNull();
+  });
+
+  it("filters a vital with no route by its URL alone", () => {
+    expect(vercelAnalyticsBeforeSend(vital(`${ORIGIN}/u/alice?tab=posts`))).toEqual(vital(`${ORIGIN}/u/[handle]`));
+  });
 });

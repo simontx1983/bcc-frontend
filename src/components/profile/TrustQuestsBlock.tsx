@@ -50,7 +50,7 @@ export function TrustQuestsBlock({
             </span>
           </div>
         </div>
-        <div className="relative h-3 border border-cardstock/25 bg-concrete-hi">
+        <div className="relative h-3 border border-bcc-border bg-concrete-hi">
           <div
             className="absolute inset-y-0 left-0"
             style={{

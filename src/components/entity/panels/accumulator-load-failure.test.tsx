@@ -55,6 +55,10 @@ const PENDING = { isPending: true, isError: false, error: null, data: undefined 
 // a withdrawn resource's cache entry. These tests drive the data hooks
 // directly, so a stub is enough — the removal itself is asserted in
 // `ui/panel-denial-retry.test.tsx` and measured in the browser.
+// CardReviewsPanel rows mount the F-345 reply section, whose write path
+// imports the API client (and so lib/env).
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://x" } }));
+
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactQueryModule>()),
   useQueryClient: () => ({ removeQueries: () => {} }),
@@ -203,13 +207,13 @@ const offsetOk = (items: unknown[], key: keyof typeof refetch, offset: number, h
 describe("CardReviewsPanel — accumulated reviews", () => {
   const ui = () => <CardReviewsPanel kind="validator_card" cardId={1} cardName="Ada" />;
 
-  it("first-load failure renders the paper failure with a Retry", () => {
+  it("first-load failure renders the theme failure with a Retry", () => {
     cardState.reviews = infFailed("bcc_unavailable", [], "reviews", false);
     render(ui());
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/reviews are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
@@ -313,12 +317,12 @@ describe("CardWatchersPanel — accumulated watchers", () => {
     <CardWatchersPanel kind="validator_card" cardId={1} cardName="Ada" isClaimed />
   );
 
-  it("first-load failure renders the paper failure with a Retry", () => {
+  it("first-load failure renders the failure with a Retry", () => {
     cardState.watchers = infFailed("bcc_unavailable", [], "watchers", false);
     render(ui());
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/watchers are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 
@@ -467,7 +471,7 @@ describe("WatchingPanel — followers cursor failure and recovery", () => {
     // 3. paper failure with sanitized copy
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/this list is temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
 
     // 4. Retry hits only the followers query

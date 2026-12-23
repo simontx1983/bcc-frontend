@@ -78,7 +78,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
   const showLiveOwnerHint = owner === null && meta.read_time;
 
   return (
-    <main className="mx-auto max-w-[1100px] px-7 pb-24 pt-12">
+    <div className="mx-auto max-w-[1100px] px-7 pb-24 pt-12">
       {/* ── Header / breadcrumb row ─────────────────────────────── */}
       <header className="mb-8">
         <Link
@@ -98,7 +98,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
           </span>
           {collection.is_verified && (
             <span
-              className="bcc-mono inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-blueprint"
+              className="bcc-mono inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-bcc-accent-text"
               aria-label="Verified collection"
             >
               <span aria-hidden>◆</span>
@@ -166,7 +166,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bcc-stencil rounded-sm bg-ink px-4 py-2 text-[11px] tracking-[0.18em] text-cardstock transition hover:bg-ink-soft"
+                  className="bcc-stencil rounded-bcc-md bg-ink px-4 py-2 text-[11px] tracking-[0.18em] text-cardstock transition hover:bg-ink-soft"
                 >
                   Buy on {link.name}
                 </a>
@@ -200,7 +200,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
         owner block, which is an aggregate and identifies nobody.
         See docs/wallet-privacy-policy.md.
       */}
-    </main>
+    </div>
   );
 }
 
@@ -403,7 +403,7 @@ function pickBackHref(routeSlug: string, collectionHandle: string | null): Route
   if (collectionHandle !== null && collectionHandle !== "") {
     return `/c/${collectionHandle}` as Route;
   }
-  return "/directory" as Route;
+  return "/explore/creators" as Route;
 }
 
 export const NftPieceDetail = memo(NftPieceDetailImpl);

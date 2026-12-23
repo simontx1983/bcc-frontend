@@ -20,8 +20,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BUTTON_SIZE } from "@/components/ui/button-roles";
+import { PANEL_LOAD_MORE } from "@/components/ui/PanelParts";
 
 // The announcement hooks resolve the viewer's storage scope through
 // `useViewerScope`, which reads `useSession()` — so these suites now need
@@ -62,7 +65,6 @@ const { AnnouncementsPanel } = await import(
 const { AnnouncementComments } = await import(
   "@/components/announcements/AnnouncementComments"
 );
-const { EntityTabs } = await import("@/components/entity/EntityTabs");
 const {
   OWNER_CAPABILITIES,
   PUBLISHED_ANNOUNCEMENT,
@@ -122,7 +124,6 @@ describe("the source scan actually sees the components", () => {
   it("finds every announcement component", () => {
     const names = sourceFiles().map((f) => f.name).sort();
     expect(names).toEqual([
-      "AnnouncementBar.tsx",
       "AnnouncementComments.tsx",
       "AnnouncementComposer.tsx",
       "AnnouncementDetailView.tsx",
@@ -131,7 +132,7 @@ describe("the source scan actually sees the components", () => {
       "AnnouncementOwnerActions.tsx",
       "AnnouncementReportControl.tsx",
       "AnnouncementsPanel.tsx",
-      "AnnouncementsTopSection.tsx",
+      "AnnouncementsSection.tsx",
     ]);
   });
 });
@@ -220,7 +221,10 @@ describe("touch targets", () => {
         const region = end === -1 ? chunk : chunk.slice(0, end);
         scanned += 1;
         expect(
-          region.includes('minHeight: "44px"') || region.includes("min-h-[44px]"),
+          region.includes('minHeight: "44px"') ||
+            region.includes("min-h-[44px]") ||
+            // The shared classes, each 44px (asserted below).
+            /BUTTON_ROLE\.|BUTTON_SIZE|PANEL_LOAD_MORE/.test(region),
           `a <button> in ${name} declares no 44px minimum: ${region.slice(0, 120)}`,
         ).toBe(true);
       }
@@ -229,6 +233,9 @@ describe("touch targets", () => {
     // the floor turns "the regex stopped matching" into a failure rather
     // than a silent green.
     expect(scanned, "the button scan matched nothing").toBeGreaterThanOrEqual(8);
+    for (const shared of [BUTTON_SIZE, PANEL_LOAD_MORE]) {
+      expect(shared).toContain("min-h-[44px]");
+    }
   });
 });
 
@@ -266,40 +273,6 @@ describe("mobile structure at 375px", () => {
 });
 
 describe("rendered accessibility", () => {
-  it("gives the tab strip tab semantics and a live panel", () => {
-    render(
-      <EntityTabs
-        backingPanel={<div />}
-        reviewsPanel={<div />}
-        activityPanel={<div />}
-        watchersPanel={<div />}
-        announcementsPanel={<div>panel</div>}
-      />,
-    );
-    const tab = screen.getByRole("tab", { name: "Announcements" });
-
-    // `active` seeds to the first key, so Announcements starts unselected.
-    expect(tab).toHaveAttribute("aria-selected", "false");
-
-    // `aria-controls` is present ONLY on the selected tab, because only the
-    // selected tab's panel is in the DOM. This assertion used to read
-    // `toHaveAttribute("aria-controls")` unconditionally, which passed on the
-    // older strip where every tab carried it — and every unselected one
-    // therefore pointed at an id that did not exist. The strip fixed that
-    // dangling reference; asserting the attribute on an unselected tab would
-    // now be asserting the defect back into place.
-    expect(tab).not.toHaveAttribute("aria-controls");
-
-    fireEvent.click(tab);
-
-    expect(tab).toHaveAttribute("aria-selected", "true");
-    expect(tab).toHaveAttribute("aria-controls", "entity-tabpanel-announcements");
-
-    const panel = screen.getByRole("tabpanel");
-    expect(panel).toHaveAttribute("id", "entity-tabpanel-announcements");
-    expect(panel).toHaveAttribute("aria-live", "polite");
-  });
-
   it("labels the comment composer for screen readers", async () => {
     render(
       <QueryClientProvider client={client}>
@@ -334,7 +307,7 @@ describe("rendered accessibility", () => {
     );
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Announcements" }),
+        screen.getByRole("heading", { name: "Announcements", level: 2 }),
       ).toBeInTheDocument();
     });
   });

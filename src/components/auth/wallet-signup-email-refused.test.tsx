@@ -1,11 +1,11 @@
 /**
- * F-263 (M23) — a wallet sign-up whose email the server refused says so.
+ * F-263 (M23) — a wallet sign-up that sent an email points at it when the
+ * refusal may be about it, on /signup and in /login's prompt alike.
  *
- * The server checks a sign-up's email with WordPress's is_email, which is
- * stricter than the browser's type="email". A refusal answers
- * `bcc_invalid_request`, which the button used to show as "Wallet request
- * was malformed. Try again." It now points at the email when one was sent,
- * on /signup and in /login's prompt alike.
+ * `bcc_invalid_request` is the server refusing the address (its is_email is
+ * stricter than the browser's type="email") or an expired signature request;
+ * `bcc_conflict` is the email or the handle being taken. The code alone
+ * doesn't say which, so the copy names the email without blaming it.
  *
  * The real component; only the wallet and the network are mocked.
  */
@@ -14,6 +14,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as DispatchModule from "@/lib/wallet/dispatch";
+
+// About the sign-up's answers, not GET /chains: the picker gets the whole
+// signing catalog.
+vi.mock("@/hooks/useWalletChainGroups", async () => {
+  const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
+  const data = groupedWalletChains();
+  return { useWalletChainGroups: () => ({ data, isLoading: false, error: null, isFallback: true }) };
+});
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -40,7 +48,7 @@ vi.mock("@/lib/wallet/dispatch", async (importActual) => ({
 const { WalletAuthButton } = await import("@/components/auth/WalletAuthButton");
 const { BccApiError } = await import("@/lib/api/types");
 
-const REFUSED = "Check the email above. It doesn't look like a complete address.";
+const REFUSED = "Sign-up didn't go through. Check the email above, then try again.";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,7 +60,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("WalletAuthButton — the server refuses the sign-up's email", () => {
+describe("WalletAuthButton — a refused sign-up that sent an email", () => {
   it("with an email sent: the line points at the email, never the server's words", async () => {
     render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.c" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
@@ -67,10 +75,24 @@ describe("WalletAuthButton — the server refuses the sign-up's email", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Wallet request was malformed. Try again.");
   });
 
-  it("control: another refusal with an email sent keeps its own line", async () => {
+  it("a taken email or handle: with an email sent, the line names both", async () => {
     h.walletSignup.mockRejectedValue(new BccApiError("bcc_conflict", "x", 409, null));
     render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That handle is already taken.");
+    expect((await screen.findByRole("alert")).textContent).toBe("That handle or email is already taken.");
+  });
+
+  it("control: with no email sent, a conflict can only be the handle", async () => {
+    h.walletSignup.mockRejectedValue(new BccApiError("bcc_conflict", "x", 409, null));
+    render(<WalletAuthButton mode="signup" handle="jo-welds" onSuccess={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("That handle is already taken.");
+  });
+
+  it("control: another refusal with an email sent keeps its own line", async () => {
+    h.walletSignup.mockRejectedValue(new BccApiError("bcc_handle_reserved", "x", 422, null));
+    render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That handle is reserved.");
   });
 });

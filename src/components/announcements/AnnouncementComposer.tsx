@@ -1,7 +1,14 @@
 "use client";
 
 /**
- * Validator announcement composer — Dialog-hosted.
+ * Validator announcement composer — a writing box in the page itself, laid
+ * out as the blog's composer is (project owner, 2026-12-17). It was a pop-up
+ * window. The caller places it; nothing covers the page, so Escape and a
+ * click elsewhere close nothing and lose nothing typed. CANCEL closes it.
+ *
+ * The blog's own fields are not reused: its title and body caps (120 and the
+ * blog's own limit), its autosave line and its blog prompts are the blog's
+ * rules, and these are the announcement route's.
  *
  * Three modes, one form: save a **draft**, **publish now**, or
  * **schedule** for a future instant.
@@ -16,9 +23,9 @@
  * the server's capability block granted `can_create`.
  */
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { Dialog } from "@/components/ui/Dialog";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
 import { humanizeCode } from "@/lib/api/errors";
 import type {
@@ -62,7 +69,7 @@ interface AnnouncementComposerProps {
    *                   time is editable, which is the re-schedule
    *
    * The two edit variants exist so this form's validation, character
-   * budgets and a11y wiring are not duplicated into a second dialog.
+   * budgets and a11y wiring are not duplicated into a second form.
    */
   variant?: "create" | "edit-draft" | "edit-scheduled";
   /** Existing values, for the edit variants. */
@@ -99,6 +106,11 @@ function toUtcWireInstant(instant: Date): string {
   return instant.toISOString().slice(0, 19).replace("T", " ");
 }
 
+/** A field's label and its box, as the blog composer draws them. */
+const LABEL = "bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary";
+const FIELD =
+  "w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-60";
+
 export function AnnouncementComposer({
   onClose,
   onSubmit,
@@ -109,18 +121,26 @@ export function AnnouncementComposer({
   initial,
 }: AnnouncementComposerProps) {
   const isEdit = variant !== "create";
-  const dialogTitle =
+  const heading =
     variant === "edit-draft"
       ? "Edit draft"
       : variant === "edit-scheduled"
         ? "Edit scheduled announcement"
         : "New announcement";
+  const headingId = useId();
   const titleId = useId();
   const summaryId = useId();
   const bodyId = useId();
   const dateId = useId();
   const commentsId = useId();
   const draftUnavailableId = useId();
+
+  // Opening the box is an intent to write, so the caret goes to the first
+  // field. Returning focus on close is the caller's: it owns the button.
+  const titleRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
 
   const [title, setTitle] = useState(initial?.title ?? "");
   const [summary, setSummary] = useState(initial?.summary ?? "");
@@ -248,104 +268,104 @@ export function AnnouncementComposer({
   }
 
   return (
-    <Dialog
-      title={dialogTitle}
-      onClose={onClose}
-      closeDisabled={pending}
-      panelClassName="max-w-2xl max-h-[92vh] overflow-y-auto"
+    <form
+      onSubmit={handleSubmit}
+      aria-labelledby={headingId}
+      className="flex flex-col gap-5"
+      data-testid="announcement-composer"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <h2 className="bcc-stencil text-bcc-text" style={{ fontSize: "24px" }}>
-          {dialogTitle}
-        </h2>
+      <h4 id={headingId} className="bcc-stencil text-bcc-text" style={{ fontSize: "22px", lineHeight: 1.1 }}>
+        {heading}
+      </h4>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor={titleId} className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "11px" }}>
-            TITLE
-          </label>
-          <input
-            id={titleId}
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={ANNOUNCEMENT_TITLE_MAX}
-            disabled={pending}
-            className="rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-50"
-          />
-        </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={titleId} className={LABEL}>
+          TITLE
+        </label>
+        <input
+          ref={titleRef}
+          id={titleId}
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={ANNOUNCEMENT_TITLE_MAX}
+          disabled={pending}
+          className={`bcc-stencil ${FIELD} text-2xl`}
+        />
+      </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor={summaryId} className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "11px" }}>
-            SUMMARY (REQUIRED)
-          </label>
-          <textarea
-            id={summaryId}
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            maxLength={ANNOUNCEMENT_SUMMARY_MAX}
-            rows={2}
-            disabled={pending}
-            aria-describedby={`${summaryId}-help`}
-            aria-invalid={touched && summaryMissing}
-            className="rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-50"
-          />
-          {/* Readable help text, so it takes the SECONDARY token, not
-              --bcc-text-muted: that one measures 2.54:1 and is reserved
-              for disabled controls and aria-hidden decoration. */}
-          <p id={`${summaryId}-help`} className="text-bcc-text-secondary" style={{ fontSize: "12px" }}>
-            {touched && summaryMissing
-              ? "A summary is required — it's what readers see in the feed and on your page."
-              : `One line readers see before opening. ${trimmedSummary.length}/${ANNOUNCEMENT_SUMMARY_MAX}`}
-          </p>
-        </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={summaryId} className={LABEL}>
+          SUMMARY (REQUIRED)
+        </label>
+        <textarea
+          id={summaryId}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          maxLength={ANNOUNCEMENT_SUMMARY_MAX}
+          rows={2}
+          disabled={pending}
+          aria-describedby={`${summaryId}-help`}
+          aria-invalid={touched && summaryMissing}
+          className={`${FIELD} resize-y`}
+        />
+        {/* Readable help text, so it takes the SECONDARY token, not
+            --bcc-text-muted: that one measures 2.54:1 and is reserved
+            for disabled controls and aria-hidden decoration. */}
+        <p id={`${summaryId}-help`} className="text-bcc-text-secondary" style={{ fontSize: "12px" }}>
+          {touched && summaryMissing
+            ? "A summary is required — it's what readers see in the feed and on your page."
+            : `One line readers see before opening. ${trimmedSummary.length}/${ANNOUNCEMENT_SUMMARY_MAX}`}
+        </p>
+      </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor={bodyId} className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "11px" }}>
-            BODY (MARKDOWN)
-          </label>
-          <textarea
-            id={bodyId}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            maxLength={ANNOUNCEMENT_BODY_MAX}
-            rows={10}
-            disabled={pending}
-            className="rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text disabled:opacity-50"
-          />
-        </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={bodyId} className={LABEL}>
+          BODY (MARKDOWN)
+        </label>
+        <textarea
+          id={bodyId}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          maxLength={ANNOUNCEMENT_BODY_MAX}
+          rows={10}
+          disabled={pending}
+          className={`${FIELD} resize-y font-serif`}
+        />
+      </div>
 
-        {variant === "create" && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "11px" }}>
-            WHEN
-          </legend>
-          {(["draft", "publish", "schedule"] as const).map((value) => {
-            const unavailable = value === "draft" && !canReopenDrafts;
-            return (
-              <label
-                key={value}
-                className={
-                  "flex items-center gap-2 " +
-                  (unavailable ? "text-bcc-text-secondary" : "text-bcc-text")
-                }
-              >
-                <input
-                  type="radio"
-                  name="announcement-mode"
-                  value={value}
-                  checked={mode === value}
-                  onChange={() => setMode(value)}
-                  disabled={pending || unavailable}
-                  aria-describedby={unavailable ? draftUnavailableId : undefined}
-                />
-                <span>
-                  {value === "draft" && "Save as draft"}
-                  {value === "publish" && "Publish now"}
-                  {value === "schedule" && "Schedule for later"}
-                </span>
-              </label>
-            );
-          })}
+      {variant === "create" && (
+        <fieldset className="flex flex-col gap-1">
+          <legend className={LABEL}>WHEN</legend>
+          <div className="flex flex-wrap items-center gap-x-6">
+            {(["draft", "publish", "schedule"] as const).map((value) => {
+              const unavailable = value === "draft" && !canReopenDrafts;
+              return (
+                <label
+                  key={value}
+                  className={
+                    "flex min-h-[44px] items-center gap-2 " +
+                    (unavailable ? "text-bcc-text-secondary" : "text-bcc-text")
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="announcement-mode"
+                    value={value}
+                    checked={mode === value}
+                    onChange={() => setMode(value)}
+                    disabled={pending || unavailable}
+                    aria-describedby={unavailable ? draftUnavailableId : undefined}
+                  />
+                  <span>
+                    {value === "draft" && "Save as draft"}
+                    {value === "publish" && "Publish now"}
+                    {value === "schedule" && "Schedule for later"}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
           {!canReopenDrafts && (
             /*
               The server stores a draft perfectly well — the row is created,
@@ -370,32 +390,39 @@ export function AnnouncementComposer({
             </p>
           )}
         </fieldset>
-        )}
+      )}
 
-        {mode === "schedule" && (
-          <div className="flex flex-col gap-1">
-            <label htmlFor={dateId} className="bcc-mono text-bcc-text-secondary" style={{ fontSize: "11px" }}>
-              PUBLICATION TIME
-            </label>
-            <input
-              id={dateId}
-              type="datetime-local"
-              value={publishAtLocal}
-              onChange={(e) => { setPublishAtLocal(e.target.value); setStaleSchedule(false); }}
-              disabled={pending}
-              aria-describedby={`${dateId}-help`}
-              aria-invalid={showFutureDateError}
-              className="rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-50"
-            />
-            <p id={`${dateId}-help`} className="text-bcc-text-secondary" style={{ fontSize: "12px" }}>
-              {showFutureDateError
-                ? "Pick a time in the future — announcements can't be backdated."
-                : "Shown in your local time; stored and compared in UTC."}
-            </p>
-          </div>
-        )}
+      {mode === "schedule" && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={dateId} className={LABEL}>
+            PUBLICATION TIME
+          </label>
+          <input
+            id={dateId}
+            type="datetime-local"
+            value={publishAtLocal}
+            onChange={(e) => { setPublishAtLocal(e.target.value); setStaleSchedule(false); }}
+            disabled={pending}
+            aria-describedby={`${dateId}-help`}
+            aria-invalid={showFutureDateError}
+            className={`${FIELD} sm:max-w-xs`}
+          />
+          <p id={`${dateId}-help`} className="text-bcc-text-secondary" style={{ fontSize: "12px" }}>
+            {showFutureDateError
+              ? "Pick a time in the future — announcements can't be backdated."
+              : "Shown in your local time; stored and compared in UTC."}
+          </p>
+        </div>
+      )}
 
-        <label htmlFor={commentsId} className="flex items-center gap-2 text-bcc-text">
+      {error !== null && error !== undefined && (
+        <p role="alert" className="text-bcc-text-error" style={{ fontSize: "13px" }}>
+          {failureCopy}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-bcc-border pt-4">
+        <label htmlFor={commentsId} className="flex min-h-[44px] items-center gap-2 text-bcc-text">
           <input
             id={commentsId}
             type="checkbox"
@@ -406,28 +433,11 @@ export function AnnouncementComposer({
           <span>Allow comments</span>
         </label>
 
-        {error !== null && error !== undefined && (
-          <p role="alert" className="text-bcc-text-error" style={{ fontSize: "13px" }}>
-            {failureCopy}
-          </p>
-        )}
-
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="bcc-mono rounded-sm border border-bcc-border px-4 py-2 text-bcc-text-secondary disabled:opacity-50"
-            style={{ minHeight: "44px", fontSize: "12px" }}
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onClose} disabled={pending} className={BUTTON_ROLE.quiet}>
             CANCEL
           </button>
-          <button
-            type="submit"
-            disabled={blocked || pending}
-            className="bcc-mono rounded-sm border border-bcc-border bg-bcc-surface-raised px-4 py-2 text-bcc-text disabled:cursor-not-allowed disabled:opacity-50"
-            style={{ minHeight: "44px", fontSize: "12px" }}
-          >
+          <button type="submit" disabled={blocked || pending} className={BUTTON_ROLE.primary}>
             {pending ? <Spinner size={16} /> : null}
             {/* An edit SAVES; it never transitions the row. Labelling it
                 PUBLISH would promise something PATCH refuses to do. */}
@@ -437,7 +447,20 @@ export function AnnouncementComposer({
             {!isEdit && mode === "schedule" && "SCHEDULE"}
           </button>
         </div>
-      </form>
-    </Dialog>
+      </div>
+    </form>
   );
+}
+
+/**
+ * Puts focus back on the button that opened the writing box once it closes.
+ * The pop-up did this itself; a box in the page leaves it to whoever owns the
+ * button.
+ */
+export function useFocusOpenerOnClose(open: boolean, opener: React.RefObject<HTMLElement | null>): void {
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) opener.current?.focus();
+    wasOpen.current = open;
+  }, [open, opener]);
 }

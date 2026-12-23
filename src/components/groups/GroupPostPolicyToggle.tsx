@@ -69,7 +69,7 @@ export function GroupPostPolicyToggle({
   const errorId = `bcc-post-policy-error-${groupId}`;
 
   return (
-    <section className="rounded-sm border border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] px-4 py-3">
+    <section className="rounded-bcc-lg border border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="bcc-stencil text-[12px] tracking-[0.2em] text-[var(--bcc-text)]">
@@ -92,7 +92,7 @@ export function GroupPostPolicyToggle({
             mutation.reset();
             mutation.mutate({ groupId, publicAllMembers: !confirmed });
           }}
-          className="bcc-mono inline-flex shrink-0 items-center border-2 border-[var(--bcc-border-strong)] px-3 py-1.5 text-[11px] tracking-[0.18em] text-[var(--bcc-text-secondary)] transition motion-reduce:transition-none hover:text-[var(--bcc-text)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="bcc-mono inline-flex min-h-[44px] shrink-0 items-center border-2 border-[var(--bcc-border-strong)] px-3 text-[11px] tracking-[0.18em] text-[var(--bcc-text-secondary)] transition motion-reduce:transition-none hover:text-[var(--bcc-text)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {mutation.isPending
             ? "SAVING…"

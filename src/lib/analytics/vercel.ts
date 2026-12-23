@@ -1,14 +1,21 @@
 /**
- * vercel — the `beforeSend` filter for Vercel Web Analytics.
+ * vercel — the `beforeSend` filter for Vercel Web Analytics and Speed
+ * Insights.
  *
- * Vercel Web Analytics is cookieless and aggregate (page-view counts, no
- * identity, nothing stored on the device), so it runs without the PostHog
- * consent gate. It still sees a URL per page view, and that URL gets the
- * same treatment as PostHog's:
+ * Both are cookieless and aggregate (page-view counts and web vitals, no
+ * identity, nothing stored on the device), so they run without the PostHog
+ * consent gate. They still see a URL per event, and that URL gets the same
+ * treatment as PostHog's:
  *
  *   - events raised on `ANALYTICS_DENIED_ROUTES` are dropped (`null`);
  *   - the query string and fragment are stripped;
  *   - person-identifying paths are generalised (`/u/alice` → `/u/[handle]`).
+ *
+ * A Speed Insights event also carries `route`, the page's dynamic route.
+ * The SDK builds it by swapping known param values out of the pathname,
+ * and falls back to the raw pathname when none match, so it gets the same
+ * treatment: a denied route drops the event, and the rest is stripped and
+ * generalised like `url`.
  *
  * Pure and SDK-free (the event shape is structural), so it is testable
  * without the script.
@@ -20,9 +27,13 @@ import {
   stripQueryAndHash,
 } from "@/lib/analytics/sanitize";
 
-/** Structurally the SDK's `BeforeSendEvent`: only `url` is read or rewritten. */
+/**
+ * Structurally both SDKs' `BeforeSendEvent`: only `url` and, for Speed
+ * Insights, `route` are read or rewritten.
+ */
 interface VercelAnalyticsEvent {
   url: string;
+  route?: string;
 }
 
 /** The pathname of an absolute or root-relative URL, or null if unparseable. */
@@ -40,5 +51,10 @@ export function vercelAnalyticsBeforeSend<T extends VercelAnalyticsEvent>(
   const path = pathnameOf(event.url);
   // Unparseable means we cannot prove the page is allowed: drop it.
   if (path === null || isDeniedAnalyticsPath(path)) return null;
-  return { ...event, url: generaliseUrlPath(stripQueryAndHash(event.url)) };
+  const url = generaliseUrlPath(stripQueryAndHash(event.url));
+  if (event.route === undefined) return { ...event, url };
+
+  const routePath = pathnameOf(event.route);
+  if (routePath === null || isDeniedAnalyticsPath(routePath)) return null;
+  return { ...event, url, route: generaliseUrlPath(stripQueryAndHash(event.route)) };
 }

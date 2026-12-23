@@ -15,8 +15,25 @@ import type {
   DelegatorGroupResponse,
   JoinValidatorGroupResponse,
   LeaveValidatorGroupResponse,
+  MyValidatorGroupsResponse,
   UpdateDelegatorGroupRequest,
 } from "@/lib/api/types";
+
+/**
+ * GET /me/validator-groups — joined + eligible_to_join + opted_out in one
+ * round trip (§4.7.8), bucketed by the server. Bearer required; throttled
+ * 20/60s per viewer (`bcc_rate_limited` 429); `private, no-store`. The
+ * frontend renders the buckets as they come (§S: no client-side
+ * eligibility).
+ */
+export function getMyValidatorGroups(
+  signal?: AbortSignal
+): Promise<MyValidatorGroupsResponse> {
+  return bccFetchAsClient<MyValidatorGroupsResponse>("me/validator-groups", {
+    method: "GET",
+    signal,
+  });
+}
 
 /**
  * POST /me/validator-groups/:id/join — the server verifies the delegation

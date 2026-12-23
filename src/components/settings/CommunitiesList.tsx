@@ -23,42 +23,34 @@
  * field is rendered verbatim (it's the unlock_hint per §4.7.1).
  */
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import {
   useHolderGroupPreferences,
   useJoinHolderGroupMutation,
   useMyHolderGroups,
+  usePrefetchHolderGroupPreferences,
   useUpdateHolderGroupPreferences,
 } from "@/hooks/useHolderGroups";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { GroupActionButton } from "@/components/groups/GroupActionButton";
 import { HolderLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
 import { FallbackImg } from "@/components/ui/FallbackImg";
+import { hasHeat, sortByHeat } from "@/components/groups/group-activity";
 import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
-import type { GroupActivity, HolderGroupItem } from "@/lib/api/types";
+import type { HolderGroupItem } from "@/lib/api/types";
 
 import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHeader";
 
-const HEAT_ORDER: Record<GroupActivity["heat"], number> = {
-  hot: 0,
-  warm: 1,
-  cold: 2,
-};
-
-function sortByHeat(items: HolderGroupItem[]): HolderGroupItem[] {
-  return [...items].sort((a, b) => {
-    const heatDelta =
-      HEAT_ORDER[a.activity.heat] - HEAT_ORDER[b.activity.heat];
-    if (heatDelta !== 0) return heatDelta;
-    return b.activity.posts_last_7d - a.activity.posts_last_7d;
-  });
-}
-
 export function CommunitiesList() {
   const listQuery = useMyHolderGroups();
+  // The auto-join toggle below mounts only once the list has answered;
+  // start its preference read now, alongside the list, without
+  // re-rendering the lists when the preference changes.
+  usePrefetchHolderGroupPreferences();
 
   if (listQuery.isPending) {
     return (
@@ -111,9 +103,10 @@ export function CommunitiesList() {
       <CommunitiesSection
         eyebrow="YOUR COMMUNITIES"
         title="Joined"
-        blurb="Communities you're currently a member of. Leaving records a 90-day cooldown so the auto-join sweep doesn't re-add you."
+        blurb="Communities you're currently a member of. If you leave one, we won't add you back for 90 days."
         items={joined}
         emptyCopy="You haven't joined any holder communities yet. Eligible communities — if any — are listed below." /* cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence */
+        renderRow={holderRow}
         renderAction={(item) => <LeaveButton groupId={item.group_id} />}
       />
 
@@ -123,6 +116,7 @@ export function CommunitiesList() {
         blurb="You hold the gating NFT for these communities. Join now or flip auto-join above to join them all in one tap."
         items={eligibleSorted}
         emptyCopy="No eligible communities right now. Connect a wallet that holds verified NFTs and they'll show up here."
+        renderRow={holderRow}
         renderAction={(item) => <JoinButton groupId={item.group_id} />}
       />
 
@@ -134,6 +128,7 @@ export function CommunitiesList() {
         emptyCopy="Nothing here. You haven't left any holder communities." /* cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence */
         // Only a self-leave may rejoin. A missing kind (older backend) is
         // treated as a moderator removal: no Join, never a doomed 403.
+        renderRow={holderRow}
         renderAction={(item) =>
           item.opt_out_kind === "left" ? <JoinButton groupId={item.group_id} /> : null
         }
@@ -177,7 +172,7 @@ function AutoJoinPreference() {
       <SettingsSectionHeader
         eyebrow="AUTO-JOIN"
         title="Join eligible communities automatically"
-        blurb="When ON, the daily reconcile sweep enrolls you in any community where you hold the gating NFT. Toggle it now and we'll catch you up immediately — no waiting for the cron tick."
+        blurb="When on, we add you to any community whose NFT you hold. We check once a day, and right away when you turn it on."
       />
       <div className="bcc-panel mt-4 flex items-center justify-between gap-4 px-5 py-4">
         <div className="min-w-0">
@@ -197,7 +192,7 @@ function AutoJoinPreference() {
       {reconciledHint !== null && (
         <p
           role="status"
-          className="bcc-mono mt-3 text-[11px] tracking-[0.16em] text-blueprint"
+          className="bcc-mono mt-3 text-[11px] tracking-[0.16em] text-bcc-accent-text"
         >
           {reconciledHint}
         </p>
@@ -224,45 +219,43 @@ function AutoJoinPreference() {
 // Per-bucket section
 // ─────────────────────────────────────────────────────────────────────
 
-interface CommunitiesSectionProps {
+/**
+ * One bucket: a header, then its rows or the empty panel. Generic over the
+ * row type, so the delegator list (§4.7.8, same three buckets) shares it
+ * with the holder list and only supplies its own row.
+ */
+interface CommunitiesSectionProps<T extends { group_id: number }> {
   eyebrow: string;
   title: string;
   blurb: string;
-  items: HolderGroupItem[];
+  items: T[];
   emptyCopy: string;
-  renderAction: (item: HolderGroupItem) => React.ReactNode;
+  /** The row's layout, given the action this bucket offers on it. */
+  renderRow: (item: T, action: React.ReactNode) => React.ReactNode;
+  renderAction: (item: T) => React.ReactNode;
 }
 
-function CommunitiesSection({
+export function CommunitiesSection<T extends { group_id: number }>({
   eyebrow,
   title,
   blurb,
   items,
   emptyCopy,
+  renderRow,
   renderAction,
-}: CommunitiesSectionProps) {
+}: CommunitiesSectionProps<T>) {
   return (
     <section>
       <SettingsSectionHeader eyebrow={eyebrow} title={title} blurb={blurb} />
 
       {items.length === 0 ? (
         <div className="bcc-panel mt-4 p-6">
-          <p
-            className="bcc-mono mb-3 text-bcc-text-safety"
-            style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-          >
-            NONE ON FILE
-          </p>
           <p className="font-serif italic text-bcc-text-secondary">{emptyCopy}</p>
         </div>
       ) : (
         <ul className="bcc-panel mt-4 divide-y divide-bcc-border">
           {items.map((item) => (
-            <CommunityRow
-              key={item.group_id}
-              item={item}
-              action={renderAction(item)}
-            />
+            <Fragment key={item.group_id}>{renderRow(item, renderAction(item))}</Fragment>
           ))}
         </ul>
       )}
@@ -278,6 +271,10 @@ interface CommunityRowProps {
   item: HolderGroupItem;
   action: React.ReactNode;
 }
+
+const holderRow = (item: HolderGroupItem, action: React.ReactNode) => (
+  <CommunityRow item={item} action={action} />
+);
 
 function CommunityRow({ item, action }: CommunityRowProps) {
   const collectionName = item.collection.name ?? item.name;
@@ -311,8 +308,13 @@ function CommunityRow({ item, action }: CommunityRowProps) {
           <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 truncate text-[11px] text-bcc-text-secondary">
             <span>{item.member_count.toLocaleString()} members</span>
             <span aria-hidden className="text-bcc-text-muted">·</span>
-            <HeatBadge activity={item.activity} />
-            <span aria-hidden className="text-bcc-text-muted">·</span>
+            {/* No heat when the server couldn't count: drop it and its dot. */}
+            {hasHeat(item.activity) && (
+              <>
+                <HeatBadge activity={item.activity} />
+                <span aria-hidden className="text-bcc-text-muted">·</span>
+              </>
+            )}
             <VerificationBadge label={item.verification.label} />
           </p>
         </div>
@@ -375,46 +377,5 @@ function LeaveButton({ groupId }: { groupId: number }) {
         )
       }
     />
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// ToggleSwitch — local copy of the accessible button-as-switch from
-// PrivacySettingsForm. Inline rather than extracted because there are
-// only two callers and extraction would introduce a shared-component
-// surface area we don't otherwise need.
-// ─────────────────────────────────────────────────────────────────────
-
-interface ToggleSwitchProps {
-  label: string;
-  value: boolean;
-  pending: boolean;
-  onChange: (next: boolean) => void;
-}
-
-function ToggleSwitch({ label, value, pending, onChange }: ToggleSwitchProps) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={value}
-      aria-label={label}
-      disabled={pending}
-      onClick={() => onChange(!value)}
-      className={
-        "relative inline-flex h-7 w-12 flex-shrink-0 items-center border-2 transition disabled:opacity-60 " +
-        (value
-          ? "border-bcc-accent-dark bg-bcc-accent-dark"
-          : "border-bcc-border bg-bcc-surface-hover")
-      }
-    >
-      <span
-        aria-hidden
-        className={
-          "block h-4 w-4 transition-transform " +
-          (value ? "translate-x-6 bg-bcc-text-inverse" : "translate-x-1 bg-bcc-text")
-        }
-      />
-    </button>
   );
 }

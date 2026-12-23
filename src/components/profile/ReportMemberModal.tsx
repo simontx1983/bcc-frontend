@@ -13,7 +13,7 @@
  *   3. No idempotent success status — the endpoint returns only
  *      `{ message }`. Success → "REPORT SUBMITTED"; the "already filed"
  *      case comes back as the `already_reported` error code (409), which
- *      we render as a friendly terminal "ALREADY ON FILE" state rather
+ *      we render as a friendly terminal "ALREADY REPORTED" state rather
  *      than an error.
  *
  * Shell: the shared `Dialog` primitive in `bare` mode — it supplies the
@@ -127,7 +127,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
         <div className="flex flex-col items-center gap-2 py-4 text-center">
           <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
           <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
-            {submittedState === "existing" ? "ALREADY ON FILE" : "REPORT SUBMITTED"}
+            {submittedState === "existing" ? "ALREADY REPORTED" : "REPORT SUBMITTED"}
           </p>
         </div>
       ) : (
@@ -197,7 +197,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
                   ? "What did this member do?"
                   : "Add context if it helps."
               }
-              className="bcc-mono w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
+              className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
             />
             <span
               className={
@@ -218,7 +218,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
             <button
               type="button"
               onClick={onClose}
-              className="bcc-mono border-2 border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
+              className="bcc-mono border-2 rounded-bcc-md border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
             >
               CANCEL
             </button>
@@ -227,9 +227,9 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
               className={
-                "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
+                "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
                 (canSubmit
-                  ? "bg-ink text-cardstock hover:bg-blueprint"
+                  ? "bg-bcc-accent text-bcc-on-accent hover:bg-bcc-accent-light"
                   : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
               }
             >

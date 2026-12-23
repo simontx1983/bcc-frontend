@@ -88,7 +88,7 @@ export function SourcesField({ value, onChange, disabled = false }: SourcesField
       </button>
 
       {expanded && (
-        <div className="flex flex-col gap-2 rounded-sm border border-bcc-border bg-bcc-surface-hover px-3 py-3">
+        <div className="flex flex-col gap-2 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover px-3 py-3">
           {value.length === 0 && (
             <p className="bcc-mono text-[10px] text-bcc-text-secondary">
               Numbered citations render at the post foot. URLs, paper
@@ -112,7 +112,7 @@ export function SourcesField({ value, onChange, disabled = false }: SourcesField
                     maxLength={BLOG_SOURCE_LEN_MAX + 20}
                     disabled={disabled}
                     aria-label={`Source ${idx + 1}`}
-                    className="bcc-mono w-full bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none disabled:opacity-50"
+                    className="bcc-mono w-full bg-transparent text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder disabled:opacity-50"
                   />
                   <span
                     className={

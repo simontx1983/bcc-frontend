@@ -1,0 +1,14 @@
+import { ForValidators } from "@/components/landing/ForValidators";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
+
+// The page's own heading.
+const TITLE = "Your validator already has a page here";
+const DESCRIPTION =
+  "Your validator already has a page on Blue Collar Crypto. What it is, what the Trust Score means, and how to claim it with one free signature.";
+
+// Its own opengraph-image / twitter-image files supply the card.
+export const metadata = staticPageMetadata({ title: TITLE, description: DESCRIPTION, path: "/for-validators", ownShareImage: true });
+
+export default function ForValidatorsPage() {
+  return <ForValidators />;
+}

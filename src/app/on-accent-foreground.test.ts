@@ -84,13 +84,14 @@ const CSS_CONSUMERS = [
   ".bcc-ldg-btn-primary",
   ".bcc-onb-btn-primary",
   ".bcc-onb-opt-toggle.is-off",
-  ".bcc-tour-btn-primary",
 ] as const;
 
 const TSX_CONSUMERS = [
   "src/components/admin/ModerationQueue.tsx",
   "src/components/blog/StatusToggle.tsx",
-  "src/components/ui/FilterChipRow.tsx",
+  // The chip class moved from FilterChipRow.tsx into the plain filter kit
+  // (vibe audit #9), so server pages can use it.
+  "src/components/ui/filter-kit.ts",
 ] as const;
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -186,8 +187,8 @@ describe("contrast: every accent x state x theme combination", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("the reconciled consumer set", () => {
-  it("covers exactly 9 CSS rules and 3 components", () => {
-    expect(CSS_CONSUMERS).toHaveLength(9);
+  it("covers exactly 8 CSS rules and 3 components", () => {
+    expect(CSS_CONSUMERS).toHaveLength(8);
     expect(TSX_CONSUMERS).toHaveLength(3);
   });
 

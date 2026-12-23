@@ -16,7 +16,9 @@
  * on the first or last page.
  *
  * Presentational: the caller owns page state (URL param or useState) and
- * re-fetches; `isBusy` marks a page transition in flight.
+ * re-fetches; `isBusy` marks a page transition in flight. Where a page is
+ * its own URL (a server-rendered list), PagerNavLinks draws the same pager
+ * with links; both take their classes from `pager-chip.ts`.
  *
  * ## Why no chip is ever `disabled`
  *
@@ -56,6 +58,8 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
+import { PAGER_CHIP_CLASS, PAGER_CHIP_UNAVAILABLE, PAGER_NAV_CLASS } from "@/components/ui/pager-chip";
+
 export interface PagerNavProps {
   /** 1-based current page. */
   page: number;
@@ -74,30 +78,6 @@ export interface PagerNavProps {
    */
   hasNext?: boolean;
 }
-
-/**
- * Geometry matches the sanctioned compact chip, not the primary-control
- * size. `bcc-frontend/CLAUDE.md` names this control directly:
- *
- *   "36px is the sanctioned compact exception for established dense
- *    repeated controls — filter chips, tag chips, pager chips
- *    (`min-h-[36px]`, canonically `FilterChipRow`)."
- *
- * These chips carried no `min-h` and `py-1`, which with 11px text lands at
- * 30px — measured at exactly 86x30 on /watching and /messages at 375px.
- * `min-h-[36px]` plus the canonical `py-1.5` brings them onto the house
- * size. `inline-flex items-center` is what makes the min-height center the
- * label rather than just grow the box, same as `ModerationQueue`'s chips.
- *
- * Both chips share one class string on purpose: they must stay the same
- * height as each other, or the row shifts when one becomes unavailable —
- * which is the reason unavailable chips are kept in the layout at all.
- */
-const CHIP_CLASS =
-  "bcc-mono inline-flex min-h-[36px] items-center border-2 border-bcc-border px-3 py-1.5 transition motion-reduce:transition-none hover:border-bcc-border-strong hover:text-bcc-text";
-
-/** Matches the previous `disabled:opacity-40`, now keyed on availability. */
-const CHIP_UNAVAILABLE = " opacity-40";
 
 export function PagerNav({
   page,
@@ -133,16 +113,13 @@ export function PagerNav({
   const nextAvailable = canGoNext && !isBusy;
 
   return (
-    <nav
-      className="bcc-mono mt-8 flex items-center justify-between gap-3 text-[11px] tracking-[0.16em] text-bcc-text-secondary"
-      aria-label="Pagination"
-    >
+    <nav className={PAGER_NAV_CLASS} aria-label="Pagination">
       <button
         type="button"
         onClick={() => request(Math.max(1, page - 1), page > 1)}
         aria-disabled={!prevAvailable || undefined}
         aria-busy={isBusy || undefined}
-        className={CHIP_CLASS + (prevAvailable ? "" : CHIP_UNAVAILABLE)}
+        className={PAGER_CHIP_CLASS + (prevAvailable ? "" : PAGER_CHIP_UNAVAILABLE)}
       >
         ← PREV
       </button>
@@ -154,7 +131,7 @@ export function PagerNav({
         onClick={() => request(page + 1, canGoNext)}
         aria-disabled={!nextAvailable || undefined}
         aria-busy={isBusy || undefined}
-        className={CHIP_CLASS + (nextAvailable ? "" : CHIP_UNAVAILABLE)}
+        className={PAGER_CHIP_CLASS + (nextAvailable ? "" : PAGER_CHIP_UNAVAILABLE)}
       >
         NEXT →
       </button>

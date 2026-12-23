@@ -11,8 +11,10 @@ import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentB
 import { AnalyticsPageview } from "@/components/analytics/AnalyticsPageview";
 import { PrivateRenderGate } from "@/components/auth/PrivateRenderGate";
 import { SessionBoundaryBridge } from "@/components/auth/SessionBoundaryBridge";
+import { PushReadBridge } from "@/components/notifications/PushReadBridge";
 import { FingerprintReporter } from "@/components/system/FingerprintReporter";
 import { BadgesProvider } from "@/hooks/useBadges";
+import { retryTransientRead, transientRetryDelay } from "@/lib/api/errors";
 
 // Code-split — the modal renders null for most sessions (only fires on
 // the post-auth eligible-communities activation moment), so its chunk
@@ -47,8 +49,15 @@ const EligibleCommunitiesModal = dynamic(
  *   - staleTime: 30s — view-models from the BCC API are cheap to
  *     re-fetch but stable for a few seconds. Server returns Cache-Control
  *     `private, max-age=60` on most read endpoints; 30s here aligns.
- *   - retry: once, then surface the error to the UI so the user sees
- *     a real error state instead of a hung spinner.
+ *   - retry: at most once, and only when a second try can pass (5xx,
+ *     network failure, 401, 408, a rate limit within the cap); a 403, 404
+ *     or other client error is final at once (`retryTransientRead`). Then
+ *     surface the error so the user sees a real error state instead of a
+ *     hung spinner. Each request starts WordPress and a database
+ *     connection, so a retry that cannot succeed is pure load.
+ *   - retryDelay: React Query's backoff spread over 0.5×–1.5× so clients
+ *     that failed together do not return together; a rate limit waits
+ *     what the server says (`transientRetryDelay`).
  *   - refetchOnWindowFocus: false — too aggressive for the kind of
  *     content we render (cards, profiles). Re-enable per-query when
  *     it actually matters (live signals).
@@ -65,19 +74,7 @@ export function Providers({
   children: ReactNode;
   session: Session | null;
 }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 30_000,
-            gcTime: 2 * 60 * 1000,
-            retry: 1,
-            refetchOnWindowFocus: false,
-          },
-        },
-      })
-  );
+  const [queryClient] = useState(createQueryClient);
 
   return (
     <SessionProvider session={session}>
@@ -99,6 +96,7 @@ export function Providers({
           <BadgesProvider>
             {children}
             <FingerprintReporter />
+            <PushReadBridge />
             <EligibleCommunitiesModal />
             <ReactQueryDevtools initialIsOpen={false} />
           </BadgesProvider>
@@ -106,4 +104,19 @@ export function Providers({
       </QueryClientProvider>
     </SessionProvider>
   );
+}
+
+/** The app's QueryClient, with the defaults described above Providers. */
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        gcTime: 2 * 60 * 1000,
+        retry: retryTransientRead,
+        retryDelay: transientRetryDelay,
+        refetchOnWindowFocus: false,
+      },
+    },
+  });
 }

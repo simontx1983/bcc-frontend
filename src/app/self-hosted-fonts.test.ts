@@ -47,4 +47,9 @@ describe("self-hosted brand fonts", () => {
       expect(existsSync(resolve(dirname(LAYOUT_PATH), "fonts", licence))).toBe(true);
     }
   });
+
+  it("does not preload the optional signature face on every route", () => {
+    const signature = LAYOUT.match(/const script = localFont\(\{([\s\S]*?)\}\);/)?.[1];
+    expect(signature).toContain("preload: false");
+  });
 });

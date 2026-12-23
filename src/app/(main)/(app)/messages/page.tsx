@@ -16,6 +16,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useMemo, useState, Suspense } from "react";
 
+import { Skeleton } from "@/components/ui/Skeleton";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { ConversationList } from "@/components/messages/ConversationList";
 import { QueuedMessagesList } from "@/components/messages/QueuedMessagesList";
@@ -23,6 +25,7 @@ import { useConversations } from "@/hooks/useConversations";
 import { useQueuedMessages } from "@/hooks/useQueuedMessages";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { PagerNav } from "@/components/ui/PagerNav";
+import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 
 const PER_PAGE = 20;
@@ -150,7 +153,7 @@ function MessagesPageContent() {
   };
 
   return (
-    <main className="pb-24">
+    <div className="pb-24">
       <RouteRail kicker={"BCC \u00a0//\u00a0 MESSAGES"} label={"DIRECT \u00a0//\u00a0 INBOX"} />
 
       <header className="mx-auto max-w-3xl px-2 sm:px-3 pt-12">
@@ -162,13 +165,13 @@ function MessagesPageContent() {
           Messages
         </h1>
         <p className="mt-4 max-w-2xl font-serif text-base leading-relaxed text-bcc-text-secondary">
-          Quiet conversations between operators. Click anyone&apos;s file
+          Quiet conversations between members. Open anyone&apos;s file
           to start a new thread.
         </p>
         <div className="mt-5">
           <Link
             href={"/messages/new" as Route}
-            className="bcc-mono inline-flex items-center gap-2 border-2 border-bcc-border px-3 py-1.5 text-[10px] tracking-[0.18em] text-bcc-text transition hover:bg-bcc-surface-hover hover:border-bcc-border-strong"
+            className={BUTTON_ROLE.primary}
           >
             + NEW MESSAGE
           </Link>
@@ -185,14 +188,16 @@ function MessagesPageContent() {
         {isAuthed && activeTab === "messages" && (
           <div className="mt-6">
             {query.isPending && (
-              <p className="bcc-mono text-bcc-text-secondary">Loading conversations…</p>
+              <div aria-busy="true" className="flex flex-col gap-2">
+                <p className="sr-only">Loading conversations…</p>
+                <Skeleton className="h-16" count={3} />
+              </div>
             )}
 
             {query.isError && (
               <>
-                <div className="bcc-paper p-6">
+                <div className="bcc-panel p-6">
                   <LoadFailure
-                    surface="paper"
                     message={inboxFailureCopy}
                     {...(isPermissionDenial(query.error)
                       ? {}
@@ -236,14 +241,16 @@ function MessagesPageContent() {
         {isAuthed && activeTab === "queued" && (
           <div className="mt-6">
             {queuedQuery.isPending && (
-              <p className="bcc-mono text-bcc-text-secondary">Loading queued messages…</p>
+              <div aria-busy="true" className="flex flex-col gap-2">
+                <p className="sr-only">Loading queued messages…</p>
+                <Skeleton className="h-16" count={2} />
+              </div>
             )}
 
             {queuedQuery.isError && (
               <>
-                <div className="bcc-paper p-6">
+                <div className="bcc-panel p-6">
                   <LoadFailure
-                    surface="paper"
                     message={queuedFailureCopy}
                     {...(isPermissionDenial(queuedQuery.error)
                       ? {}
@@ -278,13 +285,15 @@ function MessagesPageContent() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 
 function TabBar({ active }: { active: MessagesTab }) {
+  // F-319 (L-me1): 44px tall, the label kept at the bottom edge over its
+  // underline.
   const base =
-    "bcc-mono border-b-2 px-1 pb-2 text-[11px] tracking-[0.18em] transition";
+    "bcc-mono inline-flex min-h-[44px] items-end border-b-2 px-1 pb-2 text-[11px] tracking-[0.18em] transition";
   const on = "border-bcc-border-strong text-bcc-text";
   const off = "border-transparent text-bcc-text-secondary hover:text-bcc-text";
   return (
@@ -312,67 +321,51 @@ function TabBar({ active }: { active: MessagesTab }) {
 
 function QueuedEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">NOTHING QUEUED</p>
-      <h2 className="bcc-stencil text-3xl text-ink">No messages waiting.</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        When you message a validator that hasn&apos;t been claimed yet, it waits
-        here until a verified operator claims the page — then it&apos;s delivered.
-      </p>
-      <Link
-        href={"/validators" as Route}
-        className="bcc-mono mt-6 inline-flex items-center gap-2 border-2 border-ink/40 px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-ink hover:text-cardstock"
-      >
+    <StateBox
+      eyebrow="NOTHING QUEUED"
+      heading="No messages waiting."
+      hint={
+        <>
+          When you message a validator that hasn&apos;t been claimed yet, it waits
+          here until a verified operator claims the page — then it&apos;s delivered.
+        </>
+      }
+    >
+      <Link href={"/explore/validators" as Route} className={STATE_ACTION.secondary}>
         BROWSE VALIDATORS
       </Link>
-    </div>
+    </StateBox>
   );
 }
 
 function NotSignedIn() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">SIGN IN REQUIRED</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        Sign in to read your messages.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Direct messages are private to your account.
-      </p>
-      <Link
-        href="/login"
-        className="bcc-mono mt-6 inline-flex items-center gap-2 border-2 border-ink/40 px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-ink hover:text-cardstock"
-      >
+    <StateBox
+      eyebrow="SIGN IN REQUIRED"
+      heading="Sign in to read your messages."
+      hint="Direct messages are private to your account."
+    >
+      <Link href="/login" className={STATE_ACTION.primary}>
         SIGN IN
       </Link>
-    </div>
+    </StateBox>
   );
 }
 
 function InboxEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET INBOX</p>
-      <h2 className="bcc-stencil text-3xl text-ink">No conversations yet.</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Start one from the directory — every operator has a file, every
-        file has a Message button.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <Link
-          href={"/messages/new" as Route}
-          className="bcc-mono inline-flex items-center gap-2 border-2 border-ink/40 px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-ink hover:text-cardstock"
-        >
-          + NEW MESSAGE
-        </Link>
-        <Link
-          href="/members"
-          className="bcc-mono inline-flex items-center gap-2 border border-cardstock-edge bg-cardstock px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-cardstock-deep/40"
-        >
-          BROWSE MEMBERS
-        </Link>
-      </div>
-    </div>
+    <StateBox
+      eyebrow="QUIET INBOX"
+      heading="No conversations yet."
+      hint="Start one from the directory — every member has a file, every file has a Message button."
+    >
+      <Link href={"/messages/new" as Route} className={STATE_ACTION.primary}>
+        + NEW MESSAGE
+      </Link>
+      <Link href="/members" className={STATE_ACTION.secondary}>
+        BROWSE MEMBERS
+      </Link>
+    </StateBox>
   );
 }
 

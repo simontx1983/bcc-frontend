@@ -15,20 +15,18 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 /**
  * Source with comments removed, for the raw-<img> check only: a comment
  * that merely mentions the tag must not count as markup (it did, once —
- * #242). Handles JSX comments, block comments, and line comments (not
- * after a ":" so "https://" survives). Strings are not parsed; no surface
- * holds "<img" inside a string literal.
+ * #242). Comment ranges come from the TypeScript compiler
+ * (source-comments.testing.ts), so a "//" or "/*" inside a string, a URL
+ * or JSX text is not taken for a comment. Every surface is a .tsx file.
  */
-const withoutComments = (src: string) =>
-  src
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+const withoutComments = (src: string) => stripComments(src, "surface.tsx");
 
 const SURFACES: ReadonlyArray<{ file: string; fallbacks: readonly string[] }> = [
   {

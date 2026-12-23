@@ -22,8 +22,10 @@
  */
 
 import { Fragment } from "react";
-import Image from "next/image";
 
+import { FallbackImg } from "@/components/ui/FallbackImg";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useUserBlog } from "@/hooks/useUserBlog";
 import { formatRelativeTime } from "@/lib/format";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
@@ -60,8 +62,9 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
 
   if (query.isPending) {
     return (
-      <div className="bcc-panel p-6">
-        <p className="bcc-mono text-bcc-text-secondary">Loading posts…</p>
+      <div aria-busy="true" className="flex flex-col gap-3">
+        <p className="sr-only">Loading posts…</p>
+        <Skeleton className="h-24" count={3} />
       </div>
     );
   }
@@ -154,10 +157,7 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
             type="button"
             onClick={() => { void query.fetchNextPage(); }}
             disabled={query.isFetchingNextPage}
-            className={
-              "bcc-mono mx-auto rounded-sm border-2 border-bcc-border px-5 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition disabled:opacity-60 " +
-              (query.isFetchingNextPage ? "" : "hover:border-bcc-border-strong hover:text-bcc-text")
-            }
+            className={`${BUTTON_ROLE.quiet} mx-auto`}
           >
             {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
           </button>
@@ -188,31 +188,31 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
   const sources = readSources(item.body);
 
   return (
-    <article id={item.id} className="bcc-panel flex flex-col gap-5 px-6 py-6">
+    // break-words is inherited: title, intro, body, sources and disclosure
+    // all wrap a long unbroken word inside the card.
+    <article id={item.id} className="bcc-panel flex min-w-0 flex-col gap-5 break-words px-6 py-6">
+      {/* The picture is its own area, so one that can't be loaded leaves
+          nothing behind. It bleeds to the panel's edges and takes its top
+          corners (the radius less the 1px border). */}
       {coverUrl !== null && (
-        <div className="relative -mx-6 -mt-6 mb-2 aspect-[16/9] overflow-hidden bg-bcc-surface-hover">
-          <Image
-            src={coverUrl}
-            alt=""
-            fill
-            sizes="(max-width: 768px) 100vw, 800px"
-            className="object-cover"
-            unoptimized
-          />
-        </div>
+        <FallbackImg
+          src={coverUrl}
+          loading="lazy"
+          className="-mx-6 -mt-6 mb-2 aspect-[16/9] w-[calc(100%+3rem)] max-w-none rounded-t-[calc(var(--bcc-radius-lg)-1px)] bg-bcc-surface-hover object-cover"
+        />
       )}
 
       <header className="flex flex-col gap-2 border-b border-bcc-border pb-3">
         <div className="flex flex-wrap items-center gap-2">
           {category !== null && (
-            <span className="bcc-mono border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
+            <span className="bcc-mono rounded-full border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
               {(CATEGORY_LABELS[category] ?? category).toUpperCase()}
             </span>
           )}
           {chainTags.map((c) => (
             <span
               key={c.slug}
-              className="bcc-mono inline-flex items-center gap-1 border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text"
+              className="bcc-mono inline-flex items-center gap-1 rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text"
               style={c.color !== null ? { borderColor: c.color, color: c.color } : { borderColor: "var(--bcc-border)", color: "var(--bcc-text-secondary)" }}
             >
               {c.name.toUpperCase()}
@@ -386,11 +386,11 @@ function SourceEntry({ value }: { value: string }) {
         href={trimmed}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className="break-all text-blueprint hover:underline underline-offset-2"
+        className="min-w-0 break-all text-bcc-accent-text hover:underline underline-offset-2"
       >
         {trimmed}
       </a>
     );
   }
-  return <span className="break-words">{trimmed}</span>;
+  return <span className="min-w-0 break-words">{trimmed}</span>;
 }

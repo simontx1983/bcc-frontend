@@ -22,6 +22,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+// These tests are about sign-in / linking, not GET /chains: give the picker
+// the whole signing catalog, as it has before (or without) the server list.
+vi.mock("@/hooks/useWalletChainGroups", async () => {
+  const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
+  const data = groupedWalletChains();
+  return { useWalletChainGroups: () => ({ data, isLoading: false, error: null, isFallback: true }) };
+});
+
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
@@ -163,6 +171,20 @@ const populatedStatuses = () =>
 // ─────────────────────────────────────────────────────────────────────
 // Reads
 // ─────────────────────────────────────────────────────────────────────
+
+describe("Refresh holdings placement", () => {
+  it("is offered once a wallet is linked", () => {
+    renderSection();
+    expect(screen.getByRole("button", { name: "Refresh holdings" })).toBeDefined();
+  });
+
+  it("is not offered on the empty state, where there is nothing to refresh", () => {
+    walletsState.data = { items: [], recovery: { has_recovery_email: true, verified_wallet_count: 0 } };
+    renderSection();
+    expect(screen.getByText(EMPTY_COPY)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Refresh holdings" })).toBeNull();
+  });
+});
 
 describe("wallet reads", () => {
   it("a failed load renders LoadFailure, never the empty state", () => {

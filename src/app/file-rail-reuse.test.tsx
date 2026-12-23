@@ -77,10 +77,12 @@ describe("the private FileRail is completely removed", () => {
   it("passes the shared component's prop names, not the old local ones", () => {
     const call = /<FileRail\b[\s\S]*?\/>/.exec(src)?.[0] ?? "";
     expect(call, "no <FileRail .../> call site found").not.toBe("");
-    expect(call).toContain('kind="OPERATOR"');
+    expect(call).toContain('kind="MEMBER"');
     expect(call).toContain("subject={`@${profile.handle.toUpperCase()}`}");
     expect(call).toContain("isOwner={isOwner}");
-    expect(call).toContain("joinedLabel={formatJoinDate(profile.joined_at)}");
+    // Month + year only, and no JOINED at all when the date is absent.
+    expect(src).toContain("const joinedLabel = formatJoinDate(profile.joined_at);");
+    expect(call).toContain('joinedLabel={joinedLabel === "—" ? null : joinedLabel}');
     // `handle` was the local component's prop; the shared one takes `subject`.
     expect(call).not.toMatch(/\bhandle=\{profile\.handle\}/);
   });
@@ -131,6 +133,10 @@ const legacy = (isOwner: boolean) =>
   render(<LegacyFileRail handle={HANDLE} isOwner={isOwner} joinedLabel={JOINED} />)
     .container.innerHTML;
 
+// The equivalence below is to the legacy rail, which printed a fixed
+// "FILE 0001 // OPEN"; the shared rail now prints a FILE segment only when
+// given a number, so the proof passes the legacy one explicitly. The
+// member profile itself passes none (see "the member profile has no FILE").
 const shared = (isOwner: boolean) =>
   render(
     <FileRail
@@ -138,17 +144,63 @@ const shared = (isOwner: boolean) =>
       subject={`@${HANDLE.toUpperCase()}`}
       isOwner={isOwner}
       joinedLabel={JOINED}
+      fileNumber="0001"
     />,
   ).container.innerHTML;
 
+describe("the member profile has no FILE number", () => {
+  it("the page passes none: a member has no file, and a fixed 0001 read as a placeholder", () => {
+    const call = /<FileRail\b[\s\S]*?\/>/.exec(read(PAGE))?.[0] ?? "";
+    expect(call).not.toBe("");
+    expect(call).not.toContain("fileNumber=");
+    expect(call).not.toContain("status=");
+  });
+
+  it("without a number the rail prints JOINED alone, no FILE segment and no OPEN", () => {
+    const html = render(
+      <FileRail kind="MEMBER" subject="@PHILLIP" joinedLabel={JOINED} />,
+    ).container.innerHTML;
+    expect(html).toContain("JOINED&nbsp;MAY 2026");
+    expect(html).not.toContain("FILE");
+    expect(html).not.toContain("OPEN");
+  });
+
+  it("an empty number is treated as none", () => {
+    const html = render(
+      <FileRail kind="MEMBER" subject="@PHILLIP" joinedLabel={JOINED} fileNumber="" />,
+    ).container.innerHTML;
+    expect(html).not.toContain("FILE");
+  });
+
+  it("entities and groups still pass their own number (the share card reads the same helper)", () => {
+    expect(read("src/components/entity/EntityProfile.tsx")).toContain("fileNumber={fileNumber(card.id)}");
+    expect(read("src/components/groups/GroupDetailShell.tsx")).toContain("fileNumber={fileNumber(group.id)}");
+  });
+});
+
+/**
+ * One later difference, on purpose: on a 320px screen the left half now wraps
+ * between its parts instead of breaking "FLOOR // KIND" in the middle. Undo
+ * exactly those classes, so the proof still covers everything else.
+ */
+const unwrapped = (html: string) =>
+  html
+    .replace("inline-flex flex-wrap items-center gap-x-2 gap-y-1", "inline-flex items-center gap-2")
+    .replace('<span class="whitespace-nowrap">', "<span>");
+
 describe("rendered content is equivalent", () => {
   it("non-owner view is byte-identical", () => {
-    expect(shared(false)).toBe(legacy(false));
+    expect(unwrapped(shared(false))).toBe(legacy(false));
+  });
+
+  it("the left half wraps between parts, never inside FLOOR // KIND", () => {
+    expect(shared(false)).toContain("inline-flex flex-wrap items-center gap-x-2 gap-y-1");
+    expect(shared(false)).toContain('<span class="whitespace-nowrap">FLOOR');
   });
 
   it("owner view differs in exactly one token: the chip colour", () => {
     const before = legacy(true);
-    const after = shared(true);
+    const after = unwrapped(shared(true));
     expect(after).not.toBe(before);
     // Substituting the colour back reproduces the legacy markup exactly —
     // so nothing else about the owner view moved.
