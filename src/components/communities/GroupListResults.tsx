@@ -26,7 +26,7 @@
 
 import type { ReactNode } from "react";
 
-import { CommunitiesResultSummary, communitiesFailureCopy } from "@/components/communities/CommunitiesResults";
+import { CommunitiesResultSummary, communitiesFailureCopy, type CountedNoun } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { CommunitySearchResults } from "@/components/communities/CommunitySearchResults";
 import { groupListHref, type GroupListPath } from "@/components/communities/group-list-url";
@@ -110,6 +110,7 @@ export function GroupListResults({
   load,
   lede,
   empty,
+  counted,
 }: {
   path: GroupListPath;
   /** The kind of group listed; null for every kind (My communities). */
@@ -123,6 +124,8 @@ export function GroupListResults({
   lede: ReactNode;
   /** The list's empty state (a Hall list draws its own). */
   empty: ReactNode;
+  /** What the count counts; communities when absent. */
+  counted?: CountedNoun | undefined;
 }) {
   if (q !== "") {
     return (
@@ -136,6 +139,7 @@ export function GroupListResults({
         hallsListing={isHallListing(kind, mineOnly)}
         lede={lede}
         empty={empty}
+        counted={counted}
       />
     );
   }
@@ -145,7 +149,7 @@ export function GroupListResults({
 
   return (
     <>
-      <CommunitiesResultSummary lede={lede} total={groupListTotal(load)} q={q} />
+      <CommunitiesResultSummary lede={lede} total={groupListTotal(load)} q={q} counted={counted} />
 
       {load.halls !== null ? <HallsTabPanel chain={chain} load={load.halls} q={q} /> : (
         <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">

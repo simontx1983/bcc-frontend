@@ -52,6 +52,13 @@ interface GroupMembersStripProps {
 }
 
 export function GroupMembersStrip({ group }: GroupMembersStripProps) {
+  if (!group.members_visible && group.type === "nft") {
+    return (
+      <p className="bcc-panel p-6 font-serif text-bcc-text">
+        {group.member_count.toLocaleString()} {group.member_count === 1 ? "member" : "members"}. Only members see who’s in.
+      </p>
+    );
+  }
   if (!group.members_visible) {
     // Closed-group + non-member case. We don't surface a separate
     // unlock_hint string here because the §4.7.5 detail response

@@ -269,7 +269,6 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/explore/validators",
       "/explore/validator-communities",
       "/explore/creators",
-      "/explore/creators/groups",
       "/explore/projects",
       "/communities",
       "/members",
@@ -302,7 +301,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
   it("leaves out a list page that is empty right now, and only that one", async () => {
     h.bccFetch.mockImplementation(async (path: string) => ({
       items: [],
-      pagination: { total: path.includes("kind=creator") ? 0 : 6 },
+      pagination: { total: path.startsWith("groups?kind=nft") ? 0 : 6 },
     }));
     const xml = await (await section("static.xml")).text();
     expect(xml).not.toContain("/explore/creators</loc>");
@@ -318,7 +317,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
     }));
     const xml = await (await section("static.xml")).text();
     expect(xml).not.toContain("/explore/validator-communities</loc>");
-    expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/creators/groups</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/creators</loc>");
     expect(xml.match(/<url>/g)).toHaveLength(STATIC_PATHS.length - 1);
   });
 

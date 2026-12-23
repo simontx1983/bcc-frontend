@@ -271,7 +271,6 @@ describe("fixed pages carry share tags", () => {
     ["src/app/(auth)/signup/page.tsx", "Create an account", "/signup"],
     // The Explore titles agree with the section's h1, "Explore" (EXPLORE_SECTION.title).
     ["src/app/(main)/(app)/explore/projects/page.tsx", "Explore projects", "/explore/projects"],
-    ["src/app/(main)/(app)/explore/creators/page.tsx", "Explore NFT collections", "/explore/creators"],
   ];
   for (const [file, title, path] of PAGES) {
     it(`${path}: its own title, through staticPageMetadata`, () => {
@@ -293,7 +292,7 @@ describe("fixed pages carry share tags", () => {
     for (const [file, list] of [
       ["src/app/(main)/(app)/explore/page.tsx", "halls"],
       ["src/app/(main)/(app)/explore/validator-communities/page.tsx", "delegators"],
-      ["src/app/(main)/(app)/explore/creators/groups/page.tsx", "holders"],
+      ["src/app/(main)/(app)/explore/creators/page.tsx", "holders"],
     ] as const) {
       expect(read(file), file).toMatch(
         new RegExp(`staticPageMetadata\\(\\{\\s+title: EXPLORE_GROUP_LISTS\\.${list}\\.title,\\s+description: EXPLORE_GROUP_LISTS\\.${list}\\.description,\\s+path: EXPLORE_GROUP_LISTS\\.${list}\\.path,`),
@@ -401,7 +400,6 @@ describe("one title template, no double brand (F-673)", () => {
     "src/app/(main)/(app)/explore/page.tsx",
     "src/app/(main)/(app)/explore/validators/page.tsx",
     "src/app/(main)/(app)/explore/validator-communities/page.tsx",
-    "src/app/(main)/(app)/explore/creators/groups/page.tsx",
     "src/components/communities/explore-group-lists.ts",
     "src/app/(main)/(app)/explore/projects/page.tsx",
     "src/app/(main)/(app)/explore/creators/page.tsx",

@@ -17,7 +17,8 @@
  *   3. DetailBody    — GroupTabs (Stream / About / Members [+ a Hall's
  *                      Collections / Validators]) beside the side column
  *                      (the page's own blocks · a holder group's
- *                      Collection · About · Facts)
+ *                      Collection · About · Facts; an NFT collection has
+ *                      The collection · How joining works)
  *
  * The trading card is not in the header (option B, Phillip 2026-11-25); it
  * stays on the Communities lists. Join lives in the header's actions, as it
@@ -33,7 +34,7 @@ import type { ReactNode } from "react";
 
 import { cardFaceStats, cardHeaderWord } from "@/components/cards/card-face-stats";
 import { collectionFacts } from "@/components/cards/collection-facts";
-import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
+import { communityAccessLabel } from "@/components/cards/community-access";
 import { ShareButton } from "@/components/common/ShareButton";
 import { DetailBody, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { GroupAboutPanel } from "@/components/groups/GroupAboutPanel";
@@ -46,11 +47,12 @@ import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { ownNfts } from "@/lib/communities/nft-collection";
 import { fileNumber, GROUP_FILE_STATUS } from "@/lib/format/file-rail";
 import { kindTextColor } from "@/components/cards/kind-text-color";
 
 const KIND_RAIL_LABEL: Record<GroupDetailResponse["type"], string> = {
-  nft:    "HOLDERS",
+  nft:    "NFT COLLECTION",
   validator: "DELEGATORS",
   hall:   "HALL",
   system: "SYSTEM",
@@ -144,16 +146,15 @@ export function GroupDetailShell({
     group.chain_tag !== null && group.chain_tag !== ""
       ? (communityChainLabel(group.chain_tag) ?? group.chain_tag)
       : null;
-  const requirement = holdingRequirement(group.collection_stats);
-  // The barrier is for someone outside: a member already holds enough
-  // (the card's standing strip draws the same line).
-  const showRequirementChip = requirement !== null && group.viewer_membership?.is_member !== true;
+  // An NFT collection: the join box and "How joining works" say how to get
+  // in, so no access word or chip repeats it, and its address isn't a name.
+  const isCollection = group.type === "nft";
 
   return (
     <DetailPage>
       <FileRail
         kind={KIND_RAIL_LABEL[group.type]}
-        subject={`@${group.slug.toUpperCase()}`}
+        subject={isCollection ? group.name.toUpperCase() : `@${group.slug.toUpperCase()}`}
         fileNumber={fileNumber(group.id)}
         status={GROUP_FILE_STATUS[group.privacy]}
       />
@@ -170,11 +171,10 @@ export function GroupDetailShell({
         kind={cardHeaderWord(group.card)}
         kindColor={COMMUNITY_COLOR}
         name={group.name}
-        handle={group.slug}
+        handle={isCollection ? "" : group.slug}
         chips={
           <>
-            <Chip>{access}</Chip>
-            {showRequirementChip && <Chip>{requirement}</Chip>}
+            {!isCollection && <Chip>{access}</Chip>}
             {chain !== null && <Chip>{chain}</Chip>}
             {group.verification !== null && <Chip verified>{group.verification.label}</Chip>}
           </>
@@ -184,7 +184,8 @@ export function GroupDetailShell({
         {...(showShare
           ? { share: <ShareButton path={sharePath} title={group.name} ariaLabel={`Share ${group.name}`} /> }
           : {})}
-        stats={cardFaceStats(group.card)}
+        // A collection's members are counted in its own block.
+        stats={isCollection ? [] : cardFaceStats(group.card)}
         {...(showBack ? { backHref: backHref as Route, backLabel } : {})}
       />
 
@@ -222,32 +223,38 @@ export function GroupDetailShell({
         side={
           <>
             {side}
-            {group.collection_stats !== null && (
-              <CollectionBlock stats={group.collection_stats} requirement={requirement} />
-            )}
-            {description !== "" && (
-              <SideBlock title="About">
-                <p className="line-clamp-6 text-[15px] leading-relaxed text-bcc-text-secondary">{description}</p>
-              </SideBlock>
-            )}
-            <SideBlock title="Facts">
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
-                <dt className="text-bcc-text-secondary">Access</dt>
-                <dd>{access}</dd>
-                {chain !== null && (
-                  <>
-                    <dt className="text-bcc-text-secondary">Chain</dt>
-                    <dd>{chain}</dd>
-                  </>
+            {isCollection ? (
+              <>
+                <CollectionBlock group={group} chain={chain} />
+                <HowJoiningWorks stats={group.collection_stats} />
+              </>
+            ) : (
+              <>
+                {description !== "" && (
+                  <SideBlock title="About">
+                    <p className="line-clamp-6 text-[15px] leading-relaxed text-bcc-text-secondary">{description}</p>
+                  </SideBlock>
                 )}
-                {group.verification !== null && (
-                  <>
-                    <dt className="text-bcc-text-secondary">Verified</dt>
-                    <dd>{group.verification.label}</dd>
-                  </>
-                )}
-              </dl>
-            </SideBlock>
+                <SideBlock title="Facts">
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
+                    <dt className="text-bcc-text-secondary">Access</dt>
+                    <dd>{access}</dd>
+                    {chain !== null && (
+                      <>
+                        <dt className="text-bcc-text-secondary">Chain</dt>
+                        <dd>{chain}</dd>
+                      </>
+                    )}
+                    {group.verification !== null && (
+                      <>
+                        <dt className="text-bcc-text-secondary">Verified</dt>
+                        <dd>{group.verification.label}</dd>
+                      </>
+                    )}
+                  </dl>
+                </SideBlock>
+              </>
+            )}
           </>
         }
       />
@@ -256,41 +263,41 @@ export function GroupDetailShell({
 }
 
 /**
- * A holder group's collection, from the server's display strings verbatim
- * (§A2): the standard, holders and supply, the holding requirement and the
+ * The collection, from the server's display strings verbatim (§A2): its
+ * chain, standard, holders and supply, who is in its community here, and the
  * marketplace link. Prices (floor, volume) and sale data (listed, royalty)
  * stay off the page and off the card's back alike (collection-facts.ts):
  * BCC never puts price forward (Phillip). A row the server sends null for
  * is left out.
  */
 function CollectionBlock({
-  stats,
-  requirement,
+  group,
+  chain,
 }: {
-  stats: NonNullable<GroupDetailResponse["collection_stats"]>;
-  requirement: string | null;
+  group: GroupDetailResponse;
+  chain: string | null;
 }) {
+  const stats = group.collection_stats;
   const rows: Array<{ label: string; value: string }> = [];
-  if (stats.token_standard !== null) rows.push({ label: "Standard", value: stats.token_standard });
+  if (chain !== null) rows.push({ label: "Chain", value: chain });
+  if (stats !== null && stats.token_standard !== null) rows.push({ label: "Standard", value: stats.token_standard });
   // Holders and supply only: the one rule the card's back shares.
-  for (const fact of collectionFacts(stats)) rows.push({ label: fact.label, value: fact.value });
-  if (requirement !== null) rows.push({ label: "To join", value: requirement });
-
-  if (rows.length === 0 && stats.marketplace === null) return null;
+  if (stats !== null) {
+    for (const fact of collectionFacts(stats)) rows.push({ label: fact.label, value: fact.value });
+  }
+  rows.push({ label: "Members here", value: group.member_count.toLocaleString() });
 
   return (
-    <SideBlock title="Collection">
-      {rows.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
-          {rows.map((row) => (
-            <div key={row.label} className="contents">
-              <dt className="text-bcc-text-secondary">{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {stats.marketplace !== null && (
+    <SideBlock title="The collection">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
+        {rows.map((row) => (
+          <div key={row.label} className="contents">
+            <dt className="text-bcc-text-secondary">{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {stats !== null && stats.marketplace !== null && (
         <a
           href={stats.marketplace.url}
           target="_blank"
@@ -300,6 +307,21 @@ function CollectionBlock({
           View on {stats.marketplace.label} ↗
         </a>
       )}
+    </SideBlock>
+  );
+}
+
+/** What joining takes, what it shows others, and how it ends. */
+function HowJoiningWorks({ stats }: { stats: GroupDetailResponse["collection_stats"] }) {
+  return (
+    <SideBlock title="How joining works">
+      <div className="flex flex-col gap-2 text-[15px] leading-relaxed text-bcc-text-secondary">
+        <p>{ownNfts(stats)} from this collection. We check the wallets you linked to BCC.</p>
+        <p>
+          Joining shows others that you own one: members see who’s in, and your profile lists your communities.
+        </p>
+        <p>If you no longer own one, you leave the community automatically.</p>
+      </div>
     </SideBlock>
   );
 }
