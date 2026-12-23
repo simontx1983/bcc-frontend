@@ -483,10 +483,9 @@ function InlineStatusComposer({
     promptIndex,
     setPromptPaused,
     content,
-    setContent,
+    handleTextChange,
     contentAsPlainText,
     error,
-    setError,
     length,
     canSubmit,
     isPending,
@@ -506,8 +505,7 @@ function InlineStatusComposer({
     handleGifSelect,
     giphyConfig,
     giphyEnabled,
-    setCaretPos,
-    mentionRanges,
+    mentionCount,
     mentionTrigger,
     mentionPickerOpen,
     overMentionCap,
@@ -515,7 +513,6 @@ function InlineStatusComposer({
     setMentionActiveOptionId,
     handleMentionSelect,
     syncCaretFromEvent,
-    handleTextareaKeyDown,
     closeMentionPicker,
     containerRef,
     textareaRef,
@@ -759,19 +756,11 @@ function InlineStatusComposer({
               id="composer-status-content"
               ref={textareaRef}
               value={content}
-              onChange={(e) => {
-                setContent(e.target.value);
-                setCaretPos(e.target.selectionEnd);
-                if (error !== null) setError(null);
-              }}
+              onChange={handleTextChange}
               // §3.3.12 — keep caretPos in lockstep with the textarea
               // so the mention-trigger detector reflects arrow-key
               // movement / mouse drag-positioning / focus restore.
               onSelect={syncCaretFromEvent}
-              // §3.3.12 — atomic-token Backspace / Delete. The handler
-              // returns early on non-Backspace/Delete keys, so other
-              // bindings (Enter, etc.) still fall through to default.
-              onKeyDown={handleTextareaKeyDown}
               placeholder={placeholder}
               rows={3}
               maxLength={STATUS_POST_MAX_LENGTH + 100}
@@ -1023,11 +1012,11 @@ function InlineStatusComposer({
                   {hasGif && (
                     <span className="ml-2 hidden text-[var(--bcc-text-secondary)] sm:inline">· 1 GIF</span>
                   )}
-                  {mentionRanges.length > 0 && (
+                  {mentionCount > 0 && (
                     <span
                       className={`ml-2 hidden sm:inline ${overMentionCap ? "text-bcc-text-error" : "text-[var(--bcc-text-secondary)]"}`}
                     >
-                      · {mentionRanges.length} / {MENTIONS_PER_POST_MAX} mentions
+                      · {mentionCount} / {MENTIONS_PER_POST_MAX} mentions
                     </span>
                   )}
                 </span>
