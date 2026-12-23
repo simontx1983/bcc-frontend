@@ -11,12 +11,8 @@
  * Preview rendering is debounced at 150ms so the compose pane stays
  * responsive at native typing speed on long posts.
  *
- * Auto-save: the body string is persisted to localStorage every 5
- * seconds under the viewer-scoped `bcc.blog.draft::{viewer id}`. The
- * composer is the canonical reader of that key; this component just
- * writes it. On a successful submit the composer clears the key. No key
- * means the viewer is not known yet, and nothing is written — an
- * unpublished body must never land somewhere another viewer reads.
+ * Auto-save belongs to the composer (`useBodyDraft`). This component only
+ * says when the text was last saved, and says nothing where it isn't saved.
  *
  * Pictures: "Add picture" uploads one and puts it in at the cursor, as a
  * paragraph of its own (`BodyPictureUpload`). A writer who went on writing
@@ -42,11 +38,10 @@ export interface BodyEditorProps {
   value: string;
   onChange: (next: string) => void;
   /**
-   * localStorage key for auto-save. The composer derives this from the
-   * signed-in viewer's scope; the editor doesn't compute it. Omitted when
-   * the viewer is unknown, which means "do not autosave".
+   * When the text was last auto-saved, or null before the first time.
+   * Omitted where it isn't auto-saved, and then no line about it shows.
    */
-  autosaveKey?: string;
+  savedAt?: number | null;
   /** True while a picked picture is neither added nor cancelled. */
   onPicturePendingChange?: (pending: boolean) => void;
   disabled?: boolean;
@@ -55,34 +50,18 @@ export interface BodyEditorProps {
 export function BodyEditor({
   value,
   onChange,
-  autosaveKey,
+  savedAt,
   onPicturePendingChange,
   disabled = false,
 }: BodyEditorProps) {
   const [mode, setMode] = useState<EditorMode>("both");
   const [previewSrc, setPreviewSrc] = useState(value);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
 
   // Debounce preview update.
   useEffect(() => {
     const id = window.setTimeout(() => setPreviewSrc(value), 150);
     return () => window.clearTimeout(id);
   }, [value]);
-
-  // Auto-save body to localStorage every 5s when the key is provided.
-  useEffect(() => {
-    if (autosaveKey === undefined || autosaveKey === "") return;
-    const id = window.setInterval(() => {
-      try {
-        window.localStorage.setItem(autosaveKey, value);
-        setSavedAt(Date.now());
-      } catch {
-        // Quota / disabled storage — silent failure; the writer can
-        // still publish, just no offline recovery.
-      }
-    }, 5000);
-    return () => window.clearInterval(id);
-  }, [autosaveKey, value]);
 
   // Where a picture goes: the cursor, or where it was when the writer left
   // the text (the textarea is gone in preview mode). Before the first visit
@@ -225,7 +204,11 @@ export function BodyEditor({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="bcc-mono text-[10px] text-bcc-text-secondary">
-          {savedAt !== null ? `Auto-saved ${formatAgo(savedAt)}` : "Auto-save runs every 5s"}
+          {savedAt === undefined
+            ? null
+            : savedAt !== null
+              ? `Auto-saved ${formatAgo(savedAt)}`
+              : "Auto-save runs every 5s"}
         </span>
         <span className="bcc-mono text-[10px] text-bcc-text-secondary">
           {/*
