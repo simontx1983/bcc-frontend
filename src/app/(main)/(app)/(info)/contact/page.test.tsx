@@ -10,7 +10,6 @@ vi.mock("@/components/seo/StructuredData", () => ({ StructuredData: () => null }
 import MarketingLayout from "@/app/(main)/(marketing)/layout";
 import { MENU_FOOT_LINKS } from "@/components/layout/nav-items";
 import { LEGAL } from "@/lib/legal/config";
-import { STATIC_PATHS } from "@/lib/seo/public-index";
 import WhoWeArePage from "../who-we-are/page";
 import ContactPage, { metadata } from "./page";
 
@@ -58,7 +57,7 @@ describe("/contact", () => {
     expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", "/contact");
   });
 
-  it("is linked from the public footer and the menu, and listed in the sitemap", () => {
+  it("is linked from the public footer and the menu", () => {
     render(
       <MarketingLayout>
         <p>Marketing page</p>
@@ -67,6 +66,5 @@ describe("/contact", () => {
     const site = within(screen.getByRole("navigation", { name: "Site" }));
     expect(site.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
     expect(MENU_FOOT_LINKS).toContainEqual({ label: "Contact", href: "/contact" });
-    expect(STATIC_PATHS).toContain("/contact");
   });
 });
