@@ -90,7 +90,7 @@ export const EXPLORE_GROUP_LISTS = {
     description: "NFT collections: one page each, with a community for the people who own one.",
     railLabel: "FILE INDEX  //  ALL NFT COLLECTIONS",
     lede: "One page for each NFT collection. If you own one of its NFTs, you can join its community.",
-    counted: { one: "COLLECTION", many: "COLLECTIONS" },
+    counted: { one: "COLLECTION", many: "COLLECTIONS", results: "NFT collection results" },
     empty: {
       label: "NO COLLECTIONS",
       title: "No NFT collections yet.",

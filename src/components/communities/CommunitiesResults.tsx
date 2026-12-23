@@ -9,13 +9,14 @@ import type { ReactNode } from "react";
 
 import { humanizeCode } from "@/lib/api/errors";
 
-/** What a list's count counts, in the count's own capitals. */
+/** What a list's count counts, in the count's own capitals, and the results' heading for screen readers. */
 export interface CountedNoun {
   one: string;
   many: string;
+  results: string;
 }
 
-const COMMUNITIES_COUNTED: CountedNoun = { one: "COMMUNITY", many: "COMMUNITIES" };
+export const COMMUNITIES_COUNTED: CountedNoun = { one: "COMMUNITY", many: "COMMUNITIES", results: "Community results" };
 
 /**
  * Below the filters, so picking a type never moves the chips: what the

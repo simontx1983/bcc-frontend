@@ -265,6 +265,7 @@ describe.each([
     emptyTitle: "No validator has opened a delegator group.",
     chainTitle: "No delegator groups on Cosmos Hub.",
     count: (n: number) => (n === 1 ? "1 COMMUNITY" : `${n} COMMUNITIES`),
+    results: "Community results",
     searchTitle: "No communities match your search.",
   },
   {
@@ -275,9 +276,10 @@ describe.each([
     emptyTitle: "No NFT collections yet.",
     chainTitle: "No NFT collections on Cosmos Hub.",
     count: (n: number) => (n === 1 ? "1 COLLECTION" : `${n} COLLECTIONS`),
+    results: "NFT collection results",
     searchTitle: "No NFT collections match your search.",
   },
-])("$title ($path)", ({ path, kind, title, lede, emptyTitle, chainTitle, count, searchTitle }) => {
+])("$title ($path)", ({ path, kind, title, lede, emptyTitle, chainTitle, count, results, searchTitle }) => {
   it(`reads GET /groups?kind=${kind}, with the chain and the page, and drops a chain the picker doesn't know`, async () => {
     discovery.fn.mockResolvedValue(listPage(2, 30, 2, 6));
     await show(path, { chain: "cosmos", page: "2" });
@@ -295,6 +297,7 @@ describe.each([
     expect(screen.getByText(lede)).toBeInTheDocument();
     expect(screen.getByText(count(60))).toBeInTheDocument();
     expect(screen.getByText("24 cards")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: results })).toBeInTheDocument();
     expect(container.querySelector(`form[action="${path}"]`)).not.toBeNull();
     const pager = screen.getByRole("navigation", { name: "Pagination" });
     expect(within(pager).getByRole("link", { name: "← PREV" })).toHaveAttribute("href", `${path}?chain=cosmos`);

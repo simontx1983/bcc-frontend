@@ -26,7 +26,7 @@
 
 import type { ReactNode } from "react";
 
-import { CommunitiesResultSummary, communitiesFailureCopy, type CountedNoun } from "@/components/communities/CommunitiesResults";
+import { COMMUNITIES_COUNTED, CommunitiesResultSummary, communitiesFailureCopy, type CountedNoun } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { CommunitySearchResults } from "@/components/communities/CommunitySearchResults";
 import { groupListHref, type GroupListPath } from "@/components/communities/group-list-url";
@@ -153,7 +153,7 @@ export function GroupListResults({
 
       {load.halls !== null ? <HallsTabPanel chain={chain} load={load.halls} q={q} /> : (
         <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
-          <h2 id="community-results-heading" className="sr-only">Community results</h2>
+          <h2 id="community-results-heading" className="sr-only">{(counted ?? COMMUNITIES_COUNTED).results}</h2>
           {load.fetchError !== null ? (
             <p role="alert" className="bcc-mono text-bcc-text-error">
               {load.fetchError}

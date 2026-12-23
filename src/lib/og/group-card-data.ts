@@ -29,7 +29,7 @@
  */
 
 import { nftCollectionName } from "@/lib/communities/nft-collection";
-import { fileLine, GROUP_FILE_STATUS } from "@/lib/format/file-rail";
+import { fileLine, groupFileStatus } from "@/lib/format/file-rail";
 import { deriveInitials } from "@/lib/format/initials";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
@@ -96,6 +96,6 @@ export function groupCardData(group: GroupDetailResponse): OgCardData {
     initials,
     chips,
     tagline: `${railLabel} · ON THE FLOOR`,
-    fileLine: fileLine(group.id, GROUP_FILE_STATUS[group.privacy]),
+    fileLine: fileLine(group.id, groupFileStatus(group)),
   };
 }

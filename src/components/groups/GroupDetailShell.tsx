@@ -48,7 +48,7 @@ import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import { ownNfts } from "@/lib/communities/nft-collection";
-import { fileNumber, GROUP_FILE_STATUS } from "@/lib/format/file-rail";
+import { fileNumber, groupFileStatus } from "@/lib/format/file-rail";
 import { kindTextColor } from "@/components/cards/kind-text-color";
 
 const KIND_RAIL_LABEL: Record<GroupDetailResponse["type"], string> = {
@@ -156,7 +156,7 @@ export function GroupDetailShell({
         kind={KIND_RAIL_LABEL[group.type]}
         subject={isCollection ? group.name.toUpperCase() : `@${group.slug.toUpperCase()}`}
         fileNumber={fileNumber(group.id)}
-        status={GROUP_FILE_STATUS[group.privacy]}
+        status={groupFileStatus(group)}
       />
 
       <DetailHeader

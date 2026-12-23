@@ -30,7 +30,7 @@ vi.mock("@/lib/api/card-endpoints", () => ({ getCardEntity: (...a: unknown[]) =>
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const { presentationName, presentationTitle, shortenName, PRESENTATION_NAME_MAX } = await import("@/lib/format");
-const { fileLine, fileNumber, entityFileStatus, GROUP_FILE_STATUS } = await import("@/lib/format/file-rail");
+const { fileLine, fileNumber, entityFileStatus, groupFileStatus } = await import("@/lib/format/file-rail");
 const { entityCardData } = await import("@/lib/og/entity-card-data");
 const { groupCardData } = await import("@/lib/og/group-card-data");
 const { buildEntityMetadata } = await import("@/lib/og/entity-metadata");
@@ -137,7 +137,11 @@ describe("the file line comes from the record, as the page's FileRail shows it",
     expect(entityFileStatus(false)).toBe("UNCLAIMED");
     expect(entityFileStatus(true)).toBe("OPEN");
     expect(fileLine(7357, "unclaimed")).toBe("FILE 7357 // UNCLAIMED");
-    expect(GROUP_FILE_STATUS).toEqual({ open: "OPEN", closed: "CLOSED", secret: "SECRET" });
+    for (const type of ["hall", "user", "validator", "system"] as const) {
+      expect((["open", "closed", "secret"] as const).map((privacy) => groupFileStatus({ type, privacy }))).toEqual(["OPEN", "CLOSED", "SECRET"]);
+    }
+    // Everyone reads an NFT collection's page, and nobody approves anyone.
+    expect(groupFileStatus({ type: "nft", privacy: "closed" })).toBe("OPEN");
   });
 
   const card = (over: Partial<Card>): Card =>
@@ -192,7 +196,7 @@ describe("the file line comes from the record, as the page's FileRail shows it",
 
   it("the pages and the cards read the same helper", () => {
     expect(read("src/components/entity/EntityProfile.tsx")).toContain("fileNumber={fileNumber(card.id)}\n        status={entityFileStatus(card.is_claimed)}");
-    expect(read("src/components/groups/GroupDetailShell.tsx")).toContain("fileNumber={fileNumber(group.id)}\n        status={GROUP_FILE_STATUS[group.privacy]}");
+    expect(read("src/components/groups/GroupDetailShell.tsx")).toContain("fileNumber={fileNumber(group.id)}\n        status={groupFileStatus(group)}");
     const image = read("src/lib/og/card-image.tsx");
     // The old fixed line was JSX: <span>FILE 0001 {"//"} OPEN</span>.
     expect(image).not.toMatch(/<span>FILE \d{4}/);

@@ -23,7 +23,7 @@
 import type { ReactNode } from "react";
 
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
-import { CommunitiesResultSummary, communitiesFailureCopy, type CountedNoun } from "@/components/communities/CommunitiesResults";
+import { COMMUNITIES_COUNTED, CommunitiesResultSummary, communitiesFailureCopy, type CountedNoun } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
 import { groupListHref, type GroupListPath } from "@/components/communities/group-list-url";
 import { HallsTabPanel, hallsFailureCopy } from "@/components/communities/HallsTabPanel";
@@ -75,7 +75,7 @@ function GroupsSearch({ q, path, chain, mineOnly, page, kind, lede, empty, count
     <>
       <CommunitiesResultSummary lede={lede} total={pagination?.total} q={q} counted={counted} />
       <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
-        <h2 id="community-results-heading" className="sr-only">Community results</h2>
+        <h2 id="community-results-heading" className="sr-only">{(counted ?? COMMUNITIES_COUNTED).results}</h2>
         <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
         {/* isPending, not isLoading: while the viewer is still unknown the
             read waits (useCommunitySearch), and a waiting query is pending
