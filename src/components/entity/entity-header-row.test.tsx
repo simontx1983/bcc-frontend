@@ -16,7 +16,7 @@ import { BUTTON_SIZE } from "@/components/ui/button-roles";
 import type { Card, CardMessaging, CardPermissions } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/v/anvil" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/v/anvil", useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/hooks/useViewerWatch", () => ({
   useViewerWatch: () => ({ watching: false, unknown: false, pending: false, error: null, toggle: vi.fn() }),
   WATCH_UNKNOWN_COPY: "Couldn't check whether you're watching this. Reload to try again.",

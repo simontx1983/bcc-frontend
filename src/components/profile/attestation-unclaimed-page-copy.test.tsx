@@ -8,12 +8,13 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-type Opts = { onError?: (err: unknown) => void };
+type Opts = { onError?: (err: unknown, sent: unknown) => void };
 const hookOpts: { cast: Opts | null; revoke: Opts | null } = { cast: null, revoke: null };
 
-// The mutation's `variables`, as React Query exposes them to the cluster
-// (read through a getter, so a test can set them before firing onError).
-const castVars: { current: unknown } = { current: undefined };
+// What was sent: React Query passes it to onError and exposes it as the
+// mutation's `variables`. A cast always has one; the default is a vouch.
+const A_VOUCH = { kind: "vouch", target_kind: "validator_card", target_id: 77 };
+const castVars: { current: unknown } = { current: A_VOUCH };
 const revokeVars: { current: unknown } = { current: undefined };
 
 vi.mock("@/hooks/useAttestations", () => ({
@@ -40,6 +41,7 @@ vi.mock("@/hooks/useAttestations", () => ({
     };
   },
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/profile/SlotHoldersPicker", () => ({
   SlotHoldersPicker: () => null,
 }));
@@ -52,7 +54,7 @@ const { ATTESTATION_COPY } = await import("@/lib/copy/trust-layer");
 
 afterEach(() => {
   cleanup();
-  castVars.current = undefined;
+  castVars.current = A_VOUCH;
   revokeVars.current = undefined;
 });
 
@@ -76,7 +78,7 @@ describe("AttestationActionCluster — bcc_not_found copy", () => {
     (kind) => {
       renderCluster(kind);
       fireEvent.click(screen.getByRole("button", { name: /vouch/i }));
-      act(() => hookOpts.cast?.onError?.(notFound()));
+      act(() => hookOpts.cast?.onError?.(notFound(), castVars.current));
       const alert = screen.getByRole("alert");
       expect(alert.textContent).toBe(ATTESTATION_COPY.unclaimed_page_target);
       expect(alert.textContent).toBe(
@@ -87,13 +89,13 @@ describe("AttestationActionCluster — bcc_not_found copy", () => {
 
   it("a member target keeps the original copy", () => {
     renderCluster("user_profile");
-    act(() => hookOpts.cast?.onError?.(notFound()));
+    act(() => hookOpts.cast?.onError?.(notFound(), castVars.current));
     expect(screen.getByRole("alert").textContent).toBe("We couldn't find that vouch.");
   });
 
   it("a revoke on a page target keeps the original copy", () => {
     renderCluster("validator_card");
-    act(() => hookOpts.revoke?.onError?.(notFound()));
+    act(() => hookOpts.revoke?.onError?.(notFound(), revokeVars.current));
     expect(screen.getByRole("alert").textContent).toBe("We couldn't find that vouch.");
   });
 });
@@ -117,7 +119,7 @@ describe("AttestationActionCluster — a failed VOUCH says 'vouch' (F-264 / F-57
   ])("%s reads %s", (code, copy) => {
     renderCluster("user_profile");
     castVars.current = { kind: "vouch", target_kind: "user_profile", target_id: 77 };
-    act(() => hookOpts.cast?.onError?.(fail(code)));
+    act(() => hookOpts.cast?.onError?.(fail(code), castVars.current));
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toBe(copy);
     expect(alert.textContent).not.toMatch(/attest/i);
@@ -139,7 +141,7 @@ describe("AttestationActionCluster — a failed BACK says 'back' / 'backing', ne
   ])("cast %s reads %s", (code, copy) => {
     renderCluster("user_profile");
     castVars.current = { kind: "stand_behind", target_kind: "user_profile", target_id: 77 };
-    act(() => hookOpts.cast?.onError?.(fail(code)));
+    act(() => hookOpts.cast?.onError?.(fail(code), castVars.current));
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toBe(copy);
     expect(alert.textContent).not.toMatch(/vouch|attest/i);
@@ -160,7 +162,7 @@ describe("AttestationActionCluster — a failed BACK says 'back' / 'backing', ne
       />,
     );
     revokeVars.current = 502;
-    act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked")));
+    act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked"), revokeVars.current));
     expect(screen.getByRole("alert").textContent).toBe("That backing was already revoked.");
     view.unmount();
 
@@ -174,7 +176,7 @@ describe("AttestationActionCluster — a failed BACK says 'back' / 'backing', ne
       />,
     );
     revokeVars.current = 501;
-    act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked")));
+    act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked"), revokeVars.current));
     expect(screen.getByRole("alert").textContent).toBe("That vouch was already revoked.");
   });
 });

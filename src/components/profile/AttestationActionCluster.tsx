@@ -57,7 +57,8 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
 import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_SIZE } from "@/components/ui/button-roles";
@@ -151,9 +152,16 @@ interface PickerState {
   releasingId: number | null;
   /** True during the retry-cast leg after a successful release. */
   retryingCast: boolean;
-  /** Latest error in the picker flow (revoke OR retry-cast). */
+  /** A failed release, or the limit still reached after one. */
   pickerError: BccApiError | null;
+  /** The row `pickerError` belongs to; null when that row is gone. */
+  errorHolderId: number | null;
+  /** Released, but the new backing failed: only that is still to do. */
+  released: { holderId: number; message: string } | null;
 }
+
+/** The release worked, the new backing didn't. A reason or "Try again." follows. */
+const RELEASED_NOT_BACKED = "Released, but your new backing wasn't saved.";
 
 const INITIAL_PICKER: PickerState = {
   open: false,
@@ -163,6 +171,8 @@ const INITIAL_PICKER: PickerState = {
   releasingId: null,
   retryingCast: false,
   pickerError: null,
+  errorHolderId: null,
+  released: null,
 };
 
 export function AttestationActionCluster(props: AttestationActionClusterProps) {
@@ -188,6 +198,18 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const [reportOpen, setReportOpen] = useState(false);
   const noteId = useId();
 
+  // The pages that hold this cluster are server-rendered, so
+  // `viewer_attestation` only changes when the page is read again. Until the
+  // refreshed page is there the button stays busy; without the refresh it
+  // fell back to VOUCH, as if nothing had been saved.
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const [refreshingKind, setRefreshingKind] = useState<AttestationKind | null>(null);
+  const refreshPage = (kind: AttestationKind | null) => {
+    setRefreshingKind(kind);
+    startRefresh(() => router.refresh());
+  };
+
   // Ref-flag the picker-driven release + retry-cast flow so the
   // global mutation onError handlers don't double-handle errors
   // that the picker's try/catch is already surfacing. Read on the
@@ -195,12 +217,11 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const inPickerFlow = useRef(false);
 
   const castMutation = useCastAttestation({
-    onSuccess: () => {
+    onSuccess: (_data, request) => {
+      refreshPage(request.kind);
       if (inPickerFlow.current) {
         // Retry-cast succeeded inside picker — close the dialog
-        // quietly. The cluster's own viewer_attestation prop will
-        // re-flow via the broad invalidate that useCastAttestation
-        // already triggers on `status === "created"`.
+        // quietly. The refreshed page carries the new state.
         inPickerFlow.current = false;
         setPicker(INITIAL_PICKER);
         setErrorText(null);
@@ -208,7 +229,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       }
       setErrorText(null);
     },
-    onError: (err) => {
+    onError: (err, request) => {
       if (inPickerFlow.current) {
         // mutateAsync's catch block in handleReleaseAndRetry handles
         // this — don't double-surface.
@@ -219,19 +240,20 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       // server's slot_holders[] payload feeds the dialog directly.
       const isBandwidthExhausted =
         err.code === "bcc_attestation_bandwidth_exhausted" &&
-        castMutation.variables?.kind === "stand_behind";
+        request.kind === "stand_behind";
       if (isBandwidthExhausted) {
         const data = parseBandwidthExhaustedData(err.data);
-        const pending = castMutation.variables ?? null;
-        if (data !== null && pending !== null) {
+        if (data !== null) {
           setPicker({
             open: true,
             holders: data.slot_holders,
             slotsTotal: data.slots_total,
-            pendingCast: pending,
+            pendingCast: request,
             releasingId: null,
             retryingCast: false,
             pickerError: null,
+            errorHolderId: null,
+            released: null,
           });
           setErrorText(null);
           return;
@@ -240,42 +262,46 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       setErrorText(
         humanizeAttestationError(err, {
           pageTargetCast: targetKind !== undefined && targetKind !== "user_profile",
-          kind: castMutation.variables?.kind,
+          kind: request.kind,
         }),
       );
     },
   });
+  const kindOf = (attestationId: number | undefined): AttestationKind | undefined =>
+    attestationId === undefined
+      ? undefined
+      : attestationId === props.viewerAttestation?.stand_behind?.id
+        ? "stand_behind"
+        : attestationId === props.viewerAttestation?.vouch?.id
+          ? "vouch"
+          : undefined;
   const revokeMutation = useRevokeAttestation({
-    onSuccess: () => {
+    onSuccess: (_data, attestationId) => {
       if (!inPickerFlow.current) {
         setErrorText(null);
+        refreshPage(kindOf(attestationId) ?? null);
       }
     },
-    onError: (err) => {
+    onError: (err, attestationId) => {
       if (inPickerFlow.current) {
         return;
       }
-      const revokedId = revokeMutation.variables;
-      const kind: AttestationKind | undefined =
-        revokedId !== undefined && revokedId === props.viewerAttestation?.stand_behind?.id
-          ? "stand_behind"
-          : revokedId !== undefined && revokedId === props.viewerAttestation?.vouch?.id
-            ? "vouch"
-            : undefined;
-      setErrorText(humanizeAttestationError(err, { pageTargetCast: false, kind }));
+      setErrorText(
+        humanizeAttestationError(err, { pageTargetCast: false, kind: kindOf(attestationId) }),
+      );
     },
   });
 
   const handleReleaseAndRetry = async (holderId: number) => {
-    if (picker.pendingCast === null) {
+    if (picker.pendingCast === null || inPickerFlow.current) {
       return;
     }
-    const pendingCast = picker.pendingCast;
     setPicker((s) => ({
       ...s,
       releasingId: holderId,
       retryingCast: false,
       pickerError: null,
+      errorHolderId: null,
     }));
     inPickerFlow.current = true;
     try {
@@ -286,19 +312,51 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         ...s,
         releasingId: null,
         pickerError: err as BccApiError,
+        errorHolderId: holderId,
       }));
       return;
     }
-    setPicker((s) => ({ ...s, retryingCast: true }));
+    await castIntoFreePlace(holderId);
+  };
+
+  // The second half on its own: a release that worked is never sent again.
+  const castIntoFreePlace = async (holderId: number) => {
+    const pendingCast = picker.pendingCast;
+    if (pendingCast === null) {
+      return;
+    }
+    inPickerFlow.current = true;
+    setPicker((s) => ({ ...s, releasingId: holderId, retryingCast: true, released: null }));
     try {
       await castMutation.mutateAsync(pendingCast);
       // castMutation.onSuccess closes the picker.
-    } catch (err) {
+    } catch (caught) {
+      const err = caught as BccApiError;
       inPickerFlow.current = false;
+      if (err.code === "bcc_attestation_bandwidth_exhausted") {
+        // The free place was taken meanwhile (another tab): choose again.
+        const data = parseBandwidthExhaustedData(err.data);
+        setPicker((s) => ({
+          ...s,
+          holders: data?.slot_holders ?? s.holders.filter((h) => h.id !== holderId),
+          slotsTotal: data?.slots_total ?? s.slotsTotal,
+          releasingId: null,
+          retryingCast: false,
+          pickerError: err,
+          errorHolderId: null,
+        }));
+        return;
+      }
+      const reason = humanizeAttestationError(err, {
+        pageTargetCast: targetKind !== undefined && targetKind !== "user_profile",
+        kind: "stand_behind",
+        fallback: "Try again.",
+      });
       setPicker((s) => ({
         ...s,
+        releasingId: null,
         retryingCast: false,
-        pickerError: err as BccApiError,
+        released: { holderId, message: `${RELEASED_NOT_BACKED} ${reason}` },
       }));
     }
   };
@@ -353,13 +411,15 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const isVouchPending =
     (castMutation.isPending && castMutation.variables?.kind === "vouch") ||
     (revokeMutation.isPending &&
-      revokeMutation.variables === props.viewerAttestation?.vouch?.id);
+      revokeMutation.variables === props.viewerAttestation?.vouch?.id) ||
+    (refreshing && refreshingKind === "vouch");
   const isStandBehindPending =
     (castMutation.isPending &&
       castMutation.variables?.kind === "stand_behind") ||
     (revokeMutation.isPending &&
       revokeMutation.variables ===
-        props.viewerAttestation?.stand_behind?.id);
+        props.viewerAttestation?.stand_behind?.id) ||
+    (refreshing && refreshingKind === "stand_behind");
 
   const actions: ClusterAction[] = [];
   if (props.canVouch !== undefined) {
@@ -476,7 +536,14 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         releasingHolderId={picker.releasingId}
         retryingCast={picker.retryingCast}
         error={picker.pickerError}
+        errorHolderId={picker.errorHolderId}
+        released={picker.released}
         onRelease={handleReleaseAndRetry}
+        onRetryCast={() =>
+          picker.released !== null && !inPickerFlow.current
+            ? castIntoFreePlace(picker.released.holderId)
+            : undefined
+        }
         onDismiss={handleDismissPicker}
       />
 
@@ -723,7 +790,11 @@ const ATTESTATION_WORDS: Record<
 
 function humanizeAttestationError(
   err: BccApiError,
-  { pageTargetCast, kind }: { pageTargetCast: boolean; kind?: AttestationKind | undefined } = {
+  {
+    pageTargetCast,
+    kind,
+    fallback,
+  }: { pageTargetCast: boolean; kind?: AttestationKind | undefined; fallback?: string } = {
     pageTargetCast: false,
   },
 ): string {
@@ -754,6 +825,6 @@ function humanizeAttestationError(
         : `We couldn't find that ${w.noun}.`,
       bcc_forbidden: `You can only change your own ${w.plural}.`,
     },
-    `Couldn't update your ${w.noun}. Try again.`,
+    fallback ?? `Couldn't update your ${w.noun}. Try again.`,
   );
 }
