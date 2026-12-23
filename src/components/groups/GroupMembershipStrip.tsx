@@ -8,7 +8,9 @@
  *
  * Action precedence (matches GroupsPanel exactly per §A4 / §N7):
  *   1. permissions.can_leave.allowed → LEAVE button
- *   2. permissions.can_join.allowed  → JOIN button
+ *   2. permissions.can_join.allowed  → JOIN button; on an NFT holder or
+ *      delegator group (`verify_on_join`) CHECK & JOIN, or connecting a
+ *      wallet first when none is linked on the group's chain
  *   3. F-272 closed / secret groups (v1.132), from the server's
  *      `viewer_membership.status` + `permissions.can_request_join`:
  *      invited → ACCEPT / DECLINE; requested → CANCEL REQUEST;
@@ -121,10 +123,9 @@ export function humanizeMembershipError(
           ? "Owners can't leave their own community. Hand off ownership first."
           : // A join's bcc_permission_denied is "doesn't hold it", but also
             // admin approval required, invite-only and a moderator's
-            // removal (§4.7.1 / §4.7.3). The holder route sends no
-            // reason_code for them; the plain join's removal carries
-            // `opt_out_active` (bcc-trust #979, F-662), which this map does
-            // not branch on yet, so the line stays one true of all four.
+            // removal (§4.7.1 / §4.7.3). A removal carries `opt_out_active`,
+            // which this map does not branch on yet, so the line stays one
+            // true of all four.
             // "Requirements … yet" was untrue for the last three.
             `You can't join this ${noun} right now.`,
       ...(verb === "join"
@@ -347,11 +348,11 @@ function MembershipBody({ group, onActionStart, onActionError }: MembershipBodyP
   if (requestHint !== null && reasonCode(permissions, "can_request_join") === "cooldown") {
     return <UnlockHint hint={requestHint} />;
   }
-  // NFT holder group, authenticated non-member, server couldn't pre-confirm
-  // ownership (the detail view-model never runs a live on-chain check at
-  // page-load — RPC cost). Instead of a dead LOCKED badge, offer a
-  // CHECK & JOIN button that fires the canonical eligibility round-trip
-  // (POST /me/holder-groups/:id/join). Gated on `not_eligible` specifically
+  // NFT holder group whose join the server does not offer. A signed-in
+  // non-member normally gets `verify_on_join` (allowed, so JoinAction above);
+  // `not_eligible` is what a server from before F-359 sends, and a group with
+  // no usable gate config. The same CHECK & JOIN answers it, instead of a dead
+  // LOCKED badge. Gated on `not_eligible` specifically
   // so the anonymous `auth_required` gate still falls through to the
   // sign-in hint, and non-NFT gates (trust_threshold / invite_only /
   // requires_approval) keep their verbatim LOCKED hint.
@@ -440,8 +441,10 @@ interface ActionDispatchProps {
 function JoinAction({ group, onActionStart, onActionError }: ActionDispatchProps) {
   const handlers = { onActionStart, onActionError };
   switch (group.type) {
+    // The page's "allowed" is `verify_on_join`: the server hasn't looked at a
+    // wallet yet, so a viewer may still need to connect one (F-359).
     case "nft":
-      return <HolderJoinButton groupId={group.id} {...handlers} />;
+      return <HolderEligibilityCheck group={group} {...handlers} />;
     case "validator":
       return <ValidatorEligibilityCheck group={group} {...handlers} />;
     case "hall":
@@ -483,45 +486,19 @@ function useRefreshOnSuccess(): () => void {
   };
 }
 
-function HolderJoinButton({ groupId, onActionStart, onActionError }: ActionButtonProps) {
-  const mutation = useJoinHolderGroupMutation(useMembershipHandlers(onActionError));
-  const errorMessage = mutation.error
-    ? humanizeMembershipError(mutation.error, "join", "group")
-    : null;
-  return (
-    <ActionRow primaryCopy="Join the group to read its feed and post inside it.">
-      <GroupActionButton
-        groupId={groupId}
-        label="JOIN"
-        pendingLabel="JOINING…"
-        isPending={mutation.isPending}
-        errorMessage={errorMessage}
-        touchTarget
-        onClick={() => {
-          mutation.reset();
-          onActionStart("joining");
-          mutation.mutate(groupId);
-        }}
-      />
-    </ActionRow>
-  );
-}
-
 /**
- * CHECK & JOIN — for an NFT holder group the viewer isn't yet a confirmed
- * holder of. Fires the same join mutation as HolderJoinButton (the endpoint
- * is join-if-eligible: it runs the live on-chain ownership check and joins
- * the user when they qualify, or returns a collection-aware 403 when they
- * don't). Unlike HolderJoinButton it does NOT set the optimistic "joining"
- * intent: success here is genuinely uncertain, and flipping the pill to
+ * CHECK & JOIN — every NFT holder group join on this page. The endpoint is
+ * join-if-eligible: it runs the live on-chain ownership check and joins the
+ * user when they qualify, or returns a collection-aware 403 when they
+ * don't. Unlike the Hall and plain joins it does NOT set the optimistic
+ * "joining" intent: success here is genuinely uncertain, and flipping the pill to
  * MEMBER then snapping back on a not-eligible 403 would read as "joined then
  * kicked". The pill resolves from server truth — MEMBER only after
  * router.refresh() lands on a successful join.
  */
 function HolderEligibilityCheck({ group, onActionStart, onActionError }: ActionDispatchProps) {
   void onActionStart; // intentionally unused — no optimistic flip on a speculative check
-  const onSuccess = useRefreshOnSuccess();
-  const join = useJoinHolderGroupMutation({ onSuccess, onError: onActionError });
+  const join = useJoinHolderGroupMutation(useMembershipHandlers(onActionError));
   return (
     <EligibilityCheck
       group={group}
@@ -530,12 +507,10 @@ function HolderEligibilityCheck({ group, onActionStart, onActionError }: ActionD
       fallbackHint="Hold an NFT from this collection to join."
       humanizeJoinError={(err) => humanizeMembershipError(err, "join", "group")}
       // F-317 M-gr1: only the "doesn't hold it" answer, bcc_permission_denied
-      // (§4.7.1). It used to show for every code but a rate limit: a
-      // suspension, a provider outage, an unsupported chain. A moderator's
-      // eviction shares that code with no reason_code on the holder route
-      // (the delegator route has one), so it still shows there; a backend
-      // reason_code would let this drop it too.
-      offerAnotherWallet={(err) => err.code === "bcc_permission_denied"}
+      // (§4.7.1). Never a suspension, a provider outage or an unsupported
+      // chain, and never a moderator's removal, which shares that code and
+      // carries `opt_out_active`: another wallet changes none of them.
+      offerAnotherWallet={(err) => err.code === "bcc_permission_denied" && !isJoinCooldown(err)}
     />
   );
 }
