@@ -126,7 +126,7 @@ describe("two quick changes", () => {
 describe("the screen ends on what the server has", () => {
   it("an old read that arrives late doesn't put back the old value", async () => {
     await open();
-    let release = (_: MyPrivacySettings) => {};
+    let release: (settings: MyPrivacySettings) => void = () => {};
     const old = { ...stored };
     await flip(REVIEWS, 1);
     api.getMyPrivacy.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
