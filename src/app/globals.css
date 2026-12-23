@@ -782,6 +782,34 @@
   }
 }
 
+/* R6: iOS Safari zooms the page into a focused field whose text is under
+   16px, and leaves it zoomed. So a field has 16px text where touch is the
+   main pointer; computers keep each field's own size. The type plus the
+   :not() class beats any single size class (`text-sm`, `bcc-mono`), without
+   `!important`: an inline size still wins. `.text-2xl` is the title and name
+   fields, which are larger on purpose. phone-field-text-size.test.ts holds
+   this together. */
+@media (pointer: coarse) {
+  input:not(.text-2xl),
+  select:not(.text-2xl),
+  textarea:not(.text-2xl) {
+    font-size: 16px;
+  }
+
+  /* Bigger text makes a field's natural width bigger, and in a row it would
+     push past a narrow screen: let it shrink. :where() weighs nothing, so
+     any width class still decides. */
+  :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-width: 0;
+  }
+
+  /* The header search's filter keeps the width it had at its small size;
+     without this it takes half of the box to type in. */
+  .bcc-search select {
+    max-width: 132px;
+  }
+}
+
 /* ========================================================================
    APP SHELL — the fixed 100vh container that holds all columns
    ======================================================================== */
@@ -4498,7 +4526,7 @@
 .bcc-ldg-fh { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; flex-wrap: wrap; }
 .bcc-ldg-fh-live {
   display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono), monospace; font-size: 11px;
-  letter-spacing: 0.16em; text-transform: uppercase; color: var(--bcc-trust-trusted);
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--bcc-success);
 }
 .bcc-ldg-fh-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--bcc-trust-trusted); box-shadow: 0 0 8px var(--bcc-trust-trusted); animation: bcc-ldg-blink 1.4s infinite; }
 .bcc-ldg-fh-rule { flex: 1; height: 1px; background: var(--bcc-border-light); min-width: 40px; }
