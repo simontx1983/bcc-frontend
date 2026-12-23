@@ -63,11 +63,21 @@ export const USER_FOLLOWERS_QUERY_KEY_ROOT = ["users", "followers"] as const;
 export const USER_FOLLOWING_QUERY_KEY_ROOT = ["users", "following"] as const;
 export const USER_ENDORSEMENTS_QUERY_KEY_ROOT = ["users", "endorsements"] as const;
 
+/**
+ * While another page of the same member's list loads, the one on screen
+ * stays. Never another member's: that may be a list this viewer may not see.
+ */
+function previousPageOf(handle: string) {
+  return <T>(previous: T | undefined, previousQuery: { queryKey: QueryKey } | undefined): T | undefined =>
+    previousQuery?.queryKey[2] === handle ? previous : undefined;
+}
+
 export function useUserReviews(handle: string, page: number = 1) {
   return useQuery<UserReviewsResponse, BccApiError>({
     queryKey: [...USER_REVIEWS_QUERY_KEY_ROOT, handle, page],
     queryFn: ({ signal }) =>
       getUserReviews({ handle, page, perPage: DEFAULT_PER_PAGE }, signal),
+    placeholderData: previousPageOf(handle),
     retry: retryUnlessProfilePrivate,
     enabled: handle !== "",
     staleTime: 30_000,
@@ -79,6 +89,7 @@ export function useUserDisputes(handle: string, page: number = 1) {
     queryKey: [...USER_DISPUTES_QUERY_KEY_ROOT, handle, page],
     queryFn: ({ signal }) =>
       getUserDisputes({ handle, page, perPage: DEFAULT_PER_PAGE }, signal),
+    placeholderData: previousPageOf(handle),
     retry: retryUnlessProfilePrivate,
     enabled: handle !== "",
     staleTime: 30_000,

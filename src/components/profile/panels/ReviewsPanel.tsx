@@ -11,11 +11,16 @@
  * subject_handle (handle-less account) — the ON @… link is suppressed
  * rather than rendering a bare "ON @".
  *
- * Lazy-fetches via useUserReviews on mount.
+ * Lazy-fetches via useUserReviews on mount, twenty at a time.
  */
 
-import { type ReactNode, useState } from "react";
+import type { Route } from "next";
+import Link from "next/link";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { usePanelPager, usePanelPaging } from "@/components/profile/panels/panel-paging";
+import { PANEL_LOAD_MORE } from "@/components/ui/PanelParts";
 import { useUserReviews } from "@/hooks/useUserActivity";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
@@ -35,20 +40,34 @@ interface ReviewsPanelProps {
 const INITIAL_VISIBLE_REVIEWS = 5;
 
 export function ReviewsPanel({ handle, isSelf = false }: ReviewsPanelProps) {
-  const query = useUserReviews(handle);
+  const paging = usePanelPaging(handle);
+  const query = useUserReviews(handle, paging.page);
+  const { topRef, isBusy, pager } = usePanelPager(paging, query);
+  const [expanded, setExpanded] = useState(false);
+  // NEXT would step over the rows still folded away on this page.
+  const isFolded = !expanded && (query.data?.items.length ?? 0) > INITIAL_VISIBLE_REVIEWS;
 
-  if (query.isPending) {
-    return (
-      <article className="bcc-panel">
-        <Header />
-        <div className="py-8 text-center">
-          <p className="bcc-mono text-bcc-text-secondary">Loading reviews…</p>
-        </div>
-      </article>
-    );
-  }
+  // One frame for every state, so the page buttons keep their place in it,
+  // and with it the focus.
+  const frame = (body: ReactNode) => (
+    <article ref={topRef} tabIndex={-1} className="bcc-panel scroll-mt-24">
+      <Header />
+      {body}
+      {isFolded ? null : pager}
+    </article>
+  );
+  const loading = (
+    <div className="py-8 text-center">
+      <p className="bcc-mono text-bcc-text-secondary">Loading reviews…</p>
+    </div>
+  );
 
-  const failure = query.isError ? (
+  if (query.isPending) return frame(loading);
+
+  // No rows although the server counts some on this page: a read that went
+  // wrong on its side, not a member without reviews.
+  const missing = query.data?.items.length === 0 && query.data.pagination.total > 0;
+  const failure = query.isError || missing ? (
     <ProfileReadFailure
       error={query.error}
       /* §γ — copy is keyed on err.code; never render err.message. */
@@ -70,21 +89,17 @@ export function ReviewsPanel({ handle, isSelf = false }: ReviewsPanelProps) {
   // refresh failed with the reviews already on screen, and erased them. A
   // refused refresh keeps the old whole-panel state rather than stale rows.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
-    return (
-      <article className="bcc-panel">
-        <Header />
-        {failure}
-      </article>
-    );
+    return frame(failure);
   }
+  // The rows are of the page before; without any there is nothing to keep.
+  if (missing) return frame(isBusy ? loading : failure);
 
   // A failed REFRESH keeps what loaded; the recovery sits under the header.
   const notice = query.isRefetchError ? <div>{failure}</div> : null;
 
   if (query.data.hidden) {
-    return (
-      <article className="bcc-panel">
-        <Header />
+    return frame(
+      <>
         {notice}
         <div className="py-8 text-center">
           <p
@@ -103,11 +118,20 @@ export function ReviewsPanel({ handle, isSelf = false }: ReviewsPanelProps) {
             page. Their grades still inform the trust system.
           </p>
         </div>
-      </article>
+      </>,
     );
   }
 
-  return <ReviewsPanelStatic reviews={query.data.items} notice={notice} isSelf={isSelf} />;
+  return frame(
+    <ReviewsPanelStatic
+      reviews={query.data.items}
+      notice={notice}
+      isSelf={isSelf}
+      isBusy={isBusy}
+      expanded={expanded}
+      onExpand={() => setExpanded(true)}
+    />,
+  );
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -119,14 +143,28 @@ function ReviewsPanelStatic({
   reviews,
   notice,
   isSelf,
+  isBusy,
+  expanded,
+  onExpand,
 }: {
   reviews: MemberReview[];
   isSelf: boolean;
+  /** Another page is on its way; these rows are of the one before. */
+  isBusy: boolean;
+  /** Every row of a page shows, not only the first five. */
+  expanded: boolean;
+  onExpand: () => void;
   /** A failed-refresh notice. While present, the empty state is withheld:
    *  "no reviews" is a claim a failed read does not support. */
   notice: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  // SHOW MORE goes away when pressed, so the focus goes to the first row it
+  // brought.
+  const firstUnfolded = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (expanded) firstUnfolded.current?.focus({ preventScroll: true });
+  }, [expanded]);
+
   const visible = expanded
     ? reviews
     : reviews.slice(0, INITIAL_VISIBLE_REVIEWS);
@@ -134,24 +172,27 @@ function ReviewsPanelStatic({
   const showCap = hiddenCount > 0 && !expanded;
 
   return (
-    <article className="bcc-panel">
-      <Header />
+    <>
       {notice}
 
       {reviews.length === 0 ? (
         notice === null ? <ReviewsEmpty isSelf={isSelf} /> : null
       ) : (
-        <ul className="mt-3 border-t border-bcc-border">
-          {visible.map((review) => (
+        <ul
+          aria-busy={isBusy || undefined}
+          className={`mt-3 border-t border-bcc-border${isBusy ? " opacity-60" : ""}`}
+        >
+          {visible.map((review, at) => (
             <li
               key={review.id}
+              {...(at === INITIAL_VISIBLE_REVIEWS ? { ref: firstUnfolded, tabIndex: -1 } : {})}
               className="grid grid-cols-[62px_1fr] gap-4 border-b border-bcc-border py-4 last:border-b-0 last:pb-0"
             >
               <span className="bcc-grade">{review.grade}</span>
               <div>
                 <div
                   className="bcc-mono text-bcc-text-secondary"
-                  style={{ fontSize: "9px", letterSpacing: "0.18em", marginBottom: "2px" }}
+                  style={{ fontSize: "10px", letterSpacing: "0.18em", marginBottom: "2px" }}
                 >
                   {review.scope_label}
                 </div>
@@ -159,25 +200,38 @@ function ReviewsPanelStatic({
                   className="bcc-stencil text-bcc-text"
                   style={{ fontSize: "17px", letterSpacing: "0.02em", lineHeight: 1.1 }}
                 >
-                  {review.subject}
+                  {/* Only a member's address follows from the row. For a
+                      page the server doesn't say which kind it is. */}
+                  {review.scope_label === "MEMBER" && review.subject_handle !== "" ? (
+                    <Link
+                      href={`/u/${encodeURIComponent(review.subject_handle)}` as Route}
+                      className={`${HIT_AREA_44} hover:underline`}
+                    >
+                      {review.subject}
+                    </Link>
+                  ) : (
+                    review.subject
+                  )}
                 </div>
-                <p
-                  className="font-serif italic text-bcc-text"
-                  style={{
-                    fontSize: "13.5px",
-                    lineHeight: 1.45,
-                    marginTop: "6px",
-                    display: "-webkit-box",
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden",
-                  }}
-                >
-                  &ldquo;{review.text}&rdquo;
-                </p>
+                {review.text !== "" && (
+                  <p
+                    className="font-serif italic text-bcc-text"
+                    style={{
+                      fontSize: "13.5px",
+                      lineHeight: 1.45,
+                      marginTop: "6px",
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }}
+                  >
+                    &ldquo;{review.text}&rdquo;
+                  </p>
+                )}
                 <div
                   className="bcc-mono mt-2 flex flex-wrap gap-3 text-bcc-text-secondary"
-                  style={{ fontSize: "9px", letterSpacing: "0.14em" }}
+                  style={{ fontSize: "10px", letterSpacing: "0.14em" }}
                 >
                   {review.subject_handle !== "" && (
                     <span>
@@ -195,9 +249,8 @@ function ReviewsPanelStatic({
             <li className="border-t border-bcc-border pt-3 text-center">
               <button
                 type="button"
-                onClick={() => setExpanded(true)}
-                className="bcc-mono text-bcc-text-safety hover:underline"
-                style={{ fontSize: "10px", letterSpacing: "0.18em" }}
+                onClick={onExpand}
+                className={PANEL_LOAD_MORE}
                 aria-expanded={false}
               >
                 SHOW {hiddenCount} MORE →
@@ -206,7 +259,7 @@ function ReviewsPanelStatic({
           )}
         </ul>
       )}
-    </article>
+    </>
   );
 }
 
