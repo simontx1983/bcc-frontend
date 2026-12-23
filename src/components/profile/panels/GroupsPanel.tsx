@@ -30,8 +30,11 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
+import type { Route } from "next";
+import Link from "next/link";
 
 import { GroupActionButton } from "@/components/groups/GroupActionButton";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { HolderLeaveConfirm, ValidatorLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
 import { useJoinHolderGroupMutation } from "@/hooks/useHolderGroups";
@@ -149,7 +152,7 @@ function GroupRow({ item }: { item: UserGroupItem }) {
       <div className="min-w-0 flex flex-col gap-1">
         <div
           className="bcc-mono uppercase text-bcc-text-secondary"
-          style={{ fontSize: "9px", letterSpacing: "0.18em" }}
+          style={{ fontSize: "10px", letterSpacing: "0.18em" }}
         >
           {item.type_label}
         </div>
@@ -157,11 +160,17 @@ function GroupRow({ item }: { item: UserGroupItem }) {
           className="bcc-stencil text-bcc-text"
           style={{ fontSize: "17px", letterSpacing: "0.02em", lineHeight: 1.1 }}
         >
-          {item.name}
+          {/* Every kind has its page there, Halls included. */}
+          <Link
+            href={`/communities/${encodeURIComponent(item.slug)}` as Route}
+            className={`${HIT_AREA_44} hover:underline`}
+          >
+            {item.name}
+          </Link>
         </div>
         <div
           className="bcc-mono mt-2 flex flex-wrap items-center gap-3 text-bcc-text-secondary"
-          style={{ fontSize: "9px", letterSpacing: "0.14em" }}
+          style={{ fontSize: "10px", letterSpacing: "0.14em" }}
         >
           <span>
             {item.member_count.toLocaleString()} MEMBER{item.member_count === 1 ? "" : "S"}
