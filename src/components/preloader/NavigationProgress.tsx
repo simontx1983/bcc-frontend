@@ -30,7 +30,6 @@ export function NavigationProgress() {
   const [state, setState] = useState<NavState>("idle");
   const prevPath     = useRef(pathname);
   const safetyTimer  = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const completeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // ── Detect navigation completion ──────────────────────────────────
   useEffect(() => {
@@ -40,9 +39,17 @@ export function NavigationProgress() {
     if (state === "loading") {
       clearTimeout(safetyTimer.current);
       setState("completing");
-      completeTimer.current = setTimeout(() => setState("idle"), 500);
     }
   }, [pathname, state]);
+
+  // The fade-out. Its timer belongs to the state, not to the page: a second
+  // change of page (back pressed quickly, a redirect) used to cancel it, and
+  // the logo stayed over the page until the next link was pressed.
+  useEffect(() => {
+    if (state !== "completing") return;
+    const done = setTimeout(() => setState("idle"), 500);
+    return () => clearTimeout(done);
+  }, [state]);
 
   // ── Detect navigation start (link click) ──────────────────────────
   useEffect(() => {
@@ -67,7 +74,6 @@ export function NavigationProgress() {
       if (targetPath === pathname) return; // same page, skip
 
       clearTimeout(safetyTimer.current);
-      clearTimeout(completeTimer.current);
       setState("loading");
 
       // Safety: clear after 10s if navigation stalls or is cancelled
@@ -78,7 +84,6 @@ export function NavigationProgress() {
     return () => {
       document.removeEventListener("click", onLinkClick, { capture: true });
       clearTimeout(safetyTimer.current);
-      clearTimeout(completeTimer.current);
     };
   }, [pathname]);
 
