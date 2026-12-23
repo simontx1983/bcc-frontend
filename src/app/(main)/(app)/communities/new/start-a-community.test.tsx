@@ -87,7 +87,7 @@ describe("the rules", () => {
 
   it("says what is fixed for good, and promises no later editing", () => {
     render(ui());
-    expect(rules().getByText("The name, description, chain tag and privacy can't be changed later.")).toBeVisible();
+    expect(rules().getByText("You can't change the name, description, chain tag or privacy yourself later.")).toBeVisible();
     expect(document.body.textContent).not.toMatch(/rename|edit later/i);
   });
 

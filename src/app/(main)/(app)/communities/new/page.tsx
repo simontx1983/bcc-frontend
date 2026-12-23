@@ -234,7 +234,7 @@ export default function CreateCommunityPage() {
           <li>{STANDING_RULE}</li>
           <li>Your rank sets how many communities you can own.</li>
           <li>{COOLDOWN_RULE}</li>
-          <li>The name, description, chain tag and privacy can&apos;t be changed later.</li>
+          <li>You can&apos;t change the name, description, chain tag or privacy yourself later.</li>
         </ul>
         {showSignIn ? (
           <Link href={signIn.href} onClick={signIn.onClick} className={`${BUTTON_ROLE.primary} mt-6`}>
