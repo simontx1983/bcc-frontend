@@ -330,4 +330,53 @@ describe("inviting", () => {
     await waitFor(() => expect(api.revokeGroupInvite).toHaveBeenCalledWith(52, 150));
     expect(await screen.findByText("No outstanding invitations.")).toBeInTheDocument();
   });
+
+  /** Invite Kim from the search, then press REVOKE in the list below it. */
+  async function inviteThenRevoke({ succeeds }: { succeeds: boolean }) {
+    const LEE = person(151, "fitterlee", "Lee Fitter", { invited_at: "2026-11-16T09:00:00Z" });
+    api.useMembers.mockReturnValue(
+      searchResults([
+        { id: 150, handle: "welderkim", name: "Kim Welder" },
+        { id: 151, handle: "fitterlee", name: "Lee Fitter" },
+      ]),
+    );
+    api.inviteToGroup.mockImplementation((_group: number, userId: number) => Promise.resolve(decided("invited", userId)));
+    let waiting = [INVITE, LEE];
+    api.getGroupInvites.mockImplementation(() => Promise.resolve(page(waiting)));
+    withClient(<GroupMembershipAdmin group={secretGroup()} />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "it" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Invite Kim Welder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite Lee Fitter" }));
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Lee Fitter" })).toBeDisabled();
+    api.revokeGroupInvite.mockImplementation(() => {
+      if (!succeeds) return Promise.reject(new BccApiError("bcc_unavailable", "raw", 503, null));
+      waiting = [LEE];
+      return Promise.resolve(decided("none", 150));
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" }));
+    await waitFor(() => expect(api.revokeGroupInvite).toHaveBeenCalledWith(52, 150));
+  }
+
+  it("after REVOKE that person can be invited again at once; the others stay INVITED", async () => {
+    await inviteThenRevoke({ succeeds: true });
+
+    const again = await screen.findByRole("button", { name: "Invite Kim Welder" });
+    expect(again).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Invited Lee Fitter" })).toBeDisabled();
+    // Emptied in between, or the second invitation would be spoken by no one.
+    expect(screen.queryByText(/^Invitation sent to/)).toBeNull();
+
+    fireEvent.click(again);
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(api.inviteToGroup.mock.calls).toEqual([[52, 150], [52, 151], [52, 150]]);
+    expect(screen.getByText("Invitation sent to Kim Welder.")).toHaveAttribute("role", "status");
+  });
+
+  it("a REVOKE that fails keeps the person INVITED", async () => {
+    await inviteThenRevoke({ succeeds: false });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing changed — try again.");
+    expect(screen.getByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Invite Kim Welder" })).toBeNull();
+  });
 });

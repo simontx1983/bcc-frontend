@@ -59,7 +59,6 @@ export const STATIC_PATHS: readonly Route[] = [
   "/explore/validators",
   "/explore/validator-communities",
   "/explore/creators",
-  "/explore/creators/groups",
   "/explore/projects",
   "/communities",
   "/members",

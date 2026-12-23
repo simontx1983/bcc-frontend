@@ -127,7 +127,7 @@ describe("H1 — closing while a request is in flight", () => {
   it("a successful link refreshes the wallet list and profile badges", async () => {
     const spy = vi.spyOn(client, "invalidateQueries");
     fireEvent.click(await toSignStep());
-    await screen.findByText(/is yours\./);
+    await screen.findByText(/is claimed\./);
     const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
     expect(keys).toEqual(expect.arrayContaining(['["me","wallets"]', '["user"]', '["users"]']));
   });
@@ -175,7 +175,7 @@ describe("H3 — focus and announcements", () => {
 
   it("success is announced as a status and focus lands on it", async () => {
     fireEvent.click(await toSignStep());
-    const heading = await screen.findByRole("heading", { name: /is yours\./ });
+    const heading = await screen.findByRole("heading", { name: /is claimed\./ });
     await act(async () => undefined);
     expect(document.activeElement).toBe(heading);
     expect(heading.closest('[role="status"]')).not.toBeNull();

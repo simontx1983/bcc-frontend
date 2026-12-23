@@ -83,7 +83,6 @@ describe("Explore results have a section level between the page and card heading
   it.each([
     ["/explore/validators", null, "Validator results"],
     ["/explore/projects", "project", "Project results"],
-    ["/explore/creators", "creator", "NFT collection results"],
   ] as const)("%s keeps a named section in every result state", (path, kind, label) => {
     explore.pathname = path;
     const page = () => kind === null ? <ValidatorDirectoryPage /> : <KindDirectoryPage kind={kind} />;

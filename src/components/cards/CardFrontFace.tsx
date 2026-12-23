@@ -448,7 +448,7 @@ function Nameplate({
   // reads as broken UI, so the kicker is suppressed until they pick one.
   // A handle the indexer generated is a URL, not a name (contract §3.2):
   // the page's chain stands in its place, or nothing does.
-  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const showHandle = card.handle !== "" && !handleIsMachineMade(card) && !card.handle.includes("@");
   const chainLine = machineHandleChainLabel(card);
 
   // `watchers` is normalised to the floor's word (the server still says

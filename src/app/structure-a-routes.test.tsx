@@ -266,37 +266,28 @@ describe("3a. Explore ▸ Validators honours tier", () => {
   });
 });
 
-describe("3b. Projects and Creators ask for their own kind, and no chain", () => {
+describe("3b. Projects ask for their own kind, and no chain", () => {
   // What an old /directory?kind=validator&chain=…&tier=… link carries
   // through the forward. The route decides the kind; `chain` is a
   // validator-only server filter (empty for other kinds), so it is dropped.
   it.each([
     ["project", "/explore/projects"],
-    ["creator", "/explore/creators"],
   ] as const)("%s", (kind, path) => {
     pathname.value = path;
     search.params = new URLSearchParams("kind=validator&chain=cosmos&tier=trusted");
     sent.filters = [];
     render(<KindDirectoryPage kind={kind} />);
     expect(sent.filters.at(-1)).toMatchObject({ kind, chain: null, tier: "trusted" });
-    expect(screen.getByRole("link", { name: kind === "project" ? "Projects" : "NFT Collections" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     // On a phone, the Explore tabs are a menu naming this one.
     const tabs = screen.getByRole("navigation", { name: "Explore sections" });
-    expect(within(tabs).getByRole("button", { name: kind === "project" ? "Projects" : "NFT Collections" })).toHaveAttribute(
+    expect(within(tabs).getByRole("button", { name: "Projects" })).toHaveAttribute(
       "aria-haspopup",
       "menu",
     );
-    // NFT Collections has two views, Collections (this page) and Groups.
-    const views = screen.queryByRole("navigation", { name: "NFT Collections views" });
-    if (kind === "project") {
-      expect(views).toBeNull();
-    } else {
-      expect(within(views as HTMLElement).getByRole("link", { name: "COLLECTIONS" })).toHaveAttribute("aria-current", "page");
-      expect(within(views as HTMLElement).getByRole("link", { name: "GROUPS" })).toHaveAttribute("href", "/explore/creators/groups");
-    }
   });
 });
 

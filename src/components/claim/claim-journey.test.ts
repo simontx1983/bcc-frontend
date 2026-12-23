@@ -34,7 +34,7 @@ describe("the claim journey", () => {
   });
 
   it("gives anonymous viewers a working way in, back to this page", () => {
-    expect(callout).toContain("/login?callbackUrl=${encodeURIComponent(pathname)}");
+    expect(callout).toContain("href={signInHref(pathname)}");
   });
 
   it("one way in for anonymous viewers: no second, sign-up link beside SIGN IN TO CLAIM", () => {

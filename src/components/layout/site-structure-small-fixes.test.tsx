@@ -126,9 +126,9 @@ describe("3. filter chips print the option labels", () => {
     expect(screen.queryByRole("button", { name: /VALIDATOR$|ENDORSEMENTS/ })).toBeNull();
   });
 
-  it("/explore/creators: the followers sort reads Watchers", () => {
+  it("/explore/projects: the followers sort reads Watchers", () => {
     search.params = new URLSearchParams("sort=followers");
-    withQuery(<KindDirectoryPage kind="creator" />);
+    withQuery(<KindDirectoryPage kind="project" />);
     expect(screen.getByRole("button", { name: "Clear filter SORT · WATCHERS" })).toBeInTheDocument();
   });
 

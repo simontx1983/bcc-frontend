@@ -234,4 +234,17 @@ describe("no empty values, and user text stays inert in the script", () => {
     }
     expect(JSON.parse(posting)["headline"]).toBe(hostile);
   });
+
+  it("an article's title and excerpt with <, > and & can't end the script block", () => {
+    const title = `Fees < 5% & uptime > 99% ${CLOSING_SCRIPT}<b>`;
+    const excerpt = `R&D <notes> ${CLOSING_SCRIPT}<img src=x onerror=alert(1)>`;
+    const out = serializeJsonLd(blogPostingForFeedItem(ORIGIN, item({}, { title, excerpt }), "/post/1") ?? {});
+
+    // Read as the browser reads the page: one script, and nothing after it.
+    const page = new DOMParser().parseFromString(`<body><script type="application/ld+json">${out}${CLOSING_SCRIPT}</body>`, "text/html");
+    expect(page.body.children).toHaveLength(1);
+    const read = JSON.parse(page.body.children[0]?.textContent ?? "") as Record<string, unknown>;
+    expect(read["headline"]).toBe(title);
+    expect(read["description"]).toBe(excerpt);
+  });
 });

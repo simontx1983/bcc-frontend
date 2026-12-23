@@ -12,11 +12,12 @@
  * Copy here reflects the real mental model: a page owner opens a
  * dispute against a downvote → the community votes → verdict.
  *
- * Lazy-fetches via useUserDisputes on mount.
+ * Lazy-fetches via useUserDisputes on mount, twenty at a time.
  */
 
 import type { ReactNode } from "react";
 
+import { usePanelPager, usePanelPaging } from "@/components/profile/panels/panel-paging";
 import { useUserDisputes } from "@/hooks/useUserActivity";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
@@ -28,20 +29,31 @@ interface DisputesPanelProps {
 }
 
 export function DisputesPanel({ handle }: DisputesPanelProps) {
-  const query = useUserDisputes(handle);
+  const paging = usePanelPaging(handle);
+  const query = useUserDisputes(handle, paging.page);
+  const { topRef, isBusy, pager } = usePanelPager(paging, query);
 
-  if (query.isPending) {
-    return (
-      <article className="bcc-panel">
-        <PanelTitle>Disputes opened</PanelTitle>
-        <div className="py-8 text-center">
-          <p className="bcc-mono text-bcc-text-secondary">Loading disputes…</p>
-        </div>
-      </article>
-    );
-  }
+  // One frame for every state, so the page buttons keep their place in it,
+  // and with it the focus.
+  const frame = (body: ReactNode) => (
+    <article ref={topRef} tabIndex={-1} className="bcc-panel scroll-mt-24">
+      <PanelTitle>Disputes opened</PanelTitle>
+      {body}
+      {pager}
+    </article>
+  );
+  const loading = (
+    <div className="py-8 text-center">
+      <p className="bcc-mono text-bcc-text-secondary">Loading disputes…</p>
+    </div>
+  );
 
-  const failure = query.isError ? (
+  if (query.isPending) return frame(loading);
+
+  // No rows although the server counts some on this page: a read that went
+  // wrong on its side, not a member without disputes.
+  const missing = query.data?.items.length === 0 && query.data.pagination.total > 0;
+  const failure = query.isError || missing ? (
     <ProfileReadFailure
       error={query.error}
       /* §γ — copy is keyed on err.code; never render err.message. */
@@ -63,31 +75,27 @@ export function DisputesPanel({ handle }: DisputesPanelProps) {
   // refresh failed with the disputes already on screen, and erased them. A
   // refused refresh keeps the old whole-panel state rather than stale rows.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
-    return (
-      <article className="bcc-panel">
-        <PanelTitle>Disputes opened</PanelTitle>
-        <div className="py-8">{failure}</div>
-      </article>
-    );
+    return frame(<div className="py-8">{failure}</div>);
   }
+  // The rows are of the page before; without any there is nothing to keep.
+  if (missing) return frame(isBusy ? loading : <div className="py-8">{failure}</div>);
 
   // A failed REFRESH keeps what loaded; the recovery sits under the header.
   const notice = query.isRefetchError ? <div>{failure}</div> : null;
 
   if (query.data.hidden) {
-    return (
-      <article className="bcc-panel">
-        <PanelTitle>Disputes opened</PanelTitle>
+    return frame(
+      <>
         {notice}
         <PanelEmpty
           heading="Disputes are hidden."
           hint="This member has chosen to keep their dispute history off the public page. The record persists."
         />
-      </article>
+      </>,
     );
   }
 
-  return <DisputesPanelStatic disputes={query.data.items} notice={notice} />;
+  return frame(<DisputesPanelStatic disputes={query.data.items} notice={notice} isBusy={isBusy} />);
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -97,15 +105,17 @@ export function DisputesPanel({ handle }: DisputesPanelProps) {
 function DisputesPanelStatic({
   disputes,
   notice,
+  isBusy,
 }: {
   disputes: MemberDispute[];
+  /** Another page is on its way; these rows are of the one before. */
+  isBusy: boolean;
   /** A failed-refresh notice. While present, the empty state is withheld:
    *  "no disputes" is a claim a failed read does not support. */
   notice: ReactNode;
 }) {
   return (
-    <article className="bcc-panel">
-      <PanelTitle>Disputes opened</PanelTitle>
+    <>
       {notice}
 
       {disputes.length === 0 ? (
@@ -116,7 +126,7 @@ function DisputesPanelStatic({
           />
         ) : null
       ) : (
-        <ul>
+        <ul aria-busy={isBusy || undefined} className={isBusy ? "opacity-60" : undefined}>
           {disputes.map((dispute) => (
             <li
               key={dispute.id}
@@ -135,14 +145,14 @@ function DisputesPanelStatic({
                 {dispute.body}
                 <em
                   className="bcc-mono mt-2 block text-bcc-text-secondary"
-                  style={{ fontSize: "8.5px", letterSpacing: "0.16em", fontStyle: "normal" }}
+                  style={{ fontSize: "10px", letterSpacing: "0.16em", fontStyle: "normal" }}
                 >
                   {dispute.scope_label}
                 </em>
               </div>
               <span
                 className="bcc-mono text-bcc-text-secondary"
-                style={{ fontSize: "9px", letterSpacing: "0.12em" }}
+                style={{ fontSize: "10px", letterSpacing: "0.12em" }}
               >
                 {dispute.posted_at_label}
               </span>
@@ -150,6 +160,6 @@ function DisputesPanelStatic({
           ))}
         </ul>
       )}
-    </article>
+    </>
   );
 }

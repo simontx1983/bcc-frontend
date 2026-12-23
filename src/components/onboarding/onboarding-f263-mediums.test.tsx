@@ -14,7 +14,7 @@
  * onboarding-wizard-flow.test.tsx.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({
@@ -45,6 +45,7 @@ const h = vi.hoisted(() => ({
   push: {
     enableError: null as unknown,
   },
+  savePrefs: vi.fn(),
 }));
 
 vi.mock("@/hooks/useWatching", () => ({
@@ -63,7 +64,7 @@ vi.mock("@/hooks/useOnboardingSuggestions", () => ({
 }));
 vi.mock("@/hooks/useNotificationPrefs", () => ({
   useNotificationPrefs: () => h.prefs,
-  useUpdateNotificationPrefs: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateNotificationPrefs: () => ({ mutate: h.savePrefs, isPending: false }),
 }));
 vi.mock("@/hooks/usePushSubscription", () => ({
   usePushSubscription: () => ({
@@ -103,7 +104,7 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({
 }));
 
 const { OnboardingWizard } = await import("@/components/onboarding/OnboardingWizard");
-const { NotificationsStep } = await import("@/components/onboarding/NotificationsStep");
+const { EMPTY_NOTIFICATIONS_DRAFT, NotificationsStep } = await import("@/components/onboarding/NotificationsStep");
 const { BccApiError } = await import("@/lib/api/types");
 const { PushPermissionDeniedError, PushUnsupportedError } = await import("@/lib/push/register");
 
@@ -246,8 +247,88 @@ describe("M24 — the identity step keeps what was done in it", () => {
 });
 
 function renderNotifications() {
-  return render(<NotificationsStep onBack={() => {}} onDone={() => {}} />);
+  return render(
+    <NotificationsStep draft={EMPTY_NOTIFICATIONS_DRAFT} onDraftChange={() => {}} onBack={() => {}} onDone={() => {}} />,
+  );
 }
+
+describe("the notifications step keeps the choices made in it", () => {
+  const bell = () => screen.getByRole("checkbox", { name: /In-app bell/ });
+  const digest = () => screen.getByRole("checkbox", { name: /Weekly email digest/ });
+
+  function renderAtNotifications() {
+    render(<OnboardingWizard handle="tester" profile={PROFILE as never} initialStep={"notifications" as never} />);
+    expect(heading()).toContain("How should we reach you?");
+    expect(bell()).toBeChecked();
+    expect(digest()).not.toBeChecked();
+  }
+  /** notifications → watching → notifications: the step unmounts and mounts again. */
+  function backAndReturn() {
+    fireEvent.click(btn(/^← back/i));
+    expect(heading()).not.toContain("How should we reach you?");
+    fireEvent.click(btn(/^continue/i));
+    expect(heading()).toContain("How should we reach you?");
+  }
+
+  it("both choices survive Back and forth, and nothing is saved before Continue", () => {
+    renderAtNotifications();
+    fireEvent.click(bell());
+    fireEvent.click(digest());
+    backAndReturn();
+    expect(bell()).not.toBeChecked();
+    expect(digest()).toBeChecked();
+    expect(h.savePrefs).not.toHaveBeenCalled();
+
+    fireEvent.click(btn(/^continue/i));
+    expect(h.savePrefs).toHaveBeenCalledTimes(1);
+    expect(h.savePrefs).toHaveBeenCalledWith({ email_digest: true, bell: { a: false } }, expect.anything());
+  });
+
+  it("the other way round: the email turned OFF and then the bell ON, both kept and both sent", () => {
+    h.prefs = { ...h.prefs, data: { email_digest: true, bell: { a: false }, push: { enabled: false } } };
+    render(<OnboardingWizard handle="tester" profile={PROFILE as never} initialStep={"notifications" as never} />);
+    expect(digest()).toBeChecked();
+    expect(bell()).not.toBeChecked();
+    fireEvent.click(digest());
+    fireEvent.click(bell());
+    expect(digest()).not.toBeChecked();
+    backAndReturn();
+    expect(digest()).not.toBeChecked();
+    expect(bell()).toBeChecked();
+    fireEvent.click(btn(/^continue/i));
+    expect(h.savePrefs).toHaveBeenCalledWith({ email_digest: false, bell: { a: true } }, expect.anything());
+  });
+
+  it("one changed choice sends that one only", () => {
+    renderAtNotifications();
+    fireEvent.click(digest());
+    backAndReturn();
+    fireEvent.click(btn(/^continue/i));
+    expect(h.savePrefs).toHaveBeenCalledWith({ email_digest: true }, expect.anything());
+  });
+
+  it("untouched, or changed and changed back, sends nothing", () => {
+    renderAtNotifications();
+    fireEvent.click(digest());
+    fireEvent.click(digest());
+    backAndReturn();
+    fireEvent.click(btn(/^continue/i));
+    expect(h.savePrefs).not.toHaveBeenCalled();
+    expect(heading()).not.toContain("How should we reach you?");
+  });
+
+  it("Skip saves nothing and drops the choices", () => {
+    renderAtNotifications();
+    fireEvent.click(digest());
+    fireEvent.click(btn(/^skip$/i));
+    expect(h.savePrefs).not.toHaveBeenCalled();
+    // The browser's Back returns to the step.
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate", { state: { bccOnboardingStep: "notifications" } }));
+    });
+    expect(digest()).not.toBeChecked();
+  });
+});
 
 describe("M26 — the notifications step says when it couldn't read your settings", () => {
   it("shows the failure with Try again, and the toggles can't be changed", () => {

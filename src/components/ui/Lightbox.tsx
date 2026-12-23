@@ -41,6 +41,7 @@
  */
 
 import Image from "next/image";
+import { useRef } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
 import { isWpMediaUrl } from "@/lib/media";
@@ -78,10 +79,15 @@ export function Lightbox({
   // Same jump-to-composer behavior on both surfaces — there's only ever
   // one CommentDrawer mount, CSS just repositions it (see doc comment).
   // Under reduced motion it jumps instead of gliding (F-426).
+  //
+  // Looked up inside this viewer only: opened from the post's own page, that
+  // page has a comment field with the same id, and it comes first in the
+  // document.
+  const commentsRef = useRef<HTMLDivElement>(null);
   const scrollToComments = () => {
-    const el = document.getElementById(`comment-${item.id}`);
-    el?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
-    (el as HTMLTextAreaElement | null)?.focus();
+    const field = commentsRef.current?.querySelector("textarea");
+    field?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+    field?.focus();
   };
 
   return (
@@ -185,7 +191,7 @@ export function Lightbox({
             Mobile: natural flow — the outer dialog panel is the one
             scroll container. CommentDrawer owns its own loading skeleton
             so the image never waits on the thread. */}
-        <div className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
+        <div ref={commentsRef} className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
           <CommentDrawer feedId={item.id} isOpen topDivider={false} />
         </div>
       </div>

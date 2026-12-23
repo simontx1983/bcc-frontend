@@ -32,6 +32,7 @@ import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { useMembers } from "@/hooks/useMembers";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -185,7 +186,10 @@ function MembersPageContent() {
     }
   }, [query.data]);
 
+  const { topRef, pageTurned } = useListTop<HTMLElement>(urlPage, !query.isPending && !isUpdating);
+
   const goToPage = (next: number) => {
+    pageTurned();
     pushToUrl({
       page: next,
       q: urlQ,
@@ -271,7 +275,12 @@ function MembersPageContent() {
         <RankTrustNote />
       </section>
 
-      <section aria-labelledby="members-results-heading" className="mx-auto mt-8 max-w-[1560px] px-4 sm:px-7">
+      <section
+        ref={topRef}
+        tabIndex={-1}
+        aria-labelledby="members-results-heading"
+        className={`${LIST_TOP} mx-auto mt-8 max-w-[1560px] px-4 sm:px-7`}
+      >
         <h2 id="members-results-heading" className="sr-only">Member results</h2>
         {/* ALWAYS mounted and empty when idle: a live region inserted
             already holding its text is often not read (see
@@ -504,15 +513,15 @@ const TYPE_EMPTY_COPY: Record<MembersTypeFilter, { heading: string; body: string
   },
   project: {
     heading: "No builders on the floor yet.",
-    body: "When members ship a project page, they'll show up here. Got something on the workbench? Claim it.",
+    body: "When members ship a project page, they'll show up here.",
   },
   nft: {
     heading: "No NFT creators on the floor yet.",
-    body: "When members claim an NFT-collection page, they'll show up here. Cooking a drop? Claim your page.",
+    body: "When members claim an NFT-collection page, they'll show up here.",
   },
   dao: {
     heading: "No DAOs on the floor yet.",
-    body: "When members claim a DAO page, they'll show up here. Running a coordination layer? Get it on the floor.",
+    body: "No DAO members to show yet.",
   },
 };
 

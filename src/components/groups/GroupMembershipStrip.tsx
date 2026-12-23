@@ -8,7 +8,9 @@
  *
  * Action precedence (matches GroupsPanel exactly per §A4 / §N7):
  *   1. permissions.can_leave.allowed → LEAVE button
- *   2. permissions.can_join.allowed  → JOIN button
+ *   2. permissions.can_join.allowed  → JOIN button; on an NFT collection
+ *      (NftJoinBox) or delegator group (CHECK & JOIN), whose join checks the
+ *      chain, connecting a wallet first when none is linked on it
  *   3. F-272 closed / secret groups (v1.132), from the server's
  *      `viewer_membership.status` + `permissions.can_request_join`:
  *      invited → ACCEPT / DECLINE; requested → CANCEL REQUEST;
@@ -37,6 +39,9 @@ import {
   canManageMembership,
 } from "@/components/groups/membership-gate";
 import { GroupTransferOwnership } from "@/components/groups/GroupTransferOwnership";
+import { JOIN_BOX_ANCHOR } from "@/components/groups/nft-join";
+import { NftJoinBox, NftJoinNote, NftSignInToJoin } from "@/components/groups/NftJoinBox";
+import { useGatedJoin, type GatedJoinMutation } from "@/components/groups/useGatedJoin";
 import { HolderLeaveConfirm, ValidatorLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -58,7 +63,6 @@ import {
   isJoinCooldown,
   useJoinValidatorGroupMutation,
 } from "@/hooks/useValidatorGroups";
-import { useLinkWalletMutation, useMyWallets } from "@/hooks/useWallets";
 import type {
   BccApiError,
   GroupDetailResponse,
@@ -67,7 +71,6 @@ import type {
 } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { isAllowed, isSignInGate, reasonCode, unlockHint } from "@/lib/permissions";
-import { findWalletChain } from "@/lib/wallet/chain-catalog";
 import { humanizeCode } from "@/lib/api/errors";
 import { humanizeLinkError } from "@/lib/wallet/linkFlow";
 import { walletInstallUrl } from "@/lib/wallet/dispatch";
@@ -121,10 +124,9 @@ export function humanizeMembershipError(
           ? "Owners can't leave their own community. Hand off ownership first."
           : // A join's bcc_permission_denied is "doesn't hold it", but also
             // admin approval required, invite-only and a moderator's
-            // removal (§4.7.1 / §4.7.3). The holder route sends no
-            // reason_code for them; the plain join's removal carries
-            // `opt_out_active` (bcc-trust #979, F-662), which this map does
-            // not branch on yet, so the line stays one true of all four.
+            // removal (§4.7.1 / §4.7.3). A removal carries `opt_out_active`,
+            // which this map does not branch on yet, so the line stays one
+            // true of all four.
             // "Requirements … yet" was untrue for the last three.
             `You can't join this ${noun} right now.`,
       ...(verb === "join"
@@ -236,7 +238,10 @@ export function GroupMembershipStrip({ group, membersHref }: GroupMembershipStri
 
   return (
     <article
-      className="bcc-panel bcc-stage-reveal w-full md:w-auto"
+      // Where a card's JOIN lands when it can't finish by itself (nft-join.ts);
+      // scroll-mt clears the fixed site header.
+      id={JOIN_BOX_ANCHOR}
+      className="bcc-panel bcc-stage-reveal w-full scroll-mt-24 md:w-auto"
       style={{ ["--stagger" as string]: "100ms" }}
     >
       <header className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
@@ -347,11 +352,11 @@ function MembershipBody({ group, onActionStart, onActionError }: MembershipBodyP
   if (requestHint !== null && reasonCode(permissions, "can_request_join") === "cooldown") {
     return <UnlockHint hint={requestHint} />;
   }
-  // NFT holder group, authenticated non-member, server couldn't pre-confirm
-  // ownership (the detail view-model never runs a live on-chain check at
-  // page-load — RPC cost). Instead of a dead LOCKED badge, offer a
-  // CHECK & JOIN button that fires the canonical eligibility round-trip
-  // (POST /me/holder-groups/:id/join). Gated on `not_eligible` specifically
+  // NFT holder group whose join the server does not offer. A signed-in
+  // non-member normally gets `verify_on_join` (allowed, so JoinAction above);
+  // `not_eligible` is what a server from before F-359 sends, and a group with
+  // no usable gate config. The same join box answers it, instead of a dead
+  // LOCKED badge. Gated on `not_eligible` specifically
   // so the anonymous `auth_required` gate still falls through to the
   // sign-in hint, and non-NFT gates (trust_threshold / invite_only /
   // requires_approval) keep their verbatim LOCKED hint.
@@ -361,7 +366,7 @@ function MembershipBody({ group, onActionStart, onActionError }: MembershipBodyP
     reasonCode(permissions, "can_join") === "not_eligible"
   ) {
     return (
-      <HolderEligibilityCheck
+      <NftJoin
         group={group}
         onActionStart={onActionStart}
         onActionError={onActionError}
@@ -389,9 +394,10 @@ function MembershipBody({ group, onActionStart, onActionError }: MembershipBodyP
   // detail header has no trading card any more, so this is the visitor's
   // only way in.
   if (isSignInGate(permissions, "can_join")) {
-    return <SignInToJoin hint={joinHint} />;
+    return group.type === "nft" ? <NftSignInToJoin group={group} /> : <SignInToJoin hint={joinHint} />;
   }
   if (joinHint !== null) {
+    if (group.type === "nft") return <NftJoinNote text={joinHint} />;
     return <UnlockHint hint={joinHint} />;
   }
   return <RestingCopy />;
@@ -440,8 +446,10 @@ interface ActionDispatchProps {
 function JoinAction({ group, onActionStart, onActionError }: ActionDispatchProps) {
   const handlers = { onActionStart, onActionError };
   switch (group.type) {
+    // The page's "allowed" is `verify_on_join`: the server hasn't looked at a
+    // wallet yet, so a viewer may still need to connect one (F-359).
     case "nft":
-      return <HolderJoinButton groupId={group.id} {...handlers} />;
+      return <NftJoin group={group} {...handlers} />;
     case "validator":
       return <ValidatorEligibilityCheck group={group} {...handlers} />;
     case "hall":
@@ -483,66 +491,23 @@ function useRefreshOnSuccess(): () => void {
   };
 }
 
-function HolderJoinButton({ groupId, onActionStart, onActionError }: ActionButtonProps) {
-  const mutation = useJoinHolderGroupMutation(useMembershipHandlers(onActionError));
-  const errorMessage = mutation.error
-    ? humanizeMembershipError(mutation.error, "join", "group")
-    : null;
-  return (
-    <ActionRow primaryCopy="Join the group to read its feed and post inside it.">
-      <GroupActionButton
-        groupId={groupId}
-        label="JOIN"
-        pendingLabel="JOINING…"
-        isPending={mutation.isPending}
-        errorMessage={errorMessage}
-        touchTarget
-        onClick={() => {
-          mutation.reset();
-          onActionStart("joining");
-          mutation.mutate(groupId);
-        }}
-      />
-    </ActionRow>
-  );
-}
-
 /**
- * CHECK & JOIN — for an NFT holder group the viewer isn't yet a confirmed
- * holder of. Fires the same join mutation as HolderJoinButton (the endpoint
- * is join-if-eligible: it runs the live on-chain ownership check and joins
- * the user when they qualify, or returns a collection-aware 403 when they
- * don't). Unlike HolderJoinButton it does NOT set the optimistic "joining"
- * intent: success here is genuinely uncertain, and flipping the pill to
- * MEMBER then snapping back on a not-eligible 403 would read as "joined then
- * kicked". The pill resolves from server truth — MEMBER only after
- * router.refresh() lands on a successful join.
+ * Joining an NFT collection's community. The endpoint is join-if-eligible:
+ * it runs the live on-chain ownership check and joins the member when they
+ * qualify. Unlike the Hall and plain joins it does NOT set the optimistic
+ * "joining" intent: flipping the pill to MEMBER and back on a refusal would
+ * read as "joined then kicked". The pill resolves from server truth.
  */
-function HolderEligibilityCheck({ group, onActionStart, onActionError }: ActionDispatchProps) {
-  void onActionStart; // intentionally unused — no optimistic flip on a speculative check
-  const onSuccess = useRefreshOnSuccess();
-  const join = useJoinHolderGroupMutation({ onSuccess, onError: onActionError });
+function NftJoin({ group, onActionError }: ActionDispatchProps) {
+  const join = useJoinHolderGroupMutation(useMembershipHandlers(onActionError));
   return (
-    <EligibilityCheck
-      group={group}
-      join={join}
-      connectCopy={(chainLabel) => `Connect a ${chainLabel} wallet to verify you hold this NFT.`}
-      fallbackHint="Hold an NFT from this collection to join."
-      humanizeJoinError={(err) => humanizeMembershipError(err, "join", "group")}
-      // F-317 M-gr1: only the "doesn't hold it" answer, bcc_permission_denied
-      // (§4.7.1). It used to show for every code but a rate limit: a
-      // suspension, a provider outage, an unsupported chain. A moderator's
-      // eviction shares that code with no reason_code on the holder route
-      // (the delegator route has one), so it still shows there; a backend
-      // reason_code would let this drop it too.
-      offerAnotherWallet={(err) => err.code === "bcc_permission_denied"}
-    />
+    <NftJoinBox group={group} join={join} humanizeJoinError={(err) => humanizeMembershipError(err, "join", "group")} />
   );
 }
 
 /**
- * CHECK & JOIN for a delegator community. Same shape and same no-optimistic
- * reasoning as HolderEligibilityCheck, against the verified route. Another
+ * CHECK & JOIN for a delegator community. Same no-optimistic reasoning as
+ * NftJoin, against the verified route. Another
  * wallet is only offered after a real "not enough delegation" answer: when
  * the LCD couldn't be read or a cooldown is running, linking one more wallet
  * changes nothing.
@@ -567,14 +532,8 @@ function ValidatorEligibilityCheck({ group, onActionStart, onActionError }: Acti
 
 interface EligibilityCheckProps {
   group: GroupDetailResponse;
-  /** The kind's join-if-eligible mutation. Bound by the wrappers above. */
-  join: {
-    isPending: boolean;
-    error: BccApiError | null;
-    reset: () => void;
-    mutate: (groupId: number) => void;
-    mutateAsync: (groupId: number) => Promise<unknown>;
-  };
+  /** The kind's join-if-eligible mutation. Bound by the wrapper above. */
+  join: GatedJoinMutation;
   connectCopy: (chainLabel: string) => string;
   fallbackHint: string;
   humanizeJoinError: (err: unknown) => string;
@@ -589,49 +548,10 @@ function EligibilityCheck({
   humanizeJoinError,
   offerAnotherWallet,
 }: EligibilityCheckProps) {
-  const link = useLinkWalletMutation();
-  // CHECK & JOIN only checks wallets the user has ALREADY linked + verified
-  // (the server does no fresh wallet/signature round-trip). A user with no
-  // wallet on this group's chain would get a misleading "hold an NFT" 403, so
-  // instead we let them connect + sign + link a wallet inline, then join.
-  // `chain_tag` is the group's required chain SLUG (server-resolved); linked
-  // wallets carry the same slug vocabulary. Exact-slug match mirrors the
-  // backend's exact-chain holdings lookup (no EVM-family leniency). Degrade to
-  // CHECK & JOIN on loading / error / untagged / non-linkable chain — never
-  // block on a wallets fetch, never crash. Picking which CTA to show is a UI
-  // affordance, not an eligibility computation — the server still owns the
-  // ownership decision when the join fires.
-  const wallets = useMyWallets();
-  const requiredChain = group.chain_tag;
-  const chainOpt = requiredChain !== null ? findWalletChain(requiredChain) : undefined;
-  const canConnect = chainOpt !== undefined;
-  const noMatchingWallet =
-    requiredChain !== null &&
-    wallets.isSuccess &&
-    !wallets.data.items.some(
-      (w) => w.verified && w.chain_slug === requiredChain
-    );
-
-  const busy = link.isPending || join.isPending;
+  const { link, chain, needsWallet, busy, checkAndJoin, connectAndJoin } = useGatedJoin(group, join);
   // Phase-aware pending label for the connect flow: the wallet popup first,
   // then the server-side ownership check.
   const connectLabel = link.isPending ? "WAITING FOR WALLET…" : "VERIFYING…";
-
-  // Shared orchestration: connect + sign + link a wallet on the group's chain,
-  // then immediately attempt the join. Sequential — linkWallet sets verified_at
-  // server-side before it resolves, so the join's holdings lookup sees the new
-  // wallet (no snapshot race). No optimistic pill flip; server truth only.
-  async function connectAndJoin() {
-    if (chainOpt === undefined) return;
-    link.reset();
-    join.reset();
-    try {
-      await link.mutateAsync({ chainSlug: chainOpt.slug, chainType: chainOpt.chainType });
-      await join.mutateAsync(group.id);
-    } catch {
-      // Errors surface via link.error / join.error below.
-    }
-  }
 
   // Provider / user-cancel copy from the link step takes precedence; otherwise
   // §γ-keyed join copy (collection-aware not-eligible / opt-out / rate-limit).
@@ -639,15 +559,15 @@ function EligibilityCheck({
   const errorMessage = link.error ? humanizeLinkError(link.error) : joinErrorMessage;
   // On a phone, "not installed" is a dead end: offer the wallet app's own browser.
   const openInWalletApp =
-    chainOpt !== undefined && link.error !== null && walletInstallUrl(link.error) !== null ? (
-      <OpenInWalletApp chainType={chainOpt.chainType} />
+    chain !== undefined && link.error !== null && walletInstallUrl(link.error) !== null ? (
+      <OpenInWalletApp chainType={chain.chainType} />
     ) : null;
 
   // No verified wallet on the group's chain → connect one inline, then join.
-  if (noMatchingWallet && canConnect) {
+  if (needsWallet && chain !== undefined) {
     return (
       <div className="flex flex-col gap-3">
-        <ActionRow primaryCopy={connectCopy(chainOpt.label)}>
+        <ActionRow primaryCopy={connectCopy(chain.label)}>
           <GroupActionButton
             groupId={group.id}
             label="CONNECT WALLET & VERIFY"
@@ -655,9 +575,7 @@ function EligibilityCheck({
             isPending={busy}
             errorMessage={errorMessage}
             touchTarget
-            onClick={() => {
-              void connectAndJoin();
-            }}
+            onClick={connectAndJoin}
           />
         </ActionRow>
         {openInWalletApp}
@@ -672,7 +590,7 @@ function EligibilityCheck({
   // holding the NFT or stake in an unlinked wallet can link it and retry.
   const hint = unlockHint(group.permissions, "can_join") ?? fallbackHint;
   const showConnectAnother =
-    canConnect && join.error !== null && offerAnotherWallet(join.error) && !busy;
+    chain !== undefined && join.error !== null && offerAnotherWallet(join.error) && !busy;
   return (
     <div className="flex flex-col gap-3">
       <ActionRow primaryCopy={hint}>
@@ -683,11 +601,7 @@ function EligibilityCheck({
           isPending={busy}
           errorMessage={errorMessage}
           touchTarget
-          onClick={() => {
-            link.reset();
-            join.reset();
-            join.mutate(group.id);
-          }}
+          onClick={checkAndJoin}
         />
       </ActionRow>
       {showConnectAnother && (
@@ -695,9 +609,7 @@ function EligibilityCheck({
           <button
             type="button"
             disabled={busy}
-            onClick={() => {
-              void connectAndJoin();
-            }}
+            onClick={connectAndJoin}
             className="bcc-btn bcc-btn-ghost bcc-btn-sm min-h-[44px] shrink-0"
           >
             CONNECT ANOTHER WALLET
@@ -714,7 +626,7 @@ function EligibilityCheck({
 function HolderLeaveButton({ groupId, onActionStart, onActionError }: ActionButtonProps) {
   const onSuccess = useRefreshOnSuccess();
   return (
-    <ActionRow primaryCopy="You're an active member. Posts you make here scope to this group's feed.">
+    <ActionRow primaryCopy="You’re a member. You can post, comment and see who else is in.">
       <HolderLeaveConfirm
         groupId={groupId}
         humanizeError={(err) => humanizeMembershipError(err, "leave", "group")}

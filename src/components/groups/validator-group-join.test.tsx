@@ -115,6 +115,7 @@ function group(overrides: Partial<GroupDetailResponse> = {}): GroupDetailRespons
 function communityCard(type: CardCommunityDossier["type"]): Card {
   return {
     id: GROUP_ID,
+    links: { self: "/communities/x" },
     community_dossier: { type, privacy: "closed", trust_min: null, viewer_is_member: false },
   } as unknown as Card;
 }
