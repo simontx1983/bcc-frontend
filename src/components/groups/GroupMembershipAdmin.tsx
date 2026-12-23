@@ -263,11 +263,23 @@ function JoinRequestRow({
 function InvitesBlock({ groupId }: { groupId: number }) {
   const query = useGroupInvites(groupId, true);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+  // Held here, above the search and the list: withdrawing an invitation in
+  // the list has to give the person's INVITE button back in the search.
+  const [invited, setInvited] = useState<ReadonlySet<number>>(new Set());
+  const [done, setDone] = useState("");
 
   return (
     <div className="flex flex-col gap-3">
       <h3 className="bcc-mono text-[11px] tracking-[0.2em] text-bcc-text">INVITE A MEMBER</h3>
-      <InvitePicker groupId={groupId} />
+      <InvitePicker
+        groupId={groupId}
+        invited={invited}
+        done={done}
+        onInvited={(userId, name) => {
+          setInvited((prev) => new Set(prev).add(userId));
+          setDone(`Invitation sent to ${name}.`);
+        }}
+      />
 
       <h3 className="bcc-mono mt-3 text-[11px] tracking-[0.2em] text-bcc-text">OUTSTANDING INVITATIONS</h3>
       {query.isPending ? (
@@ -279,7 +291,16 @@ function InvitesBlock({ groupId }: { groupId: number }) {
       ) : (
         <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
-            <OutstandingInviteRow key={item.id} groupId={groupId} item={item} />
+            <OutstandingInviteRow
+              key={item.id}
+              groupId={groupId}
+              item={item}
+              onRevoked={() => {
+                setInvited((prev) => new Set([...prev].filter((id) => id !== item.id)));
+                // Emptied, so inviting the same person again is announced again.
+                setDone("");
+              }}
+            />
           ))}
         </ul>
       )}
@@ -297,13 +318,23 @@ function InvitesBlock({ groupId }: { groupId: number }) {
 const SEARCH_MIN = 2;
 const SEARCH_PAGE = 8;
 
-function InvitePicker({ groupId }: { groupId: number }) {
+function InvitePicker({
+  groupId,
+  invited,
+  done,
+  onInvited,
+}: {
+  groupId: number;
+  /** Who was invited from here and not withdrawn since, by user id. */
+  invited: ReadonlySet<number>;
+  /** The last invitation, spoken to screen readers. */
+  done: string;
+  onInvited: (userId: number, name: string) => void;
+}) {
   const session = useSession();
   const ownHandle = session.data?.user?.handle ?? null;
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
-  const [invited, setInvited] = useState<Record<number, true>>({});
-  const [done, setDone] = useState("");
 
   useEffect(() => {
     const t = setTimeout(() => setQ(input.trim()), 300);
@@ -352,11 +383,8 @@ function InvitePicker({ groupId }: { groupId: number }) {
                 handle={m.handle}
                 name={displayName(m.name, m.handle)}
                 avatarUrl={m.crest.image_url}
-                invited={invited[m.id] === true}
-                onInvited={(name) => {
-                  setInvited((prev) => ({ ...prev, [m.id]: true }));
-                  setDone(`Invitation sent to ${name}.`);
-                }}
+                invited={invited.has(m.id)}
+                onInvited={(name) => onInvited(m.id, name)}
               />
             ))}
           </ul>
@@ -408,8 +436,17 @@ function InviteCandidateRow({
   );
 }
 
-function OutstandingInviteRow({ groupId, item }: { groupId: number; item: GroupOutstandingInviteItem }) {
-  const revoke = useRevokeGroupInviteMutation();
+function OutstandingInviteRow({
+  groupId,
+  item,
+  onRevoked,
+}: {
+  groupId: number;
+  item: GroupOutstandingInviteItem;
+  onRevoked: () => void;
+}) {
+  // On the hook, not on mutate() (see JoinRequestRow).
+  const revoke = useRevokeGroupInviteMutation({ onSuccess: onRevoked });
   const name = displayName(item.display_name, item.handle);
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
