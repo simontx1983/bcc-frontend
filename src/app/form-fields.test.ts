@@ -102,7 +102,6 @@ describe("1. the primitive", () => {
  * list when its fields move onto `components/ui/field-classes.ts`.
  */
 const HAND_ROLLED: Record<string, number> = {
-  "src/app/(main)/(app)/communities/new/page.tsx": 4,
   "src/app/(main)/(app)/messages/new/page.tsx": 2,
   "src/components/admin/ModerationQueue.tsx": 3,
   "src/components/admin/halls/HallAdmin.tsx": 1,
@@ -139,7 +138,6 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/onboarding/SecureAccountStep.tsx": 1,
   "src/components/profile/ReportMemberModal.tsx": 1,
   "src/components/profile/about-edit/EditAboutForm.tsx": 1,
-  "src/components/review/ReviewReplySection.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 2,
   "src/components/search/ScopedSearchField.tsx": 1,
   "src/components/settings/HandleSection.tsx": 1,
@@ -148,6 +146,7 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/settings/profile/AccountConfirm.tsx": 2,
   "src/components/settings/profile/AccountSection.tsx": 4,
   "src/components/settings/profile/BioEditor.tsx": 1,
+  "src/components/settings/profile/ConfirmEmailCard.tsx": 1,
   "src/components/settings/profile/DeleteAccountCard.tsx": 1,
   "src/components/settings/profile/ProfileFieldsList.tsx": 7,
   "src/components/settings/profile/ProfileHero.tsx": 1,

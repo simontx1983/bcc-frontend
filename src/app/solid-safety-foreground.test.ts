@@ -135,7 +135,7 @@ const SITES: readonly Site[] = [
       "inline-flex",
       "items-center",
       "gap-2",
-      "rounded-sm",
+      "rounded-bcc-md",
       "px-5",
       "py-3",
       "text-sm",
@@ -890,13 +890,8 @@ describe("what this slice deliberately did NOT touch", () => {
   });
 
   it("non-text safety fills gain no foreground", () => {
-    // A progress bar and a 2px dot. 1.4.11 territory, no glyph or label.
-    for (const f of [
-      "src/components/admin/UndoToast.tsx",
-      "src/components/profile/panels/ComingSoonPanel.tsx",
-    ]) {
-      expect(read(f)).not.toContain("text-bcc-on-accent");
-    }
+    // A progress bar. 1.4.11 territory, no glyph or label.
+    expect(read("src/components/admin/UndoToast.tsx")).not.toContain("text-bcc-on-accent");
   });
 
   it("no measurement harness was left behind", () => {

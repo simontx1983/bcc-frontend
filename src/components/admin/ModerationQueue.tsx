@@ -42,6 +42,7 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
@@ -464,7 +465,7 @@ export function ModerationQueue() {
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="border-2 border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
+            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
           >
             ← PREV
           </button>
@@ -475,7 +476,7 @@ export function ModerationQueue() {
             type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= pagination.total_pages}
-            className="border-2 border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
+            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
           >
             NEXT →
           </button>
@@ -570,7 +571,7 @@ function FilterPanel({
             value={handleDraft}
             onChange={(e) => onHandleDraftChange(e.target.value)}
             placeholder="Handle fragment…"
-            className="bcc-mono w-full bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none ring-1 ring-bcc-input-border focus:ring-2 focus:ring-bcc-accent"
+            className="bcc-mono w-full rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none ring-1 ring-bcc-input-border focus:ring-2 focus:ring-bcc-accent"
           />
         </div>
 
@@ -586,7 +587,7 @@ function FilterPanel({
             type="date"
             value={sinceDraft}
             onChange={(e) => onSinceDraftChange(e.target.value)}
-            className="bcc-mono bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
+            className="bcc-mono rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
           />
         </div>
 
@@ -602,7 +603,7 @@ function FilterPanel({
             type="date"
             value={untilDraft}
             onChange={(e) => onUntilDraftChange(e.target.value)}
-            className="bcc-mono bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
+            className="bcc-mono rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
           />
         </div>
       </div>
@@ -637,7 +638,7 @@ function StatusTabs({ value, onChange, focusActive }: StatusTabsProps) {
             aria-selected={active}
             onClick={() => onChange(tab.key)}
             className={
-              "bcc-mono inline-flex min-h-[36px] items-center border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition " +
+              "bcc-mono inline-flex min-h-[36px] items-center rounded-full border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition " +
               (active
                 ? "border-bcc-accent bg-bcc-accent text-bcc-on-accent"
                 : "border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
@@ -661,10 +662,10 @@ function KeyboardHint({ onOpenOverlay }: KeyboardHintProps) {
       <button
         type="button"
         onClick={onOpenOverlay}
-        className="inline-flex items-center gap-1.5 hover:text-bcc-text"
+        className="inline-flex min-h-6 items-center gap-1.5 hover:text-bcc-text"
         aria-label="Open keyboard-shortcut help"
       >
-        <kbd className="border border-bcc-border px-1.5 py-0.5 text-[10px] not-italic">?</kbd>
+        <kbd className="rounded-bcc-md border border-bcc-border px-1.5 py-0.5 text-[10px] not-italic">?</kbd>
         <span>shortcuts</span>
       </button>
     </div>
@@ -767,19 +768,19 @@ function ReportRow({
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-2">
           <span
-            className="bcc-mono inline-flex items-center border-2 border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+            className="bcc-mono inline-flex items-center border-2 rounded-full border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
             data-status={item.status_label.toLowerCase()}
           >
             {item.status_label}
           </span>
           <span
-            className="bcc-mono inline-flex items-center border-2 border-safety/50 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
+            className="bcc-mono inline-flex items-center rounded-full border-2 border-safety/50 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
           >
             {item.reason_code.toUpperCase()}
           </span>
           {item.currently_hidden && (
             <span
-              className="bcc-mono inline-flex items-center border-2 border-safety bg-safety/10 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
+              className="bcc-mono inline-flex items-center rounded-full border-2 border-safety bg-safety/10 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
             >
               HIDDEN
             </span>
@@ -806,8 +807,8 @@ function ReportRow({
         )}
       </div>
 
-      <div className="bcc-paper flex flex-col gap-1 px-4 py-3">
-        <p className="bcc-mono text-[10px] tracking-[0.18em] text-ink-soft">
+      <div className="flex flex-col gap-1 rounded-bcc-md border border-bcc-border bg-bcc-surface-hover px-4 py-3">
+        <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           TARGET · {item.target.post_kind?.toUpperCase() ?? "DELETED"}{" "}
           {item.target.posted_at !== null && (
             <span> · {formatRelativeTime(item.target.posted_at)}</span>
@@ -825,9 +826,9 @@ function ReportRow({
           )}
         </p>
         {item.target.preview !== "" ? (
-          <p className="font-serif text-ink">{item.target.preview}</p>
+          <p className="font-serif text-bcc-text">{item.target.preview}</p>
         ) : (
-          <p className="font-serif italic text-ink-soft">
+          <p className="font-serif italic text-bcc-text-secondary">
             {item.target.post_url !== ""
               ? "(No preview available — use VIEW POST to see it in full.)"
               : "(No preview available and no permalink resolved for this activity.)"}
@@ -908,17 +909,12 @@ function ActionButton({ label, shortcut, tone, onClick, disabled }: ActionButton
       onClick={onClick}
       disabled={disabled}
       title={`${label} (${shortcut})`}
-      className={
-        "bcc-mono inline-flex min-h-[36px] items-center gap-2 border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition disabled:opacity-50 " +
-        (tone === "primary"
-          ? "border-ink bg-ink text-cardstock hover:bg-blueprint"
-          : "border-bcc-border text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
-      }
+      className={`${tone === "primary" ? BUTTON_ROLE.primary : BUTTON_ROLE.quiet} gap-2 disabled:opacity-50`}
     >
       <span>{label.toUpperCase()}</span>
       <kbd
         aria-hidden
-        className="border border-current/30 px-1 text-[9px] opacity-70"
+        className="rounded-bcc-md border border-current/30 px-1 text-[9px] opacity-70"
       >
         {shortcut}
       </kbd>
@@ -976,7 +972,7 @@ function ShortcutOverlay({ onClose }: ShortcutOverlayProps) {
             key={row.keys}
             className="flex items-center justify-between gap-3 py-2"
           >
-            <kbd className="bcc-mono inline-flex min-w-[60px] justify-center rounded-sm border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] not-italic text-bcc-text">
+            <kbd className="bcc-mono inline-flex min-w-[60px] justify-center rounded-bcc-md border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] not-italic text-bcc-text">
               {row.keys}
             </kbd>
             <span className="font-serif text-bcc-text-secondary">{row.description}</span>

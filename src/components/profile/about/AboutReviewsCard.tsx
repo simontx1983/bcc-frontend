@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCardReviews } from "@/hooks/useCardTabs";
 import { isPermissionDenial } from "@/lib/api/errors";
+import { pluralize } from "@/lib/format";
 
 import { AboutCard, AboutSeeAll } from "./AboutCard";
 
@@ -82,7 +83,7 @@ export function AboutReviewsCard({
                   {/* F-345: read-only preview — the row is a link, so no
                       controls here; replying happens on /reviews. */}
                   {review.reply != null && (
-                    <ReviewReplyView reply={review.reply} surface="panel" compact />
+                    <ReviewReplyView reply={review.reply} compact />
                   )}
                 </span>
               </Link>
@@ -91,7 +92,7 @@ export function AboutReviewsCard({
         </ul>
       )}
       <AboutSeeAll href={base as Route}>
-        See all {total} reviews <span aria-hidden>→</span>
+        See all {total} {pluralize(total, "review", "reviews")} <span aria-hidden>→</span>
       </AboutSeeAll>
     </AboutCard>
   );

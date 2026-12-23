@@ -87,7 +87,8 @@ const CAPTCHA_COPY = {
   pending: "Complete the check below first.",
 } as const;
 
-function LoginPageContent() {
+/** `githubEnabled`: the server found both GitHub settings (lib/auth/github-signin). */
+function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
@@ -261,6 +262,9 @@ function LoginPageContent() {
             reach onboarding via complete-profile's own redirect. */}
         <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} />
         <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} />
+        {githubEnabled && (
+          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} />
+        )}
 
         <AuthDivider />
 
@@ -401,10 +405,10 @@ function LoginPageContent() {
   );
 }
 
-export function LoginPageClient() {
+export function LoginPageClient({ githubEnabled = false }: { githubEnabled?: boolean }) {
   return (
     <Suspense>
-      <LoginPageContent />
+      <LoginPageContent githubEnabled={githubEnabled} />
     </Suspense>
   );
 }

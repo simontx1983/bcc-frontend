@@ -32,14 +32,20 @@ vi.mock("@/components/claim/ClaimCallout", () => ({
     return <div data-testid="claim" />;
   },
 }));
+const operatorProps = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("@/components/entity/OperatorDescription", () => ({
+  OperatorDescription: (p: Record<string, unknown>) => {
+    operatorProps.push(p);
+    return <div data-testid="operator-description" />;
+  },
+}));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
-vi.mock("@/components/announcements/AnnouncementBar", () => ({ AnnouncementBar: stub("abar") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
   DelegatorGroupPanel: stub("delegators"),
 }));
-vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({
-  AnnouncementsTopSection: stub("atop"),
+vi.mock("@/components/announcements/AnnouncementsSection", () => ({
+  AnnouncementsSection: stub("atop"),
 }));
 vi.mock("@/components/entity/panels/PageStreamPanel", () => ({ PageStreamPanel: stub("pstream") }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -144,6 +150,41 @@ describe("EntityProfile claim callout (F-552)", () => {
   });
 });
 
+describe("EntityProfile claim offer: the private group", () => {
+  const option = { validator_id: 9, name: "Anvil", chain_slug: "cosmos", chain_name: "Cosmos Hub", native_token: "ATOM" };
+  const block = (options: unknown[], unavailable_reason: string | null) =>
+    ({ group: null, can_create: false, can_edit_min_stake: false, options, unavailable_reason });
+
+  it.each<[string, unknown, boolean]>([
+    ["the chain has groups", block([option], null), true],
+    ["the server gives a reason against", block([], "Delegator groups aren't available on NEAR Protocol yet."), false],
+    ["there is a reason against, with a validator listed", block([option], "Not on this chain yet."), false],
+    ["there is nothing to open one on", block([], null), false],
+    ["an older backend sends no block", undefined, false],
+  ])("when %s", (_name, delegator_group, offered) => {
+    claimProps.length = 0;
+    renderProfile(card({
+      is_claimed: false,
+      claim_target: { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" },
+      messaging: { destination: "queue", operator: null },
+      ...(delegator_group === undefined ? {} : { delegator_group }),
+    }));
+    expect(claimProps[claimProps.length - 1]?.["offersGroup"]).toBe(offered);
+  });
+
+  it("when the validator is closing, even under a new name", () => {
+    claimProps.length = 0;
+    renderProfile(card({
+      is_claimed: false,
+      links: { self: "/v/kraken01-cosmos-e0meuw" },
+      claim_target: { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" },
+      messaging: { destination: "queue", operator: null },
+      delegator_group: block([option], null),
+    }));
+    expect(claimProps[claimProps.length - 1]?.["offersGroup"]).toBe(false);
+  });
+});
+
 describe("EntityProfile attestation cluster", () => {
   it("is not rendered for a never-claimed validator; Message stays", () => {
     renderProfile(card({ messaging: { destination: "queue", operator: null } }));
@@ -227,6 +268,78 @@ describe("EntityProfile \"Act on this page\" block", () => {
 });
 
 
+/**
+ * A validator claimed once and released has no owner now. The server marks it
+ * with `can_vouch.reason_code: "unclaimed"` (contract v1.102); its messaging
+ * destination is "unavailable", the same value as competing claims, so that
+ * value is not what the rule reads. Same rule as a never-claimed page:
+ * no header cluster, no Vouch, no "Act on this page" block. Validators only.
+ */
+describe("EntityProfile validator claimed once and released (reason_code unclaimed)", () => {
+  const actBlock = () => screen.queryByRole("region", { name: "Act on this page" });
+  const UNAVAILABLE = { destination: "unavailable", operator: null };
+  const UNCLAIMED = { allowed: false, unlock_hint: null, reason_code: "unclaimed" };
+  const RELEASED = {
+    can_vouch: UNCLAIMED,
+    can_stand_behind: UNCLAIMED,
+    can_report: UNCLAIMED,
+  };
+
+  it.each([true, false])("viewerAuthed %s: no cluster, no Vouch, no empty block", (authed) => {
+    render(
+      <EntityProfile
+        card={card({ messaging: UNAVAILABLE, permissions: RELEASED })}
+        kindLabel="VALIDATOR"
+        streamEmptyState={{ title: "", body: "" }}
+        viewerAuthed={authed}
+      />,
+    );
+    expect(screen.queryByTestId("attestation-cluster")).toBeNull();
+    expect(screen.queryByTestId("endorse")).toBeNull();
+    expect(actBlock()).toBeNull();
+    expect(screen.queryByText("Act on this page")).toBeNull();
+  });
+
+  it("its Backing tab does not invite a vouch, and does not promise a queued message either", () => {
+    renderProfile(card({ messaging: UNAVAILABLE, permissions: RELEASED }));
+    const text = screen.getByTestId("roster").textContent ?? "";
+    expect(text).toBe("Nobody has claimed this page right now, so it can't be vouched for or backed.");
+    expect(text).not.toMatch(/first to vouch|send a message/i);
+  });
+
+  it("competing claims (destination unavailable, no reason code) keep Vouch and the cluster", () => {
+    renderProfile(card({ messaging: UNAVAILABLE }));
+    expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
+    expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
+  });
+
+  it("a project or creator with the same reason code is left as it is", () => {
+    for (const kind of ["project", "creator"]) {
+      const { unmount } = render(
+        <EntityProfile
+          card={card({ card_kind: kind, messaging: UNAVAILABLE, permissions: RELEASED })}
+          kindLabel="PROJECT"
+          streamEmptyState={{ title: "", body: "" }}
+          viewerAuthed
+        />,
+      );
+      expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
+      expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("released validator that somehow can open a dispute: the block stays, with the dispute entry only", () => {
+    renderProfile(
+      card({ messaging: UNAVAILABLE, permissions: { ...RELEASED, can_open_dispute: { allowed: true, unlock_hint: null } } }),
+    );
+    const block = actBlock();
+    expect(block?.querySelector("[data-testid='endorse']")).toBeNull();
+    expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+  });
+});
+
+
 describe("EntityProfile Backing empty state", () => {
   it("on a never-claimed validator explains the queue instead of inviting a vouch", () => {
     renderProfile(card({ messaging: { destination: "queue", operator: null } }));
@@ -240,7 +353,7 @@ describe("EntityProfile Backing empty state", () => {
   it("on a claimed validator keeps the original copy", () => {
     renderProfile(card({ messaging: { destination: "operator", operator: null } }));
     expect(screen.getByTestId("roster").textContent).toBe(
-      "No attestations on file yet. Be the first to vouch.",
+      "No vouches yet. Be the first to vouch.",
     );
   });
 });
@@ -264,5 +377,99 @@ describe("EntityProfile PR C1 public verification", () => {
     const badge = screen.getByTestId("owner-verification");
     expect(badge.closest("header")).not.toBeNull();
     expect(badge).toHaveTextContent("Wallet Verified");
+  });
+});
+
+/**
+ * A validator page that names its chain links to the chain's staking page,
+ * when the chain has one. A claimed page whose card names no chain gets none.
+ */
+describe("EntityProfile staking link", () => {
+  const UNCLAIMED = { is_claimed: false, messaging: { destination: "queue", operator: null } };
+  const onChain = (slug: string) => ({ claim_target: { entity_type: "validator", entity_id: 9, chain_slug: slug } });
+  const link = (name: string) => screen.queryByRole("link", { name });
+
+  it.each([
+    ["cosmos", "Staking on Cosmos Hub"],
+    ["osmosis", "Staking on Osmosis"],
+    ["akash", "Staking on Akash"],
+  ])("an unclaimed %s page links to its staking page", (slug, name) => {
+    renderProfile(card({ ...UNCLAIMED, ...onChain(slug) }));
+    expect(link(name)).toHaveAttribute("href", `/staking/${slug}`);
+  });
+
+  it("a chain-keyed crest names the chain too", () => {
+    renderProfile(card({ crest: { initials: "AV", monogram_color: "#777777", background_kind: "chain", background_value: "akash", image_url: null } }));
+    expect(link("Staking on Akash")).toHaveAttribute("href", "/staking/akash");
+  });
+
+  it("no link for a chain without a page, a claimed page with no chain, or a page that is not a validator", () => {
+    renderProfile(card({ ...UNCLAIMED, ...onChain("juno") }));
+    expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
+    cleanup();
+    renderProfile(card({ is_claimed: true, claim_target: null }));
+    expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
+    cleanup();
+    renderProfile(card({ ...onChain("cosmos"), card_kind: "project" }));
+    expect(screen.queryByRole("link", { name: /^Staking on/ })).toBeNull();
+  });
+});
+
+describe("EntityProfile validator introduction", () => {
+  const introduced = {
+    name: "Everstake",
+    is_claimed: false,
+    links: { self: "/v/everstake-cosmos-6eete3" },
+    crest: { initials: "E", monogram_color: "#777777", background_kind: "chain", background_value: "cosmos", image_url: null },
+    onchain_signals: {
+      status: "active", uptime_30d: null, commission_rate: 0.08, voting_power_rank: 5, total_stake: null,
+      self_stake: null, delegator_count: null, jailed_count: 0, last_fetched_at: null,
+    },
+    messaging: { destination: "queue", operator: null },
+  };
+
+  it("sits above both columns on a page that has one", () => {
+    const { container } = renderProfile(card(introduced));
+    const introduction = screen.getByRole("region", { name: "About Everstake" });
+    const tabs = screen.getByTestId("tabs");
+    // Beside the two columns, not inside the one that holds the tabs.
+    expect(introduction.parentElement).toBe(container.querySelector("aside")?.parentElement);
+    expect(introduction.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is not on any other page", () => {
+    renderProfile(card({ ...introduced, links: { self: "/v/anvil" } }));
+    expect(screen.queryByRole("region", { name: /^About / })).toBeNull();
+    expect(screen.queryByText(/Written by Blue Collar Crypto/)).toBeNull();
+  });
+});
+
+/** The summary block is mounted on validator pages, claimed or not, below Facts. */
+describe("EntityProfile validator summary", () => {
+  const block = () => screen.queryByRole("region", { name: "What does a validator do?" });
+
+  it.each([true, false])("claimed %s: the summary and its link", (claimed) => {
+    renderProfile(card({
+      is_claimed: claimed,
+      crest: { initials: "AV", monogram_color: "#777777", background_kind: "chain", background_value: "cosmos", image_url: null },
+    }));
+    expect(block()).toHaveTextContent("Validators keep Cosmos Hub running");
+    expect(screen.getByRole("link", { name: "What is a validator?" })).toHaveAttribute("href", "/what-is-a-validator");
+  });
+
+  it("is absent from a page that is not a validator", () => {
+    renderProfile(card({ card_kind: "project" }));
+    expect(block()).toBeNull();
+  });
+});
+
+describe("EntityProfile operator description", () => {
+  it("sits above the tabs and is given the card and whether the viewer is signed in", () => {
+    operatorProps.length = 0;
+    const claimed = card({ is_claimed: true });
+    renderProfile(claimed);
+    const block = screen.getByTestId("operator-description");
+    expect(block.compareDocumentPosition(screen.getByTestId("tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(operatorProps.at(-1)).toEqual({ card: claimed, viewerAuthed: expect.any(Boolean) });
   });
 });

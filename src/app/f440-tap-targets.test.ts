@@ -71,7 +71,7 @@ describe("F-440 — every button and select has a 44px target", () => {
 describe("F-440 — form fields and option labels", () => {
   it("the settings text fields are 44px tall", () => {
     for (const [path, name] of [
-      ["src/components/settings/profile/AccountSection.tsx", "fieldClass"],
+      ["src/components/settings/profile/account-card-parts.tsx", "fieldClass"],
       ["src/components/settings/profile/DeleteAccountCard.tsx", "fieldClass"],
       ["src/components/settings/profile/ProfileFieldsList.tsx", "inputClass"],
     ] as const) {

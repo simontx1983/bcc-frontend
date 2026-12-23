@@ -69,7 +69,7 @@ export function GroupPostPolicyToggle({
   const errorId = `bcc-post-policy-error-${groupId}`;
 
   return (
-    <section className="rounded-sm border border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] px-4 py-3">
+    <section className="rounded-bcc-lg border border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="bcc-stencil text-[12px] tracking-[0.2em] text-[var(--bcc-text)]">

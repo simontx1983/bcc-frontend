@@ -25,6 +25,7 @@ import { useConversations } from "@/hooks/useConversations";
 import { useQueuedMessages } from "@/hooks/useQueuedMessages";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { PagerNav } from "@/components/ui/PagerNav";
+import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 
 const PER_PAGE = 20;
@@ -195,9 +196,8 @@ function MessagesPageContent() {
 
             {query.isError && (
               <>
-                <div className="bcc-paper p-6">
+                <div className="bcc-panel p-6">
                   <LoadFailure
-                    surface="paper"
                     message={inboxFailureCopy}
                     {...(isPermissionDenial(query.error)
                       ? {}
@@ -249,9 +249,8 @@ function MessagesPageContent() {
 
             {queuedQuery.isError && (
               <>
-                <div className="bcc-paper p-6">
+                <div className="bcc-panel p-6">
                   <LoadFailure
-                    surface="paper"
                     message={queuedFailureCopy}
                     {...(isPermissionDenial(queuedQuery.error)
                       ? {}
@@ -322,67 +321,51 @@ function TabBar({ active }: { active: MessagesTab }) {
 
 function QueuedEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">NOTHING QUEUED</p>
-      <h2 className="bcc-stencil text-3xl text-ink">No messages waiting.</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        When you message a validator that hasn&apos;t been claimed yet, it waits
-        here until a verified operator claims the page — then it&apos;s delivered.
-      </p>
-      <Link
-        href={"/explore" as Route}
-        className="bcc-mono mt-6 inline-flex items-center gap-2 border-2 border-ink/40 px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-ink hover:text-cardstock"
-      >
+    <StateBox
+      eyebrow="NOTHING QUEUED"
+      heading="No messages waiting."
+      hint={
+        <>
+          When you message a validator that hasn&apos;t been claimed yet, it waits
+          here until a verified operator claims the page — then it&apos;s delivered.
+        </>
+      }
+    >
+      <Link href={"/explore/validators" as Route} className={STATE_ACTION.secondary}>
         BROWSE VALIDATORS
       </Link>
-    </div>
+    </StateBox>
   );
 }
 
 function NotSignedIn() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">SIGN IN REQUIRED</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        Sign in to read your messages.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Direct messages are private to your account.
-      </p>
-      <Link
-        href="/login"
-        className="bcc-mono mt-6 inline-flex items-center gap-2 border-2 border-ink/40 px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-ink hover:text-cardstock"
-      >
+    <StateBox
+      eyebrow="SIGN IN REQUIRED"
+      heading="Sign in to read your messages."
+      hint="Direct messages are private to your account."
+    >
+      <Link href="/login" className={STATE_ACTION.primary}>
         SIGN IN
       </Link>
-    </div>
+    </StateBox>
   );
 }
 
 function InboxEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET INBOX</p>
-      <h2 className="bcc-stencil text-3xl text-ink">No conversations yet.</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Start one from the directory — every member has a file, every
-        file has a Message button.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <Link
-          href={"/messages/new" as Route}
-          className="bcc-mono inline-flex min-h-[44px] items-center gap-2 border-2 border-ink/40 px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-ink hover:text-cardstock"
-        >
-          + NEW MESSAGE
-        </Link>
-        <Link
-          href="/members"
-          className="bcc-mono inline-flex items-center gap-2 border border-cardstock-edge bg-cardstock px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-cardstock-deep/40"
-        >
-          BROWSE MEMBERS
-        </Link>
-      </div>
-    </div>
+    <StateBox
+      eyebrow="QUIET INBOX"
+      heading="No conversations yet."
+      hint="Start one from the directory — every member has a file, every file has a Message button."
+    >
+      <Link href={"/messages/new" as Route} className={STATE_ACTION.primary}>
+        + NEW MESSAGE
+      </Link>
+      <Link href="/members" className={STATE_ACTION.secondary}>
+        BROWSE MEMBERS
+      </Link>
+    </StateBox>
   );
 }
 

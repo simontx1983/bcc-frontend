@@ -52,6 +52,7 @@ import {
   useJoinValidatorGroupMutation,
 } from "@/hooks/useValidatorGroups";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
+import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
 import type { UserGroupItem } from "@/lib/api/types";
 import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
@@ -65,10 +66,10 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
 
   if (query.isPending) {
     return (
-      <article className="bcc-paper">
-        <Header />
-        <div className="px-8 py-12">
-          <p className="bcc-mono text-ink-soft">Loading groups…</p>
+      <article className="bcc-panel">
+        <PanelTitle>Communities</PanelTitle>
+        <div className="py-8 text-center">
+          <p className="bcc-mono text-bcc-text-secondary">Loading communities…</p>
         </div>
       </article>
     );
@@ -77,16 +78,15 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
   const failure = query.isError ? (
     <ProfileReadFailure
       error={query.error}
-      surface="paper"
       /* §γ — copy is keyed on err.code; never render err.message. */
       message={humanizeCode(
         query.error,
         {
-          bcc_unauthorized: "Sign in to see groups.",
+          bcc_unauthorized: "Sign in to see communities.",
           bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-          bcc_unavailable: "Groups are temporarily unavailable. Try again shortly.",
+          bcc_unavailable: "Communities are temporarily unavailable. Try again shortly.",
         },
-        "Couldn't load groups. Try again in a moment.",
+        "Couldn't load communities. Try again in a moment.",
       )}
       onRetry={() => void query.refetch()}
     />
@@ -99,9 +99,9 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
   // latest answer is "you may not read this", so the rows are not kept.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
     return (
-      <article className="bcc-paper">
-        <Header />
-        <div className="px-8 py-12">{failure}</div>
+      <article className="bcc-panel">
+        <PanelTitle>Communities</PanelTitle>
+        <div className="py-8">{failure}</div>
       </article>
     );
   }
@@ -109,20 +109,25 @@ export function GroupsPanel({ handle }: GroupsPanelProps) {
   const items = query.data.items;
 
   return (
-    <article className="bcc-paper">
-      <Header />
+    <article className="bcc-panel">
+      <PanelTitle>Communities</PanelTitle>
       {/* A failed REFRESH keeps the rows; the recovery sits above them. */}
-      {query.isRefetchError && <div className="px-8">{failure}</div>}
+      {query.isRefetchError && <div>{failure}</div>}
       {items.length === 0 ? (
         // An empty bucket is a claim about the server; a failed refresh
         // does not support it.
-        query.isError ? null : <GroupsEmpty />
+        query.isError ? null : (
+          <PanelEmpty
+            heading="No communities joined."
+            hint="When this member joins a community — Hall, holder group, or otherwise — it lands here as a record of where they show up."
+          />
+        )
       ) : (
         <ul>
           {items.map((item) => (
             <li
               key={item.group_id}
-              className="border-b border-dashed border-ink/20 px-5 py-4 last:border-b-0"
+              className="border-b border-dashed border-bcc-border py-4 last:border-b-0 last:pb-0"
             >
               <GroupRow item={item} />
             </li>
@@ -143,26 +148,26 @@ function GroupRow({ item }: { item: UserGroupItem }) {
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0 flex flex-col gap-1">
         <div
-          className="bcc-mono uppercase text-ink-ghost"
+          className="bcc-mono uppercase text-bcc-text-secondary"
           style={{ fontSize: "9px", letterSpacing: "0.18em" }}
         >
           {item.type_label}
         </div>
         <div
-          className="bcc-stencil text-ink"
+          className="bcc-stencil text-bcc-text"
           style={{ fontSize: "17px", letterSpacing: "0.02em", lineHeight: 1.1 }}
         >
           {item.name}
         </div>
         <div
-          className="bcc-mono mt-2 flex flex-wrap items-center gap-3 text-ink-ghost"
+          className="bcc-mono mt-2 flex flex-wrap items-center gap-3 text-bcc-text-secondary"
           style={{ fontSize: "9px", letterSpacing: "0.14em" }}
         >
           <span>
             {item.member_count.toLocaleString()} MEMBER{item.member_count === 1 ? "" : "S"}
           </span>
           {item.privacy === "closed" && (
-            <span aria-label="Closed group" className="text-bcc-text-safety">
+            <span aria-label="Closed community" className="text-bcc-text-safety">
               · CLOSED
             </span>
           )}
@@ -302,7 +307,7 @@ function humanizeGroupActionError(err: unknown): string {
     {
       bcc_rate_limited: "Slow down — too many attempts. Wait a minute.",
       bcc_unauthorized: "Sign in to manage your membership.",
-      bcc_permission_denied: "You don't meet this group's requirements yet.",
+      bcc_permission_denied: "You don't meet this community's requirements yet.",
     },
     "Couldn't update your membership. Try again.",
   );
@@ -317,7 +322,7 @@ export function validatorLeaveError(err: unknown): string | null {
     return null;
   }
   if (isCode(err, "bcc_permission_denied")) {
-    return "You created this group, so you can't leave it.";
+    return "You created this community, so you can't leave it.";
   }
   return groupActionError(err);
 }
@@ -464,54 +469,10 @@ function PlainLeaveButton({ groupId }: { groupId: number }) {
 function UnlockHint({ hint }: { hint: string }) {
   return (
     <p
-      className="bcc-mono max-w-[14rem] text-right text-ink-soft"
+      className="bcc-mono max-w-[14rem] text-right text-bcc-text-secondary"
       style={{ fontSize: "10px", letterSpacing: "0.12em" }}
     >
       {hint}
     </p>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────
-// Header / Empty — kind kicker now reads `item.type_label` verbatim
-// from the server (per §A2 / §S); see [docs/api-contract-v1.md §4.7.2].
-// ──────────────────────────────────────────────────────────────────────
-
-function Header() {
-  return (
-    <header className="bcc-paper-head">
-      <h3 className="bcc-stencil" style={{ fontSize: "16px", letterSpacing: "0.18em" }}>
-        Groups on file
-      </h3>
-      <span className="bcc-mono text-weld" style={{ fontSize: "9px" }}>
-        ACTIVE MEMBERSHIPS
-      </span>
-    </header>
-  );
-}
-
-function GroupsEmpty() {
-  return (
-    <div className="px-8 py-12">
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        NOTHING ON FILE
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        No groups joined.
-      </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        When this member joins a community &mdash; Hall, holder group, or
-        otherwise &mdash; it lands here as a record of where they show up.
-      </p>
-    </div>
   );
 }

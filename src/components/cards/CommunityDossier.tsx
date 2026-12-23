@@ -34,19 +34,26 @@ import type { CardCommunityDossier } from "@/lib/api/types";
 
 export function CommunityDossierBack({
   dossier,
+  requirementInStrip,
 }: {
   dossier: CardCommunityDossier;
+  /**
+   * True when the standing strip at the foot of the card already says the
+   * holding requirement. The collection block says it only when the strip
+   * does not, so it is said exactly once.
+   */
+  requirementInStrip: boolean;
 }) {
   return (
     <>
       {dossier.collection_stats !== null ? (
-        <CollectionBlock dossier={dossier} />
+        <CollectionBlock dossier={dossier} requirementInStrip={requirementInStrip} />
       ) : (
         <FloorBlock dossier={dossier} />
       )}
 
       {dossier.viewer_is_member && (
-        <p className="bcc-mono mt-auto pt-3 text-center text-[10px] tracking-[0.2em] text-[var(--bcc-verified)]">
+        <p className="bcc-mono mt-auto pt-3 text-center text-[12px] tracking-[0.12em] text-[var(--bcc-verified)]">
           YOU&rsquo;RE A MEMBER HERE
         </p>
       )}
@@ -58,29 +65,34 @@ export function CommunityDossierBack({
 // NFT register — the collection: who holds it, how many exist. No price.
 // ─────────────────────────────────────────────────────────────────────
 
-function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
+function CollectionBlock({
+  dossier,
+  requirementInStrip,
+}: {
+  dossier: CardCommunityDossier;
+  requirementInStrip: boolean;
+}) {
   const stats = dossier.collection_stats;
   if (stats === null) return null;
 
   const stop = (event: MouseEvent) => event.stopPropagation();
-  const requirement = holdingRequirement(stats);
-
   // Holders and supply only, the same rule as the community page's
   // Collection block; a null display string is left out.
   const rows = collectionFacts(stats).map((fact) => ({ ...fact, label: fact.label.toUpperCase() }));
+  const requirement = requirementInStrip ? null : holdingRequirement(stats);
 
   return (
     <>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-accent-text)]">
+        <p className="bcc-mono text-[12px] tracking-[0.1em] text-[var(--bcc-accent-text)]">
           COLLECTION
         </p>
         {stats.token_standard !== null && (
           <span
             className="bcc-mono rounded-full border px-1.5 py-[2px]"
             style={{
-              fontSize: "10px",
-              letterSpacing: "0.16em",
+              fontSize: "12px",
+              letterSpacing: "0.1em",
               borderColor: "var(--bcc-glass-border)",
               color: "var(--bcc-text-secondary)",
             }}
@@ -103,9 +115,13 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
       </dl>
 
       <div className="mt-3 flex flex-col gap-1">
+        {/* The holding requirement ("Requires 1 NFT") is said exactly once: by
+            the standing strip (T3 barrier) when it leads there, here when it
+            does not (an alarm or tier warning outranks it, or the viewer is a
+            member). */}
         {requirement !== null && (
           <p
-            className="bcc-mono text-[10px] tracking-[0.16em]"
+            className="bcc-mono text-[12px] tracking-[0.06em]"
             style={{ color: "var(--bcc-text-secondary)" }}
           >
             {requirement}
@@ -117,7 +133,7 @@ function CollectionBlock({ dossier }: { dossier: CardCommunityDossier }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={stop}
-            className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.16em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline`}
+            className={`${HIT_AREA_44} bcc-mono text-[12px] tracking-[0.06em] text-[var(--bcc-accent-text)] underline-offset-2 hover:underline`}
           >
             View on {stats.marketplace.label} ↗
           </a>

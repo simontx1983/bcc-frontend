@@ -123,7 +123,7 @@ describe("community card, validator group", () => {
   });
 
   it("doesn't describe a request queue on the back of the card", () => {
-    render(<CommunityDossierBack dossier={dossier("validator")} />);
+    render(<CommunityDossierBack dossier={dossier("validator")} requirementInStrip={false} />);
 
     expect(screen.getByText("Delegators only")).toBeInTheDocument();
     expect(screen.queryByText("Request to join")).toBeNull();

@@ -125,14 +125,15 @@ export function HandleSection({ handle }: HandleSectionProps) {
             maxLength={40}
             aria-describedby={hintId}
             aria-invalid={kind !== null}
-            className="bcc-mono min-h-[44px] w-full max-w-[16rem] rounded-[4px] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[16px] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:cursor-not-allowed disabled:opacity-40"
+            className="bcc-mono min-h-[44px] w-full max-w-[16rem] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[16px] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:cursor-not-allowed disabled:opacity-40"
           />
         </div>
         <p
           id={hintId}
           className={`bcc-mono text-[10px] ${kind === null ? "text-bcc-text-secondary" : "text-bcc-text-error"}`}
         >
-          {formatHandleHint(next, kind)} Old links to your profile keep working after a change. You can
+          {formatHandleHint(next, kind)}
+          {kind === null ? "." : ""} Old links to your profile keep working after a change. You can
           change your handle once every 7 days.
         </p>
 

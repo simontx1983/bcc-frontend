@@ -5,7 +5,7 @@
  * It used to scroll invented accounts under a live dot (credibility audit
  * 2026-12-03, #1). These tests pin the replacement: the contract's
  * five-event floor, no panel on failure or on a response that breaks the
- * contract, the shared 300 s cache, one row per event with the server's
+ * contract, the shared 60 s cache, one row per event with the server's
  * names and links, a loop only when the rows fill the panel, and a loop
  * whose second copy still takes clicks but stays out of the Tab order.
  */
@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stripComments } from "@/app/source-comments.testing";
 import { reviewGradeTone } from "@/components/feed/review-grade-tones";
+import { FLOOR_LEDGER_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import type { FloorLedgerItem, FloorLedgerResponse } from "@/lib/api/types";
 import { tokenContrast, type Theme } from "@/test-support/token-contrast";
 
@@ -79,10 +80,14 @@ afterEach(() => {
 });
 
 describe("LandingLedger — real events or no panel", () => {
-  it("asks for LEDGER_LIMIT events, cached for the endpoint's 300 s", async () => {
+  it("asks for LEDGER_LIMIT events, cached for 60 s", async () => {
     mockedGet.mockResolvedValue(ledger(5));
     await renderServer();
-    expect(mockedGet).toHaveBeenCalledWith(LEDGER_LIMIT, { revalidate: 300 });
+    expect(mockedGet).toHaveBeenCalledWith(LEDGER_LIMIT, { revalidate: FLOOR_LEDGER_REVALIDATE_SECONDS });
+    // It names members, so the project owner chose the profile pages' 60 s
+    // rather than 300 s (the endpoint's own copy: 60 s from contract v1.310,
+    // 300 s in a bcc-trust release from before it).
+    expect(FLOOR_LEDGER_REVALIDATE_SECONDS).toBe(60);
   });
 
   it("the contract's floor is five events, as a literal (a constant can't move it)", async () => {

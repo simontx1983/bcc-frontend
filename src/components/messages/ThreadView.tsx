@@ -207,8 +207,8 @@ export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }:
     return (
       <>
         {announcer}
-        <div className="bcc-paper p-6 text-center">
-          <p className="bcc-mono text-ink-soft">No messages yet — say hi.</p>
+        <div className="bcc-panel p-6 text-center">
+          <p className="bcc-mono text-bcc-text-secondary">No messages yet — say hi.</p>
         </div>
       </>
     );
@@ -317,9 +317,9 @@ function Bubble({
         )}
         <div
           className={
-            "max-w-full rounded-lg px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] " +
+            "max-w-full rounded-bcc-lg px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] " +
             (isMine
-              ? "bg-cardstock text-ink"
+              ? "border border-bcc-accent bg-bcc-accent-subtle text-bcc-text"
               : "border border-bcc-border bg-bcc-surface-raised text-bcc-text")
           }
         >
@@ -483,7 +483,7 @@ const BlockedRun = memo(function BlockedRun({
               {senderLabel}
             </span>
           )}
-          <div className="flex flex-wrap items-center gap-x-3 rounded-sm border border-dashed border-bcc-border px-3">
+          <div className="flex flex-wrap items-center gap-x-3 rounded-bcc-lg border border-dashed border-bcc-border px-3">
             <p id={summaryId} className="py-2 font-serif text-sm italic text-bcc-text-secondary">
               {summary}
             </p>

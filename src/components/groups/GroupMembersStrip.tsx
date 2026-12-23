@@ -262,7 +262,7 @@ const MemberTile = memo(function MemberTile({ member }: { member: GroupMember })
   return (
     <Link
       href={`/u/${member.handle}` as Route}
-      className="group flex flex-col items-center gap-2 rounded-sm border border-bcc-border bg-bcc-surface-hover p-3 transition motion-reduce:transition-none hover:border-bcc-border-strong"
+      className="group flex flex-col items-center gap-2 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover p-3 transition motion-reduce:transition-none hover:border-bcc-border-strong"
     >
       {/*
         Sprint 1 Identity Grammar — consolidated to the shared <Avatar>.

@@ -1,7 +1,8 @@
 /**
  * F-518: /sitemap.xml (an index) and /sitemaps/{section}.xml, built from
  * the backend's public index (contract §4.33), plus the app's own
- * /sitemaps/static.xml (F-674), which reads a constant and never the backend.
+ * /sitemaps/static.xml (F-674): a constant, minus the list pages that are
+ * empty right now (lib/seo/empty-pages, whose reads are stubbed here).
  *
  * The upstream page reader is stubbed; the paging, the all-or-nothing
  * rule, the statuses and the caching run for real. `unstable_cache` only
@@ -32,12 +33,13 @@ const h = vi.hoisted(() => {
       return value;
     };
   }
-  return { store, fakeUnstableCache, getSitemapPage: vi.fn(), captureMessage: vi.fn() };
+  return { store, fakeUnstableCache, getSitemapPage: vi.fn(), captureMessage: vi.fn(), bccFetch: vi.fn() };
 });
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example/wp-json/bcc/v1" } }));
 vi.mock("next/cache", () => ({ unstable_cache: h.fakeUnstableCache }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: h.captureMessage }));
+vi.mock("@/lib/api/client", () => ({ bccFetch: (...a: unknown[]) => h.bccFetch(...a), bccFetchAsClient: vi.fn() }));
 vi.mock("@/lib/api/sitemap-endpoints", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   getSitemapPage: (...a: unknown[]) => h.getSitemapPage(...a),
@@ -83,6 +85,8 @@ beforeEach(() => {
   h.getSitemapPage.mockReset();
   h.getSitemapPage.mockRejectedValue(new Error("unscripted upstream call"));
   h.captureMessage.mockReset();
+  h.bccFetch.mockReset();
+  h.bccFetch.mockResolvedValue({ items: [{}], pagination: { total: 1 } });
   setEnv("production", "https://bluecollarcrypto.io");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
@@ -238,13 +242,34 @@ describe("/sitemaps/{section}.xml", () => {
 });
 
 describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
+  it("has every guide the Education page lists", async () => {
+    const { GUIDE_PATHS } = await import("@/lib/education/guides");
+    for (const path of GUIDE_PATHS) expect(STATIC_PATHS, path).toContain(path);
+  });
+
   it("lists exactly the fixed public pages, once each, and none that canonicalise elsewhere", () => {
     expect([...STATIC_PATHS]).toEqual([
       "/",
       "/for-validators",
+      "/education",
+      "/staking/cosmos",
+      "/staking/osmosis",
+      "/staking/akash",
+      "/staking/cronos-pos",
+      "/staking/polkadot",
+      "/staking/injective",
+      "/staking/near",
+      "/staking/solana",
+      "/what-is-a-validator",
+      "/unstaking-times",
+      "/how-to-choose-a-validator",
+      "/staking-risks",
       "/who-we-are",
       "/explore",
+      "/explore/validators",
+      "/explore/validator-communities",
       "/explore/creators",
+      "/explore/creators/groups",
       "/explore/projects",
       "/communities",
       "/members",
@@ -258,7 +283,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
     expect(STATIC_PATHS.some((p) => p.startsWith("/t/"))).toBe(false);
   });
 
-  it("serves them as absolute URLs without asking the backend", async () => {
+  it("serves them as absolute URLs, and never reads the public index", async () => {
     const res = await section("static.xml");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("application/xml");
@@ -272,6 +297,36 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/creators</loc>");
     expect(xml).toContain("<loc>https://bluecollarcrypto.io/cookies</loc>");
     expect(h.getSitemapPage).not.toHaveBeenCalled();
+  });
+
+  it("leaves out a list page that is empty right now, and only that one", async () => {
+    h.bccFetch.mockImplementation(async (path: string) => ({
+      items: [],
+      pagination: { total: path.includes("kind=creator") ? 0 : 6 },
+    }));
+    const xml = await (await section("static.xml")).text();
+    expect(xml).not.toContain("/explore/creators</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/projects</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/members/mentors</loc>");
+    expect(xml.match(/<url>/g)).toHaveLength(STATIC_PATHS.length - 1);
+  });
+
+  it("an empty group list on Explore is left out too", async () => {
+    h.bccFetch.mockImplementation(async (path: string) => ({
+      items: [],
+      pagination: { total: path.startsWith("groups?kind=validator") ? 0 : 6 },
+    }));
+    const xml = await (await section("static.xml")).text();
+    expect(xml).not.toContain("/explore/validator-communities</loc>");
+    expect(xml).toContain("<loc>https://bluecollarcrypto.io/explore/creators/groups</loc>");
+    expect(xml.match(/<url>/g)).toHaveLength(STATIC_PATHS.length - 1);
+  });
+
+  it("a failed count leaves every page in, and the file is still served", async () => {
+    h.bccFetch.mockRejectedValue(apiError("bcc_unavailable", 503));
+    const res = await section("static.xml");
+    expect(res.status).toBe(200);
+    expect((await res.text()).match(/<url>/g)).toHaveLength(STATIC_PATHS.length);
   });
 
   it.each([

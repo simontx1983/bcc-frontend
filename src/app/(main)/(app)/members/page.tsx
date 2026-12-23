@@ -15,7 +15,7 @@
  * handles all three.
  */
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
@@ -27,6 +27,8 @@ import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
+import { filterChipClass } from "@/components/ui/filter-kit";
+import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
@@ -90,20 +92,6 @@ function parseVerifiedAxes(raw: string | null): MembersVerifiedAxis[] {
   return out;
 }
 
-// Filter chip palette mirrors the per-type body colors used on member
-// cards (the CardFactory dossier's TypedRoleBadge). Active state = full bg fill;
-// inactive = neutral cardstock with a subtle 1px ring. Keeps the chips
-// readable as filters without competing with the badges below.
-const TYPE_CHIP_PALETTE: Record<
-  MembersTypeFilter,
-  { bg: string; text: string; ring: string }
-> = {
-  validator: { bg: "var(--owned-type-validator)", text: "var(--bcc-white)",            ring: "ring-[color:var(--owned-type-validator)]/40" },
-  project:   { bg: "var(--owned-type-project)",   text: "var(--ink)", ring: "ring-[color:var(--owned-type-project)]/40" },
-  nft:       { bg: "var(--owned-type-nft)",       text: "var(--bcc-white)",            ring: "ring-[color:var(--owned-type-nft)]/40" },
-  dao:       { bg: "var(--owned-type-dao)",       text: "var(--bcc-white)",            ring: "ring-[color:var(--owned-type-dao)]/40" },
-};
-
 const TYPE_FILTER_LABEL: Record<MembersTypeFilter, string> = {
   validator: "VALIDATORS",
   project:   "BUILDERS",
@@ -112,7 +100,6 @@ const TYPE_FILTER_LABEL: Record<MembersTypeFilter, string> = {
 };
 
 function MembersPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const urlPage = useMemo(() => {
@@ -149,7 +136,7 @@ function MembersPageContent() {
     if (localQ === lastUrlQRef.current) return;
     const t = window.setTimeout(() => {
       lastUrlQRef.current = localQ;
-      pushToUrl(router, {
+      pushToUrl({
         page: 1,
         q: localQ,
         type: urlType,
@@ -157,7 +144,7 @@ function MembersPageContent() {
       });
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [localQ, router, urlType, urlVerified]);
+  }, [localQ, urlType, urlVerified]);
 
   const query = useMembers({
     page: urlPage,
@@ -199,7 +186,7 @@ function MembersPageContent() {
   }, [query.data]);
 
   const goToPage = (next: number) => {
-    pushToUrl(router, {
+    pushToUrl({
       page: next,
       q: urlQ,
       type: urlType,
@@ -211,7 +198,7 @@ function MembersPageContent() {
   // to page 1 (a new filter set is a new view; landing on page 7 of
   // the previous filter would feel buggy).
   const setTypeFilter = (next: MembersTypeFilter | null) => {
-    pushToUrl(router, {
+    pushToUrl({
       page: 1,
       q: urlQ,
       type: next,
@@ -223,7 +210,7 @@ function MembersPageContent() {
     const next = urlVerified.includes(axis)
       ? urlVerified.filter((a) => a !== axis)
       : [...urlVerified, axis];
-    pushToUrl(router, {
+    pushToUrl({
       page: 1,
       q: urlQ,
       type: urlType,
@@ -233,7 +220,7 @@ function MembersPageContent() {
 
   const hasRefinement = urlVerified.length > 0;
   const clearRefinement = () => {
-    pushToUrl(router, {
+    pushToUrl({
       page: 1,
       q: urlQ,
       type: urlType,
@@ -304,9 +291,8 @@ function MembersPageContent() {
 
         {query.isError && (
           <>
-            <div className="bcc-paper p-6">
+            <div className="bcc-panel p-6">
               <LoadFailure
-                surface="paper"
                 /* §γ — copy is keyed on err.code; never render err.message. */
                 message={humanizeCode(
                   query.error,
@@ -405,11 +391,9 @@ function TypeFilterRow({
         <FilterChip
           isActive={active === null}
           onClick={() => onSelect(null)}
-          activeStyle={{ background: "var(--ink)", color: "var(--cardstock)" }}
           label="ALL"
         />
         {VALID_TYPE_FILTERS.map((type) => {
-          const palette = TYPE_CHIP_PALETTE[type];
           const count = counts[type];
           const isActive = active === type;
           // Hide zero-count chips unless they're the currently-active
@@ -424,7 +408,6 @@ function TypeFilterRow({
               key={type}
               isActive={isActive}
               onClick={() => onSelect(isActive ? null : type)}
-              activeStyle={{ background: palette.bg, color: palette.text }}
               label={`${TYPE_FILTER_LABEL[type]} · ${count}`}
             />
           );
@@ -451,15 +434,6 @@ const VERIFIED_AXIS_LABEL: Record<MembersVerifiedAxis, string> = {
   x:      "X VERIFIED",
   github: "GITHUB VERIFIED",
   wallet: "WALLET VERIFIED",
-};
-
-// Active-state palette — neutral cardstock against the dark flow.
-// Verifications
-// share the same shade so the AND-stack reads as one set of facts
-// about a single member rather than four competing signals.
-const REFINE_ACTIVE_STYLE = {
-  background: "var(--cardstock)",
-  color:      "var(--ink)",
 };
 
 function RefineRow({
@@ -502,7 +476,6 @@ function RefineRow({
                 key={axis}
                 isActive={isActive}
                 onClick={() => onToggleVerified(axis)}
-                activeStyle={REFINE_ACTIVE_STYLE}
                 label={VERIFIED_AXIS_LABEL[axis]}
               />
             );
@@ -535,7 +508,7 @@ const TYPE_EMPTY_COPY: Record<MembersTypeFilter, { heading: string; body: string
   },
   nft: {
     heading: "No NFT creators on the floor yet.",
-    body: "When members claim an NFT-collection page, they'll show up here. Cooking a drop? Get a page on file.",
+    body: "When members claim an NFT-collection page, they'll show up here. Cooking a drop? Claim your page.",
   },
   dao: {
     heading: "No DAOs on the floor yet.",
@@ -562,57 +535,41 @@ function RosterFilterEmpty({
   );
 
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET FLOOR</p>
-      <h2 className="bcc-stencil text-3xl text-ink">{copy.heading}</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        {copy.body}
-      </p>
-
+    <StateBox eyebrow="QUIET FLOOR" heading={copy.heading} hint={copy.body}>
       {suggestions.length > 0 ? (
-        <div className="mt-6 flex flex-col items-center gap-3">
-          <span className="bcc-mono text-[10px] tracking-[0.24em] text-ink-soft">
+        <div className="flex flex-col items-center gap-3">
+          <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
             TRY ONE OF THESE
           </span>
           <div className="flex flex-wrap justify-center gap-2">
-            {suggestions.map((type) => {
-              const palette = TYPE_CHIP_PALETTE[type];
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => onSelectType(type)}
-                  className="bcc-mono px-3 py-1.5 text-[10px] tracking-[0.18em] transition hover:opacity-90"
-                  style={{ background: palette.bg, color: palette.text }}
-                >
-                  {TYPE_FILTER_LABEL[type]} · {counts[type]}
-                </button>
-              );
-            })}
+            {suggestions.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => onSelectType(type)}
+                className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(false)}`}
+              >
+                {TYPE_FILTER_LABEL[type]} · {counts[type]}
+              </button>
+            ))}
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => onSelectType(null)}
-          className="bcc-mono mt-6 inline-flex items-center gap-2 border border-cardstock-edge bg-cardstock px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-cardstock-deep/40"
-        >
+        <button type="button" onClick={() => onSelectType(null)} className={STATE_ACTION.secondary}>
           SHOW ALL MEMBERS
         </button>
       )}
-    </div>
+    </StateBox>
   );
 }
 
 function FilterChip({
   isActive,
   onClick,
-  activeStyle,
   label,
 }: {
   isActive: boolean;
   onClick: () => void;
-  activeStyle: { background: string; color: string };
   label: string;
 }) {
   return (
@@ -622,13 +579,8 @@ function FilterChip({
       aria-pressed={isActive}
       // 36px, as every directory's chips, with a 44px tap area; the row
       // (ChipScrollRow) leaves room for it.
-      className={
-        `${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] items-center px-3 py-1.5 text-[10px] tracking-[0.18em] transition ` +
-        (isActive
-          ? ""
-          : "border border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:bg-bcc-surface-active")
-      }
-      style={isActive ? activeStyle : undefined}
+      // The one selected-chip look (accent fill), as every other directory.
+      className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}
     >
       {label}
     </button>
@@ -655,53 +607,39 @@ function FilterChip({
 
 function RosterRefinementEmpty({ onClear, query }: { onClear: () => void; query: string }) {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">NO MATCHES</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        Nobody matches that combination.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Try loosening a refinement — fewer verifications.
-      </p>
-      <button
-        type="button"
-        onClick={onClear}
-        className="bcc-mono mt-6 inline-flex items-center gap-2 border border-cardstock-edge bg-cardstock px-3 py-1.5 text-[10px] tracking-[0.18em] text-ink transition hover:bg-cardstock-deep/40"
-      >
+    <StateBox
+      eyebrow="NO MATCHES"
+      heading="Nobody matches that combination."
+      hint="Try loosening a refinement — fewer verifications."
+    >
+      <button type="button" onClick={onClear} className={STATE_ACTION.secondary}>
         CLEAR REFINEMENT
       </button>
-      <div>
-        <SearchEverywhereLink query={query} surface="paper" />
+      <div className="basis-full">
+        <SearchEverywhereLink query={query} />
       </div>
-    </div>
+    </StateBox>
   );
 }
 
 function RosterEmpty({ hasSearch, query }: { hasSearch: boolean; query: string }) {
   if (hasSearch) {
     return (
-      <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-        <p className="bcc-mono mb-2 text-bcc-text-safety">NO MATCHES</p>
-        <h2 className="bcc-stencil text-3xl text-ink">
-          Nobody by that name on the floor.
-        </h2>
-        <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-          Try a different handle, or clear the search to see everyone.
-        </p>
-        <SearchEverywhereLink query={query} surface="paper" />
-      </div>
+      <StateBox
+        eyebrow="NO MATCHES"
+        heading="Nobody by that name on the floor."
+        hint="Try a different handle, or clear the search to see everyone."
+      >
+        <SearchEverywhereLink query={query} />
+      </StateBox>
     );
   }
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET ROSTER</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        No members on file yet.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Once members start signing up, they&apos;ll show up here.
-      </p>
-    </div>
+    <StateBox
+      eyebrow="QUIET ROSTER"
+      heading="No members yet."
+      hint="Once members start signing up, they'll show up here."
+    />
   );
 }
 
@@ -717,10 +655,13 @@ interface UrlState {
   verified: MembersVerifiedAxis[];
 }
 
-function pushToUrl(
-  router: ReturnType<typeof useRouter>,
-  state: UrlState,
-): void {
+/**
+ * Next keeps `useSearchParams` in step with `history.replaceState`, as on
+ * the validator directory. Going through the router instead asked the
+ * server for this page on every search term, chip and page step, though
+ * the page renders in the browser and reads its rows itself.
+ */
+function pushToUrl(state: UrlState): void {
   const params = new URLSearchParams();
   if (state.page > 1) {
     params.set("page", String(state.page));
@@ -737,7 +678,7 @@ function pushToUrl(
     params.set("verified", [...state.verified].sort().join(","));
   }
   const qs = params.toString();
-  router.replace(qs !== "" ? `/members?${qs}` : "/members", { scroll: false });
+  window.history.replaceState(null, "", qs !== "" ? `/members?${qs}` : "/members");
 }
 
 export default function MembersPage() { return <Suspense><MembersPageContent /></Suspense>; }

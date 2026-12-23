@@ -52,6 +52,7 @@
  */
 
 import Image from "next/image";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -75,12 +76,9 @@ import {
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { imageAccept, UnusableImageError } from "@/lib/images/prepare-image";
 
 const DISPLAY_NAME_MAX = 60;
-
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-const COVER_MAX_BYTES = 5 * 1024 * 1024;
-const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "We couldn't accept that. Check the file and try again.",
@@ -97,6 +95,14 @@ function humanizeError(err: BccApiError | Error): string {
     return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
   }
   return "Something went wrong. Try again.";
+}
+
+/** A photo this browser couldn't get ready; anything else went to the server. */
+function humanizeUpload(err: BccApiError | Error, label: "Profile photo" | "Cover photo"): string {
+  if (!(err instanceof UnusableImageError)) return humanizeError(err);
+  return err.reason === "unreadable"
+    ? `${label} must be JPEG, PNG, or WebP.`
+    : `${label} must be ${err.maxBytes / (1024 * 1024)} MB or smaller (yours is ${humanFileSize(err.fileBytes)}).`;
 }
 
 function humanFileSize(bytes: number): string {
@@ -258,8 +264,11 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
     setMedia({ phase: "saving", subject, detail: null });
   const savedMedia = (subject: MediaStatus["subject"]) =>
     setMedia({ phase: "saved", subject, detail: null });
-  const failedMedia = (subject: MediaStatus["subject"], err: BccApiError | Error) =>
-    setMedia({ phase: "error", subject, detail: humanizeError(err) });
+  const failedMedia = (
+    subject: MediaStatus["subject"],
+    err: BccApiError | Error,
+    detail: string = humanizeError(err),
+  ) => setMedia({ phase: "error", subject, detail });
 
   const uploadAvatar = useUploadAvatar({
     onSuccess: (data) => {
@@ -267,7 +276,8 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       savedMedia("profile photo");
       router.refresh();
     },
-    onError: (err: BccApiError | Error) => failedMedia("profile photo", err),
+    onError: (err: BccApiError | Error) =>
+      failedMedia("profile photo", err, humanizeUpload(err, "Profile photo")),
   });
 
   const removeAvatar = useDeleteAvatar({
@@ -295,7 +305,8 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       savedMedia("cover photo");
       router.refresh();
     },
-    onError: (err: BccApiError | Error) => failedMedia("cover photo", err),
+    onError: (err: BccApiError | Error) =>
+      failedMedia("cover photo", err, humanizeUpload(err, "Cover photo")),
   });
 
   const removeCover = useDeleteCover({
@@ -483,16 +494,6 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
   function handleCoverChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (file === undefined) return;
-    setMedia(IDLE_MEDIA);
-    if (file.size > COVER_MAX_BYTES) {
-      setMedia({
-        phase: "error",
-        subject: "cover photo",
-        detail: `Cover photo must be 5 MB or smaller (yours is ${humanFileSize(file.size)}).`,
-      });
-      event.target.value = "";
-      return;
-    }
     savingMedia("cover photo");
     uploadCover.mutate(file);
     event.target.value = "";
@@ -501,16 +502,6 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
   function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (file === undefined) return;
-    setMedia(IDLE_MEDIA);
-    if (file.size > AVATAR_MAX_BYTES) {
-      setMedia({
-        phase: "error",
-        subject: "profile photo",
-        detail: `Profile photo must be 2 MB or smaller (yours is ${humanFileSize(file.size)}).`,
-      });
-      event.target.value = "";
-      return;
-    }
     savingMedia("profile photo");
     uploadAvatar.mutate(file);
     event.target.value = "";
@@ -551,7 +542,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
         {/* Cover banner */}
         <div
           data-bcc-hero="cover"
-          className="relative h-28 w-full overflow-hidden bg-cardstock-deep md:h-36"
+          className="relative h-28 w-full overflow-hidden bg-bcc-surface-hover md:h-36"
           style={{ aspectRatio: "3 / 1" }}
         >
           {hasCover && isWpMediaUrl(confirmed.cover_photo_url ?? "") ? (
@@ -576,8 +567,8 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
               style={{ objectPosition }}
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-cardstock-deep to-cardstock-edge">
-              <span className="bcc-mono text-[10px] tracking-[0.2em] text-ink-soft">
+            <div className="flex h-full w-full items-center justify-center">
+              <span className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary">
                 NO COVER PHOTO
               </span>
             </div>
@@ -590,7 +581,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
           data-bcc-hero="avatar"
           className="absolute -bottom-12 left-6 md:left-8"
         >
-          <div className="relative h-24 w-24 overflow-hidden border-4 border-cardstock bg-cardstock-deep shadow-md md:h-28 md:w-28">
+          <div className="relative h-24 w-24 overflow-hidden border-4 border-bcc-surface bg-bcc-surface-hover shadow-md md:h-28 md:w-28">
             {hasAvatar && isWpMediaUrl(confirmed.avatar_url) ? (
               <Image
                 src={confirmed.avatar_url}
@@ -609,8 +600,8 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-cardstock-deep">
-                <span className="bcc-stencil text-3xl text-ink-soft">
+              <div className="flex h-full w-full items-center justify-center">
+                <span className="bcc-stencil text-3xl text-bcc-text-secondary">
                   {(confirmed.display_name[0] ?? "?").toUpperCase()}
                 </span>
               </div>
@@ -732,7 +723,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                     setNameError(null);
                   }
                 }}
-                className="bcc-stencil w-64 rounded-[4px] border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-2xl text-bcc-text focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
+                className="bcc-stencil w-64 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-2xl text-bcc-text focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
               />
               <button
                 type="submit"
@@ -799,7 +790,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                  * Each line starts with `*` so the colour-token hook, which
                  * skips only lines that begin with a comment marker, reads
                  * the hex values above as prose (#210). */
-                className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text underline underline-offset-2 hover:no-underline"
+                className={`bcc-mono text-[10px] tracking-[0.18em] text-bcc-text underline underline-offset-2 hover:no-underline ${HIT_AREA_44}`}
               >
                 EDIT
               </button>
@@ -832,7 +823,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
           <input
             ref={avatarInputRef}
             type="file"
-            accept={ACCEPT_IMAGES}
+            accept={imageAccept("avatar")}
             onChange={handleAvatarChange}
             disabled={busy}
             className="hidden"
@@ -840,7 +831,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
           <input
             ref={coverInputRef}
             type="file"
-            accept={ACCEPT_IMAGES}
+            accept={imageAccept("cover")}
             onChange={handleCoverChange}
             disabled={busy}
             className="hidden"

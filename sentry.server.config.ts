@@ -4,9 +4,9 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { scrubSentryEvent } from "@/lib/sentry/scrub";
+import { filterErrorEvent, filterTransaction, scrubServerTraceHeader } from "@/lib/sentry/scrub";
 
-Sentry.init({
+const client = Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
 
   // Tag every event with the runtime environment so dev/prod/test can
@@ -57,6 +57,9 @@ Sentry.init({
   // any event leaves: `?pt=`, the password-reset `?key=&login=` and OAuth
   // `?code=` would otherwise be stored as sent. Sentry's own scrubber
   // matches field names, not these keys. See lib/sentry/scrub.
-  beforeSend: scrubSentryEvent,
-  beforeSendTransaction: scrubSentryEvent,
+  beforeSend: filterErrorEvent,
+  beforeSendTransaction: filterTransaction,
 });
+
+// The trace header is built outside both hooks above.
+client?.on("createDsc", scrubServerTraceHeader);

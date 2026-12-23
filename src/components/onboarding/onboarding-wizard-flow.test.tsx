@@ -14,9 +14,13 @@
  * unmocked test passes locally and fails only on the runner.
  */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { isValidStep } from "@/lib/onboarding/steps";
 
 vi.mock("@/lib/env", () => ({
@@ -166,8 +170,10 @@ beforeAll(() => {
   }
 });
 
+const scrollTo = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
+  window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
   window.localStorage.clear();
   window.history.replaceState(null, "", "/onboarding");
 });
@@ -225,6 +231,73 @@ describe("top-level step order", () => {
     fireEvent.click(btn(SKIP_ONLY));
     expect(updatePrefsMutate).not.toHaveBeenCalled();
     expect(completeAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Skip on the teaching screens leaves the whole teaching part", () => {
+  it.each([
+    ["the first screen", 1],
+    ["the second screen", 2],
+  ])("from %s it goes to the cards, with one history entry", (_name, screenNo) => {
+    renderWizard("trust");
+    if (screenNo === 2) fireEvent.click(btn(CONTINUE));
+    expect(heading()).toContain(screenNo === 1 ? "What this is" : "How reputation works");
+    const push = vi.spyOn(window.history, "pushState");
+
+    fireEvent.click(btn(SKIP_ONLY));
+
+    expect(heading()).toContain("Pick who to watch");
+    expect(readout()).toContain("Step 5 of 7");
+    expect(push).toHaveBeenCalledTimes(1);
+    push.mockRestore();
+  });
+});
+
+describe("every step ends in the same button row", () => {
+  /** [the quiet links, in order], then the main button. */
+  const row = () => {
+    const foot = document.querySelector("footer.bcc-onb-foot");
+    const label = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    return [
+      [...(foot?.querySelectorAll(".bcc-onb-foot-quiet button") ?? [])].map(label),
+      [...(foot?.children ?? [])].slice(1).map(label),
+    ];
+  };
+
+  it.each([
+    ["welcome", ["Skip setup — take me to the floor"], "Let’s go →"],
+    ["identity", ["← Back", "Skip"], "Continue"],
+    ["trust", ["← Back", "Skip"], "Continue"],
+    ["watching", ["← Back"], "Continue — skip for now"],
+    ["notifications", ["← Back", "Skip"], "Continue"],
+  ])("%s: Back, Skip, then one main button", (step, quiet, main) => {
+    renderWizard(step);
+    expect(row()).toEqual([quiet, [main]]);
+    if (step === "trust") {
+      fireEvent.click(btn(CONTINUE));
+      expect(row()).toEqual([quiet, ["Continue →"]]);
+    }
+  });
+
+  it("Skip sits on the right, never in Back's place", () => {
+    for (const step of ["welcome", "identity", "trust", "notifications"]) {
+      cleanup();
+      renderWizard(step);
+      expect(btn(/^skip/i).parentElement, step).toHaveClass("bcc-onb-foot-end");
+    }
+  });
+
+  it("puts a main button that wraps on top, and Tab follows what is seen where the browser can", () => {
+    const css = stripComments(
+      readFileSync(path.resolve(process.cwd(), "src/app/globals.css"), "utf8"),
+      "globals.css",
+    );
+    const rules = css.match(/^[^\n{}]*\.bcc-onb-foot[^{}]*\{[^}]*\}/gm) ?? [];
+    const row = rules.filter((r) => /flex-wrap:/.test(r));
+    expect(row).toHaveLength(1);
+    // One without the other would part the two orders again.
+    expect(row[0]).toMatch(/flex-wrap:\s*wrap-reverse;/);
+    expect(row[0]).toMatch(/reading-flow:\s*flex-visual;/);
   });
 });
 
@@ -455,6 +528,53 @@ describe("screen changes are announced and take focus", () => {
     // announcing over each other.
     expect(document.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
     expect(document.querySelector(".sr-only")).toBeNull();
+  });
+});
+
+describe("every screen opens at its top, header and progress bar in view", () => {
+  const TOP = { top: 0, left: 0, behavior: "instant" };
+  /** Focusing a heading scrolls to it unless told not to. */
+  const focus = vi.fn();
+  const realFocus = HTMLElement.prototype.focus;
+  beforeEach(() => {
+    focus.mockReset();
+    HTMLElement.prototype.focus = focus;
+  });
+  afterEach(() => {
+    HTMLElement.prototype.focus = realFocus;
+  });
+
+  it("Continue, Skip and Back", () => {
+    renderWizard();
+    const presses = [GO, SKIP_ONLY, CONTINUE, BACK, SKIP_ONLY, CONTINUE, BACK];
+    presses.forEach((name, i) => {
+      fireEvent.click(btn(name));
+      expect(scrollTo, `press ${String(i + 1)}`).toHaveBeenCalledTimes(i + 1);
+      expect(scrollTo).toHaveBeenLastCalledWith(TOP);
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    });
+  });
+
+  it("browser Back and Forward", () => {
+    renderWizard("notifications");
+    popstate({ bccOnboardingStep: "watching" });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith(TOP);
+    popstate({ bccOnboardingStep: "notifications" });
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it("arriving leaves the page alone", () => {
+    renderWizard("watching");
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("the browser doesn't put an old position back, until the wizard is left", () => {
+    window.history.scrollRestoration = "auto";
+    const { unmount } = renderWizard();
+    expect(window.history.scrollRestoration).toBe("manual");
+    unmount();
+    expect(window.history.scrollRestoration).toBe("auto");
   });
 });
 

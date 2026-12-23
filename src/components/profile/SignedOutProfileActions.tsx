@@ -35,11 +35,13 @@ export function SignedOutProfileActions({ handle }: { handle: string }) {
   const signIn = useSignInLink(`/u/${encodeURIComponent(handle)}`);
 
   return (
-    <div className="flex w-full flex-col items-start gap-1" data-testid="signed-out-profile-actions">
+    // `contents`: the link is a button of the header's row, and the line goes
+    // under the row with the other notes (DetailLayout, HEADER_ACTIONS).
+    <div className="contents" data-testid="signed-out-profile-actions">
       <Link href={signIn.href} onClick={signIn.onClick} className={BUTTON_ROLE.primary}>
         SIGN IN TO VOUCH
       </Link>
-      <p className="bcc-mono max-w-[36ch] pl-1 text-[11px] leading-snug tracking-[0.06em] text-bcc-text-secondary">
+      <p className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-secondary">
         {SIGNED_OUT_PROFILE_ACTIONS_LINE}
       </p>
     </div>

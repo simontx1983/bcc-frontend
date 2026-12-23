@@ -32,11 +32,14 @@ const short = (tags: string[], src: string) => tags.filter((t) => !onEveryBranch
 
 describe("S2 — the detail header's counts strip", () => {
   it("up to three counts in one row; four or more two across below sm, one row of up to six from sm up", () => {
-    expect(headerStatsColumns(1)).toBe("grid-cols-1 sm:grid-cols-1");
-    expect(headerStatsColumns(3)).toBe("grid-cols-3 sm:grid-cols-3");
-    expect(headerStatsColumns(4)).toBe("grid-cols-2 sm:grid-cols-4");
-    expect(headerStatsColumns(6)).toBe("grid-cols-2 sm:grid-cols-6");
-    expect(headerStatsColumns(9)).toBe("grid-cols-2 sm:grid-cols-6");
+    // Each count at most 140px, so the box is as wide as its counts.
+    const columns = (below: number, from: number) =>
+      `grid-cols-[repeat(${below},minmax(0,8.75rem))] sm:grid-cols-[repeat(${from},minmax(0,8.75rem))]`;
+    expect(headerStatsColumns(1)).toBe(columns(1, 1));
+    expect(headerStatsColumns(3)).toBe(columns(3, 3));
+    expect(headerStatsColumns(4)).toBe(columns(2, 4));
+    expect(headerStatsColumns(6)).toBe(columns(2, 6));
+    expect(headerStatsColumns(9)).toBe(columns(2, 6));
   });
 
   it("an odd count of four or more spans its last cell below sm, so no empty cell shows", () => {
@@ -62,8 +65,8 @@ describe("S5 — 44px tap targets on the tester journeys", () => {
     { name: "marketing header CTA (Link)", path: "src/components/landing/MarketingHeaderCta.tsx", tag: "Link", pick: /bcc-btn/, floor: 1 },
     { name: "card Flip chip", path: "src/components/cards/CardStandingStrip.tsx", tag: "button", pick: /bcc-card-flip-chip/, floor: 1 },
     // On the button roles since A9 phase 2: secondary / gated, and quiet.
-    { name: "WRITE A REVIEW / REMOVE", path: "src/components/review/ReviewCallout.tsx", tag: "button", pick: /\} mt-4`\}/, floor: 2 },
-    { name: "VOUCH / REMOVE", path: "src/components/endorse/EndorseButton.tsx", tag: "button", pick: /"bcc-btn (?:bcc-btn-vouch-on )?mt-4/, floor: 2 },
+    { name: "WRITE A REVIEW / REMOVE", path: "src/components/review/ReviewCallout.tsx", tag: "button", pick: /BUTTON_ROLE\.secondary|buttonRoleClass\("quiet"/, floor: 2 },
+    { name: "VOUCH / REMOVE", path: "src/components/endorse/EndorseButton.tsx", tag: "button", pick: /BUTTON_SIZE/, floor: 2 },
     { name: "phone menu legal links", path: "src/components/layout/offcanvas/MainOffcanvas.tsx", tag: "Link", pick: /bcc-legal-link/, floor: 1 },
     { name: "marketing footer legal links", path: "src/app/(main)/(marketing)/layout.tsx", tag: "Link", pick: /bcc-legal-link/, floor: 3 },
   ];
@@ -76,9 +79,19 @@ describe("S5 — 44px tap targets on the tester journeys", () => {
       expect(short(tags, src)).toEqual([]);
     });
   }
+});
 
-  it("the /for-validators variant of the marketing CTA (an <a>) too", () => {
-    const src = read("src/components/landing/MarketingHeaderCta.tsx");
-    expect(src).toMatch(/<a href="#find" className=\{`\$\{HIT_AREA_44\} bcc-btn/);
+describe("marketing header at 320px", () => {
+  const layout = read("src/app/(main)/(marketing)/layout.tsx");
+  const cta = read("src/components/landing/MarketingHeaderCta.tsx");
+
+  it("tightens its padding and gaps below 343px only", () => {
+    expect(layout).toContain("gap-3 px-4 py-1.5 max-[343px]:gap-2 max-[343px]:px-2.5 sm:px-6");
+    expect(layout).toContain("gap-2 max-[343px]:gap-1.5");
+  });
+
+  it("narrows the CTA there, and keeps the 44px tap area", () => {
+    const narrowed = cta.match(/HIT_AREA_44\} bcc-btn bcc-btn-sm bcc-btn-primary max-\[343px\]:px-2/g);
+    expect(narrowed).toHaveLength(1);
   });
 });

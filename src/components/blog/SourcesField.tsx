@@ -88,7 +88,7 @@ export function SourcesField({ value, onChange, disabled = false }: SourcesField
       </button>
 
       {expanded && (
-        <div className="flex flex-col gap-2 rounded-sm border border-bcc-border bg-bcc-surface-hover px-3 py-3">
+        <div className="flex flex-col gap-2 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover px-3 py-3">
           {value.length === 0 && (
             <p className="bcc-mono text-[10px] text-bcc-text-secondary">
               Numbered citations render at the post foot. URLs, paper

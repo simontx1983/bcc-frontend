@@ -175,7 +175,7 @@ export function SubTabNav<K extends string>({
             onClick={() => onSelect(tab.key)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={
-              "bcc-mono shrink-0 snap-start border-b-2 px-4 py-2 transition " +
+              "bcc-mono min-h-[44px] shrink-0 snap-start border-b-2 px-4 py-2 transition " +
               (selected
                 ? "border-safety text-bcc-text"
                 : "border-transparent text-bcc-text-secondary hover:text-bcc-text")
@@ -188,7 +188,7 @@ export function SubTabNav<K extends string>({
             )}
             {tab.hidden === true && (
               <span
-                className="ml-2 inline-block border border-bcc-border px-1 text-[9px] tracking-[0.18em]"
+                className="ml-2 inline-block rounded-full border border-bcc-border px-1 text-[9px] tracking-[0.18em]"
                 aria-label="Private"
               >
                 PRIVATE

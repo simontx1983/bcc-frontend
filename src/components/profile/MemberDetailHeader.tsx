@@ -18,13 +18,13 @@
  *   - the stats strip: Trust only, `reputation_score ?? trust_score`. No
  *     follower or watcher count (dev note 22), so it is not the card's
  *     face stats the entity pages show;
- *   - actions: Watch (signed in), Message (signed in), the Vouch / Back /
- *     Report cluster on its own row as on entity pages, Review (signed
- *     in) and Block (self-hiding). Signed out, one SIGN IN TO VOUCH link
+ *   - actions, one row of buttons as on entity pages, their notes under it:
+ *     Share, Watch (signed in), Message (signed in), Vouch / Back / Report,
+ *     Review (signed in) and Block (self-hiding). Signed out, one SIGN IN TO VOUCH link
  *     stands in for the cluster (SignedOutProfileActions): three locked
  *     buttons each saying "Sign in to…" read as broken (credibility audit
- *     2026-12-03, #4). The owner gets Edit profile and the recovery-email
- *     nudge instead.
+ *     2026-12-03, #4). The owner gets Edit profile and Edit About instead,
+ *     and the recovery-email nudge under the row.
  *
  * Never shown: wallet addresses or usernames (only the non-identifying
  * `wallets_verified` count is read), follower or watcher counts.
@@ -119,6 +119,16 @@ export function MemberDetailHeader({
         )
       }
       share={<ShareButton path={profilePath} title={name} ariaLabel={`Share ${name}'s profile`} />}
+      // F-332 (D): renders nothing unless GET /wallets says this account has
+      // no recovery email. A panel, not a button, so it sits under the row.
+      section={
+        isOwner ? (
+          <RecoveryEmailNudge
+            href={`/u/${encodeURIComponent(profile.handle)}?tab=account` as Route}
+            className="mt-5 w-fit max-w-full"
+          />
+        ) : undefined
+      }
       stats={[trust]}
       {...(backHref !== undefined && backLabel !== undefined ? { backHref, backLabel } : {})}
     />
@@ -126,8 +136,7 @@ export function MemberDetailHeader({
 }
 
 /**
- * Edit profile, Edit About and, when the account has none, the
- * recovery-email nudge. Edit profile opens the profile-editor TAB on this
+ * Edit profile and Edit About. Edit profile opens the profile-editor TAB on this
  * same page, built from the viewed handle rather than /u/me, so the owner
  * takes no redirect hop. Edit About opens /u/[handle]/about/edit, the
  * About page's sections and their SHOW ON PROFILE switches (Figma dev
@@ -136,19 +145,14 @@ export function MemberDetailHeader({
 function OwnerActions({ handle }: { handle: string }) {
   const base = `/u/${encodeURIComponent(handle)}`;
   return (
-    <div className="flex flex-col items-start gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`${base}?tab=profile` as Route} className={BUTTON_ROLE.secondary}>
-          Edit profile
-        </Link>
-        <Link href={`${base}/about/edit` as Route} className={BUTTON_ROLE.quiet}>
-          Edit About
-        </Link>
-      </div>
-      {/* F-332 (D): renders nothing unless GET /wallets says this account
-          has no recovery email. */}
-      <RecoveryEmailNudge href={`${base}?tab=account` as Route} />
-    </div>
+    <>
+      <Link href={`${base}?tab=profile` as Route} className={BUTTON_ROLE.secondary}>
+        Edit profile
+      </Link>
+      <Link href={`${base}/about/edit` as Route} className={BUTTON_ROLE.quiet}>
+        Edit About
+      </Link>
+    </>
   );
 }
 
@@ -178,43 +182,38 @@ function VisitorActions({
       {viewerAuthed && (
         <ProfileMessageButton
           permissions={profile.permissions}
-          // card.id, exactly what the card's MessagePill received.
+          // The card's own id and handle, as the card's MessagePill gets them.
           recipientId={profile.card.id}
+          recipientHandle={profile.card.handle}
           recipientName={name}
         />
       )}
-      {/* Vouch, Back and Report on their own full-width row, as on the
-          entity pages: three equal columns with a hint under each button.
-          Signed out, all three would be locked for the one same reason, so
-          the row is one sign-in link instead (the F-321 / M-gr4 shape the
-          Hall and community controls use). */}
-      <div className="basis-full">
-        {viewerAuthed ? (
-          <AttestationActionCluster
-            targetKind="user_profile"
-            targetId={profile.user_id}
-            canVouch={profile.permissions.can_vouch}
-            canStandBehind={profile.permissions.can_stand_behind}
-            canReport={profile.permissions.can_report}
-            viewerAttestation={profile.viewer_attestation}
-          />
-        ) : (
-          <SignedOutProfileActions handle={profile.handle} />
-        )}
-      </div>
+      {/* Signed out, Vouch, Back and Report would all be locked for the one
+          same reason, so one sign-in link stands in for the three (the
+          F-321 / M-gr4 shape the Hall and community controls use). */}
+      {viewerAuthed ? (
+        <AttestationActionCluster
+          targetKind="user_profile"
+          targetId={profile.user_id}
+          canVouch={profile.permissions.can_vouch}
+          canStandBehind={profile.permissions.can_stand_behind}
+          canReport={profile.permissions.can_report}
+          viewerAttestation={profile.viewer_attestation}
+        />
+      ) : (
+        <SignedOutProfileActions handle={profile.handle} />
+      )}
       {/* v1.49: a direct person-review, fed from the member card's
           server-resolved gates. */}
       {viewerAuthed && (
-        <div className="basis-full">
-          <ReviewCallout
-            target={{ kind: "member", userId: profile.user_id, removePageId: profile.card.review_target_id }}
-            pageName={name}
-            canReview={isAllowed(profile.card.permissions, "can_review")}
-            unlockHint={unlockHint(profile.card.permissions, "can_review")}
-            hasReviewed={profile.card.viewer_has_reviewed}
-            viewerAuthed
-          />
-        </div>
+        <ReviewCallout
+          target={{ kind: "member", userId: profile.user_id, removePageId: profile.card.review_target_id }}
+          pageName={name}
+          canReview={isAllowed(profile.card.permissions, "can_review")}
+          unlockHint={unlockHint(profile.card.permissions, "can_review")}
+          hasReviewed={profile.card.viewer_has_reviewed}
+          viewerAuthed
+        />
       )}
       {/* §K1: self-hides via permissions.can_block. */}
       <BlockToggle profile={profile} />

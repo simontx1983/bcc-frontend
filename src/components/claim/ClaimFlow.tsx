@@ -621,7 +621,7 @@ function ConfirmationStep({
             null (so it never showed) printed as a path, not a link. /u/me
             resolves to the viewer's own profile; the announcement line
             says where, instead of reading like a dead link. */}
-        <li>· Post your first announcement from this page&apos;s Announcements tab.</li>
+        <li>· Post your first announcement from this page.</li>
         <li>
           ·{" "}
           <Link href="/u/me" className="text-bcc-text underline underline-offset-2">
@@ -665,7 +665,7 @@ function PrimaryButton({
       aria-disabled={disabled}
       data-claim-primary=""
       className={
-        "bcc-stencil rounded-sm px-5 py-2.5 text-[12px] tracking-[0.2em] transition inline-flex min-h-[44px] items-center justify-center " +
+        "bcc-stencil rounded-bcc-md px-5 py-2.5 text-[12px] tracking-[0.2em] transition inline-flex min-h-[44px] items-center justify-center " +
         (disabled
           ? "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"
           : "bg-ink text-cardstock hover:bg-blueprint")
@@ -690,7 +690,7 @@ function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="bcc-mono rounded-sm px-4 py-2 text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50 inline-flex min-h-[44px] items-center justify-center"
+      className="bcc-mono rounded-bcc-md px-4 py-2 text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50 inline-flex min-h-[44px] items-center justify-center"
     >
       {children}
     </button>
@@ -723,7 +723,7 @@ function AccountPicker({
         {accounts.map((a) => (
           <label
             key={a.address}
-            className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-sm border border-bcc-border px-3 py-2 has-[:checked]:border-bcc-accent"
+            className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-bcc-md border border-bcc-border px-3 py-2 has-[:checked]:border-bcc-accent"
           >
             <input
               type="radio"

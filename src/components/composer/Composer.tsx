@@ -69,9 +69,11 @@ import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
+import { Spinner } from "@/components/ui/Spinner";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
+import { imageAccept } from "@/lib/images/prepare-image";
 import {
   MENTIONS_PER_POST_MAX,
   REVIEW_BODY_MAX_LENGTH,
@@ -82,7 +84,7 @@ import {
   type ReviewGrade,
 } from "@/lib/api/types";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
 import {
   USER_ACTIVITY_QUERY_KEY_ROOT,
@@ -491,6 +493,7 @@ function InlineStatusComposer({
     visibility,
     setVisibility,
     attachedFile,
+    preparingPhoto,
     previewUrl,
     altText,
     setAltText,
@@ -689,7 +692,7 @@ function InlineStatusComposer({
                 onFocus={() => setPromptPaused(true)}
                 onBlur={() => setPromptPaused(false)}
                 inert={expanded}
-                className="flex w-full items-center gap-2.5 rounded-lg pt-0 pl-0 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] sm:gap-3 sm:pt-1.5 sm:pl-[46px]"
+                className="flex w-full items-center gap-2.5 rounded-lg pt-0 pl-0 text-left transition focus-visible:outline-offset-[-2px] sm:gap-3 sm:pt-1.5 sm:pl-[46px]"
               >
                 {/* Mobile-only — at sm+ the header row above already
                     carries the avatar, so this would duplicate it. */}
@@ -815,7 +818,15 @@ function InlineStatusComposer({
               />
             )}
 
-            {hasPhoto && previewUrl !== null && (
+            {/* The photo is being made to fit: the comment box's waiting
+                tile, in the preview's own 96px square. */}
+            {preparingPhoto && (
+              <div className="flex h-24 w-24 items-center justify-center rounded-bcc-md border border-[var(--bcc-border)] text-[var(--bcc-accent-text)]">
+                <Spinner size={18} />
+              </div>
+            )}
+
+            {hasPhoto && !preparingPhoto && previewUrl !== null && (
               <PhotoPicker
                 previewUrl={previewUrl}
                 altText={altText}
@@ -832,7 +843,7 @@ function InlineStatusComposer({
                   src={selectedGif.preview_url}
                   alt=""
                   decoding="async"
-                  className="h-24 w-24 rounded-sm border border-[var(--bcc-border)] object-cover"
+                  className="h-24 w-24 rounded-bcc-md border border-[var(--bcc-border)] object-cover"
                 />
                 <button
                   type="button"
@@ -893,7 +904,7 @@ function InlineStatusComposer({
                             : undefined
                         }
                         className={
-                          "rounded-sm border px-3 py-3 text-left transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 " +
+                          "rounded-bcc-md border px-3 py-3 text-left transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 " +
                           (active
                             ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)]"
                             : "border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] " +
@@ -929,7 +940,7 @@ function InlineStatusComposer({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={isPending}
+                  disabled={isPending || preparingPhoto}
                   aria-label={hasPhoto ? "Replace photo" : "Attach a photo"}
                   title={hasPhoto ? "Replace photo" : "Attach a photo"}
                   className={
@@ -1055,21 +1066,19 @@ function InlineStatusComposer({
               getText={contentAsPlainText}
               photo={attachedFile}
               hasGif={hasGif}
-              disabled={isPending}
+              disabled={isPending || preparingPhoto}
               viewerHandle={viewerHandle}
               onMoved={dismiss}
             />
 
             {/* Hidden native file input. The visible Photo button forwards
-                clicks via the ref. `accept` keeps the OS picker filtered
-                to the same mime allowlist the server enforces; the
-                client-side validator in handleFileSelect re-checks
-                because `accept` is hint-only and not authoritative. */}
+                clicks via the ref. `accept` is only a hint to the OS
+                picker; `prepareImage` in handleFileSelect decides. */}
             {!isPageScoped && (
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept={imageAccept("postPhoto")}
                 onChange={handleFileSelect}
                 className="hidden"
                 aria-hidden="true"
@@ -1236,7 +1245,7 @@ function ComposerTabs({ mode, onChange, reviewAvailable }: ComposerTabsProps) {
             className={
               "bcc-mono inline-flex flex-col items-start gap-0.5 border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition " +
               (active
-                ? "border-ink bg-ink text-cardstock"
+                ? "border-bcc-accent bg-bcc-accent text-bcc-on-accent"
                 : "border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
             }
           >
@@ -1324,7 +1333,7 @@ function StatusForm({
         rows={3}
         maxLength={STATUS_POST_MAX_LENGTH + 100}
         disabled={mutation.isPending}
-        className="bcc-mono min-h-[72px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60"
+        className="bcc-mono min-h-[72px] w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1444,8 +1453,8 @@ function ReviewForm({
       } else {
         await createReview({ target_kind: "user_profile", target_user_id: target.userId, grade, content: trimmed });
       }
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: USER_ACTIVITY_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
       // The target's received-reviews list (entity Reviews tab, or the
@@ -1500,7 +1509,7 @@ function ReviewForm({
                 onClick={() => setGrade(opt.key)}
                 aria-pressed={active}
                 className={
-                  "rounded-sm border px-3 py-3 text-left transition " +
+                  "rounded-bcc-md border px-3 py-3 text-left transition " +
                   (active
                     ? "border-[var(--bcc-accent-indicator)] bg-bcc-surface-hover"
                     : "border-bcc-border bg-bcc-surface-hover hover:border-bcc-border-strong")
@@ -1542,7 +1551,7 @@ function ReviewForm({
           rows={6}
           maxLength={REVIEW_BODY_MAX_LENGTH + 200}
           disabled={pending}
-          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
+          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
         />
         <p className={`bcc-mono mt-1 text-[11px] ${counterTone}`}>
           {length} / {REVIEW_BODY_MAX_LENGTH}

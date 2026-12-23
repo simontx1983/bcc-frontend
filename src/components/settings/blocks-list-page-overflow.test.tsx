@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Unblocking the only row on page 2+ refetches an empty page. BlocksList
- * rendered that as the "NONE ON FILE" empty state — which also unmounts
+ * rendered that as the empty state — which also unmounts
  * the pager — so the user was stranded away from page 1 and told they
  * had blocked nobody. It must step back to the last real page instead.
  */
@@ -89,7 +89,7 @@ describe("BlocksList page overflow", () => {
     });
 
     await waitFor(() => expect(view.getByText("User 1")).toBeInTheDocument());
-    expect(view.queryByText("NONE ON FILE")).toBeNull();
+    expect(view.queryByText(/blocked anyone/)).toBeNull();
   });
 
   it("control: a genuinely empty page 1 still shows the empty state", () => {
@@ -97,6 +97,6 @@ describe("BlocksList page overflow", () => {
     store.totalPages = 0;
     const { container } = render(<BlocksList />);
 
-    expect(within(container).getByText("NONE ON FILE")).toBeInTheDocument();
+    expect(within(container).getByText(/blocked anyone/)).toBeInTheDocument();
   });
 });

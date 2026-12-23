@@ -137,3 +137,17 @@ describe("profileIsIndexable — the server's `indexable`, never `flags`", () =>
     expect(profileIsIndexable({ flags: [] } as { indexable?: unknown })).toBe(false);
   });
 });
+
+describe("postIsIndexable — the single-post read's `indexable`", () => {
+  it.each([
+    [{ indexable: true }, true],
+    [{}, false],
+    [{ indexable: false }, false],
+    [{ indexable: null }, false],
+    [{ indexable: "true" }, false],
+    [{ indexable: 1 }, false],
+  ])("%j -> %s", async (input, expected) => {
+    const { postIsIndexable } = await loadIndexing();
+    expect(postIsIndexable(input)).toBe(expected);
+  });
+});

@@ -427,7 +427,7 @@ export function GlobalSearch({
           setScope(v === "all" ? undefined : (v as SuggestionKind));
           setOpen(true);
         }}
-        className="bcc-mono shrink-0 rounded-sm border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)]"
+        className="bcc-mono shrink-0 rounded-bcc-md border border-bcc-border bg-bcc-surface-raised px-1 py-1 text-[10px] text-bcc-text-secondary focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)]"
       >
         {SCOPE_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -550,7 +550,7 @@ export function GlobalSearch({
             <button
               type="button"
               onClick={() => submitFreeText(trimmed)}
-              className="bcc-mono bg-bcc-surface-raised px-4 py-2.5 text-left text-[10px] tracking-[0.18em] text-blueprint hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
+              className="bcc-mono bg-bcc-surface-raised px-4 py-2.5 text-left text-[10px] tracking-[0.18em] text-bcc-accent-text hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
             >
               VIEW ALL RESULTS →
             </button>
@@ -620,7 +620,7 @@ function PreSearchSurface({
               <button
                 type="button"
                 onClick={onClearRecents}
-                className="bcc-mono text-[9px] tracking-[0.18em] text-blueprint hover:underline"
+                className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-accent-text hover:underline"
               >
                 CLEAR
               </button>
@@ -744,7 +744,7 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
         {item.is_claim_verified && <VerifiedBadge />}
         {item.reputation_tier_label !== null && item.reputation_tier !== null && (
           <span
-            className="bcc-mono shrink-0 rounded-sm px-2 py-0.5 text-[9px] tracking-[0.18em]"
+            className="bcc-mono shrink-0 rounded-full px-2 py-0.5 text-[9px] tracking-[0.18em]"
             style={{
               color: `var(--tier-${item.reputation_tier})`,
               background: "var(--bcc-surface-hover)",

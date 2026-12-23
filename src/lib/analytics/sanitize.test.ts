@@ -313,6 +313,15 @@ describe("person-identifying paths are generalised (user decision)", () => {
 
 
 describe("exception text never quotes a person's path", () => {
+  it("covers the API addresses that take a handle", () => {
+    const out = sanitizeAnalyticsEvent(
+      event({ $exception_message: "GET /bcc/v1/users/alice/groups and /bcc/v1/cards/member/alice failed" }),
+    );
+    expect(out?.properties["$exception_message"]).toBe(
+      "GET /bcc/v1/users/[handle]/groups and /bcc/v1/cards/member/[handle] failed",
+    );
+  });
+
   it("generalises /u/<handle>, /post/<id> and /disputes/<id> inside exception payloads", () => {
     const out = sanitizeAnalyticsEvent({
       event: "$exception",

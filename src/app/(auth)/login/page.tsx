@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 
 import { LoginPageClient } from "@/app/(auth)/login/LoginPageClient";
 import { authOptions } from "@/lib/auth";
+import { githubSignInConfigured } from "@/lib/auth/github-signin";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata = staticPageMetadata({
@@ -26,5 +27,5 @@ export default async function LoginPage() {
   if (session !== null) {
     redirect("/?authNotice=login");
   }
-  return <LoginPageClient />;
+  return <LoginPageClient githubEnabled={githubSignInConfigured()} />;
 }

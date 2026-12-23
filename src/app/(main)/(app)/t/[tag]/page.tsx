@@ -14,12 +14,16 @@
  * The canonical is the bare word's URL, so `/t/%23validators` and
  * `/t/validators` are one page to a crawler (F-673). Case is left as
  * written: whether the API treats tags case-insensitively is its call.
+ *
+ * A tag nobody has posted with stays out of search (lib/seo/empty-pages).
  */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { TagFeedView } from "@/components/feed/TagFeedView";
+import { EMPTY_PAGE_ROBOTS, isEmptyTag } from "@/lib/seo/empty-pages";
+import { metaDescription } from "@/lib/seo/meta-description";
 
 interface PageProps {
   params: Promise<{ tag: string }>;
@@ -37,7 +41,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   return {
     title: `#${clean}`,
+    description: metaDescription(`Posts tagged #${clean} on the Floor, where Blue Collar Crypto members talk.`),
     alternates: { canonical: `/t/${encodeURIComponent(clean)}` },
+    ...((await isEmptyTag(clean)) ? { robots: EMPTY_PAGE_ROBOTS } : {}),
   };
 }
 

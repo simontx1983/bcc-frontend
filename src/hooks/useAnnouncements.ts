@@ -175,14 +175,15 @@ export function announcementRotatorQueryKey(pageId: number): QueryKey {
 }
 
 /**
- * The bounded set behind the announcement bar.
+ * The bounded set behind the page's Announcements section (it shows the
+ * first two).
  *
  * `enabled` MUST be driven by the presence of the server capability
  * block. With it false nothing is requested at all — which is what keeps
  * a backend that has never heard of announcements from being asked.
  *
  * A failure here must never take the validator profile down with it:
- * the bar is supplementary, so the caller renders a compact failure and
+ * the section is supplementary, so the caller renders a compact failure and
  * the rest of the page carries on. Retry is left to the viewer rather
  * than a background loop, so a missing backend does not turn into a
  * stream of 404s behind every profile view.
@@ -195,7 +196,7 @@ export function useAnnouncementRotator(
   return useQuery<AnnouncementListResponse, BccApiError>({
     queryKey: announcementRotatorQueryKey(pageId),
     enabled: enabled && pageId > 0,
-    queryFn: () => getAnnouncementRotator(pageId),
+    queryFn: ({ signal }) => getAnnouncementRotator(pageId, signal),
     staleTime: 60_000,
     retry: false,
   });
@@ -231,13 +232,16 @@ export function useAnnouncements(
     // read before we know whose it is is the one this closes.
     enabled: enabled && pageId > 0 && scope !== null,
     initialPageParam: null,
-    queryFn: ({ pageParam }) =>
-      listAnnouncements({
-        pageId,
-        state,
-        cursor: pageParam ?? undefined,
-        limit: PAGE_SIZE,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      listAnnouncements(
+        {
+          pageId,
+          state,
+          cursor: pageParam ?? undefined,
+          limit: PAGE_SIZE,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.pagination.next_cursor ?? undefined,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -275,13 +279,16 @@ export function useOwnerAnnouncements(
     queryKey: ownerAnnouncementsListQueryKey(pageId, status, scope),
     enabled: enabled && pageId > 0 && scope !== null,
     initialPageParam: null,
-    queryFn: ({ pageParam }) =>
-      listOwnerAnnouncements({
-        pageId,
-        status,
-        cursor: pageParam ?? undefined,
-        limit: PAGE_SIZE,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      listOwnerAnnouncements(
+        {
+          pageId,
+          status,
+          cursor: pageParam ?? undefined,
+          limit: PAGE_SIZE,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.pagination.next_cursor ?? undefined,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -302,7 +309,7 @@ export function useAnnouncement(
     queryKey: announcementDetailQueryKey(announcementId, scope),
     enabled:
       enabled && announcementId !== "" && pageId > 0 && scope !== null,
-    queryFn: () => getAnnouncementAsClient(pageId, announcementId),
+    queryFn: ({ signal }) => getAnnouncementAsClient(pageId, announcementId, signal),
     staleTime: 30_000,
   });
 }
@@ -332,12 +339,15 @@ export function useAnnouncementComments(
     queryKey: announcementCommentsQueryKey(announcementId, scope),
     enabled: enabled && announcementId !== "" && scope !== null,
     initialPageParam: null,
-    queryFn: ({ pageParam }) =>
-      listAnnouncementComments({
-        announcementId,
-        cursor: pageParam ?? undefined,
-        limit: COMMENT_PAGE_SIZE,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      listAnnouncementComments(
+        {
+          announcementId,
+          cursor: pageParam ?? undefined,
+          limit: COMMENT_PAGE_SIZE,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => lastPage.pagination.next_cursor ?? undefined,
     staleTime: 30_000,
   });

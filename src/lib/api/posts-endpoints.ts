@@ -23,6 +23,7 @@ import type {
   ReviewReplyRequest,
   ReviewReplyResponse,
   UpdateBlogRequest,
+  WirePhotoId,
 } from "@/lib/api/types";
 
 /**
@@ -297,12 +298,15 @@ export function removeReview(
  *   - bcc_forbidden       — pho_id exists but viewer isn't the owner
  *   - bcc_invalid_request — alt over 500 chars after sanitisation
  *   - bcc_unavailable     — DB write failure
+ *
+ * `phoId` is text, from `exactPhotoId()`: a photo id is too large for a
+ * JavaScript number.
  */
 export function setPhotoAlt(
-  phoId: number,
+  phoId: string,
   alt: string
-): Promise<{ pho_id: number; alt: string | null }> {
-  return bccFetchAsClient<{ pho_id: number; alt: string | null }>(
+): Promise<{ pho_id: WirePhotoId; alt: string | null }> {
+  return bccFetchAsClient<{ pho_id: WirePhotoId; alt: string | null }>(
     `photos/${phoId}/alt`,
     {
       method: "PATCH",

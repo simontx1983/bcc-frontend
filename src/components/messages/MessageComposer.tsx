@@ -53,7 +53,7 @@ export function MessageComposer({ conversationId, canReply }: MessageComposerPro
     // F-246: say so BEFORE the user writes, instead of failing on send
     // ("This conversation no longer exists" for a block was wrong copy).
     return (
-      <div role="status" className="bcc-paper flex flex-col gap-2 p-4">
+      <div role="status" className="bcc-panel flex flex-col gap-2 p-4">
         <p className="bcc-mono text-[11px] leading-snug text-bcc-text-secondary">
           {gate.kind === "hint" ? gate.hint : "You can't reply in this conversation."}
         </p>
@@ -156,7 +156,7 @@ function ReplyForm({ conversationId }: { conversationId: number }) {
           readOnly={mutation.isPending}
           aria-busy={mutation.isPending}
           placeholder="Write a message…"
-          className="font-serif resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent read-only:opacity-70"
+          className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent read-only:opacity-70"
         />
         <span
           id="message-composer-counter"

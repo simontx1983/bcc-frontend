@@ -42,7 +42,7 @@ function routeMatches(pathname: string, route: string): boolean {
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { hasSeen, markSeen, ready: seenReady } = useToursSeen();
+  const { hasSeen, markSeen, needSeen, ready: seenReady } = useToursSeen();
   const scope = useViewerScope();
 
   const [active, setActive] = useState<ActiveTour | null>(null);
@@ -171,9 +171,10 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       finish,
       hasSeen,
       markSeen,
+      needSeen,
       seenReady,
     }),
-    [definition, stepDef, stepIndex, totalSteps, start, next, back, skip, dismissForSession, finish, hasSeen, markSeen, seenReady],
+    [definition, stepDef, stepIndex, totalSteps, start, next, back, skip, dismissForSession, finish, hasSeen, markSeen, needSeen, seenReady],
   );
 
   return (

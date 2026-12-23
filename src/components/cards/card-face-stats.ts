@@ -7,33 +7,24 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
-import { CARD_NO_SCORE_YET } from "@/lib/copy/card";
-import { validatorChainLabel } from "@/lib/validators/chain-catalog";
-
-/** The trust score's stat key, on member and entity cards alike. */
-export const TRUST_STAT_KEY = "trust";
+import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
 
 /**
  * Whether nothing has ever moved the card's trust score: the server's
  * answer (`score_state`, contract §3.2), never worked out from
  * `trust_score === 50`. Only `"unscored"` counts. An absent key (a
  * community card, which has no trust score, or a build from before the
- * field) and `null` (the server could not tell) both render the number,
- * as before.
+ * field) and `null` (the server could not tell) both count as "not unscored".
+ *
+ * Every kind shows the server's number and tier from the start, an
+ * unscored page included (Phillip, 2026-12-15), so this answer no longer
+ * changes what the score slot or the tier chip print. Its one use is the
+ * GOOD STANDING / UNDER REVIEW verdict, which stays hidden until the score
+ * moves: while nothing has moved it, the verdict would come from the
+ * starting tier alone.
  */
-export function scoreIsUnscored(card: Pick<Card, "score_state">): boolean {
+export function scoreIsUnscored(card: { score_state?: Card["score_state"] | undefined }): boolean {
   return card.score_state === "unscored";
-}
-
-/**
- * The trust stat as a face shows it: the server's number, or the words
- * while nothing has moved it. `raw` goes with the number, so nothing can
- * read the baseline 50 back off the stat. The format stays `score`: a
- * detail header leaves `text` stats out, and Trust always shows.
- */
-function presentTrust(stat: CardStat, card: Card): CardStat {
-  if (stat.key !== TRUST_STAT_KEY || !scoreIsUnscored(card)) return stat;
-  return { key: stat.key, label: stat.label, value: CARD_NO_SCORE_YET, format: stat.format };
 }
 
 /**
@@ -84,8 +75,7 @@ export function splitStats(card: Card): {
   }
   const audience = card.stats.filter((s) => AUDIENCE_STAT_KEYS.has(s.key));
   const grid = card.stats
-    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key))
-    .map((s) => presentTrust(s, card));
+    .filter((s) => !AUDIENCE_STAT_KEYS.has(s.key));
 
   const engagement = card.member_dossier?.engagement;
   if (
@@ -179,13 +169,41 @@ export function handleIsMachineMade(card: Pick<Card, "handle_is_machine_made">):
  * for a machine-made one when the card names no single chain: then the
  * line is simply left out, never filled with the slug.
  *
- * The chain comes from the card, never from the slug: the crest's chain
- * (`chainSlug`), else the unclaimed page's claim target. A claimed page
- * whose crest is keyed by tier carries no chain, so it shows none.
+ * The chain comes from the card, never from the slug: see `cardChainSlug`.
  */
 export function machineHandleChainLabel(card: Card): string | null {
-  if (!handleIsMachineMade(card)) return null;
-  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? "";
-  if (slug === "") return null;
-  return validatorChainLabel(slug) ?? slug.toUpperCase();
+  return handleIsMachineMade(card) ? cardChainLabel(card) : null;
+}
+
+/**
+ * The one chain a page card names ("Cosmos Hub"), or null when it names
+ * none (`cardChainSlug`). For a surface that states the chain whatever kind of handle the card has, such
+ * as a page title.
+ */
+export function cardChainLabel(card: Card): string | null {
+  const slug = cardChainSlug(card);
+  if (slug === null) return null;
+  return validatorPageChainLabel(slug) ?? slug.toUpperCase();
+}
+
+/**
+ * The one chain a page card names, as a slug ("thorchain"), or null when it
+ * names none: the crest's chain, else the unclaimed page's claim target, else
+ * the chain of its on-chain figures, which a claimed page carries too. A page
+ * on several chains (`chains`) is not named after the one its figures happen
+ * to come from.
+ */
+export function cardChainSlug(card: Card): string | null {
+  const figures = card.chains === null ? card.onchain_signals?.chain?.slug : undefined;
+  const slug = chainSlug(card) ?? card.claim_target?.chain_slug ?? figures ?? "";
+  return slug === "" ? null : slug;
+}
+
+/**
+ * The chain a card's on-chain figures belong to, for the words that name them
+ * (`onchain-count-labels`): the server's own answer, else the card's chain.
+ */
+export function figuresChainSlug(card: Card): string | null {
+  const slug = card.onchain_signals?.chain?.slug ?? "";
+  return slug === "" ? cardChainSlug(card) : slug;
 }

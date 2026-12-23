@@ -636,7 +636,6 @@
      (per-column scroll, lock stays); .bcc-detail-shell only mounts on the
      bare mobile branch. */
   body:has(.bcc-minimal-shell),
-  body:has(.bcc-legal-shell),
   body:has(.bcc-detail-shell),
   body:has(.bcc-marketing-shell) {
     overflow: auto;
@@ -649,12 +648,10 @@
      viewport and `html` (not `body`) becomes the actual scrolling
      element — styling body::-webkit-scrollbar-thumb has no effect on
      the real, visible scrollbar; it has to target html here. */
-  html:has(.bcc-legal-shell),
   html:has(.bcc-detail-shell),
   html:has(.bcc-marketing-shell) {
     scrollbar-color: var(--bcc-scrollbar-thumb) var(--bcc-scrollbar-track);
   }
-  html:has(.bcc-legal-shell)::-webkit-scrollbar-thumb,
   html:has(.bcc-detail-shell)::-webkit-scrollbar-thumb,
   html:has(.bcc-marketing-shell)::-webkit-scrollbar-thumb {
     background: var(--bcc-scrollbar-thumb);
@@ -862,13 +859,15 @@
      bottom-slot panel (the suspension notice sets --bcc-bottom-reserve to
      its height), so the last content can always scroll clear of it. A
      spacer, not padding, so the column's own padding rules stay as they
-     are. 0 tall when nothing is there. */
+     are. 0 tall when nothing is there. BottomSlot publishes the height of
+     everything in the slot (the analytics banner too) as
+     --bcc-bottom-slot-h while it is occupied; the larger of the two wins. */
   .bcc-col-center::after,
   .bcc-detail-shell::after,
   .bcc-marketing-shell::after {
     content: "";
     display: block;
-    height: var(--bcc-bottom-reserve, 0px);
+    height: max(var(--bcc-bottom-reserve, 0px), var(--bcc-bottom-slot-h, 0px));
   }
   /* Center column inner content wrapper — constrains reading width */
   .bcc-col-center > div {
@@ -1174,6 +1173,11 @@
     display: flex;
     gap: 8px;
   }
+  /* The pair is as tall as the icon buttons beside it (36px), so the
+     header's right side reads as one row. */
+  .bcc-header-guest-actions .bcc-btn-sm {
+    min-height: 36px;
+  }
   @media (max-width: 389px) {
     .bcc-header-guest-actions {
       gap: 4px;
@@ -1181,6 +1185,56 @@
     .bcc-header-guest-actions .bcc-btn-sm {
       padding-left: 8px;
       padding-right: 8px;
+    }
+  }
+
+  /* The signed-in account button. Below 360px its arrow goes: with search,
+     messages and the bell beside it the button ran off the screen. It is
+     decoration only; the button keeps its name and menu state. Its 44px
+     tap area (HIT_AREA_44) then starts at its own left edge instead of
+     being centred, so it doesn't cover the bell's. */
+  .bcc-header-avatar-btn {
+    padding: 4px 6px;
+  }
+  @media (max-width: 359px) {
+    .bcc-header-avatar-chevron {
+      display: none;
+    }
+    .bcc-header .bcc-header-avatar-btn::before {
+      left: 0;
+      --tw-translate-x: 0;
+    }
+  }
+
+  /* Below 344px (a 320px phone) even that isn't enough: the header is too
+     wide, and Sign In or the account button runs off the screen. So spacing
+     tightens too: the header's own gap and side padding, the plate behind
+     the brand, the guest pair's padding and the account button's. The
+     right padding leaves room for the account button's focus ring and tap
+     area. */
+  @media (max-width: 343px) {
+    .bcc-header {
+      gap: 0;
+      padding-left: calc(4px + env(safe-area-inset-left, 0px));
+      padding-right: calc(8px + env(safe-area-inset-right, 0px));
+    }
+    .bcc-header .bcc-brand-wordmark {
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+    /* The brand link is layered above the page, so with no gap it covered
+       the edge of the search button's tap area. */
+    .bcc-header .bcc-header-actions {
+      position: relative;
+      z-index: 201;
+    }
+    .bcc-header-guest-actions .bcc-btn-sm {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+    .bcc-header-avatar-btn {
+      padding-left: 2px;
+      padding-right: 2px;
     }
   }
 
@@ -1449,7 +1503,8 @@
     color: var(--bcc-text-secondary);
     transition: color 150ms ease;
   }
-  .bcc-legal-link:hover {
+  .bcc-legal-link:hover,
+  .bcc-legal-link[aria-current="page"] {
     color: var(--bcc-text);
   }
 }
@@ -1474,7 +1529,9 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     cursor: pointer;
-    border: none;
+    /* Every role carries the same border box (transparent on the filled
+       ones), so a ghost beside a primary is the same height, not 2px taller. */
+    border: 1.5px solid transparent;
     text-decoration: none;
     transition: background var(--bcc-transition-fast),
                 color var(--bcc-transition-fast),
@@ -1522,11 +1579,23 @@
   .bcc-btn-ghost {
     background: transparent;
     color: var(--bcc-text-secondary);
-    border: 1px solid var(--bcc-border);
+    border: 1.5px solid var(--bcc-border);
   }
-  .bcc-btn-ghost:hover {
-    background: var(--bcc-surface-hover);
+  /* Hover on a WORKING quiet button strengthens the EDGE; it never fills.
+     Grey (--bcc-surface-hover) means a button is locked, under the pointer
+     too (owner ruling 2026-12-15), so the hover fill is gone. The edge goes
+     to full-strength text and a 1px inset ring thickens it, with no layout
+     shift: border-width is untouched and the ring is an inset box-shadow,
+     which takes no space. Keyboard focus keeps its own ring (the global
+     :focus-visible outline, a different property). A locked button
+     (:disabled / aria-disabled) answers no hover. The :where() keeps the
+     rule at the (0,2,0) a plain :hover had, so a call site's own hover
+     utility (Disconnect's safety edge) still wins. Guarded by
+     src/app/button-roles.test.ts. */
+  .bcc-btn-ghost:where(:not(:disabled):not([aria-disabled="true"])):hover {
     color: var(--bcc-text);
+    border-color: var(--bcc-text);
+    box-shadow: inset 0 0 0 1px var(--bcc-text);
     opacity: 1;
   }
 
@@ -1606,8 +1675,9 @@
      the portal. Every fill below is an opaque hex in both themes, so the
      numbers are backdrop-invariant:
 
-       un-cast rest   text/fill  16.12 light · 12.88 dark
-       un-cast hover  text/fill  15.54 light · 11.90 dark
+       un-cast rest   text/fill  17.74 light · 14.64 dark
+       un-cast hover  text/fill  17.74 light · 14.64 dark (the plate does
+                      not change; the edge goes to --bcc-text)
        cast rest      text/fill   5.38 light ·  5.04 dark
        cast hover     text/fill   5.11 light ·  4.72 dark
 
@@ -1615,18 +1685,25 @@
      0.5 alpha: its fill equals the panel's on the matching theme, so the
      border is the component's only boundary and must clear 1.4.11 — it
      reads 5.38/5.11 light and 5.04/4.72 dark against its own fill. The
-     un-cast border is --bcc-border and reads 1.13–1.25, deliberately
-     decorative: the chip is identified by its own "VOUCH" label and by
-     the Follow pill beside it, exactly as the canonical neutral Vouch in
-     AttestationActionCluster (border-bcc-border bg-bcc-surface-hover
-     text-bcc-text hover:bg-bcc-surface-active) already ships it. */
+     un-cast border is --bcc-border-strong (1.47 light · 2.09 dark on the
+     panel): a working button is an EMPTY outline with its strong label,
+     the plate being --bcc-surface (the panel's own colour, opaque for the
+     reason above). The grey --bcc-surface-hover fill is for a LOCKED button
+     only (BUTTON_GATED in button-roles.ts): grey means locked (owner
+     ruling 2026-12-15). The canonical neutral Vouch in
+     AttestationActionCluster is the same outline, without a plate
+     (border-bcc-border-strong text-bcc-text hover:bg-bcc-surface-active). */
   .bcc-btn-vouch {
-    background: var(--bcc-surface-hover);
+    background: var(--bcc-surface);
     color: var(--bcc-text);
-    border: 1.5px solid var(--bcc-border);
+    border: 1.5px solid var(--bcc-border-strong);
   }
-  .bcc-btn-vouch:hover {
-    background: var(--bcc-surface-active);
+  /* Hover: the same edge treatment as .bcc-btn-ghost (see there), and the
+     plate stays --bcc-surface, so the label's contrast does not move under
+     the pointer and no grey appears on a working button. */
+  .bcc-btn-vouch:where(:not(:disabled):not([aria-disabled="true"])):hover {
+    border-color: var(--bcc-text);
+    box-shadow: inset 0 0 0 1px var(--bcc-text);
     opacity: 1;
   }
   /* Still no verified TINT behind the verified label — the 2026-08-14
@@ -1673,7 +1750,7 @@
   .bcc-btn-sm {
     padding: 5px 12px;
     font-size: 11px;
-    border-radius: var(--bcc-radius-sm);
+    border-radius: var(--bcc-radius-md);
   }
 
 }
@@ -3064,10 +3141,28 @@
     }
   }
 
+  /* The card's crest: 108px when the portrait has the room, smaller when it
+     does not (a phone's shorter card, with text sizes that grew in the phone
+     pass). 14px is the ring (3px) and its shadow, so the circle is never cut. */
+  .bcc-card-crest {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    max-width: 100%;
+  }
+  .bcc-card-crest > div {
+    height: min(108px, calc(100% - 14px)) !important;
+    width: auto !important;
+    aspect-ratio: 1;
+  }
+
   /* Card front bio (structure A row 16). The 108px crest stays (Phillip,
      2026-11-24), so the bio is clamped to the height the portrait can
      give before the crest would clip. Measured on live cards, at these
-     exact metrics (13px, line-height 1.4, 6px top padding):
+     exact metrics (13px, line-height 1.4, 6px top and 4px bottom padding; the bottom keeps
+     descenders off the rule below):
        316×440 — a validator card (28px on-chain strip): room for 1 line;
                  every other card: 3 lines.
        ≤380px viewport (the narrow card below, 296×412 or smaller) — the
@@ -3079,7 +3174,7 @@
     z-index: 1;
     flex-shrink: 0;
     margin: 0;
-    padding: 6px 16px 0;
+    padding: 6px 16px 4px;
     font-size: 13px;
     line-height: 1.4;
     text-align: center;
@@ -3154,6 +3249,54 @@
     transform: rotateY(180deg);
   }
 
+  /* Back face, validator figures (phone pass, 2026-12-17). The rows share the
+     room the back has left: a short list spreads out, a full one keeps its
+     minimum row height. Labels 14px with little tracking, values 18px. */
+  .bcc-card-back-heading {
+    font-size: 12px;
+    letter-spacing: 0.14em;
+  }
+  .bcc-card-back-rows {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: 4px;
+  }
+  .bcc-card-back-row {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+    max-height: 56px;
+    border-bottom: 1px solid var(--bcc-glass-border);
+  }
+  .bcc-card-back-row:last-child {
+    border-bottom: 0;
+  }
+  .bcc-card-back-label {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    color: var(--bcc-text-secondary);
+  }
+  .bcc-card-back-value {
+    flex: none;
+    font-size: 18px;
+    line-height: 1.1;
+    color: var(--bcc-text);
+  }
+  .bcc-card-back-empty {
+    margin: 12px 0 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--bcc-text-secondary);
+  }
+
   /* Only the face you're looking at may be clicked.
      `backface-visibility: hidden` hides the away-facing face VISUALLY, but
      it is not inherited — so that face's CHILDREN (the body-link overlay,
@@ -3168,6 +3311,47 @@
   }
   .bcc-card.is-flipped .bcc-card-face:not(.bcc-card-back) {
     pointer-events: none;
+  }
+
+  /* The away-facing face is also faded out with `opacity`. WebKit (iPhone
+     Safari) stops honouring `backface-visibility: hidden` on an element that
+     has BOTH a border-radius and a box-shadow, and every face has both: after
+     a flip the turned-away face's content showed through the other,
+     mirrored. Removing the radius or the shadow would change the look, so
+     the face that is turned away is made invisible outright.
+
+     Blink (Chrome, Edge) hides a turned-away face natively, so it does not
+     need this and is left out: the only property it knows that WebKit and
+     Firefox do not is `-webkit-app-region`, and the rules sit behind
+     `not (...)` of it, so an engine nobody tested gets the workaround, never
+     the bug. Checked on Playwright's Chromium (supports it) and its WebKit
+     and Firefox builds (do not); not on a real iPhone.
+
+     The swap happens when the card is edge-on, derived from the turn's own
+     curve: the turn is 0.7s on cubic-bezier(.2, .9, .25, 1), and the
+     rotation reaches 90 degrees when the curve's progress is 0.5, which is
+     at 12.37% of the time, 0.0866s. Both faces change together at that
+     moment, so exactly one is shown at every instant of a turn that runs to
+     the end. A flip reversed during the first moments keeps the state it had
+     until the fixed delay ends, while the reversed turn reaches its own
+     edge-on sooner: on those engines the face you are turning toward can
+     be blank for a frame (measured: one frame, reversing at 0.10 to 0.15s;
+     never both faces shown).
+     Opacity, not `visibility`: the face turning toward the viewer must stay
+     focusable at once (CardFactory moves focus to its flip chip right after
+     a flip), and a hidden element cannot take focus. Reduced motion has no
+     delay: the swap is immediate. The flat hovercard does not rotate and
+     cross-fades with opacity itself, so it is left alone. */
+  @supports not (-webkit-app-region: drag) {
+    .bcc-card:not(.is-flat):not(.is-flipped) > .bcc-card-back,
+    .bcc-card:not(.is-flat).is-flipped > .bcc-card-face:not(.bcc-card-back) {
+      opacity: 0;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .bcc-card:not(.is-flat) > .bcc-card-face {
+        transition: opacity 0s linear 0.087s;
+      }
+    }
   }
 
   /* Glass context (avatar hovercard only). backdrop-filter FLATTENS a
@@ -3257,9 +3441,9 @@
     justify-content: center;
     gap: 6px;
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: 12px; /* phone pass (2026-12-17) */
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     white-space: nowrap;
     cursor: pointer;
@@ -3323,6 +3507,7 @@
     align-items: center;
     gap: 8px;
     padding: 0 12px 10px;
+    container: bcc-standing / inline-size;
   }
   .bcc-card-standing-row {
     flex: 1;
@@ -3330,19 +3515,26 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 9999px;
+    min-height: 28px;
+    padding: 3px 10px;
+    border-radius: 14px;
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 10px; /* the micro-label floor (A14) */
+    font-size: 12px; /* phone pass (2026-12-17): 10px was hard to read on a phone */
+    line-height: 1.25;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
+  /* The words wrap (two lines at most) instead of being cut off with an
+     ellipsis: on a 320px phone "Locked out by its network" does not fit one
+     line beside the Flip chip, and a warning must not be cut off. */
   .bcc-card-standing-row > .bcc-card-standing-text {
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   /* T1 Alarm — something is WRONG here. Filled ground, no dot: at this
      tier the whole row is the signal, so a dot would be redundant.
@@ -3380,16 +3572,16 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 24px;
-    padding: 0 9px;
+    height: 28px;
+    padding: 0 10px;
     border-radius: 9999px;
     border: 1px solid var(--bcc-border);
     background: transparent;
     color: var(--bcc-text-secondary);
     font-family: var(--font-mono), ui-monospace, monospace;
-    font-size: 10px; /* the micro-label floor (A14) */
+    font-size: 12px; /* phone pass (2026-12-17) */
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     cursor: pointer;
     transition: color 0.15s ease, border-color 0.15s ease;
@@ -3695,16 +3887,14 @@
    change; pure prefix swap + verb refinement on the third keyframe
    (`pop` → `arrive`).
 
-   Three coordinated effects, all CSS-only (no Framer):
-     1. .bcc-onboarding-backdrop — fades the cardstock panel toward
-                                   concrete over the same window the
-                                   chips fly.
-     2. .bcc-onboarding-chip-*   — small abstract card chips sized +
+   Two coordinated effects, both CSS-only (no Framer). A third, a tint
+   behind the whole section, is gone: it drew a box on the page.
+     1. .bcc-onboarding-chip-*   — small abstract card chips sized +
                                    tinted per reputation_tier, flying from
                                    centre to the watchlist-icon corner.
                                    Stagger via the --bcc-onboarding-delay
                                    CSS var the wizard passes inline.
-     3. .bcc-onboarding-arrive   — the centre stat-pop card scaling
+     2. .bcc-onboarding-arrive   — the centre stat-pop card scaling
                                    in + holding while the chips fly past.
 
    `prefers-reduced-motion: reduce` zeroes every animation duration so
@@ -3712,28 +3902,6 @@
    conditionally OMITS these classes for reduced-motion users, but the
    media-query fallback covers any future caller that forgets.
    ======================================================================== */
-
-.bcc-onboarding-backdrop {
-  position: relative;
-  isolation: isolate;
-  /* Sprint 4: shortened from 2400ms → 1500ms. The arrive moment was
-     the loudest single motion in the product; reducing its duration
-     proportions it to the rest of the motion vocabulary (Sprint 2
-     keyframes top out around 280-360ms; this one stays louder
-     because it's an arrival, but it shouldn't dominate the user's
-     reference frame for "what motion in this app feels like"). */
-  animation: bcc-onboarding-bg 1500ms ease-in forwards;
-}
-
-@keyframes bcc-onboarding-bg {
-  /* Sprint 4: terminal tint lowered from 0.55 → 0.35. The backdrop
-     still tips toward concrete so the chips read against contrast,
-     but doesn't fully eclipse the cardstock — the arrive feels like
-     dimming the room, not blacking it out. */
-  0%   { background: transparent; }
-  60%  { background: rgba(20, 17, 13, 0.0); }   /* hold cardstock */
-  100% { background: rgba(20, 17, 13, 0.35); }  /* tip toward concrete */
-}
 
 /* Chip atom — small absolute-centered square that translates to the
    top-right (where the watchlist dock lives) while pulsing a tier-tinted
@@ -3766,11 +3934,9 @@
 .bcc-onboarding-chip-neutral   { --bcc-onboarding-tier: var(--ink-ghost); }
 
 /* Flight path: bloom from centre, arc up-right toward the watchlist
-   dock, fade as it lands. The translation values match the watchlist
-   dock's
-   absolute placement (right-8 top-6 in the wizard) for a 6xl-max
-   container; on smaller viewports the chip still lands "off-screen
-   up-right" which reads correctly. */
+   dock, fade as it lands. The end point is the dock's own centre: right-8
+   top-6 of a 60vh section in the wizard's 680px column, or in the screen's
+   width where that is less. */
 @keyframes bcc-onboarding-fly {
   0% {
     opacity: 0;
@@ -3782,7 +3948,7 @@
   }
   100% {
     opacity: 0;
-    transform: translate(calc(50vw - 80px), calc(-50vh + 80px)) scale(0.4) rotate(8deg);
+    transform: translate(min(50vw - 112px, 264px), calc(-30vh + 30px)) scale(0.4) rotate(8deg);
   }
 }
 
@@ -3790,7 +3956,7 @@
    away from the centre as the redirect fires. Verb-renamed from `pop`
    (Sprint 2): "arrive" is constitutionally aligned with the room-
    acknowledges-the-operator framing; "pop" was casino-shaped.
-   Sprint 4: duration reduced 2400ms → 1500ms (matches the backdrop)
+   Sprint 4: duration reduced 2400ms → 1500ms
    and the overshoot scale tightened from 1.04 → 1.02. The arrive
    moment still registers, but proportions to the rest of the
    product's motion language instead of becoming the user's first-
@@ -3811,7 +3977,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bcc-onboarding-backdrop,
   .bcc-onboarding-chip,
   .bcc-onboarding-arrive {
     animation: none !important;
@@ -4428,26 +4593,38 @@
      as the fallback for engines without `dvh`. */
   min-height: 100vh;
   min-height: 100dvh;
+  /* The auth shell centres its child and sizes it to its content, so without
+     a width every step was as wide as its own longest line, and a background
+     here showed as a box on the shell's. The shell paints the page. */
+  width: 100%;
   color: var(--bcc-text);
-  background: var(--bcc-bg);
   overflow-x: hidden;
   padding-bottom: clamp(48px, 8vw, 96px);
+  /* One column for the header, the progress bar and every step: 680px of
+     content (two 316px cards and their 48px gap) plus its side padding. */
+  --bcc-onb-column: 760px;
 }
-.bcc-onb-wrap { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
+.bcc-onb-wrap { position: relative; z-index: 1; max-width: var(--bcc-onb-column); margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
+
+/* The shell's legal line is fixed to the bottom edge and blurred until the
+   visitor reaches the end of the page. On these long steps it would read as
+   smudges behind the buttons, so here it waits out of sight until then. */
+.bcc-minimal-shell:has(.bcc-onb-root) .bcc-auth-footer:not(.is-revealed):not(:focus-within) { opacity: 0; }
 
 /* Header rail + progress */
 .bcc-onb-rail {
   position: relative; z-index: 1;
-  display: flex; justify-content: space-between; align-items: center; gap: 16px;
-  max-width: 1080px; margin: 0 auto; padding: 16px clamp(20px, 5vw, 40px) 12px;
+  display: flex; align-items: center;
+  max-width: var(--bcc-onb-column); margin: 0 auto; padding: 16px clamp(20px, 5vw, 40px) 12px;
   font-family: var(--font-mono), monospace; font-size: 10.5px; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--bcc-text-secondary);
 }
 .bcc-onb-rail-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bcc-accent); margin-right: 9px; box-shadow: 0 0 0 0 var(--bcc-accent-glow); animation: bcc-onb-pulse 2.2s infinite; }
 @keyframes bcc-onb-pulse { 0% { box-shadow: 0 0 0 0 var(--bcc-accent-glow); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-.bcc-onb-rail .who { color: var(--bcc-text); }
+.bcc-onb-rail-step { flex: 1 1 auto; }
+.bcc-onb-rail .who { color: var(--bcc-text); margin-left: 16px; min-width: 0; overflow-wrap: anywhere; }
 
-.bcc-onb-progress { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
+.bcc-onb-progress { position: relative; z-index: 1; max-width: var(--bcc-onb-column); margin: 0 auto; padding: 0 clamp(20px, 5vw, 40px); }
 .bcc-onb-progress-track { height: 2px; width: 100%; background: var(--bcc-border-light); border-radius: var(--bcc-radius-full); overflow: hidden; }
 .bcc-onb-progress-fill { height: 100%; background: var(--bcc-accent); border-radius: var(--bcc-radius-full); transition: width 0.5s var(--bcc-onb-ease); }
 
@@ -4471,8 +4648,17 @@
 .bcc-onb-panel { border: 1px solid var(--bcc-border); border-radius: var(--bcc-radius-lg); background: var(--bcc-surface-raised); padding: clamp(18px, 3vw, 28px); }
 
 /* Buttons */
-.bcc-onb-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--bcc-space-4); flex-wrap: wrap; margin-top: clamp(28px, 5vw, 52px); }
-.bcc-onb-foot-end { display: flex; align-items: center; gap: 18px; }
+/* The footer (StepFooter): Back left, Skip and the main button right. The
+   quiet pair takes the row's spare room, so the main button keeps its own
+   width beside it. When they don't fit, the main button wraps onto a line of
+   its own and grows to fill it; `wrap-reverse` puts that line on top, where
+   the thumb is. `reading-flow` makes Tab follow the order seen in browsers
+   that have it; the others keep the source order (Back, Skip, main). */
+.bcc-onb-foot { display: flex; flex-wrap: wrap-reverse; reading-flow: flex-visual; align-items: center; gap: 12px 16px; margin-top: clamp(28px, 5vw, 52px); }
+.bcc-onb-foot-quiet { flex: 9999 1 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.bcc-onb-foot-end { margin-left: auto; }
+.bcc-onb-foot > .bcc-onb-btn { flex: 1 1 auto; justify-content: center; }
+.bcc-onb-panel > .bcc-onb-foot { margin-top: 20px; }
 .bcc-onb-btn {
   font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.04em;
   font-size: var(--bcc-display-btn-font-md); padding: var(--bcc-display-btn-pad-md);
@@ -4541,8 +4727,9 @@
 .bcc-onb-id-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .bcc-onb-id-avatar-empty { font-family: var(--font-stencil), Impact, sans-serif; font-size: 2rem; color: var(--bcc-text-secondary); }
 .bcc-onb-id-media-btn {
-  position: absolute; font-family: var(--font-mono), monospace; font-size: 9px; letter-spacing: 0.14em;
-  text-transform: uppercase; padding: 6px 10px; border-radius: var(--bcc-radius-sm);
+  position: absolute; font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.14em;
+  text-transform: uppercase; padding: 6px 12px; border-radius: var(--bcc-radius-md);
+  min-height: 36px; display: inline-flex; align-items: center;
   border: 1px solid var(--bcc-border); background: var(--bcc-bg-overlay); color: var(--bcc-text);
   backdrop-filter: var(--bcc-blur-sm); cursor: pointer; transition: border-color 0.18s, color 0.18s;
 }
@@ -4562,7 +4749,7 @@
 }
 .bcc-onb-textarea::placeholder { color: var(--bcc-text-placeholder); opacity: 1; }
 .bcc-onb-err { font-family: var(--font-mono), monospace; font-size: 11px; color: var(--bcc-danger); }
-.bcc-onb-mini-btn { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px 14px; border-radius: var(--bcc-radius-full); border: 1px solid var(--bcc-border); background: var(--bcc-surface); color: var(--bcc-text-secondary); cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; transition: border-color 0.18s, color 0.18s; }
+.bcc-onb-mini-btn { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px 14px; border-radius: var(--bcc-radius-md); border: 1px solid var(--bcc-border); background: var(--bcc-surface); color: var(--bcc-text-secondary); cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; transition: border-color 0.18s, color 0.18s; }
 .bcc-onb-mini-btn:hover:not(:disabled) { border-color: var(--bcc-accent); color: var(--bcc-accent-text); }
 .bcc-onb-mini-btn:disabled { opacity: 0.5; cursor: wait; }
 
@@ -4572,7 +4759,7 @@
 .bcc-onb-opt h2 { font-family: var(--font-stencil), Impact, sans-serif; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.01em; margin: 0 0 6px; color: var(--bcc-text); }
 .bcc-onb-opt p { font-family: var(--font-mono), monospace; font-size: 11px; line-height: 1.5; color: var(--bcc-text-secondary); margin: 0; }
 .bcc-onb-opt input[type="checkbox"] { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: var(--bcc-accent); cursor: pointer; }
-.bcc-onb-opt-toggle { font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; padding: 8px 12px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--bcc-radius-sm); border: none; cursor: pointer; flex: none; transition: background 0.18s, opacity 0.2s; }
+.bcc-onb-opt-toggle { font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; padding: 8px 12px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--bcc-radius-md); border: none; cursor: pointer; flex: none; transition: background 0.18s, opacity 0.2s; }
 .bcc-onb-opt-toggle.is-on { background: var(--bcc-surface-active); color: var(--bcc-text); }
 .bcc-onb-opt-toggle.is-off { background: var(--bcc-accent); color: var(--bcc-on-accent); }
 .bcc-onb-opt-toggle:disabled { opacity: 0.6; cursor: wait; }
@@ -4581,7 +4768,11 @@
    the display type, padding, and gaps so a step fits with far less
    scrolling at 375px while staying legible. */
 @media (max-width: 640px) {
-  .bcc-onb-rail { flex-wrap: wrap; gap: 4px 12px; font-size: 9px; padding: 12px clamp(16px, 5vw, 40px) 10px; }
+  /* Two lines: the count, then the step's name with the handle. */
+  .bcc-onb-rail { flex-wrap: wrap; gap: 4px 16px; padding: 12px clamp(20px, 5vw, 40px) 10px; }
+  .bcc-onb-rail .who { margin-left: 0; }
+  .bcc-onb-rail-count { flex-basis: 100%; }
+  .bcc-onb-rail-sep { display: none; }
   .bcc-onb-step { padding-top: 22px; }
   .bcc-onb-eyebrow { margin-bottom: 12px; }
   .bcc-onb-disp { font-size: clamp(1.9rem, 8.5vw, 2.6rem); }
@@ -4592,7 +4783,11 @@
   .bcc-onb-pv h2 { font-size: 1rem; margin: 8px 0 5px; }
   .bcc-onb-foot { margin-top: 26px; }
   .bcc-onb-btn { padding: 10px 20px; }
+  /* A thumb's target; 36px above is for a mouse. The chain chips stay
+     36px, the sanctioned size for a dense row of chips. */
+  .bcc-onb-link, .bcc-onb-mini-btn, .bcc-onb-id-media-btn, .bcc-onb-opt-toggle { min-height: 44px; }
   .bcc-onb-id-cover { height: 120px; }
+  .bcc-onb-id-cover-empty { margin-bottom: 36px; } /* clear of "Add cover" */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4646,17 +4841,12 @@
 .bcc-tour-pop-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bcc-tour-pop.is-center .bcc-tour-pop-foot { justify-content: center; flex-direction: row-reverse; }
 .bcc-tour-pop-nav { display: flex; align-items: center; gap: 8px; }
-.bcc-tour-pop-skip { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; background: none; border: none; color: var(--bcc-text-secondary); cursor: pointer; padding: 6px 2px; }
+.bcc-tour-pop-skip { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.06em; background: none; border: none; color: var(--bcc-text-secondary); cursor: pointer; min-height: 44px; padding: 0 8px; border-radius: var(--bcc-radius-md); }
 .bcc-tour-pop-skip:hover { color: var(--bcc-text); text-decoration: underline; text-underline-offset: 3px; }
 .bcc-tour-pop-dsa { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-family: var(--font-mono), monospace; font-size: 10.5px; letter-spacing: 0.04em; color: var(--bcc-text-secondary); cursor: pointer; }
 .bcc-tour-pop-dsa input { width: 14px; height: 14px; accent-color: var(--bcc-accent); cursor: pointer; }
 .bcc-tour-pop.is-center .bcc-tour-pop-dsa { justify-content: center; }
 
-.bcc-tour-btn { font-family: var(--font-stencil), Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--bcc-display-btn-font-sm); padding: var(--bcc-display-btn-pad-sm); border-radius: var(--bcc-display-btn-radius-sm); border: 1.5px solid transparent; cursor: pointer; transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.18s; }
-.bcc-tour-btn-primary { background: var(--bcc-accent); color: var(--bcc-on-accent); box-shadow: 0 4px 14px var(--bcc-accent-glow); }
-.bcc-tour-btn-primary:hover { transform: translateY(-1px); }
-.bcc-tour-btn-ghost { border-color: var(--bcc-border); background: var(--bcc-surface-raised); color: var(--bcc-text); }
-.bcc-tour-btn-ghost:hover { border-color: var(--bcc-accent); color: var(--bcc-accent-text); }
 
 /* Narrow screens: dock the popover to the bottom so placement math never
    strands it off-screen. Spotlight ring still highlights the target. */

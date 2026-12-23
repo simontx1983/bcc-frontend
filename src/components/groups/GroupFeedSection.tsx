@@ -381,7 +381,7 @@ function GroupFeedBodyData({
     // hall framing below assumes the whole Hall is quiet, which is
     // wrong when only the ranked channel is. Plain state, no nudge.
     return (
-      <div className="bcc-panel mx-auto p-6 text-center">
+      <div className="bcc-panel mx-auto w-full p-6 text-center">
         <h2 className="bcc-stencil text-2xl text-bcc-text">
           Nothing on the ranked feed yet.
         </h2>
@@ -401,7 +401,7 @@ function GroupFeedBodyData({
     // yours." For anonymous viewers / non-members the original copy
     // stands because they can't act on the prompt anyway.
     return (
-      <div className="bcc-panel mx-auto p-6 text-center">
+      <div className="bcc-panel mx-auto w-full p-6 text-center">
         <h2 className="bcc-stencil text-2xl text-bcc-text">
           {canInteract ? emptyHeading(groupKind) : "Quiet inside"}
         </h2>

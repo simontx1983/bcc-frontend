@@ -8,7 +8,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 const state = vi.hoisted(() => ({ searchParams: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
 const getMembers = vi.hoisted(() => vi.fn());
@@ -50,15 +50,23 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
+// Both pages write their address with history.replaceState, which Next keeps
+// useSearchParams in step with. The router would ask the server for the page.
+let replaceState: MockInstance<History["replaceState"]>;
+
 beforeEach(() => {
   getMembers.mockReset();
   state.replace.mockReset();
   state.push.mockReset();
   for (const fn of Object.values(search)) fn.mockReset();
   state.searchParams = new URLSearchParams();
+  replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  replaceState.mockRestore();
+});
 
 const COUNTS = { validator: 0, project: 0, nft: 0, dao: 0 };
 
@@ -93,14 +101,14 @@ describe("Members", () => {
     expect(getMembers.mock.calls[0]?.[0]).toMatchObject({ q: "atom" });
     const link = await screen.findByRole("link", { name: /Search everywhere for “atom”/ });
     expect(link).toHaveAttribute("href", "/search?q=atom");
-    // The roster's empty state is paper: the link must use ink to stay visible in dark mode.
-    expect(link).toHaveClass("text-ink");
+    // The roster's empty state is the theme panel: the link takes the app text colour.
+    expect(link).toHaveClass("text-bcc-text");
   });
 
   it("an empty roster with no search offers no hand-off", async () => {
     getMembers.mockResolvedValue(membersPage([]));
     withClient(<MembersPage />);
-    expect(await screen.findByText("No members on file yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
   });
 });
@@ -131,11 +139,12 @@ describe("Mentors (gains the field)", () => {
       getMembers.mockResolvedValue(membersPage([mentor(1)]));
       withClient(<MentorsPage />);
       fireEvent.change(screen.getByRole("searchbox", { name: "SEARCH" }), { target: { value: "leo" } });
-      expect(state.replace).not.toHaveBeenCalled();
+      expect(replaceState).not.toHaveBeenCalled();
       await act(async () => {
         vi.advanceTimersByTime(300);
       });
-      expect(state.replace).toHaveBeenCalledWith("/members/mentors?q=leo", { scroll: false });
+      expect(replaceState).toHaveBeenCalledWith(null, "", "/members/mentors?q=leo");
+      expect(state.replace).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -146,7 +155,8 @@ describe("Mentors (gains the field)", () => {
     getMembers.mockResolvedValue(membersPage([mentor(1)], 3));
     withClient(<MentorsPage />);
     fireEvent.click(await screen.findByRole("button", { name: /next/i }));
-    expect(state.replace).toHaveBeenCalledWith("/members/mentors?page=2&q=leo", { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/members/mentors?page=2&q=leo");
+    expect(state.replace).not.toHaveBeenCalled();
   });
 
   it("no match with a search says so and hands off to global search", async () => {
@@ -156,7 +166,7 @@ describe("Mentors (gains the field)", () => {
     expect(await screen.findByText("No mentor by that name.")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /Search everywhere for “zed”/ });
     expect(link).toHaveAttribute("href", "/search?q=zed");
-    expect(link).toHaveClass("text-ink");
+    expect(link).toHaveClass("text-bcc-text");
   });
 
   it("no mentors at all (no search) keeps the existing empty state, no hand-off", async () => {
@@ -198,7 +208,7 @@ describe("Back / Forward keeps the page and the history entry", () => {
       await act(async () => {
         vi.advanceTimersByTime(1000);
       });
-      expect(state.replace).not.toHaveBeenCalled();
+      expect(replaceState).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -217,7 +227,8 @@ describe("Back / Forward keeps the page and the history entry", () => {
       await act(async () => {
         vi.advanceTimersByTime(300);
       });
-      expect(state.replace).toHaveBeenCalledWith(href, { scroll: false });
+      expect(replaceState).toHaveBeenCalledWith(null, "", href);
+      expect(state.replace).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

@@ -9,20 +9,35 @@
  * query and lose the viewer's scroll position. The pattern a mutation
  * follows:
  *
- *   1. snapshotMatchingPages → capture every infinite-query page that
- *      contains the target feed_id (restorable on error)
- *   2. patchFeedItem         → mutate the matching item's `reactions`
- *      block in place
- *   3. restoreSnapshots      → roll back on error
+ *   1. snapshotFeed  → capture every feed list that contains the target
+ *      feed_id, and its detail cache (restorable on error)
+ *   2. patchFeedItem → mutate the matching item's `reactions` block in
+ *      place
+ *   3. restoreFeed   → roll back on error
  *
  * Cache scope: all `["feed", ...]` infinite queries are scanned. The
  * viewer probably has at most 2-3 active at a time (different scope
  * tabs); per-mutation cost is bounded.
  *
+ * Two entries under `["feed"]` are not feed lists in pages, so every
+ * walker checks an entry's shape before it touches it
+ * (`mapCachedFeedItems`):
+ *   - The guest landing page's peek (`["feed","hot","peek", n]`,
+ *     useHotFeedPeek) is a plain `FeedResponse`, and it can still be
+ *     cached after its visitor signs in. The walkers leave it exactly as
+ *     it is.
+ *   - The Discover panel's cold-start entry (`["feed","cold-start"]`,
+ *     useColdStart) is cached while an empty Floor shows the panel. Its
+ *     `hot_posts` render as full post cards, so the walkers patch them in
+ *     place like any other row (`isColdStartData`), and leave its halls
+ *     and operators as they are. It is not refetched.
+ *
  * These were extracted from the former reaction hooks. The reaction
- * rail was replaced by Stoke, so `useStoke` is the sole consumer today.
- * They're reaction-shape-agnostic — they locate an item by `id` and
- * replace its whole `reactions` block, whatever it contains.
+ * rail was replaced by Stoke. `patchFeedItem` is reaction-shape-agnostic:
+ * it locates an item by `id` and replaces its whole `reactions` block,
+ * whatever it contains. The walker under it (`updateFeedItemInLists`)
+ * also serves the comment count (useComments) and the helpful mark
+ * (useMarkHelpful), each with its own roots.
  */
 
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
@@ -30,7 +45,12 @@ import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
-import type { FeedItem, FeedReactions, FeedResponse } from "@/lib/api/types";
+import type {
+  ColdStartResponse,
+  FeedItem,
+  FeedReactions,
+  FeedResponse,
+} from "@/lib/api/types";
 
 /**
  * Every infinite-query namespace that carries FeedResponse pages. The
@@ -40,9 +60,86 @@ import type { FeedItem, FeedReactions, FeedResponse } from "@/lib/api/types";
  */
 const FEED_PAGE_ROOTS = [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT] as const;
 
+/**
+ * Is a cached value a feed list in pages (`InfiniteData<FeedResponse>`)?
+ * A query key prefix says where a value lives, not what shape it has (see
+ * the peek above), so every walker checks this first. Also read by
+ * useCachedFeedItemByPath, which scans the whole cache.
+ */
+export function isInfiniteFeedData(data: unknown): data is InfiniteData<FeedResponse> {
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    "pages" in data &&
+    Array.isArray((data as { pages: unknown }).pages)
+  );
+}
+
+/**
+ * Is a cached value the Discover panel's cold-start entry
+ * (`ColdStartResponse`, see above)? Checked by its whole shape: the three
+ * arrays the panel reads.
+ */
+function isColdStartData(data: unknown): data is ColdStartResponse {
+  if (data === null || typeof data !== "object") return false;
+  const entry = data as Record<string, unknown>;
+  return (
+    Array.isArray(entry["hot_posts"]) &&
+    Array.isArray(entry["halls"]) &&
+    Array.isArray(entry["recent_operators"])
+  );
+}
+
+/** Every cached shape a walker writes posts into. */
+type CachedFeedData = InfiniteData<FeedResponse> | ColdStartResponse;
+
+/**
+ * Rewrite the posts of every cached feed list under `roots`, page by page,
+ * and the cold-start entry's `hot_posts` when a root covers it. Anything
+ * else under those roots is left exactly as it is: the updater returns
+ * `undefined`, and React Query leaves an entry untouched then.
+ */
+function mapCachedFeedItems(
+  queryClient: QueryClient,
+  roots: ReadonlyArray<readonly unknown[]>,
+  mapItems: (items: FeedItem[]) => FeedItem[]
+): void {
+  for (const root of roots) {
+    queryClient.setQueriesData<CachedFeedData>({ queryKey: root }, (oldData) => {
+      if (isInfiniteFeedData(oldData)) {
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page) => ({ ...page, items: mapItems(page.items) })),
+        };
+      }
+      if (isColdStartData(oldData)) {
+        return { ...oldData, hot_posts: mapItems(oldData.hot_posts) };
+      }
+      return undefined;
+    });
+  }
+}
+
+/**
+ * Replace the item with `feedId` by `update(item)` in every cached feed
+ * list under `roots`, and on the cold-start cards. A query key matches by
+ * prefix, so name each root once: `["feed"]` already covers
+ * `["feed","hot"]`, and naming both would apply `update` twice there.
+ */
+export function updateFeedItemInLists(
+  queryClient: QueryClient,
+  roots: ReadonlyArray<readonly unknown[]>,
+  feedId: string,
+  update: (item: FeedItem) => FeedItem
+): void {
+  mapCachedFeedItems(queryClient, roots, (items) =>
+    items.map((item) => (item.id === feedId ? update(item) : item))
+  );
+}
+
 export interface SetMutationContext {
   /** Snapshot of every feed page we touched, keyed by query key (JSON). */
-  snapshots: Array<{ queryKey: readonly unknown[]; data: InfiniteData<FeedResponse> | undefined }>;
+  snapshots: Array<{ queryKey: readonly unknown[]; data: CachedFeedData | undefined }>;
   /**
    * Snapshot of the `["feedItem", id]` single-post cache (the `/post/[id]`
    * detail view). Present whether or not that query exists — `data` is
@@ -57,7 +154,8 @@ export interface SetMutationContext {
  * optimistic patch is fully restorable on error. Replaces the former
  * `snapshotMatchingPages` (feed-only), which left the detail view
  * un-rolled-back; the group namespace joined 2026-08-06 alongside the
- * helpful-mark group-stream patch.
+ * helpful-mark group-stream patch. The cold-start entry is captured too
+ * when one of its cards is the target, since the walkers patch it.
  */
 export function snapshotFeed(
   queryClient: QueryClient,
@@ -65,12 +163,14 @@ export function snapshotFeed(
 ): SetMutationContext {
   const snapshots: SetMutationContext["snapshots"] = [];
   for (const root of FEED_PAGE_ROOTS) {
-    const queries = queryClient.getQueriesData<InfiniteData<FeedResponse>>({
+    const queries = queryClient.getQueriesData<CachedFeedData>({
       queryKey: root,
     });
     for (const [key, data] of queries) {
-      if (data === undefined) continue;
-      if (containsFeedId(data, feedId)) {
+      const holdsTarget = isInfiniteFeedData(data)
+        ? containsFeedId(data, feedId)
+        : isColdStartData(data) && data.hot_posts.some((item) => item.id === feedId);
+      if (holdsTarget) {
         snapshots.push({ queryKey: key, data });
       }
     }
@@ -109,25 +209,10 @@ export function patchFeedItem(
   // 2026-08-06 only the main feed was patched, so a Stoke inside a
   // community stream recorded server-side but stayed visually inert
   // until refetch (the gap the helpful-mark patch fixed first).
-  for (const root of FEED_PAGE_ROOTS) {
-    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
-      { queryKey: root },
-      (oldData) => {
-        if (oldData === undefined) return oldData;
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({
-            ...page,
-            items: page.items.map((item) =>
-              item.id === feedId
-                ? { ...item, reactions: update(item) }
-                : item
-            ),
-          })),
-        };
-      }
-    );
-  }
+  updateFeedItemInLists(queryClient, FEED_PAGE_ROOTS, feedId, (item) => ({
+    ...item,
+    reactions: update(item),
+  }));
 
   queryClient.setQueryData<FeedItem>(FEED_ITEM_QUERY_KEY(feedId), (old) =>
     old === undefined ? old : { ...old, reactions: update(old) }
@@ -143,26 +228,14 @@ export function patchFeedItem(
 const FEED_LISTING_ROOTS = [...FEED_PAGE_ROOTS, USER_ACTIVITY_QUERY_KEY_ROOT] as const;
 
 /**
- * Drop the item from every cached listing and clear its
- * `["feedItem", id]` detail cache. Used once the server has confirmed a
- * delete, so there is nothing to snapshot.
+ * Drop the item from every cached listing, the cold-start cards included,
+ * and clear its `["feedItem", id]` detail cache. Used once the server has
+ * confirmed a delete, so there is nothing to snapshot.
  */
 export function removeFeedItem(queryClient: QueryClient, feedId: string): void {
-  for (const root of FEED_LISTING_ROOTS) {
-    queryClient.setQueriesData<InfiniteData<FeedResponse>>(
-      { queryKey: root },
-      (oldData) => {
-        if (oldData === undefined) return oldData;
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({
-            ...page,
-            items: page.items.filter((item) => item.id !== feedId),
-          })),
-        };
-      }
-    );
-  }
+  mapCachedFeedItems(queryClient, FEED_LISTING_ROOTS, (items) =>
+    items.filter((item) => item.id !== feedId)
+  );
   queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
 }
 

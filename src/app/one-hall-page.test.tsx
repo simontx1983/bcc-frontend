@@ -61,7 +61,10 @@ const { CommunityDetail } = await import("@/app/(main)/(app)/communities/[slug]/
 const { GroupTabs } = await import("@/components/groups/GroupTabs");
 const { buildGroupMetadata } = await import("@/lib/og/group-metadata");
 
-const group = (type: string) => ({ id: 7, slug: "akash-hall", name: "Akash Hall", type, description: null });
+const group = (type: string) => ({
+  id: 7, slug: "akash-hall", name: "Akash Hall", type, description: null,
+  privacy: "open", chain_tag: "akash", collection_stats: null, card: { stats: [] },
+});
 const hall = (over: Record<string, unknown> = {}) => ({
   id: 7,
   name: "Akash Hall",
@@ -106,6 +109,18 @@ describe("1. a plain group renders as before", () => {
     expect(lastShell().collectionsPanel).toBeUndefined();
     expect(lastShell().side).toBeUndefined();
   });
+
+  // The groups BCC creates are on Explore (the owner, 2026-12-18): their
+  // back link goes to the list they're in.
+  it.each([
+    ["nft", "/explore/creators/groups", "NFT holder groups"],
+    ["validator", "/explore/validator-communities", "Validators Communities"],
+    ["system", "/communities", "Communities"],
+  ] as const)("a %s group goes back to %s", async (type, backHref, backLabel) => {
+    api.getGroup.mockResolvedValue(group(type));
+    await renderDetail();
+    expect(lastShell()).toMatchObject({ backHref, backLabel });
+  });
 });
 
 describe("2. a Hall at /communities/[slug]", () => {
@@ -120,15 +135,15 @@ describe("2. a Hall at /communities/[slug]", () => {
     );
   });
 
-  it("adds its controls, chain block and the non-empty chain tab; back to Halls", async () => {
+  it("adds its controls, chain block and the non-empty chain tab; back to Chain Halls", async () => {
     api.getGroup.mockResolvedValue(group("hall"));
     api.getHall.mockResolvedValue(hall());
     await renderDetail();
     const p = lastShell();
     expect(p).toMatchObject({
       urlBase: "/communities/akash-hall",
-      backHref: "/communities?tab=halls",
-      backLabel: "Halls",
+      backHref: "/explore",
+      backLabel: "Chain Halls",
     });
     expect(p.actions).toBeDefined();
     expect(p.aboutSupplement).toBeDefined();
@@ -142,7 +157,7 @@ describe("2. a Hall at /communities/[slug]", () => {
       api.getGroup.mockResolvedValue(group("hall"));
       api.getHall.mockResolvedValue(hall());
       await renderDetail(tab);
-      expect(lastShell()).toMatchObject({ initialTab: tab, backLabel: "Halls" });
+      expect(lastShell()).toMatchObject({ initialTab: tab, backLabel: "Chain Halls" });
       expect(lastShell().actions).toBeDefined();
       cleanup();
     }
@@ -152,8 +167,40 @@ describe("2. a Hall at /communities/[slug]", () => {
     api.getGroup.mockResolvedValue(group("hall"));
     api.getHall.mockRejectedValue(err(503));
     await renderDetail();
-    expect(lastShell()).toMatchObject({ backHref: "/communities" });
+    expect(lastShell()).toMatchObject({ backHref: "/explore", backLabel: "Chain Halls" });
     expect(lastShell().actions).toBeUndefined();
+  });
+});
+
+describe("2b. the breadcrumb trail names the list the group is in", () => {
+  const ENV = { ...process.env };
+  beforeEach(() => {
+    // StructuredData renders only on the indexable deployment.
+    process.env["VERCEL_ENV"] = "production";
+    process.env["NEXTAUTH_URL"] = "https://bluecollarcrypto.io";
+  });
+  afterEach(() => {
+    process.env = { ...ENV };
+  });
+
+  it.each([
+    ["hall", "Chain Halls", "/explore"],
+    ["nft", "NFT holder groups", "/explore/creators/groups"],
+    ["validator", "Validators Communities", "/explore/validator-communities"],
+    ["user", "Communities", "/communities"],
+    ["system", "Communities", "/communities"],
+  ] as const)("a %s group: Home › %s › the group", async (type, name, path) => {
+    api.getGroup.mockResolvedValue(group(type));
+    api.getHall.mockResolvedValue(hall());
+    const { container } = await renderDetail();
+    const json = JSON.parse(container.querySelector('script[type="application/ld+json"]')?.textContent ?? "null") as {
+      itemListElement: { name: string; item: string }[];
+    };
+    expect(json.itemListElement.map((c) => [c.name, new URL(c.item).pathname])).toEqual([
+      ["Home", "/"],
+      [name, path],
+      ["Akash Hall", "/communities/akash-hall"],
+    ]);
   });
 });
 
@@ -166,7 +213,7 @@ describe("3. failure paths kept from the old Hall page", () => {
     expect(screen.getByRole("heading", { name: "Akash Hall" })).toBeInTheDocument();
     expect(screen.getByText("hall-controls")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/feed is briefly unavailable/i);
-    expect(screen.getByRole("link", { name: "← HALLS" })).toHaveAttribute("href", "/communities?tab=halls");
+    expect(screen.getByRole("link", { name: "← CHAIN HALLS" })).toHaveAttribute("href", "/explore");
   });
 
   it("both 404 → notFound", async () => {
@@ -237,8 +284,8 @@ describe("5. GroupTabs in URL mode", () => {
 
 describe("6. metadata names a Hall a Hall", () => {
   it.each([
-    ["hall", "Akash Hall · Hall on the Floor"],
-    ["user", "Akash Hall · Community on the Floor"],
+    ["hall", "Akash Hall: open community for Akash"],
+    ["user", "Akash Hall"],
   ])("%s", async (type, title) => {
     api.getGroup.mockResolvedValue(group(type));
     const meta = await buildGroupMetadata({ slug: "akash-hall", pathPrefix: "/communities" });

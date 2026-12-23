@@ -25,8 +25,9 @@ import { getUser } from "@/lib/api/user-endpoints";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
 import { presentationTitle } from "@/lib/format";
 import { canonicalProfilePath } from "@/lib/seo/canonical-profile-path";
+import { EMPTY_PAGE_ROBOTS } from "@/lib/seo/empty-pages";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
-import { metaDescription } from "@/lib/seo/meta-description";
+import { memberSubpageDescription } from "@/lib/profile/member-search-text";
 
 /** "about/edit" is owner-only; its page does the gating (see that page). */
 export type MemberSubpage = "about" | "about/edit" | "blogs" | "reviews";
@@ -82,8 +83,19 @@ export async function loadMemberSubpage(
 }
 
 /**
+ * Whether the profile says this sub-page has nothing on it. Exactly 0: an
+ * absent count (an older backend) is not an answer.
+ */
+function isEmptySubpage(profile: MemberProfile, subpage: MemberSubpage): boolean {
+  if (subpage === "reviews") return profile.counts?.reviews_received === 0;
+  if (subpage === "blogs") return profile.counts?.blog_posts_written === 0;
+  return false;
+}
+
+/**
  * Metadata for a sub-page, on the same anon read and the same two
- * fail-closed index gates as the profile page.
+ * fail-closed index gates as the profile page. A member who may be indexed
+ * still keeps an empty Reviews or Blogs page out of search.
  */
 export async function memberSubpageMetadata(
   handle: string,
@@ -112,11 +124,9 @@ export async function memberSubpageMetadata(
 
   const name = presentationTitle(profile);
   const title = `${titlePrefix} ${name}`;
-  const bio = profile.bio.trim();
-  const description =
-    bio !== ""
-      ? metaDescription(bio)
-      : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
+  // The owner's edit form is no page of its own to a search engine: it
+  // reads as the page it edits.
+  const description = memberSubpageDescription(profile, subpage === "about/edit" ? "about" : subpage);
   const canonical = `/u/${encodeURIComponent(profile.handle)}/${subpage}`;
   // The server's own answer (v1.228), never `flags` (empty for non-owners).
   const indexable =
@@ -126,7 +136,11 @@ export async function memberSubpageMetadata(
     title,
     description,
     alternates: { canonical },
-    ...(indexable ? {} : { robots: { index: false, follow: false } }),
+    ...(!indexable
+      ? { robots: { index: false, follow: false } }
+      : isEmptySubpage(profile, subpage)
+        ? { robots: EMPTY_PAGE_ROBOTS }
+        : {}),
     openGraph: { title, description, url: canonical, type: "profile" },
     twitter: { card: "summary", title, description },
   };

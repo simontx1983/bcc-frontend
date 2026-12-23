@@ -24,7 +24,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { LandingEmbers } from "@/components/landing/LandingEmbers";
-import { LandingFloorPeek } from "@/components/landing/LandingFloorPeek";
+import { LandingFindValidator } from "@/components/landing/LandingFindValidator";
+import { LandingFloorPosts } from "@/components/landing/LandingFloorPosts";
 import { LandingLedger } from "@/components/landing/LandingLedger";
 import { LandingMagneticLink } from "@/components/landing/LandingMagneticLink";
 import { LandingReveal } from "@/components/landing/LandingReveal";
@@ -51,6 +52,10 @@ export function FloorIntro() {
 
         <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
           <Loop />
+        </section>
+
+        <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
+          <LandingFindValidator />
         </section>
 
         <section className="bcc-ldg-section" style={{ paddingTop: 0 }}>
@@ -275,7 +280,7 @@ function FloorNow() {
             renders the feed) sign up for it. */}
         <Link href="/signup">Join to see the whole floor →</Link>
       </LandingReveal>
-      <LandingFloorPeek />
+      <LandingFloorPosts />
     </div>
   );
 }

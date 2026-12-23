@@ -22,13 +22,21 @@
  * to an aspirational frame inviting the viewer to be first. The Given
  * empty state is observational ("hasn't endorsed any pages yet") —
  * absence is not framed as a negative signal per §J risk-mitigation §2.9.
+ *
+ * A signed-out visitor's Received roster can come from the server
+ * (`rosterSeed`): a promise the page started without waiting for it, read
+ * here with `use()` inside the roster's own Suspense, which shows the
+ * roster's usual loading box until the seed arrives (at most the deadline,
+ * `SEED_DEADLINE_MS`). A seed that resolves to nothing or rejects leaves the
+ * roster reading in the browser, as with no seed.
  */
 
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 
-import { AttestationRoster } from "@/components/profile/AttestationRoster";
+import { AttestationRoster, AttestationRosterLoading } from "@/components/profile/AttestationRoster";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { EndorsementsGivenView } from "@/components/profile/EndorsementsGivenView";
+import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 
 type SubTab = "received" | "given";
 
@@ -40,8 +48,11 @@ export interface BackingPanelProps {
   /** Reputation score (resolved on the profile) — drives the
    *  Received empty-state copy branch. */
   reputationScore: number;
-  /** Anonymous SSR seed for the Received roster. */
-  rosterSeed?: RosterSeed | undefined;
+  /** The viewer is this member, so the empty line speaks to them. */
+  isOwner?: boolean | undefined;
+  /** Anonymous SSR seed for the Received roster: a promise the page did
+   *  not wait for, resolving to `undefined` when it has none. */
+  rosterSeed?: Promise<RosterSeed | undefined> | undefined;
 }
 
 export function BackingPanel({
@@ -49,11 +60,13 @@ export function BackingPanel({
   handle,
   targetUserId,
   reputationScore,
+  isOwner = false,
 }: BackingPanelProps) {
   const [sub, setSub] = useState<SubTab>("received");
 
-  const receivedEmpty =
-    reputationScore >= 50
+  const receivedEmpty = isOwner
+    ? "You have no vouches yet."
+    : reputationScore >= 50
       ? "Score earned through floor activity. This member has no vouches yet — be the first."
       : "This member has no vouches yet. Their reputation will form as they participate.";
 
@@ -62,16 +75,35 @@ export function BackingPanel({
       <SubTabStrip active={sub} onChange={setSub} />
       <div className="mt-3">
         {sub === "received" && (
-          <AttestationRoster
-            targetKind="user_profile"
-            targetId={targetUserId}
-            emptyState={{ body: receivedEmpty }}
-            seed={rosterSeed}
-          />
+          <SeedFailOpen fallback={<ReceivedRoster targetUserId={targetUserId} emptyBody={receivedEmpty} seed={undefined} />}>
+            <Suspense fallback={<AttestationRosterLoading />}>
+              <ReceivedRoster targetUserId={targetUserId} emptyBody={receivedEmpty} seed={rosterSeed} />
+            </Suspense>
+          </SeedFailOpen>
         )}
         {sub === "given" && <EndorsementsGivenView handle={handle} />}
       </div>
     </div>
+  );
+}
+
+/** The Received roster, once its seed (if any) has arrived. */
+function ReceivedRoster({
+  targetUserId,
+  emptyBody,
+  seed,
+}: {
+  targetUserId: number;
+  emptyBody: string;
+  seed: BackingPanelProps["rosterSeed"];
+}) {
+  return (
+    <AttestationRoster
+      targetKind="user_profile"
+      targetId={targetUserId}
+      emptyState={{ body: emptyBody }}
+      seed={seed !== undefined ? use(seed) : undefined}
+    />
   );
 }
 

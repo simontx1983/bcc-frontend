@@ -223,6 +223,21 @@ describe("GitHub card: Refresh", () => {
   });
 });
 
+describe("GitHub card: the counts read right at 1", () => {
+  const line = () => screen.getByText(/repos?\s·/).textContent?.replace(/\s+/g, " ").trim();
+
+  it.each([
+    [{ repos: 1, followers: 1, orgs: 1 }, "1 repo · 1 follower · 1 org"],
+    [{ repos: 4, followers: 3, orgs: 2 }, "4 repos · 3 followers · 2 orgs"],
+    [{ repos: 0, followers: 0, orgs: 0 }, "0 repos · 0 followers · 0 orgs"],
+  ])("%j → %s", async (counts, expected) => {
+    api.getGitHubStatus.mockResolvedValue({ ...GITHUB_CONNECTED, ...counts });
+    renderWith(<ConnectionsSection />);
+    await screen.findByText(/Linked as/);
+    expect(line()).toBe(expected);
+  });
+});
+
 describe("Refresh holdings", () => {
   it("calls the route once, says it worked, and invalidates the picker snapshots", async () => {
     api.refreshNftHoldings.mockResolvedValue({ items: [] });

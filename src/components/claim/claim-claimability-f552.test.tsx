@@ -227,3 +227,37 @@ describe("ClaimFlow and not_claimable", () => {
     expect(screen.getByRole("button", { name: "CLOSE" })).toBeInTheDocument();
   });
 });
+
+describe("ClaimCallout makes the page's one claim offer (owner's wording, 2026-12-16)", () => {
+  const GROUP_OFFER =
+    "The operator hasn't verified this page yet. Do you run Atlas? You can claim this page, describe it in your own words and open a private group for the people who stake with you.";
+  const PLAIN_OFFER =
+    "The operator hasn't verified this page yet. Do you run Atlas? You can claim this page and describe it in your own words.";
+  const offer = () => screen.getByText(/Do you run/);
+
+  it("promises the private group where the chain has groups", () => {
+    wrap(<ClaimCallout pageId={7} pageName="Atlas" target={{ ...COSMOS, claimable: true }} viewerAuthed offersGroup />);
+    expect(offer().textContent).toBe(GROUP_OFFER);
+  });
+
+  it.each([false, undefined])("promises no group when offersGroup is %s", (offersGroup) => {
+    wrap(<ClaimCallout pageId={7} pageName="Atlas" target={{ ...COSMOS, claimable: true }} viewerAuthed {...(offersGroup === undefined ? {} : { offersGroup })} />);
+    expect(offer().textContent).toBe(PLAIN_OFFER);
+  });
+
+  it("says it to a signed-out visitor too", () => {
+    wrap(<ClaimCallout pageId={7} pageName="Atlas" target={{ ...COSMOS, claimable: true }} viewerAuthed={false} canClaim={entry(false, "signin_required", "Sign in to claim this page.")} offersGroup />);
+    expect(offer().textContent).toBe(GROUP_OFFER);
+  });
+
+  it("asks nothing of an operator whose page can't be claimed", () => {
+    wrap(<ClaimCallout pageId={7} pageName="Atlas" target={UNCLAIMABLE} viewerAuthed offersGroup />);
+    expect(screen.queryByText(/Do you run/)).toBeNull();
+    expect(screen.queryByText(/private group/)).toBeNull();
+  });
+
+  it("names 'this validator' when the on-chain name shows nothing", () => {
+    wrap(<ClaimCallout pageId={7} pageName={" \u200B "} target={{ ...COSMOS, claimable: true }} viewerAuthed />);
+    expect(offer().textContent).toContain("Do you run this validator?");
+  });
+});

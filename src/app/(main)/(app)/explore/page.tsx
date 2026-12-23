@@ -1,303 +1,49 @@
-"use client";
-
 /**
- * /explore — Explore ▸ Validators, the front door of Explore (Site
- * Structure A). This is the former /validators page, moved; /validators
- * and a bare /directory forward here (src/lib/route-moves.ts). Projects
- * and Creators are sibling routes (./projects, ./creators).
+ * /explore — Explore ▸ Chain Halls, Explore's first tab and what it opens
+ * on (the owner, 2026-12-18). The Halls list moved here from
+ * /communities?tab=halls; ExploreGroupListPage draws it. A later page, a
+ * chain or a search is the same list: its canonical is /explore.
  *
- * Validators carry an on-chain signal set (status, self-stake, …) the
- * other kinds don't, so this tab exposes those validator-only axes.
- *
- * It reuses the directory's data layer wholesale: the same useDirectory
- * hook (with `kind` locked to "validator") and DirectoryGrid. The only
- * validator-specific pieces are <ValidatorFilters> and the URL surface
- * here, which adds `status` + `min_self_stake` on top of the shared
- * chain/tier/sort/search/good-standing axes.
- *
- * URL searchParams are the single source of truth (sharable +
- * back-button navigable), mirroring the Projects and Creators tabs.
- * `kind` is NOT in the URL — it's implied by the route and always sent
- * as "validator".
+ * Explore ▸ Validators owned this address until then and moved to
+ * /explore/validators. A link here with any key the validator list reads
+ * (VALIDATOR_LIST_KEYS: a chain, a search, a page, a sort, a trust or a
+ * status) is an old validator link, saved or crawled, so it goes there with
+ * its whole query (the owner, 2026-12-18: an old `/explore?chain=X` opens
+ * that chain's validators). Chain Halls names its own keys apart
+ * (`hall_chain`, `hall_q`, `hall_page`, group-list-url.ts), so its filters
+ * never trip this. Not a route move (route-moves.ts): those are cached
+ * permanent redirects of retired paths, and /explore itself is not retired.
  */
 
-import type { Route } from "next";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import type { Metadata, Route } from "next";
+import { redirect } from "next/navigation";
 
-import { RouteRail } from "@/components/layout/RouteRail";
-import { SectionHeader } from "@/components/layout/SectionHeader";
-import { TIER_OPTIONS, filterOptionLabel } from "@/components/directory/DirectoryFilters";
-import { SORT_OPTIONS, STATUS_OPTIONS, ValidatorFilters } from "@/components/directory/ValidatorFilters";
-import { DirectoryResults } from "@/components/directory/DirectoryResults";
-import { SectionTabs } from "@/components/ui/SectionTabs";
-import type { DirectoryFilters as Filters } from "@/hooks/useDirectory";
-import type {
-  DirectorySort,
-  DirectoryTier,
-  ValidatorStatusFilter,
-} from "@/lib/api/types";
+import { EXPLORE_GROUP_LISTS } from "@/components/communities/explore-group-lists";
+import { VALIDATOR_LIST_KEYS } from "@/lib/directory/validator-list-url";
+import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
-import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
+import { exploreGroupListPage, type ExploreSearchParams } from "./ExploreGroupListPage";
 
-// `self_stake` IS offered here (unlike the shared directory) — every row
-// is a validator, so the validator-only sort is always meaningful.
-const VALID_SORTS = new Set<DirectorySort>([
-  "trust",
-  "newest",
-  "endorsements",
-  "followers",
-  "self_stake",
-]);
-const VALID_STATUSES = new Set<ValidatorStatusFilter>(["active", "jailed", "inactive"]);
-const VALID_TIERS = new Set<DirectoryTier>(["elite", "trusted", "neutral", "caution", "risky"]);
-const SEARCH_DEBOUNCE_MS = 300;
+interface PageProps {
+  searchParams: Promise<ExploreSearchParams>;
+}
 
-const DEFAULT_FILTERS: Filters = {
-  kind: "validator",
-  tier: null,
-  // goodStandingOnly is part of the shared filter shape but is not
-  // exposed on this tab — it stays at its inert default here.
-  sort: "trust",
-  q: "",
-  goodStandingOnly: false,
-  chain: null,
-  status: null,
-};
+export const metadata: Metadata = staticPageMetadata({
+  title: EXPLORE_GROUP_LISTS.halls.title,
+  description: EXPLORE_GROUP_LISTS.halls.description,
+  path: EXPLORE_GROUP_LISTS.halls.path,
+});
 
-function ValidatorsPageContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+export default async function ExploreChainHallsPage({ searchParams }: PageProps) {
+  const params = await searchParams;
 
-  const filtersFromUrl = useMemo<Filters>(() => parseFilters(searchParams), [searchParams]);
-
-  // Local filter state mirrors the URL but lets the search box stay
-  // responsive while the URL update is debounced. Non-search axes write
-  // the URL synchronously inside handleChange.
-  const [filters, setFilters] = useState<Filters>(filtersFromUrl);
-
-  useEffect(() => {
-    setFilters(filtersFromUrl);
-  }, [filtersFromUrl]);
-
-  const lastUrlQRef = useRef<string>(filtersFromUrl.q);
-  useEffect(() => {
-    if (filters.q === lastUrlQRef.current) {
-      return;
+  if (VALIDATOR_LIST_KEYS.some((name) => params[name] !== undefined)) {
+    const query = new URLSearchParams();
+    for (const [name, value] of Object.entries(params)) {
+      for (const one of Array.isArray(value) ? value : value !== undefined ? [value] : []) query.append(name, one);
     }
-    const t = window.setTimeout(() => {
-      lastUrlQRef.current = filters.q;
-      pushFiltersToUrl(router, filters);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(t);
-  }, [filters, router]);
-
-  const handleChange = (next: Filters) => {
-    setFilters(next);
-    if (next.q === filters.q) {
-      lastUrlQRef.current = next.q;
-      pushFiltersToUrl(router, next);
-    }
-  };
-
-  const handleClearAll = () => {
-    setFilters(DEFAULT_FILTERS);
-    lastUrlQRef.current = DEFAULT_FILTERS.q;
-    pushFiltersToUrl(router, DEFAULT_FILTERS);
-  };
-
-  // Drive the query off URL-derived filters so a typing user doesn't burn
-  // API calls per keystroke. `kind` is always "validator" here.
-
-  return (
-    <div className="bcc-page-wide pb-24">
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={"FILE INDEX \u00a0//\u00a0 ALL VALIDATORS"} />
-
-      <SectionHeader
-        eyebrow={EXPLORE_SECTION.eyebrow}
-        title={EXPLORE_SECTION.title}
-        lede={EXPLORE_SECTION.lede}
-      />
-
-      <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} />
-
-      <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
-
-      {/* Filters in a bar above the grid, as Members has them (vibe audit
-          #8): a 300px side panel left the grid one card wide at 1440. The
-          sticky ActiveFiltersStrip above still says what's applied while
-          the grid scrolls. */}
-      <div className="mx-auto mt-5 flex max-w-[1560px] flex-col gap-5 px-4 sm:px-7">
-        <ValidatorFilters value={filters} onChange={handleChange} />
-
-        <section aria-labelledby="explore-results-heading">
-          <h2 id="explore-results-heading" className="sr-only">Validator results</h2>
-          <DirectoryResults filters={filtersFromUrl} />
-        </section>
-      </div>
-    </div>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────
-// ValidatorsRail — top status strip in the same vocabulary as the
-// SiteHeader rail and the Explore tabs' FileRail.
-// ──────────────────────────────────────────────────────────────────────
-
-// ──────────────────────────────────────────────────────────────────────
-// ActiveFiltersStrip — surfaces what's currently applied above the grid.
-// `kind` is omitted (always validator here, so it isn't a removable
-// filter). Exposed axes: chain, status, search, sort.
-// ──────────────────────────────────────────────────────────────────────
-
-function ActiveFiltersStrip({
-  filters,
-  onChange,
-  onClearAll,
-}: {
-  filters: Filters;
-  onChange: (next: Filters) => void;
-  onClearAll: () => void;
-}) {
-  const hasAny =
-    filters.q !== "" ||
-    filters.sort !== "trust" ||
-    filters.chain !== null ||
-    filters.tier !== null ||
-    (filters.status ?? null) !== null;
-
-  if (!hasAny) return null;
-
-  return (
-    // Sticky so CLEAR ALL stays reachable without scrolling back to the
-    // top. Anchors to the .bcc-col-center scroll container; top parks it
-    // just under the fixed SiteHeader (z-200), and the opaque page-bg
-    // keeps scrolling cards from bleeding through. Kept to a SINGLE line
-    // (chips scroll horizontally, CLEAR ALL pinned) so the sticky band
-    // stays short — a wrapping multi-row band would swallow the filter
-    // panel's SEARCH field on short result sets.
-    <div className="sticky top-[var(--bcc-header-h)] z-10 mt-5 border-y border-dashed border-bcc-border bg-[var(--bcc-bg)]">
-      <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-4 py-2 sm:px-7">
-        <span className="bcc-mono shrink-0 text-bcc-text-secondary">FILTER //</span>
-
-        <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {filters.chain !== null && (
-            <FilterChip
-              label={`CHAIN · ${filters.chain.toUpperCase()}`}
-              onClear={() => onChange({ ...filters, chain: null })}
-            />
-          )}
-          {filters.status !== undefined && filters.status !== null && (
-            <FilterChip
-              label={`STATUS · ${filterOptionLabel(STATUS_OPTIONS, filters.status).toUpperCase()}`}
-              onClear={() => onChange({ ...filters, status: null })}
-            />
-          )}
-          {filters.tier !== null && (
-            <FilterChip
-              label={filterOptionLabel(TIER_OPTIONS, filters.tier).toUpperCase()}
-              onClear={() => onChange({ ...filters, tier: null })}
-            />
-          )}
-          {filters.q !== "" && (
-            <FilterChip
-              label={`"${filters.q}"`}
-              onClear={() => onChange({ ...filters, q: "" })}
-            />
-          )}
-          {filters.sort !== "trust" && (
-            <FilterChip
-              label={`SORT · ${filterOptionLabel(SORT_OPTIONS, filters.sort).toUpperCase()}`}
-              onClear={() => onChange({ ...filters, sort: "trust" })}
-            />
-          )}
-        </div>
-
-        {hasAny && (
-          <button
-            type="button"
-            onClick={onClearAll}
-            className="bcc-mono min-h-[44px] shrink-0 text-bcc-text-safety hover:underline"
-          >
-            CLEAR ALL
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClear}
-      aria-label={`Clear filter ${label}`}
-      className="bcc-mono inline-flex min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap border border-bcc-border px-2 py-1 text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
-    >
-      <span>{label}</span>
-      <span aria-hidden className="text-bcc-text-muted">✕</span>
-    </button>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// URL ↔ filters serialization. `kind` is never serialized — it's fixed
-// to "validator" by the route.
-// ─────────────────────────────────────────────────────────────────────
-
-function parseFilters(searchParams: URLSearchParams | null): Filters {
-  if (searchParams === null) {
-    return DEFAULT_FILTERS;
+    redirect(`/explore/validators?${query.toString()}` as Route);
   }
 
-  const sortRaw = searchParams.get("sort");
-  const sort = sortRaw !== null && VALID_SORTS.has(sortRaw as DirectorySort)
-    ? (sortRaw as DirectorySort)
-    : "trust";
-
-  const q = searchParams.get("q") ?? "";
-
-  const chainRaw = searchParams.get("chain");
-  const chain = chainRaw !== null && chainRaw !== "" ? chainRaw : null;
-
-  const statusRaw = searchParams.get("status");
-  const status = statusRaw !== null && VALID_STATUSES.has(statusRaw as ValidatorStatusFilter)
-    ? (statusRaw as ValidatorStatusFilter)
-    : null;
-
-  // Tier is honoured on every Explore tab, so an old
-  // /directory?kind=validator&tier=… link keeps its filter after the
-  // forward. An unknown value is dropped rather than sent.
-  const tierRaw = searchParams.get("tier");
-  const tier = tierRaw !== null && VALID_TIERS.has(tierRaw as DirectoryTier)
-    ? (tierRaw as DirectoryTier)
-    : null;
-
-  // goodStandingOnly is not exposed on this tab — held inert.
-  return { kind: "validator", tier, sort, q, goodStandingOnly: false, chain, status };
-}
-
-function pushFiltersToUrl(
-  router: ReturnType<typeof useRouter>,
-  filters: Filters
-): void {
-  const params = new URLSearchParams();
-  if (filters.sort !== "trust") params.set("sort", filters.sort);
-  if (filters.q !== "") params.set("q", filters.q);
-  if (filters.chain !== null) params.set("chain", filters.chain);
-  if (filters.tier !== null) params.set("tier", filters.tier);
-  if ((filters.status ?? null) !== null) params.set("status", filters.status as string);
-
-  const qs = params.toString();
-  const url = (qs === "" ? "/explore" : `/explore?${qs}`) as Route;
-  router.replace(url, { scroll: false });
-}
-
-export default function ValidatorsPage() {
-  return (
-    <Suspense>
-      <ValidatorsPageContent />
-    </Suspense>
-  );
+  return exploreGroupListPage({ list: "halls", params });
 }

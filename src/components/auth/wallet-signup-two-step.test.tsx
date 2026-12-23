@@ -293,7 +293,8 @@ describe("after a failure: focus, and the same reason twice", () => {
     fireEvent.click(signUpButton());
 
     await screen.findByText("Account created — sign in");
-    expect(document.activeElement).toBe(finishButton());
+    // Focus moves in an effect after the text shows: wait for it, never read it on the same tick.
+    await waitFor(() => expect(document.activeElement).toBe(finishButton()));
   });
 
   it("a failed retry puts focus back on the retry button", async () => {

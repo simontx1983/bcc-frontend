@@ -9,10 +9,10 @@
  * Flow:
  *   - Connect  → call get*AuthUrl(), then `window.location.href = url`.
  *                The browser leaves Next.js. After OAuth completes the
- *                WP callback redirects back with `?x_verified=success`
- *                or `?github_verified=success` (or =error). The parent
- *                page parses those params and shows a toast + invalidates
- *                the status queries.
+ *                WP callback redirects to the fixed `/connect/return`
+ *                page, which finishes the link and shows the result
+ *                (components/oauth/ConnectReturn). This card parses
+ *                nothing from the address.
  *   - Disconnect → POST /{x|github}/disconnect (bearer JWT only — the
  *                  backend's previous wp_rest nonce check was removed
  *                  alongside this surface so headless callers work).
@@ -24,12 +24,9 @@
  * in flight → button shows "Opening…". Disconnect → "Disconnecting…".
  */
 
-import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 
 import {
-  GITHUB_STATUS_QUERY_KEY,
-  X_STATUS_QUERY_KEY,
   useDisconnectGitHub,
   useDisconnectX,
   useGitHubStatus,
@@ -39,98 +36,18 @@ import {
 } from "@/hooks/useOAuthConnections";
 import { useXStatus } from "@/hooks/useOAuthConnections";
 import { humanizeCode } from "@/lib/api/errors";
-import { formatShortDate } from "@/lib/format";
+import { formatShortDate, pluralize } from "@/lib/format";
 import type {
   GitHubStatusResponse,
   XStatusResponse,
 } from "@/lib/api/types";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
-interface CallbackBanner {
-  provider: "x" | "github";
-  outcome: "success" | "error";
-}
-
 export function ConnectionsSection() {
-  const queryClient = useQueryClient();
-  const [banner, setBanner] = useState<CallbackBanner | null>(null);
-
-  // Parse ?x_verified / ?github_verified on mount, fire the matching
-  // status invalidation, then strip the params so a refresh doesn't
-  // re-show the banner.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    const xParam = url.searchParams.get("x_verified");
-    const ghParam = url.searchParams.get("github_verified");
-
-    let next: CallbackBanner | null = null;
-    if (xParam === "success" || xParam === "error") {
-      next = { provider: "x", outcome: xParam };
-      void queryClient.invalidateQueries({ queryKey: X_STATUS_QUERY_KEY });
-    } else if (ghParam === "success" || ghParam === "error") {
-      next = { provider: "github", outcome: ghParam };
-      void queryClient.invalidateQueries({ queryKey: GITHUB_STATUS_QUERY_KEY });
-    }
-    if (next !== null) setBanner(next);
-
-    if (xParam !== null || ghParam !== null) {
-      url.searchParams.delete("x_verified");
-      url.searchParams.delete("x_error");
-      url.searchParams.delete("github_verified");
-      window.history.replaceState({}, "", url.toString());
-    }
-  }, [queryClient]);
-
   return (
     <div className="bcc-panel flex flex-col gap-4 p-6">
-      {banner !== null && (
-        <CallbackBannerView banner={banner} onDismiss={() => setBanner(null)} />
-      )}
-
       <XConnectionCard />
       <GitHubConnectionCard />
-    </div>
-  );
-}
-
-function CallbackBannerView({
-  banner,
-  onDismiss,
-}: {
-  banner: CallbackBanner;
-  onDismiss: () => void;
-}) {
-  const providerLabel = banner.provider === "x" ? "X" : "GitHub";
-  const successText = `${providerLabel} connected. Verification will reflect on your profile shortly.`;
-  const errorText = `${providerLabel} verification failed. Try again — if it persists the OAuth app may not be configured.`;
-
-  return (
-    <div
-      role="status"
-      className={
-        "flex items-start justify-between gap-3 border-2 px-4 py-3 " +
-        // The success banner drops its verified tint: its message text
-        // inherits `color: var(--verified)` from this container, so the tint
-        // was sitting directly under readable verified text. The safety
-        // branch is untouched — different token, separate decision.
-        (banner.outcome === "success"
-          ? "border-verified/50"
-          : "border-safety/50 bg-safety/5")
-      }
-      style={banner.outcome === "success" ? { color: "var(--verified)" } : undefined}
-    >
-      <span className="bcc-mono text-[11px] leading-relaxed">
-        {banner.outcome === "success" ? successText : errorText}
-      </span>
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss"
-        className="bcc-mono shrink-0 text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text"
-      >
-        DISMISS
-      </button>
     </div>
   );
 }
@@ -145,8 +62,7 @@ function XConnectionCard() {
 
   const startConnect = useStartXConnect({
     onSuccess: (data) => {
-      // Leave Next.js for X. The callback handler will redirect back
-      // with ?x_verified=success or =error.
+      // Leave Next.js for X. The callback redirects to /connect/return.
       window.location.href = data.auth_url;
     },
     onError: (err) => {
@@ -175,7 +91,7 @@ function XConnectionCard() {
       connectingLabel="Opening X…"
       onConnect={() => {
         setErrorText(null);
-        startConnect.mutate(undefined);
+        startConnect.mutate();
       }}
       isConnecting={startConnect.isPending}
       onDisconnect={() => {
@@ -252,7 +168,7 @@ function GitHubConnectionCard() {
       connectingLabel="Opening GitHub…"
       onConnect={() => {
         setErrorText(null);
-        startConnect.mutate(undefined);
+        startConnect.mutate();
       }}
       isConnecting={startConnect.isPending}
       onDisconnect={() => {
@@ -276,7 +192,9 @@ function GitHubConnectionCard() {
           <div className="bcc-mono text-[11px] text-bcc-text-secondary">
             Linked as <span className="text-bcc-text">@{data.username}</span>
             <span className="ml-2 text-bcc-text-secondary">
-              {data.repos} repos · {data.followers} followers · {data.orgs} orgs
+              {data.repos} {pluralize(data.repos, "repo", "repos")} · {data.followers}{" "}
+              {pluralize(data.followers, "follower", "followers")} · {data.orgs}{" "}
+              {pluralize(data.orgs, "org", "orgs")}
             </span>
             {data.verified_at !== null && (
               <> · since {formatShortDate(data.verified_at)}</>
@@ -389,7 +307,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
                 // Quiet, with a safety-orange hover that warns before the
                 // click (the owner's call, 2026-12-03): the text-safe safety
                 // token, AA on the quiet hover fill in both themes.
-                className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}
+                className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}
               >
                 {isDisconnecting ? "Disconnecting…" : "Disconnect"}
               </button>

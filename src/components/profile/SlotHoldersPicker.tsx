@@ -254,7 +254,7 @@ function HolderRow({
           disabled={dimmed}
           aria-busy={isReleasing || isRetryingCast}
           aria-disabled={dimmed}
-          className="bcc-mono shrink-0 border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text disabled:cursor-not-allowed"
+          className="bcc-mono shrink-0 rounded-bcc-md border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text disabled:cursor-not-allowed"
         >
           {isRetryingCast
             ? "ADDING…"
@@ -285,7 +285,7 @@ function humanizeReleaseError(err: BccApiError): string {
     {
       bcc_unauthorized: "Sign in again.",
       bcc_rate_limited: "Too many actions just now. Wait a moment.",
-      bcc_not_found: "That commitment is no longer on file.",
+      bcc_not_found: "That commitment no longer exists.",
       bcc_forbidden: "Only your own commitments can be released here.",
       bcc_attestation_revoked: "That one was already released.",
       bcc_invalid_request: "We couldn’t complete that release.",

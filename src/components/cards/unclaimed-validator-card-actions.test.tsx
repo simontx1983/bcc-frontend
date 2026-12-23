@@ -187,6 +187,53 @@ describe("claimed validator card (destination operator) — unchanged", () => {
   });
 });
 
+/**
+ * A validator claimed once and released has no owner now. The server marks it
+ * with `can_vouch.reason_code: "unclaimed"` (contract v1.102), and its
+ * messaging destination is "unavailable" (the same value as competing claims,
+ * so that value is NOT what the rule reads). No Vouch is offered; there is no
+ * Message either (the destination says it can't be sent).
+ */
+describe("once-claimed validator with no owner now (reason_code unclaimed)", () => {
+  const UNCLAIMED = { allowed: false, unlock_hint: null, reason_code: "unclaimed" };
+  const ownerless = (overrides: Record<string, unknown> = {}) =>
+    validatorCard({
+      messaging: { destination: "unavailable", operator: null },
+      permissions: {
+        can_watch: allow(),
+        can_vouch: UNCLAIMED,
+        can_stand_behind: UNCLAIMED,
+        can_report: UNCLAIMED,
+        can_message: { allowed: false, unlock_hint: null, reason_code: "not_applicable" },
+      },
+      ...overrides,
+    });
+
+  it("renders no Vouch, Back or Report, and keeps Watch", () => {
+    renderBar(ownerless());
+    expect(vouchPill()).toBeNull();
+    expect(screen.queryByText("Vouch")).toBeNull();
+    expect(screen.queryByText(/^back/i)).toBeNull();
+    expect(screen.queryByText(/report/i)).toBeNull();
+    expect(watchPill()).not.toBeNull();
+  });
+
+  it("competing claims (destination unavailable, but no reason code) keep Vouch", () => {
+    renderBar(
+      validatorCard({
+        messaging: { destination: "unavailable", operator: null },
+      }),
+    );
+    expect(vouchPill()).not.toBeNull();
+  });
+
+  it("a project with the same reason code is left as it is", () => {
+    renderBar(ownerless({ card_kind: "project" }));
+    // Validators only: a project keeps its (locked) Vouch pill.
+    expect(vouchPill()).not.toBeNull();
+  });
+});
+
 describe("member card — unchanged", () => {
   it("shows Watch + Vouch even if a queue-shaped messaging block were present", () => {
     renderBar(

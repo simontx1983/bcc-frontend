@@ -17,6 +17,7 @@ import {
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { humanizeCode } from "@/lib/api/errors";
+import { exactPhotoId } from "@/lib/api/photo-id";
 import {
   BccApiError,
   type CreateGifPostResponse,
@@ -98,22 +99,22 @@ export function useInlineComposerSubmit({
   // POST fails we surface a non-blocking inline note but the post
   // itself stays published. The user can re-set alt later via the
   // same endpoint (Phase 2 surface; not built yet).
-  const photoAltMutation = useSetPhotoAltMutation({
-    onError: () => {
-      onError(
-        "Photo posted, but we couldn't save your alt text. You can edit the photo to try again."
-      );
-    },
-  });
+  const onAltTextNotSaved = () =>
+    onError("Photo posted, but we couldn't save your alt text. You can edit the photo to try again.");
+  const photoAltMutation = useSetPhotoAltMutation({ onError: onAltTextNotSaved });
 
   const photoMutation = useCreatePhotoPostMutation({
     onSuccess: (response) => {
       const cleanedAlt = altText.trim();
-      if (cleanedAlt !== "") {
-        photoAltMutation.mutate({ pho_id: response.photo_id, alt: cleanedAlt });
+      const photoId = exactPhotoId(response.photo_id);
+      if (cleanedAlt !== "" && photoId !== null) {
+        photoAltMutation.mutate({ pho_id: photoId, alt: cleanedAlt });
       }
       capturePostPublished("photo", groupId !== undefined, visibility, hallFeed);
       onPhotoSuccess(createdPostActId(response));
+      // No exact id: never write the text to a guessed photo. Said after the
+      // success callback, which clears the note.
+      if (cleanedAlt !== "" && photoId === null) onAltTextNotSaved();
     },
     onError: (err) => onError(humanizeError(err)),
   });

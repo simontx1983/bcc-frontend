@@ -2,7 +2,9 @@
  * bcc-trust #716: `GET /cards?q=` is throttled at 10 per 5 s per caller.
  * The directory (and /validators, same hook) treats a 429 as "wait a
  * moment": it retries after a pause instead of showing the load failure,
- * and says so meanwhile. Any other error keeps the app-wide single retry.
+ * and says so meanwhile. Any other error follows the app-wide rule
+ * (retryTransientRead): one retry for a 5xx or a network failure, none for
+ * a 4xx.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -32,6 +34,7 @@ import { BccApiError } from "@/lib/api/types";
 
 const rateLimited = () => new BccApiError("bcc_rate_limited", "x", 429, null);
 const serverError = () => new BccApiError("bcc_internal_error", "x", 500, null);
+const badRequest = () => new BccApiError("bcc_invalid_request", "x", 400, null);
 
 const filters: DirectoryFilters = {
   kind: "validator",
@@ -44,8 +47,8 @@ const filters: DirectoryFilters = {
 
 const page = { items: [], pagination: { page: 1, has_more: false } };
 
-// The app's own default (providers.tsx): one retry. A bare QueryClient
-// retries 3 times, which would hide a hook that forgot its 429 policy.
+// A plain one-retry default. A bare QueryClient retries 3 times, which
+// would hide a hook that forgot its 429 policy.
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -61,16 +64,22 @@ afterEach(() => {
 });
 
 describe("the retry policy", () => {
-  it("a 429 is retried after each pause; anything else once", () => {
+  it("a 429 is retried after each pause; a 5xx once; a 4xx never", () => {
     const n = RATE_LIMIT_RETRY_DELAYS_MS.length;
     expect(retryRateLimitedRead(n - 1, rateLimited())).toBe(true);
     expect(retryRateLimitedRead(n, rateLimited())).toBe(false);
     expect(retryRateLimitedRead(0, serverError())).toBe(true);
     expect(retryRateLimitedRead(1, serverError())).toBe(false);
+    expect(retryRateLimitedRead(0, badRequest())).toBe(false);
     expect(RATE_LIMIT_RETRY_DELAYS_MS.map((_, i) => rateLimitedRetryDelay(i, rateLimited()))).toEqual([
       2_000, 4_000, 6_000,
     ]);
+    // Anything else: React Query's 1 s backoff, spread over 0.5×–1.5×.
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
     expect(rateLimitedRetryDelay(0, serverError())).toBe(1_000);
+    random.mockReturnValue(0);
+    expect(rateLimitedRetryDelay(0, serverError())).toBe(500);
+    random.mockRestore();
   });
 });
 

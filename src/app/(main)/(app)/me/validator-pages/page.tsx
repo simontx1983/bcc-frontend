@@ -31,7 +31,11 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
+import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
+import { ScrollToHashOnArrival } from "@/components/profile/about/ScrollToHashOnArrival";
+import { reportedStatusWords } from "@/components/operator/fleet-summary";
+import { ownerRows } from "@/components/operator/owner-rows";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
@@ -54,7 +58,7 @@ export default async function ValidatorPagesDashboard() {
 
   try {
     const payload = await getMeValidatorPages(session.bccToken);
-    rows = payload.items;
+    rows = ownerRows(payload.items);
   } catch (err) {
     // A failed read must not look like "you have claimed nothing" —
     // those two states say opposite things to an operator.
@@ -100,6 +104,13 @@ export default async function ValidatorPagesDashboard() {
       </header>
 
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7 pt-10">
+        {rows.length > 0 && (
+          <>
+            <OperatorDescriptionEditor pageCount={rows.filter((row) => row.page_id !== null).length} />
+            {/* The operator's own page links to the editor by its #anchor. */}
+            <ScrollToHashOnArrival />
+          </>
+        )}
         <ValidatorFleetStrip rows={rows} />
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 className="bcc-stencil text-2xl text-bcc-text">Owned validator pages</h2>
@@ -193,7 +204,7 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         </p>
         {/* ⚠ Labelled as REPORTED, never as current set membership. */}
         <p className="bcc-mono mt-1 text-xs text-bcc-text-secondary">
-          CHAIN REPORTED: {row.chain_reported_status.toUpperCase()}
+          CHAIN REPORTED: {reportedStatusWords(row.chain_reported_status)}
         </p>
       </div>
 
@@ -201,7 +212,7 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         {row.page_slug !== null ? (
           <Link
             href={`/v/${row.page_slug}` as Route}
-            className="bcc-mono inline-block border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+            className="bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
           >
             VIEW PUBLIC PAGE
           </Link>
@@ -238,8 +249,8 @@ function EmptyState() {
         you claiming others — each validator is proved separately.
       </p>
       <Link
-        href={"/explore" as Route}
-        className="bcc-mono mt-5 inline-block border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+        href={"/explore/validators" as Route}
+        className="bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
       >
         BROWSE VALIDATORS
       </Link>

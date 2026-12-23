@@ -29,19 +29,19 @@ import Link from "next/link";
 
 import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar";
 import {
+  cardChainSlug,
   cardHeaderWord,
   chainSlug,
   handleIsMachineMade,
   machineHandleChainLabel,
-  scoreIsUnscored,
   splitStats,
   STATS_ROW_MAX,
-  TRUST_STAT_KEY,
 } from "@/components/cards/card-face-stats";
 import { OnchainSignalsStrip } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
 import { showsZeroDash } from "@/components/cards/community-zero-stat";
 import { Crest } from "@/components/cards/Crest";
+import { NewMemberChip } from "@/components/identity/NewMemberChip";
 import { RankChip } from "@/components/profile/RankChip";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
@@ -131,14 +131,14 @@ export function CardFrontFace({
           chain, shown claimed or unclaimed so the card communicates real
           data even before a human owns the page. Null for other kinds. */}
       {card.onchain_signals != null && (
-        <OnchainSignalsStrip signals={card.onchain_signals} />
+        <OnchainSignalsStrip signals={card.onchain_signals} chainSlug={cardChainSlug(card)} />
       )}
       {/* No community signals strip here. It said the gate and the
           verification, which is exactly what the standing strip's T2 and
           T4 rows now say — printing both put "Private" on the card twice.
           The strip is the duplicate, so it goes. */}
 
-      <StatsPanel stats={gridStats} kind={card.card_kind} unscored={scoreIsUnscored(card)} />
+      <StatsPanel stats={gridStats} kind={card.card_kind} />
 
       {isCommunity && card.community_dossier != null ? (
         <CommunityActionBar
@@ -191,7 +191,13 @@ function CardHeader({ card }: { card: Card }) {
   const word = cardHeaderWord(card);
   const showChainPill =
     slug !== null && (card.card_kind === "validator" || card.card_kind === "community");
-  const showRank = card.card_kind === "member" && card.rank_label !== null;
+  const isMember = card.card_kind === "member";
+  // C8: the server says "new_member" outright (`member_state`, always sent on
+  // a member card), so a new member gets the same NEW MEMBER chip as their
+  // profile page. Never worked out from a null `rank_label`, which also
+  // means "no data". Absent `member_state` keeps the rank chip rule below.
+  const showNewMember = isMember && card.member_state === "new_member";
+  const showRank = isMember && !showNewMember && card.rank_label !== null;
 
   return (
     // `relative` WITHOUT a z-index — see the .bcc-card-body-link z-order
@@ -217,16 +223,21 @@ function CardHeader({ card }: { card: Card }) {
         {word}
       </span>
 
-      {showRank ? (
+      {showNewMember ? (
+        // Above the z-5 nav overlay like the rank chip, so its title tooltip
+        // shows on hover.
+        <NewMemberChip
+          size="card"
+          reputationTier={card.reputation_tier}
+          tierLabel={card.reputation_tier_label ?? ""}
+          className="relative z-[10]"
+        />
+      ) : showRank ? (
         <RankChip
           reputationTier={card.reputation_tier}
           tierLabel={card.reputation_tier_label ?? ""}
           rankLabel={card.rank_label ?? ""}
           size="card"
-          // No tier dot while nothing has moved the score: the tier is
-          // only the starting tier then (Phillip, 2026-12-03). The rank
-          // word still shows: the ruling is about the tier.
-          showTier={!scoreIsUnscored(card)}
           // Above the z-5 nav overlay so the chip receives hover and its
           // title tooltip actually shows (interactive/hover affordances
           // live at 10+ per the globals.css z-order comment).
@@ -256,9 +267,9 @@ function ChainPill({ slug }: { slug: string }) {
     <span
       className="bcc-mono"
       style={{
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: 600,
-        letterSpacing: "0.17em",
+        letterSpacing: "0.08em",
         textTransform: "uppercase",
         color: "var(--bcc-text-secondary)",
         background: `color-mix(in srgb, ${chain} 17%, transparent)`,
@@ -296,7 +307,13 @@ function Portrait({ card }: { card: Card }) {
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
       {/* Keyed on the URL so a new cover gets a fresh load (and error) state. */}
       {cover !== null ? <CardCover key={cover} url={cover} /> : <Halftone />}
-      <Crest card={card} />
+      {/* The portrait is the card's flex child, so on a short card (a phone's)
+          it can be shorter than the 108px circle. The wrapper lets the circle
+          shrink to the room it has instead of being cut off (globals.css
+          .bcc-card-crest). */}
+      <div className="bcc-card-crest">
+        <Crest card={card} />
+      </div>
       {showRibbon && <UnclaimedRibbon />}
     </div>
   );
@@ -390,9 +407,9 @@ function UnclaimedRibbon() {
         transform: "rotate(45deg)",
         background: "var(--bcc-primary)",
         color: "var(--bcc-night)",
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: 700,
-        letterSpacing: "0.22em",
+        letterSpacing: "0.14em",
         padding: "5px 0",
       }}
     >
@@ -455,7 +472,7 @@ function Nameplate({
       {showHandle && (
         <p
           className="bcc-mono w-full truncate"
-          style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+          style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
         >
           @{displayHandle(card.handle)}
         </p>
@@ -464,7 +481,7 @@ function Nameplate({
       {chainLine !== null && (
         <p
           className="bcc-mono w-full truncate"
-          style={{ fontSize: 10, color: "var(--bcc-text-secondary)" }}
+          style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
         >
           {chainLine}
         </p>
@@ -494,13 +511,13 @@ function Nameplate({
               )}
               <span
                 className="bcc-stencil"
-                style={{ fontSize: 12.5, color: "var(--bcc-text)" }}
+                style={{ fontSize: 15, color: "var(--bcc-text)" }}
               >
                 {stat.value}
               </span>
               <span
                 className="bcc-mono"
-                style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 12, letterSpacing: "0.04em", color: "var(--bcc-text-secondary)" }}
               >
                 {labelFor(stat)}
               </span>
@@ -524,10 +541,10 @@ function Nameplate({
           nothing. Positive-only signal, same posture as reliability. */}
       {card.is_mentor === true && (
         <span
-          className="bcc-mono mt-1.5 inline-flex items-center rounded-sm px-1.5 py-[2px]"
+          className="bcc-mono mt-1.5 inline-flex items-center rounded-full px-1.5 py-[2px]"
           style={{
-            fontSize: "10px",
-            letterSpacing: "0.2em",
+            fontSize: "12px",
+            letterSpacing: "0.12em",
             color: "var(--verified)",
             border: "1px solid rgb(var(--verified-rgb) / 0.32)",
           }}
@@ -570,36 +587,16 @@ function StatValue({ stat, kind }: { stat: CardStat; kind: CardKind }) {
   );
 }
 
-/**
- * The trust slot while nothing has moved the score (`score_state:
- * "unscored"`): the words splitStats put in `value`, in mono, so they fit
- * a third of the card where the 20px stencil number would wrap. The box
- * keeps the number's 22px line, so every card's stats row is the same
- * height.
- */
-function NoScoreYetValue({ text }: { text: string }) {
-  return (
-    <span
-      className="bcc-mono block whitespace-nowrap"
-      style={{ fontSize: 11, lineHeight: "22px", letterSpacing: "0.04em", color: "var(--bcc-text)" }}
-    >
-      {text}
-    </span>
-  );
-}
-
-function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKind; unscored: boolean }) {
+function StatsPanel({ stats, kind }: { stats: CardStat[]; kind: CardKind }) {
   // The server may return more than three; we slice for layout and
-  // never re-derive the values (§A2 — `value` is used verbatim). The one
-  // exception is Trust while nothing has moved it: splitStats swaps in the
-  // words, and they're set smaller here.
+  // never re-derive the values (§A2 — `value` is used verbatim).
   const visible = stats.slice(0, STATS_ROW_MAX);
   if (visible.length === 0) return null;
   const cols = STATS_COLS[visible.length] ?? "grid-cols-3";
 
   return (
     <div
-      className={`relative z-[1] grid shrink-0 ${cols} border-t px-4 py-2.5`}
+      className={`relative z-[1] grid shrink-0 ${cols} border-t px-4 py-2`}
       style={{ borderColor: "var(--bcc-glass-border)" }}
     >
       {visible.map((stat, i) => (
@@ -614,20 +611,16 @@ function StatsPanel({ stats, kind, unscored }: { stats: CardStat[]; kind: CardKi
         >
           <span
             className="bcc-mono"
-            style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--bcc-text-secondary)" }}
+            style={{ fontSize: 12, letterSpacing: "0.04em", color: "var(--bcc-text-secondary)" }}
           >
             {stat.label}
           </span>
-          {unscored && stat.key === TRUST_STAT_KEY ? (
-            <NoScoreYetValue text={stat.value} />
-          ) : (
-            <span
-              className="bcc-stencil"
-              style={{ fontSize: 20, lineHeight: 1.1, color: "var(--bcc-text)" }}
-            >
-              <StatValue stat={stat} kind={kind} />
-            </span>
-          )}
+          <span
+            className="bcc-stencil"
+            style={{ fontSize: 22, lineHeight: 1.1, color: "var(--bcc-text)" }}
+          >
+            <StatValue stat={stat} kind={kind} />
+          </span>
         </div>
       ))}
     </div>

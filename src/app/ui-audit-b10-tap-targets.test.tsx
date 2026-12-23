@@ -1,11 +1,11 @@
 /**
- * UI audit B-10: 44px tap targets at 390px, and the landing and legal top
- * bars as the page's banner landmark.
+ * UI audit B-10: 44px tap targets at 390px, and the landing's top bar as
+ * the page's banner landmark.
  *
  * Measured on production at 390×844 by hit-testing outward from each
  * control's centre, so an invisible 44px area (HIT_AREA_44) counts and a
  * neighbour that covers part of a box doesn't. Still under 44 were:
- * - the header's 36px icon buttons (search, theme, legal menu) and the
+ * - the header's 36px icon buttons (search, theme) and the
  *   account menu button;
  * - the auth card: theme toggle 32, logo 40, Google and submit 41,
  *   Show password 24, Forgot password 14, the card's and footer's links;
@@ -29,11 +29,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cssRules, type CssRule } from "@/app/css-rules.testing";
 import { MECHANISM, onEveryBranch, openTagAt, openTags } from "@/app/tap-target-scan.testing";
+import { BUTTON_SIZE } from "@/components/ui/button-roles";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -54,8 +55,6 @@ vi.mock("@/lib/theme", () => ({
 }));
 
 const { default: MarketingLayout } = await import("@/app/(main)/(marketing)/layout");
-const { default: LegalLayout } = await import("@/app/(legal)/layout");
-const { LegalTabsMobile } = await import("@/components/legal/LegalTabsMobile");
 
 afterEach(cleanup);
 
@@ -104,13 +103,11 @@ describe("components carry a 44px tap target", () => {
     expect(onEveryBranch(tag, src, MECHANISM)).toBe(true);
   });
 
-  it("the Dispute / Report size is a 44px box, like the Vouch / Back size", () => {
+  it("Vouch, Back and Report share the roles' 44px box", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    // Every size shares the base's 44px box (on .bcc-btn since A9 phase 1b);
-    // the sizes differ only in padding and label size.
-    expect(src).toContain('const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";');
-    expect(src).toMatch(/primary: "px-5",\s*secondary: "px-4 text-\[11px\]",/);
-    expect(src.match(/\$\{BASE_BUTTON_CLASS\} \$\{sizeClass\}/g)).toHaveLength(2); // gated, and every tone
+    expect(src).toContain("const BASE_BUTTON_CLASS = BUTTON_SIZE;");
+    expect(BUTTON_SIZE).toContain("min-h-[44px]");
+    expect(src.match(/return `\$\{BASE_BUTTON_CLASS\}|const base = `\$\{BASE_BUTTON_CLASS\}/g)).toHaveLength(2); // gated, and every tone
   });
 
   it("the author line: the name link is 44px tall to a tap, and a wrapped chip row sits clear of it", () => {
@@ -125,17 +122,7 @@ describe("components carry a 44px tap target", () => {
     expect(src).toMatch(/flex-wrap items-center gap-x-2 gap-y-3\.5 sm:flex-nowrap/);
   });
 
-  it("the legal pages' phone menu rows are 44px", () => {
-    render(<LegalTabsMobile />);
-    fireEvent.click(screen.getByRole("button", { name: "Legal document links" }));
-    const dialog = screen.getByRole("dialog", { name: "Legal documents" });
-    const links = within(dialog).getAllByRole("link");
-    expect(links.length).toBeGreaterThanOrEqual(3);
-    for (const a of links) {
-      expect(a.style.minHeight, a.textContent ?? "").toBe("44px");
-      expect(a.style.display).toBe("flex");
-    }
-  });
+
 });
 
 // ── globals.css ───────────────────────────────────────────────────────
@@ -249,7 +236,7 @@ describe("the CSS rule parser, on snippets", () => {
 
 // ── Landmarks ─────────────────────────────────────────────────────────
 
-describe("the landing and legal top bars are the page's banner landmark", () => {
+describe("the landing's top bar is the page's banner landmark", () => {
   it("landing: the logo and the header's controls are inside the banner; the page is not", () => {
     render(<MarketingLayout><p>page</p></MarketingLayout>);
     const banner = screen.getByRole("banner");
@@ -257,13 +244,5 @@ describe("the landing and legal top bars are the page's banner landmark", () => 
     expect(within(banner).getByRole("button", { name: "Theme settings" })).toBeTruthy();
     expect(banner.contains(screen.getByRole("main"))).toBe(false);
     expect(banner.contains(screen.getByText("page"))).toBe(false);
-  });
-
-  it("legal: the logo, the document menu and the theme control are inside the banner", () => {
-    render(<LegalLayout><p>doc</p></LegalLayout>);
-    const banner = screen.getByRole("banner");
-    expect(within(banner).getByAltText("Blue Collar Crypto").closest("a")?.getAttribute("href")).toBe("/");
-    expect(within(banner).getByRole("button", { name: "Legal document links" })).toBeTruthy();
-    expect(banner.contains(screen.getByRole("main"))).toBe(false);
   });
 });

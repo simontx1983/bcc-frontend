@@ -29,7 +29,7 @@ import {
   resolveAdminReport,
   undoAdminReport,
 } from "@/lib/api/admin-reports-endpoints";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import type {
   BccApiError,
   ContentReportReason,
@@ -117,8 +117,8 @@ export function useResolveAdminReport(
     mutationFn: (action) => resolveAdminReport(reportId, action),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ADMIN_REPORTS_QUERY_KEY_ROOT });
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       callerOnSuccess?.(data);
     },
     ...rest,
@@ -161,8 +161,8 @@ export function useUndoAdminReport(
     mutationFn: (token) => undoAdminReport(token),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ADMIN_REPORTS_QUERY_KEY_ROOT });
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       callerOnSuccess?.(data);
     },
     ...rest,

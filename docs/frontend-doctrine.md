@@ -459,22 +459,29 @@ Separation in this UI comes from **lines**, not from elevation.
   owner's decision, 2026-12-02, UI audit A7); this replaces the old "radii are
   tight" rule. The scale lives in `globals.css` and reaches the UI through the
   shared classes:
-  - `--bcc-radius-md` **10px**: controls (`.bcc-btn`, `.bcc-btn-icon`,
-    `.bcc-nav-item`, the auth inputs and buttons, and every form field: input,
-    textarea and select, 2026-12-15, via `field-classes.ts`, §5.13);
+  - `--bcc-radius-md` **10px**: buttons, inputs and menu items (`.bcc-btn` in every
+    size, `.bcc-btn-icon`, `.bcc-nav-item`, the auth inputs and buttons, and every
+    form field: input, textarea and select, 2026-12-15, via `field-classes.ts`,
+    §5.13);
   - `--bcc-radius-lg` **16px**: surfaces (`.bcc-panel`, `.bcc-widget`, the
     offcanvas identity card, the onboarding and landing panels); the trading
     card's face is 16px too;
   - `--bcc-radius-xl` **24px**: the largest floating surfaces (the auth card,
     16px under 480px wide; the sign-out modal);
-  - `--bcc-radius-sm` 6px for small buttons (`.bcc-btn-sm`) and the focus
-    outline; `--bcc-radius-full` / `50%` for pills, avatars and dots.
+  - `--bcc-radius-full` / `50%`: small chips (filter, rank, tag and status
+    chips), pills, avatars and dots. A chip is never square or 2px;
+  - `--bcc-radius-sm` 6px is the focus outline only.
 
   A new surface or control gets its radius by reusing the shared class (§5.13),
   so it lands on this scale. Don't invent an off-scale radius, and don't square
   or further round a surface on your own: the scale is the decided look, not
-  drift. Inside components, Tailwind's `rounded-sm` (2px) and `rounded-full`
-  remain the common utilities for small marks (tags, inline chips, badges).
+  drift. Inside components, use `rounded-bcc-md` (buttons, inputs, menu items),
+  `rounded-bcc-lg` (panels and cards) or `rounded-full` (small chips, tags,
+  badges). Tailwind's `rounded-sm` (2px) and a square (0px) corner are not used on
+  a control, chip or surface; only thin bars (skeleton rows, a stacked-bar
+  segment, a legend swatch) keep `rounded-sm`, and a few full-bleed phone
+  layouts (the post back-button strip, the lightbox panel) stay square on
+  purpose. No square corner beside a round one.
 - **Shadows are close to absent.** There are ~16 `shadow-*` utilities in the
   whole app. `.bcc-paper` and the trading card carry their own shadow because
   they are physical objects; almost nothing else should. If you are reaching for
@@ -678,12 +685,14 @@ Before building a new screen or component:
 4. Several classes defined in `globals.css` have **zero consumers**
    (`.bcc-card-interactive`, `.bcc-glass`, `.bcc-post*`, `.bcc-input`,
    `.bcc-label`, `.bcc-field`, `.bcc-badge*`, `.bcc-tabs`, `.bcc-divider`), as do
-   the `rounded-bcc-*` and `shadow-bcc-*` Tailwind aliases. They are dead CSS,
-   not the standard — don't adopt them because they look official. (The
-   radius **tokens** behind `rounded-bcc-*` are live: the shared classes use
-   them, §5.5. Of the Tailwind aliases, only `rounded-bcc-md` is used, by
-   `field-classes.ts`; the rest are unused.) Form fields take
-   `field-classes.ts` (item 2), not `.bcc-input` / `.bcc-field`.
+   the `shadow-bcc-*` Tailwind aliases. They are dead CSS, not the standard —
+   don't adopt them because they look official. (The `rounded-bcc-*` aliases
+   are not dead: `rounded-bcc-md` (10px, fields, buttons, menu items) and
+   `rounded-bcc-lg` (16px, panels and cards) are the live corner classes, §5.5;
+   `rounded-bcc-sm`, `-xl` and `-full` have no consumers, so use
+   `rounded-full` for a pill. The radius **tokens** behind them are live too.)
+   Form fields take `field-classes.ts` (item 2), not `.bcc-input` /
+   `.bcc-field`.
 
 ### 5.14 Tailwind, inline styles, and tokens
 
@@ -719,7 +728,7 @@ and don't cite them as precedent:
 - [`IndexerStateChip`](../src/components/onchain/IndexerStateChip.tsx) — the only
   file that puts `text-ink-*` on an unspecified surface (and computes an unused
   `stateColor`). A latent §5.3 violation, not a pattern.
-- Single-use oddities: `shadow-[3px_3px_0_0_var(--safety)]`, `rounded-[3px]`,
+- Single-use oddities: `shadow-[3px_3px_0_0_var(--safety)]`,
   `text-[8.5px]`, `text-[9.5px]`, `text-[44px]`, `border-4`, `border-0`.
 - The tracking tail — `0.04em`, `0.1em`, `0.22em`, `0.25em`, `0.3em` — versus the
   `0.16 / 0.18 / 0.2 / 0.24em` core in §5.2.

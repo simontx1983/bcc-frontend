@@ -140,14 +140,14 @@ export function BodyEditor({
             rows={20}
             maxLength={BLOG_FULL_TEXT_MAX_LENGTH + 1000}
             disabled={disabled}
-            className="bcc-mono w-full flex-1 resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[13px] leading-relaxed text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
+            className="bcc-mono w-full flex-1 resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[13px] leading-relaxed text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"
             style={{ minHeight: "320px" }}
           />
         )}
 
         {(mode === "preview" || mode === "both") && (
           <div
-            className="flex-1 overflow-y-auto rounded-sm border border-bcc-input-border bg-bcc-input-bg px-4 py-3"
+            className="flex-1 overflow-y-auto rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-4 py-3"
             style={{ minHeight: "320px", maxHeight: mode === "preview" ? "70vh" : "auto" }}
           >
             {previewSrc.trim() === "" ? (

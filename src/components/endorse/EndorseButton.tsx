@@ -29,7 +29,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { BUTTON_GATED } from "@/components/ui/button-roles";
+import { BUTTON_GATED, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
@@ -138,7 +138,7 @@ export function EndorseButton({
           // The vouch pair's cast state (.bcc-btn-vouch-on: verified label
           // and edge on a neutral plate). While removing, `.bcc-btn:disabled`
           // dims it like every busy button.
-          className="bcc-btn bcc-btn-vouch-on mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em]"
+          className={`${BUTTON_SIZE} bcc-btn-vouch-on`}
         >
           {removing ? "REMOVING…" : "REMOVE VOUCH"}
         </button>
@@ -190,7 +190,7 @@ export function EndorseButton({
         aria-describedby={locked ? reasonId : undefined}
         title={tooltip}
         className={
-          "bcc-btn mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em] " +
+          `${BUTTON_SIZE} ` +
           // Enabled, or pending ("VOUCHING…"): the vouch pair's neutral
           // state (.bcc-btn-vouch). Pending is busy, not locked: the button
           // just clicked keeps its plate, dimmed by `.bcc-btn:disabled` like

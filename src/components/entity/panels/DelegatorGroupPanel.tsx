@@ -43,7 +43,7 @@ import { delegatorGroupHasContent } from "@/components/entity/delegator-group-vi
 const DEFAULT_MIN_STAKE = "1";
 
 const ACTION_CLASS =
-  "bcc-mono inline-flex items-center justify-center rounded-sm border border-bcc-border bg-bcc-surface-raised px-4 py-2 text-bcc-text transition motion-reduce:transition-none hover:border-bcc-border-strong disabled:cursor-not-allowed disabled:opacity-50";
+  "bcc-mono inline-flex items-center justify-center rounded-bcc-md border border-bcc-border bg-bcc-surface-raised px-4 py-2 text-bcc-text transition motion-reduce:transition-none hover:border-bcc-border-strong disabled:cursor-not-allowed disabled:opacity-50";
 const ACTION_STYLE = { minHeight: "44px", fontSize: "12px" } as const;
 
 const INVALID_MIN_STAKE_COPY =
@@ -262,7 +262,7 @@ function CreateDialog({
               if (error !== null) mutation.reset();
             }}
             disabled={mutation.isPending || terminal}
-            className="rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-50"
+            className="rounded-bcc-md border border-bcc-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-50"
             style={{ minHeight: "44px" }}
           >
             {options.map((option) => (
@@ -344,7 +344,7 @@ function EditDialog({
       }}
     >
       <div
-        className="rounded-sm border border-dashed border-bcc-border px-3 py-2"
+        className="rounded-bcc-lg border border-dashed border-bcc-border px-3 py-2"
         data-testid="delegator-minimum-consequence"
       >
         <p className="font-serif text-bcc-text">
@@ -453,7 +453,7 @@ function MinStakeDialog({
             disabled={pending || terminal}
             aria-describedby={help !== null ? helpId : undefined}
             aria-invalid={isCode(error, "bcc_invalid_request")}
-            className="rounded-sm border border-bcc-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-50"
+            className="rounded-bcc-md border border-bcc-border bg-bcc-input-bg px-3 py-2 text-bcc-text disabled:opacity-50"
           />
           {help !== null && (
             <p id={helpId} className="text-bcc-text-secondary" style={{ fontSize: "12px" }}>
@@ -481,7 +481,7 @@ function MinStakeDialog({
             type="button"
             onClick={close}
             disabled={pending}
-            className="bcc-mono rounded-sm border border-bcc-border px-4 py-2 text-bcc-text-secondary disabled:opacity-50"
+            className="bcc-mono rounded-bcc-md border border-bcc-border px-4 py-2 text-bcc-text-secondary disabled:opacity-50"
             style={ACTION_STYLE}
           >
             {terminal ? "CLOSE" : "CANCEL"}

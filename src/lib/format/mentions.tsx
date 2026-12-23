@@ -16,7 +16,7 @@
  * (UTF-16 code units, matching JS `String.prototype.substring`).
  * No markdown / emoji / format passes are allowed before this step.
  *
- * Visual treatment is intentionally minimal: a `text-blueprint` link
+ * Visual treatment is intentionally minimal: a `--bcc-accent-text` link
  * with hover underline. The pill UX (rounded-full background, etc.)
  * is a v2 refinement — keeping V1d "just a link" matches the rest of
  * BCC's prose surfaces (author handles in headers, etc.) and avoids
@@ -30,45 +30,9 @@ import type { Route } from "next";
 import { MentionHovercard } from "@/components/identity/MentionHovercard";
 
 import type { Mention } from "@/lib/api/types";
+import { decodeHtmlEntities } from "@/lib/format/stored-text";
 
-const NAMED_HTML_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-};
-
-/**
- * Comments read straight off PeepSo's `post_excerpt` column via raw SQL
- * (CommentRepository), bypassing every WordPress content-filter that
- * would normally reverse this on output: `add_comment` runs the body
- * through `htmlspecialchars()` (so `'` becomes the literal 6-character
- * string `&#039;`), and WordPress's own `wp_encode_emoji()` converts
- * 4-byte emoji into `&#x1f602;`-style hex entities for pre-utf8mb4 DB
- * compatibility. Feed posts don't go through either path (bcc-trust's
- * own write path), which is why only comments showed this. Decoding is
- * safe here because the result only ever reaches a plain-text React
- * node (Fragment), never `dangerouslySetInnerHTML` — a decoded `<script>`
- * substring still renders as inert text, not markup.
- */
-export function decodeHtmlEntities(text: string): string {
-  if (!text.includes("&")) return text;
-  return text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (match, entity: string) => {
-    if (entity[0] === "#") {
-      const isHex = entity[1] === "x" || entity[1] === "X";
-      const code = isHex ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
-      if (Number.isNaN(code)) return match;
-      try {
-        return String.fromCodePoint(code);
-      } catch {
-        return match;
-      }
-    }
-    return NAMED_HTML_ENTITIES[entity] ?? match;
-  });
-}
+export { readMentions } from "@/lib/format/stored-text";
 
 export function renderTextWithMentions(
   text: string,
@@ -118,51 +82,6 @@ export function renderTextWithMentions(
     out.push(
       <Fragment key={`t-${key++}`}>{decodeHtmlEntities(text.substring(cursor))}</Fragment>
     );
-  }
-  return out;
-}
-
-/**
- * Defensively narrow an arbitrary body record to a `Mention[]`.
- *
- * Used by feed body renderers (status / photo / gif) where the body
- * shape is loose. Returns `[]` when the field is absent, malformed,
- * or carries individual rows that fail the §3.3.12 shape contract.
- *
- * Comments (which have a strongly-typed `Comment.mentions: Mention[]`
- * field per types.ts) MAY pass `comment.mentions` directly to
- * `renderTextWithMentions` — they don't need this helper.
- */
-export function readMentions(body: Record<string, unknown>): Mention[] {
-  const value = body["mentions"];
-  if (!Array.isArray(value)) return [];
-  const out: Mention[] = [];
-  for (const raw of value) {
-    if (raw === null || typeof raw !== "object") continue;
-    const r           = raw as Record<string, unknown>;
-    const userId      = typeof r["user_id"] === "number" ? r["user_id"] : -1;
-    const handle      = typeof r["handle"] === "string" ? r["handle"] : "";
-    const displayName = typeof r["display_name"] === "string" ? r["display_name"] : "";
-    const avatarUrl   = typeof r["avatar_url"] === "string" ? r["avatar_url"] : "";
-    const range       = r["range"];
-    if (
-      userId <= 0 ||
-      handle === "" ||
-      displayName === "" ||
-      !Array.isArray(range) ||
-      range.length !== 2 ||
-      typeof range[0] !== "number" ||
-      typeof range[1] !== "number"
-    ) {
-      continue;
-    }
-    out.push({
-      user_id: userId,
-      handle,
-      display_name: displayName,
-      avatar_url: avatarUrl,
-      range: [range[0], range[1]],
-    });
   }
   return out;
 }

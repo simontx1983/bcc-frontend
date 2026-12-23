@@ -1,33 +1,42 @@
 /**
- * HallsTabPanel — Communities ▸ Halls (`/communities?tab=halls`, §E3 +
- * §G1). The former /halls directory, moved under Communities (Site
- * Structure A); /halls forwards here (src/lib/route-moves.ts).
+ * HallsTabPanel — Explore ▸ Chain Halls (`/explore`, §E3 + §G1). The
+ * former /halls directory: under Communities (Site Structure A), then
+ * Explore's first tab (the owner, 2026-12-18); /halls forwards here
+ * (src/lib/route-moves.ts).
  *
  * Server component. The URL is the source of truth for the chain filter
  * and the page index — keeps Back/Forward + share-link working without
- * bolting on client-side router state. Every link this panel builds
- * keeps `tab=halls`.
+ * bolting on client-side router state.
  *
  * The chain filter, the name search and the intro are the page's
- * (/communities' filters and the Halls type's lede); this panel draws the
- * results and the pager.
+ * (CommunityFilters and the list's lede, ExploreGroupListPage); this
+ * panel draws the results and the pager.
  *
  * Pagination: backend offset pagination (per §1.5) — PagerNavLinks' PREV /
- * NEXT links bump the `page` query param.
+ * NEXT links bump the list's own `hall_page` query param
+ * (group-list-url.ts: a plain `page` on /explore is an old validator
+ * link's).
  *
  * Auth: anon allowed. When a session exists the bearer is forwarded so
  * each item's `viewer_membership` block is populated.
+ *
+ * Signed out, the list comes from the shared guest copy, at most two
+ * minutes old while the API answers (`lib/api/cache-policy`). That suits
+ * Halls because only staff create or archive them; /communities, whose
+ * groups members can hide, is read fresh (GroupListResults).
  */
 
 import type { Route } from "next";
 import Link from "next/link";
 
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
-import { hallsTabHref } from "@/components/communities/halls-tab-href";
+import { groupListHref } from "@/components/communities/group-list-url";
 import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
+import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
 import type { Card, HallItem, HallsResponse } from "@/lib/api/types";
+import { communityChainLabel } from "@/lib/communities/chain-catalog";
 
 /** One read of the Halls list. The page holds it so the tab can show the total. */
 export interface HallsLoad {
@@ -58,7 +67,8 @@ export async function loadHalls({
   try {
     result = await getHalls(
       { ...(chain !== null ? { chain } : {}), page, page_size: 24 },
-      token
+      token,
+      token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined
     );
   } catch (err) {
     result = null;
@@ -109,7 +119,7 @@ export function HallsTabPanel({ chain, load, q = "" }: { chain: string | null; l
           <PagerNavLinks
             page={pagination.page}
             totalPages={pagination.total_pages}
-            hrefFor={(target) => hallsTabHref({ chain, page: target, q })}
+            hrefFor={(target) => groupListHref("/explore", { chain, page: target, q })}
           />
         </section>
       )}
@@ -172,10 +182,10 @@ function HallCard({ item }: { item: HallItem }) {
         somewhere worth opening — and that is true on day one, because the
         on-chain indexers already populated it.
       */}
-      {(item.validator_count > 0 || item.collection_count > 0) && (
+      {((item.validator_count ?? 0) > 0 || item.collection_count > 0) && (
         <p className="bcc-mono mt-2 text-[10px] text-bcc-text-secondary">
           {[
-            item.validator_count > 0
+            item.validator_count !== null && item.validator_count > 0
               ? `${item.validator_count.toLocaleString()} validator${item.validator_count === 1 ? "" : "s"}`
               : null,
             item.collection_count > 0
@@ -204,7 +214,7 @@ function ViewerBadge({ membership }: { membership: HallItem["viewer_membership"]
   if (membership.is_primary) {
     return (
       <span
-        className="bcc-mono rounded-sm px-2 py-0.5 text-[9px] tracking-[0.18em]"
+        className="bcc-mono rounded-full px-2 py-0.5 text-[9px] tracking-[0.18em]"
         style={{
           // No verified tint behind verified text — the tint is decorative,
           // and on a dark surface it lifts the background enough to drag this
@@ -219,7 +229,7 @@ function ViewerBadge({ membership }: { membership: HallItem["viewer_membership"]
   }
   return (
     <span
-      className="bcc-mono rounded-sm px-2 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-secondary"
+      className="bcc-mono rounded-full px-2 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-secondary"
       style={{
         background: "var(--bcc-surface-hover)",
         border: "1px solid var(--bcc-border)",
@@ -236,7 +246,7 @@ function EmptyState({ chain }: { chain: string | null }) {
       <p className="bcc-mono text-bcc-text-safety">NO HALLS</p>
       <h2 className="bcc-stencil mt-2 text-3xl text-bcc-text">
         {chain !== null
-          ? `Nothing chartered on ${chain}.`
+          ? `Nothing chartered on ${communityChainLabel(chain) ?? chain}.`
           : "No Halls chartered yet."}
       </h2>
       <p className="mt-3 font-serif leading-relaxed text-bcc-text-secondary">

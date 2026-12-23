@@ -86,19 +86,84 @@ describe("1. the roles stay on the button system", () => {
     expect(MECHANISM.test(classesOf("<button className={`${x} mt-4`}>", ""))).toBe(false);
   });
 
-  it("a gated button stays readable: secondary text and a dashed edge, never dimmed or muted", () => {
+  it("grey means locked: a working Vouch or Back is an empty outline, never on the grey fill", () => {
+    // Owner ruling 2026-12-15: only a locked button rests on --bcc-surface-hover.
+    const cluster = stripComments(read("src/components/profile/AttestationActionCluster.tsx"), "AttestationActionCluster.tsx");
+    const tones = /case "conviction":[\s\S]*?case "positive":[\s\S]*?return `[^`]*`;/.exec(cluster)?.[0] ?? "";
+    expect(tones).toContain("border-bcc-text text-bcc-text");
+    expect(tones).toContain("border-bcc-border-strong text-bcc-text");
+    expect(tones).not.toMatch(/(?<![:\w-])bg-bcc-surface-hover/);
+    // The card/side-column Vouch plate is the panel's own colour (opaque, for the hovercards).
+    const vouch = /\.bcc-btn-vouch\s*\{[^}]*\}/.exec(read("src/app/globals.css"))?.[0] ?? "";
+    expect(vouch).toContain("background: var(--bcc-surface);");
+    expect(vouch).not.toContain("surface-hover");
+    // The locked look is the only one that carries the grey fill.
+    expect(BUTTON_GATED).toContain("bg-bcc-surface-hover");
+  });
+
+  // Owner ruling 2026-12-15 (night): grey always means locked, under the mouse
+  // too. A WORKING quiet button (Vouch, Back, Report, Watch, Share, the byline
+  // pill) answers the pointer with a stronger EDGE, never a fill.
+  it("grey means locked, on hover too: a working quiet button gets a stronger edge, never a grey fill", () => {
+    const css = read("src/app/globals.css");
+    const GREY = /surface-(hover|active|raised)/;
+    const RING = "box-shadow: inset 0 0 0 1px var(--bcc-text);";
+    const ruleFor = (sel: string): string => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`${esc}\\s*\\{[^}]*\\}`).exec(css)?.[0] ?? "";
+    };
+    // The quiet role (Share, Watch when watching, every BUTTON_ROLE.quiet) and
+    // the Vouch plate (side column, hovercards, the byline pill).
+    for (const sel of [
+      '.bcc-btn-ghost:where(:not(:disabled):not([aria-disabled="true"])):hover',
+      '.bcc-btn-vouch:where(:not(:disabled):not([aria-disabled="true"])):hover',
+    ]) {
+      const rule = ruleFor(sel);
+      expect(rule, `${sel} was not found`).not.toBe("");
+      // No fill of any kind on hover.
+      expect(rule).not.toMatch(/background/);
+      expect(rule).not.toMatch(GREY);
+      // The edge goes to full-strength text, thickened by an inset ring.
+      expect(rule).toContain("border-color: var(--bcc-text);");
+      expect(rule).toContain(RING);
+      // No layout shift: nothing that takes space changes.
+      expect(rule).not.toMatch(/border(-\w+)?-width|\bborder\s*:|padding|margin|\bwidth|\bheight/);
+      // Keyboard focus keeps its own ring: hover sets no outline.
+      expect(rule).not.toMatch(/outline/);
+    }
+    // A locked button answers no hover at all, and the old plain rules are gone.
+    expect(css).not.toMatch(/\.bcc-btn-ghost:hover\s*\{/);
+    expect(css).not.toMatch(/\.bcc-btn-vouch:hover\s*\{/);
+    expect(css).toMatch(/:focus-visible\s*\{[^}]*outline: 2px solid var\(--bcc-accent\)/);
+    // The cluster's working tones (Back, Report, Vouch): the same edge, no hover fill.
+    const cluster = stripComments(read("src/components/profile/AttestationActionCluster.tsx"), "AttestationActionCluster.tsx");
+    const tones = /case "conviction":[\s\S]*?case "positive":[\s\S]*?return `[^`]*`;/.exec(cluster)?.[0] ?? "";
+    expect(tones.match(/hover:border-bcc-text hover:shadow-\[inset_0_0_0_1px_var\(--bcc-text\)\]/g)).toHaveLength(3);
+    expect(tones).not.toMatch(/hover:bg-/);
+    // What keeps its hover: a given (green) vouch, and the filled primary.
+    expect(cluster).toContain("text-verified hover:bg-bcc-surface-raised");
+    expect(ruleFor(".bcc-btn-vouch-on:hover")).toContain("background: var(--bcc-surface-raised);");
+    expect(ruleFor(".bcc-btn-primary:hover")).toContain("background: var(--bcc-accent-light);");
+  });
+
+  it("a gated button stays readable: secondary text on a solid edge and a grey fill, never dimmed or muted", () => {
     const classes = BUTTON_GATED.split(" ");
     expect(classes).toEqual(
-      expect.arrayContaining(["cursor-not-allowed", "border", "border-dashed", "border-bcc-border-strong", "text-bcc-text-secondary"]),
+      expect.arrayContaining(["cursor-not-allowed", "border", "border-solid", "border-bcc-border-strong", "bg-bcc-surface-hover", "text-bcc-text-secondary"]),
     );
     expect(BUTTON_GATED).not.toMatch(/text-bcc-text-muted|opacity-\[0\.45\]/);
+    // No dashes (owner ruling 2026-12-15): the fill, not a dashed edge, says locked.
+    expect(BUTTON_GATED).not.toContain("dashed");
     // On `.bcc-btn` (which carries `disabled`), the override must beat
     // `.bcc-btn:disabled`'s dimming and its pointer-events: none.
     expect(classes).toEqual(expect.arrayContaining(["disabled:opacity-100", "disabled:pointer-events-auto"]));
     const css = read("src/app/globals.css");
     expect(css).toMatch(/\.bcc-btn:disabled \{\s*opacity: 0\.45;\s*cursor: not-allowed;\s*pointer-events: none;/);
-    // `.bcc-btn` sets `border: none`, which is why the gated edge sets its style.
-    expect(css).toMatch(/\.bcc-btn \{[^}]*border: none;/);
+    // `.bcc-btn` carries a transparent border on every role (so a ghost and a
+    // primary side by side are the same height); the gated edge sets its own
+    // colour and keeps its 1px width.
+    expect(css).toMatch(/\.bcc-btn \{[^}]*border: 1\.5px solid transparent;/);
+    expect(css).not.toMatch(/\.bcc-btn \{[^}]*border: none;/);
   });
 
   it("a plain module, so server components can use it", () => {
@@ -119,11 +184,10 @@ describe("2. phase 1a's surfaces use the roles", () => {
 
   it("the validator page's Message button: the secondary role, gated when locked", () => {
     const src = read("src/components/messages/MessageValidatorButton.tsx");
-    expect(src).toContain("const BUTTON_CLASS = `${BUTTON_ROLE.secondary} mt-4`;");
-    expect(src.match(/className=\{BUTTON_CLASS\}/g)).toHaveLength(1); // the link
+    expect(src.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // the link
     // Locked (signed out, or DMs off) as WRITE A REVIEW and VOUCH lock:
     // the gated look at the roles' size, the reason under it.
-    expect(src).toContain("const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED} mt-4`;");
+    expect(src).toContain("const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED}`;");
     expect(src.match(/className=\{LOCKED_CLASS\}/g)).toHaveLength(1);
     expect(src).not.toMatch(/\bborder-2\b/);
   });
@@ -132,12 +196,14 @@ describe("2. phase 1a's surfaces use the roles", () => {
 describe("2b. phase 1b's surfaces use the roles", () => {
   it("the Vouch / Back / Report cluster: on .bcc-btn, gated when locked, with its own hover gone", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    expect(src).toContain('const BASE_BUTTON_CLASS = "bcc-btn min-h-[44px] w-full tracking-[0.2em]";');
-    expect(src).toContain("return `${BASE_BUTTON_CLASS} ${sizeClass} ${BUTTON_GATED}`;");
+    // The roles' own size, so the three sit in one row with Share, Watch
+    // and Message.
+    expect(src).toContain("const BASE_BUTTON_CLASS = BUTTON_SIZE;");
+    expect(src).toContain("return `${BASE_BUTTON_CLASS} ${BUTTON_GATED}`;");
     // `.bcc-btn` sets `border: none`: each tone's 1px edge sets its style, or
     // Vouch, Back and Report would lose their outlines.
     expect(src).toContain('const SOLID_EDGE = "border-solid";');
-    expect(src).toContain("const base = `${BASE_BUTTON_CLASS} ${sizeClass} ${SOLID_EDGE}`;");
+    expect(src).toContain("const base = `${BASE_BUTTON_CLASS} ${SOLID_EDGE}`;");
     expect(src.match(/return `\$\{base\} border /g)).toHaveLength(4); // cast, Back, Report, Vouch
     // The cluster's own square mono box and safety-orange hover shadow.
     expect(src).not.toMatch(/shadow-\[3px_3px|hover:tracking-|"bcc-mono inline-flex w-full/);
@@ -145,8 +211,8 @@ describe("2b. phase 1b's surfaces use the roles", () => {
 
   it("a page's VOUCH: the vouch pair, gated when locked, no cardstock slab", () => {
     const src = read("src/components/endorse/EndorseButton.tsx");
-    expect(src).toContain('className="bcc-btn bcc-btn-vouch-on mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em]"'); // REMOVE VOUCH
-    expect(src).toContain('"bcc-btn mt-4 min-h-[44px] w-fit px-5 tracking-[0.2em] " +'); // VOUCH
+    expect(src).toContain("className={`${BUTTON_SIZE} bcc-btn-vouch-on`}"); // REMOVE VOUCH
+    expect(src).toContain("`${BUTTON_SIZE} ` +"); // VOUCH
     expect(src).toMatch(/\(enabled \|\| pending\s*\?\s*"bcc-btn-vouch"[\s\S]*?: BUTTON_GATED\)/);
     expect(src).not.toMatch(/\bbg-cardstock\b|\bring-cardstock-edge\b|inset 0 -3px 0 var\(--verified\)/);
   });
@@ -159,7 +225,9 @@ describe("2b. phase 1b's surfaces use the roles", () => {
   it("/communities: Create (both states) and the empty state's SIGN IN are primary; invitations use the roles", () => {
     const page = read("src/app/(main)/(app)/communities/page.tsx");
     expect(page.match(/className=\{BUTTON_ROLE\.primary\}/g)).toHaveLength(3);
-    expect(page.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // the Delegators empty state's BROWSE VALIDATORS (the search submits from a magnifier in its field)
+    // No secondary action left: the search submits from a magnifier in its
+    // field, and BROWSE VALIDATORS moved to Explore with delegator groups.
+    expect(page.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toBeNull();
     // Where each goes (A9 phase 2, from #519's review): signed out, Create
     // and ?mine=1's SIGN IN go to /login; signed in, Create opens the form.
     expect(page).toMatch(
@@ -169,14 +237,16 @@ describe("2b. phase 1b's surfaces use the roles", () => {
       /<Link\s+href=\{"\/communities\/new" as Route\}[^<]*?className=\{BUTTON_ROLE\.primary\}\s*>\s*<span aria-hidden>＋<\/span>\s*Create community\s*<\/Link>/,
     );
     expect(page).toMatch(
-      /\{mineOnly && isAnon && \([\s\S]{0,400}?<Link href=\{"\/login" as Route\} className=\{BUTTON_ROLE\.primary\}>\s*SIGN IN →\s*<\/Link>/,
+      /if \(mineOnly && isAnon\) \{[\s\S]{0,800}?<Link href=\{"\/login" as Route\} className=\{BUTTON_ROLE\.primary\}>\s*SIGN IN →\s*<\/Link>/,
     );
-    // The Delegators tab's empty state points at the validators, where a
+    // Validators Communities' empty state points at the validators, where a
     // delegator group starts.
-    expect(page).toMatch(
-      /\{scope === "delegators" && chain === null && \([\s\S]{0,400}?<Link href=\{"\/explore" as Route\} className=\{BUTTON_ROLE\.secondary\}>\s*BROWSE VALIDATORS →\s*<\/Link>/,
+    const explore = read("src/app/(main)/(app)/explore/ExploreGroupListPage.tsx");
+    expect(explore).toMatch(
+      /spec\.kind === "validator" \? \([\s\S]{0,200}?<Link href=\{"\/explore\/validators" as Route\} className=\{BUTTON_ROLE\.secondary\}>\s*BROWSE VALIDATORS →\s*<\/Link>/,
     );
     expect(page).not.toMatch(/\bbg-safety\b|\bborder-2\b/);
+    expect(explore).not.toMatch(/\bbg-safety\b|\bborder-2\b/);
     const invites = read("src/components/communities/MyGroupInvitations.tsx");
     expect(invites.match(/className=\{BUTTON_ROLE\.quiet\}/g)).toHaveLength(2); // SHOW MORE, DECLINE
     expect(invites.match(/className=\{BUTTON_ROLE\.secondary\}/g)).toHaveLength(1); // ACCEPT
@@ -254,8 +324,8 @@ describe("2c. phase 2's surfaces use the roles", () => {
     // Write a review: secondary; locked, the gated look on the roles' base.
     // Remove your review: quiet. Both were cream cardstock slabs.
     const review = read("src/components/review/ReviewCallout.tsx");
-    expect(review).toContain("className={`${enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`} mt-4`}");
-    expect(review).toContain('className={`${buttonRoleClass("quiet", removing)} mt-4`}');
+    expect(review).toContain("className={enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`}");
+    expect(review).toContain('className={buttonRoleClass("quiet", removing)}');
     expect(review).not.toMatch(/\bbg-cardstock\b|ring-cardstock-edge|inset 0 -3px 0 var\(--safety\)/);
     // Block / Unblock: quiet, dimmed while working.
     const block = read("src/components/profile/BlockToggle.tsx");
@@ -307,24 +377,26 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
   // The owner's call (2026-12-03): Disconnect and Unlink stay quiet, but
   // keep a safety-orange hover that warns before the click. Those two only.
   it("Disconnect and Unlink keep a safety-orange hover, AA in both themes", () => {
-    const WARN = "className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety`}";
+    const WARN =
+      "className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}";
     const warns = (f: string) => read(`src/components/settings/${f}`).split(WARN).length - 1;
     expect(warns("ConnectionsSection.tsx")).toBe(1);
     expect(warns("WalletsSection.tsx")).toBe(1);
     expect(read("src/components/settings/ConnectionsSection.tsx")).toMatch(
-      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
+      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
     );
     expect(read("src/components/settings/WalletsSection.tsx")).toMatch(
-      /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety`\}\s*>\s*Unlink/,
+      /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*Unlink/,
     );
-    // Its ground is the quiet role's hover fill, and the label and edge read on it.
-    expect(read("src/app/globals.css")).toMatch(/\.bcc-btn-ghost:hover \{[^}]*background: var\(--bcc-surface-hover\)/);
+    // Its ground is the panel: the quiet role no longer fills on hover (grey
+    // means locked), so the label and edge read on --bcc-surface.
+    expect(read("src/app/globals.css")).not.toMatch(/\.bcc-btn-ghost[^{]*:hover \{[^}]*background/);
     for (const theme of ["light", "dark"] as const) {
-      expect(tokenContrast("var(--bcc-text-safety)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(4.5);
-      expect(tokenContrast("var(--safety)", "var(--bcc-surface-hover)", theme)).toBeGreaterThanOrEqual(3);
+      expect(tokenContrast("var(--bcc-text-safety)", "var(--bcc-surface)", theme)).toBeGreaterThanOrEqual(4.5);
+      expect(tokenContrast("var(--safety)", "var(--bcc-surface)", theme)).toBeGreaterThanOrEqual(3);
     }
     // The raw hue as text would not have been AA in light (the reason for the text-safe token).
-    expect(tokenContrast("var(--safety)", "var(--bcc-surface-hover)", "light")).toBeLessThan(4.5);
+    expect(tokenContrast("var(--safety)", "var(--bcc-surface)", "light")).toBeLessThan(4.5);
   });
 });
 
@@ -333,22 +405,12 @@ const INK_SLABS: Record<string, number> = {
   // Vibe audit #9 retired two on /communities (the selected scope pill and
   // APPLY take the filter kit); A9 phase 1b the last (the empty state's
   // SIGN IN) and /explore's LOAD MORE (DirectoryGrid).
-  "src/components/admin/ModerationQueue.tsx": 1,
   "src/components/admin/UndoToast.tsx": 1,
   "src/components/auth/EligibleCommunitiesModal.tsx": 1,
-  "src/components/blog/BlogComposer.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
   // The selected Update / Review / Blog tab (a tablist, not an action; A10 owns selected states).
-  "src/components/composer/Composer.tsx": 1,
   "src/components/composer/PhotoPicker.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
-  "src/components/disputes/OpenDisputeModal.tsx": 1,
-  // A cream paper object (.bcc-paper): the ink block is the doctrine's (§5.3 B).
-  "src/components/groups/GroupMembershipStrip.tsx": 1,
-  "src/components/groups/GroupTransferOwnership.tsx": 1,
-  "src/components/onchain/NftPickerModal.tsx": 1,
-  "src/components/onchain/NftShowcaseSettings.tsx": 1,
-  "src/components/profile/ReportMemberModal.tsx": 1,
 };
 
 const INK = /(^|[\s"'`{])bg-ink(?![\w/-])/;
@@ -418,27 +480,16 @@ const HAND_ROLLED: Record<string, number> = {
   // A chip: the clear-filter token.
   "src/app/(main)/(app)/explore/KindDirectoryPage.tsx": 1,
   // A chip: the clear-filter token.
-  "src/app/(main)/(app)/explore/page.tsx": 1,
+  "src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx": 1,
   "src/app/(main)/(app)/me/validator-pages/page.tsx": 2,
   // Paper: SHOW ALL MEMBERS and CLEAR REFINEMENT in the empty states; a chip: the refine FilterChip.
-  "src/app/(main)/(app)/members/page.tsx": 3,
   // Paper: the not-found state's back link (§5.3 B).
-  "src/app/(main)/(app)/messages/[id]/page.tsx": 1,
   // Paper: the signed-out, error and empty states' links (§5.3 B).
-  "src/app/(main)/(app)/messages/page.tsx": 4,
-  "src/components/admin/ModerationQueue.tsx": 4,
+  "src/components/admin/ModerationQueue.tsx": 3,
   "src/components/admin/UndoToast.tsx": 1,
-  "src/components/admin/validators/AdminListStates.tsx": 1,
   "src/components/admin/validators/AdminUserPicker.tsx": 1,
   "src/components/admin/validators/Evidence.tsx": 1,
-  "src/components/announcements/AnnouncementBar.tsx": 1,
   "src/components/announcements/AnnouncementComments.tsx": 1,
-  "src/components/announcements/AnnouncementComposer.tsx": 2,
-  "src/components/announcements/AnnouncementManagement.tsx": 2,
-  "src/components/announcements/AnnouncementOwnerActions.tsx": 1,
-  "src/components/announcements/AnnouncementReportControl.tsx": 2,
-  "src/components/announcements/AnnouncementsPanel.tsx": 1,
-  "src/components/announcements/AnnouncementsTopSection.tsx": 1,
   "src/components/auth/EligibleCommunitiesModal.tsx": 1,
   "src/components/auth/WalletOwnershipPrompt.tsx": 1,
   "src/components/blog/BlogComposer.tsx": 1,
@@ -453,10 +504,8 @@ const HAND_ROLLED: Record<string, number> = {
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
-  "src/components/disputes/DisputeCallout.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
-  "src/components/disputes/OpenDisputeModal.tsx": 2,
-  "src/components/entity/panels/CardWatchersPanel.tsx": 1,
+  "src/components/disputes/OpenDisputeModal.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).
   "src/components/feed/CommentDrawer.tsx": 1,
@@ -470,19 +519,15 @@ const HAND_ROLLED: Record<string, number> = {
   // A cream paper object (.bcc-paper, §5.3 B): all four render on it. Two
   // (InviteAnswer, PendingRequestsPointer) paint theme tokens on the cream,
   // a separate fix.
-  "src/components/groups/GroupMembershipStrip.tsx": 4,
+  "src/components/groups/GroupMembershipStrip.tsx": 2,
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
-  "src/components/groups/GroupTransferOwnership.tsx": 3,
   // Not an action: a conversation's list row (its unread fill marks the row).
   "src/components/messages/ConversationList.tsx": 1,
   "src/components/notifications/NotificationsPanel.tsx": 1,
-  "src/components/onchain/CollectionStancePanel.tsx": 2,
-  "src/components/onchain/NftPickerModal.tsx": 3,
-  "src/components/onchain/NftShowcaseSettings.tsx": 4,
+  "src/components/onchain/NftPickerModal.tsx": 2,
+  "src/components/onchain/NftShowcaseSettings.tsx": 2,
   "src/components/profile/ReportMemberModal.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,
-  "src/components/profile/panels/PhotosPanel.tsx": 2,
-  "src/components/profile/panels/WatchingPanel.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,
   // Chips: the activity list's pager (NEWER / OLDER, and NEWER in the error state).
   "src/components/settings/AccountActivitySection.tsx": 3,

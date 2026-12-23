@@ -20,7 +20,7 @@ const STATE_MARK: Readonly<Record<AdminValidatorPageState, React.CSSProperties>>
 };
 
 const CHIP_CLASS =
-  "bcc-mono inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em]";
+  "bcc-mono inline-flex shrink-0 items-center gap-1.5 rounded-full border border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em]";
 
 export function StatePill({ state }: { state: AdminValidatorPageState }) {
   return (

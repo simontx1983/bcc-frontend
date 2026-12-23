@@ -41,7 +41,6 @@ import { AuthorHoverPanel } from "@/components/identity/AuthorHoverPanel";
 import { RankInfoModal } from "@/components/identity/RankInfoModal";
 import { RankChip, TrustChip } from "@/components/profile/RankChip";
 import { useHovercard } from "@/hooks/useHovercard";
-import { usePrefetchUser } from "@/hooks/useUser";
 import type {
   AuthorVouchPermission,
   ReputationTier,
@@ -163,7 +162,6 @@ function AuthorBadgeImpl({
 }: AuthorBadgeProps) {
   const avatarSize = AVATAR_SIZE_BY_BADGE[size];
   const hover = useHovercard();
-  const prefetchUser = usePrefetchUser();
   // Owned here, not by RankChip, specifically so it survives the
   // hovercard closing — see RankChip's onOpenRankInfo doc comment.
   const [rankModalOpen, setRankModalOpen] = useState(false);
@@ -293,13 +291,6 @@ function AuthorBadgeImpl({
       />
     ) : null;
 
-  // Warm the profile cache the instant the pointer lands on the identity,
-  // before the hover open delay elapses.
-  const onEnter = () => {
-    prefetchUser(author.handle);
-    hover.triggerHandlers.onMouseEnter();
-  };
-
   // Testnet UX audit S1: at 375px the name shared one row with the chip
   // (and the feed's kind label), and was cut to 3–4 characters. Below sm
   // the row wraps instead: the identity keeps at least 12rem (or the whole
@@ -320,7 +311,10 @@ function AuthorBadgeImpl({
           <span
             ref={hover.triggerRef}
             className={identityClass}
-            onMouseEnter={onEnter}
+            // No read on pointer-enter: the card reads the profile once it
+            // opens (AuthorCard's `useUser`), so a pointer that only passes,
+            // or a tap on a touch screen, asks for nothing.
+            onMouseEnter={hover.triggerHandlers.onMouseEnter}
             onMouseLeave={hover.triggerHandlers.onMouseLeave}
           >
             {identityCore}

@@ -30,6 +30,9 @@
  * off. Page views are sent manually by `AnalyticsPageview` with a bare
  * pathname, and every event passes `sanitizeAnalyticsEvent` (no query
  * strings or fragments; sensitive routes dropped).
+ *
+ * Feature flags are off altogether (`advanced_disable_flags`), so that
+ * events, which pass that filter, are the only thing sent.
  */
 
 import type {
@@ -78,9 +81,9 @@ export type AnalyticsEventName =
  * How an account was created. The ONLY property `signup_started` and
  * `signup_completed` carry. `"x"` is the Twitter provider.
  */
-export type SignupMethod = "password" | "google" | "x" | "wallet";
+export type SignupMethod = "password" | "google" | "x" | "github" | "wallet";
 
-const SIGNUP_METHODS: readonly SignupMethod[] = ["password", "google", "x", "wallet"];
+const SIGNUP_METHODS: readonly SignupMethod[] = ["password", "google", "x", "github", "wallet"];
 
 /**
  * One-shot marker: an account was just created in this tab, and the
@@ -208,7 +211,18 @@ export function buildPostHogOptions(
     disable_product_tours: true,
     disable_conversations: true,
     disable_web_experiments: true,
+    // No feature flags: the app reads none, and `before_send` covers events
+    // only. Not `advanced_disable_feature_flags`, which does not rule out the
+    // request itself. This also stops the SDK fetching PostHog's remote
+    // settings, so what is collected is decided by this file and not by the
+    // PostHog dashboard. Pinned by posthog-real-sdk.test.ts.
+    advanced_disable_flags: true,
     save_campaign_params: false,
+    // The SDK keeps the landing URL in its persistence ($initial_person_info,
+    // session entry URL) as location.href, fragment included. A page may carry
+    // a one-time secret in the fragment (/connect/return), so the SDK drops
+    // every URL hash before it stores or sends one.
+    disable_capture_url_hashes: true,
     mask_personal_data_properties: true,
     // Unhandled errors, sanitised like everything else.
     capture_exceptions: true,
@@ -395,6 +409,7 @@ export function noteSignupCompleted(method: SignupMethod): void {
 export function signupMethodForProvider(provider: string | null): SignupMethod | null {
   if (provider === "google") return "google";
   if (provider === "twitter") return "x";
+  if (provider === "github") return "github";
   return null;
 }
 

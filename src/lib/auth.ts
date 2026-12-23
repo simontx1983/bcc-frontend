@@ -36,11 +36,21 @@ import type { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import TwitterProvider from "next-auth/providers/twitter";
+import { cookies } from "next/headers";
 
 import { analyticsIdFor } from "@/lib/analytics/analytics-id";
+import { appOrigin } from "@/lib/app-origin";
+import { githubSignInConfigured, githubSignInProvider } from "@/lib/auth/github-signin";
 import { bearerFailsConsistencyCheck, readBearerConsistencyClaims } from "@/lib/auth/bearer-claims";
 import { parseSuspendedCredential } from "@/lib/auth/auth-flags";
 import { parseCanModerateCredential } from "@/lib/auth/can-moderate";
+import {
+  PROVIDER_TOKEN_COOKIE,
+  PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
+  PROVIDER_TOKEN_COOKIE_PATH,
+  providerHandoffCookieValue,
+  type ProviderHandoff,
+} from "@/lib/auth/provider-token-handoff";
 import { clientEnv, serverEnv } from "@/lib/env";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
 import type { ApiSuccess, AuthTokenResponse } from "@/lib/api/types";
@@ -54,8 +64,10 @@ import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
  * at /auth/oauth as provider-verified when it creates the account in
  * oauth-complete. So an address the provider has not verified must never
  * reach it. Deny by default:
- *   - Google: only when the profile says `email_verified: true`;
- *   - every other provider (X returns no email): "".
+ *   - Google and GitHub: only when the profile says `email_verified: true`
+ *     (GitHub sets it only for an address that is both primary and verified,
+ *     lib/auth/github-signin.ts);
+ *   - every other provider (X returns no email): "", whatever the profile says.
  * An empty email is X's existing path: no email match, and
  * /signup/complete-profile collects a typed address that goes through
  * email verification.
@@ -65,7 +77,7 @@ export function verifiedOAuthEmail(
   email: string | null | undefined,
   profile: unknown,
 ): string {
-  if (provider !== "google" || typeof email !== "string" || email === "") return "";
+  if ((provider !== "google" && provider !== "github") || typeof email !== "string" || email === "") return "";
   const verified =
     typeof profile === "object" &&
     profile !== null &&
@@ -77,7 +89,7 @@ export function verifiedOAuthEmail(
  * The email fields of an /auth/oauth bridge body.
  *
  * `email_verified: true` (a JSON boolean) is present exactly when
- * {@link verifiedOAuthEmail} let a Google address through, and omitted
+ * {@link verifiedOAuthEmail} let a Google or GitHub address through, and omitted
  * otherwise, so the backend can require a positive assertion rather
  * than inferring "verified" from the email being present. Today's
  * backend ignores the key, and the signature covers the raw body as
@@ -224,32 +236,39 @@ async function callBccAuth(
 }
 
 /**
- * Where a new OAuth member goes to pick a handle.
+ * Where a new OAuth member goes to pick a handle. The URL carries neither
+ * the provider token nor the email address: handOffToCompleteProfile()
+ * puts what the page needs in a cookie.
  *
- * The provider token is a credential, so it rides in the URL FRAGMENT
- * (`#pt=`), never the query: a fragment is never sent to a server (no
- * request log records it), never appears in a Referer, and is not part of
- * the page segment key Next stores in history.state. The page reads it
- * once at mount and removes it from the URL.
- *
- * Twitter doesn't return an email, so `email` is "" and the param is
- * omitted — the page treats a missing param as "collect one". `provider`
- * is for the `signup_completed` analytics method: a provider name, never
- * an identifier, and the page validates it against a closed set.
+ * `provider` is for the `signup_completed` analytics method: a provider
+ * name, never an identifier, and the page validates it against a closed
+ * set.
  */
-export function completeProfileUrl(input: {
-  providerToken: string;
-  email: string;
-  provider: string;
-}): string {
-  const query = new URLSearchParams();
-  if (input.email !== "") query.set("email", input.email);
-  if (input.provider === "google" || input.provider === "twitter") {
-    query.set("provider", input.provider);
-  }
-  const qs = query.toString();
-  const fragment = new URLSearchParams({ pt: input.providerToken }).toString();
-  return `/signup/complete-profile${qs === "" ? "" : `?${qs}`}#${fragment}`;
+export function completeProfileUrl(provider: string): string {
+  return provider === "google" || provider === "twitter" || provider === "github"
+    ? `/signup/complete-profile?provider=${provider}`
+    : "/signup/complete-profile";
+}
+
+/**
+ * Hand the provider token, and whether to ask for an email, to
+ * /signup/complete-profile in a short-lived cookie that only that path
+ * receives (lib/auth/provider-token-handoff.ts says why not the URL).
+ *
+ * Called from the signIn callback, which runs inside NextAuth's App Router
+ * route handler: Next merges a cookie set there into the handler's
+ * response, so it arrives on the same 302 as the redirect. Secure exactly
+ * when this app is served over https, as NextAuth's own cookies are (local
+ * dev runs on http://localhost).
+ */
+export async function handOffToCompleteProfile(handoff: ProviderHandoff): Promise<void> {
+  (await cookies()).set(PROVIDER_TOKEN_COOKIE, providerHandoffCookieValue(handoff), {
+    path:     PROVIDER_TOKEN_COOKIE_PATH,
+    maxAge:   PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
+    sameSite: "lax",
+    secure:   appOrigin().startsWith("https://"),
+    httpOnly: false,
+  });
 }
 
 /**
@@ -385,6 +404,19 @@ export const authOptions: NextAuthOptions = {
       userinfo: { url: "https://api.x.com/2/users/me" },
     }),
 
+    // GitHub exists only when both settings are present (a preview
+    // deployment has neither), and the sign-in and sign-up pages test the
+    // same thing before they show the button. The provider's userinfo step
+    // keeps only a primary, verified address: lib/auth/github-signin.ts.
+    ...(githubSignInConfigured()
+      ? [
+          githubSignInProvider(
+            process.env["GITHUB_CLIENT_ID"] ?? "",
+            process.env["GITHUB_CLIENT_SECRET"] ?? "",
+          ),
+        ]
+      : []),
+
     // No email/password "credentials" provider (F-132). Login posts to
     // /auth/login from the browser and finishes through "bcc-verified".
     // The old provider was unused by the UI but its callback stayed
@@ -486,7 +518,7 @@ export const authOptions: NextAuthOptions = {
 
   callbacks: {
     /**
-     * OAuth gate — runs after a successful Google/Twitter redirect.
+     * OAuth gate — runs after a successful Google/Twitter/GitHub redirect.
      *
      * For credentials providers this is a no-op (authorize() is the
      * gate there). For OAuth, we call /auth/oauth:
@@ -507,11 +539,15 @@ export const authOptions: NextAuthOptions = {
         });
 
         if ("status" in result && result.status === "handle_required") {
-          return completeProfileUrl({
-            providerToken: result.provider_token,
-            email:         result.email,
-            provider:      account.provider,
+          // If the cookie cannot be set, sign-in fails (catch below)
+          // rather than putting the token in the URL. The page asks for
+          // an email only when the provider gave none (X never does); the
+          // address itself stays on the backend's token.
+          await handOffToCompleteProfile({
+            pt:           result.provider_token,
+            collectEmail: result.email === "",
           });
+          return completeProfileUrl(account.provider);
         }
 
         return true;

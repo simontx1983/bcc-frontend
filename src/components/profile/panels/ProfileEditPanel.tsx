@@ -47,7 +47,7 @@ export function ProfileEditPanel({ profile }: ProfileEditPanelProps) {
     // elsewhere. pb-8 is the extra clearance on top of the shell's own
     // --bcc-mobile-nav-total-h padding on .bcc-col-center, so the last
     // card never sits flush against the bottom nav.
-    <section className="flex flex-col gap-5 pb-8 [&_.bcc-panel]:rounded-[7px]">
+    <section className="flex flex-col gap-5 pb-8 [&_.bcc-panel]:rounded-bcc-lg">
       <section>
         <SettingsSectionHeader
           eyebrow="PHOTOS & NAME"

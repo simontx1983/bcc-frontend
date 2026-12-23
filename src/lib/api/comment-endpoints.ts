@@ -54,8 +54,14 @@ export interface ListCommentsParams {
   sort?: CommentSort | undefined;
 }
 
-/** GET /posts/:feed_id/comments — paginated list. */
-export function listComments(params: ListCommentsParams): Promise<CommentsResponse> {
+/**
+ * GET /posts/:feed_id/comments — paginated list. `signal` aborts the
+ * request when nothing waits for it any more (the drawer closed).
+ */
+export function listComments(
+  params: ListCommentsParams,
+  signal?: AbortSignal,
+): Promise<CommentsResponse> {
   const { feedId, cursor, limit, sort } = params;
   const search = new URLSearchParams();
   if (limit !== undefined) {
@@ -70,7 +76,10 @@ export function listComments(params: ListCommentsParams): Promise<CommentsRespon
   const qs   = search.toString();
   const path = `posts/${encodeURIComponent(feedId)}/comments${qs ? `?${qs}` : ""}`;
 
-  return bccFetchAsClient<CommentsResponse>(path, { method: "GET" });
+  return bccFetchAsClient<CommentsResponse>(path, {
+    method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
+  });
 }
 
 /** POST /posts/:feed_id/comments — create. */

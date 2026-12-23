@@ -7,7 +7,8 @@ import { afterEach, expect, it, vi } from "vitest";
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("./LandingEmbers", () => ({ LandingEmbers: () => null }));
 vi.mock("./LandingLedger", () => ({ LandingLedger: () => null }));
-vi.mock("./LandingFloorPeek", () => ({ LandingFloorPeek: () => null }));
+vi.mock("./LandingFloorPosts", () => ({ LandingFloorPosts: () => null }));
+vi.mock("./LandingHalls", () => ({ LandingHalls: () => null }));
 
 import { FloorIntro } from "./FloorIntro";
 
@@ -34,6 +35,13 @@ it("groups the three pillars and five process steps beneath their existing secti
   expect(within(loop).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
     "Discover", "Signal", "Record", "Compound", "Access →",
   ]);
+});
+
+it("offers the validators before the floor's latest posts", () => {
+  render(<FloorIntro />);
+  const find = screen.getByRole("heading", { level: 2, name: "Find a validator" });
+  const floor = screen.getByText("On the floor right now");
+  expect(find.compareDocumentPosition(floor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("keeps sponsored exposure separate from earned reputation and organic ranking", () => {

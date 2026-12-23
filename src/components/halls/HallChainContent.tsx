@@ -23,6 +23,7 @@ import { FallbackImg } from "@/components/ui/FallbackImg";
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
+import { delegatorCountLabel } from "@/lib/validators/onchain-count-labels";
 
 import type {
   HallCollectionPreview,
@@ -70,7 +71,7 @@ function Thumb({
   const initial = (
     <span
       aria-hidden="true"
-      className="bcc-mono flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-bcc-surface-raised text-bcc-text-secondary"
+      className="bcc-mono flex h-10 w-10 shrink-0 items-center justify-center rounded-bcc-md bg-bcc-surface-raised text-bcc-text-secondary"
     >
       {initialOf(label)}
     </span>
@@ -89,7 +90,7 @@ function Thumb({
         height={40}
         loading="lazy"
         decoding="async"
-        className="h-10 w-10 shrink-0 rounded-sm object-cover"
+        className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
         placeholder={initial}
       />
     );
@@ -101,7 +102,7 @@ function Thumb({
         alt=""
         width={40}
         height={40}
-        className="h-10 w-10 shrink-0 rounded-sm object-cover"
+        className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
       />
     );
   }
@@ -135,8 +136,8 @@ function PanelHeader({
 export interface HallValidatorsPanelProps {
   chain: string | null;
   validators: HallValidatorPreview[];
-  /** Total on this chain, not the previewed count. */
-  validatorCount: number;
+  /** Total on this chain, not the previewed count; null on a stopped network. */
+  validatorCount: number | null;
 }
 
 export function HallValidatorsPanel({
@@ -144,7 +145,7 @@ export function HallValidatorsPanel({
   validators,
   validatorCount,
 }: HallValidatorsPanelProps) {
-  if (validators.length === 0) {
+  if (validators.length === 0 || validatorCount === null) {
     return null;
   }
 
@@ -154,7 +155,7 @@ export function HallValidatorsPanel({
     <section className="bcc-panel flex flex-col gap-4 p-6">
       <PanelHeader
         heading={`Who secures ${chainLabel}`}
-        href={chain !== null ? `/explore?chain=${encodeURIComponent(chain)}` : null}
+        href={chain !== null ? `/explore/validators?chain=${encodeURIComponent(chain)}` : null}
         linkLabel={`All ${validatorCount.toLocaleString()} →`}
       />
 
@@ -172,7 +173,7 @@ export function HallValidatorsPanel({
                   {[
                     stake !== null ? `${stake} staked` : null,
                     validator.delegator_count !== null
-                      ? `${validator.delegator_count.toLocaleString()} delegators`
+                      ? `${validator.delegator_count.toLocaleString()} ${delegatorCountLabel(chain).toLowerCase()}`
                       : null,
                   ]
                     .filter((part): part is string => part !== null)

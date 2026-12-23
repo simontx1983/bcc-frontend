@@ -45,7 +45,7 @@ export function OwnerVerificationBadge({ verification }: { verification: unknown
     // No margin of its own: it sits in the header's chips row, which spaces its items.
     <details data-testid="owner-verification">
       {/* 36px to look at; HIT_AREA_44 makes the tap target 44px. */}
-      <summary className={`${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] cursor-pointer list-none items-center gap-1.5 rounded-sm border border-verified/50 px-2.5 text-[11px] uppercase tracking-[0.18em] text-bcc-text hover:border-verified [&::-webkit-details-marker]:hidden`}>
+      <summary className={`${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] cursor-pointer list-none items-center gap-1.5 rounded-bcc-md border border-verified/50 px-2.5 text-[11px] uppercase tracking-[0.18em] text-bcc-text hover:border-verified [&::-webkit-details-marker]:hidden`}>
         <span aria-hidden style={{ color: "var(--verified)" }}>
           ✓
         </span>

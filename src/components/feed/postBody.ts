@@ -76,7 +76,7 @@ export const POST_KIND_LABELS: Record<string, string> = {
  *
  * KEPT for announcements: the comment control (it navigates to the
  * permalink, where the discussion lives), Share, the permalink itself and
- * the announcement bar. Only the engagement signals go.
+ * the page's Announcements section. Only the engagement signals go.
  */
 export const KINDS_WITHOUT_ENGAGEMENT: readonly string[] = ["announcement"];
 

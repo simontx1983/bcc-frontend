@@ -147,7 +147,7 @@ export function FindingsSection({ findings }: { findings: RankFinding[] }) {
             err,
             {
               bcc_unauthorized: "Sign in to request a review.",
-              bcc_not_found: "This finding is no longer on file. Refresh the page.",
+              bcc_not_found: "This finding no longer exists. Refresh the page.",
               bcc_rate_limited: "Too many requests — try again in a little while.",
             },
             "Couldn't request the review. Try again.",

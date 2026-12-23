@@ -24,9 +24,9 @@
  *     index and the header says "This week", nothing finer.
  *
  * Server component. The answer is viewer-independent, so it is fetched
- * without a token and cached for FLOOR_LEDGER_REVALIDATE_SECONDS, the same
- * 300 s as the endpoint's own cache. FloorIntro wraps it in Suspense, so
- * the hero never waits for it.
+ * without a token and cached for FLOOR_LEDGER_REVALIDATE_SECONDS (60 s; it
+ * names members, so it is kept as short as the profile pages' copy).
+ * FloorIntro wraps it in Suspense, so the hero never waits for it.
  *
  * Motion: from LOOP_MIN_ITEMS events the list scrolls as a pure-CSS loop
  * over two copies. The second copy is hidden from assistive tech and out

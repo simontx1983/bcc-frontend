@@ -63,6 +63,7 @@ import { MY_PRIVACY_QUERY_KEY } from "@/hooks/useMyPrivacy";
 import { useProfilePrefs, useUpdateProfilePrefs } from "@/hooks/useProfilePrefs";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
 import { humanizeCode } from "@/lib/api/errors";
+import { pluralize } from "@/lib/format";
 import type { PatchProfilePrefsBody } from "@/lib/api/profile-prefs-endpoints";
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
 import { isSectionPrefShown, type SectionPrefKey } from "@/lib/profile/profile-sections";
@@ -245,7 +246,7 @@ export function EditAboutForm({
             rows={4}
             aria-describedby={bioHelpId}
             placeholder="What do you work on?"
-            className="w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
             style={{ fontSize: "16px", lineHeight: 1.55 }}
           />
           {/* No character counter: the server caps the bio in BYTES after
@@ -318,25 +319,25 @@ export function EditAboutForm({
             "Groups · N" line on a typed backend, "Groups" on an untyped
             one (the review agent on #295). */}
         <EditSectionCard
-          label={groupsTyped ? "Operator / Projects" : "Groups"}
+          label={groupsTyped ? "Operator / Projects" : "Communities"}
           count={groupsTyped ? undefined : groups.length}
           testId="edit-card-groups"
           toggle={toggleFor("show_groups_on_profile")}
         >
-          {groupsTyped && <h3 className={KEY_CLASS}>Groups · {groups.length}</h3>}
+          {groupsTyped && <h3 className={KEY_CLASS}>Communities · {groups.length}</h3>}
           <div className={groupsTyped ? "mt-2" : undefined}>
             {groups.length > 0 ? (
               <MembershipRows rows={groups} layout="stacked" />
             ) : (
-              <p className={NOTE_CLASS}>No other groups to show.</p>
+              <p className={NOTE_CLASS}>No other communities to show.</p>
             )}
           </div>
           <p className={`${NOTE_CLASS} mt-3`}>
-            This switch covers your groups that aren&apos;t Halls. Your Halls stay on your
+            This switch covers your communities that aren&apos;t Halls. Your Halls stay on your
             profile either way.
           </p>
           <Link href={"/communities" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
-            + Add a group
+            + Add a community
           </Link>
         </EditSectionCard>
 
@@ -358,7 +359,7 @@ export function EditAboutForm({
             This switch covers the badges on your member card that count the pages you run:
             validators, projects, NFT collections and DAOs.
           </p>
-          <Link href={"/explore" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
+          <Link href={"/explore/validators" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
             + Add a validator
           </Link>
         </EditSectionCard>
@@ -401,7 +402,7 @@ export function EditAboutForm({
           {/* SLOT — reply to a review, once review replies land. */}
           {reviewTotal !== undefined && reviewTotal > 0 && (
             <AboutSeeAll href={`/u/${encodedHandle}/reviews` as Route}>
-              See all {reviewTotal} reviews about you <span aria-hidden>→</span>
+              See all {reviewTotal} {pluralize(reviewTotal, "review", "reviews")} about you <span aria-hidden>→</span>
             </AboutSeeAll>
           )}
           <p className={`${KEY_CLASS} mt-2 normal-case tracking-[0.08em]`}>

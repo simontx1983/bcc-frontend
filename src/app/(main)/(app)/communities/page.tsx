@@ -1,80 +1,61 @@
 /**
- * /communities — cross-kind community discovery (§4.7.4).
+ * /communities — the groups members make (§4.7.4, `kind=user`).
  *
- * All communities / My communities share one filter panel: a name search
- * and the chain in one row, the Type chips below (Halls, member-created,
- * NFT holder and delegator groups). The Type chips keep the existing
- * ?tab=halls/gated/delegators links working. Name, type, chain and
- * membership are combined by the API; a search never filters just one
+ * The owner, 2026-12-18: "the explore page has every group BCC creates and
+ * Community is every group users make". Halls, NFT holder groups and
+ * delegator groups moved to Explore (Chain Halls, NFT Collections ▸ Groups,
+ * Validators Communities), so the Type chips went: All communities lists
+ * one kind. Their old links redirect to their new homes (below).
+ *
+ * My communities is every group the member is in, of every kind (the owner,
+ * 2026-12-18): a Hall or a holder group they joined on Explore is theirs
+ * too, and this is where they find it again.
+ *
+ * All communities / My communities share one filter panel
+ * (CommunityFilters): a name search and the chain in one row. Name, chain
+ * and membership are combined by the API; a search never filters just one
  * loaded page. Creating a community is the header's action.
  *
- * Server component. URL is the source of truth for tab + filter + page
- * index so Back/Forward + share-link "just work" without bolting on
- * client router state.
+ * Server component. URL is the source of truth for scope + filter + page
+ * index (group-list-url.ts) so Back/Forward + share-link "just work"
+ * without bolting on client router state. A name search (`q`) is read in
+ * the browser (GroupListResults → CommunitySearchResults), with the
+ * viewer's own session; the header, tabs and filters stay server-rendered
+ * either way.
  *
- * A name search (`q`) is the exception: its results are read in the
- * browser (CommunitySearchResults), with the viewer's own session. A
- * search is rate-limited per viewer, and this page's server requests all
- * come from the frontend's host, so a signed-out search made here would
- * share one limit with every other visitor. The header, tabs and filters
- * stay server-rendered either way.
- *
- * An old ?verified=1 link still redirects to NFT holder groups.
- *
- * Pagination: backend offset pagination (page/page_size, max 50/page).
- * The candidate pool is server-capped at 500 before sort+pagination —
- * v1 scale is well under this.
- *
- * Auth: anon allowed. We forward the bearer when present so the
- * 60-second `public, max-age=60` server cache still serves the same
- * shape regardless of viewer (the endpoint returns no per-viewer
- * fields).
- *
- * Cards: every discovery item arrives with a full §L5 `card`
- * view-model (card_kind "community"), so the grid composes
- * CardFactory directly — same trading-card chassis as /directory and
- * /members. Click-through lives in the card's OPEN cell
- * (card.links.self → /communities/[slug] or /halls/[slug],
- * server-resolved); JOIN wiring lives in CommunityCardGrid.
+ * Auth: anon allowed. We forward the bearer when present: My communities
+ * needs it.
  */
 
 import type { Metadata, Route } from "next";
 import { getServerSession } from "next-auth";
-import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Search } from "lucide-react";
 
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
-import { getGroupsDiscovery } from "@/lib/api/groups-discovery-endpoints";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
-import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
-import { buildCommunitiesHref, type CommunitiesScope } from "@/components/communities/communities-href";
-import { CommunitiesResultSummary, communitiesFailureCopy } from "@/components/communities/CommunitiesResults";
-import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
-import { CommunitySearchResults } from "@/components/communities/CommunitySearchResults";
+import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { CommunityFilters } from "@/components/communities/CommunityFilters";
 import {
-  COMMUNITY_KIND_TABS,
-  isCommunityKindTab,
-  kindTabHref,
-  type CommunityKindTab,
-} from "@/components/communities/community-kind-tabs";
-import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
-import { HallsTabPanel, loadHalls } from "@/components/communities/HallsTabPanel";
+  groupListHref,
+  readGroupChain,
+  readGroupPage,
+  readGroupSearch,
+  readHallChain,
+  type GroupListPath,
+} from "@/components/communities/group-list-url";
+import {
+  GroupListEmptyState,
+  GroupListResults,
+  groupListTotal,
+  loadGroupList,
+} from "@/components/communities/GroupListResults";
 import { MyGroupInvitations } from "@/components/communities/MyGroupInvitations";
-import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
-import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
-import { AutoSubmitSelect } from "@/components/ui/AutoSubmitSelect";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
-import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
-import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_SEARCH_INPUT_CLASS, filterChipClass } from "@/components/ui/filter-kit";
-import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
-import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
-import { SyncedInput } from "@/components/ui/SyncedInput";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
 
 interface PageProps {
@@ -89,174 +70,74 @@ interface PageProps {
   }>;
 }
 
-const ALL_TAB_HREF = "/communities" as Route;
-const MINE_TAB_HREF = "/communities?mine=1" as Route;
-
 /** Communities' section header (Site Structure A §10): the menu word as title. */
 const COMMUNITIES_SECTION = {
   eyebrow: "COMMUNITIES · GROUPS",
   title: "Communities",
-  lede: "Find your place: Halls, NFT holder groups, delegator groups and member-created communities.",
+  lede: "Communities started by members around shared interests.",
 } as const;
 
-/** A kind tab's title, lede and empty-state copy. */
-const KIND_TAB_COPY: Record<
-  CommunityKindTab,
-  {
-    title: string;
-    lede: string;
-    /** On the page after the lede, not in the share description. */
-    note?: string;
-    emptyLabel: string;
-    emptyTitle: string;
-    emptyBody: string;
-    emptyChainTitle: (chainLabel: string) => string;
-  }
-> = {
-  halls: {
-    title: "Halls",
-    lede: "Official communities for a chain or a shared subject.",
-    // Setting a primary Hall lives only on the Hall's own page, next to
-    // Join; there is no settings surface for it.
-    note: "Open a Hall to join it, and set one as your primary from that Hall’s page; you can hold membership in many.",
-    emptyLabel: "NO HALLS",
-    emptyTitle: "No Halls match these filters.",
-    emptyBody: "Clear the filters to browse all communities.",
-    emptyChainTitle: (chainLabel) => `No Halls on ${chainLabel}.`,
-  },
-  member: {
-    title: "Member-created groups",
-    lede: "Communities started by members around shared interests.",
-    emptyLabel: "NO MEMBER-CREATED GROUPS",
-    emptyTitle: "No member-created groups match these filters.",
-    emptyBody: "Browse all communities or create a community around your interests.",
-    emptyChainTitle: (chainLabel) => `No member-created groups on ${chainLabel}.`,
-  },
-  gated: {
-    title: "NFT holder groups",
-    lede: "Holder groups for NFT collections. You join by holding the collection's NFTs, checked on chain.",
-    emptyLabel: "NO GATED GROUPS",
-    emptyTitle: "No NFT-gated groups.",
-    emptyBody: "Each one is for the holders of an NFT collection, and it opens here once the collection is approved.",
-    emptyChainTitle: (chainLabel) => `No NFT-gated groups on ${chainLabel}.`,
-  },
-  delegators: {
-    title: "Delegator groups",
-    lede: "Groups a validator opens for the people who delegate to it. You join once your delegation is verified on chain.",
-    emptyLabel: "NO DELEGATOR GROUPS",
-    emptyTitle: "No validator has opened a delegator group.",
-    emptyBody:
-      "A validator's operator can create one from the validator's page and set the minimum delegation. " +
-      "When one opens, it shows up here.",
-    emptyChainTitle: (chainLabel) => `No delegator groups on ${chainLabel}.`,
-  },
-};
-
-/** The list the page shows: All (or its My communities scope), or a kind tab. */
-type Scope = CommunitiesScope;
+/**
+ * One title and canonical: a later page, a chain filter or a search is the
+ * same list (F-673, private tracker). An old type link redirects (below), so
+ * it never needs its own.
+ */
+export const metadata: Metadata = staticPageMetadata({
+  title: COMMUNITIES_SECTION.title,
+  description: "Communities started by members around shared interests. Find yours.",
+  path: "/communities",
+});
 
 /**
- * Each tab is a different listing at one route, so each has its own title
- * and canonical; a pasted Halls (or Gated NFTs, Delegators) link previews
- * as that tab. Only `tab` matters here: chain and page stay on the tab's
- * canonical.
+ * Where each old type link lives now. `?tab=member` was this list narrowed
+ * to member-made groups, which is all it holds now.
  */
-export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
-  const params = await searchParams;
-  if (params.tab === "halls") {
-    return staticPageMetadata({
-      title: KIND_TAB_COPY.halls.title,
-      description: KIND_TAB_COPY.halls.lede,
-      path: HALLS_TAB_HREF,
-    });
-  }
-  if (isCommunityKindTab(params.tab)) {
-    return staticPageMetadata({
-      title: KIND_TAB_COPY[params.tab].title,
-      description: KIND_TAB_COPY[params.tab].lede,
-      path: kindTabHref(params.tab),
-    });
-  }
-  return staticPageMetadata({
-    title: COMMUNITIES_SECTION.title,
-    description: COMMUNITIES_SECTION.lede,
-    path: "/communities",
-  });
-}
-
-const COMMUNITIES_TABS: readonly SectionTab[] = [
-  { label: "All communities", href: ALL_TAB_HREF },
-  { label: "My communities", href: MINE_TAB_HREF },
-];
+const MOVED_TYPES: Readonly<Record<string, GroupListPath>> = {
+  halls: "/explore",
+  gated: "/explore/creators/groups",
+  delegators: "/explore/validator-communities",
+  member: "/communities",
+};
 
 export default async function CommunitiesDiscoveryPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const page = clampPage(params.page);
-  const kindTab = isCommunityKindTab(params.tab) ? params.tab : null;
+  const page = readGroupPage(params.page);
   const mineOnly = params.mine === "1";
-  // ⚠ Cut in characters (code points), never UTF-16 units: the API counts
-  // characters, and a cut through an emoji leaves half of it, which
-  // encodeURIComponent refuses (URIError) when the page builds its links.
-  const q = typeof params.q === "string" ? Array.from(params.q.trim()).slice(0, SEARCH_MAX_LENGTH).join("") : "";
+  const q = readGroupSearch(params.q);
 
-  // The Verified chip became the Gated NFTs tab: an old ?verified=1 link
-  // lands there, keeping its chain and page. Not a route move
-  // (route-moves.ts): those are cached permanent redirects of retired
-  // paths, and Next would carry `verified=1` into the destination.
-  if (params.tab !== "halls" && kindTab === null && params.verified === "1") {
-    redirect(kindTabHref("gated", { chain: normalizeChainSlug(params.chain), page, q, mine: mineOnly }));
+  // An old type link lands on its list's new home, keeping its chain,
+  // search and page (and, for member-made groups, the scope). The Verified
+  // chip became NFT holder groups, so an old ?verified=1 link without a
+  // type goes there too. Not a route move (route-moves.ts): those are cached
+  // permanent redirects of retired paths, /communities is not retired, and
+  // Next would carry `tab` into the destination.
+  const movedTo =
+    (params.tab !== undefined && Object.hasOwn(MOVED_TYPES, params.tab) ? MOVED_TYPES[params.tab] : undefined) ??
+    (params.verified === "1" ? "/explore/creators/groups" : undefined);
+  if (movedTo !== undefined) {
+    redirect(
+      groupListHref(movedTo, {
+        // A Hall link keeps a chain the dropdown doesn't offer, as the Hall list does.
+        chain: movedTo === "/explore" ? readHallChain(params.chain) : readGroupChain(params.chain),
+        q,
+        page,
+        mine: movedTo === "/communities" && mineOnly,
+      }),
+    );
   }
 
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
   const isAnon = session === null;
 
-  const scope: Scope = kindTab ?? (mineOnly ? "mine" : "all");
-  // Preserve old Hall links with an unknown chain: the API answers empty.
-  const chain = kindTab === "halls" && typeof params.chain === "string" && params.chain !== ""
-    ? params.chain : normalizeChainSlug(params.chain);
-  const scopeTabs = communityScopeTabs(scope, chain, q);
-  const currentTab = buildCommunitiesHref({ scope, chain, q, mineOnly });
-  // A name search is read in the browser (CommunitySearchResults): it's
-  // rate-limited per viewer, and the server's requests all come from the
-  // frontend's host. The server reads only the list without a query.
-  const searching = q !== "";
-  const hallsListing = kindTab === "halls" && !mineOnly;
-  const halls = hallsListing && !searching ? await loadHalls({ chain, page, token }) : null;
-
-  let result;
-  let fetchError: string | null = null;
-  if (!hallsListing && !searching) try {
-    result = await getGroupsDiscovery(
-      {
-        ...(kindTab !== null ? { kind: COMMUNITY_KIND_TABS[kindTab].kind } : {}),
-        mine: mineOnly,
-        ...(chain !== null ? { chain } : {}),
-        page,
-        page_size: 24,
-      },
-      token
-    );
-  } catch (err) {
-    result = null;
-    fetchError = communitiesFailureCopy(err);
-  }
-
-  const lede = kindTab !== null ? (
-    <p className="max-w-2xl font-serif text-bcc-text-secondary">
-      {KIND_TAB_COPY[kindTab].lede}
-      {KIND_TAB_COPY[kindTab].note !== undefined && ` ${KIND_TAB_COPY[kindTab].note}`}
-    </p>
-  ) : null;
-
-  const items = result?.items ?? [];
-  const pagination = halls?.result?.pagination ?? result?.pagination ?? null;
+  const chain = readGroupChain(params.chain);
+  // All communities: member-made groups. My communities: every kind.
+  const kind = mineOnly ? null : "user";
+  const load = await loadGroupList({ kind, mine: mineOnly, chain, page, q, token });
+  const currentTab = groupListHref("/communities", { chain, q, mine: mineOnly });
   // The scope tab's count is its whole list's; once a filter narrows it,
   // the count moves to the results line, which says what it counts.
-  const filtered = q !== "" || kindTab !== null || chain !== null;
-  const total = fetchError === null && halls?.result?.pagination !== undefined
-    ? halls.result.pagination.total
-    : (fetchError === null ? result?.pagination.total : undefined);
+  const filtered = q !== "" || chain !== null;
 
   return (
     // `bcc-page-wide` opts this grid page out of the app shell's 680px
@@ -266,7 +147,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
       <CommunitiesHeader isAnon={isAnon} />
       <SectionTabs
         label="Communities sections"
-        tabs={withActiveCount(scopeTabs, currentTab, filtered ? undefined : pagination?.total)}
+        tabs={withActiveCount(communityScopeTabs(chain, q), currentTab, filtered ? undefined : groupListTotal(load))}
         current={currentTab}
       />
 
@@ -276,51 +157,20 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
       {!isAnon && <MyGroupInvitations />}
 
       <section key="community-filters" className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-        <CommunityFilters scope={scope} mineOnly={mineOnly} chain={chain} q={q} />
+        <CommunityFilters path="/communities" mineOnly={mineOnly} chain={chain} q={q} />
       </section>
 
-      {searching ? (
-        <CommunitySearchResults
-          q={q}
-          scope={scope}
-          chain={chain}
-          mineOnly={mineOnly}
-          page={page}
-          kind={kindTab !== null ? COMMUNITY_KIND_TABS[kindTab].kind : null}
-          hallsListing={hallsListing}
-          lede={lede}
-          empty={<EmptyState scope={scope} chain={chain} isAnon={isAnon} mineOnly={mineOnly} q={q} />}
-        />
-      ) : (
-        <>
-          <CommunitiesResultSummary lede={lede} total={total} q={q} />
-
-          {halls !== null ? <HallsTabPanel chain={chain} load={halls} q={q} /> : (
-            <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
-            <h2 id="community-results-heading" className="sr-only">Community results</h2>
-            {fetchError !== null ? (
-              <p role="alert" className="bcc-mono text-bcc-text-error">
-                {fetchError}
-              </p>
-            ) : items.length === 0 ? (
-              <EmptyState scope={scope} chain={chain} isAnon={isAnon} mineOnly={mineOnly} q={q} />
-            ) : (
-              <CommunityCardGrid cards={items.map((item) => item.card)} />
-            )}
-            </section>
-          )}
-
-          {halls === null && pagination !== null && pagination.total_pages > 1 && (
-            <section className="mx-auto max-w-[1440px] px-6 sm:px-8">
-              <PagerNavLinks
-                page={pagination.page}
-                totalPages={pagination.total_pages}
-                hrefFor={(target) => buildCommunitiesHref({ scope, chain, page: target, mineOnly, q })}
-              />
-            </section>
-          )}
-        </>
-      )}
+      <GroupListResults
+        path="/communities"
+        kind={kind}
+        mineOnly={mineOnly}
+        chain={chain}
+        q={q}
+        page={page}
+        load={load}
+        lede={null}
+        empty={<EmptyState chain={chain} isAnon={isAnon} mineOnly={mineOnly} q={q} />}
+      />
     </div>
   );
 }
@@ -333,7 +183,7 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 function CommunitiesHeader({ isAnon }: { isAnon: boolean }) {
   return (
     <>
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 COMMUNITIES"} label={"FILE INDEX \u00a0//\u00a0 ALL COMMUNITIES"} />
+      <RouteRail kicker={"FLOOR  //  COMMUNITIES"} label={"FILE INDEX  //  ALL COMMUNITIES"} />
       <SectionHeader
         eyebrow={COMMUNITIES_SECTION.eyebrow}
         title={COMMUNITIES_SECTION.title}
@@ -383,252 +233,84 @@ function CreateCommunityCta({ isAnon }: { isAnon: boolean }) {
   );
 }
 
-/** The chain select's id, the search field's id (where CLEAR FILTERS leaves focus), and the Type label's. */
-const CHAIN_SELECT_ID = "communities-chain";
-const SEARCH_INPUT_ID = "communities-search";
-const TYPE_LABEL_ID = "communities-type";
-
-/**
- * The API's limit for a name search, in characters (contract §4.7.4 /
- * §4.7: longer is a 400). The field stops typing at it, and the page cuts a
- * longer `q` from an edited link down to it, so the search runs on what the
- * field shows.
- */
-const SEARCH_MAX_LENGTH = 100;
-
-/**
- * The filter panel. Search and chain share a row, on a phone too (the
- * chain select narrows to 10rem there), so the results start on the first
- * screen. They're a GET form (next/form, which
- * navigates on the client, so focus stays put; without JavaScript it's a
- * plain GET form) with hidden inputs that keep the type and scope:
- * - the search submits on Enter or the magnifier inside the field;
- * - the chain applies on change (AutoSubmitSelect: ArrowDown through the
- *   chains doesn't reload the page, WCAG 3.2.2).
- *
- * Type is a row of chips, each a link to its full URL (search, chain and
- * scope kept), so every type is in view and one tap applies it; on a
- * phone the row is one line that scrolls sideways (ChipScrollRow).
- *
- * CLEAR FILTERS shows only while a filter is set. Following it removes it,
- * so it moves focus to the search field first (FocusOnClickLink); otherwise
- * focus fell to <body>.
- */
-function CommunityFilters({
-  chain,
-  scope,
-  mineOnly,
-  q,
-}: {
-  chain: string | null;
-  scope: Scope;
-  mineOnly: boolean;
-  q: string;
-}) {
-  const type = isCommunityKindTab(scope) ? scope : null;
-  const filtered = q !== "" || type !== null || chain !== null;
-  const typeChips: ReadonlyArray<{ key: CommunityKindTab | null; label: string }> = [
-    { key: null, label: "All" },
-    ...Object.entries(COMMUNITY_KIND_TABS).map(([key, kind]) => ({ key: key as CommunityKindTab, label: kind.label })),
+/** All communities / My communities, each keeping the chain and the search. */
+function communityScopeTabs(chain: string | null, q: string): readonly SectionTab[] {
+  return [
+    { label: "All communities", href: groupListHref("/communities", { chain, q }) },
+    { label: "My communities", href: groupListHref("/communities", { chain, q, mine: true }) },
   ];
-
-  return (
-    <DirectoryFilterPanel label="Community filters">
-      <Form action="/communities" className="flex items-end gap-2 sm:gap-4">
-        {type !== null && <input type="hidden" name="tab" value={type} />}
-        {mineOnly && <input type="hidden" name="mine" value="1" />}
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <label htmlFor={SEARCH_INPUT_ID} className={FILTER_LABEL_CLASS}>SEARCH</label>
-          <div className="relative">
-            {/* Not re-keyed by q: replacing the field would drop the focus a
-                search (Enter) or CLEAR FILTERS leaves on it. */}
-            <SyncedInput id={SEARCH_INPUT_ID} name="q" type="search" defaultValue={q}
-              maxLength={SEARCH_MAX_LENGTH} placeholder="By name…" autoComplete="off"
-              className={FILTER_SEARCH_INPUT_CLASS} />
-            {/* The field's right 44px is kept clear for this (pr-11). */}
-            <button
-              type="submit"
-              aria-label="Search"
-              className="absolute inset-y-0 right-0 inline-flex h-11 w-11 items-center justify-center text-bcc-text-secondary hover:text-bcc-text"
-            >
-              <Search size={18} aria-hidden strokeWidth={1.8} />
-            </button>
-          </div>
-        </div>
-        <div className="flex w-40 shrink-0 flex-col gap-2 sm:w-56">
-          {/* 16px text: anything smaller zooms the page on focus in iOS
-              Safari. A <select> draws no ::before, so it takes a real 44px
-              box (F-317 M-gr3). */}
-          <label htmlFor={CHAIN_SELECT_ID} className={FILTER_LABEL_CLASS}>CHAIN</label>
-          <AutoSubmitSelect id={CHAIN_SELECT_ID} name="chain" defaultValue={chain ?? ""}
-            className={FILTER_SELECT_CLASS}>
-            <option value="">All chains</option>
-            {chain !== null && !COMMUNITY_CHAIN_CATALOG.some((option) => option.slug === chain) && (
-              <option value={chain}>Unknown chain</option>
-            )}
-            {COMMUNITY_CHAIN_CATALOG.map((opt) => (
-              <option key={opt.slug} value={opt.slug}>{opt.label}</option>
-            ))}
-          </AutoSubmitSelect>
-        </div>
-      </Form>
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
-          <span id={TYPE_LABEL_ID} className={FILTER_LABEL_CLASS}>TYPE</span>
-          {/* The chips are drawn 36px tall (the compact chip size); HIT_AREA_44
-              makes each tap target 44px (F-317 M-gr3). */}
-          <ChipScrollRow selected={type ?? "all"} labelledBy={TYPE_LABEL_ID}>
-            {typeChips.map((chip) => {
-              const isActive = chip.key === type;
-              return (
-                <Link
-                  key={chip.key ?? "all"}
-                  href={buildCommunitiesHref({ scope: chip.key ?? (mineOnly ? "mine" : "all"), chain, q, mineOnly })}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(isActive)}`}
-                >
-                  {chip.label.toUpperCase()}
-                </Link>
-              );
-            })}
-          </ChipScrollRow>
-        </div>
-        {filtered && (
-          <FocusOnClickLink
-            href={mineOnly ? MINE_TAB_HREF : ALL_TAB_HREF}
-            focusId={SEARCH_INPUT_ID}
-            // A quiet text link, not a chip: it isn't one of the choices.
-            // 36px tall like the chips, with a 44px tap area.
-            className={`${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] shrink-0 items-center self-start text-[10px] tracking-[0.18em] text-bcc-text-secondary underline underline-offset-4 hover:text-bcc-text sm:self-auto`}
-          >
-            CLEAR FILTERS
-          </FocusOnClickLink>
-        )}
-      </div>
-    </DirectoryFilterPanel>
-  );
-}
-
-function communityScopeTabs(scope: Scope, chain: string | null, q: string): readonly SectionTab[] {
-  return COMMUNITIES_TABS.map((tab) => ({
-    ...tab,
-    href: buildCommunitiesHref({ scope, chain, q, mineOnly: tab.href === MINE_TAB_HREF }),
-  }));
 }
 
 function EmptyState({
-  scope,
   chain,
   isAnon,
   mineOnly,
   q,
 }: {
-  scope: Scope;
   chain: string | null;
   isAnon: boolean;
   mineOnly: boolean;
   q: string;
 }) {
-  let label: string;
-  let title: string;
-  let body: string;
-
   const chainLabel = chain !== null
     ? (communityChainLabel(chain) ?? chain)
     : null;
 
   if (mineOnly && isAnon) {
-    label = "SIGN IN";
-    title = "Sign in to see your communities.";
-    body =
-      "My communities lists every room you're a member of — sign in to surface them, " +
-      "or browse All to see what's on the floor.";
-  } else if (q !== "") {
-    label = "NO MATCHES";
-    title = "No communities match your search.";
-    body = "Try a different name or clear the filters.";
-  } else if (mineOnly && isCommunityKindTab(scope)) {
-    label = "NO MATCHES";
-    title = "None of your communities match these filters.";
-    body = "Clear the filters to see your other communities, or browse All communities.";
-  } else if (mineOnly && chain !== null) {
-    label = "NO MEMBERSHIPS";
-    title = `You're not in any ${chainLabel} communities yet.`;
-    body =
-      `Drop the chain filter to see every room you've joined, or browse ${chainLabel} from All to find one to join.`;
-  } else if (mineOnly) {
-    label = "NO MEMBERSHIPS";
-    // cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence or temporal pressure
-    title = "You haven't joined anything yet.";
-    body =
-      "Hop into a room from All — once you join, it'll show up here for one-click access.";
-  } else if (isCommunityKindTab(scope)) {
-    const copy = KIND_TAB_COPY[scope];
-    label = copy.emptyLabel;
-    if (chain !== null) {
-      title = copy.emptyChainTitle(chainLabel ?? chain);
-      body = "Pick a different chain, or clear the filter.";
-    } else {
-      title = copy.emptyTitle;
-      body = copy.emptyBody;
-    }
-  } else if (chain !== null) {
-    label = "NO COMMUNITIES";
-    title = `No ${chainLabel} communities yet.`;
-    body = "Pick a different chain or clear the filter to see what's on the floor.";
-  } else {
-    label = "NO COMMUNITIES";
-    title = "No communities yet.";
-    body = "First one's coming. Check back as the floor fills in.";
-  }
-
-  return (
-    <div className="bcc-panel mx-auto max-w-xl p-8 text-center">
-      <p className="bcc-mono text-bcc-text-safety">{label}</p>
-      <h2 className="bcc-stencil mt-2 text-3xl text-bcc-text">{title}</h2>
-      <p className="mt-3 font-serif leading-relaxed text-bcc-text-secondary">{body}</p>
-      {mineOnly && isAnon && (
-        <p className="mt-5">
-          {/* The primary role (A9 phase 1b). It was an ink pill, which on
-              this theme panel all but vanished in dark (testnet audit B2). */}
+    return (
+      <GroupListEmptyState
+        label="SIGN IN"
+        title="Sign in to see your communities."
+        body={
+          "My communities lists every room you're a member of — sign in to surface them, " +
+          "or browse All to see what's on the floor."
+        }
+        action={
+          // The primary role (A9 phase 1b). It was an ink pill, which on
+          // this theme panel all but vanished in dark (testnet audit B2).
           <Link href={"/login" as Route} className={BUTTON_ROLE.primary}>
             SIGN IN →
           </Link>
-        </p>
-      )}
-      {scope === "delegators" && chain === null && (
-        <p className="mt-5">
-          {/* Delegator groups start on a validator's page. */}
-          <Link href={"/explore" as Route} className={BUTTON_ROLE.secondary}>
-            BROWSE VALIDATORS →
-          </Link>
-        </p>
-      )}
-    </div>
+        }
+      />
+    );
+  }
+  if (q !== "") {
+    return <GroupListEmptyState label="NO MATCHES" title="No communities match your search." body="Try a different name or clear the filters." />;
+  }
+  if (mineOnly && chain !== null) {
+    return (
+      <GroupListEmptyState
+        label="NO MEMBERSHIPS"
+        title={`You're not in any ${chainLabel} communities yet.`}
+        body={`Drop the chain filter to see every room you've joined, or browse ${chainLabel} from All to find one to join.`}
+      />
+    );
+  }
+  if (mineOnly) {
+    return (
+      <GroupListEmptyState
+        label="NO MEMBERSHIPS"
+        // cadence-pressure-guard:allow — neutral empty-state fact, no attest cadence or temporal pressure
+        title="You haven't joined anything yet."
+        body="Hop into a room from All — once you join, it'll show up here for one-click access."
+      />
+    );
+  }
+  if (chain !== null) {
+    return (
+      <GroupListEmptyState
+        label="NO COMMUNITIES"
+        title={`No ${chainLabel} communities yet.`}
+        body="Pick a different chain or clear the filter to see what's on the floor."
+      />
+    );
+  }
+  return (
+    <GroupListEmptyState
+      label="NO COMMUNITIES"
+      title="No communities yet."
+      body="First one's coming. Check back as the floor fills in."
+    />
   );
 }
-
-// ─────────────────────────────────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────────────────────────────────
-
-function clampPage(raw: string | undefined): number {
-  if (typeof raw !== "string") return 1;
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isFinite(n) || n < 1) return 1;
-  return n;
-}
-
-/**
- * Coerce a `?chain=` query param into an allowed slug, or null. Unknown
- * slugs collapse to null so a stale link can't bypass the dropdown
- * surface — the server already returns empty for unknown chains, but
- * normalizing here keeps the active-filter UI honest.
- */
-function normalizeChainSlug(raw: string | undefined): string | null {
-  if (typeof raw !== "string" || raw === "") return null;
-  const match = COMMUNITY_CHAIN_CATALOG.find((opt) => opt.slug === raw);
-  return match !== undefined ? match.slug : null;
-}
-

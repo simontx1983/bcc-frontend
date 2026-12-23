@@ -1,9 +1,10 @@
 /**
  * The validator page's two streams, driven through the real EntityProfile:
- * everyday posts on the Activity tab, official notices at the very top.
+ * everyday posts on the Activity tab, official notices in the header, above
+ * the counts.
  *
  * Only the wire is faked. The real Composer, FeedItemCard, EntityTabs,
- * AnnouncementBar and AnnouncementComposer run, so "the post sends
+ * AnnouncementsSection and AnnouncementComposer run, so "the post sends
  * target_page_id" means the body the API client was handed, not a prop.
  */
 
@@ -434,78 +435,66 @@ describe("the Activity feed", () => {
   });
 });
 
-describe("announcements at the very top", () => {
-  it("puts the button and the bar above everything else in the page", async () => {
+describe("announcements in the header, above the counts", () => {
+  const section = () => screen.queryByRole("region", { name: "Announcements" });
+  const follows = (first: Element, later: Element) =>
+    Boolean(first.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("comes after the name and the buttons, and before the counts and the tabs", async () => {
     getAnnouncementRotator.mockResolvedValue(
       announcementListResponse([PUBLISHED_ANNOUNCEMENT]),
     );
-    mount(makeCard({ announcements: { capabilities: OWNER_CAPABILITIES } }));
+    mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES, has_any: true } }));
+    await screen.findByText(PUBLISHED_ANNOUNCEMENT.title);
 
-    const bar = await screen.findByTestId("announcement-bar");
-    const button = screen.getByTestId("announcement-compose-top");
-    const main = detailPage();
-
-    expect(main.firstElementChild).toBe(button.parentElement);
-    expect(button.parentElement?.nextElementSibling).toBe(bar);
-
-    const follows = (later: Element) =>
-      bar.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(follows(screen.getByText(/FLOOR/))).toBeTruthy();
-    expect(follows(screen.getByRole("heading", { level: 1 }))).toBeTruthy();
-    expect(follows(screen.getByRole("tablist"))).toBeTruthy();
+    const header = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
+    expect(header).toContainElement(section());
+    expect(follows(header.querySelector("[data-header-actions]") as Element, section() as Element)).toBe(true);
+    expect(follows(section() as Element, screen.getByRole("tablist"))).toBe(true);
+    // Nothing above the rail any more: the strip at the top of the page went.
+    expect(detailPage().firstElementChild).toHaveTextContent(/FLOOR/);
+    expect(screen.getAllByText(PUBLISHED_ANNOUNCEMENT.title)).toHaveLength(1);
+    expect(screen.queryByTestId("announcement-compose")).toBeNull();
   });
 
-  it("shows the bar to a visitor as the page's first content, with no button", async () => {
-    getAnnouncementRotator.mockResolvedValue(
-      announcementListResponse([PUBLISHED_ANNOUNCEMENT]),
-    );
-    mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES } }));
-
-    const bar = await screen.findByTestId("announcement-bar");
-    expect(detailPage().firstElementChild).toBe(bar);
-    expect(screen.queryByTestId("announcement-compose-top")).toBeNull();
-  });
-
-  it("offers the button with nothing posted yet, when the bar itself renders nothing", async () => {
+  it("offers the operator the button with nothing posted yet", async () => {
     mount(makeCard({ announcements: { capabilities: OWNER_CAPABILITIES } }));
     await waitFor(() => expect(getAnnouncementRotator).toHaveBeenCalled());
-    expect(screen.getByTestId("announcement-compose-top")).toBeInTheDocument();
-    expect(screen.queryByTestId("announcement-bar")).toBeNull();
+    expect(screen.getByTestId("announcement-compose")).toBeInTheDocument();
+    expect(screen.queryByTestId("announcement-row")).toBeNull();
   });
 
-  it("renders nothing at the top without the capability block", () => {
+  it("is not there without the capability block, and asks for nothing", () => {
     mount(makeCard());
-    expect(screen.queryByTestId("announcement-compose-top")).toBeNull();
+    expect(section()).toBeNull();
     expect(getAnnouncementRotator).not.toHaveBeenCalled();
   });
 
-  it("holds no skeleton at the top, so a page with no notices does not jump", () => {
+  it("holds no skeleton, so a page with no notices does not jump", () => {
     getAnnouncementRotator.mockReturnValue(new Promise(() => {}));
     mount(makeCard({ announcements: { capabilities: VISITOR_CAPABILITIES } }));
-    expect(
-      within(detailPage()).queryByRole("region", { name: "Announcements" }),
-    ).toBeNull();
+    expect(section()).toBeNull();
   });
 
   function fillAndPublish() {
-    const dialog = within(screen.getByRole("dialog"));
-    fireEvent.change(dialog.getByLabelText("TITLE"), { target: { value: "Upgrade" } });
-    fireEvent.change(dialog.getByLabelText("SUMMARY (REQUIRED)"), {
+    const box = within(screen.getByTestId("announcement-composer"));
+    fireEvent.change(box.getByLabelText("TITLE"), { target: { value: "Upgrade" } });
+    fireEvent.change(box.getByLabelText("SUMMARY (REQUIRED)"), {
       target: { value: "Node upgrade tonight." },
     });
-    fireEvent.change(dialog.getByLabelText("BODY (MARKDOWN)"), {
+    fireEvent.change(box.getByLabelText("BODY (MARKDOWN)"), {
       target: { value: "Details of the upgrade." },
     });
-    fireEvent.click(dialog.getByRole("button", { name: "PUBLISH" }));
+    fireEvent.click(box.getByRole("button", { name: "PUBLISH" }));
   }
 
-  it("opens the dialog from the top, publishes, closes and refreshes the bar", async () => {
+  it("opens the writing box in the page, publishes, closes and shows what was posted", async () => {
     mount(makeCard({ announcements: { capabilities: OWNER_CAPABILITIES } }));
     await waitFor(() => expect(getAnnouncementRotator).toHaveBeenCalledTimes(1));
 
+    fireEvent.click(screen.getByTestId("announcement-compose"));
+    expect(screen.getByTestId("announcement-composer")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByTestId("announcement-compose-top"));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     getAnnouncementRotator.mockResolvedValue(
       announcementListResponse([PUBLISHED_ANNOUNCEMENT]),
@@ -523,34 +512,34 @@ describe("announcements at the very top", () => {
         }),
       ),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByTestId("announcement-bar")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId("announcement-composer")).toBeNull());
+    expect(await screen.findByText(PUBLISHED_ANNOUNCEMENT.title)).toBeInTheDocument();
   });
 
-  it("keeps the dialog and the draft open on a refusal, and clears it on reopen", async () => {
+  it("keeps the box and the words on a refusal, and clears the refusal on reopen", async () => {
     createAnnouncement.mockRejectedValue(
       new BccApiError("bcc_forbidden", "RAW SERVER TEXT", 403, null),
     );
     mount(makeCard({ announcements: { capabilities: OWNER_CAPABILITIES } }));
-    fireEvent.click(screen.getByTestId("announcement-compose-top"));
+    fireEvent.click(screen.getByTestId("announcement-compose"));
     fillAndPublish();
 
-    const dialog = within(screen.getByRole("dialog"));
-    expect(await dialog.findByRole("alert")).toHaveTextContent(
+    const box = within(screen.getByTestId("announcement-composer"));
+    expect(await box.findByRole("alert")).toHaveTextContent(
       "You're not the verified operator of this validator any more.",
     );
-    expect(dialog.getByLabelText("TITLE")).toHaveValue("Upgrade");
+    expect(box.getByLabelText("TITLE")).toHaveValue("Upgrade");
 
-    fireEvent.click(dialog.getByRole("button", { name: "CANCEL" }));
-    fireEvent.click(screen.getByTestId("announcement-compose-top"));
+    fireEvent.click(box.getByRole("button", { name: "CANCEL" }));
+    fireEvent.click(screen.getByTestId("announcement-compose"));
     await waitFor(() =>
-      expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull(),
+      expect(within(screen.getByTestId("announcement-composer")).queryByRole("alert")).toBeNull(),
     );
   });
 
-  it("still reaches history and management through the Announcements tab", () => {
+  it("has no Announcements tab", () => {
     mount(makeCard({ announcements: { capabilities: OWNER_CAPABILITIES } }));
-    expect(screen.getByRole("tab", { name: "Announcements" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Announcements" })).toBeNull();
   });
 });
 

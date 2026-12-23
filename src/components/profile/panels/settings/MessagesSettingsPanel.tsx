@@ -12,7 +12,7 @@ export function MessagesSettingsPanel() {
       <SettingsSectionHeader
         eyebrow="MESSAGES"
         title="Who can message you"
-        blurb="Who can start a direct conversation with you. Saves immediately — applies to incoming chat invitations on your next render."
+        blurb="Who can start a direct conversation with you. Applies to new chat invitations once you save."
       />
       <div className="mt-4">
         <MessagesPrefsForm />

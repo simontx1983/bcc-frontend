@@ -7,7 +7,7 @@
  *  - M-me4: the thread's load was bare text, a signed-out visitor had no
  *    way on, and the heading stuck on "Loading…".
  *  - M-me5: /messages/new's TO and MESSAGE didn't name their fields.
- *  - M-me6: a ?to_user pin showed nothing while loading, failed silently,
+ *  - M-me6: a member pin showed nothing while loading, failed silently,
  *    could replace a recipient picked meanwhile, and CHANGE kept the old
  *    recipient's send error.
  */
@@ -39,7 +39,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => state.params,
   useParams: () => ({ id: "12" }),
-  usePathname: () => (state.params.has("to_user") ? "/messages/new" : "/messages/12"),
+  usePathname: () => (state.params.has("to_handle") ? "/messages/new" : "/messages/12"),
 }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({
@@ -280,7 +280,7 @@ describe("M-me5: /messages/new names its fields", () => {
   });
 
   it("with a recipient picked (no search box), TO still names the section with the chip", () => {
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     state.memberPin = { data: member(42, "pinned"), isPending: false, isError: false, error: null };
     wrap(<NewMessagePage />);
     expect(screen.queryByRole("searchbox")).toBeNull();
@@ -290,16 +290,16 @@ describe("M-me5: /messages/new names its fields", () => {
   });
 
   it("while a pinned member loads, TO names the section with the loading line", () => {
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     state.memberPin = { data: undefined, isPending: true, isError: false, error: null };
     wrap(<NewMessagePage />);
     expect(within(screen.getByRole("group", { name: "TO" })).getByText("Loading member…")).toBeInTheDocument();
   });
 });
 
-describe("M-me6: the ?to_user pin", () => {
+describe("M-me6: the ?to_handle pin", () => {
   it("while it loads it says so, and the picker stays shut", () => {
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     state.memberPin = { data: undefined, isPending: true, isError: false, error: null };
     wrap(<NewMessagePage />);
     expect(screen.getByText("Loading member…")).toBeInTheDocument();
@@ -307,7 +307,7 @@ describe("M-me6: the ?to_user pin", () => {
   });
 
   it("a failure other than a private profile says so, and opens the picker", () => {
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     state.memberPin = {
       data: undefined, isPending: false, isError: true,
       error: new BccApiError("bcc_unavailable", "RAW", 503, null),
@@ -318,7 +318,7 @@ describe("M-me6: the ?to_user pin", () => {
   });
 
   it("a private profile keeps its quiet status line, with no alert", () => {
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     state.memberPin = {
       data: undefined, isPending: false, isError: true,
       error: new BccApiError("bcc_forbidden", "x", 403, {
@@ -333,7 +333,7 @@ describe("M-me6: the ?to_user pin", () => {
   it("a manual pick wins over a pin that resolves later", async () => {
     vi.useFakeTimers();
     try {
-      state.params = new URLSearchParams("to_user=42");
+      state.params = new URLSearchParams("to_handle=pinned");
       state.memberPin = {
         data: undefined, isPending: false, isError: true,
         error: new BccApiError("bcc_unavailable", "RAW", 503, null),
@@ -358,7 +358,7 @@ describe("M-me6: the ?to_user pin", () => {
   });
 
   it("CHANGE clears the last send error with the recipient it was about", () => {
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     state.memberPin = { data: member(42, "pinned"), isPending: false, isError: false, error: null };
     wrap(<NewMessagePage />);
     act(() => state.startOptions?.onError?.(new BccApiError("bcc_messaging_unavailable", "RAW", 403, null)));
@@ -369,7 +369,7 @@ describe("M-me6: the ?to_user pin", () => {
 
   it("signed out: a link to sign in and come back", () => {
     state.session = "unauthenticated";
-    state.params = new URLSearchParams("to_user=42");
+    state.params = new URLSearchParams("to_handle=pinned");
     wrap(<NewMessagePage />);
     const link = screen.getByRole("link", { name: "Sign in" });
     expect(link).toHaveAttribute("href", "/login?callbackUrl=%2Fmessages%2Fnew");

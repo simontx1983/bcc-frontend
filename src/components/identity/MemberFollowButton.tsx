@@ -18,7 +18,9 @@
  * `look`: "compact" (the default) in the author card's tight row; "button"
  * in a detail header, where it takes the button roles (UI audit A9): the
  * secondary role to watch, the quiet role once watching, dimmed by
- * BUTTON_LOCKED while the state is unknown.
+ * BUTTON_LOCKED while the state is unknown. There the button is an item of
+ * the header's row and its notes are `<p>`s, which the row puts under itself
+ * (DetailLayout, HEADER_ACTIONS); the author card keeps its wrapper.
  */
 
 import { useSession } from "next-auth/react";
@@ -72,11 +74,14 @@ export function MemberFollowButton({
   // profile is still loading (undefined) it just waits, quietly disabled.
   const showReason = watch.unknown && viewerIsWatching === null;
 
-  // Same shape as AuthorVouchButton's card variant, its neighbour in the
-  // AuthorCard row: the caller's className sizes the wrapper, the button
-  // fills it, and the line sits underneath.
-  return (
-    <span className={`flex flex-col gap-1 ${className}`}>
+  const header = look === "button";
+  const Note = header ? "p" : "span";
+  const noteClass = header
+    ? "bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-secondary"
+    : "bcc-mono text-[10px] leading-snug text-[var(--bcc-text-secondary)]";
+
+  const control = (
+    <>
       <button
         type="button"
         onClick={watch.toggle}
@@ -89,7 +94,7 @@ export function MemberFollowButton({
         aria-label={watch.watching ? `Stop watching${who}` : `Watch${who}`}
         title={watch.unknown ? WATCH_UNKNOWN_COPY : undefined}
         className={
-          look === "button"
+          header
             ? buttonRoleClass(watch.watching ? "quiet" : "secondary", showReason)
             : `bcc-btn bcc-btn-sm w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-[0.45] ${watch.watching ? "bcc-btn-ghost" : "bcc-btn-outline"}`
         }
@@ -97,18 +102,21 @@ export function MemberFollowButton({
         {watch.watching ? FOLLOW_COPY.state : FOLLOW_COPY.cta}
       </button>
       {showReason && (
-        <span id={reasonId} className="bcc-mono text-[10px] leading-snug text-[var(--bcc-text-secondary)]">
+        <Note id={reasonId} className={noteClass}>
           {WATCH_UNKNOWN_COPY}
-        </span>
+        </Note>
       )}
       {watch.error !== null && (
-        <span
-          role="status"
-          className="bcc-mono text-[10px] leading-snug text-[var(--bcc-text-secondary)]"
-        >
+        <Note role="status" className={noteClass}>
           {watch.error}
-        </span>
+        </Note>
       )}
-    </span>
+    </>
   );
+  if (header) return control;
+
+  // Same shape as AuthorVouchButton's card variant, its neighbour in the
+  // AuthorCard row: the caller's className sizes the wrapper, the button
+  // fills it, and the line sits underneath.
+  return <span className={`flex flex-col gap-1 ${className}`}>{control}</span>;
 }

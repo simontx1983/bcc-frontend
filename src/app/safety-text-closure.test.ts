@@ -233,7 +233,8 @@ describe("#205 — fixed grounds pin the tokens", () => {
         expect(tag, `${f}:${i + 1}`).toMatch(/\bbcc-paper-ground\b/);
       });
     }
-    expect(sites).toBeGreaterThanOrEqual(3);
+    // None left: the last ones moved to the theme panel.
+    expect(sites).toBe(0);
   });
 });
 
@@ -404,10 +405,11 @@ describe("#205 — control: the scanners find planted offenders", () => {
  */
 const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/app/(main)/(app)/communities/new/page.tsx": 1,
-  "src/app/(main)/(app)/communities/page.tsx": 1,
   "src/app/(main)/(app)/messages/new/page.tsx": 4,
   "src/components/admin/ModerationQueue.tsx": 1,
   "src/components/communities/HallsTabPanel.tsx": 1,
+  // /communities' failed-list line, now shared with Explore's group tabs.
+  "src/components/communities/GroupListResults.tsx": 1,
   "src/components/admin/UndoToast.tsx": 1,
   "src/components/announcements/AnnouncementComments.tsx": 1,
   "src/components/announcements/AnnouncementComposer.tsx": 1,

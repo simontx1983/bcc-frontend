@@ -73,8 +73,15 @@ describe("one search opt-out", () => {
 
   it("the profile-prefs switch is the one control, with the agreed copy, saved with its section", () => {
     render(<ProfilePrefsSection />);
-    const box = screen.getByRole("checkbox", { name: /Hide me from member search and the directory/ });
-    expect(screen.getByText("Direct profile links still work.")).toBeInTheDocument();
+    const box = screen.getByRole("checkbox", {
+      name: /Hide me from member search and the directory, and keep my profile and post pages off Google/,
+    });
+    expect(
+      screen.getByText(
+        "Direct links to your profile and posts still work. Pages already on Google can take a few weeks to drop out. " +
+          "Your name and posts can still show on other pages, like the home page, hashtag pages, groups, comments and member lists.",
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(box);
     fireEvent.click(screen.getByRole("button", { name: /save preferences/i }));
     expect(prefsMutate).toHaveBeenCalledWith({ hide_from_search: true });

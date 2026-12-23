@@ -156,7 +156,7 @@ function ConflictState({ data }: { data: AdminValidatorPageRelationships }) {
           {data.conflict_users.map(({ user, verification }) => (
             <li
               key={user.user_id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-bcc-border px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-bcc-lg border border-bcc-border px-3 py-2"
             >
               <AdminUserChip user={user} />
               <span className="bcc-mono text-[10px] tracking-[0.16em] text-bcc-text-secondary">

@@ -11,15 +11,25 @@
  * All data widgets are wired to live endpoints (Newest → useMembers
  * default sort = recently joined, public; Trending → useTrendingHashtags;
  * Suggested → useSuggestedMembers, auth-only).
+ *
+ * Newest and Trending take the (app) layout's seeds (right-rail-seed):
+ * promises of the server's reads, read here with `use()` inside each
+ * widget's own Suspense, so a widget waits only for its own seed and shows
+ * its usual skeleton meanwhile. A seed that resolves to `undefined` (failed,
+ * slow, or none passed, as from the (detail) layout) leaves the widget
+ * loading in the browser as before, and so does one that rejects
+ * (SeedFailOpen).
  */
 
-import { useCallback, useState } from "react";
+import { Suspense, use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
 import { Avatar } from "@/components/identity/Avatar";
 import { AvatarHovercard } from "@/components/identity/AvatarHovercard";
+import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { NEWEST_MEMBERS_COUNT, type RightRailSeeds } from "@/components/layout/right-rail-seed";
 import { useMembers } from "@/hooks/useMembers";
 import { useTrendingHashtags } from "@/hooks/useTrendingHashtags";
 import { useSuggestedMembers } from "@/hooks/useSuggestedMembers";
@@ -29,15 +39,23 @@ import type { SuggestedMember, WatchingFollowSource } from "@/lib/api/types";
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function RightSidebar() {
+export function RightSidebar({ trendingSeed, newestSeed }: RightRailSeeds = {}) {
   return (
     <div className="bcc-sidebar-inner">
 
       {/* ── Newest members ── */}
-      <NewestMembersWidget />
+      <SeedFailOpen fallback={<NewestMembersWidget seed={undefined} />}>
+        <Suspense fallback={<NewestMembersSkeleton />}>
+          <NewestMembersWidget seed={newestSeed} />
+        </Suspense>
+      </SeedFailOpen>
 
       {/* ── Trending hashtags ── */}
-      <TrendingWidget />
+      <SeedFailOpen fallback={<TrendingWidget seed={undefined} />}>
+        <Suspense fallback={<TrendingSkeleton />}>
+          <TrendingWidget seed={trendingSeed} />
+        </Suspense>
+      </SeedFailOpen>
 
       {/* ── Suggested members ── */}
       <SuggestedWidget />
@@ -55,21 +73,29 @@ export function RightSidebar() {
 // client ranking). loading → skeleton rows; error/empty → render nothing
 // (hides gracefully, like the other widgets). Replaced the fabricated
 // "Top Directories" stub.
+//
+// The seed is the server's ANONYMOUS read, and /members answers per viewer,
+// so it is used only while the viewer is signed out. A signed-in viewer
+// reads their own list as before, and their seed is never awaited.
 
-const NEWEST_COUNT = 5;
+function NewestMembersSkeleton() {
+  return (
+    <div className="bcc-widget">
+      <div className="bcc-widget-head">Newest Members</div>
+      <div className="bcc-widget-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <Skeleton className="h-9" count={3} />
+      </div>
+    </div>
+  );
+}
 
-function NewestMembersWidget() {
-  const { data, isLoading, isError } = useMembers({ page: 1, perPage: NEWEST_COUNT });
+function NewestMembersWidget({ seed }: { seed: RightRailSeeds["newestSeed"] }) {
+  const { status } = useSession();
+  const anonSeed = seed !== undefined && status === "unauthenticated" ? use(seed) : undefined;
+  const { data, isLoading, isError } = useMembers({ page: 1, perPage: NEWEST_MEMBERS_COUNT, seed: anonSeed });
 
   if (isLoading) {
-    return (
-      <div className="bcc-widget">
-        <div className="bcc-widget-head">Newest Members</div>
-        <div className="bcc-widget-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <Skeleton className="h-9" count={3} />
-        </div>
-      </div>
-    );
+    return <NewestMembersSkeleton />;
   }
 
   const members = data?.items ?? [];
@@ -123,21 +149,27 @@ function NewestMembersWidget() {
 // render in server order (no client-side ranking). On loading: two
 // muted skeleton chips (reduced-motion safe via SKELETON_CLASS). On
 // error or empty result: render nothing — the widget hides gracefully
-// rather than showing an empty frame or a placeholder count.
+// rather than showing an empty frame or a placeholder count. The seed is
+// used for every viewer: the list keeps no per-viewer state.
 
-function TrendingWidget() {
-  const { data, isLoading, isError } = useTrendingHashtags();
+function TrendingSkeleton() {
+  return (
+    <div className="bcc-widget">
+      <div className="bcc-widget-head">Trending</div>
+      <div className="bcc-hashtag-cloud">
+        <Skeleton className="h-6 w-20" count={4} />
+      </div>
+    </div>
+  );
+}
+
+function TrendingWidget({ seed }: { seed: RightRailSeeds["trendingSeed"] }) {
+  const resolved = seed !== undefined ? use(seed) : undefined;
+  const { data, isLoading, isError } = useTrendingHashtags(resolved);
   const tags = data?.items ?? [];
 
   if (isLoading) {
-    return (
-      <div className="bcc-widget">
-        <div className="bcc-widget-head">Trending</div>
-        <div className="bcc-hashtag-cloud">
-          <Skeleton className="h-6 w-20" count={4} />
-        </div>
-      </div>
-    );
+    return <TrendingSkeleton />;
   }
 
   if (isError || tags.length === 0) {

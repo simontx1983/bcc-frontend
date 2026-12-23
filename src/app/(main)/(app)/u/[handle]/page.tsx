@@ -54,25 +54,29 @@ import { FileRail } from "@/components/layout/FileRail";
 import { MemberDetailHeader } from "@/components/profile/MemberDetailHeader";
 import { ProfileTabs } from "@/components/profile/ProfileTabs";
 import { StructuredData } from "@/components/seo/StructuredData";
+import { SeedUserQuery } from "@/components/system/SeedUserQuery";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { authOptions } from "@/lib/auth";
+import { SEED_DEADLINE_MS, withinDeadline } from "@/lib/api/anon-seed";
 import { tokenFromSession } from "@/lib/api/client";
 import { isProfilePrivate } from "@/lib/api/errors";
 import { getMeReliability } from "@/lib/api/me-reliability-endpoints";
 import { getUser } from "@/lib/api/user-endpoints";
 import {
-  getAttestationRosterAnon,
+  getAttestationRosterAnonSeed,
   PROFILE_ROSTER_PARAMS,
 } from "@/lib/api/attestations-endpoints";
+import { getUserActivityAnonSeed } from "@/lib/api/user-activity-endpoints";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
+import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
-import { metaDescription } from "@/lib/seo/meta-description";
+import { memberDescription, memberTitle } from "@/lib/profile/member-search-text";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { formatJoinDate, presentationName, presentationTitle, stripUnshowable } from "@/lib/format";
+import { formatJoinDate, presentationName, stripUnshowable } from "@/lib/format";
 import {
   BccApiError,
   type MemberProfile,
@@ -133,17 +137,8 @@ export async function generateMetadata({
     };
   }
 
-  const name = presentationTitle(profile);
-  const handleSuffix = profile.handle.includes("@")
-    ? ""
-    : ` (@${profile.handle})`;
-  const title = `${name}${handleSuffix}`;
-
-  const bio = profile.bio.trim();
-  const description =
-    bio !== ""
-      ? metaDescription(bio)
-      : `${name}, a member on the Floor: trust, identity, and reputation in crypto.`;
+  const title = memberTitle(profile);
+  const description = memberDescription(profile);
 
   const canonical = `/u/${encodeURIComponent(profile.handle)}`;
 
@@ -165,7 +160,8 @@ export async function generateMetadata({
     isIndexableEnvironment() && profileIsIndexable(profile);
 
   return {
-    title,
+    // Whole: it names the site, so the root template must not add it again.
+    title: { absolute: title },
     description,
     alternates: { canonical },
     ...(indexable ? {} : { robots: { index: false, follow: false } }),
@@ -190,6 +186,9 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   const token = tokenFromSession(session);
 
   let profile: MemberProfile;
+  // When the read started: the stamp the owner's own copy carries into the
+  // browser's cache (SeedUserQuery, below).
+  const readAt = Date.now();
   try {
     // Anon visitors (token === null) share a 60s Data-Cache entry for the
     // public view-model; authed reads stay uncached (personalized).
@@ -243,6 +242,16 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   const isOwner =
     session !== null && session.user.handle === profile.handle;
 
+  // The owner's own profile, read above with their own token, also goes to
+  // the browser's cache, so the header and side menu don't read it again
+  // (`users/{me}`). Only a read made WITH the token: without one the server
+  // returned the public view. Never for anyone else's profile. The retired-
+  // handle redirect has already run, so the handle is the current one.
+  const ownSeed =
+    isOwner && session !== null && token !== null
+      ? { handle: session.user.handle, profile, readAt }
+      : null;
+
   // The member's About page, from the viewed handle. (The owner's Edit
   // profile link is built the same way, in MemberDetailHeader.)
   const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
@@ -270,24 +279,47 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
   //
   // Failure is non-fatal by design: the roster is decoration on a page whose
   // subject is the operator. A roster outage must not 500 the profile, so the
-  // seed simply stays undefined and the panel fetches as it always did.
-  let rosterSeed: RosterSeed | undefined;
+  // read never rejects (`withinDeadline`): a failed read resolves to
+  // undefined and the panel fetches as it always did.
+  //
+  // Started here and NOT awaited: the page streams without it, and the
+  // roster waits for it in its own Suspense (BackingPanel). A slow read
+  // delays only the roster, and by at most SEED_DEADLINE_MS; past that the
+  // browser reads instead, while the server's read runs on and fills the
+  // shared copy for the next visitor.
+  let rosterSeed: Promise<RosterSeed | undefined> | undefined;
   if (session === null && requested["tab"] === "backing") {
-    try {
-      const fetchedAt = Date.now();
-      const data = await getAttestationRosterAnon(
-        "user_profile",
-        profile.user_id,
-        PROFILE_ROSTER_PARAMS,
-        ANON_SSR_REVALIDATE_SECONDS,
-      );
-      // The real read time, not now: initialData alone would restart the
-      // hook 30s staleTime on the client and let a cached-60s payload look
-      // permanently fresh.
-      rosterSeed = { data, updatedAt: fetchedAt };
-    } catch {
-      rosterSeed = undefined;
-    }
+    // The seed carries when the shared copy was read and how old it is
+    // (`lib/api/anon-seed`): initialData alone would restart the hook's
+    // staleTime on the client and let a shared copy look fresh.
+    rosterSeed = withinDeadline(
+      () =>
+        getAttestationRosterAnonSeed(
+          "user_profile",
+          profile.user_id,
+          PROFILE_ROSTER_PARAMS,
+          ANON_SSR_REVALIDATE_SECONDS,
+        ),
+      SEED_DEADLINE_MS,
+    );
+  }
+
+  // Activity is where every visitor lands, so a signed-out visit to it
+  // carries the wall's first page too: the same token-less shared read, and
+  // only for viewers who are themselves anonymous, for the same two reasons
+  // as the roster above. A wall a guest may not read is refused by the
+  // server, so there is no seed; on that or any other failure the panel
+  // reads in the browser as it always did. Not awaited either: the wall
+  // waits for it in its own Suspense (ActivityPanel), as the roster does.
+  let activitySeed: Promise<UserActivitySeed | undefined> | undefined;
+  if (
+    session === null &&
+    (requested["tab"] === undefined || requested["tab"] === "activity")
+  ) {
+    activitySeed = withinDeadline(
+      () => getUserActivityAnonSeed(profile.handle, ANON_SSR_REVALIDATE_SECONDS),
+      SEED_DEADLINE_MS,
+    );
   }
 
   // §J page title — centralized in presentationName() so email-shaped
@@ -332,6 +364,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
 
   return (
     <div className="pb-24">
+      {ownSeed !== null && <SeedUserQuery {...ownSeed} />}
       {jsonLd !== null && (
         // Pre-escaped by serializeJsonLd: every <, >, & and line separator
         // is already a \uXXXX sequence, so no literal closing script tag
@@ -428,6 +461,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               receivedCount={profile.counts.reviews_received}
               writtenCount={profile.counts.reviews_written}
               {...(rosterSeed !== undefined ? { rosterSeed } : {})}
+              {...(activitySeed !== undefined ? { activitySeed } : {})}
               // Owner-only Account tab needs the signed-in address for the
               // change-email form. Forwarded only to the owner.
               viewerEmail={

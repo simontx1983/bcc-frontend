@@ -169,7 +169,7 @@ export function ReportModal({
           <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
           <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
             {submittedState === "existing"
-              ? "ALREADY ON FILE"
+              ? "ALREADY REPORTED"
               : "REPORT SUBMITTED"}
           </p>
         </div>
@@ -240,7 +240,7 @@ export function ReportModal({
                   ? "What's wrong with this post?"
                   : "Add context if it helps."
               }
-              className="bcc-mono w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
+              className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
             />
             <span
               className={

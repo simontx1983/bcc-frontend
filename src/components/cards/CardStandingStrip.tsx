@@ -35,7 +35,6 @@
  * broken in the meantime.
  */
 
-import { scoreIsUnscored } from "@/components/cards/card-face-stats";
 import { holdingRequirement } from "@/components/cards/community-access";
 import { standingAlarm } from "@/components/cards/standing-alarm";
 import type { Card, ReputationTier } from "@/lib/api/types";
@@ -95,16 +94,12 @@ const TIER_FACT_DOT: Partial<Record<ReputationTier, string>> = {
 /**
  * Shared guard: the server's tier label on a non-member card, or null.
  *
- * Null too while nothing has moved the card's score (`score_state:
- * "unscored"`, the same scoreIsUnscored the stats row reads). Its tier is
- * then only the starting tier, and "NEUTRAL" under "No score yet" reads
- * like a verdict (Phillip, 2026-12-03). Both rungs go: a tier warning
- * can't come from a score that doesn't exist yet. Real alarms (T1) are
- * not tier rows and still show.
+ * The tier shows from the start, an unscored page included (Phillip,
+ * 2026-12-15): the number it sits beside is the server's, so the pair reads
+ * as one. Real alarms (T1) are not tier rows and show either way.
  */
 function entityTierLabel(card: Card): string | null {
   if (card.card_kind === "member") return null;
-  if (scoreIsUnscored(card)) return null;
   const label = card.reputation_tier_label;
   return label !== null && label !== "" ? label : null;
 }
@@ -220,6 +215,28 @@ function resolveIdentity(card: Card, kindColor: string): StandingRow | null {
   return null;
 }
 
+/** The strip's first-match-wins row, shared by the render and the predicate below. */
+function resolveLeadRow(card: Card, kindColor: string): StandingRow | null {
+  return (
+    resolveAlarm(card) ??
+    resolveTierWarning(card) ??
+    resolveBarrier(card) ??
+    resolveNetwork(card) ??
+    resolveIdentity(card, kindColor) ??
+    resolveTierFact(card)
+  );
+}
+
+/**
+ * True when the strip is the one saying the holding requirement
+ * ("Requires 1 NFT"). The back's collection block says it itself whenever
+ * this is false, so the card says it exactly once: an alarm or tier warning
+ * outranks the barrier row, and a member sees no barrier at all.
+ */
+export function standingStripShowsRequirement(card: Card): boolean {
+  return resolveLeadRow(card, "")?.tone === "barrier";
+}
+
 export function CardStandingStrip({
   card,
   kindColor,
@@ -232,13 +249,7 @@ export function CardStandingStrip({
   flipped: boolean;
   onFlip: () => void;
 }) {
-  const row =
-    resolveAlarm(card) ??
-    resolveTierWarning(card) ??
-    resolveBarrier(card) ??
-    resolveNetwork(card) ??
-    resolveIdentity(card, kindColor) ??
-    resolveTierFact(card);
+  const row = resolveLeadRow(card, kindColor);
 
   return (
     <div className="bcc-card-standing">

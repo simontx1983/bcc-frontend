@@ -41,6 +41,7 @@ function walk(dir: string, pattern: RegExp): string[] {
 
 const PAGE = read("src/app/(main)/(app)/u/[handle]/page.tsx");
 const HOOK = read("src/hooks/useAttestationRoster.ts");
+const SEED = read("src/lib/api/anon-seed.ts");
 const ENDPOINTS = read("src/lib/api/attestations-endpoints.ts");
 const ROSTER = read("src/components/profile/AttestationRoster.tsx");
 const LAYOUT = read("src/app/layout.tsx");
@@ -52,13 +53,13 @@ describe("server-rendered Backing deep links — seed correctness", () => {
     // Handing it to an authed viewer would show them a cache-shared payload
     // in place of their own.
     expect(PAGE).toContain('if (session === null && requested["tab"] === "backing") {');
-    expect(PAGE).toContain("getAttestationRosterAnon(");
+    expect(PAGE).toContain("getAttestationRosterAnonSeed(");
   });
 
   it("passes no token to the shared-cache read", () => {
     // There is deliberately no token parameter to get wrong.
-    expect(ENDPOINTS).toMatch(/export function getAttestationRosterAnon\(/);
-    const fn = ENDPOINTS.slice(ENDPOINTS.indexOf("getAttestationRosterAnon("));
+    expect(ENDPOINTS).toMatch(/export function getAttestationRosterAnonSeed\(/);
+    const fn = ENDPOINTS.slice(ENDPOINTS.indexOf("getAttestationRosterAnonSeed("));
     expect(fn.slice(0, fn.indexOf("}"))).not.toContain("token");
   });
 
@@ -80,26 +81,35 @@ describe("server-rendered Backing deep links — seed correctness", () => {
     // initialData alone tells React Query the data is fresh as of NOW, so the
     // 30s staleTime restarts on the client and a 60s-cached payload can look
     // permanently fresh.
-    expect(HOOK).toContain("initialData: seed.data");
-    expect(HOOK).toContain("initialDataUpdatedAt: seed.updatedAt");
-    // The timestamp is taken BEFORE the await, so it is the real read time.
-    expect(PAGE).toMatch(/const fetchedAt = Date\.now\(\);[\s\S]{0,400}?await getAttestationRosterAnon/);
+    // The seed is the shared copy with its read time and age
+    // (lib/api/anon-seed); anon-seed.test.ts and anon-read-cache.test.ts pin
+    // the values.
+    expect(HOOK).toContain("...anonSeedQueryOptions(seed)");
+    expect(SEED).toContain("initialData: seed.data");
+    expect(SEED).toContain("initialDataUpdatedAt: () => seedUpdatedAt(seed)");
+    expect(PAGE).toMatch(/rosterSeed = withinDeadline\(\s*\(\) =>\s*getAttestationRosterAnonSeed\(/);
   });
 
-  it("keeps the existing 30s stale time rather than inventing one", () => {
+  it("an unseeded roster keeps the hook's 30 s stale time (a seed uses its own 60 s window)", () => {
     expect(HOOK).toContain("staleTime: STALE_TIME_MS");
   });
 
-  it("a roster failure cannot take down the profile", () => {
+  it("a roster failure cannot take down the profile, and a slow one cannot hold it up", () => {
     const block = PAGE.slice(
       PAGE.indexOf("let rosterSeed"),
       PAGE.indexOf("// §J page title"),
     );
-    expect(block).toContain("try {");
-    expect(block).toContain("catch {");
-    expect(block).toContain("rosterSeed = undefined;");
-    // No rethrow, no notFound() — the panel just fetches client-side.
-    expect(block).not.toContain("throw");
+    // Both seed reads are bounded and never reject: a failure, or a read
+    // past the deadline, is `undefined` (anon-seed.test.ts pins
+    // withinDeadline), and the panel fetches client-side.
+    expect(code(block).match(/withinDeadline\(/g)).toHaveLength(2);
+    expect(code(block).match(/SEED_DEADLINE_MS/g)).toHaveLength(2);
+    // No rethrow, no notFound().
+    expect(code(block)).not.toContain("throw");
+    // Not awaited: the page streams without them, and each panel waits in
+    // its own Suspense (recovery-nudge-mount.test.tsx renders the page with
+    // a read that never answers).
+    expect(code(block)).not.toContain("await");
   });
 
   it("does not server-render owner-only panels", () => {

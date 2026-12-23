@@ -47,7 +47,7 @@ export default async function MemberReviewsPage({ params }: PageProps) {
         Reviews of {name}
       </h1>
       <div className="mt-6">
-        <CardReviewsPanel kind="user_profile" cardId={profile.user_id} cardName={name} />
+        <CardReviewsPanel kind="user_profile" cardId={profile.user_id} cardName={name} isSelf={load.isOwner} />
       </div>
       <ScrollToHashOnArrival />
     </div>

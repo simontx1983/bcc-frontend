@@ -48,7 +48,7 @@ function stub(name: string) {
 }
 
 // Everything but the layout, the real crest and the real tab strip is a marker.
-vi.mock("@/components/announcements/AnnouncementsTopSection", () => ({ AnnouncementsTopSection: stub("atop") }));
+vi.mock("@/components/announcements/AnnouncementsSection", () => ({ AnnouncementsSection: stub("atop") }));
 vi.mock("@/components/announcements/AnnouncementsPanel", () => ({ AnnouncementsPanel: stub("apanel") }));
 // The rail stays a marker; its last `subject` is kept for the handle checks.
 const rail = vi.hoisted(() => ({ subject: null as string | null }));
@@ -227,7 +227,7 @@ describe("2. the header", () => {
     expect(within(header).queryByText("Unclaimed")).toBeNull();
   });
 
-  it("Watch and Message share a row; the Vouch cluster takes its own row below them", () => {
+  it("Watch, Message and the Vouch cluster share the header's one row, in that order", () => {
     renderPage(card());
     const header = screen.getByRole("banner");
     const watch = within(header).getByRole("button", { name: "Watch" });
@@ -235,17 +235,18 @@ describe("2. the header", () => {
     const cluster = within(header).getByTestId("attestation-cluster");
     expect(watch.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(message.compareDocumentPosition(cluster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // basis-full breaks the header's wrapping action row, so the two-column
-    // cluster never sits inline beside Watch.
-    expect(cluster.parentElement?.className.split(" ")).toContain("basis-full");
-    expect(watch.parentElement).toBe(cluster.parentElement?.parentElement);
+    const row = watch.closest("[data-header-actions]");
+    expect(row).not.toBeNull();
+    for (const item of [watch, message, cluster]) expect(item.parentElement).toBe(row);
   });
 
   it("the card's four counts, two across on a phone", () => {
     const { container } = renderPage(card());
     const labels = Array.from(container.querySelectorAll("header dl dt")).map((dt) => dt.textContent);
     expect(labels).toEqual(["Trust", "Reviews", "Vouches", "Watchers"]);
-    expect(container.querySelector("header dl")?.className).toContain("grid-cols-2 sm:grid-cols-4");
+    expect(container.querySelector("header dl")?.className).toContain(
+      "grid-cols-[repeat(2,minmax(0,8.75rem))] sm:grid-cols-[repeat(4,minmax(0,8.75rem))]",
+    );
   });
 
   it("an active trust warning: a chip on phones that jumps to Standing (the project owner, 2026-12-02)", () => {
@@ -258,14 +259,14 @@ describe("2. the header", () => {
     expect(document.getElementById("standing")).toBe(screen.getByRole("region", { name: "Standing" }));
   });
 
-  it("a jailed validator's chip jumps to Facts, the block that says Jailed (Standing never does)", () => {
+  it("a locked-out validator's chip jumps to Facts, the block that says Locked out (Standing never does)", () => {
     renderPage(card({ onchain_signals: { ...SIGNALS, status: "jailed" }, flags: [] }));
-    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Jailed on-chain: see Facts" });
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Locked out by its network: see Facts" });
     expect(chip).toHaveAttribute("href", "#facts");
-    expect(chip.textContent).toBe("Jailed on-chain");
+    expect(chip.textContent).toBe("Locked out by its network");
     const facts = screen.getByRole("region", { name: "Facts" });
     expect(document.getElementById("facts")).toBe(facts);
-    expect(within(facts).getByText("Jailed")).toBeInTheDocument();
+    expect(within(facts).getByText("Locked out")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Standing" })).queryByText(/jailed/i)).toBeNull();
   });
 
@@ -330,7 +331,7 @@ describe("4. the side column", () => {
     const facts = screen.getByRole("region", { name: "Facts" });
     const text = facts.textContent ?? "";
     for (const fact of ["Active", "5.00%", "#12", "340"]) expect(text).toContain(fact);
-    expect(text).not.toMatch(/Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
+    expect(text).not.toMatch(/(Total|Self) Stake|1\.5M|25K|SYNCED|2026|Uptime|Chain|trusted/i);
   });
 
   it("no About block for an empty bio; no Facts for a page with no on-chain data", () => {
@@ -360,6 +361,20 @@ describe("5. tabs", () => {
     renderPage(card({ delegator_group: { ...empty, unavailable_reason: "Not open yet." } }));
     fireEvent.click(screen.getByRole("tab", { name: "Delegators" }));
     expect(screen.getByTestId("delegators")).toBeInTheDocument();
+  });
+
+  it("the On-chain tab holds the on-chain block, and no tab without the data", () => {
+    renderPage(card());
+    fireEvent.click(screen.getByRole("tab", { name: "On-chain" }));
+    const panel = screen.getByRole("tabpanel");
+    // The figures Facts does not show (SIGNALS: total stake, self stake). Its
+    // figure has no block counts, so no block figure shows.
+    expect(within(panel).queryByText(/^BLOCKS /)).toBeNull();
+    expect(within(panel).getByText("TOTAL STAKE")).toBeInTheDocument();
+    expect(within(panel).getByText("SELF STAKE")).toBeInTheDocument();
+    cleanup();
+    renderPage(card({ onchain_signals: null }));
+    expect(screen.queryByRole("tab", { name: "On-chain" })).toBeNull();
   });
 
   it("Gallery only when the creator route passes one", () => {

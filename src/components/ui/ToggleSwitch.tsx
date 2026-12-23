@@ -19,6 +19,8 @@
  * The pill is a 24px-tall `rounded-full` (= the Figma radius 12).
  */
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+
 export interface ToggleSwitchProps {
   /** Accessible name. For `pill`, also the visible text. */
   label: string;
@@ -82,7 +84,7 @@ export function ToggleSwitch({
       disabled={pending}
       onClick={() => onChange(!value)}
       className={
-        "relative inline-flex h-7 w-12 flex-shrink-0 items-center border-2 transition disabled:opacity-60 " +
+        `inline-flex h-7 w-12 flex-shrink-0 items-center border-2 transition disabled:opacity-60 ${HIT_AREA_44} ` +
         (value
           ? "border-bcc-accent-dark bg-bcc-accent-dark"
           : "border-bcc-border bg-bcc-surface-hover")

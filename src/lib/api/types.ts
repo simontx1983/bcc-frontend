@@ -580,7 +580,18 @@ export type ValidatorOnchainStatus = "active" | "inactive" | "jailed" | "unknown
  */
 export interface OnchainSignals {
   status: ValidatorOnchainStatus;
+  /**
+   * A 0..1 ratio. On Cosmos it is the share of blocks signed, rounded down;
+   * on NEAR, of expected blocks produced; null elsewhere.
+   */
   uptime_30d: number | null;
+  /**
+   * Cosmos only: how many blocks `uptime_30d` was measured over and how many
+   * were missed. Both null on every other chain. Optional only because a
+   * server before them omits them.
+   */
+  uptime_window_blocks?: number | null;
+  uptime_missed_blocks?: number | null;
   commission_rate: number | null;
   voting_power_rank: number | null;
   total_stake: string | null;
@@ -588,6 +599,27 @@ export interface OnchainSignals {
   delegator_count: number | null;
   jailed_count: number | null;
   last_fetched_at: string | null;
+  /**
+   * Contract §3.2: the chain these figures belong to, on every validator card
+   * (claimed pages and list cards too). On a page backed by several chains it
+   * is the one they were read from. Null when the server has no slug for it;
+   * absent from a backend before the field.
+   */
+  chain?: { slug: string; name: string } | null;
+}
+
+export interface ChainStopped {
+  reason: "listed_as_shut_down" | "stopped_by_team";
+  year: number | null;
+}
+
+/** Stored text, entities and all: decode before showing, never as markup. */
+export interface CardOperatorProfile {
+  brand_name: string;
+  bio: string;
+  website_url: string;
+  socials: { x: string; discord: string; telegram: string };
+  logo_url: string | null;
 }
 
 export interface Card {
@@ -657,6 +689,12 @@ export interface Card {
    *   - member → wp_users.description
    */
   bio: string;
+  /**
+   * What a validator's operator wrote about themselves (contract §3.2).
+   * null on other kinds, on a page without one verified operator, and when
+   * nothing is saved or the server is hiding it. Absent on older backends.
+   */
+  operator_profile?: CardOperatorProfile | null;
   trust_score: number;
   /**
    * Has anything ever MOVED `trust_score`? (contract v1.NEXT, §3.2)
@@ -706,9 +744,10 @@ export interface Card {
    * different answers: no such state, could not tell, and nothing has moved
    * the score.
    *
-   * ℹ TYPES ONLY in this change — nothing renders it yet. The "Untested"
-   * rendering lands in a follow-up once the plugin release is out, so the
-   * type can be relied on before any component reads it.
+   * ℹ Read through `scoreIsUnscored` (components/cards/card-face-stats.ts)
+   * for ONE purpose: GOOD STANDING / UNDER REVIEW stays hidden while the
+   * answer is `"unscored"`. Every kind prints the server's number and tier
+   * whatever this says (Phillip, 2026-12-15).
    *
    * ℹ Card only. `MemberProfile` and `MemberSummary` also carry
    * `trust_score`, and the server does NOT yet emit `score_state` on
@@ -762,6 +801,17 @@ export interface Card {
    */
   kicker?: string;
   rank_label: string | null;
+  /**
+   * Rank redesign Phase 5, the C8 disambiguator, as `MemberProfile.member_state`
+   * has it: `new_member` → the card shows the NEW MEMBER chip (the same one
+   * the profile page shows); `ranked` → the rank chip from `rank_label`.
+   * Sent on every member card (contract §3.1, the server emits it from the
+   * same member-state read as `rank_label`); optional only because entity
+   * cards never carry it and an older backend omits it. ABSENT means "no
+   * information": never read it as "new member", and never work "new member"
+   * out of a null `rank_label`, which also means "no data".
+   */
+  member_state?: MemberState;
   is_in_good_standing: boolean;
   flags: string[];
   /** §N8 — true when an operator/creator has verified the page. */
@@ -795,6 +845,28 @@ export interface Card {
    * conventions (mirrors `reputation_score?` / `attestation_summary?`).
    */
   onchain_signals?: OnchainSignals | null;
+
+  /**
+   * v1.294, SINGLE validator card only: the validator's network. For a
+   * stopped network it is named even where the chain record is gone. Absent
+   * on list reads and on an older backend.
+   */
+  chain?: { slug: string; name: string } | null;
+
+  /**
+   * v1.NEXT (stopped networks): the validator's network has stopped for
+   * good, so no chain figure is current. SINGLE validator card only;
+   * `null` on a running network. Optional: absent on list reads and on an
+   * older backend.
+   */
+  chain_stopped?: ChainStopped | null;
+  /**
+   * v1.294, SINGLE validator and project cards only: whether a search engine
+   * may index the page. Only an exact `false` is an instruction; `null` (the
+   * server's read failed) and an absent key (list reads, older backend) say
+   * nothing.
+   */
+  indexable?: boolean | null;
   /**
    * §D2 — true when the current viewer has already cast a review on
    * this page. Drives ReviewCallout's "WRITE A REVIEW" → "REMOVE
@@ -875,7 +947,7 @@ export interface Card {
    * feature gate** — no client flag, no environment variable.
    *
    * Absent on every backend shipping today (the feature is bcc-trust
-   * A2/A3/A5, unstarted), so the Announcements tab, the composer and the
+   * A2/A3/A5, unstarted), so the Announcements section, the composer and the
    * detail route all render nothing. That is the designed state, not a
    * degraded one: same additive-optional convention as `messaging?` /
    * `onchain_signals?`, and the reason this slice is safe to ship ahead
@@ -1429,6 +1501,12 @@ export interface FeedSocialProof {
 }
 
 export interface FeedItem {
+  /**
+   * Whether a search engine may index this post's page. Sent by the
+   * single-post read only (`GET /feed/{id}`), never by a list feed.
+   * Read it through `postIsIndexable()`.
+   */
+  indexable?: boolean;
   id: string;
   post_kind: string;
   external_id: number;
@@ -1728,7 +1806,7 @@ export type DirectoryKind = "validator" | "project" | "creator";
 /**
  * Sort modes accepted by the cards-list endpoint. `self_stake` (bonded
  * self-stake, DESC) is validator-only — meaningful on Explore ▸ Validators
- * (`/explore`), where every result is a validator.
+ * (`/explore/validators`), where every result is a validator.
  */
 export type DirectorySort =
   | "trust"
@@ -1787,6 +1865,8 @@ export interface CardsListQueryParams {
 export interface CardsListPagination {
   page: number;
   per_page: number;
+  /** How many cards match the filters, across all pages. */
+  total: number;
   total_pages: number;
   has_more: boolean;
 }
@@ -2336,8 +2416,11 @@ export interface HallItem {
    * somewhere worth opening — and that is true on day one because the
    * indexers already populated it. `0` when the Hall has no chain or
    * nothing is indexed for it.
+   *
+   * v1.NEXT (stopped networks): `validator_count` is `null` on the Hall of
+   * a network that has stopped: show no figure, never a 0.
    */
-  validator_count: number;
+  validator_count: number | null;
   collection_count: number;
   viewer_membership: HallMembership | null;
   links: {
@@ -2345,7 +2428,7 @@ export interface HallItem {
   };
   /**
    * The Hall's community Card (§3.2.4), from the same builder as the
-   * GET /groups items, so Communities ▸ Halls shows the same card as every
+   * GET /groups items, so Explore ▸ Chain Halls shows the same card as every
    * other list. A chain Hall's card carries a `validators` stat (SA4 sends
    * it after `posts_7d`); a topic Hall's omits it. The card face orders a
    * Hall's row Members · Posts (7d) · Validators itself (CardFrontFace),
@@ -2439,7 +2522,7 @@ export interface ChainProfile {
  *
  * Both previews are capped server-side (6) and ordered by stake /
  * holder count. They are a "worth a look" teaser, NOT a directory —
- * link to `/explore?chain=` and `/cards` for the full lists rather
+ * link to `/explore/validators?chain=` and `/cards` for the full lists rather
  * than paginating here. Empty arrays (never null) when the Hall has no
  * chain or nothing is indexed.
  */
@@ -3109,6 +3192,13 @@ export interface UserAlbumsResponse {
 }
 
 /**
+ * A photo id on the wire: text, or a number from an older server. Read it
+ * with `exactPhotoId()` (lib/api/photo-id), never `Number()`: PeepSo's photo
+ * ids are larger than `Number.MAX_SAFE_INTEGER`.
+ */
+export type WirePhotoId = string | number;
+
+/**
  * One photo row from GET /users/:handle/albums/:id/photos.
  *
  * `photo_url` is `""` when the photo lives on S3 and V1's PHP resolver
@@ -3117,7 +3207,7 @@ export interface UserAlbumsResponse {
  * (rare; only when the post was deleted out from under the album row).
  */
 export interface AlbumPhoto {
-  id: number;
+  id: WirePhotoId;
   photo_url: string;
   source_post: {
     id: number;
@@ -4010,17 +4100,6 @@ export type CreatePostResponse =
  */
 export const PHOTO_ALT_MAX_LENGTH = 500;
 
-/** Hard size cap on uploaded photos (5 MB). Mirrors the server cap. */
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-
-/** Allowed mime types for photo uploads. Mirrors the server allowlist. */
-export const PHOTO_ALLOWED_MIME_TYPES: ReadonlyArray<string> = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-];
-
 /**
  * Multipart photo-post request. Caption is optional (photo-only is a
  * real social use case). Server enforces the same caps.
@@ -4052,7 +4131,7 @@ export interface CreatePhotoPostResponse {
   feed_id: string;
   post_id: number;
   act_id: number;
-  photo_id: number;
+  photo_id: WirePhotoId;
 }
 
 /**
@@ -4145,10 +4224,22 @@ export const MENTIONS_PER_POST_MAX = 10;
  * notification dispatcher fires.
  *
  * Source of truth: `peepso/classes/tags.php` `get_tag_template`.
+ *
+ * The name goes in without round brackets: every parser ends the token at the
+ * first ")", so the rest of "Jane (CEO) Doe" would stay in the text. Only the
+ * id says who is meant (notification and overlay), and the overlay brings the
+ * full name back. The name can't be empty either, or the token isn't read.
  */
 export function buildMentionToken(userId: number, displayName: string): string {
-  return `@peepso_user_${userId}(${displayName})`;
+  const name = displayName.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  return `@peepso_user_${userId}(${name || `member-${userId}`})`;
 }
+
+/**
+ * Reads those tokens: every one in a text, as PeepSo's parser finds them
+ * (peepso/classes/tags.php). Captures the user id and the name literal.
+ */
+export const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
 /**
  * §3.3.12 Mention overlay row.
@@ -6707,6 +6798,17 @@ export type XStatusResponse =
       last_synced: string | null;
     };
 
+/**
+ * POST /x/complete and POST /github/complete (contract §4.25, v1.NEXT).
+ * Bearer required. The request body is `{ ticket }`: a one-time secret
+ * (64 hex) the returning browser received in the URL fragment, sent in the
+ * body only.
+ */
+export interface XCompleteResponse {
+  connected: true;
+  username: string;
+}
+
 /** POST /x/disconnect. */
 export interface XDisconnectResponse {
   disconnected: true;
@@ -6737,6 +6839,11 @@ export type GitHubStatusResponse =
       repos: number;
       orgs: number;
     };
+
+export interface GitHubCompleteResponse {
+  connected: true;
+  username: string;
+}
 
 /** POST /github/disconnect. */
 export interface GitHubDisconnectResponse {
@@ -6812,6 +6919,14 @@ export interface MyWalletsResponse {
      * Optional for deploy skew; absent behaves like `null`.
      */
     has_password?: boolean | null;
+    /**
+     * Is the address on the account confirmed by a code? `true`: confirmed.
+     * `false`: a real address that was never confirmed (a code is pending,
+     * or a legacy account), so the member gets no account notices — Settings
+     * offers "Confirm your email". `null`: nothing to confirm (a placeholder
+     * or no address). Optional for deploy skew; absent behaves like `null`.
+     */
+    email_confirmed?: boolean | null;
   };
 }
 
@@ -8154,24 +8269,31 @@ export type AnnouncementCommentDeniedReason =
  * Additive-optional block on the validator Card view-model.
  *
  * Absent on every backend shipping today. A pre-A2 backend omits it and
- * the frontend hides the Announcements tab, the composer and the detail
+ * the frontend hides the Announcements section, the composer and the detail
  * route — which is the designed behaviour, not a degraded one.
  */
 export interface AnnouncementsBlock {
   capabilities: AnnouncementFeatureCapabilities;
   /**
-   * Does the rotator have anything to show? Its only job is letting
-   * the page reserve the bar's height before the client fetch
-   * resolves — the bar sits at the very top, so inserting it late
-   * displaces the heading and everything beneath it.
+   * Does the rotator have anything to show? The server computes it
+   * through the rotator's own query, so it can't be true where the
+   * rotator is empty. Two jobs:
+   *   - whether a visitor's browser asks for the rotator at all (the
+   *     operator, and an address that asks for the section, always do);
+   *   - reserving the section's height while that read is in flight —
+   *     it sits in the header, above the counts, so inserting it late
+   *     displaces them and everything beneath.
    *
    * ⚠ Present on the DETAIL card only. `getPageCardForList()` runs
-   * once per card and the directory grid never renders the bar, so
+   * once per card and the directory grid never renders the section, so
    * the backend omits it there rather than paying a query per card.
-   * Absent (or false) means reserve nothing — which is correct for
-   * the grid and the right failure mode everywhere else, since most
-   * pages have no announcements and a blank strip on all of them
-   * would be worse than a shift on the few that do.
+   * Absent counts as false.
+   *
+   * ⚠ A wrong false hides a visitor's announcements for that render.
+   * The server answers false when its own read fails, and a signed-out
+   * card is the shared copy, which can be older than its 60 s window
+   * after a quiet spell. Signed-in reads are uncached. It is late or
+   * missing, never wrong: the rotator's own route is not cached.
    */
   has_any?: boolean;
 }

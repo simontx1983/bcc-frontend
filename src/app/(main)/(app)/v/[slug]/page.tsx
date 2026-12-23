@@ -26,7 +26,7 @@ import { tokenFromSession } from "@/lib/api/client";
 import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import {
-  getAttestationRosterAnon,
+  getAttestationRosterAnonSeed,
   PROFILE_ROSTER_PARAMS,
 } from "@/lib/api/attestations-endpoints";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
@@ -79,7 +79,7 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
 
   // A visitor lands on Backing (EntityTabs' default), but the roster fetches
   // client-side and renders its empty-state copy while `data` is undefined —
-  // so a validator WITH attestations said "No attestations on file yet" for
+  // so a validator WITH attestations invited a first vouch for
   // the whole round-trip, and that is what crawlers saw. Read the first page
   // here and seed React Query with it.
   //
@@ -95,17 +95,15 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
   let rosterSeed: RosterSeed | undefined;
   if (session === null) {
     try {
-      const fetchedAt = Date.now();
-      const data = await getAttestationRosterAnon(
+      // The seed carries when the shared copy was read and how old it is
+      // (`lib/api/anon-seed`): initialData alone would restart the hook's
+      // staleTime on the client and let a shared copy look fresh.
+      rosterSeed = await getAttestationRosterAnonSeed(
         "validator_card",
         card.id,
         PROFILE_ROSTER_PARAMS,
         ANON_SSR_REVALIDATE_SECONDS,
       );
-      // The real read time, not now: initialData alone would restart the
-      // hook's 30s staleTime on the client and let a payload cached for 60s
-      // look permanently fresh.
-      rosterSeed = { data, updatedAt: fetchedAt };
     } catch {
       rosterSeed = undefined;
     }
@@ -113,7 +111,7 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
 
   const breadcrumbs = buildBreadcrumbList(appOrigin(), [
     { name: "Home", path: "/" },
-    { name: "Explore", path: "/explore" },
+    { name: "Validators", path: "/explore/validators" },
     {
       name: presentationName({
         display_name: card.name,

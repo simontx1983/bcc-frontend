@@ -5,7 +5,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-import { scrubSentryEvent } from "@/lib/sentry/scrub";
+import { filterErrorEvent, filterTransaction, scrubServerTraceHeader } from "@/lib/sentry/scrub";
 
 Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
@@ -43,6 +43,10 @@ Sentry.init({
 
   // See sentry.server.config.ts: URLs lose their query string and
   // fragment before any event leaves.
-  beforeSend: scrubSentryEvent,
-  beforeSendTransaction: scrubSentryEvent,
+  beforeSend: filterErrorEvent,
+  beforeSendTransaction: filterTransaction,
 });
+
+// See sentry.server.config.ts: the trace header is built outside both hooks.
+// Ask for the client: the edge build's `init` returns none, whatever its type says.
+Sentry.getClient()?.on("createDsc", scrubServerTraceHeader);

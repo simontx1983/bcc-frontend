@@ -3,7 +3,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 import { ROUTE_MOVES } from "./src/lib/route-moves";
-import { buildSecurityHeaders } from "./src/lib/security-headers";
+import { buildCredentialLinkHeaders, buildSecurityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -35,16 +35,17 @@ const nextConfig: NextConfig = {
   // Security headers on every route (finding S5) — see src/lib/security-headers.ts
   // for why frame-ancestors is enforced while the full CSP is report-only.
   async headers() {
+    const env = {
+      dev: process.env.NODE_ENV !== "production",
+      apiUrl: process.env["NEXT_PUBLIC_BCC_API_URL"],
+      posthogHost: process.env["NEXT_PUBLIC_POSTHOG_HOST"],
+      sentryDsn: process.env["NEXT_PUBLIC_SENTRY_DSN"],
+    };
     return [
-      {
-        source: "/:path*",
-        headers: buildSecurityHeaders({
-          dev: process.env.NODE_ENV !== "production",
-          apiUrl: process.env["NEXT_PUBLIC_BCC_API_URL"],
-          posthogHost: process.env["NEXT_PUBLIC_POSTHOG_HOST"],
-          sentryDsn: process.env["NEXT_PUBLIC_SENTRY_DSN"],
-        }),
-      },
+      { source: "/:path*", headers: buildSecurityHeaders(env) },
+      // After the rule above: for the same header key, the last match wins.
+      { source: "/reset-password", headers: buildCredentialLinkHeaders(env) },
+      { source: "/verify-email", headers: buildCredentialLinkHeaders(env) },
     ];
   },
   // Permanent (308) route moves: the retired /settings/* space and the
@@ -84,7 +85,7 @@ export default withSentryConfig(nextConfig, {
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 
-  org: "blue-collar-crypto",
+  org: "blue-collar-crypto-wf",
 
   project: "javascript-nextjs",
 

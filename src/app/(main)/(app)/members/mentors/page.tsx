@@ -21,8 +21,7 @@
  * state rather than mislabeling plain members as mentors.
  */
 
-import type { Route } from "next";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
@@ -30,6 +29,7 @@ import { SectionHeader } from "@/components/layout/SectionHeader";
 import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
+import { StateBox } from "@/components/ui/PanelParts";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
@@ -53,8 +53,17 @@ function mentorsHref(page: number, q: string): string {
   return qs === "" ? "/members/mentors" : `/members/mentors?${qs}`;
 }
 
+/**
+ * Next keeps `useSearchParams` in step with `history.replaceState`, as on
+ * the validator directory. Going through the router instead asked the
+ * server for this page on every search term and page step, though the
+ * page renders in the browser and reads its rows itself.
+ */
+function replaceUrl(href: string): void {
+  window.history.replaceState(null, "", href);
+}
+
 function MentorsPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const urlPage = useMemo(() => {
@@ -81,10 +90,10 @@ function MentorsPageContent() {
     if (localQ === lastUrlQRef.current) return;
     const t = window.setTimeout(() => {
       lastUrlQRef.current = localQ;
-      router.replace(mentorsHref(1, localQ) as Route, { scroll: false });
+      replaceUrl(mentorsHref(1, localQ));
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [localQ, router]);
+  }, [localQ]);
 
   const query = useMembers({
     page: urlPage,
@@ -107,9 +116,7 @@ function MentorsPageContent() {
   }, [query.data]);
 
   const goToPage = (next: number) => {
-    router.replace(mentorsHref(next, urlQ) as Route, {
-      scroll: false,
-    });
+    replaceUrl(mentorsHref(next, urlQ));
   };
 
   // §21.4 — mentor semantics gate on the per-row field, never on the
@@ -126,7 +133,7 @@ function MentorsPageContent() {
 
       <SectionHeader
         eyebrow={MEMBERS_SECTION.eyebrow}
-        title={MEMBERS_SECTION.title}
+        title="Mentors"
         lede={MEMBERS_SECTION.lede}
       />
 
@@ -166,9 +173,8 @@ function MentorsPageContent() {
 
         {query.isError && (
           <>
-            <div className="bcc-paper p-6">
+            <div className="bcc-panel p-6">
               <LoadFailure
-                surface="paper"
                 /* §γ — copy is keyed on err.code; never render err.message. */
                 message={humanizeCode(
                   query.error,
@@ -222,29 +228,23 @@ function MentorsPageContent() {
 
 function MentorsEmpty() {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">QUIET BENCH</p>
-      <h2 className="bcc-stencil text-3xl text-ink">
-        No mentors are listed yet.
-      </h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Veteran members in Trusted standing can list themselves from their
-        profile settings. When they do, they&apos;ll show up here.
-      </p>
-    </div>
+    <StateBox
+      eyebrow="QUIET BENCH"
+      heading="No mentors are listed yet."
+      hint="Veteran members in Trusted standing can list themselves from their profile settings. When they do, they'll show up here."
+    />
   );
 }
 
 function MentorsNoMatch({ query }: { query: string }) {
   return (
-    <div className="bcc-paper mx-auto max-w-2xl p-8 text-center">
-      <p className="bcc-mono mb-2 text-bcc-text-safety">NO MATCHES</p>
-      <h2 className="bcc-stencil text-3xl text-ink">No mentor by that name.</h2>
-      <p className="mt-3 font-serif italic leading-relaxed text-ink-soft">
-        Mentors are searched by name and @handle. Clear the search to see them all.
-      </p>
-      <SearchEverywhereLink query={query} surface="paper" />
-    </div>
+    <StateBox
+      eyebrow="NO MATCHES"
+      heading="No mentor by that name."
+      hint="Mentors are searched by name and @handle. Clear the search to see them all."
+    >
+      <SearchEverywhereLink query={query} />
+    </StateBox>
   );
 }
 

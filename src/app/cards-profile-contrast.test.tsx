@@ -68,6 +68,7 @@ const DOSSIER = `${C}/MemberDossier.tsx`;
 const FRONT = `${C}/CardFrontFace.tsx`;
 const BACK = `${C}/CardBackFace.tsx`;
 const SIGNALS = `${C}/CardOnchainSignals.tsx`;
+const ENTITY_BACK = `${C}/EntityDossier.tsx`;
 const HANDLE = "src/app/(main)/(app)/u/[handle]/page.tsx";
 
 const SCOPE = [
@@ -180,7 +181,7 @@ describe("E3 — shared card components carry no muted text", () => {
   const CARD_SITES = [
     ["CardFrontFace @handle", FRONT, "@{displayHandle(card.handle)}"],
     ["CardBackFace @handle", BACK, "@{displayHandle(card.handle)}"],
-    ["CardBackFace social proof", BACK, "{card.social_proof.headline}"],
+    ["EntityDossier REPUTATION row", ENTITY_BACK, '<Row label="REPUTATION"'],
     ["CardOnchainSignals dt label", SIGNALS, "{row.label}"],
   ] as const;
 
@@ -224,8 +225,9 @@ describe("MemberDossier.Row — a two-step ladder where both steps are readable"
   it("hierarchy is typography, not opacity", () => {
     // Opacity over secondary would drag it back under 4.5:1 — the exact
     // hole this programme is climbing out of.
-    expect(SRC).toContain('"bcc-mono text-[10px] tracking-[0.16em] "');
-    expect(SRC).toContain('"bcc-mono text-[11px] "');
+    // 12px both (phone pass, 2026-12-17): a label and its value read alike.
+    expect(SRC).toContain('"bcc-mono text-[12px] leading-[15px] tracking-[0.03em] "');
+    expect(SRC).toContain('"bcc-mono text-[12px] leading-[15px] " +');
     expect(code(SRC)).not.toMatch(/\bopacity-\d/);
   });
 });
@@ -316,8 +318,8 @@ describe("E3 — separators classified by meaning, not by being punctuation", ()
 describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
   // Lifted out of E3 on 2026-12-03 (credibility audit #4, the coordinator's
   // call): signed out, the three locked Vouch / Back / Report buttons read as
-  // empty grey boxes. Their label is readable now, with a dashed edge for
-  // "locked", and the unlock hint is guidance in secondary text, not orange.
+  // empty grey boxes. Their label is readable now, with a solid edge and a grey
+  // fill for "locked", and the unlock hint is guidance in secondary text, not orange.
   it("AttestationActionCluster's locked button is readable, not muted", () => {
     const src = read(CLUSTER);
     const i = src.indexOf("if (isDisabled)");
@@ -326,14 +328,14 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     // The shared gated look (button-roles, A9 phase 1b), whose own classes
     // are pinned in button-roles.test.ts.
     expect(branch).toContain("${BUTTON_GATED}");
-    expect(BUTTON_GATED).toContain("border-dashed border-bcc-border-strong text-bcc-text-secondary");
+    expect(BUTTON_GATED).toContain("border-solid border-bcc-border-strong bg-bcc-surface-hover text-bcc-text-secondary");
     expect(branch).not.toContain("text-bcc-text-muted");
     // The hint is the shared visible reason (F-321), tied to the button,
     // not a hand-styled safety-orange line.
-    expect(src).toContain("<DisabledReason id={reasonId}>{permission.unlock_hint}</DisabledReason>");
-    expect(src).toContain("aria-describedby={showUnlockHint ? reasonId : undefined}");
-    const hint = src.slice(src.indexOf("{showUnlockHint && ("), src.indexOf("{permission.unlock_hint}"));
-    expect(hint).not.toContain("text-bcc-text-safety");
+    expect(src).toContain("<DisabledReason key={note.id} id={note.id}>");
+    expect(src).toContain("aria-describedby={describedBy}");
+    const notes = src.slice(src.indexOf("{notes.map((note) => ("), src.indexOf("{note.text}"));
+    expect(notes).not.toContain("text-bcc-text-safety");
     expect(read("src/components/ui/DisabledReason.tsx")).toContain('"text-bcc-text-secondary"');
   });
 

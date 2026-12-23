@@ -657,7 +657,7 @@ function ToggleRow({
   return (
     <label
       className={
-        "flex cursor-pointer items-start justify-between gap-3 border border-bcc-border bg-bcc-surface-hover px-4 py-3 transition motion-reduce:transition-none " +
+        "flex cursor-pointer items-start justify-between gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover px-4 py-3 transition motion-reduce:transition-none " +
         (disabled
           ? "cursor-not-allowed opacity-60"
           : "hover:border-bcc-border-strong")

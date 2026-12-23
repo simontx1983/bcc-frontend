@@ -60,12 +60,12 @@ export function useXStatus(enabled: boolean = true) {
 
 export function useStartXConnect(
   options: Omit<
-    UseMutationOptions<XAuthUrlResponse, BccApiError, string | undefined>,
+    UseMutationOptions<XAuthUrlResponse, BccApiError, void>,
     "mutationFn"
   > = {},
 ) {
-  return useMutation<XAuthUrlResponse, BccApiError, string | undefined>({
-    mutationFn: (returnPath) => getXAuthUrl(returnPath),
+  return useMutation<XAuthUrlResponse, BccApiError, void>({
+    mutationFn: () => getXAuthUrl(),
     ...options,
   });
 }
@@ -127,12 +127,12 @@ export function useGitHubStatus(enabled: boolean = true) {
 
 export function useStartGitHubConnect(
   options: Omit<
-    UseMutationOptions<GitHubAuthUrlResponse, BccApiError, string | undefined>,
+    UseMutationOptions<GitHubAuthUrlResponse, BccApiError, void>,
     "mutationFn"
   > = {},
 ) {
-  return useMutation<GitHubAuthUrlResponse, BccApiError, string | undefined>({
-    mutationFn: (returnPath) => getGitHubAuthUrl(returnPath),
+  return useMutation<GitHubAuthUrlResponse, BccApiError, void>({
+    mutationFn: () => getGitHubAuthUrl(),
     ...options,
   });
 }

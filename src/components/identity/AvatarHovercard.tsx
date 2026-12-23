@@ -21,7 +21,6 @@ import { Avatar, type AvatarSize } from "@/components/identity/Avatar";
 import { AuthorHoverPanel } from "@/components/identity/AuthorHoverPanel";
 import { RankInfoModal } from "@/components/identity/RankInfoModal";
 import { useHovercard } from "@/hooks/useHovercard";
-import { usePrefetchUser } from "@/hooks/useUser";
 import type {
   AuthorVouchPermission,
   ReputationTier,
@@ -64,7 +63,6 @@ export function AvatarHovercard({
   canVouch,
 }: AvatarHovercardProps) {
   const { open, coords, triggerRef, close, triggerHandlers, popoverHandlers } = useHovercard();
-  const prefetchUser = usePrefetchUser();
   // Owned here, not by RankChip, specifically so it survives the
   // hovercard closing — see RankChip's onOpenRankInfo doc comment.
   const [rankModalOpen, setRankModalOpen] = useState(false);
@@ -72,18 +70,14 @@ export function AvatarHovercard({
   const nameText =
     typeof displayName === "string" && displayName !== "" ? displayName : `@${handle}`;
 
-  // Warm the profile cache the instant the pointer lands, before the hover
-  // open delay elapses — so the card usually has bio/counts ready on mount.
-  const onEnter = () => {
-    prefetchUser(handle);
-    triggerHandlers.onMouseEnter();
-  };
-
+  // No read on pointer-enter: the card reads the profile once it opens
+  // (AuthorCard's `useUser`), so a pointer that only passes, or a tap on a
+  // touch screen, where the card never opens, asks for nothing.
   return (
     <span
       ref={triggerRef}
       className="inline-block shrink-0"
-      onMouseEnter={onEnter}
+      onMouseEnter={triggerHandlers.onMouseEnter}
       onMouseLeave={triggerHandlers.onMouseLeave}
     >
       <Avatar

@@ -170,11 +170,17 @@ function item(overrides: Record<string, unknown> = {}, body: Record<string, unkn
     author,
     body: { title: "A title", excerpt: "An excerpt", ...body },
     links: { self: "/u/dana/post/abcdefgh" },
+    indexable: true,
     ...overrides,
   } as unknown as Parameters<typeof blogPostingForFeedItem>[1];
 }
 
 describe("blogPostingForFeedItem", () => {
+  it("emits nothing for a post that may not be indexed", () => {
+    expect(blogPostingForFeedItem(ORIGIN, item({ indexable: false }), "/post/1")).toBeNull();
+    expect(blogPostingForFeedItem(ORIGIN, item({ indexable: true }), "/post/1")).not.toBeNull();
+  });
+
   it("maps a blog post's title, excerpt, cover and canonical link", () => {
     const g = blogPostingForFeedItem(ORIGIN, item({}, { cover_image_url: "https://cdn.example.test/c.png" }), "/post/1");
     expect(g?.["headline"]).toBe("A title");
@@ -227,5 +233,18 @@ describe("no empty values, and user text stays inert in the script", () => {
       expect(JSON.parse(out)).toBeTruthy();
     }
     expect(JSON.parse(posting)["headline"]).toBe(hostile);
+  });
+
+  it("an article's title and excerpt with <, > and & can't end the script block", () => {
+    const title = `Fees < 5% & uptime > 99% ${CLOSING_SCRIPT}<b>`;
+    const excerpt = `R&D <notes> ${CLOSING_SCRIPT}<img src=x onerror=alert(1)>`;
+    const out = serializeJsonLd(blogPostingForFeedItem(ORIGIN, item({}, { title, excerpt }), "/post/1") ?? {});
+
+    // Read as the browser reads the page: one script, and nothing after it.
+    const page = new DOMParser().parseFromString(`<body><script type="application/ld+json">${out}${CLOSING_SCRIPT}</body>`, "text/html");
+    expect(page.body.children).toHaveLength(1);
+    const read = JSON.parse(page.body.children[0]?.textContent ?? "") as Record<string, unknown>;
+    expect(read["headline"]).toBe(title);
+    expect(read["description"]).toBe(excerpt);
   });
 });

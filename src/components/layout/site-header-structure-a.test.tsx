@@ -149,6 +149,42 @@ describe("1. a guest's header", () => {
     // Neither button is hidden at that width.
     expect(narrow).not.toMatch(/display:\s*none/);
   });
+
+  /** A 320px phone: the 390px rule alone still left Sign In off the screen. */
+  it("tightens spacing again below 344px, and hides nothing", () => {
+    const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
+    const tiny = /@media \(max-width: 343px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
+    expect(tiny).toMatch(/\.bcc-header \{\s*gap: 0;/);
+    // Room for the account button's focus ring and tap area.
+    expect(tiny).toMatch(/padding-right: calc\(8px \+ env\(safe-area-inset-right, 0px\)\);/);
+    expect(tiny).toMatch(/\.bcc-header \.bcc-brand-wordmark \{\s*padding-left: 2px;\s*padding-right: 2px;/);
+    expect(tiny).toMatch(/\.bcc-header \.bcc-header-actions \{\s*position: relative;\s*z-index: 201;/);
+    expect(tiny).toMatch(/\.bcc-header-guest-actions \.bcc-btn-sm \{\s*padding-left: 6px;\s*padding-right: 6px;/);
+    expect(tiny).not.toMatch(/display:\s*none/);
+    // It has to come after the phone rule it overrides.
+    expect(css.indexOf("@media (max-width: 343px)")).toBeGreaterThan(css.indexOf("@media (max-width: 599px)"));
+  });
+
+  it("below 360px only the account button's arrow goes; its name and menu state stay", () => {
+    render(<SiteHeader />);
+    const button = avatar();
+    expect(button).toHaveAttribute("aria-haspopup", "menu");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button.className).toContain("bcc-header-avatar-btn");
+    const arrow = button.querySelector(".bcc-header-avatar-chevron") as Element;
+    expect(arrow).toHaveAttribute("aria-hidden", "true");
+
+    const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
+    const small = /@media \(max-width: 359px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
+    expect(small.replace(/\s+/g, " ").trim()).toBe(
+      ".bcc-header-avatar-chevron { display: none; } " +
+        ".bcc-header .bcc-header-avatar-btn::before { left: 0; --tw-translate-x: 0; }"
+    );
+    // An inline padding would beat the narrow-screen rules below.
+    expect(button.style.padding).toBe("");
+    const tiny = /@media \(max-width: 343px\) \{([\s\S]*?)\r?\n {2}\}/.exec(css)?.[1] ?? "";
+    expect(tiny).toMatch(/\.bcc-header-avatar-btn \{\s*padding-left: 2px;\s*padding-right: 2px;/);
+  });
 });
 
 describe("2. avatar menu", () => {

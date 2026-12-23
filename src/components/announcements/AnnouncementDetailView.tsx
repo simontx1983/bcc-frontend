@@ -185,7 +185,6 @@ export function AnnouncementDetailView({
       <div className="flex justify-end px-5 pb-6 sm:px-8">
         <AnnouncementReportControl
           announcement={{ id, title, capabilities }}
-          surface="panel"
         />
       </div>
 
