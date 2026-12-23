@@ -181,6 +181,7 @@ describe("ClaimCallout renders the server's answer", () => {
     wrap(<ClaimCallout pageId={7} pageName="Atlas" target={{ ...KUJIRA, claimable: false, unclaimable_hint: HINT }} viewerAuthed />);
     expect(screen.getByText(HINT)).toBeInTheDocument();
     expect(screen.queryByText(NO_WALLET_FOR_CHAIN_COPY)).toBeNull();
+    expect(screen.getByText(/^You don't have to claim it\. Your page stays up either way\. Questions\?/)).toBeInTheDocument();
   });
 
   it("can_claim not_applicable renders nothing", () => {

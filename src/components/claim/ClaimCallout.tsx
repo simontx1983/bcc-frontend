@@ -168,7 +168,7 @@ export function ClaimCallout({
           <>
             <p className="max-w-3xl font-serif text-[15px] leading-relaxed text-bcc-text-secondary">{claimable ? NO_WALLET_FOR_CHAIN_COPY : hint}</p>
             <p className="max-w-3xl font-serif text-sm text-bcc-text-secondary">
-              Your page stays up and you don&apos;t need to do anything.
+              You don&apos;t have to claim it. Your page stays up either way.
               Questions?{" "}
               <a href={`mailto:${LEGAL.legalEmail}`} className="underline">
                 {LEGAL.legalEmail}

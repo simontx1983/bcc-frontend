@@ -26,7 +26,7 @@ import { AutoSubmitSelect } from "@/components/ui/AutoSubmitSelect";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_SEARCH_INPUT_CLASS } from "@/components/ui/filter-kit";
 import { FocusOnClickLink } from "@/components/ui/FocusOnClickLink";
 import { SyncedInput } from "@/components/ui/SyncedInput";
-import { COMMUNITY_CHAIN_CATALOG, communityChainLabel } from "@/lib/communities/chain-catalog";
+import { COMMUNITY_CHAIN_CATALOG, communityChainLabel, type CommunityChainOption } from "@/lib/communities/chain-catalog";
 
 /** The chain select's id and the search field's id (where CLEAR FILTERS leaves focus). */
 const CHAIN_SELECT_ID = "communities-chain";
@@ -37,6 +37,7 @@ export function CommunityFilters({
   chain,
   q,
   mineOnly = false,
+  chains = COMMUNITY_CHAIN_CATALOG,
 }: {
   /** The list's own path: the form's action and CLEAR FILTERS' target. */
   path: GroupListPath;
@@ -44,6 +45,8 @@ export function CommunityFilters({
   q: string;
   /** Communities' My communities scope, kept through the form and CLEAR. */
   mineOnly?: boolean;
+  /** The chains to choose from, when they aren't the catalog's (Chain Halls). */
+  chains?: readonly CommunityChainOption[];
 }) {
   const filtered = q !== "" || chain !== null;
   // The list's own field names: Chain Halls' differ (group-list-url.ts).
@@ -82,10 +85,10 @@ export function CommunityFilters({
             {/* A Hall link's chain can be one the dropdown doesn't offer
                 (a Hall exists for every indexed chain): named when a chain
                 list knows it. */}
-            {chain !== null && !COMMUNITY_CHAIN_CATALOG.some((option) => option.slug === chain) && (
+            {chain !== null && !chains.some((option) => option.slug === chain) && (
               <option value={chain}>{communityChainLabel(chain) ?? "Unknown chain"}</option>
             )}
-            {COMMUNITY_CHAIN_CATALOG.map((opt) => (
+            {chains.map((opt) => (
               <option key={opt.slug} value={opt.slug}>{opt.label}</option>
             ))}
           </AutoSubmitSelect>
