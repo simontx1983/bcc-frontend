@@ -60,6 +60,7 @@ import { humanizeCode } from "@/lib/api/errors";
 import { claimPage } from "@/lib/api/pages-endpoints";
 import { type CardClaimTarget } from "@/lib/api/types";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
+import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { claimabilityOf, NO_WALLET_FOR_CHAIN_COPY, UNCLAIMABLE_FALLBACK_COPY } from "@/components/claim/claimability";
 import {
   connectWallet,
@@ -124,6 +125,8 @@ const WALLET_TIMEOUT_COPY = "Your wallet didn't respond. Check its window, then 
 interface ClaimFlowProps {
   pageId: number;
   pageName: string;
+  /** The signed-in member, whose account will run the page. */
+  viewerHandle?: string | null;
   /** Server-resolved entity_type + entity_id + chain_slug. */
   target: CardClaimTarget;
   onClose: () => void;
@@ -149,7 +152,7 @@ type Step =
     }
   | { kind: "confirmation" };
 
-export function ClaimFlow({ pageId, pageName, target, onClose }: ClaimFlowProps) {
+export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClose }: ClaimFlowProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>({ kind: "explanation" });
@@ -343,6 +346,7 @@ export function ClaimFlow({ pageId, pageName, target, onClose }: ClaimFlowProps)
       {step.kind === "explanation" && (
         <ExplanationStep
           pageName={pageName}
+          viewerHandle={viewerHandle}
           chainSlug={target.chain_slug}
           onContinue={() => { void handleConnect(); }}
           onCancel={handleClose}
@@ -383,7 +387,7 @@ export function ClaimFlow({ pageId, pageName, target, onClose }: ClaimFlowProps)
       )}
 
       {step.kind === "confirmation" && (
-        <ConfirmationStep pageName={pageName} onClose={handleClose} />
+        <ConfirmationStep pageName={pageName} viewerHandle={viewerHandle} onClose={handleClose} />
       )}
       </div>
     </Dialog>
@@ -396,25 +400,29 @@ export function ClaimFlow({ pageId, pageName, target, onClose }: ClaimFlowProps)
 
 function ExplanationStep({
   pageName,
+  viewerHandle,
   chainSlug,
   onContinue,
   onCancel,
 }: {
   pageName: string;
+  viewerHandle: string | null;
   chainSlug: string;
   onContinue: () => void;
   onCancel: () => void;
 }) {
   return (
     <>
-      <h3 tabIndex={-1} className="bcc-stencil text-2xl text-bcc-text outline-none">
+      <h3 tabIndex={-1} className="bcc-stencil pr-12 text-2xl text-bcc-text outline-none">
         Are you the operator of {pageName}?
       </h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
-        Claiming a validator page proves you control its on-chain keys.
-        Once it&apos;s yours, you can publish announcements on it.
+        You prove that you hold this validator&apos;s key by signing one free
+        message. After that, <YourAccount handle={viewerHandle} /> runs the page.
+        The page and your account stay two separate things.
       </p>
-      <p className="bcc-mono mt-4 text-[11px] text-bcc-text-secondary">
+      <LearnMoreAboutClaiming newTab />
+      <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary">
         Chain: {chainSlug.toUpperCase()} · Signature only — no transaction, no fees.
       </p>
       <ButtonRow>
@@ -459,7 +467,7 @@ function ConnectStep({
   if (!claimable) {
     return (
       <>
-        <h3 tabIndex={-1} className="bcc-stencil text-2xl text-bcc-text outline-none">
+        <h3 tabIndex={-1} className="bcc-stencil pr-12 text-2xl text-bcc-text outline-none">
           Claiming isn&apos;t available here
         </h3>
         {error !== null && <ErrorLine message={error} />}
@@ -472,7 +480,7 @@ function ConnectStep({
 
   return (
     <>
-      <h3 tabIndex={-1} className="bcc-stencil text-2xl text-bcc-text outline-none">Connect your wallet</h3>
+      <h3 tabIndex={-1} className="bcc-stencil pr-12 text-2xl text-bcc-text outline-none">Connect your wallet</h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
         Open {walletName} and approve the connection request for{" "}
         <span className="bcc-mono text-bcc-text">{chainSlug.toUpperCase()}</span>.
@@ -538,13 +546,13 @@ function SignatureStep({
 }) {
   return (
     <>
-      <h3 tabIndex={-1} className="bcc-stencil text-2xl text-bcc-text outline-none">Sign the challenge</h3>
+      <h3 tabIndex={-1} className="bcc-stencil pr-12 text-2xl text-bcc-text outline-none">Sign the challenge</h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
         {walletName} will pop up with a plain-English message. Signing it
         proves you control{" "}
         <span className="bcc-mono break-all text-bcc-text">{connection.address}</span>.
         We match this address against {pageName}&apos;s on-chain operator key —
-        if they match, the page is yours.
+        if they match, your account runs the page.
       </p>
       {connection.accounts !== undefined && connection.accounts.length > 1 && (
         <AccountPicker
@@ -592,9 +600,11 @@ function SignatureStep({
 
 function ConfirmationStep({
   pageName,
+  viewerHandle,
   onClose,
 }: {
   pageName: string;
+  viewerHandle: string | null;
   onClose: () => void;
 }) {
   return (
@@ -607,11 +617,11 @@ function ConfirmationStep({
         ✓ VERIFIED
       </p>
       <h3 tabIndex={-1} className="bcc-stencil mt-2 text-3xl text-bcc-text outline-none">
-        {pageName} is yours.
+        {pageName} is claimed.
       </h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
-        Your claim is verified, and you can now publish announcements on
-        this page.
+        <YourAccount handle={viewerHandle} capital /> runs this page now. You can
+        describe the validator in your own words and post announcements.
       </p>
       <p className="bcc-mono mt-4 text-[11px] text-bcc-text-secondary">
         What&apos;s next:
@@ -630,9 +640,24 @@ function ConfirmationStep({
         </li>
       </ul>
       <ButtonRow>
-        <PrimaryButton onClick={onClose}>BACK TO THE FLOOR</PrimaryButton>
+        <PrimaryButton onClick={onClose}>BACK TO THE PAGE</PrimaryButton>
       </ButtonRow>
     </div>
+  );
+}
+
+/** "your member account @mara", or without the name when it isn't known. */
+function YourAccount({ handle, capital = false }: { handle: string | null; capital?: boolean }) {
+  return (
+    <>
+      {capital ? "Your" : "your"} member account
+      {handle !== null && (
+        <>
+          {" "}
+          <strong className="font-semibold text-bcc-text">@{handle}</strong>
+        </>
+      )}
+    </>
   );
 }
 

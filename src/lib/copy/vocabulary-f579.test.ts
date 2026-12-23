@@ -107,7 +107,7 @@ const PLAIN_EMPTY: typeof SURFACES = [
   ["src/components/entity/EntityProfile.tsx", "No vouches yet. Be the first to vouch.", "attestations on file"],
   ["src/components/cards/MemberDossier.tsx", "Nothing here yet.", "Nothing on file"],
   ["src/components/profile/panels/ActivityPanel.tsx", "Nothing here yet.", "Nothing on file"],
-  ["src/app/(main)/(app)/members/page.tsx", "Cooking a drop? Claim your page.", "Get a page on file"],
+  ["src/app/(main)/(app)/members/page.tsx", "When members claim an NFT-collection page, they'll show up here.", "Get a page on file"],
   ["src/components/feed/TagFeedView.tsx", "No posts tagged #{tag} yet.", "NOTHING ON FILE"],
   ["src/components/notifications/NotificationsPanel.tsx", "No notifications yet.", "Nothing on file"],
   ["src/components/settings/BlocksList.tsx", "You haven&apos;t blocked anyone.", "NONE ON FILE"],
