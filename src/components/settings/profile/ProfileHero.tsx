@@ -333,18 +333,20 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       });
       savedMedia("cover photo");
       setReposMode(false);
+      setFocusAfter("cover");
       router.refresh();
     },
+    // The panel stays open with the member's own position.
     onError: (err: BccApiError | Error) => failedMedia("cover photo", err),
   });
 
   // ── focus restoration ──────────────────────────────────────────────
   useEffect(() => {
     if (focusAfter === null) return;
-    // Both removals hand focus back to the one stable anchor: the menu
-    // trigger. The menu item that was activated no longer exists (Remove
-    // became Add), and the menu itself is closed, so there is nothing
-    // else to return to.
+    // Both removals, and closing the position panel, hand focus back to the
+    // one stable anchor: the menu trigger. What was activated no longer
+    // exists (Remove became Add; the panel's buttons went with it), and the
+    // menu itself is closed, so there is nothing else to return to.
     menuAnchorRef.current?.querySelector("button")?.focus();
     setFocusAfter(null);
   }, [focusAfter]);
@@ -515,6 +517,14 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
     setReposMode(true);
   }
 
+  /** Closes without saving: the picture shows the saved position again. */
+  function cancelReposition() {
+    setReposMode(false);
+    // A failed save was about the position just given up.
+    setMedia(IDLE_MEDIA);
+    setFocusAfter("cover");
+  }
+
   function openRemoveDialog(which: "avatar" | "cover") {
     // Clear any prior outcome so the dialog doesn't open pre-errored and
     // a stale "Saved" doesn't sit beside a new decision.
@@ -670,10 +680,10 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setReposMode(false)}
+                onClick={cancelReposition}
                 className="bcc-mono px-2 py-1.5 text-[11px] text-bcc-text-secondary hover:text-bcc-text"
               >
-                Done
+                Cancel
               </button>
             </div>
           </div>
@@ -688,10 +698,12 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
           it occupies space that was empty. Below `sm` it wraps onto its own
           line — the one place the row costs height. */}
       <div className="flex flex-wrap items-end justify-between gap-3 px-6 pb-4 pt-16 md:px-8 md:pt-20">
-        <div>
+        <div className="min-w-0 max-w-full">
           {nameEditing ? (
+            // On a phone the two buttons go below the field, together. On one
+            // line they were wider than the panel, which cuts off the rest.
             <form
-              className="flex items-center gap-2"
+              className="flex flex-wrap items-center gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 saveDisplayName();
@@ -723,38 +735,41 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
                     setNameError(null);
                   }
                 }}
-                className="bcc-stencil w-64 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-2xl text-bcc-text focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
+                className="bcc-stencil w-64 max-w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-2xl text-bcc-text focus:outline-none focus:ring-2 focus:ring-blueprint md:text-3xl"
               />
-              <button
-                type="submit"
-                // Disabled until the name actually changes (Figma Profile
-                // Settings). Cancel still closes the editor. Active stays ink:
-                // the on-accent foreground is reserved for safety grounds (see
-                // solid-safety-foreground.test.ts).
-                disabled={
-                  nameMutation.isPending ||
-                  nameDraft.trim() === confirmed.display_name.trim()
-                }
-                className={BUTTON_ROLE.primary}
-              >
-                {nameMutation.isPending ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setNameEditing(false);
-                  setNameError(null);
-                }}
-                className="bcc-mono px-2 py-1.5 text-[11px] text-bcc-text-secondary hover:text-bcc-text"
-              >
-                Cancel
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  // Disabled until the name actually changes (Figma Profile
+                  // Settings). Cancel still closes the editor. Active stays ink:
+                  // the on-accent foreground is reserved for safety grounds (see
+                  // solid-safety-foreground.test.ts).
+                  disabled={
+                    nameMutation.isPending ||
+                    nameDraft.trim() === confirmed.display_name.trim()
+                  }
+                  className={BUTTON_ROLE.primary}
+                >
+                  {nameMutation.isPending ? "Saving…" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNameEditing(false);
+                    setNameError(null);
+                  }}
+                  className="bcc-mono px-2 py-1.5 text-[11px] text-bcc-text-secondary hover:text-bcc-text"
+                >
+                  Cancel
+                </button>
+              </div>
             </form>
           ) : (
-            <h2 className="bcc-stencil flex items-center gap-2 text-2xl text-bcc-text md:text-3xl">
+            // A long name breaks and EDIT goes below it, so it stays in reach.
+            <h2 className="bcc-stencil flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl text-bcc-text md:text-3xl">
               {/* Confirmed, not the prop: the prop lags a save by the length
                   of router.refresh(). */}
-              {confirmed.display_name}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{confirmed.display_name}</span>
               <button
                 type="button"
                 ref={editNameRef}
