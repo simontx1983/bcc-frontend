@@ -48,23 +48,20 @@ vi.mock("@/lib/api/messages-endpoints", async (orig) => ({
   listConversations: read,
   listQueuedMessages: read,
 }));
-const Entries = ({ items }: { items: Array<{ id: number }> }) => (
-  <ul>
-    {items.map((c) => (
-      <li key={c.id}>Entry {c.id}</li>
-    ))}
-  </ul>
-);
-vi.mock("@/components/messages/ConversationList", () => ({ ConversationList: Entries }));
-vi.mock("@/components/messages/QueuedMessagesList", () => ({ QueuedMessagesList: Entries }));
-vi.mock("@/components/cards/CardGrid", () => ({
-  CardGrid: ({ cards }: { cards: Array<{ id: number }> }) => (
+// A function declaration: the mocks below run before the lines of this file.
+function Entries({ items }: { items: Array<{ id: number }> }) {
+  return (
     <ul>
-      {cards.map((c) => (
+      {items.map((c) => (
         <li key={c.id}>Entry {c.id}</li>
       ))}
     </ul>
-  ),
+  );
+}
+vi.mock("@/components/messages/ConversationList", () => ({ ConversationList: Entries }));
+vi.mock("@/components/messages/QueuedMessagesList", () => ({ QueuedMessagesList: Entries }));
+vi.mock("@/components/cards/CardGrid", () => ({
+  CardGrid: ({ cards }: { cards: Array<{ id: number }> }) => <Entries items={cards} />,
 }));
 
 import MentorsPage from "@/app/(main)/(app)/members/mentors/page";
