@@ -782,6 +782,34 @@
   }
 }
 
+/* R6: iOS Safari zooms the page into a focused field whose text is under
+   16px, and leaves it zoomed. So a field has 16px text where touch is the
+   main pointer; computers keep each field's own size. The type plus the
+   :not() class beats any single size class (`text-sm`, `bcc-mono`), without
+   `!important`: an inline size still wins. `.text-2xl` is the title and name
+   fields, which are larger on purpose. phone-field-text-size.test.ts holds
+   this together. */
+@media (pointer: coarse) {
+  input:not(.text-2xl),
+  select:not(.text-2xl),
+  textarea:not(.text-2xl) {
+    font-size: 16px;
+  }
+
+  /* Bigger text makes a field's natural width bigger, and in a row it would
+     push past a narrow screen: let it shrink. :where() weighs nothing, so
+     any width class still decides. */
+  :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-width: 0;
+  }
+
+  /* The header search's filter keeps the width it had at its small size;
+     without this it takes half of the box to type in. */
+  .bcc-search select {
+    max-width: 132px;
+  }
+}
+
 /* ========================================================================
    APP SHELL — the fixed 100vh container that holds all columns
    ======================================================================== */
