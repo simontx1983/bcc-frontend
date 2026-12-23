@@ -16,6 +16,7 @@ import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { ownNfts } from "@/lib/communities/nft-collection";
 
 export function GroupAboutPanel({ group }: { group: GroupDetailResponse }) {
   return (
@@ -44,7 +45,12 @@ export function GroupAboutPanel({ group }: { group: GroupDetailResponse }) {
           untagged or non-trust groups don't display empty rows; so does
           Activity, when the server couldn't count the posts. */}
       <dl className="grid gap-4 border-t border-bcc-border pt-5 sm:grid-cols-3">
-        <MetaCell label="Privacy" value={privacyLabel(group)} />
+        {/* Nobody approves anyone into a collection's community: the wallet does. */}
+        {group.type === "nft" ? (
+          <MetaCell label="To join" value={ownNfts(group.collection_stats)} />
+        ) : (
+          <MetaCell label="Privacy" value={privacyLabel(group)} />
+        )}
         <MetaCell
           label="Members"
           value={`${group.member_count.toLocaleString()} ${group.member_count === 1 ? "member" : "members"}`}

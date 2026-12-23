@@ -76,17 +76,17 @@ describe("the community card's back", () => {
 
   it("leaves the holding requirement to the strip when the strip says it", () => {
     render(<CommunityDossierBack dossier={dossier(stats())} requirementInStrip />);
-    expect(screen.queryByText("Requires 1 NFT")).toBeNull();
+    expect(screen.queryByText("Own 1 NFT to join")).toBeNull();
   });
 
   it("says the holding requirement itself when the strip does not", () => {
     render(<CommunityDossierBack dossier={dossier(stats())} requirementInStrip={false} />);
-    expect(screen.getAllByText("Requires 1 NFT")).toHaveLength(1);
+    expect(screen.getAllByText("Own 1 NFT to join")).toHaveLength(1);
   });
 
   it("says nothing about a requirement a collection does not have", () => {
     render(<CommunityDossierBack dossier={dossier(stats({ min_balance_display: null }))} requirementInStrip={false} />);
-    expect(screen.queryByText(/Requires/)).toBeNull();
+    expect(screen.queryByText(/Own/)).toBeNull();
   });
 });
 

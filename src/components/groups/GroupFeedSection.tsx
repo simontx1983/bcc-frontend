@@ -399,16 +399,21 @@ function GroupFeedBodyData({
     // viewer is a member who can post — turns the empty room from
     // "this place is dead" into "you're early, and the next move is
     // yours." For anonymous viewers / non-members the original copy
-    // stands because they can't act on the prompt anyway.
+    // stands because they can't act on the prompt anyway. On a collection's
+    // page a visitor sees only posts shared with everyone, so it says that.
+    const visitor =
+      groupKind === "nft"
+        ? { title: "No public posts yet.", body: "Posts here are for members, unless they’re shared with everyone." }
+        : { title: "Quiet inside", body: "Members will write the first chapter here." };
     return (
       <div className="bcc-panel mx-auto w-full p-6 text-center">
         <h2 className="bcc-stencil text-2xl text-bcc-text">
-          {canInteract ? emptyHeading(groupKind) : "Quiet inside"}
+          {canInteract ? emptyHeading(groupKind) : visitor.title}
         </h2>
         <p className="mt-2 font-serif text-bcc-text-secondary">
           {canInteract
             ? emptyBody(groupKind)
-            : "Members will write the first chapter here."}
+            : visitor.body}
         </p>
       </div>
     );

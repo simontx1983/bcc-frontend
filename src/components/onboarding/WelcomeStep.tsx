@@ -12,6 +12,7 @@
  * namespace; the primary CTA uses the landing's magnetic-link behaviour.
  */
 
+import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { LandingReveal } from "@/components/landing/LandingReveal";
 import { StepFooter } from "@/components/onboarding/StepFooter";
 
@@ -59,6 +60,10 @@ export function WelcomeStep({
           You just joined a place where trust is earned in the open, not purchased.{" "}
           <b>Two minutes gets you set up</b> — skip anything you want.
         </p>
+        <p className="mt-4 max-w-[60ch] text-[15px] leading-relaxed text-bcc-text-secondary">
+          Run a validator? Its page is separate from your account. You can claim it any time.
+        </p>
+        <LearnMoreAboutClaiming newTab />
       </LandingReveal>
 
       <div className="bcc-onb-preview">

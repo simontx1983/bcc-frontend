@@ -26,6 +26,7 @@
 
 import Image from "next/image";
 
+import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
 import {
   BODY_CLASS,
@@ -71,12 +72,15 @@ const SAFETY_POINTS: ReadonlyArray<string> = [
 
 const CLAIM_STEPS: ReadonlyArray<{ title: string; body: string }> = [
   { title: "Find your page", body: "Search by your validator's name and open its page." },
-  { title: "Create a free account", body: "Or sign in, if you already have one." },
+  {
+    title: "Create your own member account",
+    body: "It's free and it's for you as a person. Your validator's page stays separate. Already have an account? Sign in.",
+  },
   {
     title: "Connect your wallet",
     body: "Use the account behind your validator: the operator key on Cosmos chains, the stash account on Polkadot. Many operators keep this key offline, so take the time you need.",
   },
-  { title: "Sign the message", body: "We match the signature against your on-chain address. If they match, the page is yours." },
+  { title: "Sign the message", body: "We match the signature against your on-chain address. If they match, your account runs the page." },
 ];
 
 const TIERS = "Risky, Caution, Neutral, Trusted and Elite";
@@ -85,6 +89,14 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: "Why do I have a page I didn't ask for?",
     a: "We build a page for validators from public chain data, so people have one place to look them up. Nothing on it comes from you until you claim it.",
+  },
+  {
+    q: "Is my validator's page the same as my account?",
+    a: "No. The page is about your validator, and it's there whether you join or not. Your account is you. When you claim, your account runs the page, and the two stay separate.",
+  },
+  {
+    q: "Can I sign up with my validator's wallet?",
+    a: "Yes. That creates your member account. It doesn't claim the page: open your validator's page and claim it there.",
   },
   {
     q: "Do I have to claim it?",
@@ -234,6 +246,9 @@ export function ForValidators() {
               </li>
             ))}
           </ol>
+          <div className="mt-3">
+            <LearnMoreAboutClaiming />
+          </div>
         </section>
 
         {/* ── After you claim ──────────────────────────────────────── */}

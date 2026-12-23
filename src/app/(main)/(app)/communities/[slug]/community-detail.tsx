@@ -56,6 +56,7 @@ import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
+import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { EXPLORE_GROUP_LISTS } from "@/components/communities/explore-group-lists";
 
@@ -88,10 +89,13 @@ export async function CommunityDetail({
 
   let group: GroupDetailResponse;
   try {
-    group = await getGroup(
-      slug,
-      token,
-      isStream && token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
+    // An NFT collection's group in the collection's own words, for all below.
+    group = asNftCollectionGroup(
+      await getGroup(
+        slug,
+        token,
+        isStream && token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
+      ),
     );
   } catch (groupErr) {
     // A Hall can still render from its own read.

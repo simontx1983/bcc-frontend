@@ -98,6 +98,10 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
         No BCC account is linked to that wallet yet. Pick a handle and we&apos;ll
         create one. You&apos;ll sign in with this wallet, no password needed.
       </p>
+      <p className="mt-2 font-serif text-bcc-text-secondary">
+        This is your own member account. If you run a validator, its page is
+        separate. You claim it afterwards, on the page.
+      </p>
 
       <div className="mt-6 flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">

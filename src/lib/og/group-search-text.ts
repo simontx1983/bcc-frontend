@@ -10,6 +10,7 @@
  * Nothing here promises posts to read: many communities have none yet.
  */
 
+import { isGeneratedDescription, nftCollectionName } from "@/lib/communities/nft-collection";
 import { shortenName } from "@/lib/format";
 import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import type { GroupDetailResponse } from "@/lib/api/types";
@@ -21,7 +22,7 @@ type Group = Pick<
 
 export function groupSearchText(group: Group): { title: string; description: string } {
   const own = oneLine(group.description ?? "");
-  const ownWords = /auto-managed\.?$/iu.test(own) ? "" : own;
+  const ownWords = isGeneratedDescription(own) ? "" : own;
   const { title, description } = generatedText(group);
   if (ownWords.length >= OWN_WORDS_MIN) return { title, description: metaDescription(ownWords) };
   // A short line says less than what we can say about a Hall or a holder
@@ -38,7 +39,7 @@ export function groupSearchText(group: Group): { title: string; description: str
 }
 
 function generatedText(group: Group): { title: string; description: string } {
-  const name = shortenName(group.name, 48);
+  const name = shortenName(group.type === "nft" ? nftCollectionName(group.name) : group.name, 48);
 
   if (group.type === "hall") {
     // "Cosmos Hub Hall" is the Hall of "Cosmos Hub"; a topic Hall has no chain.
@@ -56,15 +57,14 @@ function generatedText(group: Group): { title: string; description: string } {
   }
 
   if (group.type === "nft") {
-    const collection = shortenName(group.name.replace(/^Holders:\s*/u, ""), 48);
     const needed = group.collection_stats?.min_balance ?? null;
     const own =
       needed === null || needed < 1
-        ? "Prove with your wallet that you own one, then ask to join."
-        : `Own ${needed.toLocaleString("en-US")} ${needed === 1 ? "NFT" : "NFTs"} from the collection, prove it with your wallet and ask to join.`;
+        ? "Prove with your wallet that you own one, then join."
+        : `Own ${needed.toLocaleString("en-US")} ${needed === 1 ? "NFT" : "NFTs"} from the collection, prove it with your wallet and join.`;
     return {
       title: `${name} NFT community`,
-      description: `A community for people who hold ${collection}. ${own}`,
+      description: `A community for people who hold ${name}. ${own}`,
     };
   }
 

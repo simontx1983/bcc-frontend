@@ -504,15 +504,15 @@ const TYPE_EMPTY_COPY: Record<MembersTypeFilter, { heading: string; body: string
   },
   project: {
     heading: "No builders on the floor yet.",
-    body: "When members ship a project page, they'll show up here. Got something on the workbench? Claim it.",
+    body: "When members ship a project page, they'll show up here.",
   },
   nft: {
     heading: "No NFT creators on the floor yet.",
-    body: "When members claim an NFT-collection page, they'll show up here. Cooking a drop? Claim your page.",
+    body: "When members claim an NFT-collection page, they'll show up here.",
   },
   dao: {
     heading: "No DAOs on the floor yet.",
-    body: "When members claim a DAO page, they'll show up here. Running a coordination layer? Get it on the floor.",
+    body: "No DAO members to show yet.",
   },
 };
 
