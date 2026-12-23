@@ -89,7 +89,9 @@ export async function exploreGroupListPage({
     // reading-width cap (see globals.css escape hatch) — the trading-
     // card grid needs the full viewport to go multi-column.
     <div className="bcc-page-wide min-h-screen pb-24">
-      <RouteRail kicker={"FLOOR  //  EXPLORE"} label={spec.railLabel} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR  //  EXPLORE"} label={spec.railLabel} />
+      </div>
 
       <SectionHeader eyebrow={EXPLORE_SECTION.eyebrow} title={EXPLORE_SECTION.title} lede={EXPLORE_SECTION.lede} />
 
