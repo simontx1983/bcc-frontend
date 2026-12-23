@@ -22,8 +22,9 @@
  * it never embeds an API key in the bundle.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGiphySearch } from "@/hooks/useGiphySearch";
 import type { GiphyIntegrationConfig, GiphySearchResult } from "@/lib/api/types";
 
@@ -35,13 +36,22 @@ export interface GifPickerProps {
 
 export function GifPicker({ config, onSelect, onClose }: GifPickerProps) {
   const [query, setQuery] = useState("");
+  const regionRef = useRef<HTMLDivElement>(null);
   const search = useGiphySearch({ query, config, enabled: true });
 
   const items = search.data ?? [];
   const isEmpty = !search.isLoading && !search.isError && items.length === 0;
 
+  const retry = () => {
+    // The button goes while the search runs; the picker keeps the focus.
+    regionRef.current?.focus();
+    void search.refetch();
+  };
+
   return (
     <div
+      ref={regionRef}
+      tabIndex={-1}
       role="region"
       aria-label="GIF picker"
       className="flex flex-col gap-2 rounded-bcc-lg border border-bcc-border bg-bcc-surface-raised px-3 py-3"
@@ -76,9 +86,7 @@ export function GifPicker({ config, onSelect, onClose }: GifPickerProps) {
           </p>
         )}
         {search.isError && (
-          <p className="bcc-mono py-6 text-center text-[11px] text-bcc-text-error">
-            Couldn&apos;t load GIFs. Try again.
-          </p>
+          <LoadFailure message="Couldn't load GIFs. Try again." onRetry={retry} />
         )}
         {isEmpty && (
           <p className="bcc-mono py-6 text-center text-[11px] text-bcc-text-secondary">

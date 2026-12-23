@@ -287,7 +287,7 @@ describe("GroupMembershipStrip, validator group", () => {
     });
   });
 
-  it("keeps the sign-in hint for an anonymous viewer, with no check to run", () => {
+  it("offers an anonymous viewer the sign-in link alone, with no check to run", () => {
     withClient(
       <GroupMembershipStrip
         group={group({
@@ -304,7 +304,7 @@ describe("GroupMembershipStrip, validator group", () => {
       />,
     );
 
-    expect(screen.getByText("Sign in to join.")).toBeInTheDocument();
+    expect(screen.queryByText("Sign in to join.")).toBeNull();
     expect(screen.queryByRole("button", { name: "CHECK & JOIN" })).toBeNull();
     // The way forward is signing in (and coming back), not a dead LOCKED.
     expect(screen.getByRole("link", { name: "SIGN IN TO JOIN" })).toHaveAttribute(

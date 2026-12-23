@@ -183,7 +183,9 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 function CommunitiesHeader({ isAnon }: { isAnon: boolean }) {
   return (
     <>
-      <RouteRail kicker={"FLOOR  //  COMMUNITIES"} label={"FILE INDEX  //  ALL COMMUNITIES"} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR  //  COMMUNITIES"} label={"FILE INDEX  //  ALL COMMUNITIES"} />
+      </div>
       <SectionHeader
         eyebrow={COMMUNITIES_SECTION.eyebrow}
         title={COMMUNITIES_SECTION.title}
