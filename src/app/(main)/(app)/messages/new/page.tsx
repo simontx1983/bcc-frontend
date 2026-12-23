@@ -67,11 +67,13 @@ import { RouteRail } from "@/components/layout/RouteRail";
 import { Avatar } from "@/components/identity/Avatar";
 import { useCardEntity } from "@/hooks/useCardEntity";
 import { useMembers } from "@/hooks/useMembers";
+import { useMessageDraft } from "@/hooks/useMessageDraft";
 import { useStartConversationMutation } from "@/hooks/useStartConversation";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { FIELD_INPUT_CLASS, FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import {
   MESSAGE_BODY_MAX_LENGTH,
   type Card,
@@ -154,7 +156,6 @@ function NewMessagePageContent() {
   const [pinCleared, setPinCleared] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [queuedNotice, setQueuedNotice] = useState<string | null>(null);
 
@@ -169,6 +170,8 @@ function NewMessagePageContent() {
     () => readHandleParam(searchParams, "to_handle"),
     [searchParams],
   );
+
+  const sendingRef = useRef(false);
 
   // Only validator pages are addressable this way today. An unknown
   // to_kind falls through to the ordinary member picker rather than
@@ -213,6 +216,16 @@ function NewMessagePageContent() {
       : null;
 
   const activeRecipient = pinnedCard ?? pinnedUserCard ?? recipient;
+
+  // Kept under whoever it will be sent to now, not under the link: after
+  // CHANGE the link's person is no longer the recipient.
+  const draft = useMessageDraft(
+    isAuthed && session.data?.user.id !== undefined ? Number(session.data.user.id) : null,
+    activeRecipient !== null ? `${activeRecipient.card_kind}-${activeRecipient.id}` : null,
+  );
+  const body = draft.text;
+  /** Set while a message is on its way: puts its text back if it fails. */
+  const putBackRef = useRef(() => {});
   // M-me6: while a member pin loads, the picker stays shut, so a pin that
   // lands late can't replace a recipient picked meanwhile.
   const userPinLoading = wantsUserPin && pinnedUserQuery.isPending;
@@ -247,14 +260,15 @@ function NewMessagePageContent() {
       // `queued` is a literal-true discriminant and the two response
       // variants share no keys, so its presence IS the whole test. The
       // queued branch has no conversation to open — stay put.
+      draft.clearBox();
       if ("queued" in data) {
-        setBody("");
         setQueuedNotice(QUEUED_CONFIRMATION);
         return;
       }
       router.push(`/messages/${data.conversation_id}` as Route);
     },
     onError: (err) => {
+      putBackRef.current();
       setError(
         humanizeCode(
           err,
@@ -279,6 +293,9 @@ function NewMessagePageContent() {
         ),
       );
     },
+    onSettled: () => {
+      sendingRef.current = false;
+    },
   });
 
   const trimmed = body.trim();
@@ -302,9 +319,13 @@ function NewMessagePageContent() {
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canSend) return;
+    // `isPending` is only true from the next render on, so two quick presses
+    // would both send.
+    if (!canSend || sendingRef.current) return;
+    sendingRef.current = true;
     setError(null);
     setQueuedNotice(null);
+    putBackRef.current = draft.take();
     // Pinned pages address the PAGE — the server re-resolves it to an
     // operator inbox or the queue at send time. Never resolve it here.
     if (pinnedCard !== null) {
@@ -413,7 +434,7 @@ function NewMessagePageContent() {
               )}
 
               {wantsPin && pinnedQuery.isPending && (
-                <p className="bcc-mono text-[10px] tracking-[0.16em] text-cardstock-deep/50">
+                <p className="bcc-mono text-[10px] tracking-[0.16em] text-bcc-text-secondary">
                   Loading validator…
                 </p>
               )}
@@ -453,6 +474,7 @@ function NewMessagePageContent() {
                 <SelectedRecipient
                   recipient={activeRecipient}
                   onClear={clearRecipient}
+                  sending={mutation.isPending}
                 />
               ) : (
                 (!wantsPin || pinnedQuery.isError) &&
@@ -473,7 +495,7 @@ function NewMessagePageContent() {
               )}
 
               {pinnedNotice !== null && (
-                <p className="font-serif text-[13px] leading-relaxed text-cardstock-deep">
+                <p className="font-serif text-[13px] leading-relaxed text-bcc-text-secondary">
                   {pinnedNotice}
                 </p>
               )}
@@ -490,12 +512,15 @@ function NewMessagePageContent() {
                 id="new-message-body"
                 aria-describedby="new-message-counter"
                 value={body}
-                onChange={(e) => setBody(e.target.value)}
+                onChange={(e) => draft.setText(e.target.value)}
                 maxLength={MESSAGE_BODY_MAX_LENGTH}
                 rows={5}
-                disabled={mutation.isPending}
+                // Read-only, not disabled, while sending: disabling the box
+                // takes the cursor out of it (as in MessageComposer).
+                readOnly={mutation.isPending}
+                aria-busy={mutation.isPending}
                 placeholder="Write your first message…"
-                className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
+                className={`${FIELD_TEXTAREA_CLASS} read-only:opacity-70`}
               />
               <span
                 id="new-message-counter"
@@ -522,7 +547,7 @@ function NewMessagePageContent() {
                 now waits. The region is mounted empty and filled per send
                 (#328), so it is announced; a polite region with no role, so
                 an idle one adds no match to the page's getByRole("status"). */}
-            <p aria-live="polite" aria-atomic="true" className="bcc-mono text-[11px] text-cardstock">
+            <p aria-live="polite" aria-atomic="true" className="bcc-mono text-[11px] text-bcc-text">
               {queuedNotice !== null && (
                 <span>
                   {queuedNotice}{" "}
@@ -557,17 +582,31 @@ function NewMessagePageContent() {
 export default function NewMessagePage() {
   return (
     <Suspense>
-      <NewMessagePageContent />
+      <NewMessageForTarget />
     </Suspense>
   );
+}
+
+/**
+ * A new start for every link and every member: going from one person's
+ * "Message" to another's changes only the address, and React would keep the
+ * recipient, the text and the notices.
+ */
+function NewMessageForTarget() {
+  const session = useSession();
+  const target = useSearchParams().toString();
+  return <NewMessagePageContent key={`${session.data?.user.id ?? ""}-${target}`} />;
 }
 
 function SelectedRecipient({
   recipient,
   onClear,
+  sending,
 }: {
   recipient: Card;
   onClear: () => void;
+  /** The text is on its way to this person; it can't go to another now. */
+  sending: boolean;
 }) {
   return (
     <div className="flex items-center gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover px-3 py-2">
@@ -590,8 +629,9 @@ function SelectedRecipient({
       <button
         type="button"
         onClick={onClear}
+        disabled={sending}
         // F-319 (L-me1): a 44px tap target without changing its look.
-        className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text`}
+        className={`${HIT_AREA_44} bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary transition enabled:hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50`}
       >
         CHANGE
       </button>
@@ -623,7 +663,7 @@ function RecipientPicker({
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder="Search by handle or display name…"
         maxLength={64}
-        className="bcc-mono w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
+        className={FIELD_INPUT_CLASS}
       />
 
       {searchInput.length < 2 && (
