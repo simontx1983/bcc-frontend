@@ -27,8 +27,10 @@ import {
 } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { counterToneClass } from "@/lib/counter-tone";
+import { useMessageDraft } from "@/hooks/useMessageDraft";
 import { useReplyInConversationMutation } from "@/hooks/useReplyInConversation";
 import { useTouchOnly } from "@/hooks/useTouchOnly";
 import { humanizeCode } from "@/lib/api/errors";
@@ -39,6 +41,8 @@ interface MessageComposerProps {
   conversationId: number;
   /** The thread's `conversation.can_reply` (F-246). Absent = allowed. */
   canReply?: CardPermissionEntry | undefined;
+  /** Whose unsent text is kept (`useMessageDraft`). Absent = not kept. */
+  viewerId?: number | null;
 }
 
 /** Where the viewer's own direct-message switch lives. */
@@ -47,7 +51,7 @@ const MESSAGE_SETTINGS_HREF = "/u/me?tab=messages" as Route;
 // Touch only (M-me3): Enter inserts a newline. The signal lives in
 // hooks/useTouchOnly, shared with the "Open in wallet app" step.
 
-export function MessageComposer({ conversationId, canReply }: MessageComposerProps) {
+export function MessageComposer({ conversationId, canReply, viewerId = null }: MessageComposerProps) {
   const gate = resolveDmGate(canReply);
   if (gate.kind !== "allowed") {
     // F-246: say so BEFORE the user writes, instead of failing on send
@@ -68,11 +72,11 @@ export function MessageComposer({ conversationId, canReply }: MessageComposerPro
       </div>
     );
   }
-  return <ReplyForm conversationId={conversationId} />;
+  return <ReplyForm conversationId={conversationId} viewerId={viewerId} />;
 }
 
-function ReplyForm({ conversationId }: { conversationId: number }) {
-  const [body, setBody] = useState("");
+function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewerId: number | null }) {
+  const [body, setBody] = useMessageDraft(viewerId, `conversation-${conversationId}`);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const touchOnly = useTouchOnly();
@@ -156,7 +160,7 @@ function ReplyForm({ conversationId }: { conversationId: number }) {
           readOnly={mutation.isPending}
           aria-busy={mutation.isPending}
           placeholder="Write a message…"
-          className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-[14px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent read-only:opacity-70"
+          className={`${FIELD_TEXTAREA_CLASS} read-only:opacity-70`}
         />
         <span
           id="message-composer-counter"

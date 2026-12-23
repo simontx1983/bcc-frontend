@@ -23,12 +23,13 @@ import { useRef } from "react";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { MessageComposer } from "@/components/messages/MessageComposer";
 import { ThreadView } from "@/components/messages/ThreadView";
-import { useConversation } from "@/hooks/useConversation";
+import { useConversationThread } from "@/hooks/useConversationThread";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { BccApiError, type ConversationThreadResponse } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
 export default function ConversationPage() {
@@ -43,14 +44,19 @@ export default function ConversationPage() {
   const conversationId = Number.parseInt(idParam, 10);
   const validId = Number.isFinite(conversationId) && conversationId > 0;
 
-  const query = useConversation(validId ? conversationId : null, {
+  const thread = useConversationThread(validId ? conversationId : null, {
     enabled: isAuthed,
   });
+  const { query } = thread;
   // The thread scrolls this (the composer) into view with the newest
   // message, so the reply box is never left below the fold.
   const composerRef = useRef<HTMLDivElement>(null);
   const signIn = useSignInLink("/messages");
   const loading = session.status === "loading" || (isAuthed && query.isPending);
+  // A conversation that was read stays on screen, with the reply being
+  // written, when a later refresh fails. Not when the answer is that the
+  // reader may no longer see it.
+  const data = query.isSuccess || (query.isError && !closesThread(query.error)) ? query.data : undefined;
 
   if (!validId) {
     return (
@@ -79,15 +85,15 @@ export default function ConversationPage() {
           className="bcc-stencil mt-3 text-bcc-text leading-[0.95]"
           style={{ fontSize: "clamp(1.5rem, 4vw, 2.5rem)" }}
         >
-          {query.isSuccess
-            ? resolveTitle(query.data.conversation)
+          {data !== undefined
+            ? resolveTitle(data.conversation)
             : loading
               ? "Loading…"
               : "Conversation"}
         </h1>
-        {query.isSuccess && query.data.conversation.is_group && (
+        {data !== undefined && data.conversation.is_group && (
           <p className="mt-2 bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-            GROUP · {query.data.conversation.participants.length} PARTICIPANTS
+            GROUP · {data.conversation.participants.length} PARTICIPANTS
           </p>
         )}
       </header>
@@ -104,12 +110,36 @@ export default function ConversationPage() {
 
         {isAuthed && query.isPending && <ThreadSkeleton />}
 
+        {isAuthed && data !== undefined && (
+          <>
+            <ThreadView
+              conversationId={conversationId}
+              items={thread.items}
+              viewerId={viewerId}
+              bottomAnchorRef={composerRef}
+              hasEarlier={thread.hasEarlier}
+              onLoadEarlier={thread.loadEarlier}
+              isLoadingEarlier={thread.isLoadingEarlier}
+              earlierFailed={thread.earlierFailed}
+            />
+            {/* The wrapper is what scrolls into view, so the failed refresh
+                below it never moves the thread. */}
+            <div ref={composerRef} className="mt-6">
+              <MessageComposer
+                conversationId={conversationId}
+                canReply={data.conversation.can_reply}
+                viewerId={viewerId}
+              />
+            </div>
+          </>
+        )}
+
         {isAuthed && query.isError && (query.error.code === "bcc_not_found"
           ? <NotFound />
           : (
             // F-300: a failed read is a 503 now (it used to look like an
             // empty thread). Retryable unless it is a permission denial.
-            <div className="bcc-panel p-6">
+            <div className={data !== undefined ? "mt-6" : "bcc-panel p-6"}>
               <LoadFailure
                 message={humanizeCode(
                   query.error,
@@ -121,7 +151,9 @@ export default function ConversationPage() {
                     bcc_unavailable:
                       "Messages are temporarily unavailable. Try again shortly.",
                   },
-                  "Couldn't load this conversation. Try again in a moment.",
+                  data !== undefined
+                    ? "Couldn't check for new messages. Try again in a moment."
+                    : "Couldn't load this conversation. Try again in a moment.",
                 )}
                 {...(isPermissionDenial(query.error) ||
                 // No retry on a sign-in failure. Keyed on the 401 status, not
@@ -134,24 +166,16 @@ export default function ConversationPage() {
             </div>
           ))}
 
-        {isAuthed && query.isSuccess && (
-          <>
-            <ThreadView
-              conversationId={conversationId}
-              items={query.data.items}
-              viewerId={viewerId}
-              bottomAnchorRef={composerRef}
-            />
-            <div ref={composerRef} className="mt-6">
-              <MessageComposer
-                conversationId={conversationId}
-                canReply={query.data.conversation.can_reply}
-              />
-            </div>
-          </>
-        )}
       </section>
     </div>
+  );
+}
+
+/** Answers after which the reader must not go on seeing the thread. */
+function closesThread(error: unknown): boolean {
+  return (
+    isPermissionDenial(error) ||
+    (error instanceof BccApiError && (error.code === "bcc_not_found" || error.status === 401))
   );
 }
 
@@ -193,7 +217,6 @@ function resolveTitle(conversation: { is_group: boolean; peer: { display_name: s
   return handles.length > 0 ? handles.join(", ") : "Conversation";
 }
 
-function resolveRailTitle(query: ReturnType<typeof useConversation>): string {
-  if (!query.isSuccess) return "DIRECT // THREAD";
-  return `THREAD #${query.data.conversation.id}`;
+function resolveRailTitle({ data }: { data?: ConversationThreadResponse | undefined }): string {
+  return data === undefined ? "DIRECT // THREAD" : `THREAD #${data.conversation.id}`;
 }

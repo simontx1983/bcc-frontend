@@ -27,6 +27,7 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import type { BccApiError } from "@/lib/api/types";
 
 const PER_PAGE = 20;
 
@@ -58,6 +59,11 @@ function MessagesPageContent() {
     perPage: PER_PAGE,
     enabled: isAuthed && activeTab === "queued",
   });
+
+  // A list that was read stays when refreshing it fails; the failure goes
+  // under it. Not when the answer is that it may not be read.
+  const inbox = !query.isError || keepsList(query.error) ? query.data : undefined;
+  const queued = !queuedQuery.isError || keepsList(queuedQuery.error) ? queuedQuery.data : undefined;
 
   // Two independent retention slots — the tabs are separate queries and
   // their failures must not affect one another. Each holds its own last
@@ -194,24 +200,21 @@ function MessagesPageContent() {
               </div>
             )}
 
-            {query.isError && (
-              <>
-                <div className="bcc-panel p-6">
-                  <LoadFailure
-                    message={inboxFailureCopy}
-                    {...(isPermissionDenial(query.error)
-                      ? {}
-                      : { onRetry: () => void query.refetch() })}
-                  />
-                </div>
-
-              </>
-            )}
-
             {query.isSuccess && query.data.items.length === 0 && <InboxEmpty />}
 
-            {query.isSuccess && query.data.items.length > 0 && (
-              <ConversationList items={query.data.items} />
+            {inbox !== undefined && inbox.items.length > 0 && (
+              <ConversationList items={inbox.items} />
+            )}
+
+            {query.isError && (
+              <div className={inbox !== undefined ? "mt-4" : "bcc-panel p-6"}>
+                <LoadFailure
+                  message={inboxFailureCopy}
+                  {...(isPermissionDenial(query.error)
+                    ? {}
+                    : { onRetry: () => void query.refetch() })}
+                />
+              </div>
             )}
 
             {/* ONE pager, rendered OUTSIDE every state branch.
@@ -247,30 +250,27 @@ function MessagesPageContent() {
               </div>
             )}
 
-            {queuedQuery.isError && (
-              <>
-                <div className="bcc-panel p-6">
-                  <LoadFailure
-                    message={queuedFailureCopy}
-                    {...(isPermissionDenial(queuedQuery.error)
-                      ? {}
-                      : { onRetry: () => void queuedQuery.refetch() })}
-                  />
-                </div>
-
-              </>
-            )}
-
             {queuedQuery.isSuccess && queuedQuery.data.items.length === 0 && <QueuedEmpty />}
 
-            {queuedQuery.isSuccess && queuedQuery.data.items.length > 0 && (
+            {queued !== undefined && queued.items.length > 0 && (
               <>
                 <p className="bcc-mono mb-4 text-[11px] leading-relaxed tracking-[0.14em] text-bcc-text-secondary">
                   Messages you&apos;ve sent to validators that haven&apos;t been claimed
                   yet. Each is delivered to the operator the moment they claim the page.
                 </p>
-                <QueuedMessagesList items={queuedQuery.data.items} />
+                <QueuedMessagesList items={queued.items} />
               </>
+            )}
+
+            {queuedQuery.isError && (
+              <div className={queued !== undefined ? "mt-4" : "bcc-panel p-6"}>
+                <LoadFailure
+                  message={queuedFailureCopy}
+                  {...(isPermissionDenial(queuedQuery.error)
+                    ? {}
+                    : { onRetry: () => void queuedQuery.refetch() })}
+                />
+              </div>
             )}
 
             {/* One pager, outside the branches — see the inbox tab. */}
@@ -287,6 +287,10 @@ function MessagesPageContent() {
       </section>
     </div>
   );
+}
+
+function keepsList(error: BccApiError): boolean {
+  return !isPermissionDenial(error) && error.status !== 401;
 }
 
 function TabBar({ active }: { active: MessagesTab }) {
