@@ -1,5 +1,5 @@
 /**
- * The dispute window and "Report this member" ask before they throw away
+ * The dispute window and both report windows ask before they throw away
  * what was typed, whichever way the member leaves. With nothing typed they
  * close at once, as they always did.
  */
@@ -10,7 +10,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ dispute: vi.fn(), report: vi.fn(), votes: [] as unknown[] }));
-const done = vi.hoisted(() => ({ onSuccess: undefined as undefined | (() => void), pending: false }));
+const done = vi.hoisted(() => ({ onSuccess: undefined as undefined | ((data?: unknown) => void), pending: false }));
 
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -26,8 +26,15 @@ vi.mock("@/hooks/useReportUser", () => ({
     return { mutate: api.report, isPending: done.pending };
   },
 }));
+vi.mock("@/hooks/useReportContent", () => ({
+  useReportContent: ({ onSuccess }: { onSuccess: () => void }) => {
+    done.onSuccess = onSuccess;
+    return { mutate: api.report, isPending: done.pending };
+  },
+}));
 
 import { OpenDisputeModal } from "@/components/disputes/OpenDisputeModal";
+import { ReportModal } from "@/components/feed/ReportButton";
 import { ReportMemberModal } from "@/components/profile/ReportMemberModal";
 
 beforeEach(() => {
@@ -55,6 +62,13 @@ const WINDOWS = [
     question: "Discard this report?",
     fields: ["textarea"],
     show: (onClose: () => void) => <ReportMemberModal reportedUserId={7} onClose={onClose} />,
+  },
+  {
+    name: "post report",
+    title: "Report this post",
+    question: "Discard this report?",
+    fields: ["textarea"],
+    show: (onClose: () => void) => <ReportModal targetKind="feed_item" targetId={7} onClose={onClose} />,
   },
 ];
 
@@ -158,14 +172,41 @@ describe.each(WINDOWS)("the $name window", ({ title, question, fields, show }) =
   });
 });
 
-describe("after a report is sent", () => {
-  it("the thank-you closes on Escape without asking", () => {
-    render(<Host show={WINDOWS[1]!.show} />);
+describe.each(WINDOWS.slice(1))("after the $name is sent", ({ show }) => {
+  const send = (status: "created" | "existing" = "created") => {
+    render(<Host show={show} />);
+    screen.getByText("Open it").focus();
     fireEvent.click(screen.getByText("Open it"));
     fireEvent.change(document.querySelector("textarea")!, { target: { value: "My words" } });
-    act(() => done.onSuccess!());
+    act(() => done.onSuccess!({ status }));
+  };
+
+  it("the thank-you stays until it is closed, and CLOSE has the focus and reads it out", () => {
+    vi.useFakeTimers();
+    try {
+      send();
+      act(() => void vi.advanceTimersByTime(60_000));
+      const close = screen.getByRole("button", { name: "CLOSE" });
+      expect(document.activeElement).toBe(close);
+      expect(close).toHaveAccessibleDescription("Thank you. REPORT SUBMITTED");
+      fireEvent.click(close);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(screen.getByText("Open it"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the thank-you closes on Escape without asking", () => {
+    send();
     expect(screen.getByText("Thank you.")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+});
+
+it("a post reported before says so", () => {
+  render(<ReportModal targetKind="feed_item" targetId={7} onClose={() => {}} />);
+  act(() => done.onSuccess!({ status: "existing" }));
+  expect(screen.getByRole("button", { name: "CLOSE" })).toHaveAccessibleDescription("Thank you. ALREADY REPORTED");
 });
