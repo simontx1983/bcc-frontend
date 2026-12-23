@@ -154,6 +154,8 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
     expect(button).not.toBeDisabled();
     expect(screen.getByText("This can take a few seconds.")).toBeInTheDocument();
     fireEvent.click(button);
+    // A mutation starts a moment after its press: give a second one time to.
+    await new Promise((done) => setTimeout(done, 20));
     expect(calls.join).toHaveBeenCalledTimes(1);
   });
 

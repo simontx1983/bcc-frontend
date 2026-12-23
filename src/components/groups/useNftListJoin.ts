@@ -34,7 +34,7 @@ import { getMyWallets } from "@/lib/api/wallets-endpoints";
 import { needsWalletFirst } from "@/lib/wallet/needs-wallet-first";
 
 export interface NftListJoin {
-  /** Reading the wallets or running the server's check. */
+  /** Reading the wallets or running the server's check; the button takes no press meanwhile. */
   pending: boolean;
   /** Why it didn't join, and the way on when there is one. */
   refusal: { text: string; connectHref: Route | null } | null;
@@ -99,9 +99,7 @@ export function useNftListJoin({
   return {
     pending,
     refusal: !pending && mutation.error !== null ? refusalOf(mutation.error, pagePath, humanizeError) : null,
-    join: () => {
-      if (!pending) void start();
-    },
+    join: () => void start(),
   };
 }
 

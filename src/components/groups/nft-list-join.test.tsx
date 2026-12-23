@@ -187,6 +187,7 @@ describe("JOIN on a collection's card", () => {
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(h.refresh).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done, 20));
     expect(h.join).toHaveBeenCalledTimes(1);
   });
 
@@ -228,6 +229,16 @@ describe("JOIN on the profile's Communities tab", () => {
     pressJoin();
     expect(await screen.findByRole("alert")).toHaveTextContent(NOT_FOUND);
     expect(screen.getByRole("link", { name: "Connect another wallet" })).toHaveAttribute("href", `${PAGE}?wallet=another#join`);
+  });
+
+  it("two presses send one join", async () => {
+    h.groups = [profileRow({})];
+    mount(<GroupsPanel handle="someone" />);
+    const button = screen.getByRole("button", { name: /^JOIN/i });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(h.join).toHaveBeenCalledTimes(1);
   });
 
   it("any other denial stays the server's hint", () => {
