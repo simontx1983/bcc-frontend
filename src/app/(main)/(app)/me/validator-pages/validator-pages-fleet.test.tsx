@@ -178,10 +178,20 @@ describe("/me/validator-pages: trying a failed read again", () => {
     expect(screen.getByText("Figment")).toBeInTheDocument();
   });
 
-  it("an expired sign-in says so, without a Retry that can't work", async () => {
-    getMeValidatorPages.mockRejectedValue(new BccApiError("bcc_unauthorized", "raw", 401, null));
+  it.each(["bcc_unauthorized", "bcc_token_expired", "bcc_token_invalid"])(
+    "an expired sign-in (%s) says so and keeps Retry: the sign-in can recover meanwhile",
+    async (code) => {
+      getMeValidatorPages.mockRejectedValue(new BccApiError(code, "raw", 401, null));
+      await renderPage();
+      expect(screen.getByText(/Your session expired\. Sign in again/)).toBeInTheDocument();
+      expect(retry()).toBeInTheDocument();
+    },
+  );
+
+  it("a refusal has no Retry, because the same read is refused again", async () => {
+    getMeValidatorPages.mockRejectedValue(new BccApiError("bcc_permission_denied", "raw", 403, null));
     await renderPage();
-    expect(screen.getByText(/Your session expired\. Sign in again/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Your claims are unaffected/);
     expect(retry()).toBeNull();
   });
 });

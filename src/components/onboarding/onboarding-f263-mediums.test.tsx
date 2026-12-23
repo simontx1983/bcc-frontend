@@ -284,6 +284,21 @@ describe("the notifications step keeps the choices made in it", () => {
     expect(h.savePrefs).toHaveBeenCalledWith({ email_digest: true, bell: { a: false } }, expect.anything());
   });
 
+  it("the other way round: the email turned OFF and then the bell ON, both kept and both sent", () => {
+    h.prefs = { ...h.prefs, data: { email_digest: true, bell: { a: false }, push: { enabled: false } } };
+    render(<OnboardingWizard handle="tester" profile={PROFILE as never} initialStep={"notifications" as never} />);
+    expect(digest()).toBeChecked();
+    expect(bell()).not.toBeChecked();
+    fireEvent.click(digest());
+    fireEvent.click(bell());
+    expect(digest()).not.toBeChecked();
+    backAndReturn();
+    expect(digest()).not.toBeChecked();
+    expect(bell()).toBeChecked();
+    fireEvent.click(btn(/^continue/i));
+    expect(h.savePrefs).toHaveBeenCalledWith({ email_digest: false, bell: { a: true } }, expect.anything());
+  });
+
   it("one changed choice sends that one only", () => {
     renderAtNotifications();
     fireEvent.click(digest());

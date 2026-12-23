@@ -40,7 +40,7 @@ import { ownerRows } from "@/components/operator/owner-rows";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
-import { humanizeCode, isCode } from "@/lib/api/errors";
+import { humanizeCode, isNonRetryableFixedReadFailure } from "@/lib/api/errors";
 import {
   getMeValidatorPages,
   type MeValidatorPageRow,
@@ -72,8 +72,7 @@ export default async function ValidatorPagesDashboard() {
       },
       "Couldn't load your validator pages. Try again in a moment.",
     );
-    // Reading again with an expired sign-in fails the same way.
-    canRetry = !isCode(err, "bcc_unauthorized");
+    canRetry = !isNonRetryableFixedReadFailure(err);
   }
 
   const groups = groupByChain(rows);
