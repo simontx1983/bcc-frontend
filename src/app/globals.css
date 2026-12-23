@@ -4526,7 +4526,7 @@
 .bcc-ldg-fh { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; flex-wrap: wrap; }
 .bcc-ldg-fh-live {
   display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono), monospace; font-size: 11px;
-  letter-spacing: 0.16em; text-transform: uppercase; color: var(--bcc-trust-trusted);
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--bcc-success);
 }
 .bcc-ldg-fh-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--bcc-trust-trusted); box-shadow: 0 0 8px var(--bcc-trust-trusted); animation: bcc-ldg-blink 1.4s infinite; }
 .bcc-ldg-fh-rule { flex: 1; height: 1px; background: var(--bcc-border-light); min-width: 40px; }
