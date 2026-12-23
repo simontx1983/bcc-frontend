@@ -2,10 +2,11 @@
  * Pending recovery email — the hand-off between a sign-up that typed an
  * email and onboarding's "Secure your account" step (F-332).
  *
- * Two sign-ups write it: /login's wallet-signup modal, when the optional
- * email was filled in (bcc-trust #658), and /signup/complete-profile, when
- * the provider confirmed no email and the form asked for one (X always; any
- * other provider without a confirmed address). In both, the server mailed a
+ * Three sign-ups write it: /login's wallet-signup modal, when the optional
+ * email was filled in (bcc-trust #658); /signup's wallet button, when the
+ * page's email was (F-263 M23); and /signup/complete-profile, when the
+ * provider confirmed no email and the form asked for one (X always; any
+ * other provider without a confirmed address). In each, the server mailed a
  * 6-digit code to the address at signup. It is recorded here so the step can
  * say where the code went and verify it, without asking the new member to
  * type the address a second time.
