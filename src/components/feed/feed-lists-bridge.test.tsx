@@ -134,6 +134,23 @@ describe("FeedListsBridge", () => {
     second.clear();
   });
 
+  it("the window that made the block doesn't hear itself: its list on screen is read once", async () => {
+    await openWindow();
+    const { useBlockUser } = await import("@/hooks/useBlocks");
+    const read = vi.fn(async () => KEPT);
+    const watching = new QueryObserver(client, { queryKey: FOR_YOU, queryFn: read, staleTime: Infinity });
+    const stop = watching.subscribe(() => {});
+    const reset = vi.spyOn(client, "resetQueries");
+    const { result } = renderHook(() => useBlockUser(), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await act(async () => { await result.current.mutateAsync(42); });
+    expect(FakeChannel.sent).toBe(1);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
   it("reads again only the list on screen, once", async () => {
     await openWindow();
     client.setQueryData(["feed", "signals"], KEPT);
