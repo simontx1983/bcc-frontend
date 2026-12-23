@@ -190,7 +190,7 @@ describe("making room for a new backing", () => {
     await openPicker();
     release("Ada");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(button("BACKING")).toBeEnabled();
+    await waitFor(() => expect(button("BACKING")).toBeEnabled());
     expect(backings.map((b) => b.label)).toEqual(["Bo", "This member"]);
   });
 
@@ -227,7 +227,8 @@ describe("making room for a new backing", () => {
     again();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(server.revoke).toHaveBeenCalledTimes(1);
-    expect(button("BACKING")).toBeEnabled();
+    // Busy until the refreshed page is there.
+    await waitFor(() => expect(button("BACKING")).toBeEnabled());
   });
 
   it("gives the server's reason when trying again won't help", async () => {
@@ -282,7 +283,7 @@ describe("making room for a new backing", () => {
     expect(within(picker()).queryByText("Ada")).toBeNull();
     release("Cy");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(button("BACKING")).toBeEnabled();
+    await waitFor(() => expect(button("BACKING")).toBeEnabled());
   });
 
   it("the free place was taken before TRY AGAIN: the new list can be used", async () => {
