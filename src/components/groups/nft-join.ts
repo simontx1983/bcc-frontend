@@ -10,7 +10,7 @@
 import type { Route } from "next";
 
 import { ownNfts } from "@/lib/communities/nft-collection";
-import { BccApiError, type CollectionStats } from "@/lib/api/types";
+import type { BccApiError, CollectionStats } from "@/lib/api/types";
 
 /** The join box on the collection's page. */
 export const JOIN_BOX_ANCHOR = "join";
