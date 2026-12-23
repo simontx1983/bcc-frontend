@@ -2,9 +2,9 @@
  * A community's roster: SHOW MORE MEMBERS, the same words on every press.
  *
  * The first press shows the rest of the loaded page (24), later ones load the
- * next page, and each puts the focus on the first member it added. It used to
- * fall to the page: the first button goes away when pressed, and the second
- * was `disabled` while loading. The real hook runs; only the API is mocked.
+ * next page, and each puts the focus on the first member it added, or, when
+ * it adds nobody, on Retry, the button or the last member. It never falls to
+ * the page. The real hook runs; only the API is mocked.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -57,13 +57,16 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const show = () =>
+const show = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <button type="button">elsewhere</button>
       <GroupMembersStrip group={GROUP} />
     </QueryClientProvider>,
   );
+  return client;
+};
 const more = () => screen.getByRole("button", { name: "SHOW MORE MEMBERS" });
 const press = (button: HTMLElement) => {
   button.focus();
@@ -118,18 +121,81 @@ describe("SHOW MORE MEMBERS", () => {
     expect(elsewhere).toHaveFocus();
   });
 
-  it("focuses the first member added after a failed page is tried again", async () => {
+  it("focuses the first member added when more remain and the button stays", async () => {
+    api.mockResolvedValueOnce(rosterPage(1, 24, 60));
+    show();
+    await screen.findAllByRole("listitem");
+    press(more());
+    api.mockResolvedValueOnce(rosterPage(25, 24, 60));
+    press(more());
+    await waitFor(() => expect(shown()).toBe(48));
+    expect(more()).toBeInTheDocument();
+    expect(member(25)).toHaveFocus();
+  });
+
+  it("does not move the focus again when the roster refreshes later", async () => {
+    api.mockResolvedValueOnce(rosterPage(1, 20, 20));
+    const client = show();
+    await screen.findAllByRole("listitem");
+    press(more());
+    expect(member(9)).toHaveFocus();
+    member(9).blur();
+    api.mockResolvedValueOnce(rosterPage(1, 21, 21));
+    await act(() => client.refetchQueries());
+    await waitFor(() => expect(shown()).toBe(21));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("focuses the last member shown when the last page adds nobody", async () => {
+    api.mockResolvedValueOnce(rosterPage(1, 24, 30));
+    show();
+    await screen.findAllByRole("listitem");
+    press(more());
+    api.mockResolvedValueOnce(rosterPage(25, 0, 30));
+    press(more());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /MORE MEMBERS|Loading/ })).toBeNull());
+    expect(shown()).toBe(24);
+    expect(member(24)).toHaveFocus();
+  });
+
+  it("keeps the focus on the button when the first press has to load, also when that page adds nobody", async () => {
+    api.mockResolvedValueOnce(rosterPage(1, 6, 60));
+    show();
+    await screen.findAllByRole("listitem");
+    const next = deferred<ReturnType<typeof rosterPage>>();
+    api.mockReturnValueOnce(next.promise);
+    press(more());
+    expect(await screen.findByRole("button", { name: "Loading…" })).toHaveFocus();
+    await act(async () => next.resolve(rosterPage(25, 0, 60)));
+    await waitFor(() => expect(more()).toHaveFocus());
+    expect(shown()).toBe(6);
+  });
+
+  it("focuses Retry when a page fails, then the first member it adds", async () => {
     api.mockResolvedValueOnce(rosterPage(1, 24, 30));
     show();
     await screen.findAllByRole("listitem");
     press(more());
     api.mockRejectedValueOnce(new BccApiError("bcc_unavailable", "x", 503, null));
     press(more());
-    const retry = await screen.findByRole("button", { name: /retry|try again/i });
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(retry).toHaveFocus();
     api.mockResolvedValueOnce(rosterPage(25, 6, 30));
     press(retry);
     await waitFor(() => expect(shown()).toBe(30));
     expect(member(25)).toHaveFocus();
+  });
+
+  it("focuses the last member shown when a refused page offers no Retry", async () => {
+    api.mockResolvedValueOnce(rosterPage(1, 24, 30));
+    show();
+    await screen.findAllByRole("listitem");
+    press(more());
+    api.mockRejectedValueOnce(new BccApiError("bcc_forbidden", "x", 403, null));
+    press(more());
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(member(24)).toHaveFocus();
   });
 
   // The server leaves out members this viewer may not see, so a page can hold

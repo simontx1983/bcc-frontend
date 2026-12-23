@@ -22,8 +22,9 @@
  * SHOW MORE MEMBERS adds people on every press: the first shows the rest
  * of the page already loaded (24), each one after it loads the next page.
  * Focus then goes to the first member it added, since the button it was on
- * moves down or goes away. A dedicated full-page roster route is deferred
- * (PR-3.1 candidate).
+ * moves down or goes away. When a press adds nobody it goes to Retry, the
+ * button, or the last member, whichever is there. A dedicated full-page
+ * roster route is deferred (PR-3.1 candidate).
  *
  * Secret-group + non-member never reaches this component — the
  * server returns 404 upstream and the page calls Next's `notFound()`.
@@ -105,20 +106,28 @@ function GroupMembersBody({
   const [expanded, setExpanded] = useState(false);
   const query = useGroupMembers(group.id);
 
-  // Where the members a press adds will start, until they are on screen.
+  // Where the members a press adds will start, until that press is settled.
   const listRef = useRef<HTMLDivElement>(null);
+  const failureRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const firstAdded = useRef<number | null>(null);
+  const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError } = query;
   useEffect(() => {
-    if (firstAdded.current === null) return;
-    const added = listRef.current?.querySelector("ul")?.children[firstAdded.current];
-    if (added === undefined) return;
-    firstAdded.current = null;
+    if (firstAdded.current === null || isFetchingNextPage) return;
+    const members = listRef.current?.querySelector("ul")?.children;
+    const added = members?.[firstAdded.current];
+    // A failed page keeps its place, so Retry still leads to who it adds.
+    if (added !== undefined || (!hasNextPage && !isFetchNextPageError)) firstAdded.current = null;
     // Someone who moved on while the page loaded stays where they are.
     const at = document.activeElement;
     if (at !== null && at !== document.body && at !== moreRef.current) return;
-    added.querySelector<HTMLElement>("a[href]")?.focus({ preventScroll: true });
-  }, [expanded, query.data]);
+    const target =
+      added?.querySelector<HTMLElement>("a[href]") ??
+      failureRef.current?.querySelector("button") ??
+      moreRef.current ??
+      members?.[members.length - 1]?.querySelector<HTMLElement>("a[href]");
+    target?.focus({ preventScroll: true });
+  }, [expanded, data, hasNextPage, isFetchingNextPage, isFetchNextPageError]);
 
   // A denied REFRESH of the roster already on screen withdraws it. A denied
   // next page does not — it says nothing about the rows already served.
@@ -191,7 +200,7 @@ function GroupMembersBody({
   const visible = expanded ? items : items.slice(0, PREVIEW_COUNT);
   // Counted from what can still be shown, not from the server's total: that
   // also counts members this viewer may not see, whom no press would add.
-  const hasMoreToShow = !expanded && (items.length > PREVIEW_COUNT || query.hasNextPage);
+  const hasMoreToShow = query.hasNextPage || visible.length < items.length;
   const showsCards = visible.some((member) => member.card != null);
 
   const showMore = () => {
@@ -234,33 +243,25 @@ function GroupMembersBody({
           withdrawn so it cannot advance past — and skip — the page that
           failed. Retry re-requests that same page. */}
       {query.isFetchNextPageError ? (
-        <LoadFailure message={failureCopy} {...nextPageProps} />
+        <div ref={failureRef}>
+          <LoadFailure message={failureCopy} {...nextPageProps} />
+        </div>
       ) : (
-        expanded &&
-        query.hasNextPage &&
+        hasMoreToShow &&
         !denied && (
+          // One button for every press, so the first keeps its focus while
+          // loading. Not `disabled` while busy: the browser would drop it.
           <button
             ref={moreRef}
             type="button"
             onClick={showMore}
-            // Not `disabled` while busy: the browser would drop its focus.
             aria-disabled={query.isFetchingNextPage}
-            className={`${buttonRoleClass("quiet", query.isFetchingNextPage)} mx-auto`}
+            className={`${expanded ? buttonRoleClass("quiet", query.isFetchingNextPage) : "bcc-mono text-bcc-text-secondary underline"} mx-auto`}
+            style={expanded ? undefined : { fontSize: "11px", letterSpacing: "0.18em" }}
           >
             {query.isFetchingNextPage ? "Loading…" : "SHOW MORE MEMBERS"}
           </button>
         )
-      )}
-
-      {hasMoreToShow && (
-        <button
-          type="button"
-          onClick={showMore}
-          className="bcc-mono mx-auto text-bcc-text-secondary underline"
-          style={{ fontSize: "11px", letterSpacing: "0.18em" }}
-        >
-          SHOW MORE MEMBERS
-        </button>
       )}
     </div>
   );
