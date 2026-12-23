@@ -217,6 +217,21 @@ describe("M23 — /signup's wallet path keeps the email typed on the page", () =
     expect(h.lastSignupProps?.disabled).not.toBe(true);
   });
 
+  it("reads the reason out once, on leaving the email field, and not while typing", () => {
+    const LINE = "Fix the email above, or clear it, to sign up with a wallet.";
+    const { email } = signupPage();
+    const status = () => email.parentElement?.querySelector('[role="status"]')?.textContent;
+    fireEvent.change(email, { target: { value: "jo@example" } });
+    expect(status()).toBe("");
+    fireEvent.blur(email);
+    expect(status()).toBe(LINE);
+
+    fireEvent.change(email, { target: { value: "jo@example.com" } });
+    expect(status()).toBe("");
+    fireEvent.blur(email);
+    expect(status()).toBe("");
+  });
+
   it("an address with no dot in its domain (a@b) holds the button too: the server refuses it", () => {
     const { email } = signupPage();
     fireEvent.change(email, { target: { value: "jo@example" } });

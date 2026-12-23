@@ -273,7 +273,7 @@ describe("2c. phase 2's surfaces use the roles", () => {
 
   it("the report dialog: CANCEL is quiet, SUBMIT REPORT primary", () => {
     const src = read("src/components/feed/ReportButton.tsx");
-    expect(src).toMatch(/onClick=\{onClose\}\s+className=\{BUTTON_ROLE\.quiet\}/);
+    expect(src).toMatch(/onClick=\{requestClose\}\s+disabled=\{mutation\.isPending\}\s+className=\{BUTTON_ROLE\.quiet\}/);
     expect(src).toContain('className={buttonRoleClass("primary", !canSubmit)}');
     expect(src).not.toMatch(/\bbg-ink text-cardstock\b/); // the slab (the backdrop's bg-ink/70 tint stays)
   });
@@ -526,7 +526,6 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/notifications/NotificationsPanel.tsx": 1,
   "src/components/onchain/NftPickerModal.tsx": 2,
   "src/components/onchain/NftShowcaseSettings.tsx": 2,
-  "src/components/profile/ReportMemberModal.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,
   // Chips: the activity list's pager (NEWER / OLDER, and NEWER in the error state).
