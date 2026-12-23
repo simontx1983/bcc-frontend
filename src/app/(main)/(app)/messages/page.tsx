@@ -27,7 +27,6 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
-import type { BccApiError } from "@/lib/api/types";
 
 const PER_PAGE = 20;
 
