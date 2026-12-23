@@ -8,24 +8,15 @@
  * surface so the create flow feels like a continuation of discovery
  * rather than a separate admin tool.
  *
- * V1 scope (per the create-flow spec):
- *   - Name (3–100 chars, required)
- *   - Description (≤2000 chars, optional)
- *   - Privacy (open | closed)
+ * Contract: `POST /me/groups` (§4.7.3). Who may create is the server's
+ * decision, made when the form is sent. The page states the rules above the
+ * form, in the words of the refusals, but doesn't work out whether this
+ * member meets them: no read answers that yet.
  *
- * Server-side rules the form intentionally does NOT replicate:
- *   - Rate limit (5/hour) — surfaced via `bcc_rate_limited` toast
- *   - Auth required — page redirects anon viewers via the SiteHeader
- *     middleware. If a session expires mid-form, the mutation returns
- *     401; we surface the message verbatim per §A2.
+ * A guest gets a sign-in link instead of the form. Somebody whose session
+ * ends while they are writing keeps the form and their text.
  *
- * On success:
- *   - Redirect to /communities (the new group will appear in the
- *     discovery list — sort key keeps it near the bottom until it
- *     accrues activity, which is the right default for a brand-new
- *     room with one member)
- *   - `router.refresh()` first so the server-rendered grid re-fetches
- *     with the new group in it
+ * On success the member goes to the new community's own page.
  */
 
 import type { Route } from "next";
@@ -34,14 +25,19 @@ import Link from "next/link";
 import {
   type ChangeEvent,
   type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
   useState,
 } from "react";
+import { useSession } from "next-auth/react";
 
 import { useCreatePlainGroupMutation } from "@/hooks/useMyGroups";
 import { COMMUNITY_CHAIN_CATALOG } from "@/lib/communities/chain-catalog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_INPUT_CLASS, FIELD_SELECT_CLASS, FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { humanizeCode } from "@/lib/api/errors";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { CARD_DESCRIPTION_HINT } from "@/lib/copy/card";
 import {
   BccApiError,
@@ -55,6 +51,12 @@ const DESCRIPTION_MAX = 2000;
 
 const TRUST_THRESHOLDS: ReadonlyArray<25 | 50 | 75> = [25, 50, 75];
 
+// Said above the form and again when the server refuses, so the two can't
+// disagree. The words are the server's own (`MyGroupsEndpoint`).
+const RANK_RULE = "Reach Apprentice rank to create a community.";
+const STANDING_RULE = "Your standing must be Neutral or better to create a community.";
+const COOLDOWN_RULE = "A 30-day cooldown follows creating, receiving, or transferring a community.";
+
 /**
  * Rank Phase 7 (§21.2) — plain-state copy per stable custody deny
  * reason (`error.data.reason` on a 403 `bcc_forbidden`). §γ: keyed on
@@ -63,13 +65,11 @@ const TRUST_THRESHOLDS: ReadonlyArray<25 | 50 | 75> = [25, 50, 75];
  */
 const CUSTODY_DENY_COPY: Record<CommunityCustodyDenyReason, string> = {
   suspended: "Your account is suspended.",
-  new_member: "Reach Apprentice rank to create a community.",
-  below_neutral:
-    "Your standing must be Neutral or better to create a community.",
-  in_recovery: "Community changes are paused while your rank is in recovery.",
+  new_member: RANK_RULE,
+  below_neutral: STANDING_RULE,
+  in_recovery: "Community actions are paused while your rank is in recovery.",
   cap_reached: "You own the maximum number of communities for your rank.",
-  cooldown_active:
-    "A community ownership change started your 30-day cooldown — it has to pass before you can create another.",
+  cooldown_active: `${COOLDOWN_RULE} Yours is still active.`,
 };
 
 function isCustodyDenyReason(
@@ -94,7 +94,7 @@ function humanizeCreateError(err: unknown): string {
     err,
     {
       bcc_unauthorized: "Sign in to create a community.",
-      bcc_rate_limited: "Slow down — too many attempts. Wait a minute.",
+      bcc_rate_limited: "Too many attempts. Try again in an hour.",
       bcc_invalid_request: "Check the form — some details aren't valid.",
       // 409 under lock contention (custody hardening) — a concurrent
       // custody change collided with this create. Transient, not a
@@ -114,32 +114,58 @@ export default function CreateCommunityPage() {
   const [privacy, setPrivacy] = useState<CommunityPrivacy>("open");
   const [trustMin, setTrustMin] = useState<25 | 50 | 75>(50);
   const [chain, setChain] = useState<string>("");
-  const [clientError, setClientError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [chainError, setChainError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const chainRef = useRef<HTMLSelectElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const sendingRef = useRef(false);
+
+  const session = useSession();
+  const signIn = useSignInLink("/communities/new");
+  const untouched = name === "" && description === "" && chain === "";
+  const showSignIn = session.status === "unauthenticated" && untouched;
+
+  // "Check the form" is about the fields, so it goes when one changes. A
+  // refusal about the member's rank or account stays until the next try.
+  const fieldChanged = () => {
+    if (mutation.error?.code === "bcc_invalid_request") mutation.reset();
+  };
+
+  const choosePrivacy = (next: CommunityPrivacy) => {
+    setPrivacy(next);
+    fieldChanged();
+  };
+
+  // The fields and the button are switched off while sending. Whichever had
+  // the focus lost it, so after a refusal it goes to the button.
+  useEffect(() => {
+    if (mutation.error !== null && document.activeElement === document.body) {
+      submitRef.current?.focus();
+    }
+  }, [mutation.error]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setClientError(null);
+    if (sendingRef.current) return;
+    // An answer to an earlier try says nothing about this one.
+    mutation.reset();
 
     const trimmedName = name.trim();
-    if (trimmedName.length < NAME_MIN) {
-      setClientError(`Community name must be at least ${NAME_MIN} characters.`);
-      return;
-    }
-    if (trimmedName.length > NAME_MAX) {
-      setClientError(`Community name must be ${NAME_MAX} characters or fewer.`);
-      return;
-    }
-    if (description.length > DESCRIPTION_MAX) {
-      setClientError(`Description must be ${DESCRIPTION_MAX} characters or fewer.`);
-      return;
-    }
-    if (chain === "") {
-      setClientError(
-        "Pick a chain tag for your community. This locks at creation and can't be changed later."
-      );
+    const badName =
+      trimmedName.length < NAME_MIN ? `Community name must be at least ${NAME_MIN} characters.` : null;
+    const badChain =
+      chain === ""
+        ? "Pick a chain tag for your community. This locks at creation and can't be changed later."
+        : null;
+    setNameError(badName);
+    setChainError(badChain);
+    if (badName !== null || badChain !== null) {
+      (badName !== null ? nameRef : chainRef).current?.focus();
       return;
     }
 
+    sendingRef.current = true;
     mutation.mutate(
       {
         name: trimmedName,
@@ -161,19 +187,19 @@ export default function CreateCommunityPage() {
             `/communities/${encodeURIComponent(response.slug)}` as Route,
           );
         },
+        onError: () => {
+          sendingRef.current = false;
+        },
       }
     );
   };
 
-  // Server error (mutation.error) takes precedence over client-side
-  // validation copy — once a submit hits the server, that's the
-  // authoritative state. §γ — copy is keyed on err.code (and, for the
-  // Phase 7 custody gates, the stable machine `data.reason` of a
-  // `bcc_forbidden` 403); never render err.message.
-  const errorMessage = mutation.error
-    ? humanizeCreateError(mutation.error)
-    : clientError;
-  const isSubmitting = mutation.isPending;
+  // §γ — copy is keyed on err.code (and, for the Phase 7 custody gates,
+  // the stable machine `data.reason` of a `bcc_forbidden` 403); never
+  // render err.message.
+  const refusal = mutation.error ? humanizeCreateError(mutation.error) : null;
+  // Still busy after a success, until the new community's page is there.
+  const isSubmitting = mutation.isPending || mutation.isSuccess;
 
   return (
     <div className="min-h-screen pb-24">
@@ -189,11 +215,43 @@ export default function CreateCommunityPage() {
         </h1>
         <p className="mt-3 font-serif text-lg text-bcc-text-secondary">
           A room of your own on the floor. Pick a name, write the door sign,
-          and decide who walks in. You can rename and edit later.
+          and decide who walks in.
         </p>
       </section>
 
-      <section className="mx-auto mt-10 max-w-2xl px-6 sm:px-8">
+      <section
+        aria-labelledby="community-rules"
+        className="mx-auto mt-8 max-w-2xl px-6 sm:px-8"
+      >
+        <h2
+          id="community-rules"
+          className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
+        >
+          BEFORE YOU START
+        </h2>
+        <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 font-serif text-base text-bcc-text marker:text-bcc-text-secondary">
+          <li>{RANK_RULE}</li>
+          <li>{STANDING_RULE}</li>
+          <li>Your rank sets how many communities you can own.</li>
+          <li>{COOLDOWN_RULE}</li>
+          <li>The name, description, chain tag and privacy can&apos;t be changed later.</li>
+        </ul>
+        {showSignIn ? (
+          <Link href={signIn.href} onClick={signIn.onClick} className={`${BUTTON_ROLE.primary} mt-6`}>
+            Sign in to create a community
+          </Link>
+        ) : (
+          <Link
+            href={"/me/progression" as Route}
+            className="mt-3 inline-flex min-h-[44px] items-center font-serif text-base text-bcc-text underline underline-offset-2"
+          >
+            See your rank and standing
+          </Link>
+        )}
+      </section>
+
+      {!showSignIn && (
+      <section className="mx-auto mt-6 max-w-2xl px-6 sm:px-8">
         <form
           onSubmit={handleSubmit}
           className="bcc-panel flex flex-col gap-6 p-6 sm:p-8"
@@ -209,17 +267,25 @@ export default function CreateCommunityPage() {
             </label>
             <input
               id="community-name"
+              ref={nameRef}
               type="text"
               required
+              aria-invalid={nameError !== null || undefined}
+              aria-describedby={nameError !== null ? "community-name-error" : undefined}
               minLength={NAME_MIN}
               maxLength={NAME_MAX}
               value={name}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                setName(e.target.value);
+                setNameError(null);
+                fieldChanged();
+              }}
               placeholder="e.g. Akash Operators"
               className={FIELD_INPUT_CLASS}
               disabled={isSubmitting}
             />
-            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary">
+            {nameError !== null && <ErrorLine id="community-name-error">{nameError}</ErrorLine>}
+            <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
               {name.trim().length} / {NAME_MAX}
             </p>
           </div>
@@ -237,7 +303,10 @@ export default function CreateCommunityPage() {
               aria-describedby="community-description-card-hint"
               maxLength={DESCRIPTION_MAX}
               value={description}
-              onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
+                setDescription(e.target.value);
+                fieldChanged();
+              }}
               rows={5}
               placeholder="What's this room for? Who should walk in?"
               className={`leading-relaxed ${FIELD_TEXTAREA_CLASS}`}
@@ -246,22 +315,20 @@ export default function CreateCommunityPage() {
             <p id="community-description-card-hint" className="font-serif text-sm text-bcc-text-secondary">
               {CARD_DESCRIPTION_HINT}
             </p>
-            <p className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary">
+            <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
               {description.length} / {DESCRIPTION_MAX}
             </p>
           </div>
 
-          {/* Chain tag — REQUIRED + IMMUTABLE. The tooltip is the
-              entire copy of the lock-in contract; the form rejects
-              submit when chain is empty AND the server rejects with a
-              clear 400 if it ever bypasses (defense in depth). */}
+          {/* Chain tag — REQUIRED + IMMUTABLE. The form asks for it when
+              it is empty, and the server refuses one that is missing. */}
           <div className="flex flex-col gap-2">
             <label
               htmlFor="community-chain"
               className="bcc-mono flex flex-wrap items-center gap-2 text-[10px] tracking-[0.24em] text-bcc-text-secondary"
             >
               <span>CHAIN TAG</span>
-              <span className="bcc-mono rounded-full border border-safety/40 px-1.5 py-0.5 text-[9px] tracking-[0.16em] text-bcc-text-safety">
+              <span className="bcc-mono rounded-full border border-safety/40 px-1.5 py-0.5 text-[10px] tracking-[0.16em] text-bcc-text-safety">
                 LOCKED AT CREATION
                 <span className="sr-only">
                   {". Chain tag locks at creation and can't be updated or changed later."}
@@ -270,10 +337,17 @@ export default function CreateCommunityPage() {
             </label>
             <select
               id="community-chain"
+              ref={chainRef}
               name="chain"
+              aria-invalid={chainError !== null || undefined}
+              aria-describedby={chainError !== null ? "community-chain-error" : undefined}
               required
               value={chain}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) => setChain(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                setChain(e.target.value);
+                setChainError(null);
+                fieldChanged();
+              }}
               disabled={isSubmitting}
               className={FIELD_SELECT_CLASS}
             >
@@ -286,9 +360,8 @@ export default function CreateCommunityPage() {
                 </option>
               ))}
             </select>
-            <p
-              className="bcc-mono text-[9px] tracking-[0.18em] text-bcc-text-secondary"
-            >
+            {chainError !== null && <ErrorLine id="community-chain-error">{chainError}</ErrorLine>}
+            <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
               ⚠ This choice is permanent.
             </p>
           </div>
@@ -307,7 +380,7 @@ export default function CreateCommunityPage() {
               label="OPEN"
               copy="Anyone signed in can join. Easiest to grow. Best for public-topic rooms."
               current={privacy}
-              onSelect={setPrivacy}
+              onSelect={choosePrivacy}
               disabled={isSubmitting}
             />
             <PrivacyOption
@@ -315,7 +388,7 @@ export default function CreateCommunityPage() {
               label="CLOSED · APPROVAL REQUIRED"
               copy="Discoverable, but you approve each join request. Best for vetted rooms."
               current={privacy}
-              onSelect={setPrivacy}
+              onSelect={choosePrivacy}
               disabled={isSubmitting}
             />
             <PrivacyOption
@@ -323,7 +396,7 @@ export default function CreateCommunityPage() {
               label="INVITE-ONLY"
               copy="Hidden from discovery. Only people you invite directly will see it. Best for private groups."
               current={privacy}
-              onSelect={setPrivacy}
+              onSelect={choosePrivacy}
               disabled={isSubmitting}
             />
             <PrivacyOption
@@ -331,7 +404,7 @@ export default function CreateCommunityPage() {
               label="TRUST-GATED"
               copy="Anyone with the picked reputation score can join. Best for serious rooms."
               current={privacy}
-              onSelect={setPrivacy}
+              onSelect={choosePrivacy}
               disabled={isSubmitting}
             />
 
@@ -346,9 +419,10 @@ export default function CreateCommunityPage() {
                 <select
                   id="trust-min"
                   value={trustMin}
-                  onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                    setTrustMin(Number(e.target.value) as 25 | 50 | 75)
-                  }
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                    setTrustMin(Number(e.target.value) as 25 | 50 | 75);
+                    fieldChanged();
+                  }}
                   disabled={isSubmitting}
                   className={`${FIELD_SELECT_CLASS} !w-fit`}
                 >
@@ -369,14 +443,7 @@ export default function CreateCommunityPage() {
           </fieldset>
 
           {/* Errors */}
-          {errorMessage !== null && (
-            <p
-              role="alert"
-              className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-text-error"
-            >
-              {errorMessage}
-            </p>
-          )}
+          {refusal !== null && <ErrorLine>{refusal}</ErrorLine>}
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-3 border-t border-bcc-border pt-5">
@@ -387,12 +454,10 @@ export default function CreateCommunityPage() {
               CANCEL
             </Link>
             <button
+              ref={submitRef}
               type="submit"
-              disabled={
-                isSubmitting ||
-                name.trim().length < NAME_MIN ||
-                chain === ""
-              }
+              // Not switched off for a missing field: pressing it says which.
+              disabled={isSubmitting}
               // Two grounds, two foregrounds. At rest the ground is solid
               // safety (a LIGHT orange) so the text must be dark:
               // text-bcc-on-accent -> 5.59:1. On hover the ground flips to
@@ -410,7 +475,20 @@ export default function CreateCommunityPage() {
           </div>
         </form>
       </section>
+      )}
     </div>
+  );
+}
+
+function ErrorLine({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-text-error"
+    >
+      {children}
+    </p>
   );
 }
 

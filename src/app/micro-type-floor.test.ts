@@ -214,7 +214,6 @@ function declaredVars(files: ReadonlyArray<{ rel: string; code: string }>): Map<
 
 /** Files under src with type below 10px today, and how many sites. */
 const SUB_FLOOR: Record<string, number> = {
-  "src/app/(main)/(app)/communities/new/page.tsx": 4,
   "src/app/(main)/(app)/members/page.tsx": 1,
   "src/app/globals.css": 4,
   "src/components/admin/ModerationQueue.tsx": 1,
