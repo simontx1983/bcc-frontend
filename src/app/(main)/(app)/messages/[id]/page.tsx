@@ -123,8 +123,12 @@ export default function ConversationPage() {
               earlierFailed={thread.earlierFailed}
             />
             {/* The wrapper is what scrolls into view, so the failed refresh
-                below it never moves the thread. */}
-            <div ref={composerRef} className="mt-6">
+                below it never moves the thread. It stops above a phone's
+                bottom bar, which would otherwise cover the reply box. */}
+            <div
+              ref={composerRef}
+              className="mt-6 scroll-mb-[calc(var(--bcc-mobile-nav-total-h)+16px)]"
+            >
               <MessageComposer
                 conversationId={conversationId}
                 canReply={data.conversation.can_reply}
