@@ -183,5 +183,6 @@ export const LEGAL_LINKS = [
  */
 export const MENU_FOOT_LINKS = [
   ...LEGAL_LINKS,
+  { label: "Contact", href: "/contact" },
   { label: "Who We Are", href: "/who-we-are" },
 ] as const;

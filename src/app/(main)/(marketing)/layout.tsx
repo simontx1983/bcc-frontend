@@ -97,6 +97,7 @@ export default function MarketingLayout({
             <Link href="/communities" className={`${HIT_AREA_44} bcc-legal-link`}>Communities</Link>
             <Link href="/education" className={`${HIT_AREA_44} bcc-legal-link`}>Education</Link>
             <Link href="/for-validators" className={`${HIT_AREA_44} bcc-legal-link`}>For validators</Link>
+            <Link href="/contact" className={`${HIT_AREA_44} bcc-legal-link`}>Contact</Link>
           </nav>
           <CopyrightMark />
           <nav className="flex flex-wrap items-center justify-center gap-3" aria-label="Legal">
