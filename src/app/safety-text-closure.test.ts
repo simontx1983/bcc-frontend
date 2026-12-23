@@ -432,7 +432,7 @@ const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/components/feed/ReportButton.tsx": 2,
   "src/components/groups/GroupActionButton.tsx": 1,
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
-  "src/components/groups/GroupTransferOwnership.tsx": 3,
+  "src/components/groups/GroupTransferOwnership.tsx": 2,
   "src/components/halls/HallMembershipControls.tsx": 1,
   "src/components/messages/MessageComposer.tsx": 1,
   "src/components/onchain/CollectionStancePanel.tsx": 2,

@@ -49,7 +49,7 @@ import {
   useInviteToGroupMutation,
   useRevokeGroupInviteMutation,
 } from "@/hooks/useMyGroups";
-import { humanizeCode } from "@/lib/api/errors";
+import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   BccApiError,
   type GroupDetailResponse,
@@ -57,6 +57,8 @@ import {
   type GroupOutstandingInviteItem,
 } from "@/lib/api/types";
 import { formatRelativeTime } from "@/lib/format";
+
+const CANNOT_MANAGE = "You can't manage who joins this community.";
 
 type DecisionAction = "approve" | "deny" | "invite" | "revoke";
 
@@ -82,7 +84,7 @@ export function humanizeMembershipDecisionError(err: unknown, action: DecisionAc
           ? "This member can't be invited."
           : action === "approve"
             ? "This member can't be approved."
-            : "You can't manage who joins this community.",
+            : CANNOT_MANAGE,
       // An invite 409 is the person's own state (the search lists members,
       // invitees and requesters alike), not a moved list. Every other
       // decision re-reads its list, so its line states what happened.
@@ -133,6 +135,8 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
 
 function JoinRequestsBlock({ groupId }: { groupId: number }) {
   const query = useGroupJoinRequests(groupId, true);
+  // No longer an owner or manager: the names go, and Retry can't help.
+  const denied = isPermissionDenial(query.error);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const [done, setDone] = useState("");
 
@@ -144,6 +148,8 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       </p>
       {query.isPending ? (
         <RowsSkeleton />
+      ) : denied ? (
+        <LoadFailure message={CANNOT_MANAGE} />
       ) : query.isError && query.data === undefined ? (
         <LoadFailure message="Couldn't load join requests." onRetry={() => void query.refetch()} />
       ) : items.length === 0 ? (
@@ -155,10 +161,16 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
           ))}
         </ul>
       )}
+      {query.isRefetchError && !denied && (
+        <LoadFailure
+          message="Couldn't refresh this list. It may be out of date."
+          onRetry={() => void query.refetch()}
+        />
+      )}
       <MoreButton
-        hasNextPage={query.hasNextPage}
+        hasNextPage={query.hasNextPage && !denied}
         isFetchingNextPage={query.isFetchingNextPage}
-        failed={query.isFetchNextPageError}
+        failed={query.isFetchNextPageError && !denied}
         onMore={() => void query.fetchNextPage()}
         failure="Couldn't load more requests."
       />
@@ -262,6 +274,7 @@ function JoinRequestRow({
 
 function InvitesBlock({ groupId }: { groupId: number }) {
   const query = useGroupInvites(groupId, true);
+  const denied = isPermissionDenial(query.error); // see JoinRequestsBlock
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   // Held here, above the search and the list: withdrawing an invitation in
   // the list has to give the person's INVITE button back in the search.
@@ -284,6 +297,8 @@ function InvitesBlock({ groupId }: { groupId: number }) {
       <h3 className="bcc-mono mt-3 text-[11px] tracking-[0.2em] text-bcc-text">OUTSTANDING INVITATIONS</h3>
       {query.isPending ? (
         <RowsSkeleton />
+      ) : denied ? (
+        <LoadFailure message={CANNOT_MANAGE} />
       ) : query.isError && query.data === undefined ? (
         <LoadFailure message="Couldn't load invitations." onRetry={() => void query.refetch()} />
       ) : items.length === 0 ? (
@@ -304,10 +319,16 @@ function InvitesBlock({ groupId }: { groupId: number }) {
           ))}
         </ul>
       )}
+      {query.isRefetchError && !denied && (
+        <LoadFailure
+          message="Couldn't refresh this list. It may be out of date."
+          onRetry={() => void query.refetch()}
+        />
+      )}
       <MoreButton
-        hasNextPage={query.hasNextPage}
+        hasNextPage={query.hasNextPage && !denied}
         isFetchingNextPage={query.isFetchingNextPage}
-        failed={query.isFetchNextPageError}
+        failed={query.isFetchNextPageError && !denied}
         onMore={() => void query.fetchNextPage()}
         failure="Couldn't load more invitations."
       />

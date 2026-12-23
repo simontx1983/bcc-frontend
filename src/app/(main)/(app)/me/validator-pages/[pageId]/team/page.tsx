@@ -45,8 +45,7 @@ export default async function ValidatorTeamPage({ params }: PageProps) {
         </Link>
         <h1 className="bcc-stencil mt-2 text-4xl text-bcc-text md:text-5xl">Team</h1>
         <p className="mt-3 max-w-2xl font-serif text-bcc-text-secondary">
-          Who helps run this validator page. Every role starts as an invite and counts once it&apos;s
-          accepted.
+          Who helps run this validator page. A role starts once an invite is accepted.
         </p>
       </section>
 

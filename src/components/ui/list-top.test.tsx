@@ -18,7 +18,7 @@ vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated"
 /** Next keeps `useSearchParams` in step with `history.replaceState`. */
 const address = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: (href: string) => window.history.replaceState(null, "", href), refresh: vi.fn() }),
   usePathname: () => "/members",
   useSearchParams: () => {
     const search = useSyncExternalStore(
@@ -43,6 +43,20 @@ vi.mock("@/lib/api/watching-endpoints", async (orig) => ({
   // Refused, so the header above the list offers no "try again" of its own.
   getWatchingSummary: () => Promise.reject(new BccApiError("bcc_permission_denied", "raw", 403, null)),
 }));
+vi.mock("@/lib/api/messages-endpoints", async (orig) => ({
+  ...(await orig<object>()),
+  listConversations: read,
+  listQueuedMessages: read,
+}));
+const Entries = ({ items }: { items: Array<{ id: number }> }) => (
+  <ul>
+    {items.map((c) => (
+      <li key={c.id}>Entry {c.id}</li>
+    ))}
+  </ul>
+);
+vi.mock("@/components/messages/ConversationList", () => ({ ConversationList: Entries }));
+vi.mock("@/components/messages/QueuedMessagesList", () => ({ QueuedMessagesList: Entries }));
 vi.mock("@/components/cards/CardGrid", () => ({
   CardGrid: ({ cards }: { cards: Array<{ id: number }> }) => (
     <ul>
@@ -55,6 +69,7 @@ vi.mock("@/components/cards/CardGrid", () => ({
 
 import MentorsPage from "@/app/(main)/(app)/members/mentors/page";
 import MembersPage from "@/app/(main)/(app)/members/page";
+import MessagesPage from "@/app/(main)/(app)/messages/page";
 import { BlocksList } from "@/components/settings/BlocksList";
 import { WatchersPanel } from "@/components/watching/WatchersPanel";
 import { WatchingCardsPanel } from "@/components/watching/WatchingCardsPanel";
@@ -87,12 +102,15 @@ function Paged({ panel }: { panel: (page: number, go: (n: number) => void) => Re
   return panel(page, setPage);
 }
 
-const LISTS: Array<{ name: string; ui: () => ReactElement; url: boolean }> = [
+/** `url`: where the list starts, when its page number is in the address. */
+const LISTS: Array<{ name: string; ui: () => ReactElement; url: string | false }> = [
   { name: "People you blocked", ui: () => <BlocksList />, url: false },
   { name: "Your watchers", ui: () => <Paged panel={(p, go) => <WatchersPanel handle="ada" page={p} onPageChange={go} />} />, url: false },
   { name: "Your watchlist", ui: () => <Paged panel={(p, go) => <WatchingCardsPanel page={p} onPageChange={go} />} />, url: false },
-  { name: "Members", ui: () => <MembersPage />, url: true },
-  { name: "Mentors", ui: () => <MentorsPage />, url: true },
+  { name: "Members", ui: () => <MembersPage />, url: "/members" },
+  { name: "Mentors", ui: () => <MentorsPage />, url: "/members/mentors" },
+  { name: "Messages", ui: () => <MessagesPage />, url: "/messages" },
+  { name: "Queued messages", ui: () => <MessagesPage />, url: "/messages?tab=queued" },
 ];
 
 let qc: QueryClient;
@@ -129,6 +147,10 @@ const press = (name: RegExp) => {
 };
 
 describe.each(LISTS)("$name", ({ ui, url }) => {
+  beforeEach(() => {
+    if (url !== false) replaceState(null, "", url);
+  });
+
   it("goes to the top of the list once the next page is there, and not before", async () => {
     show(ui());
     await screen.findByText("Entry 1");
@@ -166,9 +188,9 @@ describe.each(LISTS)("$name", ({ ui, url }) => {
     expect(scrolled).toHaveBeenCalledTimes(1);
     await act(() => qc.invalidateQueries());
     expect(scrolled).toHaveBeenCalledTimes(1);
-    if (!url) return;
+    if (url === false) return;
     // Back, or a link to another page of the same list.
-    act(() => window.history.replaceState(null, "", "/members"));
+    act(() => window.history.replaceState(null, "", url));
     await screen.findByText("Entry 1");
     expect(scrolled).toHaveBeenCalledTimes(1);
   });

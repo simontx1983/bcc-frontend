@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -378,5 +378,46 @@ describe("inviting", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing changed — try again.");
     expect(screen.getByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Invite Kim Welder" })).toBeNull();
+  });
+});
+
+describe("a list that can't be read again", () => {
+  const STALE = "Couldn't refresh this list. It may be out of date.";
+  const lists = () => {
+    api.getGroupJoinRequests.mockResolvedValue(page([REQUEST]));
+    api.getGroupInvites.mockResolvedValue(page([INVITE]));
+  };
+  /** Both blocks are on the page; the other one keeps working. */
+  const CASES = [
+    { name: "requests", read: api.getGroupJoinRequests, row: "Approve Jo Rigger", good: [REQUEST] },
+    { name: "invitations", read: api.getGroupInvites, row: "Revoke the invitation to Kim Welder", good: [INVITE] },
+  ];
+
+  it.each(CASES)("$name: keeps the rows, says so, and Retry reads it again", async ({ read, row, good }) => {
+    lists();
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: row });
+    read.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
+    await act(() => client.invalidateQueries());
+
+    expect(await screen.findByText(STALE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: row })).toBeEnabled();
+    read.mockResolvedValue(page(good));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(STALE)).toBeNull());
+    expect(screen.getByRole("button", { name: row })).toBeEnabled();
+  });
+
+  it.each(CASES)("$name: takes the names away when the server says no", async ({ read, row }) => {
+    lists();
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: row });
+    read.mockRejectedValue(new BccApiError("bcc_permission_denied", "raw", 403, null));
+    await act(() => client.invalidateQueries());
+
+    expect(await screen.findByText("You can't manage who joins this community.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: row })).toBeNull();
+    expect(screen.queryByText(STALE)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 });
