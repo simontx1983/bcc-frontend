@@ -27,7 +27,7 @@ import type { ReactElement } from "react";
 
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { chainOptions, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { CommunityFilters } from "@/components/communities/CommunityFilters";
 import { EXPLORE_GROUP_LISTS, type ExploreGroupList, type ExploreGroupListKey } from "@/components/communities/explore-group-lists";
 import {
@@ -43,6 +43,7 @@ import {
   listedNothing,
   loadGroupList,
 } from "@/components/communities/GroupListResults";
+import { loadHallChains } from "@/components/communities/HallsTabPanel";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -73,7 +74,10 @@ export async function exploreGroupListPage({
 
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
-  const load = await loadGroupList({ kind: spec.kind, mine: false, chain, page, q, token });
+  const [load, hallChains] = await Promise.all([
+    loadGroupList({ kind: spec.kind, mine: false, chain, page, q, token }),
+    spec.kind === "hall" ? loadHallChains() : [],
+  ]);
 
   if (page > 1 && listedNothing(load)) notFound();
 
@@ -96,7 +100,8 @@ export async function exploreGroupListPage({
       <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} current={spec.tab} phoneMenu />
 
       <section key="community-filters" className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-        <CommunityFilters path={spec.path} chain={chain} q={q} />
+        <CommunityFilters path={spec.path} chain={chain} q={q}
+          {...(hallChains.length > 0 ? { chains: chainOptions(hallChains) } : {})} />
       </section>
 
       <GroupListResults

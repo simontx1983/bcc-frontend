@@ -7,6 +7,7 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
+import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
 
 /**
@@ -158,6 +159,17 @@ export function chainSlug(card: Card): string | null {
     return card.crest.background_value;
   }
   return null;
+}
+
+/**
+ * What the header pill says for `chainSlug`. On a Hall's card that is the
+ * chain's name, as on its back (CommunityDossier): the front read
+ * "CRYPTOORGCHAIN" and the back "Cronos POS". Every other card keeps the
+ * slug: beside a longer header word ("DELEGATOR COMMUNITY") a name like
+ * "Dungeon Chain" doesn't fit one line on a phone.
+ */
+export function chainPillLabel(card: Card, slug: string): string {
+  return card.community_dossier?.type === "hall" ? (communityChainLabel(slug) ?? slug) : slug;
 }
 
 /**
