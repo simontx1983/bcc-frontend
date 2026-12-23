@@ -155,7 +155,7 @@ export function GroupFeedSection({ group }: GroupFeedSectionProps) {
               gate is Journeyman+ AND Neutral+ AND not suspended AND not
               in recovery (§4.14), so the note names none of them. */}
           {channel === "ranked" && (
-            <p className="bcc-mono text-[11px] tracking-[0.16em] text-bcc-text-secondary/70">
+            <p className="bcc-mono text-[11px] tracking-[0.16em] text-bcc-text-secondary">
               Ranked feed — who can post here depends on rank and standing. A post
               that can&apos;t go here says why.
             </p>
@@ -176,7 +176,7 @@ export function GroupFeedSection({ group }: GroupFeedSectionProps) {
           one-line orientation so the disabled comment/reaction controls
           below don't read as broken. */}
       {!canInteract && (
-        <p className="bcc-mono text-[11px] tracking-[0.16em] text-bcc-text-secondary/70">
+        <p className="bcc-mono text-[11px] tracking-[0.16em] text-bcc-text-secondary">
           You&apos;re viewing public posts. Join to comment and react.
         </p>
       )}
