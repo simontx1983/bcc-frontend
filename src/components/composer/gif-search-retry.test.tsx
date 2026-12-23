@@ -4,6 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type * as ReactQuery from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +12,7 @@ const giphy = vi.hoisted(() => ({ search: vi.fn(), trending: vi.fn() }));
 vi.mock("@/lib/api/giphy-client", () => ({ giphySearch: giphy.search, giphyTrending: giphy.trending }));
 // The hook asks once more by itself, a second later; the tests don't wait for that.
 vi.mock("@tanstack/react-query", async (original) => {
-  const actual = await original<typeof import("@tanstack/react-query")>();
+  const actual = await original<typeof ReactQuery>();
   return { ...actual, useQuery: (options: object) => actual.useQuery({ ...options, retry: false } as never) };
 });
 

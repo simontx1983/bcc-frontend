@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type * as UserActivity from "@/hooks/useUserActivity";
 import type { FeedItem } from "@/lib/api/types";
 
 const wire = vi.hoisted(() => ({ items: [] as unknown[] }));
@@ -14,7 +15,7 @@ vi.mock("@/hooks/useFeed", () => ({
   useHotFeedPeek: () => ({ data: { items: wire.items }, isLoading: false }),
 }));
 vi.mock("@/hooks/useUserActivity", async (original) => ({
-  ...(await original<typeof import("@/hooks/useUserActivity")>()),
+  ...(await original<typeof UserActivity>()),
   useUserActivity: () => ({
     data: { pages: [{ items: wire.items }] },
     isLoading: false,
