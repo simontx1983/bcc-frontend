@@ -13,7 +13,7 @@
  *      feed_id, and its detail cache (restorable on error)
  *   2. patchFeedItem → mutate the matching item's `reactions` block in
  *      place
- *   3. restoreFeed   → roll back on error
+ *   3. restoreFeed   → put that one item back on error
  *
  * Cache scope: all `["feed", ...]` infinite queries are scanned. The
  * viewer probably has at most 2-3 active at a time (different scope
@@ -138,6 +138,8 @@ export function updateFeedItemInLists(
 }
 
 export interface SetMutationContext {
+  /** The post the mutation changes. */
+  feedId: string;
   /** Snapshot of every feed page we touched, keyed by query key (JSON). */
   snapshots: Array<{ queryKey: readonly unknown[]; data: CachedFeedData | undefined }>;
   /**
@@ -167,10 +169,7 @@ export function snapshotFeed(
       queryKey: root,
     });
     for (const [key, data] of queries) {
-      const holdsTarget = isInfiniteFeedData(data)
-        ? containsFeedId(data, feedId)
-        : isColdStartData(data) && data.hot_posts.some((item) => item.id === feedId);
-      if (holdsTarget) {
+      if (cachedItems(data).some((item) => item.id === feedId)) {
         snapshots.push({ queryKey: key, data });
       }
     }
@@ -178,18 +177,29 @@ export function snapshotFeed(
 
   const singleKey = FEED_ITEM_QUERY_KEY(feedId);
   return {
+    feedId,
     snapshots,
     single: { queryKey: singleKey, data: queryClient.getQueryData<FeedItem>(singleKey) },
   };
 }
 
+/**
+ * Put the target post back as it was, in each list that still holds it.
+ * Only that post, never the whole snapshot: the answer can arrive after the
+ * list was emptied or read again (a block does both), and writing the old
+ * list back would undo that.
+ */
 export function restoreFeed(
   queryClient: QueryClient,
   context: SetMutationContext | undefined
 ): void {
   if (context === undefined) return;
+  const { feedId } = context;
   for (const { queryKey, data } of context.snapshots) {
-    queryClient.setQueryData(queryKey, data);
+    const before = cachedItems(data).find((item) => item.id === feedId);
+    if (before !== undefined) {
+      updateFeedItemInLists(queryClient, [queryKey], feedId, () => before);
+    }
   }
   queryClient.setQueryData(context.single.queryKey, context.single.data);
 }
@@ -239,11 +249,8 @@ export function removeFeedItem(queryClient: QueryClient, feedId: string): void {
   queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
 }
 
-function containsFeedId(data: InfiniteData<FeedResponse>, feedId: string): boolean {
-  for (const page of data.pages) {
-    for (const item of page.items) {
-      if (item.id === feedId) return true;
-    }
-  }
-  return false;
+/** The posts in one cached entry; none for a shape the walkers leave alone. */
+function cachedItems(data: unknown): FeedItem[] {
+  if (isInfiniteFeedData(data)) return data.pages.flatMap((page) => page.items);
+  return isColdStartData(data) ? data.hot_posts : [];
 }

@@ -5,8 +5,9 @@
  *
  * On success, both mutations refresh:
  *   1. The /me/blocks query (the settings list re-renders)
- *   2. The feed query roots (a fresh block should hide that author's
- *      posts on the next refetch)
+ *   2. The feed lists. A block empties them (resetQueries): the kept
+ *      posts of that member must not show again, not even while the fresh
+ *      read runs or when it fails. An unblock only marks them for a read.
  *   3. The suggested-members list (a block in either direction excludes
  *      the member from it)
  *
@@ -79,13 +80,16 @@ export function useBlockUser(
     onSuccess: (data, userId) => {
       // Invalidate all surfaces a fresh block affects:
       // - the blocks list (settings page)
-      // - both feed roots (the blocked author's posts disappear)
+      // - every feed list (the blocked author's posts disappear)
       // - watching: the server severed it both ways (F-29), so every
       //   cached copy of this member stops reading "Watching" now, and
       //   the watching list and suggestions re-read
       void queryClient.invalidateQueries({ queryKey: MY_BLOCKS_QUERY_KEY_ROOT });
-      // `["feed"]` covers every Floor feed, the Hot one included.
-      void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
+      // `["feed"]` covers every Floor feed, the Hot one included. Reset, not
+      // invalidate: it empties the lists at once, stops a read that began
+      // before the block, and reads the list on screen again. If that read
+      // fails, the feed shows its load error with Retry, not the old posts.
+      void queryClient.resetQueries({ queryKey: FEED_QUERY_KEY_ROOT });
       patchViewerWatchInCache(queryClient, "member", userId, null);
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
