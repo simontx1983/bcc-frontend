@@ -2,48 +2,33 @@
  * /communities/[slug]/about — community detail with the About tab
  * pre-activated.
  *
- * Thin shell over `GroupDetailShell`. Same data + tabs as the parent
- * route; only `initialTab` differs. Route stays for SEO + external
- * deeplinks (the standalone URL is the canonical landing target for
- * "what is this community" link-outs).
+ * Same data + tabs as the parent route (./community-detail.tsx, shared by
+ * all three routes, Halls included); only `initialTab` differs. Route
+ * stays for SEO + external deeplinks (the standalone URL is the canonical
+ * landing target for "what is this community" link-outs).
  */
 
-import { getServerSession } from "next-auth";
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 
-import { GroupDetailShell } from "@/components/groups/GroupDetailShell";
-import { authOptions } from "@/lib/auth";
-import { tokenFromSession } from "@/lib/api/client";
-import { getGroup } from "@/lib/api/groups-detail-endpoints";
-import { BccApiError } from "@/lib/api/types";
+import { buildGroupMetadata } from "@/lib/og/group-metadata";
+
+import { CommunityDetail } from "../community-detail";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+/**
+ * The same page as /communities/[slug] with another tab open, so the same
+ * head and the parent's canonical (buildGroupMetadata builds it from the
+ * route prefix and slug): the tab URLs are not duplicates of it (F-673).
+ */
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  return buildGroupMetadata({ slug, pathPrefix: "/communities" });
+}
+
 export default async function CommunityAboutPage({ params }: PageProps) {
   const { slug } = await params;
-
-  const session = await getServerSession(authOptions);
-  const token = tokenFromSession(session);
-
-  let group;
-  try {
-    group = await getGroup(slug, token);
-  } catch (err) {
-    if (err instanceof BccApiError && err.status === 404) {
-      notFound();
-    }
-    throw err;
-  }
-
-  return (
-    <GroupDetailShell
-      group={group}
-      initialTab="about"
-      urlBase={`/communities/${slug}`}
-      backHref="/communities"
-      backLabel="Communities"
-    />
-  );
+  return <CommunityDetail slug={slug} initialTab="about" />;
 }

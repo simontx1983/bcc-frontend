@@ -9,88 +9,287 @@
  *   - `is_inline_notice === true` → centered austere mono line, no
  *     avatar, no bubble (PeepSo system events: "X joined", "Y left")
  *
+ * Messages from senders the viewer has blocked (bcc-trust #122) render
+ * collapsed. The ONLY predicate is the server's `sender_blocked_by_viewer`
+ * flag — never inferred from anything else. Consecutive flagged messages
+ * group into one collapsed row; "Show" reveals the whole run in place via
+ * `useRevealBlockedMessages`. Reveal state is local and ephemeral: reload
+ * collapses again, and nothing is unblocked or persisted. Inline notices
+ * are never collapsed.
+ *
  * Auto-scrolls to bottom on initial render and on new server messages.
  * Respects `prefers-reduced-motion`: skips smooth scroll when the OS
  * setting is on.
+ *
+ * A reader scrolled up into history is never yanked down by a polled
+ * message; instead a "New messages ↓" pill appears (F-319). It jumps to
+ * the latest message and the composer, and goes away on its own once the
+ * reader scrolls back to the bottom. No count: it says there is something
+ * new, not how much.
+ *
+ * F-319 (M-me1): a long unbroken string (a hash, an address, a URL) ran
+ * out of the bubble. `break-words` only breaks a word that can't fit on a
+ * line of its own, and the flex column it sits in wouldn't shrink below
+ * that word's width (min-width: auto). The column is now `min-w-0` and the
+ * bubble wraps with `overflow-wrap: anywhere`.
+ *
+ * F-319 (L-me3): the whole thread used to be the live region, so a member's
+ * own send was read back to them, and an empty thread had no region at all
+ * (it renders the "say hi" sheet), so the first message arrived with its
+ * region and wasn't announced. Now one sr-only polite region, mounted
+ * empty in both states, says only what's NEW and from SOMEONE ELSE: "New
+ * message from Dana: …", a fresh keyed span per arrival (#328). Messages
+ * already there when the thread opens are not announced, and neither are
+ * a blocked sender's (they render collapsed) or inline notices.
  */
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 
 import { Avatar } from "@/components/identity/Avatar";
+import { stripHtml } from "@/components/messages/strip-html";
+import { BottomSlot } from "@/components/ui/BottomSlot";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { Spinner } from "@/components/ui/Spinner";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import type { MessageItem } from "@/lib/api/types";
+import { useRevealBlockedMessages } from "@/hooks/useRevealBlockedMessages";
+import { humanizeCode, isNonRetryableFixedReadFailure } from "@/lib/api/errors";
+import {
+  BLOCKED_SENDER_PLACEHOLDER,
+  type MessageItem,
+  type MessageUserMini,
+} from "@/lib/api/types";
 
 interface ThreadViewProps {
+  conversationId: number;
   items: MessageItem[];
   viewerId: number | null;
+  /**
+   * The element to bring into view with the newest message — the page
+   * passes the composer's wrapper so a reply box is never scrolled below
+   * the fold. Falls back to the end of the thread.
+   */
+  bottomAnchorRef?: RefObject<HTMLElement | null>;
 }
 
-export function ThreadView({ items, viewerId }: ThreadViewProps) {
+type ThreadSegment =
+  | { kind: "message"; msg: MessageItem }
+  | { kind: "blocked"; msgs: MessageItem[] };
+
+/**
+ * Fold consecutive flagged messages into one `blocked` segment. Any
+ * unflagged message or inline notice ends the run, so a run broken by a
+ * normal message forms two groups.
+ */
+function segmentThread(items: readonly MessageItem[]): ThreadSegment[] {
+  const out: ThreadSegment[] = [];
+  for (const msg of items) {
+    if (msg.sender_blocked_by_viewer && !msg.is_inline_notice) {
+      const last = out[out.length - 1];
+      if (last !== undefined && last.kind === "blocked") last.msgs.push(msg);
+      else out.push({ kind: "blocked", msgs: [msg] });
+    } else {
+      out.push({ kind: "message", msg });
+    }
+  }
+  return out;
+}
+
+/** Within this many px of the bottom counts as "reading the latest". */
+const NEAR_BOTTOM_PX = 240;
+
+function isNearPageBottom(): boolean {
+  if (typeof window === "undefined") return true;
+  const doc = document.documentElement;
+  return doc.scrollHeight - (window.scrollY + window.innerHeight) < NEAR_BOTTOM_PX;
+}
+
+export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }: ThreadViewProps) {
   const reducedMotion = usePrefersReducedMotion();
   const endRef = useRef<HTMLDivElement | null>(null);
   const prevLastIdRef = useRef<number | null>(null);
+  const segments = useMemo(() => segmentThread(items), [items]);
 
-  // Auto-scroll to bottom when the list grows (new tail). On the
-  // initial mount we skip the smooth animation (would feel like a
-  // jarring page-load lurch); on subsequent appends we honor reduced-
-  // motion.
+  // Where the reader was BEFORE new messages rendered: measured on scroll,
+  // because by the time the effect below runs the page has already grown.
+  // L-me3: what's new from someone else, announced once per arrival.
+  const [arrival, setArrival] = useState<{ seq: number; text: string } | null>(null);
+  const arrivalSeq = useRef(0);
+  const seenIdsRef = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (seenIdsRef.current === null) {
+      // What the thread opened with is already on screen, not news.
+      seenIdsRef.current = new Set(items.map((m) => m.id));
+      return;
+    }
+    const seen = seenIdsRef.current;
+    const fresh = items.filter((m) => !seen.has(m.id));
+    for (const m of fresh) seen.add(m.id);
+    const fromOthers = fresh.filter(
+      (m) => !m.is_inline_notice && !m.sender_blocked_by_viewer && !isMine(m, viewerId),
+    );
+    const latest = fromOthers[fromOthers.length - 1];
+    if (latest === undefined) return;
+    const who = nameOf(latest.author ?? null);
+    const body = stripHtml(latest.body);
+    const one = who !== "" ? `New message from ${who}: ${body}` : `New message: ${body}`;
+    arrivalSeq.current += 1;
+    setArrival({
+      seq: arrivalSeq.current,
+      text: fromOthers.length === 1 ? one : `${fromOthers.length} new messages. ${one}`,
+    });
+  }, [items, viewerId]);
+  const announcer = (
+    <p aria-live="polite" aria-atomic="true" className="sr-only">
+      {arrival !== null && <span key={arrival.seq}>{arrival.text}</span>}
+    </p>
+  );
+
+  const nearBottomRef = useRef(true);
+  // F-319: a message arrived while the reader was up in history.
+  const [hasUnseen, setHasUnseen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const onScroll = () => {
+      const near = isNearPageBottom();
+      nearBottomRef.current = near;
+      if (near) setHasUnseen(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Bring the newest message into view — together with the composer
+  // below it (bottomAnchorRef), not just the last bubble, which used to
+  // push the composer below the fold (UX scan H12). Only on first load,
+  // for the viewer's own message, or when the reader was already at the
+  // bottom: someone scrolled up to read history is never yanked down by
+  // a polled message. The initial scroll is instant (no page-load lurch);
+  // later ones honour reduced motion.
   useEffect(() => {
     if (items.length === 0) return;
-    const lastId = items[items.length - 1]?.id ?? null;
+    const last = items[items.length - 1];
+    const lastId = last?.id ?? null;
     const isInitial = prevLastIdRef.current === null;
     const grew = !isInitial && lastId !== prevLastIdRef.current;
+    const mine = last !== undefined && isMine(last, viewerId);
 
-    if (isInitial || grew) {
-      endRef.current?.scrollIntoView({
+    if (isInitial || (grew && (mine || nearBottomRef.current))) {
+      (bottomAnchorRef?.current ?? endRef.current)?.scrollIntoView({
         behavior: isInitial || reducedMotion ? "auto" : "smooth",
         block: "end",
       });
+      nearBottomRef.current = true;
+      setHasUnseen(false);
+    } else if (grew && lastId !== null && lastId > (prevLastIdRef.current ?? 0)) {
+      // Only a NEWER last message: the newest one being deleted also
+      // changes the last id, and that is not "new messages".
+      setHasUnseen(true);
     }
     prevLastIdRef.current = lastId;
-  }, [items, reducedMotion]);
+  }, [items, reducedMotion, viewerId, bottomAnchorRef]);
+
+  const jumpToLatest = () => {
+    (bottomAnchorRef?.current ?? endRef.current)?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "end",
+    });
+    nearBottomRef.current = true;
+    setHasUnseen(false);
+    // The pill unmounts on click; land focus where the reader is going
+    // (the reply box when there is one, else the thread) rather than on
+    // <body>.
+    const target =
+      bottomAnchorRef?.current?.querySelector<HTMLElement>("textarea") ?? containerRef.current;
+    target?.focus({ preventScroll: true });
+  };
 
   if (items.length === 0) {
     return (
-      <div className="bcc-paper p-6 text-center">
-        <p className="bcc-mono text-ink-soft">No messages yet — say hi.</p>
-      </div>
+      <>
+        {announcer}
+        <div className="bcc-panel p-6 text-center">
+          <p className="bcc-mono text-bcc-text-secondary">No messages yet — say hi.</p>
+        </div>
+      </>
     );
   }
 
   return (
-    <div
-      className="flex flex-col gap-3"
-      aria-live="polite"
-      aria-relevant="additions"
-    >
-      {items.map((msg) => {
-        if (msg.is_inline_notice) {
+    <>
+      {announcer}
+      <div
+        ref={containerRef}
+        tabIndex={-1}
+        className="flex flex-col gap-3 focus:outline-none"
+      >
+        {segments.map((seg) => {
+          if (seg.kind === "blocked") {
+            // Keyed on the run's first message so reveal state survives a
+            // refetch that appends to the same run.
+            return (
+              <BlockedRun
+                key={`blocked-${seg.msgs[0]?.id ?? 0}`}
+                conversationId={conversationId}
+                msgs={seg.msgs}
+                viewerId={viewerId}
+              />
+            );
+          }
+          const msg = seg.msg;
+          if (msg.is_inline_notice) {
+            return (
+              <p
+                key={msg.id}
+                className="bcc-mono mx-auto text-center text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+              >
+                {stripHtml(msg.body)}
+              </p>
+            );
+          }
           return (
-            <p
-              key={msg.id}
-              className="bcc-mono mx-auto text-center text-[10px] tracking-[0.18em] text-bcc-text-secondary"
-            >
-              {stripHtml(msg.body)}
-            </p>
+            <Bubble key={msg.id} msg={msg} isMine={isMine(msg, viewerId)} />
           );
-        }
-        const isMine = viewerId !== null && msg.author?.id === viewerId;
-        return (
-          <Bubble key={msg.id} msg={msg} isMine={isMine} />
-        );
-      })}
-      <div ref={endRef} aria-hidden />
-    </div>
+        })}
+        <div ref={endRef} aria-hidden />
+      </div>
+      {hasUnseen && (
+        // Outside the thread's live region: the new message itself is
+        // announced there, so the pill appearing is not announced again.
+        // F-514: in the shared BottomSlot, stacked with the consent banner
+        // and the other bottom-centre notices instead of under them.
+        <BottomSlot>
+          <button
+            type="button"
+            onClick={jumpToLatest}
+            // The secondary role, on its own opaque fill: it floats over the
+            // thread, so the role's transparent ground would show messages
+            // through it.
+            className={`${BUTTON_ROLE.secondary} pointer-events-auto bg-bcc-surface shadow-lg hover:bg-bcc-surface-hover`}
+          >
+            New messages <span aria-hidden>↓</span>
+          </button>
+        </BottomSlot>
+      )}
+    </>
   );
 }
 
-function Bubble({ msg, isMine }: { msg: MessageItem; isMine: boolean }) {
+function isMine(msg: MessageItem, viewerId: number | null): boolean {
+  return viewerId !== null && msg.author?.id === viewerId;
+}
+
+function Bubble({
+  msg,
+  isMine,
+  body = msg.body,
+}: {
+  msg: MessageItem;
+  isMine: boolean;
+  /** Overrides `msg.body` — a revealed blocked-sender message. */
+  body?: string;
+}) {
   const author = msg.author;
-  const authorName = author === null
-    ? ""
-    : author.display_name !== ""
-      ? author.display_name
-      : author.handle;
+  const authorName = nameOf(author);
 
   return (
     <div
@@ -107,7 +306,7 @@ function Bubble({ msg, isMine }: { msg: MessageItem; isMine: boolean }) {
       />
       <div
         className={
-          "flex max-w-[80%] flex-col gap-1 " +
+          "flex min-w-0 max-w-[80%] flex-col gap-1 " +
           (isMine ? "items-end" : "items-start")
         }
       >
@@ -118,34 +317,253 @@ function Bubble({ msg, isMine }: { msg: MessageItem; isMine: boolean }) {
         )}
         <div
           className={
-            "rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words " +
+            "max-w-full rounded-bcc-lg px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] " +
             (isMine
-              ? "bg-cardstock text-ink"
+              ? "border border-bcc-accent bg-bcc-accent-subtle text-bcc-text"
               : "border border-bcc-border bg-bcc-surface-raised text-bcc-text")
           }
         >
-          {stripHtml(msg.body)}
+          {stripHtml(body)}
         </div>
-        <time
-          dateTime={msg.posted_at}
-          className="bcc-mono px-1 text-[9px] tracking-[0.16em] text-bcc-text-secondary"
-          suppressHydrationWarning
-        >
-          {formatTime(msg.posted_at)}
-        </time>
+        <MessageTime iso={msg.posted_at} />
       </div>
     </div>
   );
 }
 
+function MessageTime({ iso }: { iso: string }) {
+  return (
+    <time
+      dateTime={iso}
+      className="bcc-mono px-1 text-[9px] tracking-[0.16em] text-bcc-text-secondary"
+      suppressHydrationWarning
+    >
+      {formatTime(iso)}
+    </time>
+  );
+}
+
 /**
- * PeepSo stores message bodies in `wp_posts.post_content`, which can
- * contain filtered HTML. The server preview is plain text already;
- * full bodies aren't stripped on the wire. Strip here so a stray
- * `<a>` from a paste doesn't render unexpectedly.
+ * One collapsed row for a run of consecutive messages whose sender the
+ * viewer has blocked.
+ *
+ *   - 1 message  → "Message from someone you have blocked"
+ *   - N, one sender → "N messages from someone you have blocked"
+ *   - N, several senders → "N messages from people you have blocked",
+ *     labelled with the first sender plus a count of the others.
+ *
+ * The avatar is the run's first sender; the time is that message's, or a
+ * first – last span for a run. "Show" resolves every body in the run and
+ * reveals them in place as normal bubbles under a "Hide" bar. A failed
+ * reveal leaves the row collapsed with an inline error.
  */
-function stripHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, "");
+const BlockedRun = memo(function BlockedRun({
+  conversationId,
+  msgs,
+  viewerId,
+}: {
+  conversationId: number;
+  msgs: MessageItem[];
+  viewerId: number | null;
+}) {
+  const [requested, setRequested] = useState(false);
+  const regionId = useId();
+  const summaryId = useId();
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const refocusToggle = useRef(false);
+
+  const reveal = useRevealBlockedMessages(conversationId, msgs, requested);
+  const expanded = requested && reveal.bodies !== null;
+
+  // The toggle moves between the collapsed row and the expanded bar;
+  // keep keyboard focus on it across that swap.
+  useEffect(() => {
+    if (!refocusToggle.current) return;
+    refocusToggle.current = false;
+    toggleRef.current?.focus();
+  }, [expanded]);
+
+  const count = msgs.length;
+  const first = msgs[0];
+  const last = msgs[count - 1];
+  if (first === undefined || last === undefined) return null;
+
+  const senders = distinctSenders(msgs);
+  const summary =
+    count === 1
+      ? BLOCKED_SENDER_PLACEHOLDER
+      : `${count} messages from ${senders.length > 1 ? "people" : "someone"} you have blocked`;
+  const senderLabel = senderLabelOf(senders);
+  const showLabel = count === 1 ? "Show message" : `Show ${count} messages`;
+  const hideLabel = count === 1 ? "Hide message" : `Hide ${count} messages`;
+
+  // A reveal that failed in a way no retry can fix (404, 403) is a dead
+  // end: the toggle goes inert rather than re-requesting on every tap.
+  const deadEnd =
+    requested && reveal.error !== null && isNonRetryableFixedReadFailure(reveal.error);
+
+  const onToggle = () => {
+    // aria-disabled rather than `disabled`, so focus isn't dropped while
+    // a reveal is in flight or after a dead end.
+    if (reveal.isLoading || deadEnd) return;
+    refocusToggle.current = true;
+    if (expanded) {
+      setRequested(false);
+    } else if (requested && reveal.error !== null) {
+      reveal.retry();
+    } else {
+      setRequested(true);
+    }
+  };
+
+  const toggle = (
+    <button
+      ref={toggleRef}
+      type="button"
+      onClick={onToggle}
+      aria-expanded={expanded}
+      aria-controls={regionId}
+      aria-disabled={reveal.isLoading || deadEnd}
+      className={
+        "bcc-mono inline-flex min-h-[44px] items-center text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary underline-offset-2 transition hover:text-bcc-text hover:underline aria-disabled:opacity-50 " +
+        (reveal.isLoading ? "cursor-wait" : deadEnd ? "cursor-not-allowed" : "")
+      }
+    >
+      {expanded ? hideLabel : showLabel}
+    </button>
+  );
+
+  const region = (
+    <div
+      id={regionId}
+      hidden={!expanded}
+      className="flex flex-col gap-3 motion-safe:[animation:bcc-fade-in_0.15s_ease_forwards]"
+    >
+      {expanded &&
+        msgs.map((msg) => (
+          <Bubble
+            key={msg.id}
+            msg={msg}
+            isMine={isMine(msg, viewerId)}
+            body={reveal.bodies?.get(msg.id) ?? ""}
+          />
+        ))}
+    </div>
+  );
+
+  if (expanded) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 border-b border-dashed border-bcc-border">
+          <span className="bcc-mono text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary">
+            {summary}
+          </span>
+          {toggle}
+        </div>
+        {region}
+      </div>
+    );
+  }
+
+  const error = requested ? reveal.error : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="group" aria-labelledby={summaryId} className="flex flex-row gap-2">
+        <Avatar
+          avatarUrl={first.author?.avatar_url ?? null}
+          handle={first.author?.handle ?? ""}
+          displayName={first.author?.display_name}
+          size="sm"
+          variant="rounded"
+        />
+        <div className="flex min-w-0 max-w-[80%] flex-col items-start gap-1">
+          {senderLabel !== "" && (
+            <span className="bcc-mono px-1 text-[10px] tracking-[0.16em] text-bcc-text-secondary">
+              {senderLabel}
+            </span>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 rounded-bcc-lg border border-dashed border-bcc-border px-3">
+            <p id={summaryId} className="py-2 font-serif text-sm italic text-bcc-text-secondary">
+              {summary}
+            </p>
+            {toggle}
+            {reveal.isLoading && (
+              <Spinner size={14} className="text-bcc-text-secondary" />
+            )}
+          </div>
+          <span className="flex items-center gap-1">
+            <MessageTime iso={first.posted_at} />
+            {count > 1 && formatTime(last.posted_at) !== formatTime(first.posted_at) && (
+              <>
+                <span aria-hidden className="bcc-mono text-[9px] text-bcc-text-secondary">–</span>
+                <MessageTime iso={last.posted_at} />
+              </>
+            )}
+          </span>
+          {error !== null && (
+            <div className="flex flex-wrap items-center gap-x-3 px-1">
+              <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
+                {/* §γ — copy is keyed on err.code; never render err.message. */}
+                {humanizeCode(
+                  error,
+                  {
+                    bcc_not_found: "This message is no longer available.",
+                    bcc_unauthorized:
+                      "Your session expired — sign in again to show this message.",
+                    bcc_rate_limited:
+                      "Too many requests — try again in a moment.",
+                  },
+                  "Couldn't show this message. Try again in a moment.",
+                )}
+              </p>
+              {!isNonRetryableFixedReadFailure(error) && (
+                <button
+                  type="button"
+                  // In-flight guard: React Query v5 keeps `error` set while
+                  // a refetch runs, so the button stays up during a retry.
+                  onClick={() => {
+                    if (!reveal.isLoading) reveal.retry();
+                  }}
+                  aria-disabled={reveal.isLoading}
+                  className="bcc-mono inline-flex min-h-[44px] items-center text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary transition hover:text-bcc-text hover:underline aria-disabled:cursor-wait aria-disabled:opacity-50"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      {region}
+    </div>
+  );
+});
+
+function nameOf(user: MessageUserMini | null): string {
+  if (user === null) return "";
+  return user.display_name !== "" ? user.display_name : user.handle;
+}
+
+function distinctSenders(msgs: readonly MessageItem[]): MessageUserMini[] {
+  const seen = new Set<number>();
+  const out: MessageUserMini[] = [];
+  for (const msg of msgs) {
+    if (msg.author === null || seen.has(msg.author.id)) continue;
+    seen.add(msg.author.id);
+    out.push(msg.author);
+  }
+  return out;
+}
+
+/** First sender's name, plus a count of the others when there are several. */
+function senderLabelOf(senders: readonly MessageUserMini[]): string {
+  const first = senders[0];
+  if (first === undefined) return "";
+  const name = nameOf(first);
+  const others = senders.length - 1;
+  if (others === 0) return name;
+  return `${name} + ${others} ${others === 1 ? "other" : "others"}`;
 }
 
 function formatTime(iso: string): string {

@@ -13,7 +13,9 @@
  * Non-responsibilities:
  *   - Token storage / refresh (NextAuth owns the session JWT).
  *   - Retry logic (React Query owns retries via defaultOptions).
- *   - Caching (React Query owns the query cache).
+ *   - Caching in the browser (React Query owns the query cache). The one
+ *     server-side exception is an anonymous read that passes `revalidate`:
+ *     see `anon-read-cache.ts`.
  *
  * Error contract: every non-2xx returns a BccApiError. UI components
  * branch on `err.code` (stable) not `err.message` (humanizable text
@@ -23,6 +25,7 @@
 import type { Session } from "next-auth";
 
 import { clientEnv } from "@/lib/env";
+import { toAnonSeed, type AnonSeed } from "./anon-seed";
 import type { ApiErrorBody, ApiSuccess } from "./types";
 import { BccApiError } from "./types";
 
@@ -38,12 +41,14 @@ export interface RequestOptions {
   /** Additional headers; merged on top of defaults. */
   headers?: Record<string, string> | undefined;
   /**
-   * SSR-only Next.js Data Cache revalidation window, in seconds. Set this
-   * ONLY for anonymous reads (token === null) — never on authed or
-   * otherwise personalized fetches, or a viewer-specific response could be
-   * served to other viewers. No-op in the browser (the `next` fetch
-   * extension is ignored outside the Next server runtime). Omitted → Next's
-   * default for this app, which is uncached (no-store). See lib/api/cache-policy.ts.
+   * SSR-only shared-cache window, in seconds, for an ANONYMOUS read. The
+   * answer (the data, or a "gone" answer) is kept for this long and shared
+   * by every visitor; see `anon-read-cache.ts` for what is and is not kept.
+   * The cache is used only for a token-less GET with no body: a request
+   * that carries a token (or an Authorization / Cookie header), a body or
+   * a non-GET method ignores this option and is never cached. It is a
+   * no-op outside the Next server runtime (the browser, unit tests).
+   * Omitted → uncached. See lib/api/cache-policy.ts.
    */
   revalidate?: number | undefined;
 }
@@ -57,6 +62,20 @@ export async function bccFetch<T>(
   options: RequestOptions = {}
 ): Promise<T> {
   const { method = "GET", body, token, signal, headers: extraHeaders, revalidate } = options;
+
+  // Anonymous reads go through the shared outcome cache (a "gone" answer
+  // replaces the saved copy; a temporary failure keeps it). Only inside the
+  // Next server runtime: `NEXT_RUNTIME` is "" in the browser bundle, so the
+  // bundler drops this branch there and `next/cache` never reaches a client
+  // chunk. The cache's own read re-enters bccFetch WITHOUT `revalidate`.
+  if (
+    revalidate !== undefined &&
+    process.env["NEXT_RUNTIME"] &&
+    isAnonymousRead({ method, body, token, headers: extraHeaders })
+  ) {
+    const { readAnonCached } = await import("./anon-read-cache");
+    return readAnonCached<T>(path, extraHeaders, revalidate);
+  }
 
   const url = buildUrl(path);
 
@@ -105,15 +124,6 @@ export async function bccFetch<T>(
   if (signal !== undefined) {
     init.signal = signal;
   }
-  // Anon SSR Data Cache opt-in (F2). `next` is the Next.js fetch extension;
-  // typed inline so this server-safe module needs no next/server import.
-  // No-op in the browser. Only ever set by anon (token === null) callers.
-  if (revalidate !== undefined) {
-    (init as RequestInit & { next?: { revalidate: number } }).next = {
-      revalidate,
-    };
-  }
-
   const response = await fetch(url, init);
 
   // Phase 4c: the server stamps every BCC response with X-Request-Id (exposed
@@ -178,6 +188,46 @@ export async function bccFetch<T>(
   return parsed.data;
 }
 
+/**
+ * Whether a request may use the shared anonymous cache: a plain GET with no
+ * body, no token, and no credential-bearing header. Anything else is
+ * personal or a write, and is never cached whatever the caller passed.
+ */
+export function isAnonymousRead(req: {
+  method: string;
+  body: unknown;
+  token: string | null | undefined;
+  headers: Record<string, string> | undefined;
+}): boolean {
+  if (req.method !== "GET" || req.body !== undefined) return false;
+  if (req.token !== undefined && req.token !== null && req.token !== "") return false;
+  for (const name of Object.keys(req.headers ?? {})) {
+    const lower = name.toLowerCase();
+    if (lower === "authorization" || lower === "cookie") return false;
+  }
+  return true;
+}
+
+/**
+ * A token-less GET through the shared anonymous cache that also says how
+ * old the copy is: the seed a server render hands to a browser query
+ * (`anon-seed.ts`). It takes no token or headers, so it is always an
+ * anonymous read. Outside the Next server runtime (the browser, unit tests)
+ * it is a plain read, and the copy is new.
+ */
+export async function bccFetchAnonSeed<T>(path: string, revalidate: number): Promise<AnonSeed<T>> {
+  // The same server-runtime check as bccFetch: the bundler drops this
+  // branch from the browser bundle, so `next/cache` never reaches it.
+  if (process.env["NEXT_RUNTIME"]) {
+    const { readAnonCachedWithAge } = await import("./anon-read-cache");
+    const { data, fetchedAt } = await readAnonCachedWithAge<T>(path, undefined, revalidate);
+    return toAnonSeed(data, fetchedAt, revalidate);
+  }
+  const fetchedAt = Date.now();
+  const data = await bccFetch<T>(path, { method: "GET", token: null });
+  return toAnonSeed(data, fetchedAt, revalidate);
+}
+
 function buildUrl(path: string): string {
   // Accept either "/auth/login" (preferred) or full "/wp-json/bcc/v1/auth/login".
   // Strip a leading slash so the join is unambiguous.
@@ -230,6 +280,12 @@ import {
   endSession,
   isStaleEpoch,
 } from "@/lib/auth/session-boundary";
+import {
+  pendingBearer,
+  rememberSessionBearer,
+  sessionBearerAfterRejectedRefresh,
+  supersedingBearer,
+} from "@/lib/auth/current-bearer";
 import { updateSessionBearer } from "@/lib/auth/session-update";
 
 /**
@@ -273,10 +329,15 @@ export async function bccFetchAsClient<T>(
   }
 
   const session = await getSession();
-  const sessionToken =
+  const sessionBearer =
     session !== null && typeof session.bccToken === "string" && session.bccToken !== ""
       ? session.bccToken
       : null;
+  rememberSessionBearer(sessionBearer);
+  // A replacement bearer whose session write is still in flight wins over
+  // the session's: the session still holds the bearer the server has
+  // just revoked (lib/auth/current-bearer).
+  const sessionToken = pendingBearer() ?? sessionBearer;
   const hadSessionToken = sessionToken !== null;
   // The session JWT can outlive the BCC bearer (auth.ts blanks
   // session.bccToken once bccTokenExpiresAt is past). When that
@@ -309,10 +370,17 @@ export async function bccFetchAsClient<T>(
     if (refreshed.kind === "refreshed") {
       effectiveToken = refreshed.token;
     } else if (refreshed.kind === "rejected") {
-      // Proven dead. End the session once (single-flight) and send the
-      // request anonymously so the caller still gets a real answer.
-      void endSession("expired", { notice: "signed-out" });
-      effectiveToken = null;
+      // This bearer is dead. Before ending the session, check whether the
+      // session cookie has moved on (another tab refreshed): then carry on
+      // with that one. Otherwise end the session once (single-flight) and
+      // send the request anonymously so the caller still gets a real answer.
+      const moved = await sessionBearerAfterRejectedRefresh(sessionToken, epochAtDispatch);
+      if (moved !== null) {
+        effectiveToken = moved;
+      } else {
+        void endSession("expired", { notice: "signed-out" });
+        effectiveToken = null;
+      }
     } else if (refreshed.kind === "standing-refused") {
       // The account is suspended. The backend refuses to refresh
       // precisely so the viewer is pushed through sign-out and re-login,
@@ -354,6 +422,35 @@ export async function bccFetchAsClient<T>(
       throw err;
     }
 
+    let lastErr: unknown = err;
+
+    // First: was the bearer this request carried REPLACED while it was in
+    // flight (a password or email change, a refresh, another tab)? Then
+    // the 401 is about the old token, not the session. Retry once with
+    // the newer one, and never refresh a superseded token: the server
+    // would reject it and that rejection used to end the session.
+    if (effectiveToken !== null) {
+      // Same viewer only: supersedingBearer refuses a different account's
+      // token or a moved epoch BEFORE anything is re-sent.
+      const newer = await supersedingBearer(effectiveToken, epochAtDispatch);
+      if (newer !== null) {
+        try {
+          const retried = await bccFetch<T>(path, { ...options, token: newer });
+          if (isStaleEpoch(epochAtDispatch)) {
+            throw new StaleViewerError(path);
+          }
+          return retried;
+        } catch (swapErr) {
+          if (!(swapErr instanceof BccApiError) || swapErr.status !== 401) {
+            throw swapErr;
+          }
+          // The newer bearer was refused too. Classify THAT one below.
+          lastErr = swapErr;
+          effectiveToken = newer;
+        }
+      }
+    }
+
     // Reactive 401: the server rejected a bearer NextAuth still believed
     // in. One refresh attempt, then classify.
     // At most ONE refresh per call, and that is the whole invariant: the
@@ -377,6 +474,25 @@ export async function bccFetchAsClient<T>(
         return retried;
       }
       if (refreshed.kind === "rejected") {
+        // The refused bearer is dead — but the session may not be: another
+        // tab may have refreshed and moved the cookie on (the old token
+        // dies 120 s after a refresh). Retry once with the cookie's bearer;
+        // only if there is none, or it is refused too, end the session.
+        const moved = await sessionBearerAfterRejectedRefresh(tokenToRefresh, epochAtDispatch);
+        if (moved !== null) {
+          try {
+            const retried = await bccFetch<T>(path, { ...options, token: moved });
+            if (isStaleEpoch(epochAtDispatch)) {
+              throw new StaleViewerError(path);
+            }
+            return retried;
+          } catch (movedErr) {
+            if (!(movedErr instanceof BccApiError) || movedErr.status !== 401) {
+              throw movedErr;
+            }
+            lastErr = movedErr;
+          }
+        }
         // Single-flight, so a burst of simultaneous 401s produces exactly
         // one teardown.
         void endSession("expired", { notice: "signed-out" });
@@ -386,7 +502,7 @@ export async function bccFetchAsClient<T>(
       // indeterminate: session retained, and we do NOT retry with the
       // refused token. The original 401 propagates.
     }
-    throw err;
+    throw lastErr;
   }
 }
 
@@ -540,7 +656,12 @@ async function tryRefresh(currentToken: string): Promise<RefreshResult> {
     // works because the caller holds the fresh token, and the cost is one
     // extra refresh round-trip on the next call. The password-change
     // caller treats the same failure very differently — see that flow.
-    await updateSessionBearer({ token: newToken, expiresIn });
+    // One retry: since a refresh retires the old token after a short
+    // overlap, a session write that fails leaves a reload holding a token
+    // that will soon be refused.
+    if (!(await updateSessionBearer({ token: newToken, expiresIn }))) {
+      await updateSessionBearer({ token: newToken, expiresIn });
+    }
 
     return { kind: "refreshed", token: newToken };
   } catch {
@@ -560,11 +681,17 @@ async function tryRefresh(currentToken: string): Promise<RefreshResult> {
 export async function resolveAuthFailure(
   token: string,
 ): Promise<string | null> {
+  const epoch = currentViewerEpoch();
   const refreshed = await tryRefresh(token);
   if (refreshed.kind === "refreshed") {
     return refreshed.token;
   }
   if (refreshed.kind === "rejected") {
+    // As in bccFetchAsClient: the cookie may already hold a newer bearer.
+    const moved = await sessionBearerAfterRejectedRefresh(token, epoch);
+    if (moved !== null) {
+      return moved;
+    }
     void endSession("expired", { notice: "signed-out" });
   } else if (refreshed.kind === "standing-refused") {
     void endSession("expired", { notice: "standing" });

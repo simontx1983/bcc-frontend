@@ -23,6 +23,17 @@
  * This wraps a strip and fixes both, without touching the strip's markup,
  * keys, labels or panel mapping.
  *
+ * ## The fades sit on the strip's own edges
+ *
+ * Most strips bleed past this wrapper on phones (`-mx-4 … px-4`, so the
+ * row runs to the screen's edge), which makes the scrolling element wider
+ * than the wrapper. Fades placed at the wrapper's edges then sat 16px
+ * inside the strip's: the last label showed at full strength in that band,
+ * cut off at the screen's edge, and read as clipped ("ACTIVIT…", blind
+ * review 2026-12-08), with the hint beside it rather than over it. So the
+ * fades are placed where the strip's box actually is, measured with the
+ * rest, whatever margins a strip uses.
+ *
  * ## The fade is decoration only
  *
  * `aria-hidden`, not focusable, `pointer-events: none` so it never eats a
@@ -57,6 +68,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import { stripRevealLeft } from "@/hooks/useScrollActiveIntoView";
 
 /**
  * Read the preference AT THE MOMENT OF SCROLLING.
@@ -114,6 +127,11 @@ export interface TabRailProps {
 export function TabRail({ surface = "theme", activeKey, children }: TabRailProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
+  /**
+   * Where the strip's left and right edges are, from the wrapper's (px;
+   * negative when the strip bleeds past it). The fades are placed there.
+   */
+  const [inset, setInset] = useState({ start: 0, end: 0 });
 
   /** The scrollable element is the strip itself, not this wrapper. */
   const railOf = useCallback((): HTMLElement | null => {
@@ -142,12 +160,24 @@ export function TabRail({ surface = "theme", activeKey, children }: TabRailProps
     // Bail when nothing changed; scroll fires continuously and a setState per
     // frame would re-render the whole strip.
     setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+
+    // Only while it overflows: a strip that fits shows no fade to place. The
+    // strip's offset changes with a resize or the `sm` flip, both of which
+    // the ResizeObserver below reports.
+    const wrap = wrapRef.current;
+    if (wrap === null) return;
+    const railBox = rail.getBoundingClientRect();
+    const wrapBox = wrap.getBoundingClientRect();
+    const at = { start: railBox.left - wrapBox.left, end: wrapBox.right - railBox.right };
+    setInset((prev) => (prev.start === at.start && prev.end === at.end ? prev : at));
   }, [railOf]);
 
   /**
-   * Bring the selected tab into view. Scoped to the rail by scrolling the
-   * rail's own scrollLeft rather than calling scrollIntoView, which walks
-   * every scrollable ancestor and would move the page vertically.
+   * Bring the selected tab into view, centred so its neighbours stay in
+   * view as context (stripRevealLeft, the reveal calculation SectionTabs
+   * and the chip rows share). Scoped to the rail by scrolling the rail's
+   * own scrollLeft rather than calling scrollIntoView, which walks every
+   * scrollable ancestor and would move the page vertically.
    */
   const revealActive = useCallback(() => {
     const rail = railOf();
@@ -159,19 +189,9 @@ export function TabRail({ surface = "theme", activeKey, children }: TabRailProps
     const active = rail.querySelector<HTMLElement>('[aria-selected="true"]');
     if (active === null) return;
 
-    const railBox = rail.getBoundingClientRect();
-    const tabBox = active.getBoundingClientRect();
-    const overshootRight = tabBox.right - railBox.right;
-    const overshootLeft = railBox.left - tabBox.left;
-    if (overshootRight <= 0 && overshootLeft <= 0) return; // already visible
-
-    // Centre it when possible so neighbours stay in view as context.
-    const target =
-      rail.scrollLeft + (tabBox.left - railBox.left) - (railBox.width - tabBox.width) / 2;
-    rail.scrollTo({
-      left: Math.max(0, target),
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
+    const left = stripRevealLeft(rail, active, "center");
+    if (left === null) return; // already visible
+    rail.scrollTo({ left, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, [railOf]);
 
   // Mount + every selection change. `activeKey` in the deps is what makes a
@@ -254,8 +274,9 @@ export function TabRail({ surface = "theme", activeKey, children }: TabRailProps
       <span
         aria-hidden="true"
         data-tab-fade="start"
+        style={{ left: inset.start }}
         className={
-          "pointer-events-none absolute inset-y-0 left-0 w-8 transition-opacity duration-150 motion-reduce:transition-none forced-colors:hidden sm:hidden " +
+          "pointer-events-none absolute inset-y-0 w-8 transition-opacity duration-150 motion-reduce:transition-none forced-colors:hidden sm:hidden " +
           fade.left +
           (edges.start ? " opacity-100" : " opacity-0")
         }
@@ -263,8 +284,9 @@ export function TabRail({ surface = "theme", activeKey, children }: TabRailProps
       <span
         aria-hidden="true"
         data-tab-fade="end"
+        style={{ right: inset.end }}
         className={
-          "pointer-events-none absolute inset-y-0 right-0 w-8 transition-opacity duration-150 motion-reduce:transition-none forced-colors:hidden sm:hidden " +
+          "pointer-events-none absolute inset-y-0 w-8 transition-opacity duration-150 motion-reduce:transition-none forced-colors:hidden sm:hidden " +
           fade.right +
           (edges.end ? " opacity-100" : " opacity-0")
         }

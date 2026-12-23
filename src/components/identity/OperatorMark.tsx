@@ -75,7 +75,7 @@ export function OperatorMark({
       aria-label={label}
       role="img"
       className={`inline-flex shrink-0 items-center ${
-        plated ? "" : "text-[var(--bcc-accent)]"
+        plated ? "" : "text-[var(--bcc-accent-text)]"
       } ${className}`}
       style={{ ...plateStyle, ...style }}
     >

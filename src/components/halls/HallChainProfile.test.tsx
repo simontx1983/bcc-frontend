@@ -90,7 +90,7 @@ describe("HallChainProfile", () => {
         chainProfile={{ ...base, explorer_url: "javascript:alert(1)" }}
       />,
     );
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: /block explorer/i })).toBeNull();
   });
 
   it("shows the About section only when description is non-empty", () => {

@@ -20,11 +20,14 @@ export const LEGAL = {
   /** Registered legal entity that operates the service. */
   entity: "Blue Collar Labs LLC",
 
+  /** Registered trade name (DBA) the entity does business as. */
+  dba: "Blue Collar Crypto",
+
   /** Governing law + venue for disputes. Materially affects enforceability. */
   jurisdiction: "Texas, USA",
 
-  /** Physical/mailing address of the operator. */
-  address: "506 Ranch Road Granbury TX 76049",
+  /** Where the operator is based: city and state, no street address. */
+  address: "Fort Worth, Texas",
 
   /** General legal / notices contact. */
   legalEmail: "phillip@bluecollarcrypto.io",
@@ -32,8 +35,18 @@ export const LEGAL = {
   /** Privacy / data-protection contact (data subject requests). */
   privacyEmail: "privacy@bluecollarcrypto.io",
 
-  /** Effective + last-updated date shown on every document. */
-  effectiveDate: "1 July 2026",
+  /**
+   * Effective + last-updated date shown on each document. Change only the
+   * one whose text changed.
+   *
+   * GitHub sign-in: the Privacy and Cookies text names GitHub, and both
+   * dates are the day the GitHub button went live.
+   */
+  effectiveDate: {
+    terms: "2 December 2026",
+    privacy: "17 December 2026",
+    cookies: "17 December 2026",
+  },
 
   /** Public site origin, used in copy. */
   siteUrl: "https://bluecollarcrypto.io",

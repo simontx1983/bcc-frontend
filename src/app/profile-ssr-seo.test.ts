@@ -6,10 +6,12 @@
  * render test can see.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
+
+import { stripComments } from "@/app/source-comments.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
@@ -22,31 +24,42 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
  * can use the raw source; absence checks go through here.
  */
 function code(src: string): string {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  // Every file read here is a .tsx page or layout.
+  return stripComments(src, "page.tsx");
+}
+
+/** Every file under `dir` whose path matches `pattern`, as repo-relative paths. */
+function walk(dir: string, pattern: RegExp): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(resolve(process.cwd(), dir))) {
+    const rel = `${dir}/${name}`;
+    if (statSync(join(process.cwd(), rel)).isDirectory()) out.push(...walk(rel, pattern));
+    else if (pattern.test(rel)) out.push(rel);
+  }
+  return out;
 }
 
 const PAGE = read("src/app/(main)/(app)/u/[handle]/page.tsx");
 const HOOK = read("src/hooks/useAttestationRoster.ts");
+const SEED = read("src/lib/api/anon-seed.ts");
 const ENDPOINTS = read("src/lib/api/attestations-endpoints.ts");
 const ROSTER = read("src/components/profile/AttestationRoster.tsx");
 const LAYOUT = read("src/app/layout.tsx");
 const ME = read("src/app/(main)/(app)/u/me/page.tsx");
 
-describe("server-rendered default tab — seed correctness", () => {
+describe("server-rendered Backing deep links — seed correctness", () => {
   it("seeds ONLY anonymous viewers", () => {
     // The read is token-less and shares a Data-Cache entry across everyone.
     // Handing it to an authed viewer would show them a cache-shared payload
     // in place of their own.
-    expect(PAGE).toContain("if (session === null) {");
-    expect(PAGE).toContain("getAttestationRosterAnon(");
+    expect(PAGE).toContain('if (session === null && requested["tab"] === "backing") {');
+    expect(PAGE).toContain("getAttestationRosterAnonSeed(");
   });
 
   it("passes no token to the shared-cache read", () => {
     // There is deliberately no token parameter to get wrong.
-    expect(ENDPOINTS).toMatch(/export function getAttestationRosterAnon\(/);
-    const fn = ENDPOINTS.slice(ENDPOINTS.indexOf("getAttestationRosterAnon("));
+    expect(ENDPOINTS).toMatch(/export function getAttestationRosterAnonSeed\(/);
+    const fn = ENDPOINTS.slice(ENDPOINTS.indexOf("getAttestationRosterAnonSeed("));
     expect(fn.slice(0, fn.indexOf("}"))).not.toContain("token");
   });
 
@@ -68,26 +81,35 @@ describe("server-rendered default tab — seed correctness", () => {
     // initialData alone tells React Query the data is fresh as of NOW, so the
     // 30s staleTime restarts on the client and a 60s-cached payload can look
     // permanently fresh.
-    expect(HOOK).toContain("initialData: seed.data");
-    expect(HOOK).toContain("initialDataUpdatedAt: seed.updatedAt");
-    // The timestamp is taken BEFORE the await, so it is the real read time.
-    expect(PAGE).toMatch(/const fetchedAt = Date\.now\(\);[\s\S]{0,400}?await getAttestationRosterAnon/);
+    // The seed is the shared copy with its read time and age
+    // (lib/api/anon-seed); anon-seed.test.ts and anon-read-cache.test.ts pin
+    // the values.
+    expect(HOOK).toContain("...anonSeedQueryOptions(seed)");
+    expect(SEED).toContain("initialData: seed.data");
+    expect(SEED).toContain("initialDataUpdatedAt: () => seedUpdatedAt(seed)");
+    expect(PAGE).toMatch(/rosterSeed = withinDeadline\(\s*\(\) =>\s*getAttestationRosterAnonSeed\(/);
   });
 
-  it("keeps the existing 30s stale time rather than inventing one", () => {
+  it("an unseeded roster keeps the hook's 30 s stale time (a seed uses its own 60 s window)", () => {
     expect(HOOK).toContain("staleTime: STALE_TIME_MS");
   });
 
-  it("a roster failure cannot take down the profile", () => {
+  it("a roster failure cannot take down the profile, and a slow one cannot hold it up", () => {
     const block = PAGE.slice(
       PAGE.indexOf("let rosterSeed"),
-      PAGE.indexOf("// Email-shaped handles"),
+      PAGE.indexOf("// §J page title"),
     );
-    expect(block).toContain("try {");
-    expect(block).toContain("catch {");
-    expect(block).toContain("rosterSeed = undefined;");
-    // No rethrow, no notFound() — the panel just fetches client-side.
-    expect(block).not.toContain("throw");
+    // Both seed reads are bounded and never reject: a failure, or a read
+    // past the deadline, is `undefined` (anon-seed.test.ts pins
+    // withinDeadline), and the panel fetches client-side.
+    expect(code(block).match(/withinDeadline\(/g)).toHaveLength(2);
+    expect(code(block).match(/SEED_DEADLINE_MS/g)).toHaveLength(2);
+    // No rethrow, no notFound().
+    expect(code(block)).not.toContain("throw");
+    // Not awaited: the page streams without them, and each panel waits in
+    // its own Suspense (recovery-nudge-mount.test.tsx renders the page with
+    // a read that never answers).
+    expect(code(block)).not.toContain("await");
   });
 
   it("does not server-render owner-only panels", () => {
@@ -107,8 +129,10 @@ describe("indexing — one gate, four surfaces", () => {
     expect(LAYOUT).toContain("robots: { index: false, follow: false }");
   });
 
-  it("profile metadata gates on BOTH environment and profile flags", () => {
-    expect(PAGE).toContain("isIndexableEnvironment() && isIndexableProfile(profile.flags)");
+  it("profile metadata gates on BOTH the environment and the server's indexable", () => {
+    expect(PAGE).toContain("isIndexableEnvironment() && profileIsIndexable(profile)");
+    // Never derived from flags: non-owners receive [] since trust #902.
+    expect(PAGE).not.toContain("isIndexableProfile(profile.flags)");
   });
 
   it("never uses is_in_good_standing for indexing", () => {
@@ -126,13 +150,48 @@ describe("indexing — one gate, four surfaces", () => {
     }
   });
 
+  it("nor does any other route, layout or metadata builder", () => {
+    // Every page.tsx / layout.tsx under src/app, and the builders the
+    // routes delegate to. A new `index: true` anywhere fails here.
+    const files = [...walk("src/app", /\/(page|layout)\.tsx$/), ...walk("src/lib/og", /\.ts$/), ...walk("src/lib/seo", /\.ts$/), ...walk("src/lib/profile", /\.ts$/)]
+      .filter((f) => !/\.test\.tsx?$/.test(f));
+    expect(files.length).toBeGreaterThan(40);
+    for (const f of files) {
+      expect(stripComments(read(f), "page.tsx"), f).not.toMatch(/index:\s*true/);
+    }
+  });
+
+  it("the non-content 200s are noindex by metadata (F-673)", () => {
+    // Each of these answers HTTP 200 to a crawler without being content.
+    for (const f of [
+      "src/app/(main)/(app)/search/page.tsx",
+      "src/app/(auth)/layout.tsx",
+      "src/app/(main)/(app)/communities/new/layout.tsx",
+      "src/app/(main)/(app)/c/[slug]/[tokenId]/page.tsx",
+    ]) {
+      expect(code(read(f)), f).toContain("robots: { index: false, follow: false }");
+    }
+  });
+
+  it("a profile head for a member the viewer may not see is noindex", () => {
+    // The catch block of each generateMetadata: the private and denied
+    // states render in place as HTTP 200.
+    for (const [f, src] of [
+      ["u/[handle]/page.tsx", code(PAGE)],
+      ["load-member-subpage.ts", stripComments(read("src/lib/profile/load-member-subpage.ts"), "x.ts")],
+    ] as const) {
+      const catchBlock = src.slice(src.indexOf("} catch (err) {"), src.indexOf("const name = presentationTitle(profile)"));
+      expect(catchBlock, f).toContain("robots: { index: false, follow: false }");
+    }
+  });
+
   it("/u/me is de-indexed by metadata, not a robots prefix", () => {
     expect(ME).toContain("robots: { index: false, follow: false }");
   });
 
   it("emits no JSON-LD for a non-indexable environment or profile", () => {
     expect(PAGE).toMatch(
-      /isIndexableEnvironment\(\) && isIndexableProfile\(profile\.flags\)[\s\S]{0,80}\? serializeJsonLd/,
+      /isIndexableEnvironment\(\) && profileIsIndexable\(profile\)[\s\S]{0,80}\? serializeJsonLd/,
     );
   });
 
@@ -146,67 +205,15 @@ describe("indexing — one gate, four surfaces", () => {
   });
 });
 
-describe("counts strip — the REVIEWS WRITTEN overflow", () => {
-  it("lays the groups out two per row, not four", () => {
-    // The hero sits in the 680px centre column, so the strip has ~574px at
-    // EVERY width from 768px up — 1024px and 1440px measure identically.
-    // Six tiles need >=92px each to keep their longest single WORD whole
-    // (WATCHERS is 60px of text plus 32px of panel padding), which puts four
-    // groups across at ~720px once gaps and pl-6 are counted. No fraction
-    // fits 720 into 574, which is why tuning them only moved the problem.
-    expect(PAGE).toContain("sm:grid sm:grid-cols-2");
-    expect(PAGE).not.toMatch(/grid-cols-\[[\d.]+fr_1fr_[\d.]+fr_1fr\]/);
-  });
-
-  it("never forces a mid-word break", () => {
-    // RECOGNITION is a single unbreakable word. Four across left it 65px, so
-    // it either pinned its own column or split as RECOGNI/TION. Two columns
-    // give it 251px — no override needed, and none may come back.
-    const strip = code(PAGE).slice(code(PAGE).indexOf("function CountsStrip"));
-    for (const hack of ["overflow-wrap", "break-all", "break-words", "hyphens"]) {
-      expect(strip, `CountsStrip reintroduced ${hack}`).not.toContain(hack);
-    }
-  });
-
-  it("draws the dashed rule on the right column only", () => {
-    // Four-across gave every group after the first a left rule. In two
-    // columns that would draw one down the left edge of a row-opening group.
-    expect(PAGE).toContain("idx % 2 === 1");
-  });
-
-  it("guards every track with min-w-0 so nothing can overflow", () => {
-    expect(PAGE).toContain('"min-w-0 " +');
-    expect(PAGE).toMatch(/bcc-panel[^"]*min-w-0/);
-  });
-
-  it("gives tiles a shared minimum height so a wrapped label stays level", () => {
-    expect(PAGE).toMatch(/min-h-\[\d+px\][^"]*sm:min-h-\[\d+px\]/);
-  });
-
-  it("keeps the wording and never truncates", () => {
-    expect(PAGE).toContain("REVIEW_TAB_COPY.written.toUpperCase()");
-    const stripped = code(PAGE);
-    const strip = stripped.slice(stripped.indexOf("function CountsStrip"));
-    expect(strip).not.toContain("truncate");
-    expect(strip).not.toContain("whitespace-nowrap");
-  });
-
-  it("keeps all six labels", () => {
-    for (const label of [
-      "BLOG POSTS",
-      "DISPUTES SIGNED",
-      "SOLIDS RECEIVED",
-      "REVIEW_TAB_COPY.written",
-    ]) {
-      expect(PAGE).toContain(label);
-    }
-  });
-});
+// The counts-strip describe was removed with CountsStrip itself: Figma
+// Handoff v1 dev note 22 makes the profile header trust-only, with no
+// follower counts, so the strip is no longer on this page.
 
 describe("the Message affordance reaches only the profile card", () => {
-  it("is withheld from anonymous viewers and from your own profile", () => {
-    expect(PAGE).toContain("session !== null && !isOwner");
-    expect(PAGE).toContain("messagePermissions: profile.permissions");
+  // The profile page no longer renders CardFactory (dev note 22), so it no
+  // longer passes messagePermissions at all.
+  it("is not passed from the profile page", () => {
+    expect(PAGE).not.toContain("messagePermissions");
   });
 
   it("adds nothing to the card view-model", () => {

@@ -17,7 +17,20 @@
 import { bccFetchAsClient } from "@/lib/api/client";
 import type { MentorEligibilityReason } from "@/lib/api/types";
 
-export type ProfileVisibility = "public" | "members" | "private";
+/**
+ * Who can see the profile, on PeepSo's own ladder (contract v1.91):
+ * `public` 10 · `members` 20 · `friends` 30 · `private` 40. `friends` means
+ * the PeepSo friends list (mutual, request-and-accept), not BCC followers.
+ */
+export type ProfileVisibility = "public" | "members" | "friends" | "private";
+/**
+ * Default audience for new wall posts. `friends` (30) is reported and
+ * accepted since bcc-trust #584 (contract v1.121), which stopped silently
+ * loosening a stored 30 to `members`. With peepso-friends gone, 30 admits
+ * only the author, so the UI labels it "Only me" (user decision F-225,
+ * 2026-11-12). The wire token stays `friends`.
+ */
+export type PostAudience = "public" | "members" | "friends" | "private";
 export type PostVisibility = "members" | "private";
 
 export interface ProfilePrefs {
@@ -33,7 +46,7 @@ export interface ProfilePrefs {
    * as the audience-picker default; PeepSo overwrites it on every post,
    * so consider this a "manual nudge" rather than a permanent override.
    */
-  default_post_audience: ProfileVisibility;
+  default_post_audience: PostAudience;
   /**
    * §21.4 (v1.62) — explicit mentor-directory opt-in. Read/write.
    * Opting in requires NO eligibility: a non-Veteran may pre-opt-in and
@@ -53,6 +66,34 @@ export interface ProfilePrefs {
    * call site per §γ — unknown values degrade to generic paused copy.
    */
   mentor_eligibility_reason?: MentorEligibilityReason | null;
+  /**
+   * F-333 / bcc-trust #653 — READ-ONLY: when the handle can next be
+   * changed (ISO-8601 UTC), or null when it can be changed now. Lets the
+   * handle editor say so before a submit. Optional for deploy skew.
+   */
+  handle_next_change_at?: string | null;
+  /**
+   * v1.127 (#625) — show your Halls/groups on your profile. Read/write.
+   * OPTIONAL: absent means true (shown).
+   */
+  show_groups_on_profile?: boolean;
+  /**
+   * Edit About section switches (umbrella #290 / bcc-trust #682). Each is
+   * read/write and OPTIONAL — ABSENT MEANS TRUE (shown). Off hides the
+   * section from everyone but the owner; the owner still sees it.
+   */
+  show_about_on_profile?: boolean;
+  /** Hiding verifications never changes the trust score that counts them. */
+  show_verifications_on_profile?: boolean;
+  show_operator_on_profile?: boolean;
+  show_blogs_on_profile?: boolean;
+  /**
+   * NOT a separate setting: the inverted view of the §K2 `reviews_hidden`
+   * privacy flag (Privacy → hide reviews). Writing one writes the other.
+   */
+  show_reviews_on_profile?: boolean;
+  /** Inverted view of the §K2 `disputes_hidden` privacy flag. */
+  show_disputes_on_profile?: boolean;
 }
 
 /**

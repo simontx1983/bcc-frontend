@@ -7,7 +7,8 @@
  *   - Reputation Score (large headline) + verbal phrase from
  *     divergence_state. Heuristic #1: no naked numbers — the phrase
  *     always pairs with the number when divergence_state is known.
- *   - Chip row: standing chip (GOOD STANDING / UNDER REVIEW) +
+ *   - Chip row: standing chip (GOOD STANDING / UNDER REVIEW, the tier's
+ *     verdict; hidden while the score is unscored) +
  *     Trust Tier chip (via existing RankChip — rank flavored by tier) +
  *     Reliability Standing badge (positive-only per §J.3.2) +
  *     moderation flags.
@@ -45,15 +46,20 @@
  * the number separately. This panel shows public badges only.
  */
 
+import { scoreIsUnscored } from "@/components/cards/card-face-stats";
+import { DIVERGENCE_LABEL } from "@/components/profile/divergence-label";
 import { RankChip } from "@/components/profile/RankChip";
 import { ReliabilityStandingBadge } from "@/components/reliability/ReliabilityStandingBadge";
 import type {
+  Card,
   ReputationTier,
   DivergenceState,
   ReliabilityStandingPublic,
 } from "@/lib/api/types";
 
 interface ReputationSummaryPanelProps {
+  /** Omit the repeated score when the detail header already presents it. */
+  showHeadline?: boolean;
   /**
    * §J.6 composite headline. Absent in Phase 1 increments before the
    * synthesis layer ships; component renders empty-state copy.
@@ -85,15 +91,22 @@ interface ReputationSummaryPanelProps {
   reputationVolatile: boolean | undefined;
   /** §J.6 derived signal — open dispute + content-report total. */
   unresolvedClaimsCount: number | undefined;
+  /**
+   * The card's `score_state` (contract §3.2), read for ONE purpose: while it
+   * is `"unscored"` the standing chip (GOOD STANDING / UNDER REVIEW) is
+   * hidden. The chip is the tier's verdict: `is_in_good_standing` is the
+   * reputation tier alone, GOOD STANDING when it's true and UNDER REVIEW
+   * when it's false. While nothing has moved the score the tier is only the
+   * starting tier, so either verdict says something nobody established. A
+   * real review still shows: `underReview` drives the strap below, not this
+   * chip.
+   *
+   * The number and the rank chip's tier always show, the server's, an
+   * unscored page included (Phillip, 2026-12-15). Absent and `null` count as
+   * not unscored.
+   */
+  scoreState?: Card["score_state"];
 }
-
-const DIVERGENCE_LABEL: Record<DivergenceState, string> = {
-  untested: "Untested",
-  well_regarded: "Well Regarded",
-  poorly_regarded: "Poorly Regarded",
-  polarizing: "Polarizing",
-  disputed: "Disputed",
-};
 
 /**
  * Divergence states that should surface as a LOUD negative-state strap
@@ -107,6 +120,7 @@ function isLoudDivergence(state: DivergenceState | null | undefined): boolean {
 }
 
 export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
+  const unscored = scoreIsUnscored({ score_state: props.scoreState });
   const loudNegative =
     (props.underReview ?? false) || isLoudDivergence(props.divergenceState);
 
@@ -116,13 +130,23 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
 
   return (
     <section aria-label="Reputation summary" className="flex flex-col gap-4">
-      <ReputationHeadline
-        score={props.reputationScore}
-        divergenceState={props.divergenceState ?? null}
-      />
+      {props.showHeadline !== false ? (
+        <ReputationHeadline
+          score={props.reputationScore}
+          divergenceState={props.divergenceState ?? null}
+        />
+      ) : props.divergenceState != null ? (
+        <p className="bcc-mono text-bcc-text-secondary">
+          {DIVERGENCE_LABEL[props.divergenceState]}
+        </p>
+      ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <StandingChip isInGoodStanding={props.isInGoodStanding} />
+      {/* `empty:hidden`: unscored, with no rank, badge or flag, every chip
+          renders nothing, and an empty row would still take the section's
+          gap. (Unscored hides the standing chip only.) The chips share the
+          header chips' round ends; GOOD STANDING was square beside them. */}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden [&>span]:rounded-full">
+        <StandingChip isInGoodStanding={props.isInGoodStanding} unscored={unscored} />
         <RankChip
           reputationTier={props.reputationTier}
           tierLabel={props.tierLabel}
@@ -135,7 +159,7 @@ export function ReputationSummaryPanel(props: ReputationSummaryPanelProps) {
         {props.flags.map((flag) => (
           <span
             key={flag}
-            className="bcc-mono border border-safety/60 px-2 py-[3px] text-bcc-text-safety"
+            className="bcc-mono rounded-full border border-safety/60 px-2 py-[3px] text-bcc-text-safety"
           >
             {flag.toUpperCase().replace(/_/g, " ")}
           </span>
@@ -192,7 +216,7 @@ function ReputationHeadline({
       <span className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary">
         REPUTATION
       </span>
-      <div className="flex items-baseline gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span
           className="bcc-stencil text-bcc-text leading-none"
           style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
@@ -208,13 +232,17 @@ function ReputationHeadline({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Standing chip — GOOD STANDING / UNDER REVIEW. Order matters per the
+// Standing chip — GOOD STANDING / UNDER REVIEW, the reputation tier's
+// verdict (`is_in_good_standing`). The review warning is the strap's
+// `underReview`, not this chip. Order matters per the
 // existing /u/[handle] note: standing-first lets the rank chip's
 // tier-tinted rail render without the green-on-green collision that
 // happens for uncommon-tier operators.
 // ─────────────────────────────────────────────────────────────────────
 
-function StandingChip({ isInGoodStanding }: { isInGoodStanding: boolean }) {
+function StandingChip({ isInGoodStanding, unscored }: { isInGoodStanding: boolean; unscored: boolean }) {
+  // Unscored: either verdict would come from the starting tier alone.
+  if (unscored) return null;
   if (isInGoodStanding) {
     // text-inverse, not a fixed white: the chip's green is theme-scoped, so
     // the foreground must flip with it or one theme loses the contrast.
@@ -225,7 +253,7 @@ function StandingChip({ isInGoodStanding }: { isInGoodStanding: boolean }) {
     );
   }
   return (
-    <span className="bcc-mono border border-safety/60 px-2 py-[3px] text-bcc-text-safety">
+    <span className="bcc-mono rounded-full border border-safety/60 px-2 py-[3px] text-bcc-text-safety">
       UNDER REVIEW
     </span>
   );

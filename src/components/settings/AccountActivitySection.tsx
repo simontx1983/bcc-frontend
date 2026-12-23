@@ -25,6 +25,7 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useAccountActivity } from "@/hooks/useAccount";
 import type { AccountActivityItem } from "@/lib/api/types";
 import { formatRelativeTime } from "@/lib/format";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 /**
  * The load-failure line is deliberately explicit that a failure is not
@@ -104,7 +105,7 @@ export function AccountActivitySection() {
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
+              className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
             >
               ← NEWER
             </button>
@@ -141,7 +142,7 @@ export function AccountActivitySection() {
           <button
             type="button"
             onClick={() => void refetch()}
-            className="bcc-mono border border-bcc-border px-2 py-1 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface"
+            className={BUTTON_ROLE.quiet}
           >
             Try again
           </button>
@@ -163,7 +164,7 @@ export function AccountActivitySection() {
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
           >
             ← NEWER
           </button>
@@ -174,7 +175,7 @@ export function AccountActivitySection() {
             type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= totalPages}
-            className="border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
           >
             OLDER →
           </button>

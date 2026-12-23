@@ -14,12 +14,16 @@
  * frozen — clicking Stoke updated the feed cache but never this view.
  */
 
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
 import {
   BlogExcerptBody,
   GifBody,
   PhotoBody,
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
+import { PageContextLine } from "@/components/feed/PageContextLine";
 import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
 import { useFeedItem } from "@/hooks/useFeed";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
@@ -59,6 +63,18 @@ export function PostDetail({
   // instantly with no client fetch; mutations patch this cache so the
   // rail below reflects Stoke immediately instead of staying frozen.
   const item = useFeedItem(initialItem.id, initialItem).data;
+  // H8: deleting removes the post from every cached feed and clears its
+  // cache entry, but this view keeps rendering from the server-seeded
+  // data, so the post stayed on screen with no word that it was gone.
+  // Say so in place: works on the permalink page and in hosts that reuse
+  // PostDetail inside a sheet, where a redirect would be wrong.
+  const [deleted, setDeleted] = useState(false);
+  // The menu that held focus is gone; land keyboard and screen-reader
+  // users on the outcome instead of <body>. Once, when the state flips.
+  const deletedHeadingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (deleted) deletedHeadingRef.current?.focus();
+  }, [deleted]);
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
   const isReview  = item.post_kind === "review";
   const isBlog    = item.post_kind === "blog_excerpt";
@@ -68,6 +84,32 @@ export function PostDetail({
 
   const groupVerification = item.group?.verification ?? null;
 
+  if (deleted) {
+    return (
+      <section className={className} aria-labelledby={`post-deleted-${item.id}`}>
+        <div role="status" className="flex flex-col items-start gap-2 py-4">
+          <h2
+            id={`post-deleted-${item.id}`}
+            tabIndex={-1}
+            ref={deletedHeadingRef}
+            className="bcc-stencil text-[15px] text-[var(--bcc-text)]"
+          >
+            Post deleted
+          </h2>
+          <p className="font-serif text-[14px] text-[var(--bcc-text-secondary)]">
+            It has been removed everywhere it appeared.
+          </p>
+          <Link
+            href="/"
+            className="bcc-mono mt-1 inline-flex min-h-[44px] items-center text-[11px] tracking-[0.18em] text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)] hover:underline"
+          >
+            BACK TO THE FLOOR →
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <article className={className}>
       <header>
@@ -75,6 +117,15 @@ export function PostDetail({
           author={item.author}
           size="md"
           avatarRingColor="var(--bcc-accent)"
+          // A post's byline shows the trust chip, as the feed card does
+          // (AuthorBadge's chip rule): the same post read "NEUTRAL 50" in
+          // the feed and "APPRENTICE" here (testnet UX audit S4).
+          chip="trust"
+          nameStyle="caps"
+          // The page's one <h1> (F-674): the permalink had none. The author
+          // line is it, as the tab title says "<name> on Blue Collar Crypto";
+          // only the element changes, the classes keep the byline's size.
+          nameAs="h1"
           // The full author card already lives in the detail right rail —
           // no hover popover on the byline here (B7).
           hovercard={false}
@@ -95,11 +146,17 @@ export function PostDetail({
                   className="bcc-mono shrink-0 text-[10px]"
                 />
               )}
-              <PostOverflowMenu selfHref={item.links.self} item={item} />
+              <PostOverflowMenu
+                selfHref={item.links.self}
+                item={item}
+                onDeleted={() => setDeleted(true)}
+              />
             </div>
           }
         />
       </header>
+
+      <PageContextLine context={item.page_context} />
 
       {isReview && <ReviewBody body={item.body} />}
 

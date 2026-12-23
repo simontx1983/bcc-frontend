@@ -4,7 +4,9 @@
 
 import * as Sentry from "@sentry/nextjs";
 
-Sentry.init({
+import { filterErrorEvent, filterTransaction, scrubServerTraceHeader } from "@/lib/sentry/scrub";
+
+const client = Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
 
   // Tag every event with the runtime environment so dev/prod/test can
@@ -39,4 +41,25 @@ Sentry.init({
   // with that surface. Selectively opt back in if a specific field is
   // genuinely needed.
   sendDefaultPii: false,
+
+  // Never collect request cookies or the body. In @sentry/nextjs 10 the
+  // requestData integration includes cookies, data and headers by default
+  // whatever sendDefaultPii says, so the next-auth session cookie could be
+  // attached to a server event. Headers stay (user agent, referer); the
+  // scrubber drops cookie/authorization headers and every URL query.
+  integrations: [
+    Sentry.requestDataIntegration({
+      include: { cookies: false, data: false, query_string: false, headers: true, url: true },
+    }),
+  ],
+
+  // URLs keep their path but lose the query string and fragment before
+  // any event leaves: `?pt=`, the password-reset `?key=&login=` and OAuth
+  // `?code=` would otherwise be stored as sent. Sentry's own scrubber
+  // matches field names, not these keys. See lib/sentry/scrub.
+  beforeSend: filterErrorEvent,
+  beforeSendTransaction: filterTransaction,
 });
+
+// The trace header is built outside both hooks above.
+client?.on("createDsc", scrubServerTraceHeader);

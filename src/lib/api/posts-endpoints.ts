@@ -17,9 +17,13 @@ import type {
   CreatePostRequest,
   CreatePostResponse,
   CreateReviewArgs,
+  DeleteReviewReplyResponse,
   GroupPostVisibility,
   HallFeedChannel,
+  ReviewReplyRequest,
+  ReviewReplyResponse,
   UpdateBlogRequest,
+  WirePhotoId,
 } from "@/lib/api/types";
 
 /**
@@ -74,6 +78,41 @@ export function createReview(
       ? { kind: "review", ...request }
       : { kind: "review", ...request },
   );
+}
+
+/**
+ * F-345 — the reviewed party's ONE public reply to a review.
+ * `reviewId` is the row `id` the Reviews lists return. Server gates:
+ * reviewed party only, one per review (409 when taken), 1–1000 chars (422),
+ * 10 writes per 5 min shared with edits (429). The UI offers it only on
+ * `permissions.can_reply.allowed`.
+ */
+export function createReviewReply(
+  reviewId: number,
+  request: ReviewReplyRequest,
+): Promise<ReviewReplyResponse> {
+  return bccFetchAsClient<ReviewReplyResponse>(`reviews/${reviewId}/reply`, {
+    method: "POST",
+    body: request,
+  });
+}
+
+/** F-345 — edit the reply (offered on `reply.permissions.can_edit.allowed`). */
+export function updateReviewReply(
+  reviewId: number,
+  request: ReviewReplyRequest,
+): Promise<ReviewReplyResponse> {
+  return bccFetchAsClient<ReviewReplyResponse>(`reviews/${reviewId}/reply`, {
+    method: "PATCH",
+    body: request,
+  });
+}
+
+/** F-345 — delete the reply (offered on `reply.permissions.can_delete.allowed`). */
+export function deleteReviewReply(reviewId: number): Promise<DeleteReviewReplyResponse> {
+  return bccFetchAsClient<DeleteReviewReplyResponse>(`reviews/${reviewId}/reply`, {
+    method: "DELETE",
+  });
 }
 
 /**
@@ -259,12 +298,15 @@ export function removeReview(
  *   - bcc_forbidden       — pho_id exists but viewer isn't the owner
  *   - bcc_invalid_request — alt over 500 chars after sanitisation
  *   - bcc_unavailable     — DB write failure
+ *
+ * `phoId` is text, from `exactPhotoId()`: a photo id is too large for a
+ * JavaScript number.
  */
 export function setPhotoAlt(
-  phoId: number,
+  phoId: string,
   alt: string
-): Promise<{ pho_id: number; alt: string | null }> {
-  return bccFetchAsClient<{ pho_id: number; alt: string | null }>(
+): Promise<{ pho_id: WirePhotoId; alt: string | null }> {
+  return bccFetchAsClient<{ pho_id: WirePhotoId; alt: string | null }>(
     `photos/${phoId}/alt`,
     {
       method: "PATCH",

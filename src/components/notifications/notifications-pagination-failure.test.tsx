@@ -102,7 +102,11 @@ function ui() {
   return render(<NotificationsPanel enabled open onNavigate={() => {}} />);
 }
 
-const rows = (c: HTMLElement) => within(c).queryAllByRole("menuitem").length;
+// M-no1: rows are the named list's items; the controls sit outside it.
+const rows = (c: HTMLElement) => {
+  const list = within(c).queryByRole("list", { name: "Notifications" });
+  return list === null ? 0 : within(list).queryAllByRole("listitem").length;
+};
 const loadMore = (c: HTMLElement) =>
   within(c).queryByRole("button", { name: /^LOAD MORE$/i });
 const retry = (c: HTMLElement) =>
@@ -184,7 +188,7 @@ describe("refresh failure (isRefetchError)", () => {
 
   it("does not show the empty state over retained rows", () => {
     const { container } = ui();
-    expect(within(container).queryByText(/nothing on file/i)).toBeNull();
+    expect(within(container).queryByText(/no notifications yet/i)).toBeNull();
   });
 });
 
@@ -228,13 +232,13 @@ describe("a failed refresh is not an empty inbox", () => {
       data: { pages: [{ items: [] }] },
     });
     const { container } = ui();
-    expect(within(container).queryByText(/nothing on file/i)).toBeNull();
+    expect(within(container).queryByText(/no notifications yet/i)).toBeNull();
   });
 
   it("still shows it on a genuine success", () => {
     state.list = listState({ data: { pages: [{ items: [] }] } });
     const { container } = ui();
-    expect(within(container).queryByText(/nothing on file/i)).not.toBeNull();
+    expect(within(container).queryByText(/no notifications yet/i)).not.toBeNull();
   });
 });
 

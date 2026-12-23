@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { allowsDeveloperAffordances, isProductionRuntime } from "@/lib/runtime-env";
 
 afterEach(() => {
@@ -102,9 +103,7 @@ describe("allowsDeveloperAffordances — the preview bypass predicate", () => {
     // Comments stripped first: this module's own doc block explains WHY it
     // ignores the host, so a raw-source regex would match the prose and
     // fail on a correct implementation.
-    const code = readFileSync(resolve(process.cwd(), "src/lib/runtime-env.ts"), "utf-8")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/\/\/.*$/gm, "");
+    const code = stripComments(readFileSync(resolve(process.cwd(), "src/lib/runtime-env.ts"), "utf-8"), "src/lib/runtime-env.ts");
     expect(code).not.toMatch(/hostname|window\.location|headers\(\)|\bhost\b/i);
     // It reads exactly two env vars and nothing else.
     const envReads = [...code.matchAll(/process\.env\["([^"]+)"\]/g)].map((m) => m[1]);

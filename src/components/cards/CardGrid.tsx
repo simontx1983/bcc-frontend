@@ -9,11 +9,11 @@
  * without duplicating the watch plumbing or the `auto-fit,316px` grid.
  *
  * Owns:
- *   - the viewer's watchlist read (`useWatching`) + the watch/unwatch
- *     mutations, mapped to a `${kind}-${id}` follow lookup so each
- *     card's "Keep Tabs" CTA reflects current state and toggles
- *     correctly (POST vs DELETE).
- *   - the responsive `[grid-template-columns:repeat(auto-fit,316px)]`
+ *   - each card's watch state and toggle (`useViewerWatch`), read from
+ *     the card's own `viewer_is_watching` / `viewer_watch` (F-255). It
+ *     used to search the first page of /me/watching (50 items), so past
+ *     the 50th watch a card read "Watch" and could not be unwatched.
+ *   - the responsive `[grid-template-columns:repeat(auto-fit,minmax(0,316px))]`
  *     track (cards are a fixed 316px; the perspective + 3D flip rely on
  *     a stable width).
  *
@@ -27,121 +27,126 @@
  * card. Callback props are stable (`useCallback`).
  */
 
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 import { CardFactory } from "@/components/cards/CardFactory";
-import { useWatching } from "@/hooks/useWatching";
-import { useWatchMutation, useUnwatchMutation } from "@/hooks/useWatch";
-import type { Card, WatchingFollowSource } from "@/lib/api/types";
+import { useViewerWatch, WATCH_UNKNOWN_COPY } from "@/hooks/useViewerWatch";
+import type { Card } from "@/lib/api/types";
+import { isAllowed } from "@/lib/permissions";
 
 interface CardGridProps {
   cards: Card[];
 }
 
-/** A single row in the followMap. Carries enough state for the DELETE
- *  call to know which table to delete from (peepso vs. page-follow),
- *  since IDs collide across the two auto-increment ranges. */
-interface FollowMapEntry {
-  follow_id: number;
-  source: WatchingFollowSource;
-}
-
-/** Build a "{kind}-{id}" → {follow_id, source} lookup from the viewer's
- *  watchlist so each card can render its current watched state and the
- *  toggle handler can pick between watch (POST) and unwatch (DELETE)
- *  without an extra round-trip. Empty for anonymous viewers.
- *
- *  Key choice: `Card.id` is the wp_post ID for validator/project/creator
- *  cards and the user ID for member cards. `WatchingItem.card_id` is a
- *  different internal identifier; `page_id` IS the wp_post ID when set —
- *  so we key on page_id when present and fall back to card_id otherwise. */
-function buildFollowMap(
-  items: ReadonlyArray<{
-    card_kind: string;
-    card_id: number;
-    page_id: number | null;
-    follow_id: number;
-    follow_source?: WatchingFollowSource;
-  }>,
-): Map<string, FollowMapEntry> {
-  const map = new Map<string, FollowMapEntry>();
-  for (const item of items) {
-    const idKey = item.page_id !== null ? item.page_id : item.card_id;
-    map.set(`${item.card_kind}-${idKey}`, {
-      follow_id: item.follow_id,
-      source: item.follow_source ?? "peepso",
-    });
-  }
-  return map;
-}
-
 export function CardGrid({ cards }: CardGridProps) {
-  // page_size capped at 50 server-side; users typically follow a
-  // handful, so one page is enough. If a heavy follower has 50+ watches
-  // the un-mapped ones simply render as "Keep Tabs" again — a refresh
-  // post-action restores accuracy.
-  const watchingQuery = useWatching({ page_size: 50 });
-  const pullMutation = useWatchMutation();
-  const unpullMutation = useUnwatchMutation();
-
-  const followMap = useMemo(
-    () => buildFollowMap(watchingQuery.data?.items ?? []),
-    [watchingQuery.data],
+  const entries = useMemo(
+    () => cards.map((card): CardGridEntry => ({ key: `${card.card_kind}-${card.id}`, card })),
+    [cards],
   );
+  return <CardGridEntries entries={entries} />;
+}
 
-  const handlePull = useCallback(
-    (card: Card): void => {
-      const key = `${card.card_kind}-${card.id}`;
-      const entry = followMap.get(key);
-      if (entry !== undefined) {
-        unpullMutation.mutate({ follow_id: entry.follow_id, source: entry.source });
-      } else {
-        pullMutation.mutate({ target_kind: card.card_kind, target_id: card.id });
-      }
-    },
-    [followMap, pullMutation, unpullMutation],
-  );
+/**
+ * One cell of a card grid. Usually a card; `card: null` puts `fallback`
+ * in the card's place, for a list where the server sends no card for some
+ * rows (a group roster shows such a member as a plain tile). `above` is a
+ * line over the card, OUTSIDE its face, for context the card itself
+ * doesn't carry (a member's role in this group), so the card stays
+ * identical to every other list.
+ */
+export interface CardGridEntry {
+  /** Stable key, unique within the grid. */
+  key: string;
+  card: Card | null;
+  above?: ReactNode;
+  fallback?: ReactNode;
+}
 
+/** The same grid as CardGrid, for callers that need `above` or fallbacks. */
+export function CardGridEntries({ entries }: { entries: readonly CardGridEntry[] }) {
+  // F-236: one failure line at a time — the card clicked last owns it, so
+  // a new click elsewhere clears the previous card's line.
+  const [lastClicked, setLastClicked] = useState<string | null>(null);
   return (
     // `bcc-card` is a fixed 316px wide (perspective + 3D flip rely on a
     // stable card width). An `auto-fit` track packs only as many 316px
     // columns as the available width admits, so cards never overlap
     // regardless of sidebar / breakpoint. `justify-center` centers any
     // leftover space when the row isn't full.
-    <ul className="grid justify-center gap-6 [grid-template-columns:repeat(auto-fit,316px)]">
-      {cards.map((card) => {
-        const key = `${card.card_kind}-${card.id}`;
-        return (
+    <ul className="grid justify-center gap-6 [grid-template-columns:repeat(auto-fit,minmax(0,316px))]">
+      {entries.map((entry) =>
+        entry.card !== null ? (
           <CardGridCell
-            key={key}
-            card={card}
-            isPulled={followMap.has(key)}
-            onPull={handlePull}
+            key={entry.key}
+            card={entry.card}
+            above={entry.above}
+            showsFailure={lastClicked === `${entry.card.card_kind}-${entry.card.id}`}
+            onClicked={setLastClicked}
           />
-        );
-      })}
+        ) : (
+          <li key={entry.key}>{entry.fallback}</li>
+        ),
+      )}
     </ul>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// CardGridCell — memoized per-card cell. Re-renders only when its own
-// card / pulled-state / stable callbacks change, so a watchlist toggle
-// doesn't re-render the whole grid.
+// CardGridCell — memoized per-card cell. Owns its card's watch state, so a
+// toggle re-renders only that cell.
 // ─────────────────────────────────────────────────────────────────────
 
 const CardGridCell = memo(function CardGridCell({
   card,
-  isPulled,
-  onPull,
+  above,
+  showsFailure,
+  onClicked,
 }: {
   card: Card;
-  isPulled: boolean;
-  onPull: (card: Card) => void;
+  above: ReactNode;
+  showsFailure: boolean;
+  onClicked: (key: string) => void;
 }) {
+  const watch = useViewerWatch(card);
+  const { toggle } = watch;
+  const key = `${card.card_kind}-${card.id}`;
+  const onPull = useCallback(() => {
+    onClicked(key);
+    toggle();
+  }, [onClicked, key, toggle]);
+
+  // Unknown watch state (the server could not tell): never offer "Watch".
+  // Reuse the card's own disabled-with-reason path by denying can_watch
+  // for this render, unless the server already denies it for its own
+  // reason (anonymous, own card, community cards).
+  const shownCard = useMemo<Card>(() => {
+    if (!watch.unknown || !isAllowed(card.permissions, "can_watch")) return card;
+    return {
+      ...card,
+      permissions: {
+        ...card.permissions,
+        can_watch: { allowed: false, unlock_hint: WATCH_UNKNOWN_COPY },
+      },
+    } as Card;
+  }, [card, watch.unknown]);
+
+  // F-236: a refused or failed toggle shows one line under the card, keyed
+  // on the error code (never err.message), cleared by the next click.
+  // The line sits OUTSIDE the fixed-size card, as a block sibling in the
+  // cell; the card itself keeps its exact footprint.
   return (
     <li>
-      <CardFactory card={card} isPulled={isPulled} onPull={onPull} />
+      {above}
+      <CardFactory card={shownCard} isPulled={watch.watching} onPull={onPull} />
+      {showsFailure && watch.error !== null && (
+        <p
+          role="status"
+          className="bcc-mono mt-2 text-center text-[11px] leading-snug text-[var(--bcc-text-secondary)]"
+        >
+          {watch.error}
+        </p>
+      )}
     </li>
   );
 });

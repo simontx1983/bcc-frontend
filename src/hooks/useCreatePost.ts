@@ -12,7 +12,10 @@
  *
  * Invalidated roots:
  *   - FEED_QUERY_KEY_ROOT          — authed Floor (For You / Following / Signals)
- *   - HOT_FEED_QUERY_KEY           — anon Floor (also hot-fallback for zero-follow authed)
+ *                                    and, by prefix, the Hot feed (`["feed","hot"]`:
+ *                                    anon Floor, and the zero-follow fallback). No
+ *                                    second call for the Hot key: it would cancel
+ *                                    the Hot feed's refetch and start another.
  *   - USER_ACTIVITY_QUERY_KEY_ROOT — every per-user wall (composer can mount on
  *                                    /u/:handle/Activity for owners; the post's
  *                                    author wall must refetch immediately)
@@ -35,7 +38,7 @@ import type {
   CreatePostRequest,
   CreatePostResponse,
 } from "@/lib/api/types";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
@@ -66,8 +69,10 @@ export function useCreatePostMutation(
     // Spread-arg forwarding stays arity-agnostic across TanStack
     // Query versions (v5 added a 4th `mutateOptions` parameter).
     onSuccess: (...args) => {
+      // A post with `target_page_id` needs nothing extra: the page feed's
+      // key sits under FEED_QUERY_KEY_ROOT (see usePageFeed).
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: USER_ACTIVITY_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
       // §4.7.6 — when the post was scoped to a group, invalidate that
@@ -106,8 +111,8 @@ export function useCreateGifPostMutation(
     mutationFn: (req) => createGifPost(req),
     ...options,
     onSuccess: (...args) => {
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: USER_ACTIVITY_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
       const groupId = resolveTargetGroupId(args[1]);
@@ -147,8 +152,8 @@ export function useCreatePhotoPostMutation(
     mutationFn: (req) => createPhotoPost(req),
     ...options,
     onSuccess: (...args) => {
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: USER_ACTIVITY_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
       const groupId = resolveTargetGroupId(args[1]);

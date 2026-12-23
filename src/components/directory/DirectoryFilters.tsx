@@ -1,8 +1,13 @@
 "use client";
 
 /**
- * DirectoryFilters — kind / tier / sort / search controls atop the
- * §G1/§G2 directory grid.
+ * DirectoryFilters — tier / sort / search controls atop the §G1/§G2
+ * directory grid on Explore ▸ Projects and Explore ▸ NFT Collections.
+ *
+ * The kind is fixed by the route (Site Structure A), so there are no
+ * kind chips, and no chain dropdown either: the server's chain filter is
+ * validator-only, and validators have their own page and filter panel
+ * (ValidatorFilters on /explore).
  *
  * Stateless: parent owns the filter values and the `onChange` callback.
  * Drives URL state at the page level so a filter set is shareable +
@@ -10,8 +15,7 @@
  * inputs and fires onChange.
  *
  * V1 controls (per §G2 launch checklist):
- *   - Kind chips (validator / project / creator)
- *   - Tier chips (elite / trusted / neutral / caution / risky)
+ *   - Trust chips (elite / trusted / neutral / caution / risky)
  *   - Good-Standing-Only toggle (§G2) — restricts to tier ≥ neutral
  *   - Sort dropdown (trust / newest / vouches / followers)
  *   - Search box (debounced upstream)
@@ -23,14 +27,15 @@
 
 import type { ChangeEvent } from "react";
 
+import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
+import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS, FILTER_TOGGLE_CLASS } from "@/components/ui/filter-kit";
 import type {
-  DirectoryKind,
   DirectorySort,
   DirectoryTier,
 } from "@/lib/api/types";
-import { VALIDATOR_CHAIN_CATALOG } from "@/lib/validators/chain-catalog";
 
+import { ScopedSearchField } from "@/components/search/ScopedSearchField";
 import type { DirectoryFilters as Filters } from "@/hooks/useDirectory";
 
 interface Props {
@@ -38,19 +43,23 @@ interface Props {
   onChange: (next: Filters) => void;
 }
 
-const KIND_OPTIONS: { value: DirectoryKind | null; label: string }[] = [
-  { value: null,        label: "All" },
-  { value: "validator", label: "Validators" },
-  { value: "project",   label: "Projects" },
-  { value: "creator",   label: "Creators" },
-];
+/**
+ * An option's own label, for the active-filter chips on the Explore
+ * tabs, so a chip never prints a wire slug. The raw value only
+ * when no option matches (a value from an old link).
+ */
+export function filterOptionLabel<V extends string>(
+  options: ReadonlyArray<{ value: V | null; label: string }>,
+  value: V,
+): string {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
 
-const TIER_OPTIONS: { value: DirectoryTier | null; label: string }[] = [
+export const TIER_OPTIONS: { value: DirectoryTier | null; label: string }[] = [
   { value: null,      label: "Any" },
-  // Label renamed ahead of the wire value: the `tier` query param is
-  // still `elite` server-side, so changing it here would silently break
-  // the filter. Flip the value once bcc-trust accepts `proven`.
-  { value: "elite",   label: "Proven" },
+  // "Elite" everywhere (Phillip): the filter, its chip and the card's
+  // tier chip use one word.
+  { value: "elite",   label: "Elite" },
   { value: "trusted", label: "Trusted" },
   { value: "neutral", label: "Neutral" },
   { value: "caution", label: "Caution" },
@@ -60,12 +69,23 @@ const TIER_OPTIONS: { value: DirectoryTier | null; label: string }[] = [
   { value: "risky",   label: "Risky" },
 ];
 
-const SORT_OPTIONS: { value: DirectorySort; label: string }[] = [
+export const SORT_OPTIONS: { value: DirectorySort; label: string }[] = [
   { value: "trust",        label: "Trust" },
   { value: "endorsements", label: "Vouches" },
   { value: "followers",    label: "Watchers" },
   { value: "newest",       label: "Newest" },
 ];
+
+/** GET /cards caps `q` at 100 characters. */
+const CARDS_QUERY_MAX = 100;
+
+/** The placeholder names what this search covers (Structure A §9). */
+const DIRECTORY_SEARCH_PLACEHOLDER: Record<NonNullable<Filters["kind"]> | "all", string> = {
+  all: "Search pages…",
+  validator: "Search validators…",
+  project: "Search projects…",
+  creator: "Search NFT collections…",
+};
 
 export function DirectoryFilters({ value, onChange }: Props) {
   const update = (patch: Partial<Filters>) => {
@@ -73,116 +93,75 @@ export function DirectoryFilters({ value, onChange }: Props) {
   };
 
   return (
-    <section
-      aria-label="Directory filters"
-      className="bcc-panel flex flex-col gap-5 p-5"
-    >
-      {/* Search row */}
-      <div className="flex flex-col gap-2">
-        <label className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep">
-          SEARCH
-        </label>
-        <input
-          type="search"
-          value={value.q}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => update({ q: e.target.value })}
-          placeholder="Name or handle…"
-          className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink placeholder:text-ink-soft/60 focus:outline-none ring-1 ring-cardstock-edge focus:ring-2 focus:ring-blueprint"
-        />
+    // Fields in one row (search, standing, sort), the trust chips in the
+    // next, as on Validators; on a phone the chips are one sideways line.
+    <DirectoryFilterPanel>
+      <div className="flex flex-wrap items-end gap-4">
+        {/* Search: scoped to the kind on screen (Structure A §9). */}
+        <div className="w-full sm:min-w-[16rem] sm:flex-1 md:max-w-md">
+          <ScopedSearchField
+            label="SEARCH"
+            placeholder={DIRECTORY_SEARCH_PLACEHOLDER[value.kind ?? "all"]}
+            value={value.q}
+            onChange={(q) => update({ q })}
+            onClear={() => update({ q: "" })}
+            maxLength={CARDS_QUERY_MAX}
+          />
+        </div>
+
+        {/* Standing and sort flex as one group, so when the row wraps they move together (#516 review). */}
+        <div className="flex w-full gap-4 sm:min-w-[20rem] sm:flex-1">
+          {/* Good-Standing-Only toggle (§G2) */}
+          <div className="flex flex-col gap-2">
+            <span className={FILTER_LABEL_CLASS}>
+              STANDING
+            </span>
+            <label className={FILTER_TOGGLE_CLASS}>
+              <input
+                type="checkbox"
+                checked={value.goodStandingOnly}
+                onChange={(e) => update({ goodStandingOnly: e.target.checked })}
+                className="h-3 w-3 accent-[var(--bcc-on-accent)]"
+              />
+              <span>GOOD STANDING ONLY</span>
+            </label>
+          </div>
+
+          {/* Sort */}
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <label
+              htmlFor="directory-sort"
+              className={FILTER_LABEL_CLASS}
+            >
+              SORT BY
+            </label>
+            <select
+              id="directory-sort"
+              value={value.sort}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                update({ sort: e.target.value as DirectorySort })
+              }
+              className={FILTER_SELECT_CLASS}
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
 
-      {/* Kind chips */}
+      {/* Trust chips */}
       <FilterChipRow
-        label="KIND"
-        options={KIND_OPTIONS}
-        selected={value.kind}
-        onSelect={(next) => {
-          // Switching kind away from `validator` clears the chain filter
-          // — the chain JOIN only applies to validator pages today, so
-          // a stale chain selection on a non-validator kind would just
-          // silently zero out results.
-          const nextChain = next === "validator" ? value.chain : null;
-          update({ kind: next, chain: nextChain });
-        }}
-      />
-
-      {/* Chain dropdown — only meaningful for validator kind today; the
-          backend JOIN goes through `_bcc_onchain_validator_id` post_meta
-          which only validator pages carry. */}
-      {value.kind === "validator" && (
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="directory-chain"
-            className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
-          >
-            CHAIN
-          </label>
-          <select
-            id="directory-chain"
-            value={value.chain ?? ""}
-            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-              update({ chain: e.target.value === "" ? null : e.target.value })
-            }
-            className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
-          >
-            <option value="">All chains</option>
-            {VALIDATOR_CHAIN_CATALOG.map((opt) => (
-              <option key={opt.slug} value={opt.slug}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* Tier chips */}
-      <FilterChipRow
-        label="TIER"
+        label="TRUST"
         options={TIER_OPTIONS}
         selected={value.tier}
         onSelect={(next) => update({ tier: next })}
+        scrollOnPhone
       />
-
-      {/* Good-Standing-Only toggle (§G2) */}
-      <div className="flex flex-col gap-2">
-        <span className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep">
-          STANDING
-        </span>
-        <label className="bcc-mono inline-flex cursor-pointer items-center gap-2 self-start border border-cardstock-edge bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge transition hover:border-blueprint has-[:checked]:border-blueprint has-[:checked]:bg-blueprint/10 has-[:checked]:text-blueprint">
-          <input
-            type="checkbox"
-            checked={value.goodStandingOnly}
-            onChange={(e) => update({ goodStandingOnly: e.target.checked })}
-            className="h-3 w-3 accent-blueprint"
-          />
-          <span>GOOD STANDING ONLY</span>
-        </label>
-      </div>
-
-      {/* Sort */}
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="directory-sort"
-          className="bcc-mono text-[10px] tracking-[0.2em] text-cardstock-deep"
-        >
-          SORT BY
-        </label>
-        <select
-          id="directory-sort"
-          value={value.sort}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            update({ sort: e.target.value as DirectorySort })
-          }
-          className="bcc-mono w-full bg-cardstock px-3 py-2 text-sm text-ink ring-1 ring-cardstock-edge focus:outline-none focus:ring-2 focus:ring-blueprint"
-        >
-          {SORT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </section>
+    </DirectoryFilterPanel>
   );
 }
 

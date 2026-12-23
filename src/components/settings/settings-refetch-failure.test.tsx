@@ -71,9 +71,15 @@ vi.mock("@/hooks/useBlocks", () => ({
 vi.mock("@/hooks/useHolderGroups", () => ({
   useMyHolderGroups: () => state.results.holderGroups,
   useHolderGroupPreferences: () => ({ data: undefined, isPending: false }),
+  usePrefetchHolderGroupPreferences: () => {},
   useUpdateHolderGroupPreferences: () => idleMutation,
   useJoinHolderGroupMutation: () => idleMutation,
   useLeaveHolderGroupMutation: () => idleMutation,
+}));
+// HolderLeaveConfirm.tsx also binds the delegator leave (F-244 item 1);
+// keep its endpoint chain out the same way.
+vi.mock("@/hooks/useValidatorGroups", () => ({
+  useLeaveValidatorGroupMutation: () => idleMutation,
 }));
 vi.mock("@/hooks/useMessagesPrefs", () => ({
   useMessagesPrefs: () => state.results.messagesPrefs,
@@ -100,6 +106,7 @@ vi.mock("@/hooks/usePushSubscription", () => ({
     events: {},
     enable: idleMutation,
     disable: idleMutation,
+    removeThisDevice: idleMutation,
   }),
 }));
 vi.mock("@/hooks/useProfileFields", () => ({
@@ -120,6 +127,7 @@ import { NotificationPrefsForm } from "@/components/settings/NotificationPrefsFo
 import { PrivacySettingsForm } from "@/components/settings/PrivacySettingsForm";
 import { MentorSettingsSection } from "@/components/settings/profile/MentorSettingsSection";
 import { ProfileFieldsList } from "@/components/settings/profile/ProfileFieldsList";
+import { ProfilePrefsSection } from "@/components/settings/profile/ProfilePrefsSection";
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -166,6 +174,14 @@ const NOTIFICATIONS: NotificationPrefs = {
   push_available: false,
 };
 const MENTOR = { mentor_opt_in: true, mentor_listed: true, mentor_eligibility_reason: null };
+const PREFS = {
+  profile_visibility: "public",
+  post_visibility: "members",
+  hide_birthday_year: false,
+  hide_online: false,
+  hide_from_search: false,
+  default_post_audience: "public",
+};
 const FIELDS = {
   fields: [
     {
@@ -245,6 +261,14 @@ const CASES: Case[] = [
     ui: () => <ProfileFieldsList />,
     content: () => screen.queryByText("COMPLETENESS"),
   },
+  {
+    // M18: it replaced the whole form on any `isError`, refresh included.
+    name: "ProfilePrefsSection",
+    key: "profilePrefs",
+    data: PREFS,
+    ui: () => <ProfilePrefsSection />,
+    content: () => screen.queryByRole("button", { name: "Save preferences" }),
+  },
 ];
 
 for (const c of CASES) {
@@ -281,14 +305,14 @@ for (const c of CASES) {
 }
 
 describe("a failed refresh does not assert an empty server", () => {
-  it("BlocksList withholds NONE ON FILE when the empty list may be stale", () => {
+  it("BlocksList withholds its empty state when the empty list may be stale", () => {
     state.results.blocks = result("blocks", "refetch", {
       ...BLOCKS,
       items: [],
     });
     render(<BlocksList />);
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByText(/none on file/i)).toBeNull();
+    expect(screen.queryByText(/blocked anyone/i)).toBeNull();
   });
 
   it("ProfileFieldsList withholds 'nothing configured' when the list may be stale", () => {
@@ -318,5 +342,36 @@ describe("NotificationPrefsForm keeps an unsaved draft through a failed refresh"
     expect(
       within(document.body).getByRole("checkbox", { name: /email me a weekly digest/i }),
     ).not.toBeChecked();
+  });
+});
+
+describe("ProfilePrefsSection keeps an unsaved draft through a failed refresh (M18)", () => {
+  it("the picked radio survives, and the failure shows above the form", () => {
+    state.results.profilePrefs = result("profilePrefs", "ok", PREFS);
+    const view = render(<ProfilePrefsSection />);
+    const group = screen.getByRole("radiogroup", { name: /WHO CAN SEE MY PROFILE/ });
+    const onlyMe = within(group).getByRole("radio", { name: /^Only me/ });
+    expect(onlyMe).not.toBeChecked();
+    fireEvent.click(onlyMe);
+    expect(onlyMe).toBeChecked();
+
+    state.results.profilePrefs = result("profilePrefs", "refetch", PREFS);
+    view.rerender(<ProfilePrefsSection />);
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    const after = screen.getByRole("radiogroup", { name: /WHO CAN SEE MY PROFILE/ });
+    expect(within(after).getByRole("radio", { name: /^Only me/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Save preferences" })).toBeEnabled();
+  });
+});
+
+describe("ProfilePrefsSection radio groups are named by their heading (M20)", () => {
+  it("each of the three groups carries its section's name", () => {
+    state.results.profilePrefs = result("profilePrefs", "ok", PREFS);
+    render(<ProfilePrefsSection />);
+    for (const name of [/WHO CAN SEE MY PROFILE/, /WHO CAN POST ON MY PROFILE/, /DEFAULT AUDIENCE FOR MY POSTS/]) {
+      const group = screen.getByRole("radiogroup", { name });
+      expect(within(group).getAllByRole("radio").length).toBeGreaterThanOrEqual(2);
+    }
   });
 });

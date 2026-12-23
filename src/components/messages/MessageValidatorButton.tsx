@@ -15,16 +15,23 @@
  *      that hasn't shipped the gate yet (absent key) degrades to
  *      "hidden" rather than crashing or, worse, defaulting to allowed.
  *
+ * The decision itself lives in `lib/validators/messaging`
+ * (`resolveValidatorMessageAction`), shared with the trading card's
+ * Message pill so the two surfaces can never drift; this file only
+ * renders it.
+ *
  * §N7 visibility rule, as applied to the reason codes:
  *
- *   auth_required        → visible-disabled ("Sign in to send a message.")
+ *   auth_required        → visible-disabled, with "Sign in to send a
+ *                          message." under the row, "Sign in" a link
  *   sender_chat_disabled → visible-disabled + the SERVER's unlock_hint
- *   friends_only         → visible-disabled + the SERVER's unlock_hint
  *   not_applicable       → hidden
  *   self_action_blocked  → hidden (the viewer IS the operator)
  *   messaging_unavailable→ hidden
  *   unavailable          → hidden (F-99: blocks couldn't be checked)
- *   anything else / null → hidden (structural deny, per §N7)
+ *   anything else / null → hidden (structural deny, per §N7; includes
+ *                          the legacy `friends_only`, no longer emitted
+ *                          since peepso-friends was removed)
  *
  * `messaging_unavailable` and the `unavailable` destination are
  * INFO-LEAK SHIELDS: the server returns a byte-identical payload for
@@ -45,24 +52,23 @@
 import type { Route } from "next";
 import Link from "next/link";
 
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import type { CardMessaging, CardPermissions } from "@/lib/api/types";
-import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
-
-/** Copy owned by the frontend — the server sends no hint for anon viewers. */
-const AUTH_REQUIRED_HINT = "Sign in to send a message.";
+import { reasonCode } from "@/lib/permissions";
+import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
 
 /** Generic, identity-free line for the collapsed `unavailable` state. */
 const UNAVAILABLE_LINE = "Messaging temporarily unavailable";
 
-const BUTTON_BASE_CLASS =
-  "bcc-mono mt-4 inline-flex w-fit items-center gap-2 border-2 px-3 py-1.5 " +
-  "text-[11px] tracking-[0.18em] transition";
-
-const BUTTON_ENABLED_CLASS =
-  "border-cardstock-edge text-cardstock hover:bg-cardstock hover:text-ink";
-
-const BUTTON_DISABLED_CLASS =
-  "cursor-not-allowed border-cardstock-edge/40 text-cardstock-deep/60";
+/**
+ * Locked: the shared gated look at the roles' size, as WRITE A REVIEW and
+ * VOUCH lock on the same page (button-roles, BUTTON_GATED), so unlocking
+ * moves nothing. The button and its note are siblings, not a column: the
+ * header lines the buttons up in one row and puts the notes under it. In a
+ * column of its own, the note lifted this button out of line with Watch.
+ */
+const LOCKED_CLASS = `${BUTTON_SIZE} ${BUTTON_GATED}`;
 
 export interface MessageValidatorButtonProps {
   /** Page id of the validator — the `page_id` the composer will send. */
@@ -78,86 +84,70 @@ export function MessageValidatorButton({
   permissions,
   messaging,
 }: MessageValidatorButtonProps) {
-  const destination = messaging?.destination ?? "none";
+  const action = resolveValidatorMessageAction({ pageId, permissions, messaging });
 
-  // No affordance on this surface at all.
-  if (destination === "none") {
-    return null;
-  }
-
-  // Collapsed two-state shield — one line, no identities, no action.
-  if (destination === "unavailable") {
-    return (
-      <p className="bcc-mono mt-4 text-[11px] tracking-[0.16em] text-cardstock-deep/70">
-        {UNAVAILABLE_LINE}
-      </p>
-    );
-  }
-
-  // destination is "queue" | "operator" from here down. The label names
-  // the real recipient so the viewer knows who reads it before they
-  // write — the queue variant is honest that nobody has claimed it yet.
-  const label = destination === "operator" ? "Message Operator" : "Message Validator";
-
-  if (!isAllowed(permissions, "can_message")) {
-    const hint = disabledHintFor(
-      reasonCode(permissions, "can_message"),
-      unlockHint(permissions, "can_message"),
-    );
-    // §N7 structural deny: no actionable path ⇒ hide rather than render
-    // a disabled control that explains nothing.
-    if (hint === null) {
+  switch (action.kind) {
+    case "hidden":
       return null;
-    }
-    return (
-      <div className="flex w-fit flex-col gap-1">
-        <button
-          type="button"
-          disabled
-          aria-disabled
-          title={hint}
-          className={`${BUTTON_BASE_CLASS} ${BUTTON_DISABLED_CLASS}`}
-        >
-          {label}
-        </button>
-        <p className="bcc-mono pl-1 text-[10px] leading-snug tracking-[0.14em] text-bcc-text-safety">
-          {hint}
+
+    // Collapsed two-state shield — one line, no identities, no action.
+    case "unavailable":
+      return (
+        <p className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-secondary">
+          {UNAVAILABLE_LINE}
         </p>
-      </div>
-    );
-  }
+      );
 
-  return (
-    <Link
-      href={`/messages/new?to_page=${pageId}&to_kind=validator` as Route}
-      className={`${BUTTON_BASE_CLASS} ${BUTTON_ENABLED_CLASS}`}
-    >
-      {label}
-    </Link>
-  );
-}
+    case "disabled": {
+      // The shared visible reason (F-321), linked by aria-describedby, as on
+      // the attestation cluster and a page's VOUCH. It was a 10px
+      // safety-orange line that read as a warning (audit 2026-12-03, #4).
+      // A server component, so the id comes from the page, not useId.
+      const reasonId = `message-validator-${pageId}-reason`;
+      // Signed out, the reason is the way forward: "Sign in" links to the
+      // login and on to the composer, which reads this deep link. The
+      // button keeps its own label; the sentence was the button's label
+      // before, and read as a command in capitals, not as the reason.
+      const signInHref =
+        reasonCode(permissions, "can_message") === "auth_required"
+          ? `/login?callbackUrl=${encodeURIComponent(`/messages/new?to_page=${pageId}&to_kind=validator`)}`
+          : null;
+      return (
+        <>
+          <button
+            type="button"
+            disabled
+            aria-disabled
+            aria-describedby={reasonId}
+            title={action.hint}
+            className={LOCKED_CLASS}
+          >
+            {action.label}
+          </button>
+          <DisabledReason id={reasonId}>
+            {signInHref !== null ? (
+              <>
+                <Link href={signInHref as Route} className="underline underline-offset-2">
+                  Sign in
+                </Link>{" "}
+                to send a message.
+              </>
+            ) : (
+              action.hint
+            )}
+          </DisabledReason>
+        </>
+      );
+    }
 
-/**
- * Resolve the copy for a denied gate, or null when the action should be
- * hidden outright.
- *
- * `auth_required` is the one case whose copy the frontend owns (the
- * server has no per-viewer hint to give an anonymous request). Every
- * other visible-disabled reason renders the SERVER's `unlock_hint`
- * verbatim — the backend owns the wording of what would unlock it.
- */
-function disabledHintFor(
-  code: string | null,
-  serverHint: string | null,
-): string | null {
-  if (code === "auth_required") {
-    return AUTH_REQUIRED_HINT;
+    case "link":
+      return (
+        <Link
+          href={action.href as Route}
+          className={BUTTON_ROLE.secondary}
+        >
+          {action.label}
+        </Link>
+      );
   }
-  if (code === "sender_chat_disabled" || code === "friends_only") {
-    return serverHint;
-  }
-  // not_applicable · self_action_blocked · messaging_unavailable ·
-  // unavailable (F-99) · an unrecognized future code · an absent gate —
-  // all hidden.
-  return null;
 }

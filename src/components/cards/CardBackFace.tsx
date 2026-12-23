@@ -17,11 +17,16 @@
  * move it.
  */
 
+import { cardHeaderWord, figuresChainSlug, handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
+import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
-import { CardStandingStrip } from "@/components/cards/CardStandingStrip";
+import { CardStandingStrip, standingStripShowsRequirement } from "@/components/cards/CardStandingStrip";
 import { CommunityDossierBack } from "@/components/cards/CommunityDossier";
+import { EntityDossierBack } from "@/components/cards/EntityDossier";
 import { MemberDossierBack } from "@/components/cards/MemberDossier";
 import type { Card } from "@/lib/api/types";
+import { kindTextColor } from "@/components/cards/kind-text-color";
+import { displayHandle } from "@/lib/format";
 
 export function CardBackFace({
   card,
@@ -34,10 +39,18 @@ export function CardBackFace({
   flipped: boolean;
   onFlip: () => void;
 }) {
-  const showHandle = !card.handle.includes("@");
+  // Same rule as the front's nameplate, so a flip never shows what the front
+  // hid: a handle the indexer generated is a URL, not a name (contract
+  // §3.2), and the page's chain stands in its place, or nothing does.
+  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   return (
-    <div className="bcc-card-face bcc-card-back">
+    // `inert` while the front is showing: hidden by backface-visibility, its
+    // flip chip and links were still Tab stops and read by screen readers
+    // as a second copy of the card. CardFactory moves focus between the
+    // faces' flip chips when the card turns.
+    <div className="bcc-card-face bcc-card-back" inert={!flipped}>
       {/* Header row — mirrors the front's geometry exactly (46px, kind
           word left) so the two faces read as one object turning over. */}
       <div className="relative z-[1] flex h-[46px] shrink-0 items-center px-4">
@@ -48,10 +61,11 @@ export function CardBackFace({
             lineHeight: 1,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
-            color: kindColor,
+            color: kindTextColor(card.card_kind),
           }}
         >
-          {card.card_kind}
+          {/* The same word as the front's header (HOLDER GROUP, CHAIN HALL, ...). */}
+          {cardHeaderWord(card)}
         </span>
       </div>
 
@@ -63,16 +77,24 @@ export function CardBackFace({
           <span className="flex min-w-0 flex-col">
             <span
               className="bcc-stencil truncate"
-              style={{ fontSize: 14, lineHeight: 1.15, color: "var(--bcc-text)" }}
+              style={{ fontSize: 16, lineHeight: 1.15, color: "var(--bcc-text)" }}
             >
               {card.name}
             </span>
             {showHandle && (
               <span
                 className="bcc-mono truncate"
-                style={{ fontSize: 9, color: "var(--bcc-text-secondary)" }}
+                style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
               >
-                @{card.handle}
+                @{displayHandle(card.handle)}
+              </span>
+            )}
+            {chainLine !== null && (
+              <span
+                className="bcc-mono truncate"
+                style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
+              >
+                {chainLine}
               </span>
             )}
           </span>
@@ -82,9 +104,9 @@ export function CardBackFace({
           <p
             className="font-serif"
             style={{
-              fontSize: 12,
-              lineHeight: 1.5,
-              marginTop: 10,
+              fontSize: 13,
+              lineHeight: 1.45,
+              marginTop: 8,
               color: "var(--bcc-text-secondary)",
               display: "-webkit-box",
               WebkitLineClamp: 3,
@@ -105,25 +127,31 @@ export function CardBackFace({
           {card.card_kind === "member" && card.member_dossier != null ? (
             <MemberDossierBack dossier={card.member_dossier} />
           ) : card.card_kind === "community" && card.community_dossier != null ? (
-            <CommunityDossierBack dossier={card.community_dossier} />
+            <CommunityDossierBack
+              dossier={card.community_dossier}
+              requirementInStrip={standingStripShowsRequirement(card)}
+            />
           ) : (
-            <>
+            // A column, so the figures can share the room left under the
+            // heading (see .bcc-card-back-rows).
+            <div className="flex h-full min-h-0 flex-col">
               {/* Stake vocabulary is fixed and not up for debate:
                   Total Stake · Self Delegation · Delegators ·
-                  Commission · Voting Rank. */}
+                  Commission · Rank by stake. One exception: on THORChain
+                  the server's counts are bond providers and slash
+                  points, so those two rows say so (onchain-count-labels). */}
               {card.onchain_signals != null && (
-                <OnchainStatsList signals={card.onchain_signals} />
+                <OnchainStatsList
+                  signals={card.onchain_signals}
+                  chainSlug={figuresChainSlug(card)}
+                  chainStopped={card.chain_stopped != null}
+                />
               )}
 
-              {card.social_proof?.headline != null && (
-                <p
-                  className="bcc-mono mt-3"
-                  style={{ fontSize: 9.5, letterSpacing: "0.14em", color: "var(--bcc-text-secondary)" }}
-                >
-                  {card.social_proof.headline}
-                </p>
+              {(card.card_kind === "project" || card.card_kind === "creator") && (
+                <EntityDossierBack card={card} />
               )}
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -144,7 +172,7 @@ export function CardBackFace({
  * compete with the front rather than continue it.
  */
 function BackAvatar({ card }: { card: Card }) {
-  const { image_url: imageUrl, initials } = card.crest;
+  const { image_url: imageUrl, image_fallback_url: imageFallbackUrl, initials } = card.crest;
   const hasImage = imageUrl !== null && imageUrl !== "";
 
   return (
@@ -159,13 +187,25 @@ function BackAvatar({ card }: { card: Card }) {
       }}
     >
       {hasImage ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a plain img at 36px: page art can be NFT/IPFS (outside the next/image allowlist, see lib/media.ts), and the front face already paid for the optimized fetch of this same URL
-        <img
+        // A plain image at 36px: page art can be NFT/IPFS (outside the
+        // next/image allowlist, see lib/media.ts), and the front face
+        // already paid for the optimized fetch of this same URL. F-187
+        // fallback chain; exhausted → initials.
+        <FallbackImg
           src={imageUrl}
+          fallbackSrc={imageFallbackUrl}
           alt=""
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover"
+          placeholder={
+            <span
+              className="bcc-stencil"
+              style={{ fontSize: 14, lineHeight: 1, color: "var(--bcc-text)" }}
+            >
+              {initials}
+            </span>
+          }
         />
       ) : (
         <span

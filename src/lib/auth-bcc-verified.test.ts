@@ -1,29 +1,24 @@
 /**
- * The "bcc-verified" NextAuth provider builds the session from the
- * BACKEND, never from the POST body.
+ * The "bcc-verified" sign-in builds the session from GET /auth/session.
  *
- * Before: authorize() returned the POSTed user_id / handle / expires_in /
- * in_good_standing as the session. Anyone could GET /api/auth/csrf, POST
- * /api/auth/callback/bcc-verified with any user_id and handle, and get a
- * signed session cookie for that account. expires_in went through
- * parseInt unchecked, so NaN disabled the expiry blanking.
- *
- * After: only the token is read. GET /auth/session validates it
- * server-side and returns {user_id, handle, in_good_standing, expires_at};
- * a forged token gets 401 and no session.
+ * The page posts one thing, the token. Whose session it is, its expiry and
+ * the display flags are the server's answer; any other posted field is
+ * ignored, which is also what lets a tab from an earlier deployment (it
+ * still posts them) sign in as before. A failure gives no session at all.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
-  serverEnv: { BCC_OAUTH_BRIDGE_SECRET: "test-secret" },
+  serverEnv: { BCC_OAUTH_BRIDGE_SECRET: "test-secret", ANALYTICS_ID_SECRET: null },
 }));
 
 const { authOptions, resolveBccSession } = await import("@/lib/auth");
 
 const fetchMock = vi.fn();
-const NOW = Date.UTC(2026, 10, 11, 0, 0, 0);
+const NOW = Date.UTC(2026, 11, 22, 0, 0, 0);
+const EXP = NOW / 1000 + 3600;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -36,101 +31,120 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ok = (data: unknown) =>
-  new Response(JSON.stringify({ data, _meta: { version: "v1" } }), { status: 200 });
-const err = (status: number, code: string) =>
-  new Response(JSON.stringify({ error: { code, message: "x" } }), { status });
+const ok = (data: unknown) => new Response(JSON.stringify({ data, _meta: { version: "v1" } }), { status: 200 });
+const refused = (status: number, code: string) =>
+  new Response(JSON.stringify({ error: { code, message: "RAW" } }), { status });
 
-const SESSION = { user_id: 42, handle: "real-handle", in_good_standing: true, expires_at: NOW / 1000 + 3600 };
+const ANSWER = {
+  user_id: 42,
+  handle: "real-handle",
+  in_good_standing: true,
+  suspended: false,
+  can_moderate: false,
+  expires_at: EXP,
+};
+const USER = {
+  id: "42",
+  handle: "real-handle",
+  bccToken: "tok-1",
+  bccTokenExpiresAt: EXP * 1000,
+  inGoodStanding: true,
+  suspended: false,
+  canModerate: false,
+};
 
-/** The provider's own authorize(), as NextAuth would call it. */
-function authorizeBccVerified(body: Record<string, string>) {
-  // next-auth v4's Credentials() keeps a custom id under `options.id`.
-  type CredProvider = { id: string; options?: { id?: string; authorize: (c: Record<string, string>) => Promise<unknown> } };
-  const providers = authOptions.providers as unknown as CredProvider[];
-  const provider = providers.find((p) => (p.options?.id ?? p.id) === "bcc-verified");
-  if (provider?.options === undefined) throw new Error("bcc-verified provider not found");
-  return provider.options.authorize(body);
+/** The provider as NextAuth holds it. */
+function verified() {
+  type Provider = {
+    options?: {
+      id?: string;
+      credentials: Record<string, unknown>;
+      authorize: (c: Record<string, string>) => Promise<unknown>;
+    };
+  };
+  const options = (authOptions.providers as unknown as Provider[]).find((p) => p.options?.id === "bcc-verified")?.options;
+  if (options === undefined) throw new Error("bcc-verified provider not found");
+  return options;
 }
 
 describe("resolveBccSession", () => {
-  it("asks GET /auth/session with the token as Bearer and maps the response", async () => {
-    fetchMock.mockResolvedValue(ok(SESSION));
-    const user = await resolveBccSession("tok-1");
+  it("asks GET /auth/session with the token as Bearer, uncached, and maps the answer", async () => {
+    fetchMock.mockResolvedValue(ok(ANSWER));
+    expect(await resolveBccSession("tok-1")).toEqual(USER);
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://wp.example/wp-json/bcc/v1/auth/session");
     expect(init.method).toBe("GET");
     expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer tok-1");
-    expect(user).toEqual({
-      id: "42",
-      handle: "real-handle",
-      bccToken: "tok-1",
-      bccTokenExpiresAt: SESSION.expires_at * 1000,
-      inGoodStanding: true,
-    });
+    expect(init.cache).toBe("no-store");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it.each([
     [401, "bcc_unauthorized"],
     [409, "bcc_invalid_state"],
     [429, "bcc_rate_limited"],
-  ])("a %i is no session: throws %s", async (status, code) => {
-    fetchMock.mockResolvedValue(err(status, code));
-    await expect(resolveBccSession("tok")).rejects.toThrow(code);
+    [503, "bcc_unavailable"],
+  ])("a %i gives no session: throws %s", async (status, code) => {
+    fetchMock.mockResolvedValue(refused(status, code));
+    await expect(resolveBccSession("tok-1")).rejects.toThrow(code);
+  });
+
+  it("an error page with no code is bcc_unknown", async () => {
+    fetchMock.mockResolvedValue(new Response("<html>", { status: 502 }));
+    await expect(resolveBccSession("tok-1")).rejects.toThrow("bcc_unknown");
+  });
+
+  it("a request that never arrives, or times out, is bcc_network_error", async () => {
+    fetchMock.mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+    await expect(resolveBccSession("tok-1")).rejects.toThrow("bcc_network_error");
   });
 
   it.each([
-    ["a non-integer user_id", { ...SESSION, user_id: "42" }],
-    ["an empty handle", { ...SESSION, handle: "" }],
-    ["a non-boolean standing", { ...SESSION, in_good_standing: "true" }],
-    ["a NaN expiry", { ...SESSION, expires_at: Number.NaN }],
-    ["an expiry well in the past", { ...SESSION, expires_at: NOW / 1000 - 3600 }],
-    ["an expiry more than 30 days ahead", { ...SESSION, expires_at: NOW / 1000 + 31 * 86400 }],
-  ])("rejects %s", async (_label, data) => {
+    ["no body", undefined],
+    ["a user_id that isn't a number", { ...ANSWER, user_id: "42" }],
+    ["user_id 0", { ...ANSWER, user_id: 0 }],
+    ["a fractional user_id", { ...ANSWER, user_id: 4.2 }],
+    ["an empty handle", { ...ANSWER, handle: "" }],
+    ["no handle", { ...ANSWER, handle: null }],
+    ["no expiry", { ...ANSWER, expires_at: undefined }],
+    ["an expiry that isn't a number", { ...ANSWER, expires_at: String(EXP) }],
+    ["an expiry that is reached", { ...ANSWER, expires_at: NOW / 1000 }],
+  ])("%s gives no session", async (_label, data) => {
     fetchMock.mockResolvedValue(ok(data));
-    await expect(resolveBccSession("tok")).rejects.toThrow("bcc_invalid_envelope");
-  });
-
-  it("accepts an exp just inside the backend's 60s skew", async () => {
-    fetchMock.mockResolvedValue(ok({ ...SESSION, expires_at: NOW / 1000 - 30 }));
-    await expect(resolveBccSession("tok")).resolves.toMatchObject({ id: "42" });
-  });
-
-  it("a network failure is bcc_network_error", async () => {
-    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
-    await expect(resolveBccSession("tok")).rejects.toThrow("bcc_network_error");
+    await expect(resolveBccSession("tok-1")).rejects.toThrow("bcc_invalid_envelope");
   });
 });
 
 describe("the bcc-verified provider", () => {
-  it("a FORGED post (random token, someone else's user_id/handle) gets no session", async () => {
-    fetchMock.mockResolvedValue(err(401, "bcc_unauthorized"));
+  it("takes one credential: the token", () => {
+    expect(Object.keys(verified().credentials)).toEqual(["token"]);
+  });
+
+  it("a tab from an earlier deployment signs in; everything but its token is ignored", async () => {
+    fetchMock.mockResolvedValue(ok(ANSWER));
+    const user = await verified().authorize({
+      token: "tok-1",
+      user_id: "7",
+      handle: "someone-else",
+      expires_in: "999999999",
+      in_good_standing: "false",
+      can_moderate: "true",
+      suspended: "true",
+    });
+    expect(user).toEqual(USER);
+  });
+
+  it("the server's refusal is final, whatever else is posted", async () => {
+    fetchMock.mockResolvedValue(refused(401, "bcc_unauthorized"));
     await expect(
-      authorizeBccVerified({
-        token: "forged",
-        user_id: "1",
-        handle: "admin",
-        expires_in: "999999999",
-        in_good_standing: "true",
-      }),
+      verified().authorize({ token: "tok-1", user_id: "42", handle: "real-handle", expires_in: "3600" }),
     ).rejects.toThrow("bcc_unauthorized");
   });
 
-  it("ignores the posted identity: the session is what the backend says", async () => {
-    fetchMock.mockResolvedValue(ok(SESSION));
-    const user = await authorizeBccVerified({
-      token: "real-token",
-      user_id: "1",
-      handle: "admin",
-      expires_in: "NaN",
-      in_good_standing: "false",
-    });
-    expect(user).toMatchObject({ id: "42", handle: "real-handle", inGoodStanding: true });
-  });
-
-  it("no token is bcc_invalid_request, with no backend call", async () => {
-    await expect(authorizeBccVerified({ user_id: "1", handle: "admin" })).rejects.toThrow("bcc_invalid_request");
+  it.each([[{}], [{ token: "" }]])("no token (%o) is bcc_invalid_request, with no request", async (body) => {
+    await expect(verified().authorize(body)).rejects.toThrow("bcc_invalid_request");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

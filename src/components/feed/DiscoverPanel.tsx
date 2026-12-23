@@ -61,6 +61,8 @@ import { memo } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 
+import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { RankChip } from "@/components/profile/RankChip";
@@ -138,7 +140,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
         {data.halls.length > 0 && (
           <BlockSection
             label="HALLS YOU MIGHT JOIN"
-            viewAllHref={"/halls" as Route}
+            viewAllHref={HALLS_TAB_HREF}
           >
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {data.halls.map((hall) => (
@@ -150,7 +152,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
 
         {data.recent_operators.length > 0 && (
           <BlockSection
-            label="RECENTLY ACTIVE OPERATORS"
+            label="RECENTLY ACTIVE MEMBERS"
             viewAllHref={"/members" as Route}
           >
             <ul className="flex flex-col">
@@ -182,7 +184,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
                 onClick={() => {
                   void query.refetch();
                 }}
-                className="bcc-mono text-[10px] tracking-[0.18em] text-blueprint hover:underline"
+                className={`bcc-mono text-[10px] tracking-[0.18em] text-bcc-accent-text hover:underline ${HIT_AREA_44}`}
               >
                 Refresh the floor →
               </button>
@@ -259,7 +261,7 @@ function BlockSection({ label, viewAllHref, children }: BlockSectionProps) {
         {viewAllHref !== null && (
           <Link
             href={viewAllHref}
-            className="bcc-mono shrink-0 text-[10px] tracking-[0.16em] text-blueprint hover:underline"
+            className={`bcc-mono shrink-0 text-[10px] tracking-[0.16em] text-bcc-accent-text hover:underline ${HIT_AREA_44}`}
           >
             View all →
           </Link>
@@ -279,20 +281,27 @@ function BlockSection({ label, viewAllHref, children }: BlockSectionProps) {
 // ─────────────────────────────────────────────────────────────────────
 
 function HallCard({ hall }: { hall: ColdStartHall }) {
+  // A chainless Hall has no chain_slug: no chain accent, and the same
+  // "GENERAL" label Explore ▸ Chain Halls gives it (HallsTabPanel).
+  const chain =
+    typeof hall.chain_slug === "string" && hall.chain_slug.trim() !== "" ? hall.chain_slug : null;
   return (
     <li>
       <Link
-        href={`/halls/${hall.slug}` as Route}
+        href={`/communities/${hall.slug}` as Route}
         className="bcc-panel block px-3 py-3 transition hover:bg-bcc-surface-hover"
         style={{
-          borderLeft: `3px solid var(--chain-${hall.chain_slug}, var(--bcc-border))`,
+          borderLeft:
+            chain !== null
+              ? `3px solid var(--chain-${chain}, var(--bcc-border))`
+              : "3px solid var(--bcc-border)",
         }}
       >
         <span className="bcc-stencil block truncate text-sm text-bcc-text">
           {hall.name}
         </span>
         <span className="bcc-mono mt-1 block text-[10px] tracking-[0.14em] text-bcc-text-secondary">
-          {hall.chain_slug.toUpperCase()} · {hall.member_count}{" "}
+          {chain !== null ? chain.toUpperCase() : "GENERAL"} · {hall.member_count}{" "}
           {hall.member_count === 1 ? "member" : "members"}
         </span>
       </Link>
@@ -325,10 +334,10 @@ function OperatorRow({ op }: { op: ColdStartOperator }) {
           tier={op.reputation_tier === null ? undefined : op.reputation_tier}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="bcc-stencil truncate text-sm text-bcc-text">
+          <span className="bcc-stencil break-words text-sm text-bcc-text">
             {op.display_name !== "" ? op.display_name : `@${op.handle}`}
           </span>
-          <span className="bcc-mono truncate text-[10px] tracking-[0.12em] text-bcc-text-secondary">
+          <span className="bcc-mono break-words text-[10px] tracking-[0.12em] text-bcc-text-secondary">
             {op.recent_action}
           </span>
         </div>

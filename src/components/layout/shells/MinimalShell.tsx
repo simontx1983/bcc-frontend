@@ -39,7 +39,9 @@ export function MinimalShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="bcc-minimal-shell">
-      {children}
+      <main id="main" tabIndex={-1} className="bcc-minimal-main">
+        {children}
+      </main>
       <div ref={sentinelRef} aria-hidden className="bcc-auth-footer-sentinel" />
       <footer className={`bcc-auth-footer${footerRevealed ? " is-revealed" : ""}`}>
         <CopyrightMark />

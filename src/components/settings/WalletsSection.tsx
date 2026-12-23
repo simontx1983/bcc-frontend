@@ -22,32 +22,42 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
+import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
-import {
-  useRequestRecoveryEmail,
-  useVerifyRecoveryEmail,
-} from "@/hooks/useRecoveryEmail";
 import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/useWallets";
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
 import type { LinkedWallet } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
-import {
-  findWalletChain,
-  groupedWalletChains,
-  type WalletChainType,
-} from "@/lib/wallet/chain-catalog";
+import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
+import { findWalletChain, groupedWalletChains, resolveWalletChainSlug } from "@/lib/wallet/chain-catalog";
 import { walletHintFor } from "@/lib/wallet/dispatch";
 import { humanizeLinkError, runLinkFlow } from "@/lib/wallet/linkFlow";
+import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import type { WalletChainType } from "@/lib/wallet/chain-catalog";
+import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { CollectionStancePanel } from "@/components/onchain/CollectionStancePanel";
+import {
+  SessionWriteFailedNotice,
+  UNLINK_SESSION_UNCERTAIN,
+} from "@/components/auth/SessionWriteFailedNotice";
+// Recovery-email banner + form moved to their own module (F-332) so
+// onboarding can reuse the form.
+import { RecoveryEmailPanel } from "@/components/settings/RecoveryEmail";
+import { RefreshHoldingsControl } from "@/components/settings/RefreshHoldingsControl";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
   const wallets = useMyWallets();
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
+  // The unlink worked but its replacement bearer didn't reach the session.
+  const [unlinkSessionDoubt, setUnlinkSessionDoubt] = useState(false);
 
   // One ref per row's Unlink trigger. Cancelling the dialog must return
   // focus to the exact wallet the user opened it from, not merely "a"
@@ -90,18 +100,22 @@ export function WalletsSection() {
 
   // The recovery banner's "or link another wallet" secondary action focuses
   // the existing link form's chain <select> so the user lands on the right
-  // control without a separate page or duplicate form.
+  // control without a separate page or duplicate form. Under reduced
+  // motion the scroll jumps instead of gliding (F-426).
   const linkChainSelectRef = useRef<HTMLSelectElement | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
   function focusLinkForm() {
     const el = linkChainSelectRef.current;
     if (el !== null) {
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
       el.focus();
     }
   }
 
   const unlink = useUnlinkWallet({
-    onSuccess: () => {
+    onSuccess: (outcome) => {
+      captureAnalyticsEvent("wallet_unlinked");
+      setUnlinkSessionDoubt(outcome.sessionRestored === false);
       setConfirmingId(null);
       setErrorText(null);
       // Drop any copy status: it names a wallet that is about to vanish.
@@ -113,7 +127,7 @@ export function WalletsSection() {
     // Deliberately does NOT close the dialog: a failure keeps the user in
     // the decision they made, with the reason and a retry in place.
     onError: (err) => {
-      setErrorText(humanizeError(err));
+      setErrorText(humanizeUnlinkError(err));
     },
   });
 
@@ -138,11 +152,14 @@ export function WalletsSection() {
 
   return (
     <div className="bcc-panel flex flex-col gap-4 p-6">
+      {unlinkSessionDoubt && <SessionWriteFailedNotice message={UNLINK_SESSION_UNCERTAIN} />}
       {showRecoveryBanner && (
         <RecoveryEmailPanel
           verifiedWalletCount={verifiedWalletCount}
           verifiedWallets={verifiedWallets}
           onLinkAnotherWallet={focusLinkForm}
+          // Render-time clock, never one captured at mount (#288 H2).
+          availability={recoveryAvailability(wallets.data?.recovery, Date.now())}
         />
       )}
 
@@ -165,6 +182,9 @@ export function WalletsSection() {
         <EmptyState />
       ) : (
         <div ref={listRegionRef} tabIndex={-1} className="outline-none">
+          <div className="mb-3">
+            <RefreshHoldingsControl />
+          </div>
           {/* A background refetch failed but we still hold rows. Keep them
               and offer a retry rather than blanking real data. */}
           {wallets.isError && (
@@ -178,7 +198,7 @@ export function WalletsSection() {
               <button
                 type="button"
                 onClick={() => void wallets.refetch()}
-                className="bcc-mono border border-bcc-border px-2 py-1 text-[10px] tracking-[0.16em] text-bcc-text transition hover:bg-bcc-surface"
+                className={BUTTON_ROLE.quiet}
               >
                 Try again
               </button>
@@ -274,8 +294,7 @@ export function WalletsSection() {
 // is the only step required to surface it here.
 // ─────────────────────────────────────────────────────────────────────
 
-const GROUPED_CHAINS = groupedWalletChains();
-const DEFAULT_SLUG = GROUPED_CHAINS[0]?.options[0]?.slug ?? "ethereum";
+const DEFAULT_SLUG = groupedWalletChains()[0]?.options[0]?.slug ?? "ethereum";
 
 interface LinkWalletFormProps {
   chainSelectRef?: React.RefObject<HTMLSelectElement | null>;
@@ -283,10 +302,17 @@ interface LinkWalletFormProps {
 
 function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
   const queryClient = useQueryClient();
-  const [chainSlug, setChainSlug] = useState<string>(DEFAULT_SLUG);
+  // The options: the signing catalog narrowed by GET /chains, never
+  // waiting on it (hooks/useWalletChainGroups.ts).
+  const { data: chainGroups } = useWalletChainGroups();
+  const [pickedSlug, setPickedSlug] = useState<string>(DEFAULT_SLUG);
+  // A chain the server turns off after it was picked is not linked.
+  const chainSlug = resolveWalletChainSlug(chainGroups, pickedSlug);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  /** The chain type whose wallet wasn't installed, for the phone step. */
+  const [notInstalled, setNotInstalled] = useState<WalletChainType | null>(null);
 
   const selectedChain = findWalletChain(chainSlug);
 
@@ -297,6 +323,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
     }
     setError(null);
     setSuccess(null);
+    setNotInstalled(null);
     setPending(true);
 
     try {
@@ -316,9 +343,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
 
+      captureAnalyticsEvent("wallet_linked", { chain_slug: response.chain_slug });
       setSuccess(`Linked ${response.chain_name || response.chain_slug} wallet.`);
     } catch (err) {
       setError(humanizeLinkError(err));
+      setNotInstalled(walletInstallUrl(err) !== null ? selectedChain.chainType : null);
     } finally {
       setPending(false);
     }
@@ -336,11 +365,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           <select
             ref={chainSelectRef}
             value={chainSlug}
-            onChange={(e) => setChainSlug(e.target.value)}
+            onChange={(e) => setPickedSlug(e.target.value)}
             disabled={pending}
-            className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
-            {GROUPED_CHAINS.map((group) => (
+            {chainGroups.map((group) => (
               <optgroup key={group.chainType} label={group.label}>
                 {group.options.map((opt) => (
                   <option key={opt.slug} value={opt.slug}>
@@ -358,7 +387,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
             void run();
           }}
           disabled={pending}
-          className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
+          className={BUTTON_ROLE.primary}
         >
           {pending ? "Waiting for wallet…" : "Link wallet"}
         </button>
@@ -378,8 +407,15 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           {error}
         </p>
       )}
+      {notInstalled !== null && <OpenInWalletApp chainType={notInstalled} />}
       {success !== null && (
-        <p className="bcc-mono text-[11px]" style={{ color: "var(--verified)" }}>
+        // --bcc-text on this --bcc-surface-hover card: verified as text read
+        // 4.44:1 there in dark. The verified hue stays in the check mark, a
+        // non-text glyph (3:1 rule).
+        <p className="bcc-mono text-[11px] text-bcc-text">
+          <span aria-hidden style={{ color: "var(--verified)" }}>
+            ✓{" "}
+          </span>
           {success}
         </p>
       )}
@@ -393,325 +429,6 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
         <div className="mt-2 border-t border-dashed border-bcc-border pt-3">
           <CollectionStancePanel />
         </div>
-      )}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// Recovery email — banner + inline two-step form.
-//
-// A wallet-only account (random unseen password + undeliverable
-// @noreply.bcc.local placeholder) can attach a real recovery email,
-// proven by a fresh signature from one of the user's already-verified
-// wallets followed by a 6-digit OTP. Renders only when the server says
-// has_recovery_email === false. Copy hardens when the account has a
-// single verified wallet (that wallet is the only way back in).
-//
-// No business logic here: urgency + which-wallets-are-eligible derive
-// from server fields (recovery.verified_wallet_count + item.verified).
-// ─────────────────────────────────────────────────────────────────────
-
-interface RecoveryEmailPanelProps {
-  verifiedWalletCount: number;
-  verifiedWallets: LinkedWallet[];
-  onLinkAnotherWallet: () => void;
-}
-
-function RecoveryEmailPanel({
-  verifiedWalletCount,
-  verifiedWallets,
-  onLinkAnotherWallet,
-}: RecoveryEmailPanelProps) {
-  const [formOpen, setFormOpen] = useState(false);
-
-  const urgent = verifiedWalletCount <= 1;
-
-  return (
-    <div className="flex flex-col gap-3 border border-safety/50 bg-safety/5 p-4">
-      <div className="flex flex-col gap-1">
-        <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-safety">
-          ACCOUNT RECOVERY
-        </span>
-        <p className="font-serif text-sm text-bcc-text">
-          {urgent
-            ? "Your wallet is the only way into this account — add a recovery email so you can't get locked out."
-            : "Add a recovery email so you can get back in if you lose your wallets."}
-        </p>
-      </div>
-
-      {formOpen ? (
-        <RecoveryEmailForm
-          verifiedWallets={verifiedWallets}
-          onClose={() => setFormOpen(false)}
-        />
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setFormOpen(true)}
-            className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock"
-          >
-            Add recovery email
-          </button>
-          <button
-            type="button"
-            onClick={onLinkAnotherWallet}
-            className="bcc-mono text-[11px] tracking-[0.14em] text-blueprint hover:underline"
-          >
-            or link another wallet
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Eligible signing options for the recovery proof: one entry per
-// verified wallet whose chain has a frontend signing flow (catalog hit).
-// chain_type comes off the wallet row but we resolve the catalog's
-// chainType so the dispatch tag is authoritative (server vs catalog
-// strings agree today, but the catalog owns the signing-flow mapping).
-interface RecoveryChainOption {
-  /** Stable key for the <option> — wallet id, so duplicate chains stay distinct. */
-  key: string;
-  slug: string;
-  chainType: WalletChainType;
-  label: string;
-  address: string;
-}
-
-function recoveryChainOptions(
-  verifiedWallets: LinkedWallet[],
-): RecoveryChainOption[] {
-  const out: RecoveryChainOption[] = [];
-  for (const w of verifiedWallets) {
-    const catalog = findWalletChain(w.chain_slug);
-    if (catalog === undefined) continue; // no signing flow for this chain
-    out.push({
-      key: String(w.id),
-      slug: catalog.slug,
-      chainType: catalog.chainType,
-      label: w.chain_name || catalog.label,
-      address: w.wallet_address,
-    });
-  }
-  return out;
-}
-
-function RecoveryEmailForm({
-  verifiedWallets,
-  onClose,
-}: {
-  verifiedWallets: LinkedWallet[];
-  onClose: () => void;
-}) {
-  const options = recoveryChainOptions(verifiedWallets);
-
-  const [email, setEmail] = useState("");
-  const [walletKey, setWalletKey] = useState<string>(
-    options[0]?.key ?? "",
-  );
-  // Step 2 state — set once the OTP has been sent.
-  const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [done, setDone] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const request = useRequestRecoveryEmail({
-    onSuccess: (data) => {
-      setError(null);
-      setMaskedEmail(data.email_masked);
-    },
-    onError: (err) => setError(humanizeRecoveryError(err)),
-  });
-
-  const verify = useVerifyRecoveryEmail({
-    onSuccess: (data) => {
-      setError(null);
-      // The query invalidation in the hook clears the banner; show a
-      // brief confirmation in case the unmount is delayed by a refetch.
-      setDone(data.email);
-    },
-    onError: (err) => setError(humanizeRecoveryError(err)),
-  });
-
-  const selected = options.find((o) => o.key === walletKey);
-
-  function sendCode() {
-    setError(null);
-    if (selected === undefined) {
-      setError("Pick a verified wallet to sign with.");
-      return;
-    }
-    if (email.trim() === "") {
-      setError("Enter the email you want to use for recovery.");
-      return;
-    }
-    request.mutate({
-      chainSlug: selected.slug,
-      chainType: selected.chainType,
-      email: email.trim(),
-    });
-  }
-
-  function confirmCode() {
-    setError(null);
-    if (code.trim().length !== 6) {
-      setError("Enter the 6-digit code from the email.");
-      return;
-    }
-    verify.mutate(code.trim());
-  }
-
-  function startOver() {
-    setMaskedEmail(null);
-    setCode("");
-    setError(null);
-    request.reset();
-    verify.reset();
-  }
-
-  if (done !== null) {
-    return (
-      <div className="flex flex-col gap-2">
-        <p
-          className="bcc-mono text-[11px]"
-          style={{ color: "var(--verified)" }}
-        >
-          Recovery email confirmed: {done}
-        </p>
-      </div>
-    );
-  }
-
-  // ── Step 2: OTP confirmation ──
-  if (maskedEmail !== null) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="font-serif text-[13px] text-bcc-text-secondary" aria-live="polite">
-          We sent a 6-digit code to {maskedEmail}. Enter it below to confirm.
-          The code expires shortly — use <em>start over</em> if it lapses.
-        </p>
-
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col gap-1.5">
-            <span className="bcc-mono text-[11px] text-bcc-text-secondary">
-              Verification code
-            </span>
-            <input
-              value={code}
-              onChange={(e) =>
-                setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))
-              }
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="000000"
-              disabled={verify.isPending}
-              className="bcc-mono w-[8rem] border border-bcc-input-border bg-bcc-input-bg px-3 py-2 tracking-[0.3em] text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={confirmCode}
-            disabled={verify.isPending}
-            className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
-          >
-            {verify.isPending ? "Confirming…" : "Confirm"}
-          </button>
-
-          <button
-            type="button"
-            onClick={startOver}
-            disabled={verify.isPending}
-            className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-50"
-          >
-            Start over
-          </button>
-        </div>
-
-        {error !== null && (
-          <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
-            {error}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  // ── Step 1: email + which verified wallet to sign with ──
-  return (
-    <div className="flex flex-col gap-3">
-      {options.length === 0 ? (
-        <p className="font-serif text-[13px] text-bcc-text-secondary">
-          You need at least one verified wallet on a supported chain to add
-          a recovery email this way. Link and verify a wallet first.
-        </p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-              <span className="bcc-mono text-[11px] text-bcc-text-secondary">
-                Recovery email
-              </span>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                disabled={request.isPending}
-                className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
-              />
-            </label>
-
-            <label className="flex min-w-[200px] flex-col gap-1.5">
-              <span className="bcc-mono text-[11px] text-bcc-text-secondary">
-                Sign with
-              </span>
-              <select
-                value={walletKey}
-                onChange={(e) => setWalletKey(e.target.value)}
-                disabled={request.isPending}
-                className="border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
-              >
-                {options.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label} ·{" "}
-                    {`${opt.address.slice(0, 6)}…${opt.address.slice(-4)}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <button
-              type="button"
-              onClick={sendCode}
-              disabled={request.isPending}
-              className="bcc-stencil border border-ink bg-cardstock px-4 py-2 text-ink transition hover:bg-ink hover:text-cardstock disabled:opacity-50"
-            >
-              {request.isPending ? "Waiting for wallet…" : "Send code"}
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={request.isPending}
-              className="bcc-mono text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
-        </>
-      )}
-
-      {error !== null && (
-        <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
-          {error}
-        </p>
       )}
     </div>
   );
@@ -745,15 +462,14 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
             {wallet.chain_name || wallet.chain_slug}
           </span>
           {wallet.is_primary && (
-            <span
-              className="bcc-mono border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em]"
-              style={{ color: "var(--verified)" }}
-            >
+            // --bcc-text with the verified hue in the border: verified as
+            // text read 4.44:1 on this --bcc-surface-hover row in dark.
+            <span className="bcc-mono rounded-full border border-verified/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text">
               PRIMARY
             </span>
           )}
           {!wallet.verified && (
-            <span className="bcc-mono border border-safety/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-safety">
+            <span className="bcc-mono rounded-bcc-md border border-safety/50 px-1.5 py-0.5 text-[9px] tracking-[0.18em] text-bcc-text-safety">
               UNVERIFIED
             </span>
           )}
@@ -772,7 +488,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
               href={explorerHref}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-blueprint hover:underline"
+              className="text-bcc-accent-text hover:underline"
             >
               View on explorer ↗
             </a>
@@ -790,7 +506,7 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           type="button"
           onClick={onCopy}
           aria-label={`Copy ${chainLabel} wallet address`}
-          className="bcc-mono border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-bcc-border-strong hover:text-bcc-text"
+          className={BUTTON_ROLE.quiet}
         >
           Copy
         </button>
@@ -798,7 +514,10 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           type="button"
           ref={registerTrigger}
           onClick={onAskConfirm}
-          className="bcc-mono border-2 border-bcc-border px-3 py-1.5 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:border-safety hover:text-bcc-text-safety"
+          // Quiet, with a safety-orange hover that warns before the click
+          // (the owner's call, 2026-12-03): the text-safe safety token, AA
+          // on the quiet hover fill in both themes.
+          className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}
         >
           Unlink
         </button>
@@ -832,7 +551,9 @@ function EmptyState() {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────
 
-function humanizeError(err: unknown): string {
+/** Code-keyed copy for a failed unlink. Shared with the post-verification
+ * "is this wallet yours?" prompt. */
+export function humanizeUnlinkError(err: unknown): string {
   return humanizeCode(
     err,
     {
@@ -847,33 +568,3 @@ function humanizeError(err: unknown): string {
     "Couldn't unlink. Try again.",
   );
 }
-
-/**
- * Recovery-email copy. The request step signs with a wallet, so route
- * provider/user-cancel errors through the shared link humanizer first;
- * that returns the provider copy when it owns the error and falls through
- * (via humanizeCode internally) to server BccApiError mapping otherwise.
- * We layer a recovery-specific copy map on top by re-mapping the codes
- * this surface cares about. Both steps branch on `.code`, never `.message`.
- */
-function humanizeRecoveryError(err: unknown): string {
-  return humanizeCode(
-    err,
-    {
-      bcc_unauthorized: "Sign in required.",
-      bcc_signature_invalid:
-        "Wallet signature didn't verify. Try again.",
-      bcc_conflict:
-        "That email is already in use by another account. Try a different address.",
-      bcc_invalid_request:
-        "Couldn't use that email. Check the address and that you signed with a verified wallet.",
-      bcc_rate_limited:
-        "Too many attempts. Wait a moment and try again.",
-    },
-    // Fall through to provider-aware copy (wallet unavailable / user
-    // cancelled) when this isn't one of the mapped server codes.
-    humanizeLinkError(err),
-  );
-}
-
-

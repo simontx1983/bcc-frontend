@@ -44,6 +44,7 @@ import { useSearchParams } from "next/navigation";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TabRail } from "@/components/ui/TabRail";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
+import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
 import {
   SettingsDirtyProvider,
@@ -62,11 +63,11 @@ import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 
 import { ActivityPanel } from "./panels/ActivityPanel";
 import { BackingPanel } from "./panels/BackingPanel";
-import { ComingSoonPanel } from "./panels/ComingSoonPanel";
 import { DisputesPanel } from "./panels/DisputesPanel";
 import { GroupsPanel } from "./panels/GroupsPanel";
 import { PhotosPanel } from "./panels/PhotosPanel";
 import { ProfileEditPanel } from "./panels/ProfileEditPanel";
+import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewsPanel } from "./panels/ReviewsPanel";
 import { SetupPanel } from "./panels/SetupPanel";
 import { WatchingPanel } from "./panels/WatchingPanel";
@@ -124,7 +125,7 @@ const AccountSettingsPanel = dynamic(
  * Local TabKey supersets MemberTabCount["key"] with frontend-only
  * tabs that aren't yet part of the §9 Phase-4 tab metadata contract
  * (e.g. "photos" — placeholder slot for the upcoming media gallery,
- * shown as ComingSoonPanel until the server ships counts for it).
+ * a placeholder until the server ships counts for it).
  *
  * Caveat: when a server `tabs` prop is passed it REPLACES the default
  * list wholesale — FE-only tabs (photos/backing/setup/profile/blog)
@@ -326,12 +327,12 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
  *
  * Grouping is by the QUESTION being asked, not by which endpoint answers it:
  *
- *   My Profile   my own settings — owner-only, the one group a visitor
- *                never sees, which is why a visitor's strip is four
+ *   Activity     what they are doing right now (every viewer's default)
  *   Reputation   can this operator be trusted, and on what evidence
  *   Network      who they are connected to, in both directions
- *   Activity     what they are doing right now
  *   Content      what they have published
+ *   My Profile   my own settings — owner-only, the one group a visitor
+ *                never sees, which is why a visitor's strip is four
  *
  * Two of these hold sections that were previously LOCKED INSIDE a panel's
  * local state — Reliability inside SetupPanel and Watching inside
@@ -391,15 +392,10 @@ interface ProfileGroup {
 }
 
 const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
-  {
-    // The owner's own settings. Its children are not leaves of a plain strip —
-    // this group opens SETTINGS_GROUPS, which has its own second level. The
-    // settings manifest is REUSED, never forked.
-    key: "my-profile",
-    label: "My Profile",
-    ownerOnly: true,
-    children: MY_PROFILE_CHILDREN,
-  },
+  // Order per Figma Handoff v1 dev note 31: Activity / Reputation / Network /
+  // Content, with the owner-only My Profile group after them.
+  // One leaf, so no second row: Activity is a destination, not a choice.
+  { key: "activity", label: "Activity", children: [{ key: "activity", label: "Activity" }] },
   {
     key: "reputation",
     label: "Reputation",
@@ -425,10 +421,11 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
     key: "network",
     label: "Network",
     children: [
-      // Supporters is who stands behind this operator — a relationship, which
-      // is what this group is about. §J.6: the label is the genus term over
-      // vouches AND backings (contract v1.56), deliberately not named after
-      // either primitive. The `backing` key is unchanged.
+      // Who stands behind this member — a relationship, which is what this
+      // group is about. The panel lists vouches AND backings (contract
+      // v1.56); it was labelled with the genus term "Supporters" (§J.6)
+      // until Phillip's vocabulary (2026-11-24): "Vouches" everywhere.
+      // The `backing` key is unchanged, so deep links keep working.
       { key: "backing",   label: ATTESTATION_COPY.supporters_tab },
       // Direction is load-bearing and was previously buried inside one panel's
       // local state: `watching` → useUserFollowers (people watching this
@@ -444,8 +441,6 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
       { key: "groups",    label: "Communities" },
     ],
   },
-  // One leaf, so no second row: Activity is a destination, not a choice.
-  { key: "activity", label: "Activity", children: [{ key: "activity", label: "Activity" }] },
   {
     key: "content",
     label: "Content",
@@ -453,6 +448,15 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
       { key: "blog",   label: "Blog" },
       { key: "photos", label: "Photos" },
     ],
+  },
+  {
+    // The owner's own settings. Its children are not leaves of a plain strip —
+    // this group opens SETTINGS_GROUPS, which has its own second level. The
+    // settings manifest is REUSED, never forked.
+    key: "my-profile",
+    label: "My Profile",
+    ownerOnly: true,
+    children: MY_PROFILE_CHILDREN,
   },
 ];
 
@@ -475,8 +479,8 @@ const PROFILE_GROUP_OF_LEAF: Partial<Record<TabKey, ProfileGroupKey>> =
  * proved is a leaf — but a group key must still be returned, never a TabKey,
  * so the fallback names the group that owns the viewer's default destination.
  */
-function profileGroupOf(leaf: TabKey, isOwner: boolean): ProfileGroupKey {
-  return PROFILE_GROUP_OF_LEAF[leaf] ?? (isOwner ? "activity" : "network");
+function profileGroupOf(leaf: TabKey): ProfileGroupKey {
+  return PROFILE_GROUP_OF_LEAF[leaf] ?? "activity";
 }
 
 /** Groups this viewer may see. Only My Profile is owner-only. */
@@ -543,10 +547,19 @@ export interface ProfileTabsProps {
   /**
    * Anonymous server-rendered first page of the Supporters roster, seeded
    * into React Query so a crawler gets real content instead of an empty
-   * skeleton. Undefined for authed viewers and whenever the server read
-   * failed — the panel then fetches client-side exactly as before.
+   * skeleton. A promise the page started without waiting for it; it
+   * resolves to `undefined` when the server read failed or ran past its
+   * deadline. Undefined for authed viewers and other tabs. Without a seed
+   * the panel fetches client-side exactly as before.
    */
-  rosterSeed?: RosterSeed | undefined;
+  rosterSeed?: Promise<RosterSeed | undefined> | undefined;
+  /**
+   * Anonymous server-rendered first page of the Activity wall, for a
+   * signed-out visitor who lands on it: a promise, as `rosterSeed`. It
+   * resolves to `undefined` when the server read failed, was refused or ran
+   * past its deadline. Undefined for authed viewers and other tabs.
+   */
+  activitySeed?: Promise<UserActivitySeed | undefined> | undefined;
   /**
    * Own-profile-only LIVE SHIFT data — passed through to the Activity
    * panel so the LivingHeader renders at the top for the owner.
@@ -565,7 +578,7 @@ export interface ProfileTabsProps {
   /**
    * Self-mirror payload for the owner. PR-11b: drives the Setup tab
    * RELIABILITY sub-tab. Fetched server-side in /u/[handle]/page.tsx
-   * via getMeReliability when isOwner, undefined otherwise. The
+   * via getMeReliability on an owner's direct Reliability link, undefined otherwise. The
    * sub-tab falls back to a soft "unavailable" state when missing.
    */
   reliability?: MeReliabilityResponse | undefined;
@@ -606,6 +619,7 @@ export function ProfileTabs({
   targetUserId,
   reputationScore,
   rosterSeed,
+  activitySeed,
   living,
   progression,
   profile,
@@ -623,11 +637,12 @@ export function ProfileTabs({
   const searchParams = useSearchParams();
   const urlTab = searchParams?.get("tab") ?? null;
 
-  // Own-profile defaults to "activity" — the owner cares about "what
-  // am I doing on the floor" more than "what did people say about me."
-  // Visitors land on "backing" — the §J.6 trust headline that
-  // structures their "can I trust this operator?" evaluation.
-  const fallbackTab: TabKey = isOwner ? "activity" : "backing";
+  // Every viewer — owner and visitor alike — lands on "activity"
+  // (Figma Handoff v1 dev note 31, user-approved design). The trust
+  // headline lives in the member's header above the tabs
+  // (MemberDetailHeader), so the tab strip no longer has to carry it by
+  // opening on Supporters.
+  const fallbackTab: TabKey = "activity";
   const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
   const [active, setActive] = useState<TabKey>(initialTab);
 
@@ -731,7 +746,7 @@ export function ProfileTabs({
   // GROUP up top while the sub-strip selects the leaf itself. Derived from the
   // leaf every render — never stored — so Back, Forward, a refresh and a
   // pasted deep link all resolve identically.
-  const activeGroupKey: ProfileGroupKey = profileGroupOf(effectiveActive, isOwner);
+  const activeGroupKey: ProfileGroupKey = profileGroupOf(effectiveActive);
   const activeGroup = groups.find((g) => g.key === activeGroupKey);
   const isSettingsGroup = isOwner && activeGroupKey === "my-profile";
 
@@ -940,10 +955,14 @@ export function ProfileTabs({
               : {})}
         >
         {activeHidden && activeLeaf !== undefined ? (
-          <ComingSoonPanel
-            label={activeLeaf.label}
-            hint={`${displayName} has hidden their ${activeLeaf.label.toLowerCase()}.`}
-          />
+          <div className="bcc-panel">
+            <ProfilePrivateNotice
+              copy={{
+                heading: "This tab is hidden.",
+                detail: `${displayName} has chosen to hide it.`,
+              }}
+            />
+          </div>
         ) : (
           <>
             {effectiveActive === "profile"  && (
@@ -954,6 +973,7 @@ export function ProfileTabs({
                 handle={handle}
                 targetUserId={targetUserId}
                 reputationScore={reputationScore}
+                isOwner={isOwner}
                 rosterSeed={rosterSeed}
               />
             )}
@@ -962,9 +982,10 @@ export function ProfileTabs({
                 kind="user_profile"
                 cardId={targetUserId}
                 cardName={displayName}
+                isSelf={isOwner}
               />
             )}
-            {effectiveActive === "written"  && <ReviewsPanel handle={handle} />}
+            {effectiveActive === "written"  && <ReviewsPanel handle={handle} isSelf={isOwner} />}
             {effectiveActive === "disputes" && <DisputesPanel handle={handle} />}
             {/* Two leaves, one component, one direction each. `watching` is
                 Watchers because that is the sub-tab `?tab=watching` already
@@ -987,6 +1008,7 @@ export function ProfileTabs({
               <ActivityPanel
                 handle={handle}
                 isOwner={isOwner}
+                seed={activitySeed}
                 {...(living !== undefined ? { living } : {})}
                 {...(progression !== undefined ? { progression } : {})}
               />

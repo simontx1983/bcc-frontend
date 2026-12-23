@@ -49,11 +49,13 @@ export function useMentionSearch({ query, enabled }: UseMentionSearchOptions) {
   return useQuery<MentionSearchCandidate[], Error>({
     queryKey: ["mentions", "search", trimmed],
     enabled: isReady,
-    queryFn: async () => {
-      const response = await searchMentions(trimmed, RESULT_LIMIT);
+    // The signal aborts a term's request once the next term replaces it.
+    queryFn: async ({ signal }) => {
+      const response = await searchMentions(trimmed, RESULT_LIMIT, signal);
       return response.items;
     },
     staleTime: 10_000,
-    retry: 1,
+    // Retries follow the app default (`retryTransientRead`): once, and only
+    // when a second try can pass.
   });
 }

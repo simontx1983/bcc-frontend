@@ -86,6 +86,31 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // one person's half-finished sign-in, so a sign-out or viewer switch
   // clears it.
   "bcc.2fa.challenge",
+  // The address a password sign-up is verifying, handed from /signup or
+  // /login to /verify-email in sessionStorage instead of the URL (F-410,
+  // `lib/auth/pending-verification-email`). It is one person's email
+  // address, so a sign-out or viewer switch clears it.
+  "bcc.verify.email",
+  // The one-shot "an account was just created" analytics marker
+  // (`lib/analytics/posthog`, SIGNUP_COMPLETED_STORAGE_KEY), in
+  // sessionStorage. Holds only the signup method, but it is about one
+  // person's new account, so a sign-out or viewer switch drops it unsent.
+  // Arrival does not touch it: it is not a legacy key.
+  "bcc.analytics.signup_completed",
+  // The email typed at sign-up (a wallet sign-up's, or a provider sign-up's
+  // when the provider confirmed none), handed to onboarding's "Secure your
+  // account" step (F-332, `lib/onboarding/pending-recovery-email`), in
+  // sessionStorage. It is one person's email address, so a sign-out or
+  // viewer switch clears it.
+  "bcc:pending-recovery-email",
+  // Which provider that sign-up used (`lib/onboarding/signup-provider`), so
+  // the same step can name it. It is about one person's account, so a
+  // sign-out or viewer switch clears it.
+  "bcc:signup-provider",
+  // Where onboarding goes when it finishes: the deep link a new account
+  // signed up from (F-332, `lib/onboarding/return-to`), in sessionStorage.
+  // It is one person's navigation, so a sign-out or viewer switch clears it.
+  "bcc:onboarding-return-to",
 ];
 
 /**
@@ -110,6 +135,10 @@ export const DEVICE_SCOPED_STORAGE_KEYS: readonly string[] = [
   // Roster list/grid choice. A display preference for the device, and it
   // reveals nothing about who was signed in.
   "bcc:roster-view",
+  // Product-analytics consent ("granted" / "denied", lib/analytics/posthog).
+  // A choice about this DEVICE, not a person, so sign-out keeps it rather
+  // than re-asking after every sign-in.
+  "bcc-analytics-consent",
 ];
 
 function isViewerScoped(key: string, scope: ViewerScope): boolean {

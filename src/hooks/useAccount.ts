@@ -3,7 +3,8 @@
 /**
  * §V2 Phase 2.5 — React Query mutations for /me/account.
  *
- *   - useChangeAccountEmail
+ *   - useChangeAccountEmail        — stages a change; sends a code
+ *   - useVerifyAccountEmailChange  — applies it; swaps the bearer
  *   - useChangeAccountPassword
  *   - useDeleteAccount
  *
@@ -22,19 +23,24 @@ import {
   setPendingAuthNotice,
 } from "@/lib/auth/session-boundary";
 import { updateSessionBearer } from "@/lib/auth/session-update";
+import { reRegisterCurrentPushSubscription } from "@/lib/push/re-register";
 import {
   keepPreviousData,
   useMutation,
   useQuery,
+  useQueryClient,
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
+import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
+import { resendVerification, verifyEmail } from "@/lib/api/auth-endpoints";
 import {
   deleteAccount,
   getMyAccountActivity,
   logoutEverywhere,
   patchAccountEmail,
   patchAccountPassword,
+  verifyAccountEmailChange,
   type DeleteAccountBody,
   type DeleteAccountResponse,
   type PatchAccountEmailBody,
@@ -46,6 +52,7 @@ import type {
   AccountActivityResponse,
   BccApiError,
   LogoutEverywhereResponse,
+  VerifyAccountEmailChangeResponse,
 } from "@/lib/api/types";
 
 export const ACCOUNT_ACTIVITY_QUERY_KEY_ROOT = ["me", "account-activity"] as const;
@@ -58,6 +65,120 @@ export function useChangeAccountEmail(
 ) {
   return useMutation<PatchAccountEmailResponse, BccApiError | Error, PatchAccountEmailBody>({
     mutationFn: (body) => patchAccountEmail(body),
+    // `variables` carry the plaintext current_password; see the same
+    // setting on useChangeAccountPassword. The card also resets the
+    // mutation once it settles.
+    gcTime: 0,
+    ...options,
+  });
+}
+
+/**
+ * Outcome of confirming an email change. Same two-fact split as
+ * {@link ChangePasswordOutcome}: once the verify call resolves the address
+ * HAS changed and every earlier bearer is revoked; `sessionRestored` says
+ * only whether the replacement bearer landed in the NextAuth session.
+ */
+export interface ChangeEmailOutcome {
+  emailChanged: true;
+  /** The newly applied address, as the server reported it. */
+  email: string;
+  sessionRestored: boolean;
+}
+
+/**
+ * Invalidated after a confirmed email change — the same pair the
+ * recovery-email verify refreshes (useRecoveryEmail), because a change
+ * away from a wallet-only placeholder flips `recovery.has_recovery_email`
+ * on the wallets read, and the user view-models carry email-derived
+ * badges. The address shown in the change form itself comes from the
+ * server session, not a query; the card tracks the confirmed value.
+ */
+// ["user"] is the per-handle profile read (useUser); ["users"] alone missed it.
+const EMAIL_CHANGE_INVALIDATES = [MY_WALLETS_QUERY_KEY, ["users"], ["user"]] as const;
+
+export function useVerifyAccountEmailChange(
+  options: Omit<
+    UseMutationOptions<ChangeEmailOutcome, BccApiError | Error, string>,
+    "mutationFn"
+  > = {},
+) {
+  const queryClient = useQueryClient();
+  return useMutation<ChangeEmailOutcome, BccApiError | Error, string>({
+    mutationFn: async (code) => {
+      const res: VerifyAccountEmailChangeResponse = await verifyAccountEmailChange({ code });
+
+      // Past this line the email HAS changed and the held bearer is dead.
+      // The replacement goes through the same seam the password change
+      // uses — never a second session writer.
+      const sessionRestored = await updateSessionBearer({
+        token: res.token,
+        expiresIn: res.expires_in,
+      });
+
+      // AFTER the session write, so the refetches these trigger carry the
+      // replacement bearer rather than the revoked one. Not awaited: a
+      // slow refetch must not hold the confirmation open.
+      for (const queryKey of EMAIL_CHANGE_INVALIDATES) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+
+      return { emailChanged: true, email: res.email, sessionRestored };
+    },
+    gcTime: 0,
+    ...options,
+  });
+}
+
+/**
+ * Sends the 6-digit code that confirms the account's own address
+ * (POST /auth/resend-verification). The route answers ok whether or not it
+ * mailed anything, so a success only means "asked", never "delivered".
+ */
+export function useSendEmailConfirmCode(
+  options: Omit<UseMutationOptions<void, BccApiError | Error, string>, "mutationFn"> = {},
+) {
+  return useMutation<void, BccApiError | Error, string>({
+    mutationFn: (email) => resendVerification(email),
+    gcTime: 0,
+    ...options,
+  });
+}
+
+/** Outcome of confirming the account's own address. */
+export interface ConfirmOwnEmailOutcome {
+  /** The replacement bearer landed in the NextAuth session. */
+  sessionRestored: boolean;
+}
+
+/**
+ * Confirms the account's own address with the code (POST /auth/verify-email).
+ *
+ * Success revokes EVERY earlier bearer and returns a replacement, so it is
+ * swapped in through the same seam the email and password changes use
+ * (updateSessionBearer) — this device stays signed in, every other device is
+ * asked to sign in again. The wallets read carries `recovery.email_confirmed`;
+ * it is refetched AFTER the session write so the refetch carries the new
+ * bearer. Not awaited: a slow refetch must not hold the confirmation open.
+ */
+export function useConfirmOwnEmail(
+  options: Omit<
+    UseMutationOptions<ConfirmOwnEmailOutcome, BccApiError | Error, { email: string; code: string }>,
+    "mutationFn"
+  > = {},
+) {
+  const queryClient = useQueryClient();
+  return useMutation<ConfirmOwnEmailOutcome, BccApiError | Error, { email: string; code: string }>({
+    mutationFn: async (input) => {
+      const res = await verifyEmail(input);
+      const sessionRestored = await updateSessionBearer({
+        token: res.token,
+        expiresIn: res.expires_in,
+      });
+      void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
+      return { sessionRestored };
+    },
+    gcTime: 0,
     ...options,
   });
 }
@@ -86,6 +207,7 @@ export function useChangeAccountPassword(
     "mutationFn"
   > = {},
 ) {
+  const queryClient = useQueryClient();
   return useMutation<ChangePasswordOutcome, BccApiError | Error, PatchAccountPasswordBody>({
     mutationFn: async (body) => {
       const res: PatchAccountPasswordResponse = await patchAccountPassword(body);
@@ -139,6 +261,19 @@ export function useChangeAccountPassword(
       // actionable even though a plain sign-out notice would have done.
       // A more specific reason — a suspension, say — still wins outright;
       // `landingUrl` lets a parked slug outrank only the generic slug.
+
+      // The server deleted every push subscription with the password
+      // change, this device's included. Put this device's back, but only
+      // when the new bearer reached the session (otherwise the request
+      // would carry a revoked token). Best-effort and not awaited: it
+      // never prompts, never throws, and cannot change this outcome.
+      if (sessionRestored) {
+        void reRegisterCurrentPushSubscription();
+        // F-253: a wallet-only member who just set a FIRST password now has
+        // `recovery.has_password: true`. Refresh it, or the email / delete
+        // forms keep offering the wallet path and the server refuses it.
+        void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
+      }
 
       return { passwordChanged: true, sessionRestored };
     },

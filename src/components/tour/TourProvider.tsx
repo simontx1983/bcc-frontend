@@ -17,44 +17,22 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import type { Route } from "next";
-import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { TourLayer } from "@/components/tour/TourLayer";
+import { TourContext, type TourContextValue } from "@/components/tour/tour-context";
 import { useToursSeen } from "@/hooks/useToursSeen";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { tourRegistry } from "@/lib/tour/registry";
+import { TOUR_REQUEST_EVENT } from "@/lib/tour/replay";
 import { addSessionDismissed, clearLocalSeen, clearProgress, getProgress, setProgress } from "@/lib/tour/storage";
-import type { TourDefinition, TourStep } from "@/lib/tour/types";
 
 interface ActiveTour {
   tourId: string;
   step: number;
 }
 
-export interface TourContextValue {
-  /** The running tour's definition, or null when idle. */
-  definition: TourDefinition | null;
-  /** Current step definition, or null when idle. */
-  stepDef: TourStep | null;
-  stepIndex: number;
-  totalSteps: number;
-  isFirst: boolean;
-  isLast: boolean;
-  /** Start a tour by id (no-op if the id is unknown). */
-  start: (tourId: string) => void;
-  next: () => void;
-  back: () => void;
-  /** Dismiss permanently ("don't show again") — marks the tour seen. */
-  skip: () => void;
-  /** Dismiss for this session only — eligible to auto-start again next session. */
-  dismissForSession: () => void;
-  /** Finish normally — marks the tour seen. */
-  finish: () => void;
-  /** Has the viewer already seen this tour (local ∪ server)? */
-  hasSeen: (tourId: string) => boolean;
-}
-
-export const TourContext = createContext<TourContextValue | null>(null);
+export { TourContext, type TourContextValue } from "@/components/tour/tour-context";
 
 function routeMatches(pathname: string, route: string): boolean {
   if (route === "/") return pathname === "/";
@@ -64,7 +42,7 @@ function routeMatches(pathname: string, route: string): boolean {
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { hasSeen, markSeen } = useToursSeen();
+  const { hasSeen, markSeen, needSeen, ready: seenReady } = useToursSeen();
   const scope = useViewerScope();
 
   const [active, setActive] = useState<ActiveTour | null>(null);
@@ -110,6 +88,18 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     setActive(next);
     setProgress(scope, next);
   }, [scope]);
+
+  // "Show me around" (lib/tour/replay): the chrome that offers it sits
+  // outside this provider, so it asks by event. An explicit request
+  // ignores the seen-set — that is the whole point of the button.
+  useEffect(() => {
+    const onRequest = (e: Event) => {
+      const tourId = (e as CustomEvent<unknown>).detail;
+      if (typeof tourId === "string") start(tourId);
+    };
+    window.addEventListener(TOUR_REQUEST_EVENT, onRequest);
+    return () => window.removeEventListener(TOUR_REQUEST_EVENT, onRequest);
+  }, [start]);
 
   const goTo = useCallback(
     (index: number) => {
@@ -180,8 +170,11 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       dismissForSession,
       finish,
       hasSeen,
+      markSeen,
+      needSeen,
+      seenReady,
     }),
-    [definition, stepDef, stepIndex, totalSteps, start, next, back, skip, dismissForSession, finish, hasSeen],
+    [definition, stepDef, stepIndex, totalSteps, start, next, back, skip, dismissForSession, finish, hasSeen, markSeen, needSeen, seenReady],
   );
 
   return (

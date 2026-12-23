@@ -33,7 +33,8 @@
 
 import {
   type CSSProperties,
-  type MouseEvent,
+  type PointerEvent,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -93,13 +94,6 @@ export interface CardFactoryProps {
    */
   surface?: "opaque" | "glass";
   /**
-   * When true, the avatar inside the crest renders with an upload
-   * overlay (hover hint "UPDATE AVATAR" + click opens file picker).
-   * Only the profile owner should pass true. Default off so feed
-   * cards, directory cards, etc. don't accidentally surface the
-   * upload affordance. */
-  canEditAvatar?: boolean | undefined;
-  /**
    * Community cards only (same convention as onPull/isPulled) — fires
    * the kind-appropriate join mutation. The caller owns the dispatch
    * (holder / local / plain) because hooks can't be conditional inside
@@ -142,7 +136,6 @@ export function CardFactory({
   onPull,
   isPulled = false,
   surface = "opaque",
-  canEditAvatar = false,
   onJoin,
   isJoined = false,
   joinPending = false,
@@ -156,8 +149,17 @@ export function CardFactory({
   // Hover tilt — mouse-driven 3D rotation written to CSS custom
   // properties. Disabled under prefers-reduced-motion. The CSS uses
   // `transform: rotateX(var(--bcc-rx)) rotateY(var(--bcc-ry))`.
-  const handleMouseMove = (event: MouseEvent<HTMLDivElement>) => {
-    if (reducedMotion || cardRef.current === null) return;
+  //
+  // Only while the front shows, and only for a mouse:
+  //  - Chromium cannot hit-test a turned-over card that is also tilted: the
+  //    first click on "Front" landed on the outer frame instead of the
+  //    button (7 of 10 cards in the audit; reproduced here, and with the
+  //    tilt held flat on the back every click lands). So the tilt is
+  //    cleared as the card turns and stays off while the back shows.
+  //  - iOS sends a mouse event after a tap, and a tilt that switched on
+  //    from touch would stick. `pointerType` tells a mouse from a finger.
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (reducedMotion || flipped || event.pointerType !== "mouse" || cardRef.current === null) return;
     const rect = cardRef.current.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;  // 0 → 1
     const y = (event.clientY - rect.top) / rect.height;  // 0 → 1
@@ -167,13 +169,28 @@ export function CardFactory({
     cardRef.current.style.setProperty("--bcc-ry", `${ry}deg`);
   };
 
-  const handleMouseLeave = () => {
+  const clearTilt = () => {
     if (cardRef.current === null) return;
     cardRef.current.style.setProperty("--bcc-rx", "0deg");
     cardRef.current.style.setProperty("--bcc-ry", "0deg");
   };
 
-  const handleFlip = () => setFlipped((prev) => !prev);
+  // The face turning away becomes `inert`, so a flip chip that had focus
+  // would drop it to <body>. When the flip started inside the card, focus
+  // moves to the flip chip on the face now showing.
+  const flipFromInside = useRef(false);
+  const handleFlip = () => {
+    const card = cardRef.current;
+    flipFromInside.current = card !== null && card.contains(document.activeElement);
+    clearTilt();
+    setFlipped((prev) => !prev);
+  };
+  useEffect(() => {
+    if (!flipFromInside.current) return;
+    flipFromInside.current = false;
+    const showing = flipped ? ".bcc-card-back" : ".bcc-card-face:not(.bcc-card-back)";
+    cardRef.current?.querySelector<HTMLElement>(`${showing} .bcc-card-flip-chip`)?.focus();
+  }, [flipped]);
 
   const kindColor = KIND_TO_COLOR_VAR[card.card_kind];
   const kindStyle = useMemo<CSSProperties>(
@@ -195,8 +212,8 @@ export function CardFactory({
       */}
       <div
         ref={cardRef}
-        onMouseMove={isGlass ? undefined : handleMouseMove}
-        onMouseLeave={isGlass ? undefined : handleMouseLeave}
+        onPointerMove={isGlass ? undefined : handlePointerMove}
+        onPointerLeave={isGlass ? undefined : clearTilt}
         className={`bcc-card${flipped ? " is-flipped" : ""}${isGlass ? " is-flat" : ""}`}
         style={kindStyle}
       >
@@ -207,7 +224,6 @@ export function CardFactory({
           onFlip={handleFlip}
           onPull={onPull}
           isPulled={isPulled}
-          canEditAvatar={canEditAvatar}
           onJoin={onJoin}
           isJoined={isJoined}
           joinPending={joinPending}

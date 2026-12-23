@@ -28,6 +28,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { isWpMediaUrl } from "@/lib/media";
 
 import {
@@ -38,8 +39,11 @@ import {
   useUserActivity,
   useUserAlbums,
 } from "@/hooks/useUserActivity";
-import { LoadFailure } from "@/components/ui/LoadFailure";
+import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { exactPhotoId } from "@/lib/api/photo-id";
 import {
   shouldWithdrawOnDenial,
   useDenialGate,
@@ -65,7 +69,7 @@ export function PhotosPanel({ handle, isOwner = false }: PhotosPanelProps) {
   const [active, setActive] = useState<PhotoSubTab>("all");
 
   return (
-    <article className="bcc-paper">
+    <article className="bcc-panel">
       <PhotosHeader handle={handle} active={active} isOwner={isOwner} />
       <SubTabStrip active={active} onChange={setActive} />
 
@@ -106,17 +110,12 @@ function PhotosHeader({
   isOwner: boolean;
 }) {
   return (
-    <header className="bcc-paper-head">
-      <h3
-        className="bcc-stencil"
-        style={{ fontSize: "16px", letterSpacing: "0.18em" }}
-      >
-        Photos
-      </h3>
+    <div className="flex items-center justify-between gap-3">
+      <PanelTitle>Photos</PanelTitle>
       {isOwner && active === "all" && (
         <Link
           href={"/" as Route}
-          className="bcc-mono text-bcc-text-safety hover:underline"
+          className={`bcc-mono text-bcc-text-safety hover:underline ${HIT_AREA_44}`}
           style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           aria-label="Add a photo from the floor composer"
         >
@@ -138,12 +137,12 @@ function PhotosHeader({
           + NEW ALBUM
         </a>
       )}
-    </header>
+    </div>
   );
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// SubTabStrip — secondary tab nav rendered inside the bcc-paper body.
+// SubTabStrip — secondary tab nav inside the panel.
 // Mirrors the ProfilePanel sub-tab pattern: mono caps + safety-orange
 // underline active state.
 // ──────────────────────────────────────────────────────────────────────
@@ -164,7 +163,7 @@ function SubTabStrip({
     <div
       role="tablist"
       aria-label="Photo sections"
-      className="flex flex-wrap gap-x-6 gap-y-2 border-b border-ink/15 px-5 py-2"
+      className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-b border-bcc-border pb-2"
     >
       {tabs.map((tab) => {
         const isActive = active === tab.key;
@@ -178,10 +177,10 @@ function SubTabStrip({
             aria-controls={`photos-subpanel-${tab.key}`}
             onClick={() => onChange(tab.key)}
             className={
-              "bcc-mono pb-1 transition-colors border-b-2 " +
+              "bcc-mono relative border-b-2 pb-1 transition-colors before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] " +
               (isActive
-                ? "text-ink border-safety"
-                : "text-ink-soft border-transparent hover:text-ink")
+                ? "text-bcc-text border-safety"
+                : "text-bcc-text-secondary border-transparent hover:text-bcc-text")
             }
             style={{ fontSize: "11px", letterSpacing: "0.18em" }}
           >
@@ -206,7 +205,7 @@ function SubTabStrip({
 function AllPhotos({ handle, isOwner }: { handle: string; isOwner: boolean }) {
   const gate = useDenialGate([...USER_ACTIVITY_QUERY_KEY_ROOT, handle]);
   if (gate.withdrawn) {
-    return <LoadFailure surface="paper" message={PHOTOS_WITHDRAWN_COPY} />;
+    return <ProfileReadFailure error={gate.cause} message={PHOTOS_WITHDRAWN_COPY} />;
   }
   return <AllPhotosData handle={handle} isOwner={isOwner} onDenied={gate.withdraw} />;
 }
@@ -218,7 +217,7 @@ function AllPhotosData({
 }: {
   handle: string;
   isOwner: boolean;
-  onDenied: () => void;
+  onDenied: (cause?: unknown) => void;
 }) {
   const query = useUserActivity(handle);
 
@@ -227,6 +226,7 @@ function AllPhotosData({
   useReportDenial(
     shouldWithdrawOnDenial(query.error, query.isRefetchError, query.data !== undefined),
     onDenied,
+    query.error,
   );
 
   // §γ — copy is keyed on err.code; never render err.message.
@@ -277,13 +277,13 @@ function AllPhotosData({
   //                          page instead of refreshing.
   if (query.isLoadingError) {
     return (
-      <LoadFailure surface="paper" message={failureCopy} {...refetchProps} />
+      <ProfileReadFailure error={query.error} message={failureCopy} {...refetchProps} />
     );
   }
 
   if (query.isPending) {
     return (
-      <div className="px-5 py-5">
+      <div className="mt-4">
         <ul
           aria-label="Loading photos"
           className="grid gap-2"
@@ -317,7 +317,7 @@ function AllPhotosData({
   }
 
   return (
-    <div className="px-5 py-5">
+    <div className="mt-4">
       {photoItems.length === 0 ? (
         <AllPhotosEmpty isOwner={isOwner} moreToLoad={query.hasNextPage} />
       ) : (
@@ -339,7 +339,7 @@ function AllPhotosData({
           not one cursor, so the next page would be refused too and LOAD
           MORE is withdrawn there as well — see the paging branch below. */}
       {query.isRefetchError && (
-        <LoadFailure surface="paper" message={failureCopy} {...refetchProps} />
+        <ProfileReadFailure error={query.error} message={failureCopy} {...refetchProps} />
       )}
 
       {/* Cursor safety: while the NEXT cursor is failed, LOAD MORE is
@@ -348,7 +348,7 @@ function AllPhotosData({
           ordinary paging returns once the query is progressing again and
           there is still a next page. */}
       {query.isFetchNextPageError ? (
-        <LoadFailure surface="paper" message={failureCopy} {...nextPageProps} />
+        <ProfileReadFailure error={query.error} message={failureCopy} {...nextPageProps} />
       ) : (
         query.hasNextPage &&
         !denied && (
@@ -357,8 +357,7 @@ function AllPhotosData({
               type="button"
               onClick={() => { void query.fetchNextPage(); }}
               disabled={query.isFetchingNextPage}
-              className="bcc-mono border border-ink/30 bg-cardstock px-4 py-2 text-ink disabled:cursor-not-allowed disabled:opacity-60"
-              style={{ fontSize: "10px", letterSpacing: "0.18em" }}
+              className={PANEL_LOAD_MORE}
             >
               {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
             </button>
@@ -390,7 +389,7 @@ function PhotoTile({
     <li>
       <Link
         href={href}
-        className="group relative block aspect-square overflow-hidden border border-ink/20 bg-ink/5"
+        className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
         aria-label={typeof alt === "string" && alt !== "" ? alt : "Open photo"}
       >
         {isWpMediaUrl(photoUrl) ? (
@@ -446,38 +445,20 @@ function AllPhotosEmpty({
   moreToLoad?: boolean;
 }) {
   return (
-    // Inline (no outer padding) when it sits inside the grid wrapper with
-    // a LOAD MORE under it; the full plate when it is the whole panel.
-    <div className={moreToLoad ? "pb-1" : "px-8 py-12"}>
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        {moreToLoad ? "NONE LOADED YET" : "NOTHING ON FILE"}
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        {moreToLoad
-          ? "No photos in the posts loaded so far."
-          : "No photos yet."}
-      </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        {moreToLoad ? (
-          "This wall has more posts to load. Any photos among them land here as a contact sheet — thumbnails, click-through to the source post, newest first."
+    <PanelEmpty
+      heading={moreToLoad ? "No photos in the posts loaded so far." : "No photos yet."}
+      hint={
+        moreToLoad ? (
+          "This wall has more posts to load. Any photos among them show up here, newest first. Tap one to open its post."
         ) : (
           <>
-            Photos posted to the floor land here as a contact sheet —
-            thumbnails, click-through to the source post, newest first.
+            Photos posted to the floor show up here, newest first. Tap one to
+            open its post.
             {isOwner ? " Drop one from the floor composer to start." : ""}
           </>
-        )}
-      </p>
-    </div>
+        )
+      }
+    />
   );
 }
 
@@ -518,7 +499,7 @@ function AlbumsGrid(props: {
 }) {
   const gate = useDenialGate([...USER_ALBUMS_QUERY_KEY_ROOT, props.handle]);
   if (gate.withdrawn) {
-    return <LoadFailure surface="paper" message={ALBUMS_WITHDRAWN_COPY} />;
+    return <ProfileReadFailure error={gate.cause} message={ALBUMS_WITHDRAWN_COPY} />;
   }
   return <AlbumsGridData {...props} onDenied={gate.withdraw} />;
 }
@@ -532,7 +513,7 @@ function AlbumsGridData({
   handle: string;
   isOwner: boolean;
   onOpen: (album: UserAlbum) => void;
-  onDenied: () => void;
+  onDenied: (cause?: unknown) => void;
 }) {
   const query = useUserAlbums(handle);
 
@@ -541,12 +522,13 @@ function AlbumsGridData({
   useReportDenial(
     shouldWithdrawOnDenial(query.error, true, query.data !== undefined),
     onDenied,
+    query.error,
   );
 
   if (query.isPending) {
     return (
-      <div className="px-8 py-12">
-        <p className="bcc-mono text-ink-soft">Loading albums…</p>
+      <div className="py-8 text-center">
+        <p className="bcc-mono text-bcc-text-secondary">Loading albums…</p>
       </div>
     );
   }
@@ -582,7 +564,7 @@ function AlbumsGridData({
   // Whole-panel failure therefore only when nothing was ever loaded.
   if (query.isError && query.data === undefined) {
     return (
-      <LoadFailure surface="paper" message={failureCopy} {...retryProps} />
+      <ProfileReadFailure error={query.error} message={failureCopy} {...retryProps} />
     );
   }
 
@@ -593,7 +575,7 @@ function AlbumsGridData({
   }
 
   return (
-    <div className="px-5 py-5">
+    <div className="mt-4">
       <ul
         className="grid gap-2"
         style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}
@@ -606,7 +588,7 @@ function AlbumsGridData({
       {/* A failed refresh keeps the loaded shelf and localises the
           recovery beneath it. */}
       {query.isError && (
-        <LoadFailure surface="paper" message={failureCopy} {...retryProps} />
+        <ProfileReadFailure error={query.error} message={failureCopy} {...retryProps} />
       )}
     </div>
   );
@@ -624,7 +606,7 @@ function AlbumTile({
       <button
         type="button"
         onClick={() => onOpen(album)}
-        className="group relative block aspect-square w-full overflow-hidden border border-ink/20 bg-ink/5 text-left"
+        className="group relative block aspect-square w-full overflow-hidden border border-bcc-border bg-bcc-surface-raised text-left"
         aria-label={`Open album ${album.title}`}
       >
         {album.cover_url !== "" && isWpMediaUrl(album.cover_url) ? (
@@ -651,11 +633,11 @@ function AlbumTile({
         {/* Bottom-fixed plate: title + count. Always visible (unlike
             the photo tile's hover-only caption) — the album's name is
             the primary identifier and shouldn't require a hover to
-            read. Cardstock plate + ink-black text for readability
-            against varied cover imagery. */}
+            read. A solid theme plate for readability against varied
+            cover imagery. */}
         <span
           aria-hidden
-          className="bcc-mono pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-ink/15 bg-cardstock/95 px-2 py-1 text-ink"
+          className="bcc-mono pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 border-t border-bcc-border bg-bcc-surface px-2 py-1 text-bcc-text"
           style={{ fontSize: "10px", letterSpacing: "0.12em" }}
         >
           <span className="line-clamp-1">{album.title}</span>
@@ -667,7 +649,7 @@ function AlbumTile({
         {album.privacy !== "public" && (
           <span
             aria-hidden
-            className="bcc-mono pointer-events-none absolute right-2 top-2 border border-ink/30 bg-cardstock/95 px-1.5 py-0.5 text-ink"
+            className="bcc-mono pointer-events-none absolute right-2 top-2 rounded-full border border-bcc-border bg-bcc-surface px-1.5 py-0.5 text-bcc-text"
             style={{ fontSize: "9px", letterSpacing: "0.18em" }}
           >
             {album.privacy_label.toUpperCase()}
@@ -702,10 +684,10 @@ function AlbumDetail(props: {
   ]);
   if (gate.withdrawn) {
     return (
-      <div className="px-5 py-5">
+      <div className="mt-4">
         <AlbumDetailHeader album={props.album} onBack={props.onBack} />
         <div className="mt-6">
-          <LoadFailure surface="paper" message={ALBUM_WITHDRAWN_COPY} />
+          <ProfileReadFailure error={gate.cause} message={ALBUM_WITHDRAWN_COPY} />
         </div>
       </div>
     );
@@ -722,7 +704,7 @@ function AlbumDetailData({
   handle: string;
   album: UserAlbum;
   onBack: () => void;
-  onDenied: () => void;
+  onDenied: (cause?: unknown) => void;
 }) {
   const query = useAlbumPhotos(handle, album.id);
 
@@ -730,14 +712,15 @@ function AlbumDetailData({
   useReportDenial(
     shouldWithdrawOnDenial(query.error, true, query.data !== undefined),
     onDenied,
+    query.error,
   );
 
   return (
-    <div className="px-5 py-5">
+    <div className="mt-4">
       <AlbumDetailHeader album={album} onBack={onBack} />
 
       {query.isPending && (
-        <p className="bcc-mono mt-6 text-ink-soft">Loading photos…</p>
+        <p className="bcc-mono mt-6 text-bcc-text-secondary">Loading photos…</p>
       )}
 
       {/* Keyed on albumId, so switching albums changes the key and no
@@ -750,8 +733,8 @@ function AlbumDetailData({
           case, and the loaded photos stay on screen. */}
       {query.isError && (
         <div className="mt-6">
-          <LoadFailure
-            surface="paper"
+          <ProfileReadFailure
+            error={query.error}
             /* §γ — copy is keyed on err.code; never render err.message. */
             message={humanizeCode(
               query.error,
@@ -778,7 +761,7 @@ function AlbumDetailData({
 
       {query.data !== undefined && query.data.items.length === 0 && !query.isError && (
         <p
-          className="bcc-mono mt-6 text-ink-soft"
+          className="bcc-mono mt-6 text-bcc-text-secondary"
           style={{ fontSize: "11px", letterSpacing: "0.18em" }}
         >
           THIS ALBUM IS EMPTY.
@@ -790,8 +773,10 @@ function AlbumDetailData({
           className="mt-6 grid gap-2"
           style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}
         >
-          {query.data.items.map((photo) => (
-            <AlbumPhotoTile key={photo.id} photo={photo} />
+          {/* An older server's numeric ids arrive rounded, so two photos can
+              share one: those tiles are keyed by position instead. */}
+          {query.data.items.map((photo, index) => (
+            <AlbumPhotoTile key={exactPhotoId(photo.id) ?? `at-${index}`} photo={photo} />
           ))}
         </ul>
       )}
@@ -807,7 +792,7 @@ function AlbumDetailHeader({
   onBack: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-ink/15 pb-3">
+    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-bcc-border pb-3">
       <div>
         <button
           type="button"
@@ -819,14 +804,14 @@ function AlbumDetailHeader({
           ← BACK TO ALBUMS
         </button>
         <h4
-          className="bcc-stencil mt-2 text-ink"
+          className="bcc-stencil mt-2 text-bcc-text"
           style={{ fontSize: "22px", letterSpacing: "0.02em", lineHeight: 1.1 }}
         >
           {album.title}
         </h4>
         {album.description !== null && album.description !== "" && (
           <p
-            className="font-serif text-ink-soft"
+            className="font-serif text-bcc-text-secondary"
             style={{ fontSize: "14px", lineHeight: 1.45, marginTop: "4px" }}
           >
             {album.description}
@@ -834,12 +819,12 @@ function AlbumDetailHeader({
         )}
       </div>
       <div
-        className="bcc-mono flex items-center gap-3 text-ink-soft"
+        className="bcc-mono flex items-center gap-3 text-bcc-text-secondary"
         style={{ fontSize: "10px", letterSpacing: "0.18em" }}
       >
         <span>{album.photo_count} PHOTOS</span>
         {album.privacy !== "public" && (
-          <span className="border border-ink/30 bg-cardstock/95 px-1.5 py-0.5 text-ink">
+          <span className="rounded-full border border-bcc-border bg-bcc-surface-raised px-1.5 py-0.5 text-bcc-text">
             {album.privacy_label.toUpperCase()}
           </span>
         )}
@@ -872,9 +857,9 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 motion-safe:group-hover:scale-105"
         />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-cardstock-deep">
+        <div className="absolute inset-0 flex items-center justify-center bg-bcc-surface-raised">
           <span
-            className="bcc-mono text-ink/50"
+            className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
             aria-hidden
           >
@@ -894,7 +879,7 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
       <li>
         <a
           href={sourceUrl}
-          className="group relative block aspect-square overflow-hidden border border-ink/20 bg-ink/5"
+          className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
           aria-label="Open the post this photo was shared on"
         >
           {inner}
@@ -906,7 +891,7 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
   return (
     <li>
       <div
-        className="group relative block aspect-square overflow-hidden border border-ink/20 bg-ink/5"
+        className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
         aria-hidden
       >
         {inner}
@@ -917,14 +902,14 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
 
 function AlbumCoverPlaceholder({ title }: { title: string }) {
   // Deterministic-ish empty cover — uses the first letter of the title
-  // as a stencil glyph against a cardstock-deep band. Mirrors the
+  // as a stencil glyph on a raised band. Mirrors the
   // CommunityCover fallback rhythm so empty albums don't read as
   // "broken image" — they read as "no cover set yet."
   const glyph = title !== "" ? title.charAt(0).toUpperCase() : "·";
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-cardstock-deep">
+    <div className="absolute inset-0 flex items-center justify-center bg-bcc-surface-raised">
       <span
-        className="bcc-stencil text-ink/50"
+        className="bcc-stencil text-bcc-text-secondary"
         style={{ fontSize: "48px", letterSpacing: "0.02em" }}
         aria-hidden
       >
@@ -936,40 +921,27 @@ function AlbumCoverPlaceholder({ title }: { title: string }) {
 
 function AlbumsEmpty({ handle, isOwner }: { handle: string; isOwner: boolean }) {
   return (
-    <div className="px-8 py-12">
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        NOTHING ON FILE
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        No albums yet.
-      </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        Albums are PeepSo collections — group related photos into a
-        named set with its own cover and privacy.
-        {isOwner
-          ? " Build the first one and it'll appear here with the cover you pick."
-          : ""}
-      </p>
-
+    <PanelEmpty
+      heading="No albums yet."
+      hint={
+        <>
+          Albums group related photos into a named set with its own cover
+          and privacy.
+          {isOwner
+            ? " Build the first one and it'll appear here with the cover you pick."
+            : ""}
+        </>
+      }
+    >
       {isOwner && (
         <a
           href={peepsoAlbumCreateUrl(handle)}
-          className="bcc-mono mt-6 inline-block border border-ink/30 bg-cardstock px-4 py-2 text-ink hover:bg-ink hover:text-cardstock transition-colors"
-          style={{ fontSize: "10px", letterSpacing: "0.18em" }}
+          className={`${BUTTON_ROLE.secondary} mt-6`}
           aria-label="Create a new album"
         >
           + NEW ALBUM
         </a>
       )}
-    </div>
+    </PanelEmpty>
   );
 }

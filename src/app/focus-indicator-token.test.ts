@@ -24,11 +24,12 @@
  *
  * ## Scope
  *
- * This slice changes the GLOBAL ring only. It does not touch the four
- * CSS input families that suppress the outline in a later cascade layer,
- * nor the 43 Tailwind `focus:outline-none` sites. Those remain open and
- * are asserted here to be byte-identical, so this file also serves as a
- * tripwire against silently "fixing" them without their own review.
+ * This slice changed the GLOBAL ring only. The CSS input families that
+ * suppress the outline in a later cascade layer were left for their own
+ * review: `.bcc-auth-input` got the ring token on `:focus-visible` first,
+ * and `.bcc-search-input` followed in UI audit B-15 (pinned below). Every
+ * other suppression, CSS or Tailwind, is held to a visible replacement by
+ * `focus-ring-suppression.test.ts`.
  */
 
 import { readFileSync } from "node:fs";
@@ -254,15 +255,14 @@ describe("component focus overrides remain byte-identical", () => {
   }
 });
 
-describe("the surviving input families still suppress the ring — unresolved, not regressed", () => {
+describe("the input families keep their glow, and draw the ring token on keyboard focus", () => {
   // These carry `outline: none` on their BASE rule in a later cascade
   // layer (`.bcc-auth-input` is unlayered entirely), which beats the
-  // @layer base global ring. Their replacement is a 2.39:1 border plus a
-  // `rgba(..., 0.08)` glow — effectively invisible.
-  //
-  // This slice deliberately does NOT fix them: each needs its own
-  // decision about what an accessible input focus state looks like.
-  // Pinned so a later edit cannot quietly change them here.
+  // @layer base global ring. Their `:focus` replacement is a 2.39:1
+  // border plus a `rgba(..., 0.08)` glow — effectively invisible — so
+  // each draws the global ring token on `:focus-visible` as well: the
+  // auth inputs first, the header search field in UI audit B-15. The
+  // glow stays, as decoration.
   //
   // Two of the original four — `.bcc-composer-input` and `.bcc-input` —
   // had zero consumers and were removed by the dead-CSS cleanup. The
@@ -274,6 +274,14 @@ describe("the surviving input families still suppress the ring — unresolved, n
       expect(i).toBeGreaterThan(-1);
       const rule = NCSS.slice(i, NCSS.indexOf("}", i));
       expect(rule).toContain("box-shadow: 0 0 0 3px var(--bcc-accent-subtle)");
+    });
+
+    it(`${cls}:focus-visible draws the ring token, outside the field`, () => {
+      const i = NCSS.indexOf(`${cls}:focus-visible {`);
+      expect(i).toBeGreaterThan(-1);
+      const rule = NCSS.slice(i, NCSS.indexOf("}", i));
+      expect(rule).toContain("outline: 2px solid var(--bcc-focus-ring);");
+      expect(rule).toContain("outline-offset: 2px;");
     });
   }
 

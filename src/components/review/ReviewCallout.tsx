@@ -37,10 +37,14 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Route } from "next";
+import Link from "next/link";
 
 import { Composer } from "@/components/composer/Composer";
+import { DisabledReason } from "@/components/ui/DisabledReason";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/components/ui/button-roles";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { humanizeCode } from "@/lib/api/errors";
 import { removeReview } from "@/lib/api/posts-endpoints";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
@@ -87,6 +91,10 @@ export function ReviewCallout({
 }: ReviewCalloutProps) {
   const router = useRouter();
   const pathname = usePathname();
+  // Ties a locked WRITE A REVIEW to its visible reason line (F-321), whose
+  // sign-in link returns to this page, path and query.
+  const reasonId = useId();
+  const signIn = useSignInLink();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
@@ -166,17 +174,10 @@ export function ReviewCallout({
           disabled={removing}
           aria-disabled={removing}
           title={`Remove your review of ${pageName}.`}
-          className={
-            "bcc-stencil mt-4 w-fit rounded-sm px-4 py-2 text-[11px] tracking-[0.2em] transition " +
-            (removing
-              ? "cursor-wait bg-bcc-surface-active text-bcc-text-muted"
-              : "ring-1 ring-cardstock-edge bg-cardstock text-ink hover:bg-cardstock-deep")
-          }
-          style={
-            !removing
-              ? { boxShadow: "inset 0 -3px 0 var(--safety)" }
-              : undefined
-          }
+          // The quiet role: removing your own review is a low-emphasis
+          // undo, dimmed by BUTTON_LOCKED while it runs. It was a cream
+          // cardstock slab on the theme surface (UI audit A9).
+          className={buttonRoleClass("quiet", removing)}
         >
           {removing ? "REMOVING…" : "REMOVE YOUR REVIEW"}
         </button>
@@ -202,20 +203,39 @@ export function ReviewCallout({
       <button
         type="button"
         onClick={() => {
-          if (enabled) setOpen(true);
+          if (!enabled) return;
+          setOpen(true);
         }}
         disabled={!enabled}
         aria-disabled={!enabled}
+        aria-describedby={!enabled ? reasonId : undefined}
         title={tooltip}
-        className={
-          "bcc-stencil mt-4 w-fit rounded-sm px-4 py-2 text-[11px] tracking-[0.2em] transition " +
-          (enabled
-            ? "bg-cardstock text-ink ring-1 ring-cardstock-edge hover:bg-cardstock-deep"
-            : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-        }
+        // The secondary role; locked, the shared gated look on the roles'
+        // base, with the reason under it. It was a cream cardstock slab on
+        // the theme surface (UI audit A9).
+        className={enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`}
       >
         WRITE A REVIEW
       </button>
+      {/* F-321: why it's locked, visible on touch (a title never shows there). */}
+      {!enabled && (
+        <DisabledReason id={reasonId}>
+          {!viewerAuthed ? (
+            <>
+              <Link
+                href={signIn.href}
+                onClick={signIn.onClick}
+                className="underline underline-offset-2"
+              >
+                Sign in
+              </Link>{" "}
+              to write a review.
+            </>
+          ) : (
+            tooltip
+          )}
+        </DisabledReason>
+      )}
 
       {open && (
         <Composer

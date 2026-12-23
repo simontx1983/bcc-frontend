@@ -29,10 +29,13 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, type AnonSeed } from "@/lib/api/anon-seed";
 import {
   getFeed,
   getFeedItemByIdAsClient,
   getHotFeed,
+  getHotFeedPeek,
+  getPageFeed,
   getTagFeed,
   type FeedQueryParams,
 } from "@/lib/api/feed-endpoints";
@@ -73,6 +76,38 @@ export function useFeedItem(id: string, initialData: FeedItem) {
   });
 }
 
+/**
+ * The permalink's recovery read: the cache slot for the viewer's Retry
+ * after the SERVER render of `/post/[id]` or `/u/[handle]/post/[shortcode]`
+ * answered 503 `bcc_unavailable` (F-275, contract "Feed read failure").
+ *
+ * Keyed on the ROUTE id, not FEED_ITEM_QUERY_KEY: that id may be a
+ * shortcode, and the item's own `id` is not known until a read succeeds.
+ * PostDetail seeds the real detail entry from the result, exactly as it
+ * does from the server page's item.
+ */
+export const FEED_ITEM_RECOVERY_QUERY_KEY = (routeId: string) =>
+  ["feedItem", "recovery", routeId] as const;
+
+/**
+ * useFeedItemRecovery — the viewer's own retry of a permalink read the
+ * server could not make.
+ *
+ *   - `enabled: false`: the server render already made the first attempt,
+ *     so mounting the failure state must not fire a second read by itself.
+ *     The Retry control is the only trigger (`refetch()` runs a disabled
+ *     query).
+ *   - `retry: false`: that press IS the retry. One press, one read.
+ */
+export function useFeedItemRecovery(routeId: string) {
+  return useQuery<FeedItem, BccApiError>({
+    queryKey: FEED_ITEM_RECOVERY_QUERY_KEY(routeId),
+    queryFn: ({ signal }) => getFeedItemByIdAsClient(routeId, signal),
+    enabled: false,
+    retry: false,
+  });
+}
+
 export function useHotFeed() {
   return useInfiniteQuery<
     FeedResponse,
@@ -96,18 +131,40 @@ export function useHotFeed() {
  * with (or get invalidated alongside) it. */
 export const HOT_FEED_PEEK_QUERY_KEY = ["feed", "hot", "peek"] as const;
 
+/** The peek as the server read it, with how old the shared copy is
+ * (`lib/api/anon-seed`), so staleness is counted from the read and not from
+ * when the page opened. */
+export type HotFeedPeekSeed = AnonSeed<FeedResponse>;
+
 /**
  * useHotFeedPeek — the guest landing page's bounded "on the floor now"
  * section (handover Item 1). A plain `useQuery` (not `useInfiniteQuery`)
  * for a small fixed slice — `useHotFeed` always pages at PAGE_SIZE=20
  * with cursor pagination, which is the wrong shape for 3 static cards
  * with no load-more.
+ *
+ * Posts people WROTE, only (`authored_only`, contract §4 `GET /feed/hot`):
+ * the server's allowlist keeps "Started watching N cards" and the other
+ * platform-written items off a surface headed "right now" (credibility
+ * audit 2026-12-03, #1). The flag shipped server-side without a caller,
+ * so the strip went on showing them (second pass 2026-12-08, #3). The
+ * paginated hot feed (`useHotFeed`) keeps its full shape: there the
+ * automatic items are part of the stream.
+ *
+ * The authored page can come back short, or empty — the server filters a
+ * candidate page and does not read more — and `LandingFloorPeek` omits
+ * the section when it is empty rather than padding it.
+ *
+ * `seed` is the server's read for a signed-out visitor: the posts render in
+ * the HTML and the browser doesn't ask again until they are stale. Without
+ * it the hook loads in the browser, as it always did.
  */
-export function useHotFeedPeek(count: number) {
+export function useHotFeedPeek(count: number, seed?: HotFeedPeekSeed) {
   return useQuery<FeedResponse, BccApiError>({
     queryKey: [...HOT_FEED_PEEK_QUERY_KEY, count],
-    queryFn: ({ signal }) => getHotFeed({ cursor: null, limit: count }, signal),
+    queryFn: ({ signal }) => getHotFeedPeek(count, signal),
     staleTime: 30_000,
+    ...anonSeedQueryOptions(seed),
   });
 }
 
@@ -151,6 +208,38 @@ export function useTagFeed(tag: string) {
       lastPage.pagination.has_more ? lastPage.pagination.next_cursor : undefined,
     staleTime: 60_000,
     enabled: tag.length > 0,
+  });
+}
+
+/**
+ * usePageFeed — everyday posts on one validator page, newest first
+ * (`GET /pages/:id/feed`). Public, so it reads the same for a signed-out
+ * visitor. Mirrors useGroupFeed's envelope and stale window.
+ *
+ * The key sits UNDER `["feed"]`, the same way the hot feed does, and that
+ * is the point: useCreatePost's invalidation, the Stoke and helpful-mark
+ * patches, post deletion and the block sweeps all walk that root, so this
+ * feed is covered by every one of them without a second namespace for each
+ * to remember.
+ */
+export const PAGE_FEED_QUERY_KEY_ROOT = [...FEED_QUERY_KEY_ROOT, "page"] as const;
+
+export function usePageFeed(pageId: number) {
+  return useInfiniteQuery<
+    FeedResponse,
+    BccApiError,
+    InfiniteData<FeedResponse>,
+    QueryKey,
+    string | null
+  >({
+    queryKey: [...PAGE_FEED_QUERY_KEY_ROOT, pageId],
+    initialPageParam: null,
+    queryFn: ({ pageParam, signal }) =>
+      getPageFeed(pageId, buildParams(pageParam), signal),
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.has_more ? lastPage.pagination.next_cursor : undefined,
+    staleTime: 30_000,
+    enabled: pageId > 0,
   });
 }
 

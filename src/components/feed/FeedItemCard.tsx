@@ -18,10 +18,14 @@
  *   - Inline reaction rail (Solid / Vouch / Back buttons)
  */
 
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+// The kind `router.prefetch` takes, and the router type that accepts it;
+// Next has no public names for them.
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
+import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
 import {
   BlogExcerptBody,
@@ -29,6 +33,7 @@ import {
   PhotoBody,
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
+import { PageContextLine } from "@/components/feed/PageContextLine";
 import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
@@ -38,6 +43,12 @@ import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
 import type { FeedItem } from "@/lib/api/types";
+
+/**
+ * How long the pointer rests on a card before its post is prefetched: a
+ * card the pointer only crosses while scrolling asks for nothing.
+ */
+export const HOVER_PREFETCH_DWELL_MS = 150;
 
 function FeedItemCardImpl({
   item,
@@ -101,17 +112,44 @@ function FeedItemCardImpl({
   // button, reaction + footer buttons, overflow menu) opts out via
   // `closest("a, button")` so its own handler runs instead. The selection
   // check keeps highlighting body text from firing the navigation.
+  //
+  // H2: dialogs opened from the card (Report, the photo/GIF Lightbox) are
+  // portaled to <body>, but React still bubbles their clicks through the
+  // component tree to this handler. Without the DOM-containment check, a
+  // click on a report reason, the comment box or the backdrop navigated
+  // away mid-action. Only clicks physically inside the card navigate.
   const handleBodyClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if ((e.target as HTMLElement).closest("a, button")) return;
     if ((window.getSelection()?.toString() ?? "") !== "") return;
     router.push(selfHref);
   };
 
-  // Warm the permalink on hover so the click lands instantly (Twitter-fast
-  // rather than Reddit-loady). Prefetch is idempotent and cheap.
-  const prefetchSelf = useCallback(() => {
-    router.prefetch(selfHref);
-  }, [router, selfHref]);
+  // Warm the permalink once the pointer rests on the card, so the click
+  // lands at once. An AUTO prefetch: it renders only down to
+  // `post/[id]/loading.tsx`, which paints this post from the client cache,
+  // so the click looks the same. Without a kind, `router.prefetch` makes a
+  // FULL one, which rendered the whole post page on the server, its
+  // signed-in API read included, for every card the pointer crossed.
+  const dwell = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPrefetch = useCallback(() => {
+    if (dwell.current !== null) {
+      clearTimeout(dwell.current);
+      dwell.current = null;
+    }
+  }, []);
+  const schedulePrefetch = useCallback(() => {
+    cancelPrefetch();
+    dwell.current = setTimeout(() => {
+      dwell.current = null;
+      // `typedRoutes` declares `useRouter().prefetch` with the href only,
+      // but the router behind it takes `{ kind }`, as `<Link>` passes it.
+      // Next's own router type keeps the option.
+      const nextRouter: AppRouterInstance = router;
+      nextRouter.prefetch(selfHref, { kind: PrefetchKind.AUTO });
+    }, HOVER_PREFETCH_DWELL_MS);
+  }, [cancelPrefetch, router, selfHref]);
+  useEffect(() => cancelPrefetch, [cancelPrefetch]);
 
   // Grouped secondary meta line (kind label · verification · timestamp ·
   // overflow) rendered in AuthorBadge's trailing slot, so the display
@@ -119,19 +157,27 @@ function FeedItemCardImpl({
   // passing fresh inline JSX every render would silently defeat its
   // shallow-compare (perf-audit F4) — the same fix main applied, kept
   // here for the redesign's grouped layout.
+  // Kind chip — suppressed for plain posts ("POSTED" adds nothing); kept
+  // for action kinds (WATCHED, REVIEWED, DISPUTED, …). It rides in
+  // AuthorBadge's `meta` slot, beside the trust chip, so below sm the two
+  // wrap to a second line together and the name keeps its row (testnet UX
+  // audit S1). It used to sit in `trailing`, where it squeezed the name.
+  const meta = useMemo(
+    () =>
+      kindLabel !== "POSTED" ? (
+        <span
+          className="bcc-mono shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--bcc-text-secondary)]"
+          style={{ background: "var(--bcc-surface-active)" }}
+        >
+          {kindLabel}
+        </span>
+      ) : null,
+    [kindLabel]
+  );
+
   const trailing = useMemo(
     () => (
       <div className="flex shrink-0 items-baseline gap-2">
-        {/* Kind chip — suppressed for plain posts ("POSTED" adds nothing);
-            kept for action kinds (WATCHED, REVIEWED, DISPUTED, …). */}
-        {kindLabel !== "POSTED" && (
-          <span
-            className="bcc-mono shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--bcc-text-secondary)]"
-            style={{ background: "var(--bcc-surface-active)" }}
-          >
-            {kindLabel}
-          </span>
-        )}
         {groupVerification !== null && (
           <VerificationBadge
             label={groupVerification.label}
@@ -141,22 +187,23 @@ function FeedItemCardImpl({
         <PostOverflowMenu selfHref={selfHref} item={item} />
       </div>
     ),
-    [kindLabel, groupVerification, selfHref, item]
+    [groupVerification, selfHref, item]
   );
 
   return (
     <article
       onClick={handleBodyClick}
-      onMouseEnter={prefetchSelf}
+      onMouseEnter={schedulePrefetch}
+      onMouseLeave={cancelPrefetch}
       data-bcc-tour="feed.item"
       className="bcc-panel relative flex cursor-pointer flex-col gap-3 p-3.5 pb-2.5 sm:p-4 sm:pb-3"
     >
       {/*
         Sprint 1 Identity Grammar — header is now <AuthorBadge>. Operator
-        pill folds into AuthorBadge (driven by author.is_operator); kind
-        label + verification badge + timestamp are grouped into the
-        trailing slot as one secondary meta line, so the display name
-        reads clean on its own.
+        pill folds into AuthorBadge (driven by author.is_operator); the
+        kind label rides beside the trust chip (`meta`), and the
+        verification badge + overflow sit in the trailing slot, so the
+        display name reads clean on its own.
 
         size="md" + the accent ring match the Composer's identity
         header so a viewer's own posting avatar and every author's feed
@@ -167,6 +214,9 @@ function FeedItemCardImpl({
           author={item.author}
           size="md"
           avatarRingColor="var(--bcc-accent)"
+          nameStyle="caps"
+          chip="trust"
+          meta={meta}
           trailing={trailing}
         />
       </header>
@@ -180,23 +230,27 @@ function FeedItemCardImpl({
         the name as plain text — never a broken href.
       */}
       {groupName && (
-        <p className="bcc-mono text-[11px] text-[var(--bcc-text-secondary)]">
+        <p className="font-serif text-[14px] leading-normal text-[var(--bcc-text-secondary)]">
           Posted in{" "}
           {groupLink ? (
-            <>
-              <Link
-                href={groupLink as Route}
-                className="hover:text-[var(--bcc-text)] hover:underline"
-              >
-                {groupName}
-              </Link>
+            // Handoff v1 (dev note 33) draws the Hall name in accent. Accent
+            // as TEXT is ~2.4:1 on light surfaces (the chrome-contrast shape-2
+            // rule), so the name stays on --bcc-text and the accent rides on
+            // the underline (the selection-geometry indicator token).
+            <Link
+              href={groupLink as Route}
+              className="text-[var(--bcc-text)] underline decoration-[var(--bcc-accent-indicator)] underline-offset-4 hover:decoration-2"
+            >
+              {groupName}
               <span aria-hidden="true"> →</span>
-            </>
+            </Link>
           ) : (
-            groupName
+            <span className="text-[var(--bcc-text)]">{groupName}</span>
           )}
         </p>
       )}
+
+      <PageContextLine context={item.page_context} />
 
       <div className="flex flex-col gap-3">
         {isReview && <ReviewBody body={item.body} />}
@@ -208,7 +262,7 @@ function FeedItemCardImpl({
         {isGif && <GifBody item={item} />}
 
         {summary !== "" && (
-          <p className="font-serif text-[var(--bcc-text)] whitespace-pre-line break-words">
+          <p className="font-serif text-[14px] leading-normal text-[var(--bcc-text)] whitespace-pre-line break-words">
             {/*
               §3.3.12 — status bodies carry a `mentions[]` overlay.
               Other kinds (watch_batch, page_claim, dispute) emit a

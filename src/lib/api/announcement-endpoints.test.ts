@@ -54,6 +54,7 @@ interface SentOptions {
   token?: string | null;
   body?: SentBody;
   revalidate?: number;
+  signal?: AbortSignal;
 }
 
 /** First argument of the most recent call — the request path. */
@@ -357,6 +358,31 @@ describe("owner list", () => {
     await expect(
       endpoints.listOwnerAnnouncements({ pageId: 7, status: "published" }),
     ).rejects.toThrow("bcc_forbidden");
+  });
+});
+
+describe("every read can be called off", () => {
+  /**
+   * The hooks hand down React Query's signal, so a read whose page is gone
+   * stops instead of finishing for nobody. Each wrapper must pass it on.
+   */
+  const signal = new AbortController().signal;
+  it.each([
+    { read: "rotator", call: () => endpoints.getAnnouncementRotator(1842, signal) },
+    { read: "list", call: () => endpoints.listAnnouncements({ pageId: 1842 }, signal) },
+    {
+      read: "owner list",
+      call: () => endpoints.listOwnerAnnouncements({ pageId: 1842, status: "draft" }, signal),
+    },
+    { read: "detail", call: () => endpoints.getAnnouncementAsClient(1842, "ann_9", signal) },
+    {
+      read: "comments",
+      call: () => endpoints.listAnnouncementComments({ announcementId: "ann_9" }, signal),
+    },
+  ])("the $read read passes the caller's signal on", async ({ call }) => {
+    await call();
+    expect(bccFetchAsClient).toHaveBeenCalledTimes(1);
+    expect(lastOptions(bccFetchAsClient).signal).toBe(signal);
   });
 });
 

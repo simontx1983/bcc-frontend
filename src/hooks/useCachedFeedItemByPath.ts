@@ -19,19 +19,11 @@
  * query key added here.
  */
 
-import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 
-import type { FeedItem, FeedResponse } from "@/lib/api/types";
-
-function isInfiniteFeedData(data: unknown): data is InfiniteData<FeedResponse> {
-  return (
-    data !== null &&
-    typeof data === "object" &&
-    "pages" in data &&
-    Array.isArray((data as { pages: unknown }).pages)
-  );
-}
+import { isInfiniteFeedData } from "@/hooks/useFeedCache";
+import type { FeedItem } from "@/lib/api/types";
 
 function isFeedItem(data: unknown): data is FeedItem {
   return data !== null && typeof data === "object" && "links" in data && "id" in data;

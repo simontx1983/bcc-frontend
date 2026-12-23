@@ -4,7 +4,8 @@
  * Twitter style), and direct nav / refresh / shared links land here too.
  *
  * Same shell pattern as `/p/[slug]`: server component + `generateMetadata`,
- * SSR fetch via `getFeedItemById`, 404 on `bcc_not_found`.
+ * SSR fetch via `getFeedItemById`, 404 on `bcc_not_found`, and an in-page
+ * "temporarily unavailable" with a retry on any 503 (F-275).
  */
 
 import type { Metadata } from "next";
@@ -14,12 +15,17 @@ import { notFound } from "next/navigation";
 import { PostBackButton } from "@/components/feed/PostBackButton";
 import { PostDetail } from "@/components/feed/PostDetail";
 import { PostRailRegistrar } from "@/components/feed/PostRailRegistrar";
+import { PostUnavailable } from "@/components/feed/PostUnavailable";
+import { StructuredData } from "@/components/seo/StructuredData";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
+import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { buildPostMetadata } from "@/lib/og/post-metadata";
 import { BccApiError } from "@/lib/api/types";
+import { appOrigin } from "@/lib/app-origin";
+import { blogPostingForFeedItem } from "@/lib/seo/site-jsonld";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -59,12 +65,25 @@ export default async function PostPage({ params, searchParams }: PageProps) {
     if (err instanceof BccApiError && err.status === 404) {
       notFound();
     }
+    // F-275: the post could not be READ. That is not "not found", and
+    // rethrowing it lands on global-error, outside the app shell with no
+    // way back. Answer in place, with a retry. See PostUnavailable. A
+    // host-level 503 with no BCC envelope counts too (isServiceUnavailable).
+    if (isServiceUnavailable(err)) {
+      return (
+        <div className="mx-auto max-w-2xl px-2 py-4 sm:px-0">
+          <PostBackButton />
+          <PostUnavailable routeId={id} focusComposer={intent === "comment"} />
+        </div>
+      );
+    }
     throw err;
   }
 
   return (
     <div className="mx-auto max-w-2xl px-2 py-4 sm:px-0">
       <PostBackButton />
+      <StructuredData graph={blogPostingForFeedItem(appOrigin(), item, `/post/${encodeURIComponent(id)}`)} />
       <PostRailRegistrar author={item.author} feedId={item.id} />
       <PostDetail item={item} focusComposer={intent === "comment"} />
     </div>

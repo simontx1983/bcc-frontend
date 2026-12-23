@@ -10,6 +10,7 @@
  *     - useNftSelectionsList()       → currently saved selections
  *
  *   WRITE
+ *     - useRefreshNftHoldings()      → POST /nft-selections/refresh
  *     - useSaveNftSelection()        → POST /nft-selections
  *     - useDeleteNftSelection()      → DELETE /nft-selections
  *     - useReorderNftSelections()    → POST /nft-selections/reorder
@@ -32,6 +33,7 @@ import {
   deleteNftSelection,
   getNftPicker,
   listNftSelections,
+  refreshNftHoldings,
   reorderNftSelections,
   saveNftSelection,
 } from "@/lib/api/nft-selections-endpoints";
@@ -87,6 +89,33 @@ export function useNftSelectionsList() {
     queryKey: [...NFT_SELECTIONS_QUERY_KEY_ROOT],
     queryFn: ({ signal }) => listNftSelections(signal),
     staleTime: 30_000,
+  });
+}
+
+/**
+ * POST /nft-selections/refresh — force re-fetch the viewer's holdings.
+ * Self-managing like reorder: on success the picker snapshots are
+ * invalidated so an open or later picker reads the fresh holdings, and
+ * `onSuccess` is for the caller's own status message.
+ */
+export function useRefreshNftHoldings(
+  options: Omit<
+    UseMutationOptions<NftPickerResponse, BccApiError, void>,
+    "mutationFn" | "onSuccess"
+  > & {
+    onSuccess?: (data: NftPickerResponse) => void;
+  } = {},
+) {
+  const queryClient = useQueryClient();
+  const { onSuccess: callerOnSuccess, ...rest } = options;
+
+  return useMutation<NftPickerResponse, BccApiError, void>({
+    mutationFn: () => refreshNftHoldings(),
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
+      callerOnSuccess?.(data);
+    },
+    ...rest,
   });
 }
 

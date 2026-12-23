@@ -7,6 +7,7 @@
  *   - useJoinHolderGroupMutation   — mutation: POST /:id/join
  *   - useLeaveHolderGroupMutation  — mutation: POST /:id/leave
  *   - useHolderGroupPreferences    — query: auto_join flag
+ *   - usePrefetchHolderGroupPreferences — starts that read early, unsubscribed
  *   - useUpdateHolderGroupPreferences — mutation: PATCH preferences (optimistic)
  *
  * Cache invalidation strategy:
@@ -20,12 +21,13 @@
  *   - PATCH preferences flips the toggle instantly with rollback on
  *     error (mirrors useMyPrivacy) — single boolean, single field.
  *   - join / leave do NOT optimistically re-bucket the row. Server can
- *     reject join (NFT ownership changed mid-flight, opt-out cooldown
- *     hit, chain RPC failure) and we want the user to see the actual
+ *     reject join (NFT ownership changed mid-flight, a moderator
+ *     removal, chain RPC failure) and we want the user to see the actual
  *     server decision, not a flicker. Caller is expected to provide
  *     button-level pending state (see useState pattern in BlocksList).
  */
 
+import { useEffect } from "react";
 import {
   useMutation,
   useQuery,
@@ -40,6 +42,7 @@ import {
   leaveHolderGroup,
   updateHolderGroupPreferences,
 } from "@/lib/api/holder-groups-endpoints";
+import { invalidateGroupContent } from "@/hooks/groupContentCache";
 import type {
   BccApiError,
   HolderGroupPreferences,
@@ -72,12 +75,38 @@ export function useMyHolderGroups() {
   });
 }
 
+/**
+ * The auto-join preference read, defined once: the query and the prefetch
+ * below both use it, so they always ask the same way and share one read.
+ */
+const holderGroupPreferencesQueryOptions = {
+  queryKey: HOLDER_GROUPS_PREFS_QUERY_KEY,
+  queryFn: ({ signal }: { signal: AbortSignal }) => getHolderGroupPreferences(signal),
+  staleTime: 30_000,
+};
+
 export function useHolderGroupPreferences() {
-  return useQuery<HolderGroupPreferences, BccApiError>({
-    queryKey: HOLDER_GROUPS_PREFS_QUERY_KEY,
-    queryFn: ({ signal }) => getHolderGroupPreferences(signal),
-    staleTime: 30_000,
-  });
+  return useQuery<HolderGroupPreferences, BccApiError>(holderGroupPreferencesQueryOptions);
+}
+
+/**
+ * Starts the auto-join preference read on mount, without subscribing the
+ * caller: the trigger is the page itself. CommunitiesList calls it
+ * so the read runs alongside the holder list: the toggle that reads it
+ * mounts only once the list has answered, so on its own the read began a
+ * whole round trip later. A read already under way is shared, and a fresh
+ * answer is reused, not repeated.
+ *
+ * A prefetch, not an unread useQuery: an observer whose result is never
+ * read re-renders its component on every change (query-core's
+ * shouldNotifyListeners with no tracked props), which would re-render the
+ * whole list on each toggle. In an effect, so it never runs on the server.
+ */
+export function usePrefetchHolderGroupPreferences(): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    void queryClient.prefetchQuery(holderGroupPreferencesQueryOptions);
+  }, [queryClient]);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -100,6 +129,7 @@ export function useJoinHolderGroupMutation(
     onSuccess: (data, groupId) => {
       // Re-bucket: eligible → joined.
       void queryClient.invalidateQueries({ queryKey: HOLDER_GROUPS_QUERY_KEY });
+      invalidateGroupContent(queryClient, groupId);
       callerOnSuccess?.(data, groupId);
     },
     ...rest,
@@ -122,6 +152,7 @@ export function useLeaveHolderGroupMutation(
     onSuccess: (data, groupId) => {
       // Re-bucket: joined → opted_out.
       void queryClient.invalidateQueries({ queryKey: HOLDER_GROUPS_QUERY_KEY });
+      invalidateGroupContent(queryClient, groupId);
       callerOnSuccess?.(data, groupId);
     },
     ...rest,

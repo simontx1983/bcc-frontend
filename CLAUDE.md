@@ -36,7 +36,8 @@ contracts, copy or terminology in the name of visual consistency.
 
 Flat, bordered, dense and micro-typographic. Separation comes from 1px and dashed
 lines, not elevation — there are ~16 `shadow-*` utilities in the entire app.
-Corners are tight (`rounded-sm` / `rounded-full`). Type does the heavy lifting:
+Corners follow the rounded `--bcc-radius-*` scale (10px controls, 16px surfaces;
+doctrine §5.5). Type does the heavy lifting:
 uppercase wide-tracked mono labels, stencil headings and controls, serif prose.
 
 ### Typography — three faces, three jobs
@@ -118,10 +119,17 @@ sitting on the app rather than as part of it.
 
 ### Structure, spacing, radii, shadows
 
-- 1px borders are the primary divider; `border-dashed` is a real motif (see
-  [`PageHero`](src/components/layout/PageHero.tsx), whose hero frame is a dashed box).
-- Radii: `rounded-sm` (2px) and `rounded-full` are the working scale. Larger radii
-  appear only on a few deliberately soft objects. Don't round things to "modernize".
+- 1px borders are the primary divider; `border-dashed` is a real motif, as a
+  rule on a `-t` / `-b` edge (see
+  [`CaseFileChrome`](src/components/disputes/CaseFileChrome.tsx)).
+- Radii come from the `--bcc-radius-*` scale through the shared classes: 10px
+  controls (`.bcc-btn`, menus, and every input, textarea and select via
+  `components/ui/field-classes.ts`), 16px surfaces (`.bcc-panel`, `.bcc-widget`,
+  cards), 24px the auth card and sign-out modal, and fully round for small chips
+  (filter, rank, tag and status chips). Doctrine §5.5; the project owner kept the
+  rounded corners (2026-12-02) and approved this one rule for every page
+  (2026-12-17). Don't invent an off-scale radius, and don't put a square corner on
+  a control, chip or surface.
 - **Shadows are close to absent.** If you're reaching for one to separate two
   elements, use a border. `.bcc-paper` and the trading card carry their own
   because they're physical objects.
@@ -129,20 +137,25 @@ sitting on the app rather than as part of it.
   `gap-4`/`gap-6` between blocks); `px-3 py-1.5` chips, `px-4 py-2` standard;
   `p-5`/`p-6` panels, `p-8` centered empty states; `mt-1/2/3` within a block,
   `mt-4/6` between; `pb-24` on wide pages to clear the mobile nav.
-- **Don't reach for `rounded-bcc-*` or `shadow-bcc-*`** — those Tailwind aliases
-  have zero consumers. Same for the several zero-consumer `.bcc-*` classes listed
-  in doctrine §5.13.4. Dead CSS is not the standard.
+- Inside components, use `rounded-bcc-md` (10px), `rounded-bcc-lg` (16px) or
+  `rounded-full` (chips) when no shared class fits. **Don't reach for the other
+  `rounded-bcc-*` aliases or for `shadow-bcc-*`**: they have zero consumers. Same
+  for the several zero-consumer `.bcc-*` classes listed in doctrine §5.13.4. Dead
+  CSS is not the standard.
 
 ### Layout
 
 - Three-column app shell; fixed viewport height, `body` scroll locked, each
   column scrolls independently. Center column caps reading width at 680px.
 - **`.bcc-page-wide`** is the sanctioned escape hatch for grid pages
-  (`/members`, `/directory`, `/communities`, `/validators`, `/mentors`,
+  (`/members`, `/members/mentors`, `/explore` and its tabs, `/communities`,
   `/watching`); the page then owns its cap — `max-w-[1560px]` grids,
   `max-w-[1440px]` hero pages, with `px-4 sm:px-7`.
-- [`PageHero`](src/components/layout/PageHero.tsx) is the hero grammar for every
-  profile-style and group-style page. Compose it; don't hand-roll a parallel hero.
+- [`DetailLayout`](src/components/detail/DetailLayout.tsx) (`DetailPage` ·
+  `DetailHeader` · `DetailBody` · `SideBlock`) is the one layout for detail pages:
+  validator, project, creator, community and Hall today; the member profile
+  moves next (Site Structure A §12). Compose it; don't hand-roll a parallel
+  header. (It replaced the old `PageHero` hero card, now deleted.)
 - Layering, established: MobileNav 200 · header 200 CSS / 300 in `SiteHeader` ·
   offcanvas scrim 390 / panel 400 · hovercard 500 · `Dialog` 550 · tour 4000.
 
@@ -218,7 +231,7 @@ app-chrome density rules into them. Extend each on its own terms.
    [`Dialog`](src/components/ui/Dialog.tsx) (focus trap, ESC, focus return,
    scroll lock, body portal, bottom-sheet on phones / centered `md+`),
    `Skeleton` / `Spinner` / `LoadFailure`, `FilterChipRow`, `PagerNav`,
-   `Lightbox`, `VerifiedBadge`, `PageHero`; and the classes `.bcc-panel`,
+   `Lightbox`, `VerifiedBadge`, `DetailLayout`; and the classes `.bcc-panel`,
    `.bcc-paper` / `.bcc-paper-head`, `.bcc-widget`, `.bcc-btn` (+ `-primary` /
    `-outline` / `-ghost` / `-icon` / `-sm` / `-lg`), `.bcc-tab`, `.bcc-nav-item`,
    `.bcc-mono`, `.bcc-stencil`, `.bcc-avatar-*`, `.bcc-rank-chip`,
@@ -291,8 +304,8 @@ surface families, same vocabulary, not a separate mobile style.
 - For multi-step features, write a plan and confirm before implementing
 - Never commit, push, or open a PR unless explicitly told to that turn — make the change and stop
 - **Attempt backend work too.** A change in `bcc-trust` / `bcc-core` is in scope, not
-  automatically Phillip's. Stop and raise it only when the blast radius is genuinely wide
+  automatically the project owner's. Stop and raise it only when the blast radius is genuinely wide
   or the change is behaviour-critical (live capability/permission data, vote weighting,
-  rate limiting, migrations over existing user rows) — then present the call and let Tia
+  rate limiting, migrations over existing user rows) — then present the call and let the second engineer
   decide whether to proceed or hand it over. `php -l` every file touched; local PHPStan
   and PHPUnit can't run here (`composer install` doesn't resolve), so CI is the real gate

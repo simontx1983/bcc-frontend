@@ -11,10 +11,16 @@
  * `enabled` defaults to true — the directory always wants live data
  * the moment it mounts. Pass `false` to suspend (e.g. while a user
  * is mid-edit on the search input).
+ *
+ * `keepPreviousData` is opt-in, off by default: see the option.
+ *
+ * `seed` is the server's read of the unfiltered first page, for a
+ * signed-out visitor (the right rail's newest members): see the option.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
+import { anonSeedQueryOptions, type AnonSeed } from "@/lib/api/anon-seed";
 import { getMembers } from "@/lib/api/members-endpoints";
 import type {
   BccApiError,
@@ -26,6 +32,16 @@ import type {
 const DEFAULT_PER_PAGE = 24;
 
 export const MEMBERS_QUERY_KEY_ROOT = ["members"] as const;
+
+/**
+ * The unfiltered first page as the server read it, with the page size it is
+ * for and how old the shared anonymous copy is (`lib/api/anon-seed`):
+ * staleness counts from when the copy was read, not from when the page
+ * opened, and the browser trusts it for the copy's window (60 s).
+ */
+export interface MembersSeed extends AnonSeed<MembersResponse> {
+  perPage: number;
+}
 
 export interface UseMembersOptions {
   page?: number;
@@ -41,6 +57,19 @@ export interface UseMembersOptions {
   /** §21.4 — restrict to actively listed mentors (see MembersQueryParams). */
   mentors?: boolean;
   enabled?: boolean;
+  /** Keep the last result on screen while a new key loads (TanStack v5
+   *  `placeholderData: keepPreviousData`): the query reports success with
+   *  the old rows and `isPlaceholderData` until the new ones land. For the
+   *  /members directory, where each debounced keystroke or filter click is
+   *  a new key. Off by default: the hook is shared with surfaces (mention
+   *  picker, DM recipient search, sidebar) whose own states were written
+   *  for a pending query, and a failed fetch still carries no data. */
+  keepPreviousData?: boolean;
+  /** The server's anonymous read of the unfiltered first page. Applied only
+   *  to that exact listing (page 1 of `seed.perPage`, no search or filter);
+   *  any other key loads in the browser. `/members` answers per viewer, so
+   *  pass a seed only for a signed-out visitor. */
+  seed?: MembersSeed | undefined;
 }
 
 export function useMembers(options: UseMembersOptions = {}) {
@@ -54,6 +83,16 @@ export function useMembers(options: UseMembersOptions = {}) {
   const verifiedKey = verified.join(",");
   const mentors = options.mentors === true;
   const enabled = options.enabled ?? true;
+  const seed =
+    options.seed !== undefined &&
+    page === 1 &&
+    perPage === options.seed.perPage &&
+    q === "" &&
+    type === null &&
+    verifiedKey === "" &&
+    !mentors
+      ? options.seed
+      : undefined;
 
   return useQuery<MembersResponse, BccApiError>({
     queryKey: [
@@ -69,5 +108,9 @@ export function useMembers(options: UseMembersOptions = {}) {
       getMembers({ page, perPage, q, type, verified, mentors }, signal),
     enabled,
     staleTime: 30_000,
+    ...(options.keepPreviousData === true
+      ? { placeholderData: keepPreviousData }
+      : {}),
+    ...anonSeedQueryOptions(seed),
   });
 }

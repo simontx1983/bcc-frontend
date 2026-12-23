@@ -27,6 +27,13 @@ const COLORS: Record<PasswordStrength, string> = {
   4: "var(--bcc-success)",
 };
 
+/**
+ * The label's colour: the bar's, except "Good". The bright accent is about
+ * 2.4:1 as text on a light card (UI audit B-03), so its label reads in the
+ * text-safe accent; the bar keeps the bright one.
+ */
+const LABEL_COLORS: Record<PasswordStrength, string> = { ...COLORS, 3: "var(--bcc-accent-text)" };
+
 export function scorePasswordStrength(password: string): PasswordStrength {
   if (password.length < 8) return 0;
   let points = 1; // meets the 8-char minimum
@@ -60,7 +67,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
       </div>
       <span
         className="bcc-auth-hint"
-        style={{ color, marginTop: 3, display: "block" }}
+        style={{ color: LABEL_COLORS[score], marginTop: 3, display: "block" }}
         aria-live="polite"
       >
         {LABELS[score]}

@@ -1,5 +1,5 @@
 /**
- * A failed LOAD MORE or REFRESH must not erase the discussion or the bar.
+ * A failed LOAD MORE or REFRESH must not erase the discussion or the section.
  *
  * Driven through a REAL QueryClient with the endpoints mocked, so the
  * flags under test are the ones TanStack actually produces rather than a
@@ -11,8 +11,8 @@
  *   - AnnouncementComments after a failed LOAD MORE → every comment AND
  *     the composer (with whatever the viewer had typed) replaced by an
  *     error;
- *   - AnnouncementBar after a failed refresh → the showing announcement
- *     replaced by an error.
+ *   - the latest announcements after a failed refresh → replaced by an
+ *     error.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -40,21 +40,28 @@ vi.mock("@/components/identity/Avatar", () => ({
 
 const listAnnouncementComments = vi.fn();
 const getAnnouncementRotator = vi.fn();
+const listAnnouncements = vi.fn();
 vi.mock("@/lib/api/announcement-endpoints", async (orig) => {
   const actual = await orig<typeof AnnouncementEndpoints>();
   return {
     ...actual,
     listAnnouncementComments: (...a: unknown[]) => listAnnouncementComments(...a),
     getAnnouncementRotator: (...a: unknown[]) => getAnnouncementRotator(...a),
+    listAnnouncements: (...a: unknown[]) => listAnnouncements(...a),
   };
 });
 
 const { AnnouncementComments } = await import(
   "@/components/announcements/AnnouncementComments"
 );
-const { AnnouncementBar } = await import("@/components/announcements/AnnouncementBar");
-const { LIVE_COMMENT, PUBLISHED_ANNOUNCEMENT, announcementListResponse, commentsResponse } =
-  await import("@/lib/announcements/fixtures");
+const { AnnouncementsSection } = await import("@/components/announcements/AnnouncementsSection");
+const {
+  LIVE_COMMENT,
+  PUBLISHED_ANNOUNCEMENT,
+  VISITOR_CAPABILITIES,
+  announcementListResponse,
+  commentsResponse,
+} = await import("@/lib/announcements/fixtures");
 const LIVE_BODY = LIVE_COMMENT.is_removed ? "" : LIVE_COMMENT.body;
 
 const unavailable = () => new BccApiError("bcc_unavailable", "raw server text", 503, null);
@@ -166,45 +173,53 @@ describe("AnnouncementComments", () => {
   });
 });
 
-describe("AnnouncementBar", () => {
-  function renderBar() {
+describe("AnnouncementsSection", () => {
+  beforeEach(() => listAnnouncements.mockResolvedValue(announcementListResponse([])));
+
+  function renderSection() {
     return render(
       <QueryClientProvider client={client}>
-        <AnnouncementBar pageId={1842} featureEnabled />
+        <AnnouncementsSection
+          pageId={1842}
+          validatorName="Blacksmith Node"
+          capabilities={VISITOR_CAPABILITIES}
+          hasAny
+        />
       </QueryClientProvider>,
     );
   }
 
-  it("a failed REFRESH keeps the showing announcement, quietly", async () => {
+  it("a failed REFRESH keeps the announcements showing, quietly", async () => {
     getAnnouncementRotator.mockResolvedValueOnce(announcementListResponse([PUBLISHED_ANNOUNCEMENT]));
-    renderBar();
-    await screen.findByTestId("announcement-bar");
+    renderSection();
+    await screen.findByText(PUBLISHED_ANNOUNCEMENT.title);
 
     getAnnouncementRotator.mockRejectedValue(unavailable());
     await refreshAll();
 
-    expect(screen.getByTestId("announcement-bar")).toBeInTheDocument();
     expect(screen.getByText(PUBLISHED_ANNOUNCEMENT.title)).toBeInTheDocument();
     // Supplementary surface (the DiscoverPanel rule): no alert of its own.
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("a FIRST-load failure still shows the error state", async () => {
+  it("a FIRST-load failure still shows the error state, with a Retry", async () => {
     getAnnouncementRotator.mockRejectedValue(unavailable());
-    renderBar();
+    renderSection();
     await screen.findByRole("alert");
-    expect(screen.queryByTestId("announcement-bar")).toBeNull();
+    expect(screen.queryByTestId("announcement-row")).toBeNull();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
 
-  it("a REFUSED refresh is not kept: the server said no", async () => {
+  it("a REFUSED refresh is not kept: the server said no, so no Retry either", async () => {
     getAnnouncementRotator.mockResolvedValueOnce(announcementListResponse([PUBLISHED_ANNOUNCEMENT]));
-    renderBar();
-    await screen.findByTestId("announcement-bar");
+    renderSection();
+    await screen.findByText(PUBLISHED_ANNOUNCEMENT.title);
 
     getAnnouncementRotator.mockRejectedValue(forbidden());
     await refreshAll();
 
     await screen.findByRole("alert");
-    expect(screen.queryByTestId("announcement-bar")).toBeNull();
+    expect(screen.queryByText(PUBLISHED_ANNOUNCEMENT.title)).toBeNull();
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
   });
 });

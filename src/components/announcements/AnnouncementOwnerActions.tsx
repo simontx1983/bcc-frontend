@@ -24,6 +24,7 @@
  * check at the call site is what actually holds.
  */
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { isAllowed, reasonCode } from "@/lib/permissions";
 import type { Announcement } from "@/lib/api/types";
 
@@ -34,6 +35,8 @@ export function pinDeniedCopy(reason: string | null): string {
       return "Archived announcements can't be pinned.";
     case "announcement_not_published":
       return "Only published announcements can be pinned.";
+    case "announcement_moderation_hidden":
+      return "A moderator hid this announcement, so it can't be pinned.";
     case "not_claimer":
       return "You're not the verified operator of this validator.";
     default:
@@ -70,8 +73,7 @@ export function AnnouncementOwnerActions({
       disabled={!canPin || pending}
       title={canPin ? undefined : pinDeniedCopy(deniedReason)}
       aria-describedby={canPin ? undefined : `pin-denied-${announcement.id}`}
-      className="bcc-mono rounded-sm border border-cardstock-edge px-3 py-2 text-ink disabled:cursor-not-allowed disabled:opacity-50"
-      style={{ minHeight: "44px", fontSize: "11px" }}
+      className={BUTTON_ROLE.quiet}
       data-testid={`announcement-pin-${announcement.id}`}
     >
       {announcement.is_pinned ? "UNPIN" : "PIN"}

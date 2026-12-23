@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Unblocking the only row on page 2+ refetches an empty page. BlocksList
- * rendered that as the "NONE ON FILE" empty state — which also unmounts
+ * rendered that as the empty state — which also unmounts
  * the pager — so the user was stranded away from page 1 and told they
  * had blocked nobody. It must step back to the last real page instead.
  */
@@ -52,15 +52,17 @@ vi.mock("@/hooks/useBlocks", () => ({
     };
   },
   useUnblockUser: () => ({
-    mutate: (_id: number, opts: { onSettled?: () => void }) => {
-      // Server accepted the unblock (async, like the real mutation); the
-      // trailing page is now empty.
-      setTimeout(() => {
-        store.pages[2] = [];
-        store.totalPages = 1;
-        opts.onSettled?.();
-      }, 0);
-    },
+    // Server accepted the unblock (async, like the real mutation); the
+    // trailing page is now empty. BlocksList calls mutateAsync and
+    // re-renders when that call settles (F-446).
+    mutateAsync: (id: number) =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          store.pages[2] = [];
+          store.totalPages = 1;
+          resolve({ ok: true, user_id: id, removed: true });
+        }, 0);
+      }),
     isPending: false,
   }),
 }));
@@ -82,12 +84,12 @@ describe("BlocksList page overflow", () => {
     expect(view.getByText("User 2")).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(view.getByRole("button", { name: "UNBLOCK" }));
+      fireEvent.click(view.getByRole("button", { name: "Unblock User 2" }));
       await new Promise((resolve) => setTimeout(resolve, 5));
     });
 
     await waitFor(() => expect(view.getByText("User 1")).toBeInTheDocument());
-    expect(view.queryByText("NONE ON FILE")).toBeNull();
+    expect(view.queryByText(/blocked anyone/)).toBeNull();
   });
 
   it("control: a genuinely empty page 1 still shows the empty state", () => {
@@ -95,6 +97,6 @@ describe("BlocksList page overflow", () => {
     store.totalPages = 0;
     const { container } = render(<BlocksList />);
 
-    expect(within(container).getByText("NONE ON FILE")).toBeInTheDocument();
+    expect(within(container).getByText(/blocked anyone/)).toBeInTheDocument();
   });
 });

@@ -29,10 +29,50 @@
  */
 
 import type { UseInfiniteQueryResult, InfiniteData } from "@tanstack/react-query";
+import type { Route } from "next";
+import Link from "next/link";
+import type { MouseEvent } from "react";
 
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
-import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
+
+/** Shown while a throttled first load waits to retry (bcc-trust #716). */
+export const DIRECTORY_THROTTLED_COPY = "Lots of searches right now. Trying again in a moment…";
+
+/**
+ * Is a throttled first load waiting to retry? useDirectory retries a 429
+ * after a pause instead of failing; this is what the notice keys on.
+ */
+export function isDirectoryThrottled(
+  query: Pick<UseInfiniteQueryResult<unknown, unknown>, "isLoading" | "failureReason">,
+): boolean {
+  return query.isLoading && isCode(query.failureReason, "bcc_rate_limited");
+}
+
+/**
+ * The throttle notice. ALWAYS mounted, empty and visually hidden when idle:
+ * a live region inserted already holding its text is often not read
+ * (NVDA/Chrome, VoiceOver), so the text arrives in a region that exists.
+ * The parent renders it outside DirectoryGrid's branches so a switch
+ * between loading, loaded and failed never remounts it.
+ */
+export function DirectoryThrottleNotice({ throttled }: { throttled: boolean }) {
+  return (
+    <p
+      role="status"
+      className={
+        throttled
+          ? "bcc-mono mb-3 text-center text-[11px] tracking-[0.12em] text-bcc-text-secondary"
+          : "sr-only"
+      }
+    >
+      {throttled ? DIRECTORY_THROTTLED_COPY : ""}
+    </p>
+  );
+}
+import { SearchEverywhereLink } from "@/components/search/SearchEverywhereLink";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import type {
   BccApiError,
@@ -42,9 +82,18 @@ import type {
 
 interface Props {
   query: UseInfiniteQueryResult<InfiniteData<CardsListResponse>, BccApiError>;
+  /** The active search, if any: an empty result offers it to the global search. */
+  searchQuery?: string;
+  /**
+   * The URL of a page of this list, when its pages are URLs. LOAD MORE is
+   * then a link to the next page that a plain click handles in place, so a
+   * search engine can follow it and a visitor can open it in a new tab. A
+   * list opened past page 1 also links back one page.
+   */
+  pageHref?: (page: number) => Route;
 }
 
-export function DirectoryGrid({ query }: Props) {
+export function DirectoryGrid({ query, searchQuery = "", pageHref }: Props) {
   // §γ — copy is keyed on err.code; never render err.message. This
   // component previously rendered ONE hardcoded sentence for every failure,
   // so a denial and a rate limit read identically and neither was keyed on
@@ -106,9 +155,20 @@ export function DirectoryGrid({ query }: Props) {
           Drop a tier, switch the kind, or clear the search. Plenty more
           on the floor.
         </p>
+        <SearchEverywhereLink query={searchQuery} />
       </div>
     );
   }
+
+  const firstPage = query.data?.pages[0]?.pagination.page ?? 1;
+  const lastPage = query.data?.pages.at(-1)?.pagination.page ?? 1;
+  const showMore = query.hasNextPage && !denied && !query.isFetchNextPageError;
+  const showPrevious = pageHref !== undefined && firstPage > 1;
+  const loadMoreInPlace = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!query.isFetchingNextPage) void query.fetchNextPage();
+  };
 
   return (
     <>
@@ -123,29 +183,44 @@ export function DirectoryGrid({ query }: Props) {
 
       {/* Cursor safety: while the NEXT page is failed, LOAD MORE is
           withdrawn so it cannot advance past the page that failed. */}
-      {query.isFetchNextPageError ? (
+      {query.isFetchNextPageError && (
         <div className="mt-8">
           <LoadFailure message={failureCopy} {...nextPageProps} />
         </div>
-      ) : (
-        query.hasNextPage &&
-        !denied && (
-        <div className="mt-8 flex justify-center">
-          <button
-            type="button"
-            onClick={() => void query.fetchNextPage()}
-            disabled={query.isFetchingNextPage}
-            className={
-              "bcc-stencil rounded-sm px-6 py-3 text-[12px] tracking-[0.2em] transition " +
-              (query.isFetchingNextPage
-                ? "cursor-wait bg-cardstock-deep/40 text-ink-soft/60"
-                : "bg-ink text-cardstock hover:bg-ink-soft")
-            }
-          >
-            {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
-          </button>
+      )}
+      {(showMore || showPrevious) && (
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {showPrevious && (
+            <Link href={pageHref(firstPage - 1)} rel="prev" prefetch={false} className={BUTTON_ROLE.quiet}>
+              PREVIOUS PAGE
+            </Link>
+          )}
+          {/* The quiet role (UI audit A9 phase 1b); while loading,
+              `.bcc-btn:disabled` dims it. It was an ink slab, which on the
+              dark page all but vanished (testnet audit B2). */}
+          {showMore &&
+            (pageHref !== undefined ? (
+              <Link
+                href={pageHref(lastPage + 1)}
+                rel="next"
+                prefetch={false}
+                onClick={loadMoreInPlace}
+                aria-busy={query.isFetchingNextPage || undefined}
+                className={BUTTON_ROLE.quiet}
+              >
+                {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void query.fetchNextPage()}
+                disabled={query.isFetchingNextPage}
+                className={BUTTON_ROLE.quiet}
+              >
+                {query.isFetchingNextPage ? "LOADING…" : "LOAD MORE"}
+              </button>
+            ))}
         </div>
-        )
       )}
     </>
   );

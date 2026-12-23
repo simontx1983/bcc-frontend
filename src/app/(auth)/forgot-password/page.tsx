@@ -7,11 +7,14 @@
  * guard.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { ForgotPasswordPageClient } from "@/app/(auth)/forgot-password/ForgotPasswordPageClient";
 import { authOptions } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Reset your password" };
 
 export default async function ForgotPasswordPage() {
   const session = await getServerSession(authOptions);

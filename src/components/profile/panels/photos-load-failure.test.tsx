@@ -154,11 +154,11 @@ describe("AllPhotos — initial-load failure", () => {
     });
   });
 
-  it("renders the paper failure with sanitized copy", () => {
+  it("renders the failure with sanitized copy", () => {
     render(<PhotosPanel handle="ada" />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/photos are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 
@@ -281,13 +281,13 @@ describe("AlbumsGrid — first-load failure", () => {
     });
   });
 
-  it("renders the paper failure with sanitized copy", () => {
+  it("renders the failure with sanitized copy", () => {
     render(<PhotosPanel handle="ada" isOwner />);
     openAlbumsTab();
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/albums are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 
@@ -340,7 +340,7 @@ describe("AlbumDetail — failure, header survival and album switching", () => {
     });
   });
 
-  it("renders the paper failure while keeping header and back navigation", () => {
+  it("renders the failure while keeping header and back navigation", () => {
     state.albumPhotos[11] = plain("albumPhotos", {
       isError: true,
       error: apiErr("bcc_unavailable"),
@@ -349,7 +349,7 @@ describe("AlbumDetail — failure, header survival and album switching", () => {
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/photos are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
 
     // context preserved
@@ -403,6 +403,30 @@ describe("AlbumDetail — failure, header survival and album switching", () => {
   });
 });
 
+describe("AlbumDetail — one tile per photo", () => {
+  const items = (ids: string[]) =>
+    (JSON.parse(`[${ids.map((id) => `{"id":${id},"photo_url":"","source_post":null}`).join(",")}]`)) as unknown[];
+
+  it.each([
+    ["text ids", ['"4000000000000000007"', '"4000000000000000008"']],
+    ["large numeric ids, which arrive as one number", ["4000000000000000007", "4000000000000000008"]],
+    ["small numeric ids", ["7", "8"]],
+  ])("%s give every tile its own key", (_label, ids) => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    state.activity = infinite([[photo(1)]]);
+    state.albums = plain("albums", { isSuccess: true, data: { items: [album(11, "Rigs")] } });
+    state.albumPhotos[11] = plain("albumPhotos", { isSuccess: true, data: { items: items(ids) } });
+
+    render(<PhotosPanel handle="ada" />);
+    openAlbumsTab();
+    fireEvent.click(screen.getByRole("button", { name: /rigs/i }));
+
+    expect(screen.getAllByText("UNAVAILABLE")).toHaveLength(2);
+    expect(consoleError.mock.calls.filter(([message]) => String(message).includes("same key"))).toEqual([]);
+    consoleError.mockRestore();
+  });
+});
+
 // ── refetch failures (retained data + failed refresh) ─────────────────
 //
 // Reachable on all three: USER_ACTIVITY is invalidated by Composer,
@@ -425,11 +449,11 @@ describe("AllPhotos — failed REFRESH of loaded pages", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("shows a sanitized paper recovery control", () => {
+  it("shows a sanitized recovery control", () => {
     render(<PhotosPanel handle="ada" />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/photos are temporarily unavailable/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("--bcc-text-secondary");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
   });
 

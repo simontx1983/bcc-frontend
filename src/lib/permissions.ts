@@ -124,3 +124,38 @@ export function reasonCode(permissions: unknown, capability: string): string | n
   }
   return code;
 }
+
+/**
+ * The denial reasons whose way forward is signing in. Page cards send
+ * `signin_required`; other surfaces use `auth_required`.
+ */
+export const SIGN_IN_REASON_CODES: ReadonlySet<string> = new Set(["signin_required", "auth_required"]);
+
+/** True when a capability is denied only because the viewer is signed out. */
+export function isSignInGate(permissions: unknown, capability: string): boolean {
+  const code = reasonCode(permissions, capability);
+  return code !== null && SIGN_IN_REASON_CODES.has(code);
+}
+
+/** A single permission as a screen uses it: may the viewer act, and if not, why. */
+export interface PermissionView {
+  allowed: boolean;
+  /** Server copy explaining a LOCKED refusal; null when simply not offered. */
+  hint: string | null;
+}
+
+/**
+ * Read ONE canonical `{allowed, unlock_hint, reason_code}` permission.
+ * Only `allowed: true` allows. A refused entry with a non-blank `unlock_hint`
+ * is LOCKED and must be explained (§N7: shown with its hint, never silently
+ * hidden); a refusal with no hint is simply not offered. `reason_code` is
+ * never branched on. Unlike {@link unlockHint}, a whitespace-only hint
+ * counts as none.
+ */
+export function readPermission(value: unknown): PermissionView {
+  if (value === null || typeof value !== "object") return { allowed: false, hint: null };
+  const entry = value as { allowed?: unknown; unlock_hint?: unknown };
+  if (entry.allowed === true) return { allowed: true, hint: null };
+  const hint = typeof entry.unlock_hint === "string" && entry.unlock_hint.trim() !== "" ? entry.unlock_hint : null;
+  return { allowed: false, hint };
+}

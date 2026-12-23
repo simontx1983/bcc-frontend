@@ -80,9 +80,15 @@ vi.mock("@/hooks/useBlocks", () => ({
 vi.mock("@/hooks/useHolderGroups", () => ({
   useMyHolderGroups: () => failed("bcc_unavailable", "holderGroups"),
   useHolderGroupPreferences: () => ({ data: undefined, isPending: false }),
+  usePrefetchHolderGroupPreferences: () => {},
   useUpdateHolderGroupPreferences: () => idleMutation,
   useJoinHolderGroupMutation: () => idleMutation,
   useLeaveHolderGroupMutation: () => idleMutation,
+}));
+// HolderLeaveConfirm.tsx also binds the delegator leave (F-244 item 1);
+// keep its endpoint chain out the same way.
+vi.mock("@/hooks/useValidatorGroups", () => ({
+  useLeaveValidatorGroupMutation: () => idleMutation,
 }));
 vi.mock("@/hooks/useMessagesPrefs", () => ({
   useMessagesPrefs: () => failed(state.messagesPrefsCode, "messagesPrefs"),
@@ -122,6 +128,7 @@ vi.mock("@/hooks/usePushSubscription", () => ({
     events: {},
     enable: idleMutation,
     disable: idleMutation,
+    removeThisDevice: idleMutation,
   }),
 }));
 
@@ -224,7 +231,8 @@ const CASES: Case[] = [
     name: "ProfilePrefsSection",
     ui: <ProfilePrefsSection />,
     owns: "profilePrefs",
-    message: /./,
+    // The default code here is bcc_unavailable, which has its own line.
+    message: /profile preferences aren't available right now\. try again/i,
   },
   {
     name: "NotificationPrefsForm",
@@ -298,6 +306,17 @@ describe("terminal reads get no Retry — the other two gated files", () => {
     state.profilePrefsCode = "bcc_peepso_unavailable";
     render(<ProfilePrefsSection />);
 
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(refetch.profilePrefs).toHaveBeenCalledTimes(1);
+  });
+
+  it("ProfilePrefsSection: bcc_unavailable has its own line, not the generic fallback, and offers Retry", () => {
+    state.profilePrefsCode = "bcc_unavailable";
+    render(<ProfilePrefsSection />);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Profile preferences aren't available right now. Try again.");
+    expect(alert).not.toHaveTextContent(/something went wrong/i);
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(refetch.profilePrefs).toHaveBeenCalledTimes(1);
   });

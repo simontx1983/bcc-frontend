@@ -10,12 +10,9 @@
  *   - POST /nft-selections           → add a selection
  *   - DELETE /nft-selections         → remove a selection
  *   - POST /nft-selections/reorder   → set new display order
- *
- * Deferred — backend exists, no frontend consumer yet:
- *   - POST /nft-selections/refresh  → explicit force re-fetch on-chain
- *     (the picker uses `GET /picker?force=1` instead; this POST is
- *     reserved for non-picker contexts like a future wallets-section
- *     refresh button).
+ *   - POST /nft-selections/refresh   → explicit force re-fetch on-chain
+ *     (the wallets-section "Refresh holdings" button; the picker uses
+ *     `GET /picker?force=1` instead because it is already open)
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
@@ -99,5 +96,17 @@ export function reorderNftSelections(
   return bccFetchAsClient<NftReorderResponse>("nft-selections/reorder", {
     method: "POST",
     body: { ordered_ids: orderedIds },
+  });
+}
+
+/**
+ * POST /nft-selections/refresh. Force re-fetches the viewer's on-chain
+ * holdings and answers with the post-refresh picker snapshot (the same
+ * shape as GET /picker). Throttled to 3 per 60s per user (429
+ * `bcc_rate_limited`).
+ */
+export function refreshNftHoldings(): Promise<NftPickerResponse> {
+  return bccFetchAsClient<NftPickerResponse>("nft-selections/refresh", {
+    method: "POST",
   });
 }

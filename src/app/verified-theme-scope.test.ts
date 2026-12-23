@@ -255,8 +255,8 @@ describe("verified as a solid background — inverse text on top", () => {
  * asserted in `vouch-semantic-neutral.test.ts` instead.
  */
 const DECORATIVE_BORDER_SITES: ReadonlyArray<readonly [string, string]> = [
-  ["src/app/(main)/(app)/halls/page.tsx", "0.32"],
   ["src/components/cards/CardFrontFace.tsx", "0.32"],
+  ["src/components/communities/HallsTabPanel.tsx", "0.32"],
   ["src/components/disputes/CaseHeader.tsx", "0.32"],
   ["src/components/disputes/MyDisputesList.tsx", "0.32"],
   ["src/components/groups/GroupMembershipStrip.tsx", "0.32"],
@@ -338,7 +338,11 @@ describe("the load-bearing border is NOT covered by that ruling", () => {
   it("the active pill flips its foreground with the theme", () => {
     const on = /\.bcc-card-pill-on\s*\{[^}]*\}/.exec(CSS)?.[0] ?? "";
     expect(on).toContain("background: var(--pill-color, var(--bcc-accent))");
-    expect(on).toContain("color: var(--bcc-text-inverse)");
+    // UI audit B-03: the foreground is --pill-on. CardActionBar sets it to the
+    // theme inverse for a verified pill (so it still flips with the theme) and
+    // to --bcc-on-accent for the accent fill, where the inverse was white on
+    // light cyan at 2.39:1. The inverse stays the fallback.
+    expect(on).toContain("color: var(--pill-on, var(--bcc-text-inverse))");
   });
 });
 

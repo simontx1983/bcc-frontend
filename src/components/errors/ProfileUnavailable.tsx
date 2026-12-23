@@ -38,6 +38,13 @@
  * ⚠ The recovery is a RELOAD, not a retry, and is labelled as one. It
  * may cost unsaved in-memory work; see the comment on the control.
  *
+ * ## The third state: `private`
+ *
+ * `bcc_forbidden` with `error.data.reason === "profile_private"` (contract
+ * v1.91) is the OWNER's choice, not a failure: it renders the shared calm
+ * `ProfilePrivateNotice` (role="status", no alert, no error colour) and,
+ * like `denied`, no recovery control. The exits stay.
+ *
  * ## What it must never say, and never show
  *
  * - Not "this member doesn't exist". A read that failed tells us nothing
@@ -52,19 +59,20 @@
 import Link from "next/link";
 import type { Route } from "next";
 
+import { ReloadControl } from "@/components/errors/ReloadControl";
+import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 
 /**
  * `denied` — the server answered, and the answer was "no". Terminal.
+ * `private` — the owner's profile visibility does not admit this viewer.
+ * Terminal, and not an error.
  * `temporary` — the read did not complete, or completed with a status we
  * cannot interpret as a decision. Retrying may work.
  */
-export type ProfileUnavailableReason = "denied" | "temporary";
+export type ProfileUnavailableReason = "denied" | "private" | "temporary";
 
-/** Ties the warning to the button for assistive technology. */
-const WARNING_ID = "profile-reload-warning";
-
-const COPY: Record<ProfileUnavailableReason, string> = {
+const COPY: Record<Exclude<ProfileUnavailableReason, "private">, string> = {
   // Deliberately without "right now" / "shortly": those words promise a
   // later success this state cannot deliver. Says nothing about whether
   // the profile exists.
@@ -81,8 +89,8 @@ export function ProfileUnavailable({
 }: {
   reason: ProfileUnavailableReason;
   /**
-   * Only honoured for `reason="temporary"`. Passing it with `"denied"`
-   * is ignored on purpose — see the docblock.
+   * Only honoured for `reason="temporary"`. Passing it with `"denied"` or
+   * `"private"` is ignored on purpose — see the docblock.
    */
   onRetry?: (() => void) | undefined;
   /**
@@ -93,8 +101,6 @@ export function ProfileUnavailable({
    */
   isBusy?: boolean;
 }) {
-  const canReload = reason === "temporary" && onRetry !== undefined;
-
   return (
     <section
       className="mx-auto max-w-xl px-4 py-10 text-center"
@@ -107,49 +113,23 @@ export function ProfileUnavailable({
         attached to it — neither of which that component's closed
         `retryLabel` inventory is meant to carry.
       */}
-      <LoadFailure message={COPY[reason]} />
+      {reason === "private" ? (
+        <ProfilePrivateNotice />
+      ) : (
+        <LoadFailure message={COPY[reason]} />
+      )}
       {/*
-        The recovery action, named for what it may actually do.
-
-        It was labelled "Retry", which implied a soft refresh that keeps
-        the page as it is. Measured against a recording API stub with the
-        RSC transport aborted, pressing it produced ONE HARD DOCUMENT LOAD:
-        a `window`-scoped sentinel — same lifetime as React state — was
-        destroyed, while `localStorage` (including `bcc.blog.draft.*`) and
-        `sessionStorage` survived. `router.refresh()` is a soft refresh
-        when the transport is healthy and is NOT one when it is not, and
-        the control cannot tell which it will be before it runs.
-
-        So it says "reload", and it says what a reload can cost BEFORE it
-        is pressed rather than after. The warning is wired with
-        `aria-describedby`, so it is read as part of the button rather
-        than being a line of text a screen-reader user may never reach.
+        The recovery action, named for what it may actually do ("reload",
+        not "retry"), with its warning read BEFORE it is pressed. Why, with
+        the measurement: `ReloadControl`'s docblock.
       */}
-      {canReload && (
-        <div className="mt-1">
-          <p
-            id={WARNING_ID}
-            className="bcc-mono mb-3 text-[12px] leading-relaxed text-[var(--bcc-text-secondary)]"
-            data-testid="profile-reload-warning"
-          >
-            Reloading may discard anything you haven&rsquo;t saved on this page.
-          </p>
-          <button
-            type="button"
-            onClick={onRetry}
-            aria-describedby={WARNING_ID}
-            aria-busy={isBusy || undefined}
-            data-testid="profile-reload-action"
-            className="bcc-btn bcc-btn-sm bcc-btn-outline"
-          >
-            Reload this page
-          </button>
-        </div>
+      {reason === "temporary" && onRetry !== undefined && (
+        <ReloadControl onReload={onRetry} isBusy={isBusy} testIdPrefix="profile" />
       )}
 
       {/* The "real exit" the LoadFailure docblock asks for, and the way
           out that costs nothing: leaving the page cannot discard work the
-          reload might. Present in BOTH states. */}
+          reload might. Present in EVERY state. */}
       <nav
         className="mt-2 flex flex-wrap items-center justify-center gap-3"
         aria-label="Where to go instead"

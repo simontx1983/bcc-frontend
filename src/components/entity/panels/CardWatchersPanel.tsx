@@ -26,6 +26,7 @@ import type { Route } from "next";
 
 import { CardGrid } from "@/components/cards/CardGrid";
 import { Avatar } from "@/components/identity/Avatar";
+import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { CARD_WATCHERS_QUERY_KEY_ROOT, useCardWatchers } from "@/hooks/useCardTabs";
 import {
   shouldWithdrawOnDenial,
@@ -33,15 +34,21 @@ import {
   useReportDenial,
 } from "@/lib/api/resource-denial";
 import { dedupeById } from "@/lib/pagination";
-import { LoadFailure } from "@/components/ui/LoadFailure";
+import {
+  ProfileReadFailure,
+  type PrivateNoticeCopy,
+} from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { Card, EntityCardKind } from "@/lib/api/types";
+import { displayHandle } from "@/lib/format";
 
 interface CardWatchersPanelProps {
   kind: EntityCardKind;
   cardId: number;
   cardName: string;
   isClaimed: boolean;
+  /** Nobody can ever claim this page (a stopped network): promise no operator. */
+  noOperator?: boolean;
 }
 
 type RosterView = "list" | "grid";
@@ -60,6 +67,18 @@ function readStoredView(): RosterView {
 const WATCHERS_WITHDRAWN_COPY = "You can’t see who is watching this card.";
 
 /**
+ * F-26 (bcc-trust #547): the page OWNER's profile is not viewable by this
+ * viewer (private, members/friends-only or suspended), so neither is the
+ * list of who watches their page. The owner's choice, not a failure: the
+ * calm private state, never an alert, never a Retry. Worded so it holds
+ * for every one of those reasons, not just "private".
+ */
+const WATCHERS_HIDDEN_COPY: PrivateNoticeCopy = {
+  heading: "Watchers are hidden.",
+  detail: "This page’s owner keeps their profile out of view, and the watcher list with it.",
+};
+
+/**
  * The denial gate. Owns no query, so latching it unmounts the panel below
  * — which is what makes removing the cache entry safe. See
  * `lib/api/resource-denial`.
@@ -69,13 +88,13 @@ export function CardWatchersPanel(props: CardWatchersPanelProps) {
 
   if (gate.withdrawn) {
     return (
-      <article className="bcc-paper">
-        <header className="bcc-paper-head">
-          <h3 className="bcc-stencil" style={{ fontSize: "16px", letterSpacing: "0.18em" }}>
-            Watchers
-          </h3>
-        </header>
-        <LoadFailure surface="paper" message={WATCHERS_WITHDRAWN_COPY} />
+      <article className="bcc-panel">
+        <PanelTitle>Watchers</PanelTitle>
+        <ProfileReadFailure
+          error={gate.cause}
+          message={WATCHERS_WITHDRAWN_COPY}
+          privateCopy={WATCHERS_HIDDEN_COPY}
+        />
       </article>
     );
   }
@@ -88,8 +107,9 @@ function CardWatchersPanelData({
   cardId,
   cardName,
   isClaimed,
+  noOperator = false,
   onDenied,
-}: CardWatchersPanelProps & { onDenied: () => void }) {
+}: CardWatchersPanelProps & { onDenied: (cause?: unknown) => void }) {
   const [view, setView] = useState<RosterView>("list");
   useEffect(() => {
     setView(readStoredView());
@@ -106,6 +126,7 @@ function CardWatchersPanelData({
   useReportDenial(
     shouldWithdrawOnDenial(query.error, query.isRefetchError, query.data !== undefined),
     onDenied,
+    query.error,
   );
 
   // Pages in fetch order; TanStack appends only on success, so a failed LOAD
@@ -119,6 +140,9 @@ function CardWatchersPanelData({
     query.data?.pages.flatMap((p) => p.items) ?? [],
   );
   const lastPage = query.data?.pages[query.data.pages.length - 1];
+  const total = lastPage?.pagination.total ?? watchers.length;
+  const title =
+    watchers.length === 0 ? "Watchers" : `${total} ${total === 1 ? "Watcher" : "Watchers"}`;
 
   /**
    * Retry the request that FAILED, not the ones that succeeded. `refetch()`
@@ -136,28 +160,23 @@ function CardWatchersPanelData({
   };
 
   return (
-    <article className="bcc-paper">
-      <header className="bcc-paper-head">
-        <h3
-          className="bcc-stencil"
-          style={{ fontSize: "16px", letterSpacing: "0.18em" }}
-        >
-          Watchers
-        </h3>
+    <article className="bcc-panel">
+      <div className="flex items-center justify-between gap-3">
+        <PanelTitle>{title}</PanelTitle>
         <ViewToggle view={view} onChange={setView} />
-      </header>
+      </div>
 
       <Body
         isPending={query.isPending}
         isError={query.isError}
         error={query.error}
         watchers={watchers}
-        total={lastPage?.pagination.total}
         hasMore={query.hasNextPage}
         isFetchingMore={query.isFetchingNextPage}
         view={view}
         cardName={cardName}
         isClaimed={isClaimed}
+        noOperator={noOperator}
         onLoadMore={() => void query.fetchNextPage()}
         onRetry={retry}
       />
@@ -176,12 +195,12 @@ interface BodyProps {
   error: { message: string } | null;
   /** Already-flattened pages. Body READS this; it never produces it. */
   watchers: Card[];
-  total: number | undefined;
   hasMore: boolean;
   isFetchingMore: boolean;
   view: RosterView;
   cardName: string;
   isClaimed: boolean;
+  noOperator: boolean;
   /** Narrow callbacks rather than the whole query result, so the child
    *  cannot reach any other query — and, now, cannot write any state. */
   onLoadMore: () => void;
@@ -227,9 +246,10 @@ function Body(props: BodyProps) {
   // list, below, so the roster and its view toggle survive.
   if (failed && watchers.length === 0) {
     return (
-      <LoadFailure
-        surface="paper"
+      <ProfileReadFailure
+        error={props.error}
         message={failureCopy}
+        privateCopy={WATCHERS_HIDDEN_COPY}
         {...retryProps}
       />
     );
@@ -237,39 +257,33 @@ function Body(props: BodyProps) {
 
   if (props.isPending && watchers.length === 0) {
     return (
-      <div className="px-8 py-12">
-        <p className="bcc-mono text-ink-soft">Loading watchers…</p>
+      <div className="py-8 text-center">
+        <p className="bcc-mono text-bcc-text-secondary">Loading watchers…</p>
       </div>
     );
   }
 
   if (!failed && watchers.length === 0) {
     return (
-      <EmptyState
-        kicker="NO WATCHERS"
+      <PanelEmpty
         heading={`No one is watching ${cardName} yet.`}
         hint={
           isClaimed
             ? `Watchers light up once members start watching this card.`
-            : `${cardName} hasn't been claimed yet — claim anchors the page so members can pull it into their roster.`
+            : props.noOperator
+              ? null
+              : `${cardName} hasn't been claimed yet — claim anchors the page so members can pull it into their roster.`
         }
       />
     );
   }
 
   return (
-    <div className="px-5 py-5">
-      <p
-        className="bcc-mono mb-3 text-ink-soft"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        {props.total ?? watchers.length} ON FILE
-      </p>
-
+    <div className="mt-3">
       {view === "grid" ? (
         <CardGrid cards={watchers} />
       ) : (
-        <ul className="divide-y divide-ink/10 border-y border-ink/10">
+        <ul className="divide-y divide-bcc-border border-t border-bcc-border">
           {watchers.map((card) => (
             <MemberRow key={card.id} card={card} />
           ))}
@@ -280,9 +294,10 @@ function Body(props: BodyProps) {
           failing — advancing would skip the offset that failed. Retry
           refetches that same offset; paging resumes once it succeeds. */}
       {failed ? (
-        <LoadFailure
-          surface="paper"
+        <ProfileReadFailure
+          error={props.error}
           message={failureCopy}
+          privateCopy={WATCHERS_HIDDEN_COPY}
           {...retryProps}
         />
       ) : (
@@ -293,8 +308,7 @@ function Body(props: BodyProps) {
               type="button"
               onClick={props.onLoadMore}
               disabled={props.isFetchingMore}
-              className="bcc-mono inline-flex min-h-[44px] items-center justify-center border border-ink/30 bg-cardstock px-4 text-ink disabled:opacity-50"
-              style={{ fontSize: "10px", letterSpacing: "0.18em" }}
+              className={PANEL_LOAD_MORE}
             >
               LOAD MORE
             </button>
@@ -321,10 +335,8 @@ function ViewToggle({
     <div
       role="group"
       aria-label="Watcher view"
-      // `-my-3` cancels the 12px vertical padding `.bcc-paper-head` applies,
-      // so two 44x44 controls fit the strip at its existing height instead of
-      // growing it from ~43px to ~68px. The buttons stay inside the header's
-      // border box — they fill it exactly.
+      // `-my-3`: two 44x44 controls sit on the title's line without making
+      // the title row 44px tall.
       className="bcc-mono -my-3 flex items-center gap-1"
       style={{ fontSize: "10px", letterSpacing: "0.18em" }}
     >
@@ -333,7 +345,7 @@ function ViewToggle({
         return (
           <span key={opt.key} className="flex items-center gap-1">
             {i > 0 && (
-              <span aria-hidden className="text-cardstock-deep/60">
+              <span aria-hidden className="text-bcc-text-secondary">
                 ·
               </span>
             )}
@@ -343,7 +355,7 @@ function ViewToggle({
               aria-pressed={active}
               className={
                 "inline-flex min-h-[44px] min-w-[44px] items-center justify-center transition-colors " +
-                (active ? "text-bcc-text-safety" : "text-cardstock-deep hover:text-cardstock")
+                (active ? "text-bcc-text-safety" : "text-bcc-text-secondary hover:text-bcc-text")
               }
             >
               {opt.label.toUpperCase()}
@@ -367,11 +379,12 @@ function MemberRow({ card }: { card: Card }) {
     <li>
       <Link
         href={href}
-        className="group flex items-center gap-3 py-3 transition-colors hover:bg-ink/[0.03]"
+        className="group flex items-center gap-3 py-3 transition-colors hover:bg-bcc-surface-hover"
         aria-label={`Open ${card.name}'s profile`}
       >
         <Avatar
           avatarUrl={card.crest.image_url}
+          avatarFallbackUrl={card.crest.image_fallback_url}
           handle={card.handle}
           displayName={card.name}
           size="md"
@@ -380,20 +393,20 @@ function MemberRow({ card }: { card: Card }) {
         />
 
         <span className="min-w-0 flex-1">
-          <span className="bcc-stencil block truncate text-ink" style={{ fontSize: "16px" }}>
+          <span className="bcc-stencil block truncate text-bcc-text" style={{ fontSize: "16px" }}>
             {card.name}
           </span>
           <span
-            className="bcc-mono block truncate text-ink-soft"
+            className="bcc-mono block truncate text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
-            @{card.handle.toUpperCase()}
+            @{displayHandle(card.handle).toUpperCase()}
           </span>
         </span>
 
         {hasRank && (
           <span
-            className="bcc-mono shrink-0 border border-ink/30 bg-cardstock px-2 py-0.5 text-ink"
+            className="bcc-mono shrink-0 rounded-full border border-bcc-border bg-bcc-surface-raised px-2 py-0.5 text-bcc-text"
             style={{ fontSize: "9px", letterSpacing: "0.18em" }}
             aria-label={`Rank: ${rankLabel}`}
           >
@@ -402,38 +415,5 @@ function MemberRow({ card }: { card: Card }) {
         )}
       </Link>
     </li>
-  );
-}
-
-function EmptyState({
-  kicker,
-  heading,
-  hint,
-}: {
-  kicker: string;
-  heading: string;
-  hint: string;
-}) {
-  return (
-    <div className="px-8 py-12">
-      <p
-        className="bcc-mono mb-3 text-bcc-text-safety"
-        style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-      >
-        {kicker}
-      </p>
-      <h4
-        className="bcc-stencil text-ink"
-        style={{ fontSize: "26px", letterSpacing: "0.02em", lineHeight: 1.05 }}
-      >
-        {heading}
-      </h4>
-      <p
-        className="font-serif italic text-ink-soft"
-        style={{ fontSize: "16px", lineHeight: 1.5, maxWidth: "560px", marginTop: "10px" }}
-      >
-        {hint}
-      </p>
-    </div>
   );
 }

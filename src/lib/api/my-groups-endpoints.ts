@@ -5,16 +5,29 @@
  * use `me/holder-groups`; Halls use `me/halls`. This module is the
  * residual case for `type === "user"` / `type === "system"` groups.
  *
- * The server rejects closed/secret writes with `bcc_permission_denied`
- * + a hint pointing at PeepSo's group page (where the request-to-join
- * flow lives) — we don't replicate PeepSo's invitation machinery here.
- * Render the typed `BccApiError.message` verbatim per §A2.
+ * Closed and secret groups (F-272, v1.132): a member ASKS to join a
+ * closed group (request-join / cancel), and accepts or declines an
+ * invitation (invite/accept / decline; GET /me/group-invites lists them —
+ * the only way an invitee finds a secret group). Owners, managers and
+ * site admins decide requests and send invitations (the owner panels).
+ *
+ * F-272 errors, shared by every route (contract §4.7.3): 409 `bcc_conflict`
+ * — the row is not (or no longer) in the needed state, or "Please retry."
+ * when another membership change is in flight; 403 `bcc_permission_denied`
+ * — refused (always the generic copy: a ban and a block answer the same);
+ * 503 `bcc_unavailable` — nothing was written, retryable.
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
 import type {
   CreatePlainGroupRequest,
   CreatePlainGroupResponse,
+  GroupJoinRequestItem,
+  GroupMembershipChangeResponse,
+  GroupMembershipDecisionResponse,
+  GroupOutstandingInviteItem,
+  GroupPendingListResponse,
+  MyGroupInvitesResponse,
   JoinPlainGroupResponse,
   LeavePlainGroupResponse,
   SetGroupPostPolicyResponse,
@@ -140,5 +153,128 @@ export function setGroupPostPolicy(
   return bccFetchAsClient<SetGroupPostPolicyResponse>(
     `me/groups/${groupId}/post-policy`,
     { method: "POST", body: { public_all_members: publicAllMembers } }
+  );
+}
+
+/**
+ * POST /me/groups/:id/request-join — ask to join a CLOSED group (F-272).
+ * 200 `{ status: "requested", group_id }`. 403 within 7 days of a denied
+ * request ("You can't ask to join this community again yet."), or the
+ * generic refusal; 400 not a closed group; 409; 503.
+ */
+export function requestJoinGroup(groupId: number): Promise<GroupMembershipChangeResponse> {
+  return bccFetchAsClient<GroupMembershipChangeResponse>(`me/groups/${groupId}/request-join`, {
+    method: "POST",
+  });
+}
+
+/** POST /me/groups/:id/request-join/cancel — withdraw one's own pending request. 409 when none. */
+export function cancelJoinRequest(groupId: number): Promise<GroupMembershipChangeResponse> {
+  return bccFetchAsClient<GroupMembershipChangeResponse>(`me/groups/${groupId}/request-join/cancel`, {
+    method: "POST",
+  });
+}
+
+/** GET /me/group-invites — the caller's open invitations, newest first. 503 when unreadable. */
+export function getMyGroupInvites(
+  params: { offset?: number; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<MyGroupInvitesResponse> {
+  const search = new URLSearchParams();
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  const q = search.toString();
+  return bccFetchAsClient<MyGroupInvitesResponse>(`me/group-invites${q !== "" ? `?${q}` : ""}`, {
+    method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
+/** POST /me/groups/:id/invite/accept — become a member. 404 no pending invitation; 409; 503. */
+export function acceptGroupInvite(groupId: number): Promise<GroupMembershipChangeResponse> {
+  return bccFetchAsClient<GroupMembershipChangeResponse>(`me/groups/${groupId}/invite/accept`, {
+    method: "POST",
+  });
+}
+
+/** POST /me/groups/:id/invite/decline — nobody is notified. Same 404 / 409 as accept. */
+export function declineGroupInvite(groupId: number): Promise<GroupMembershipChangeResponse> {
+  return bccFetchAsClient<GroupMembershipChangeResponse>(`me/groups/${groupId}/invite/decline`, {
+    method: "POST",
+  });
+}
+
+// ── F-272 (b): the owner / manager / site-admin side ─────────────────
+// Every route answers 403 to anyone else and 400 on a holder group, a Hall
+// or a delegator community; the UI only mounts for viewers the group
+// detail marks as deciders.
+
+function pendingQuery(params: { offset?: number; limit?: number }): string {
+  const search = new URLSearchParams();
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  const q = search.toString();
+  return q !== "" ? `?${q}` : "";
+}
+
+/** GET /me/groups/:id/requests — pending requests, newest first. 503 when unreadable (never an empty list). */
+export function getGroupJoinRequests(
+  groupId: number,
+  params: { offset?: number; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<GroupPendingListResponse<GroupJoinRequestItem>> {
+  return bccFetchAsClient<GroupPendingListResponse<GroupJoinRequestItem>>(
+    `me/groups/${groupId}/requests${pendingQuery(params)}`,
+    { method: "GET", ...(signal !== undefined ? { signal } : {}) },
+  );
+}
+
+/** POST /me/groups/:id/requests/:user_id/approve — the requester becomes a member. 403 (incl. suspended); 409. */
+export function approveJoinRequest(groupId: number, userId: number): Promise<GroupMembershipDecisionResponse> {
+  return bccFetchAsClient<GroupMembershipDecisionResponse>(
+    `me/groups/${groupId}/requests/${userId}/approve`,
+    { method: "POST" },
+  );
+}
+
+/** POST /me/groups/:id/requests/:user_id/deny — silent; the requester may not ask again for 7 days. 409. */
+export function denyJoinRequest(groupId: number, userId: number): Promise<GroupMembershipDecisionResponse> {
+  return bccFetchAsClient<GroupMembershipDecisionResponse>(
+    `me/groups/${groupId}/requests/${userId}/deny`,
+    { method: "POST" },
+  );
+}
+
+/** GET /me/groups/:id/invites — outstanding invitations, newest first. 503 when unreadable. */
+export function getGroupInvites(
+  groupId: number,
+  params: { offset?: number; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<GroupPendingListResponse<GroupOutstandingInviteItem>> {
+  return bccFetchAsClient<GroupPendingListResponse<GroupOutstandingInviteItem>>(
+    `me/groups/${groupId}/invites${pendingQuery(params)}`,
+    { method: "GET", ...(signal !== undefined ? { signal } : {}) },
+  );
+}
+
+/**
+ * POST /me/groups/:id/invites — invite a member to a closed or secret group.
+ * 400 open group / self; 404 "Member not found." (unknown OR suspended,
+ * identical); 403 the generic "This member can't be invited."; 409 already
+ * a member / invited / has asked (approve instead); 429 the 200-open or
+ * 50-a-day cap.
+ */
+export function inviteToGroup(groupId: number, userId: number): Promise<GroupMembershipDecisionResponse> {
+  return bccFetchAsClient<GroupMembershipDecisionResponse>(`me/groups/${groupId}/invites`, {
+    method: "POST",
+    body: { user_id: userId },
+  });
+}
+
+/** POST /me/groups/:id/invites/:user_id/revoke — withdraw an outstanding invitation. 409. */
+export function revokeGroupInvite(groupId: number, userId: number): Promise<GroupMembershipDecisionResponse> {
+  return bccFetchAsClient<GroupMembershipDecisionResponse>(
+    `me/groups/${groupId}/invites/${userId}/revoke`,
+    { method: "POST" },
   );
 }

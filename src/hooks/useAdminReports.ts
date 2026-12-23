@@ -14,6 +14,7 @@
  */
 
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -28,7 +29,7 @@ import {
   resolveAdminReport,
   undoAdminReport,
 } from "@/lib/api/admin-reports-endpoints";
-import { FEED_QUERY_KEY_ROOT, HOT_FEED_QUERY_KEY } from "@/hooks/useFeed";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import type {
   BccApiError,
   ContentReportReason,
@@ -91,6 +92,12 @@ export function useAdminReports(filters: AdminReportsFilters, page: number = 1) 
     ],
     queryFn: ({ signal }) => getAdminReports(params, signal),
     staleTime: 15_000,
+    // Keep the last page on screen while a page or filter change loads,
+    // instead of dropping back to the skeleton.
+    placeholderData: keepPreviousData,
+    // Other moderators act on the same queue; show their changes when
+    // this tab regains focus (the app-wide default is off).
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -110,8 +117,8 @@ export function useResolveAdminReport(
     mutationFn: (action) => resolveAdminReport(reportId, action),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ADMIN_REPORTS_QUERY_KEY_ROOT });
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       callerOnSuccess?.(data);
     },
     ...rest,
@@ -154,8 +161,8 @@ export function useUndoAdminReport(
     mutationFn: (token) => undoAdminReport(token),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ADMIN_REPORTS_QUERY_KEY_ROOT });
+      // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      void queryClient.invalidateQueries({ queryKey: HOT_FEED_QUERY_KEY });
       callerOnSuccess?.(data);
     },
     ...rest,

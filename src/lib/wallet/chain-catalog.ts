@@ -20,9 +20,16 @@
  * NEAR row exists in `wp_bcc_chains` but has no signing-flow adapter
  * yet — intentionally absent.
  *
- * Why static: chain config moves at the speed of a code release, not
- * a request. A dynamic /chains fetch would add a round-trip to every
- * settings-page render for data that changes ~quarterly.
+ * This catalog is the CLIENT'S signing-capability map: a chain with no
+ * entry here has no signing flow and never reaches a picker, whatever the
+ * server enables. The server's GET /chains list (hooks/useChains.ts) only
+ * NARROWS it: `groupedWalletChains(enabledSlugs)` drops an entry the server
+ * has turned off, and never adds one. The labels, `chainType` and
+ * `chainIdHex` below stay the source for display and dispatch (the server
+ * calls THORChain `thorchain`; the signing flow here is Cosmos).
+ *
+ * Still read synchronously by signing code (dispatch.ts, keplr.ts,
+ * claimability.ts), which must not wait on a request.
  */
 
 export type WalletChainType = "evm" | "cosmos" | "solana" | "polkadot";
@@ -66,6 +73,10 @@ export const WALLET_CHAIN_CATALOG: ReadonlyArray<WalletChainOption> = [
   { slug: "injective", label: "Injective",         chainType: "cosmos" },
   { slug: "juno",      label: "Juno",              chainType: "cosmos" },
   { slug: "thorchain", label: "THORChain",         chainType: "cosmos" },
+  { slug: "akash",     label: "Akash",             chainType: "cosmos" },
+  { slug: "cryptoorgchain", label: "Cronos POS",   chainType: "cosmos" },
+  { slug: "jackal",    label: "Jackal",            chainType: "cosmos" },
+  { slug: "dungeon",   label: "Dungeon Chain",     chainType: "cosmos" },
 
   // Polkadot — wallet-link only (no NFT discovery yet, see header).
   // The single `polkadot` slug matches the only chain_type='polkadot'
@@ -81,11 +92,22 @@ export const WALLET_CHAIN_CATALOG: ReadonlyArray<WalletChainOption> = [
  * Order is deterministic: EVM first, Solana, Cosmos last (matches
  * the catalog above; just promotes the type-grouping of the same set).
  */
-export function groupedWalletChains(): ReadonlyArray<{
+export function groupedWalletChains(
+  enabledSlugs: ReadonlySet<string> | null = null,
+): ReadonlyArray<{
   chainType: WalletChainType;
   label: string;
   options: WalletChainOption[];
 }> {
+  // The server list narrows the catalog and nothing else. With no list
+  // (loading, error, 429) or one that matches no catalog slug (an empty
+  // answer), the whole catalog stands, so sign-in and wallet linking never
+  // depend on /chains.
+  const narrowed =
+    enabledSlugs !== null && WALLET_CHAIN_CATALOG.some((c) => enabledSlugs.has(c.slug))
+      ? WALLET_CHAIN_CATALOG.filter((c) => enabledSlugs.has(c.slug))
+      : WALLET_CHAIN_CATALOG;
+
   // A group with zero options would render as an empty <optgroup> in
   // the dropdown — ugly. Filter to keep the surface tight if a chain
   // type is registered (in WalletChainType) but has no seeded slugs
@@ -98,22 +120,22 @@ export function groupedWalletChains(): ReadonlyArray<{
     {
       chainType: "evm",
       label: "EVM (MetaMask)",
-      options: WALLET_CHAIN_CATALOG.filter((c) => c.chainType === "evm"),
+      options: narrowed.filter((c) => c.chainType === "evm"),
     },
     {
       chainType: "solana",
       label: "Solana (Phantom)",
-      options: WALLET_CHAIN_CATALOG.filter((c) => c.chainType === "solana"),
+      options: narrowed.filter((c) => c.chainType === "solana"),
     },
     {
       chainType: "cosmos",
       label: "Cosmos (Keplr)",
-      options: WALLET_CHAIN_CATALOG.filter((c) => c.chainType === "cosmos"),
+      options: narrowed.filter((c) => c.chainType === "cosmos"),
     },
     {
       chainType: "polkadot",
       label: "Polkadot (Polkadot.js / Talisman / Nova)",
-      options: WALLET_CHAIN_CATALOG.filter((c) => c.chainType === "polkadot"),
+      options: narrowed.filter((c) => c.chainType === "polkadot"),
     },
   ];
   return groups.filter((g) => g.options.length > 0);
@@ -126,4 +148,17 @@ export function groupedWalletChains(): ReadonlyArray<{
  */
 export function findWalletChain(slug: string): WalletChainOption | undefined {
   return WALLET_CHAIN_CATALOG.find((c) => c.slug === slug);
+}
+
+/**
+ * The slug a picker should hold: `slug` when it is still an option, else
+ * the first option. A chain the server turns off after the user picked it
+ * must not stay selected (and be signed for) while no longer listed.
+ */
+export function resolveWalletChainSlug(
+  groups: ReturnType<typeof groupedWalletChains>,
+  slug: string,
+): string {
+  const all = groups.flatMap((g) => g.options);
+  return all.some((o) => o.slug === slug) ? slug : (all[0]?.slug ?? slug);
 }

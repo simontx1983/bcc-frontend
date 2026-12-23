@@ -65,9 +65,8 @@ export function WatchingCardsPanel({
   // successful response so the metric strip and the pager don't collapse
   // into the skeleton on every PREV/NEXT (the behavior the WatchingGrid
   // this panel replaced was careful to have). Held locally rather than by
-  // giving `useWatching` placeholderData: that hook also backs CardGrid's
-  // follow-map, MemberFollowButton, RightSidebar and the onboarding
-  // wizard, and changing its caching semantics reaches all of them.
+  // giving `useWatching` placeholderData: that hook also backs the
+  // /watching tab count, and changing its caching semantics reaches it.
   //
   // Only the pagination needs holding. `useWatchingSummary`'s key is
   // page-independent (`["watching", "summary"]`) and React Query keeps
@@ -184,10 +183,10 @@ export function WatchingCardsPanel({
             trust. The card lands here. The floor remembers.
           </p>
           <Link
-            href="/directory"
+            href="/explore/validators"
             className="bcc-btn bcc-btn-primary mt-6 inline-flex"
           >
-            Browse the Directory
+            Explore pages
           </Link>
         </div>
       </section>
@@ -212,14 +211,20 @@ export function WatchingCardsPanel({
       {/* Header and pager render from `pagination`, which survives a page
           change — only the grid area swaps to the skeleton, and PagerNav's
           `isBusy` lock finally has chips to lock. */}
-      <WatchingHeader total={pagination.total} summary={summary.data} />
+      <WatchingHeader
+        total={pagination.total}
+        summary={summary.data}
+        summaryPending={summary.isPending}
+        summaryError={summary.isError
+          ? humanizeCode(summary.error, {
+              bcc_unauthorized: "Sign in again to see your watchlist summary.",
+              bcc_rate_limited: "Too many requests. Wait a moment, then try again.",
+            }, "Your watchlist summary is temporarily unavailable.")
+          : null}
+        {...(!isPermissionDenial(summary.error) ? { onRetrySummary: () => void summary.refetch() } : {})}
+      />
 
       <div className="mt-10">
-        {/* Inherited CardGrid limitation: its own follow-map read is
-            capped at the first 50 watches, so past that the "Keep Tabs"
-            CTA on a card can render idle even though this very list is
-            the proof it's watched. Cosmetic only — the toggle still
-            writes correctly, and a refetch restores the label. */}
         {watching.isError ? (
           // Only the grid swaps — the pager below stays mounted, so PREV is
           // still there to get back to a page that works.
@@ -297,7 +302,7 @@ function UnresolvedRow({ item }: { item: WatchingItem }) {
           });
         }}
         disabled={unwatch.isPending}
-        className="bcc-mono shrink-0 text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
+        className="bcc-mono inline-flex min-h-6 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
       >
         {unwatch.isPending ? "…" : "UNWATCH"}
       </button>

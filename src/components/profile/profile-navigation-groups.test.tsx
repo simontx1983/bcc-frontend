@@ -60,11 +60,6 @@ vi.mock("./panels/PhotosPanel", () => ({ PhotosPanel: stub("panel-photos") }));
 vi.mock("./panels/ProfileEditPanel", () => ({ ProfileEditPanel: stub("panel-profile") }));
 vi.mock("./panels/ReviewsPanel", () => ({ ReviewsPanel: stub("panel-written") }));
 
-vi.mock("./panels/ComingSoonPanel", () => ({
-  ComingSoonPanel: ({ label }: { label: string }) => (
-    <div data-testid="panel-soon" data-label={label} />
-  ),
-}));
 
 // The two flattened panels expose the prop that chooses which half renders.
 vi.mock("./panels/SetupPanel", () => ({
@@ -211,20 +206,20 @@ describe("the top level", () => {
   it("an owner sees exactly these five, in this order", () => {
     renderTabs({ isOwner: true });
     expect(groupLabels()).toEqual([
-      "My Profile", "Reputation", "Network", "Activity", "Content",
+      "Activity", "Reputation", "Network", "Content", "My Profile",
     ]);
   });
 
   it("a visitor sees exactly these four, in this order", () => {
     renderTabs({ isOwner: false });
-    expect(groupLabels()).toEqual(["Reputation", "Network", "Activity", "Content"]);
+    expect(groupLabels()).toEqual(["Activity", "Reputation", "Network", "Content"]);
   });
 
   it("NO retired top-level destination survives as a group", () => {
     renderTabs({ isOwner: true });
     const labels = groupLabels();
     for (const gone of [
-      "My Standing", "Supporters", "Reviews Received", "Reviews Written",
+      "My Standing", "Supporters", "Vouches", "Reviews Received", "Reviews Written",
       "Roster", "Photos", "Disputes", "Groups", "Blog", "Setup", "Watching",
     ]) {
       expect(labels, `${gone} must live under a group, not beside them`).not.toContain(gone);
@@ -260,12 +255,12 @@ describe("exact group contents, in order", () => {
   it("Network — four, identical for owner and visitor", () => {
     renderTabs({ isOwner: true, tab: "backing" });
     expect(labelsIn(leafStrip()!)).toEqual([
-      "SUPPORTERS", "WATCHERS", "WATCHING", "COMMUNITIES",
+      "VOUCHES", "WATCHERS", "WATCHING", "COMMUNITIES",
     ]);
     cleanup();
     renderTabs({ isOwner: false, tab: "backing" });
     expect(labelsIn(leafStrip()!)).toEqual([
-      "SUPPORTERS", "WATCHERS", "WATCHING", "COMMUNITIES",
+      "VOUCHES", "WATCHERS", "WATCHING", "COMMUNITIES",
     ]);
   });
 
@@ -315,7 +310,7 @@ describe("defaults when a group is activated", () => {
     expect(window.location.search).toContain("tab=reviews");
   });
 
-  it("Network opens on Supporters for both viewers", () => {
+  it("Network opens on Vouches for both viewers", () => {
     for (const owner of [true, false]) {
       cleanup();
       renderTabs({ isOwner: owner, tab: "activity" });
@@ -365,7 +360,7 @@ const URL_MAP: ReadonlyArray<[string, string, string, string]> = [
   ["Reviews Received", "reviews",       "Reputation", "panel-reviews"],
   ["Reviews Written",  "written",       "Reputation", "panel-written"],
   ["Disputes",         "disputes",      "Reputation", "panel-disputes"],
-  ["Supporters",       "backing",       "Network",    "panel-backing"],
+  ["Vouches",          "backing",       "Network",    "panel-backing"],
   ["Watchers",         "watching",      "Network",    "panel-watching"],
   ["Watching",         "following",     "Network",    "panel-watching"],
   ["Communities",      "groups",        "Network",    "panel-groups"],
@@ -509,10 +504,11 @@ describe("malformed, empty, repeated and unknown values", () => {
     expect(selectedGroupLabel()).toBe("Reputation");
   });
 
-  it("a visitor's malformed value falls back to Supporters, not to an owner leaf", () => {
+  // Dev note 31 (Figma Handoff v1): every viewer's default is Activity.
+  it("a visitor's malformed value falls back to Activity, not to an owner leaf", () => {
     renderTabs({ isOwner: false, query: "tab=%25%25%25" });
-    expect(screen.getByTestId("panel-backing")).toBeInTheDocument();
-    expect(selectedGroupLabel()).toBe("Network");
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    expect(selectedGroupLabel()).toBe("Activity");
   });
 });
 
@@ -523,15 +519,15 @@ describe("?tab=network cannot bypass leaf selection", () => {
   it("an owner gets the ordinary fallback and no placeholder", () => {
     renderTabs({ isOwner: true, tab: "network" });
     expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
-    expect(screen.queryByTestId("panel-soon"), "a stale placeholder rendered").toBeNull();
+    expect(screen.queryByTestId("profile-private"), "a stale placeholder rendered").toBeNull();
     expect(selectedGroupLabel()).toBe("Activity");
   });
 
   it("a visitor gets the ordinary fallback and no placeholder", () => {
     renderTabs({ isOwner: false, tab: "network" });
-    expect(screen.getByTestId("panel-backing")).toBeInTheDocument();
-    expect(screen.queryByTestId("panel-soon")).toBeNull();
-    expect(selectedGroupLabel()).toBe("Network");
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-private")).toBeNull();
+    expect(selectedGroupLabel()).toBe("Activity");
   });
 
   it("it selects exactly one leaf — never zero, never two", () => {
@@ -559,7 +555,8 @@ const OWNER_ONLY_KEYS = [
 describe("ownership gates by URL, not by hidden buttons", () => {
   it.each(OWNER_ONLY_KEYS)("a signed-in NON-owner on ?tab=%s falls back", (key) => {
     renderTabs({ isOwner: false, tab: key });
-    expect(screen.getByTestId("panel-backing")).toBeInTheDocument();
+    // Dev note 31: the visitor default is Activity.
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
     expect(screen.queryByTestId("panel-profile")).toBeNull();
     expect(screen.queryByTestId("panel-setup")).toBeNull();
     expect(settingsGroupStrip()).toBeUndefined();
@@ -593,7 +590,7 @@ describe("ownership gates by URL, not by hidden buttons", () => {
   it("the URL is preserved when an owner-only deep link falls back", () => {
     renderTabs({ isOwner: false, tab: "reliability" });
     expect(window.location.search).toBe("?tab=reliability");
-    expect(screen.getByTestId("panel-backing")).toBeInTheDocument();
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
   });
 });
 
@@ -675,7 +672,7 @@ describe("the optional `tabs` metadata decorates, it does not restructure", () =
     // `photos`, `backing`, `blog` are not in the §9 metadata contract at all.
     renderTabs({ isOwner: false, tab: "backing", tabs: [meta({ key: "reviews", count: 1 })] });
     expect(labelsIn(leafStrip()!)).toEqual([
-      "SUPPORTERS", "WATCHERS", "WATCHING", "COMMUNITIES",
+      "VOUCHES", "WATCHERS", "WATCHING", "COMMUNITIES",
     ]);
   });
 
@@ -687,7 +684,7 @@ describe("the optional `tabs` metadata decorates, it does not restructure", () =
     expect(labelsIn(leafStrip()!)).toEqual([
       "REVIEWS RECEIVED", "REVIEWS WRITTEN", "DISPUTES",
     ]);
-    expect(groupLabels()).toEqual(["Reputation", "Network", "Activity", "Content"]);
+    expect(groupLabels()).toEqual(["Activity", "Reputation", "Network", "Content"]);
   });
 
   it("duplicate keys resolve to the LAST entry, deterministically", () => {
@@ -720,7 +717,7 @@ describe("the optional `tabs` metadata decorates, it does not restructure", () =
       tabs: [meta({ key: "written", hidden: true })],
     });
     expect(screen.queryByTestId("panel-written")).toBeNull();
-    expect(screen.getByTestId("panel-soon")).toHaveAttribute("data-label", "Reviews Written");
+    expect(screen.getByTestId("profile-private")).toHaveTextContent("This tab is hidden.");
   });
 
   it("hiding an owner-only leaf cannot make it a visitor's default", () => {
@@ -793,7 +790,7 @@ describe("manifest integrity, observed through the DOM", () => {
     // other outcome, and it is a manifest leaf too.
     renderTabs({ isOwner: true, tab: "totally-invented" });
     expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
-    expect(screen.queryByTestId("panel-soon")).toBeNull();
+    expect(screen.queryByTestId("profile-private")).toBeNull();
   });
 });
 
@@ -1004,7 +1001,7 @@ describe("re-selecting the ACTIVE group is a true no-op", () => {
     renderTabs({ isOwner: false, tab: "groups" });
     expect(screen.getByTestId("panel-groups")).toBeInTheDocument();
     clickGroup("Network");
-    expect(screen.getByTestId("panel-groups"), "thrown back to Supporters").toBeInTheDocument();
+    expect(screen.getByTestId("panel-groups"), "thrown back to Vouches").toBeInTheDocument();
     expect(window.location.search).toContain("tab=groups");
   });
 

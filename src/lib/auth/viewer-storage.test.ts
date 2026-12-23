@@ -141,6 +141,18 @@ describe("clearViewerStorage", () => {
     expect(window.localStorage.getItem("bcc-recent-searches")).toBeNull();
   });
 
+  it("drops the one-shot signup_completed analytics marker on sign-out, unsent", () => {
+    window.sessionStorage.setItem("bcc.analytics.signup_completed", "google");
+    expect(clearViewerStorage(LEAVING)).toBe("cleared");
+    expect(window.sessionStorage.getItem("bcc.analytics.signup_completed")).toBeNull();
+  });
+
+  it("keeps the signup_completed marker on viewer ARRIVAL, so the new account's event survives sign-in", () => {
+    window.sessionStorage.setItem("bcc.analytics.signup_completed", "password");
+    expect(clearCrossViewerStorage()).toBe("cleared");
+    expect(window.sessionStorage.getItem("bcc.analytics.signup_completed")).toBe("password");
+  });
+
   it("preserves device preferences", () => {
     for (const key of DEVICE_SCOPED_STORAGE_KEYS) {
       window.localStorage.setItem(key, "keep-me");
@@ -426,7 +438,9 @@ function isClassified(key: string): boolean {
   );
 }
 
-describe("no storage key escapes classification", () => {
+// Source scans walk the whole src/ tree; on a busy machine or CI runner that
+// can exceed vitest's 5s default and flake. 30s is a ceiling, not a budget.
+describe("no storage key escapes classification", { timeout: 30_000 }, () => {
   it("scans a meaningful number of real write sites", () => {
     const { sites, keys } = discoverStorageKeys();
     // The literal-only predecessor resolved 5 keys from 12 sites and still

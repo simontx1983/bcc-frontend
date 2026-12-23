@@ -47,10 +47,12 @@
  * {@link ManagementRow}. The capability is not the authorization.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { AnnouncementComposer } from "@/components/announcements/AnnouncementComposer";
+import { AnnouncementComposer, useFocusOpenerOnClose } from "@/components/announcements/AnnouncementComposer";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { PanelTitle } from "@/components/ui/PanelParts";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import { isAllowed, reasonCode } from "@/lib/permissions";
@@ -173,9 +175,9 @@ export function AnnouncementManagement({
 
   if (loading) {
     return (
-      <article className="bcc-paper" data-testid="announcement-management">
+      <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-management">
         <ManagementHeader />
-        <div className="flex flex-col gap-2 px-5 py-6 sm:px-8">
+        <div className="flex flex-col gap-2 py-6">
           <Skeleton className="h-16" count={2} />
         </div>
       </article>
@@ -185,11 +187,10 @@ export function AnnouncementManagement({
   if (firstLoadError !== null) {
     const denied = isPermissionDenial(firstLoadError);
     return (
-      <article className="bcc-paper" data-testid="announcement-management">
+      <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-management">
         <ManagementHeader />
-        <div className="px-5 py-6 sm:px-8">
+        <div className="py-6">
           <LoadFailure
-            surface="paper"
             message={managementFailureCopy(firstLoadError)}
             {...(denied
               ? {}
@@ -213,12 +214,12 @@ export function AnnouncementManagement({
     draftRows.length === 0 && scheduledRows.length === 0 && blockedRows.length === 0;
 
   return (
-    <article className="bcc-paper" data-testid="announcement-management">
+    <article className="bcc-panel p-5 sm:p-6" data-testid="announcement-management">
       <ManagementHeader />
 
       {empty ? (
         <p
-          className="font-serif italic text-ink-soft px-5 py-6 sm:px-8"
+          className="py-6 font-serif italic text-bcc-text-secondary"
           style={{ fontSize: "15px" }}
         >
           Nothing unpublished. Drafts and scheduled announcements appear here.
@@ -246,9 +247,8 @@ export function AnnouncementManagement({
       {/* A refresh that failed after rows were already on screen keeps the
           rows and localises the recovery, same rule as the panels. */}
       {(drafts.isRefetchError || scheduled.isRefetchError || blocked.isRefetchError) && (
-        <div className="px-5 sm:px-8">
+        <div>
           <LoadFailure
-            surface="paper"
             message={managementFailureCopy(
               drafts.error ?? scheduled.error ?? blocked.error,
             )}
@@ -266,12 +266,10 @@ export function AnnouncementManagement({
 
 function ManagementHeader() {
   return (
-    <header className="border-b border-cardstock-edge px-5 py-4 sm:px-8">
-      <h3 className="bcc-stencil text-ink" style={{ fontSize: "18px" }}>
-        Drafts &amp; scheduled
-      </h3>
+    <header className="border-b border-bcc-border pb-3">
+      <PanelTitle>Drafts &amp; scheduled</PanelTitle>
       <p
-        className="font-serif italic text-ink-ghost"
+        className="font-serif italic text-bcc-text-secondary"
         style={{ fontSize: "14px", marginTop: "4px" }}
       >
         Only you can see these. They can’t be deleted yet — publishing or
@@ -291,6 +289,8 @@ function ManagementRow({
   kind: RowKind;
 }) {
   const [editing, setEditing] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  useFocusOpenerOnClose(editing, editRef);
   const update = useUpdateAnnouncement(pageId, row.id);
   const publish = usePublishAnnouncement(pageId);
 
@@ -345,7 +345,7 @@ function ManagementRow({
   const actionError = update.error ?? publish.error;
 
   return (
-    <div className="flex flex-col gap-2 border-b border-cardstock-edge px-5 py-4 last:border-b-0 sm:px-8">
+    <div className="flex flex-col gap-2 pt-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           className="bcc-mono text-bcc-text-safety"
@@ -357,7 +357,7 @@ function ManagementRow({
         {kind === "scheduled" && row.published_at !== null && (
           <time
             dateTime={row.published_at}
-            className="bcc-mono text-ink-soft"
+            className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "11px" }}
             data-testid={`announcement-scheduled-for-${row.id}`}
           >
@@ -382,7 +382,7 @@ function ManagementRow({
           doing, and implying otherwise would be worse than silence.
         */
         <p
-          className="font-serif italic text-ink-soft"
+          className="font-serif italic text-bcc-text-secondary"
           style={{ fontSize: "13px" }}
           data-testid={`announcement-blocked-note-${row.id}`}
         >
@@ -391,20 +391,21 @@ function ManagementRow({
         </p>
       )}
 
-      <h4 className="bcc-stencil text-ink" style={{ fontSize: "17px", lineHeight: 1.15 }}>
+      <h4 className="bcc-stencil text-bcc-text" style={{ fontSize: "17px", lineHeight: 1.15 }}>
         {row.title}
       </h4>
-      <p className="font-serif text-ink-soft" style={{ fontSize: "14px", lineHeight: 1.5 }}>
+      <p className="font-serif text-bcc-text-secondary" style={{ fontSize: "14px", lineHeight: 1.5 }}>
         {row.summary}
       </p>
 
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <button
+          ref={editRef}
           type="button"
           onClick={() => setEditing(true)}
+          aria-expanded={editing}
           disabled={!canEdit || update.isPending || publish.isPending}
-          className="bcc-mono rounded-sm border border-cardstock-edge px-3 py-2 text-ink disabled:cursor-not-allowed disabled:opacity-50"
-          style={{ minHeight: "44px", fontSize: "11px" }}
+          className={BUTTON_ROLE.quiet}
           data-testid={`announcement-edit-${row.id}`}
         >
           {kind === "scheduled" ? "EDIT / RESCHEDULE" : "EDIT"}
@@ -419,8 +420,7 @@ function ManagementRow({
             publish.mutate({ announcementId: row.id });
           }}
           disabled={!canPublish || publish.isPending || update.isPending}
-          className="bcc-mono rounded-sm border border-cardstock-edge px-3 py-2 text-ink disabled:cursor-not-allowed disabled:opacity-50"
-          style={{ minHeight: "44px", fontSize: "11px" }}
+          className={BUTTON_ROLE.quiet}
           title={canPublish ? undefined : publishDeniedCopy(publishDeniedReason)}
           data-testid={`announcement-publish-${row.id}`}
         >
@@ -437,7 +437,7 @@ function ManagementRow({
       {actionError !== null && actionError !== undefined && (
         <p
           role="alert"
-          className="text-ink-soft"
+          className="text-bcc-text-secondary"
           style={{ fontSize: "13px" }}
           data-testid={`announcement-action-error-${row.id}`}
         >
@@ -446,7 +446,7 @@ function ManagementRow({
       )}
 
       {editing && detail.isPending && (
-        <p className="text-ink-soft" style={{ fontSize: "13px" }}>
+        <p className="text-bcc-text-secondary" style={{ fontSize: "13px" }}>
           Opening…
         </p>
       )}
@@ -454,7 +454,7 @@ function ManagementRow({
       {editing && detail.isError && (
         <p
           role="alert"
-          className="text-ink-soft"
+          className="text-bcc-text-secondary"
           style={{ fontSize: "13px" }}
           data-testid={`announcement-open-error-${row.id}`}
         >
@@ -463,26 +463,28 @@ function ManagementRow({
       )}
 
       {editing && detail.data !== undefined && (
-        <AnnouncementComposer
-          variant={kind === "scheduled" ? "edit-scheduled" : "edit-draft"}
-          initial={{
-            title: row.title,
-            summary: row.summary,
-            body: detail.data.body,
-            commentsEnabled: row.comments_enabled,
-            ...(kind === "scheduled" && isoToLocalInput(row.published_at) !== undefined
-              ? { publishAtLocal: isoToLocalInput(row.published_at) as string }
-              : {}),
-          }}
-          canReopenDrafts
-          pending={update.isPending}
-          error={update.error}
-          onClose={() => setEditing(false)}
-          onSubmit={async (request) => {
-            await update.mutateAsync(request as UpdateAnnouncementRequest);
-            setEditing(false);
-          }}
-        />
+        <div className="mt-2 border-t border-dashed border-bcc-border pt-5">
+          <AnnouncementComposer
+            variant={kind === "scheduled" ? "edit-scheduled" : "edit-draft"}
+            initial={{
+              title: row.title,
+              summary: row.summary,
+              body: detail.data.body,
+              commentsEnabled: row.comments_enabled,
+              ...(kind === "scheduled" && isoToLocalInput(row.published_at) !== undefined
+                ? { publishAtLocal: isoToLocalInput(row.published_at) as string }
+                : {}),
+            }}
+            canReopenDrafts
+            pending={update.isPending}
+            error={update.error}
+            onClose={() => setEditing(false)}
+            onSubmit={async (request) => {
+              await update.mutateAsync(request as UpdateAnnouncementRequest);
+              setEditing(false);
+            }}
+          />
+        </div>
       )}
     </div>
   );

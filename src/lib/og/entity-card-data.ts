@@ -15,8 +15,14 @@
  * mapping.
  */
 
+import {
+  handleIsMachineMade,
+  machineHandleChainLabel,
+} from "@/components/cards/card-face-stats";
 import { deriveInitials } from "@/lib/format/initials";
-import { presentationName } from "@/lib/format";
+import { presentationName, shortenName } from "@/lib/format";
+import { entityFileStatus, fileLine } from "@/lib/format/file-rail";
+import { operatorSearchName } from "@/lib/validators/operator-search-name";
 import type { Card, ValidatorOnchainStatus } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
 
@@ -28,7 +34,7 @@ function statusLabel(status: ValidatorOnchainStatus): string {
     case "inactive":
       return "INACTIVE";
     case "jailed":
-      return "JAILED";
+      return "LOCKED OUT";
     default:
       return "";
   }
@@ -42,11 +48,18 @@ function statusLabel(status: ValidatorOnchainStatus): string {
  *                  ("VALIDATOR" / "PROJECT" / "CREATOR")
  */
 export function entityCardData(card: Card, railLabel: string): OgCardData {
-  const name = presentationName({
+  const fullName = presentationName({
     display_name: card.name,
     handle: card.handle,
+    handle_is_machine_made: handleIsMachineMade(card),
   });
-  const showHandle = card.handle !== "" && !card.handle.includes("@");
+  // An operator's slogan stays off the share card, as it does off the title.
+  const name = shortenName(card.card_kind === "validator" ? operatorSearchName(fullName).name : fullName);
+  // A handle the indexer generated is a URL, not a name (contract §3.2), so
+  // the share card prints the page's chain in its place, as the page does.
+  const showHandle =
+    !handleIsMachineMade(card) && card.handle !== "" && !card.handle.includes("@");
+  const chainLine = machineHandleChainLabel(card);
 
   const crest = card.crest;
   const initials =
@@ -56,6 +69,8 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
 
   const tierLabel = (card.reputation_tier_label ?? "").trim();
   const reputation = card.reputation_score ?? card.trust_score;
+  // The server's number and tier, unscored included (Phillip, 2026-12-15),
+  // so the share card says what the page says. Never a literal 50.
 
   // Chip order: tier (accent) → REP (neutral) → optional on-chain status
   // (neutral). Status surfaces only when the card carries resolved
@@ -76,9 +91,11 @@ export function entityCardData(card: Card, railLabel: string): OgCardData {
     railLabel,
     name,
     handle: showHandle ? card.handle : "",
+    ...(chainLine !== null ? { subline: chainLine } : {}),
     monogramColor: crest.monogram_color,
     initials,
     chips,
     tagline: `${railLabel} · ON THE FLOOR`,
+    fileLine: fileLine(card.id, entityFileStatus(card.is_claimed)),
   };
 }

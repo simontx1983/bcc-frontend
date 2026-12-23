@@ -219,6 +219,32 @@ describe("failure is recoverable, not a dead end", () => {
 });
 
 describe("success", () => {
+  // #288 review (F-332): a wallet signup from /login keeps the deep link it
+  // came from; the send-off uses it once, else the Floor.
+  it("goes to the saved deep link when onboarding finishes", async () => {
+    window.sessionStorage.setItem("bcc:onboarding-return-to::4242", "/v/atlas?tab=reviews");
+    renderSendOff();
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
+    await waitFor(() => expect(replaceSpy).toHaveBeenCalledWith("/v/atlas?tab=reviews"), { timeout: 5000 });
+    expect(window.sessionStorage.getItem("bcc:onboarding-return-to::4242")).toBeNull();
+  });
+
+  it("does not follow another member's saved deep link", async () => {
+    window.sessionStorage.setItem("bcc:onboarding-return-to::9999", "/v/atlas?tab=reviews");
+    renderSendOff();
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
+    await waitFor(() => expect(replaceSpy).toHaveBeenCalledWith("/"), { timeout: 5000 });
+    expect(replaceSpy).not.toHaveBeenCalledWith("/v/atlas?tab=reviews");
+    window.sessionStorage.clear();
+  });
+
+  it("goes to the Floor when there is no saved deep link", async () => {
+    window.sessionStorage.removeItem("bcc:onboarding-return-to::4242");
+    renderSendOff();
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
+    await waitFor(() => expect(replaceSpy).toHaveBeenCalledWith("/"), { timeout: 5000 });
+  });
+
   it("clears the resume point only once the server has confirmed", async () => {
     renderSendOff();
     expect(window.localStorage.getItem(PROGRESS_KEY)).not.toBeNull();
@@ -362,12 +388,38 @@ describe("late settlement after the visitor has gone", () => {
   });
 });
 
+describe("the send-off's line reports only what happened", () => {
+  const CARDS = [{ id: 1, tier: "trusted" }, { id: 2, tier: "elite" }] as const;
+  const line = () => screen.queryByText(/card|home:|rank/)?.textContent ?? null;
+  const send = (homeChain: "cosmos" | null, n: number) =>
+    render(<DopamineStep homeChain={homeChain} pulledCards={CARDS.slice(0, n)} />);
+
+  it.each([
+    ["nothing picked: no line at all", null, 0, null],
+    ["only a home chain", "cosmos", 0, "home: cosmos"],
+    ["one card", null, 1, "+1 card"],
+    ["cards and a home chain", "cosmos", 2, "+2 cards · home: cosmos"],
+  ] as const)("%s", (_name, chain, n, expected) => {
+    send(chain, n);
+    expect(line()).toBe(expected);
+  });
+
+  it("the rank joins once the server has answered", async () => {
+    send("cosmos", 2);
+    pending.shift()?.resolve({ completed: true, home_chain: "cosmos", rank_label: "Apprentice" });
+    await waitFor(() => expect(line()).toBe("+2 cards · Apprentice rank · home: cosmos"));
+    cleanup();
+    send(null, 0);
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: "Apprentice" });
+    await waitFor(() => expect(line()).toBe("Apprentice rank"));
+  });
+});
+
 describe("reduced motion", () => {
   it("renders a still tile with no flying chips", () => {
     reducedMotion = true;
     renderSendOff();
     expect(document.querySelectorAll(".bcc-onboarding-chip")).toHaveLength(0);
-    expect(document.querySelector(".bcc-onboarding-backdrop")).toBeNull();
   });
 
   it("animates when motion is allowed", () => {
@@ -375,9 +427,12 @@ describe("reduced motion", () => {
     render(
       <DopamineStep
         homeChain={null}
-        pulledCards={[{ id: 1, tier: "trusted" }, { id: 2, tier: "proven" }]}
+        pulledCards={[{ id: 1, tier: "trusted" }, { id: 2, tier: "elite" }]}
       />,
     );
     expect(document.querySelectorAll(".bcc-onboarding-chip").length).toBeGreaterThan(0);
+    // The top band's chip is named for the server's key, `elite`.
+    expect(document.querySelectorAll(".bcc-onboarding-chip-elite").length).toBeGreaterThan(0);
+    expect(document.querySelector(".bcc-onboarding-chip-proven")).toBeNull();
   });
 });

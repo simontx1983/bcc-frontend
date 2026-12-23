@@ -8,11 +8,16 @@
  * `isSuccess`, exactly like the other three. The inventory was renamed so
  * the old and revised meanings of C2b/C2c cannot collide.
  *
- * `/members`, `/mentors` and both tabs of `/messages` put `page` in the
+ * `/members`, `/members/mentors` and both tabs of `/messages` put `page` in the
  * query key with no `placeholderData`, and gate their list *and* their
  * pager behind `isSuccess`. A failed page 2 therefore had no data, so the
  * pager unmounted with the list and PREV disappeared — the URL was the
  * only way back. Same defect class as WatchersPanel in C1b.
+ *
+ * /members has since opted into `keepPreviousData` (F-260 M10; tested with
+ * a real QueryClient in members-keep-previous-data.test.tsx). That backs a
+ * PENDING query only, so a failed page still carries no data and still
+ * needs the retained pager pinned here.
  *
  * Each surface now holds its last good pagination locally and renders the
  * pager from it on failure, at the requested page, so PREV steps back to
@@ -23,7 +28,7 @@
  * the local `Pagination` are left unmocked so their presence is real.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BccApiError } from "@/lib/api/types";
@@ -43,6 +48,8 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push, refresh: vi.fn() }),
   useSearchParams: () => state.searchParams,
+  // The Members tabs (Everyone · Mentors) mark the current route.
+  usePathname: () => "/members",
 }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { name: "ada" } }, status: "authenticated" }),
@@ -57,7 +64,7 @@ vi.mock("@/hooks/useQueuedMessages", () => ({
 // Card and row rendering is irrelevant here and pulls the API client.
 vi.mock("@/components/cards/CardGrid", () => ({
   CardGrid: ({ cards }: { cards: unknown[] }) => (
-    <div data-testid="card-grid">{cards.length}</div>
+    <div data-testid="card-grid">{cards.length}<h3>Example member</h3></div>
   ),
 }));
 vi.mock("@/components/messages/ConversationList", () => ({
@@ -68,7 +75,7 @@ vi.mock("@/components/messages/QueuedMessagesList", () => ({
 }));
 
 import MembersPage from "@/app/(main)/(app)/members/page";
-import MentorsPage from "@/app/(main)/(app)/mentors/page";
+import MentorsPage from "@/app/(main)/(app)/members/mentors/page";
 import MessagesPage from "@/app/(main)/(app)/messages/page";
 
 beforeAll(() => {
@@ -119,11 +126,12 @@ const failed = (code: string, key: keyof typeof refetch) => ({
 
 const TYPE_COUNTS = { validator: 1, project: 0, nft: 0, dao: 0 };
 
-// ── /members and /mentors share the useMembers hook ───────────────────
+// ── /members and /members/mentors share the useMembers hook ───────────
 
 const ROUTES = [
   {
     name: "/members",
+    heading: "Member results",
     ui: () => <MembersPage />,
     key: "members" as const,
     okData: () => ok([{ id: 1, is_mentor: true }], "members", { type_counts: TYPE_COUNTS }),
@@ -132,10 +140,11 @@ const ROUTES = [
     emptyCopy: /roster|operator/i,
   },
   {
-    name: "/mentors",
+    name: "/members/mentors",
+    heading: "Mentor results",
     ui: () => <MentorsPage />,
     key: "members" as const,
-    // /mentors filters on `is_mentor === true`.
+    // /members/mentors filters on `is_mentor === true`.
     okData: () => ok([{ id: 1, is_mentor: true }], "members", { type_counts: TYPE_COUNTS }),
     failData: (c: string) => failed(c, "members"),
     message: /mentor list is temporarily unavailable/i,
@@ -149,10 +158,14 @@ for (const r of ROUTES) {
       state.members = r.okData();
       render(r.ui());
       expect(screen.getByTestId("card-grid")).toBeInTheDocument();
+      const region = screen.getByRole("region", { name: r.heading });
+      const heading = within(region).getByRole("heading", { level: 2, name: r.heading });
+      const card = within(region).getByRole("heading", { level: 3, name: "Example member" });
+      expect(heading.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
-    it("2-3. a later page fails with the paper error and sanitized copy", () => {
+    it("2-3. a later page fails with the panel error and sanitized copy", () => {
       state.members = r.okData();
       const { rerender } = render(r.ui());
 
@@ -161,9 +174,9 @@ for (const r of ROUTES) {
       rerender(r.ui());
 
       const alert = screen.getByRole("alert");
+      expect(within(screen.getByRole("region", { name: r.heading })).getByRole("heading", { level: 2, name: r.heading })).toBeInTheDocument();
       expect(alert).toHaveTextContent(r.message);
-      expect(alert.className).toContain("text-ink-soft");
-      expect(alert.className).not.toContain("--bcc-text");
+      expect(alert.className).toContain("text-[var(--bcc-text-secondary)]");
       expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
     });
 
@@ -238,14 +251,14 @@ describe("/messages — inbox and queued stay independent", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("2-4. inbox failure shows the paper error and retries only useConversations", () => {
+  it("2-4. inbox failure shows the panel error and retries only useConversations", () => {
     state.conversations = failed("bcc_rate_limited", "conversations");
     state.queued = ok([], "queued");
     render(<MessagesPage />);
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/too many refreshes/i);
-    expect(alert.className).toContain("text-ink-soft");
+    expect(alert.className).toContain("text-[var(--bcc-text-secondary)]");
     expect(alert).not.toHaveTextContent(new RegExp(RAW, "i"));
 
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));

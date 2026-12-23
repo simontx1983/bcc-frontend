@@ -28,16 +28,19 @@
  * The animation itself is pure CSS — N abstract card chips with
  * rarity-tinted glow trails fly toward a watchlist icon (the visual
  * still uses the 3-ring binder iconography per pattern-registry) docked
- * top-right; a stat-pop holds in the centre; the cardstock backdrop
- * fades to a concrete-floor tone over the same window. No
- * per-card DOM measurement; this is a *stylized* moment, not a
- * physically-accurate flight from each rendered card.
+ * top-right; a stat-pop holds in the centre. No per-card DOM
+ * measurement; this is a *stylized* moment, not a physically-accurate
+ * flight from each rendered card.
  */
 
 import { BookMarked } from "lucide-react";
 import { useRouter } from "next/navigation";
+
+import { takeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { StepFooter } from "@/components/onboarding/StepFooter";
+import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { useCompleteOnboarding } from "@/hooks/useCompleteOnboarding";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useViewerScope } from "@/hooks/useViewerScope";
@@ -99,6 +102,10 @@ export function DopamineStep({
         // below retries it once identity is known, or the viewer would be
         // offered "finish setting up?" after finishing.
         clearOnboardingProgress(scope);
+        captureAnalyticsEvent("onboarding_completed", {
+          cards_pulled: pulledCards.length,
+          selected_home_chain: homeChain,
+        });
         setSave({ status: "saved", data });
       })
       .catch((err: unknown) => {
@@ -121,7 +128,7 @@ export function DopamineStep({
       .finally(() => {
         inFlightRef.current = false;
       });
-  }, [completeAsync, homeChain, scope]);
+  }, [completeAsync, homeChain, pulledCards.length, scope]);
 
   // The deferred clear above can arrive while identity is unavailable, in
   // which case nothing was removed. Idempotent, and keyed on the scope, so
@@ -176,13 +183,16 @@ export function DopamineStep({
   useEffect(() => {
     if (!holdElapsed) return;
     if (save.status === "saved") {
-      router.replace("/");
+      // A deep link the visitor signed up from (F-332), else the Floor.
+      // Read under the viewer's own scope: another member's stored target
+      // is never followed.
+      router.replace(takeOnboardingReturnTo(scope) ?? "/");
     }
-  }, [holdElapsed, save.status, router]);
+  }, [holdElapsed, save.status, router, scope]);
 
   if (save.status === "error") {
     return (
-      <section className="bcc-onb-step" style={{ maxWidth: "36rem" }}>
+      <section className="bcc-onb-step">
         <div className="bcc-onb-panel">
           {/*
             h1, not h2: this replaces the whole screen, and the wizard moves
@@ -206,18 +216,17 @@ export function DopamineStep({
             the success handler above), so the "resume setup?" prompt on the
             Floor can bring them back.
           */}
-          <div className="bcc-onb-foot" style={{ marginTop: "20px" }}>
+          <StepFooter
+            skip={
+              <button type="button" onClick={leaveForFloor} className="bcc-onb-link">
+                Continue to the Floor →
+              </button>
+            }
+          >
             <button type="button" onClick={runComplete} className="bcc-onb-btn bcc-onb-btn-primary">
               Try again
             </button>
-            <button
-              type="button"
-              onClick={leaveForFloor}
-              className="bcc-onb-link"
-            >
-              Continue to the Floor →
-            </button>
-          </div>
+          </StepFooter>
           <p className="bcc-onb-note" style={{ marginTop: "12px" }}>
             Your setup isn&rsquo;t saved yet. You can finish it any time from the Floor.
           </p>
@@ -236,18 +245,23 @@ export function DopamineStep({
   // Three chips communicates "you pulled cards" without the spectacle.
   const visibleChips = pulledCards.slice(0, 3);
 
+  // What there is to report, and only that: a visitor who skipped the cards
+  // used to read "+0 cards" here.
+  const cardCount = pulledCards.length;
+  const rankLabel = save.status === "saved" ? save.data.rank_label : null;
+  const hasRank = typeof rankLabel === "string" && rankLabel !== "";
+
   return (
     <section
-      className={
-        "relative mx-auto mt-12 flex min-h-[60vh] max-h-[80vh] max-w-6xl items-center justify-center px-6 sm:px-8 " +
-        (reducedMotion ? "" : "bcc-onboarding-backdrop")
-      }
+      className="relative mt-12 flex min-h-[60vh] max-h-[80vh] items-center justify-center px-6 sm:px-8"
       aria-live="polite"
       aria-label="Welcome to the Floor"
     >
       {/* Watchlist dock — the destination for the chips. */}
       <div className="absolute right-8 top-6 flex flex-col items-end gap-1">
-        <div className="bcc-onb-panel flex h-14 w-14 items-center justify-center p-0 text-[var(--bcc-text)]">
+        {/* Inline: the panel's own padding beats a `p-0` class, and on a wide
+            screen it left the icon no room at all. */}
+        <div className="bcc-onb-panel flex h-14 w-14 items-center justify-center text-[var(--bcc-text)]" style={{ padding: 0 }}>
           <BookMarked size={24} strokeWidth={1.7} aria-hidden />
         </div>
         <span className="bcc-onb-note">Watchlist</span>
@@ -275,21 +289,19 @@ export function DopamineStep({
               echoes the user's current rank. Null (Phase 5: a fresh
               signup is a New Member with no rank yet) or empty →
               suppress the segment; never fabricate a rank word. */}
-          <p className="bcc-onb-note" style={{ marginTop: "12px" }}>
-            +{pulledCards.length} card{pulledCards.length === 1 ? "" : "s"}
-            {save.status === "saved" &&
-              typeof save.data.rank_label === "string" &&
-              save.data.rank_label !== "" && (
-              <>
-                {" · "}{save.data.rank_label} rank
-              </>
-            )}
-            {homeChain !== null && (
-              <>
-                {" · "}home: <span style={{ color: "var(--bcc-text)" }}>{homeChain}</span>
-              </>
-            )}
-          </p>
+          {(cardCount > 0 || hasRank || homeChain !== null) && (
+            <p className="bcc-onb-note" style={{ marginTop: "12px" }}>
+              {cardCount > 0 && `+${String(cardCount)} card${cardCount === 1 ? "" : "s"}`}
+              {cardCount > 0 && hasRank && " · "}
+              {hasRank && `${rankLabel} rank`}
+              {(cardCount > 0 || hasRank) && homeChain !== null && " · "}
+              {homeChain !== null && (
+                <>
+                  home: <span style={{ color: "var(--bcc-text)" }}>{homeChain}</span>
+                </>
+              )}
+            </p>
+          )}
           {save.status === "saving" && (
             <p className="bcc-onb-note" style={{ marginTop: "12px", opacity: 0.7 }}>
               Saving…
@@ -308,11 +320,7 @@ function tierClassName(tier: ReputationTier): string {
   // chip class now, including risky, which the retired rarity set could
   // not express at all.
   switch (tier) {
-    // `elite` is the legacy wire name for the same band — both map to the
-    // one chip class so either value renders identically during the
-    // bcc-trust rename window.
-    case "proven":
-    case "elite":   return "proven";
+    case "elite":   return "elite";
     case "trusted": return "trusted";
     case "neutral": return "neutral";
     case "caution": return "caution";

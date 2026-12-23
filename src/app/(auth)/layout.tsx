@@ -1,5 +1,18 @@
+import type { Metadata } from "next";
+
 import { AuthRedirectNotice } from "@/components/auth/AuthRedirectNotice";
 import { MinimalShell } from "@/components/layout/shells/MinimalShell";
+
+/**
+ * No page in this group is content: sign-in, sign-up, recovery, the
+ * onboarding steps and sign-out all answer 200 for a crawler, and
+ * `/login?callbackUrl=…` has as many variants as there are pages. Set once
+ * here, inherited by every page below; a page's own metadata (title,
+ * description, canonical) merges over it without touching `robots`.
+ */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 /**
  * (auth) — sign-in / sign-up / recovery, under the minimal shell.

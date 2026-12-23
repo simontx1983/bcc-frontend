@@ -4,7 +4,7 @@
  *
  * E1 fixed the `globals.css` half of the muted-text programme. This is the
  * first TSX slice: the seven index routes that open with a dashed rail
- * (`FILE INDEX // ALL OPERATORS`, `DIRECT // INBOX`, …) and the list and
+ * (`FILE INDEX // ALL PAGES`, `DIRECT // INBOX`, …) and the list and
  * conversation metadata rendered beside them.
  *
  * All the migrated sites are prose read at 9–14px on `--bcc-bg`, where
@@ -38,14 +38,14 @@
  *      shared component, passes the right labels, and has not re-grown a
  *      local rail. Re-cloning an old route is the most likely way this
  *      duplication comes back.
- *   3. **The six deliberate exclusions**, pinned as hard as the migrations:
- *      - **Four disabled pager spans** (`communities`, `halls` × prev/next).
- *        These are the `: (` branch of `hasPrev ? <Link…> : <span…>` — an
- *        inactive control, exempt under WCAG 1.4.3, and muted is doing real
- *        work: it is the only thing distinguishing "no previous page" from
- *        the live link beside it.
+ *   3. **The deliberate exclusions**, pinned as hard as the migrations:
  *      - **Two `aria-hidden` ✕ glyphs** on filter chips, whose meaning is
  *        carried by the labelled button around them.
+ *      There were four more, the disabled spans of the /communities and
+ *      Halls pagers. Since the #549 follow-ups both pagers are
+ *      PagerNavLinks, whose unavailable PREV / NEXT is the pager chip dimmed
+ *      as PagerNav dims it (still an inactive control, still distinct from
+ *      the live link), so no muted text is left there.
  *
  * Source anchoring is by surrounding content, never by line number.
  */
@@ -56,6 +56,7 @@ import { resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { RouteRail } from "@/components/layout/RouteRail";
 
 const APP = "src/app/(main)/(app)";
@@ -63,26 +64,37 @@ const APP = "src/app/(main)/(app)";
 const ROUTE_RAIL = "src/components/layout/RouteRail.tsx";
 const FILE_RAIL = "src/components/layout/FileRail.tsx";
 const MEMBERS = `${APP}/members/page.tsx`;
-const DIRECTORY = `${APP}/directory/page.tsx`;
-const VALIDATORS = `${APP}/validators/page.tsx`;
-const MENTORS = `${APP}/mentors/page.tsx`;
+// Explore ▸ Projects + Creators share one component; Explore ▸ Validators
+// is the former /validators page (Site Structure A).
+const EXPLORE_KIND = `${APP}/explore/KindDirectoryPage.tsx`;
+const EXPLORE = `${APP}/explore/ValidatorDirectoryPage.tsx`;
+const MENTORS = `${APP}/members/mentors/page.tsx`;
 const MESSAGES = `${APP}/messages/page.tsx`;
 const MESSAGES_NEW = `${APP}/messages/new/page.tsx`;
 const MESSAGES_ID = `${APP}/messages/[id]/page.tsx`;
 const COMMUNITIES = `${APP}/communities/page.tsx`;
-const HALLS = `${APP}/halls/page.tsx`;
+// The /communities results' shared parts, used by the list and the browser-side search.
+const COMMUNITIES_RESULTS = "src/components/communities/CommunitiesResults.tsx";
+// Explore ▸ Chain Halls: the former /halls directory (Site Structure A, then Explore's first tab).
+const HALLS = "src/components/communities/HallsTabPanel.tsx";
+// A group list's server-rendered results and pager (/communities and Explore's group tabs).
+const GROUP_LIST_RESULTS = "src/components/communities/GroupListResults.tsx";
+// The link pager both draw (and the server-rendered list).
+const PAGER_LINKS = "src/components/ui/PagerNavLinks.tsx";
 
 /** Every file in E2's blast radius, including the two it must not have changed. */
 const FILE_SET = [
   MEMBERS,
-  DIRECTORY,
-  VALIDATORS,
+  EXPLORE_KIND,
+  EXPLORE,
   MENTORS,
   MESSAGES,
   MESSAGES_NEW,
   MESSAGES_ID,
   COMMUNITIES,
+  COMMUNITIES_RESULTS,
   HALLS,
+  PAGER_LINKS,
   FILE_RAIL,
   ROUTE_RAIL,
 ] as const;
@@ -133,7 +145,8 @@ function escaped(s: string): string {
  * documentation that exists precisely to prevent the confusion.
  */
 function code(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  // Every file read here is a .tsx component.
+  return stripComments(src, "component.tsx");
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -152,7 +165,7 @@ describe("RouteRail — the one place the rail's colour and geometry live", () =
     // ones. That is exactly the regression this needs to catch.
     const exact = { normalizer: (t: string) => t };
     const kicker = `FLOOR ${NBSP}//${NBSP} DIRECTORY`;
-    const label = `FILE INDEX ${NBSP}//${NBSP} ALL OPERATORS`;
+    const label = `FILE INDEX ${NBSP}//${NBSP} ALL PAGES`;
     render(<RouteRail kicker={kicker} label={label} />);
     expect(screen.getByText(kicker, exact)).toBeInTheDocument();
     expect(screen.getByText(label, exact)).toBeInTheDocument();
@@ -219,10 +232,17 @@ interface CallSite {
 }
 
 const CALL_SITES: readonly CallSite[] = [
-  { route: "/members", file: MEMBERS, kicker: `FLOOR ${NBSP}//${NBSP} MEMBERS`, label: `FILE INDEX ${NBSP}//${NBSP} ALL OPERATORS` },
-  { route: "/directory", file: DIRECTORY, kicker: `FLOOR ${NBSP}//${NBSP} DIRECTORY`, label: `FILE INDEX ${NBSP}//${NBSP} ALL OPERATORS` },
-  { route: "/validators", file: VALIDATORS, kicker: `FLOOR ${NBSP}//${NBSP} VALIDATORS`, label: `FILE INDEX ${NBSP}//${NBSP} STAKING OPERATORS` },
-  { route: "/mentors", file: MENTORS, kicker: `FLOOR ${NBSP}//${NBSP} MENTORS`, label: `FILE INDEX ${NBSP}//${NBSP} LISTED MENTORS` },
+  { route: "/members", file: MEMBERS, kicker: `FLOOR ${NBSP}//${NBSP} MEMBERS`, label: `FILE INDEX ${NBSP}//${NBSP} ALL MEMBERS` },
+  {
+    route: "/explore/projects + /explore/creators",
+    file: EXPLORE_KIND,
+    kicker: `FLOOR ${NBSP}//${NBSP} EXPLORE`,
+    // Per-kind label from the page's KIND_PAGE map.
+    label: null,
+    rawLabels: ["label={page.label}"],
+  },
+  { route: "/explore/validators", file: EXPLORE, kicker: `FLOOR ${NBSP}//${NBSP} EXPLORE`, label: `FILE INDEX ${NBSP}//${NBSP} ALL VALIDATORS` },
+  { route: "/members/mentors", file: MENTORS, kicker: `FLOOR ${NBSP}//${NBSP} MEMBERS`, label: `FILE INDEX ${NBSP}//${NBSP} LISTED MENTORS` },
   { route: "/messages", file: MESSAGES, kicker: `BCC ${NBSP}//${NBSP} MESSAGES`, label: `DIRECT ${NBSP}//${NBSP} INBOX` },
   { route: "/messages/new", file: MESSAGES_NEW, kicker: `BCC ${NBSP}//${NBSP} MESSAGES`, label: `DIRECT ${NBSP}//${NBSP} NEW` },
   {
@@ -248,7 +268,7 @@ for (const site of CALL_SITES) {
       // re-exports, no "temporary" local copies.
       expect(src).not.toMatch(/^function (Rail|DirectoryRail|ValidatorsRail)\b/m);
       // The rail's two signature marks. Deliberately NOT the 1560px width:
-      // the filter strips on /directory and /validators share it and are
+      // the filter strips on the Explore tabs share it and are
       // not rails, so asserting on width would fail for the wrong reason.
       expect(src).not.toContain("border-b border-dashed border-bcc-border");
       expect(src).not.toContain("bcc-rail-dot");
@@ -298,7 +318,7 @@ describe("FileRail — the other rail, fixed but not merged", () => {
       '<span className="bcc-mono inline-flex flex-wrap items-center gap-x-4 gap-y-1 text-bcc-text-secondary">',
     );
     expect(SRC).toContain(
-      '<span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">',
+      '<span className="bcc-mono inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-bcc-text-secondary">',
     );
     expect(SRC).not.toContain("text-bcc-text-muted");
   });
@@ -325,8 +345,6 @@ describe("FileRail — the other rail, fixed but not merged", () => {
 
 const METADATA: ReadonlyArray<readonly [string, string, string]> = [
   ["/members VERIFICATIONS column head", MEMBERS, "VERIFICATIONS"],
-  ["/directory SHOWING ALL", DIRECTORY, ">SHOWING ALL<"],
-  ["/validators SHOWING ALL", VALIDATORS, ">SHOWING ALL<"],
   ["/messages queued explainer", MESSAGES, "Messages you&apos;ve sent to validators"],
   ["/messages/new recipient @handle", MESSAGES_NEW, "@{recipient.handle}"],
   ["/messages/new result @handle", MESSAGES_NEW, "@{m.handle}"],
@@ -392,28 +410,30 @@ describe("E2 — the /messages tab ladder keeps a visible hover step", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 6. The six deliberate exclusions
+// 6. The deliberate exclusions
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("E2 — disabled pagers stay muted, and stay distinguishable", () => {
-  for (const [label, file] of [
-    ["/communities", COMMUNITIES],
-    ["/halls", HALLS],
-  ] as const) {
-    it(`${label}: the inactive branch is muted and the live branch is secondary`, () => {
-      const src = read(file);
-      expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">← Previous</span>');
-      expect(src).toContain('<span className="bcc-mono text-bcc-text-muted">Next →</span>');
-      const links = [...src.matchAll(/className="bcc-mono text-bcc-text-secondary hover:underline"/g)];
-      expect(links).toHaveLength(2);
-    });
-  }
+describe("E2 — disabled pagers stay distinguishable", () => {
+  it("the group lists, their search and the Halls list page with PagerNavLinks, not a pager of their own", () => {
+    for (const file of [GROUP_LIST_RESULTS, HALLS, "src/components/communities/CommunitySearchResults.tsx"]) {
+      expect(read(file), file).toMatch(/<PagerNavLinks\b/);
+      expect(read(file), file).not.toMatch(/rel="(?:prev|next)"/);
+    }
+  });
+
+  it("PagerNavLinks: the inactive chip is the pager chip dimmed, the live one a link on secondary", () => {
+    const src = read(PAGER_LINKS);
+    expect(src).toContain('<span className={PAGER_CHIP_CLASS + PAGER_CHIP_UNAVAILABLE}>← PREV</span>');
+    expect(src).toContain('<span className={PAGER_CHIP_CLASS + PAGER_CHIP_UNAVAILABLE}>NEXT →</span>');
+    // The live links also carry HIT_AREA_44, a 44px tap area (UI audit B-10).
+    expect([...src.matchAll(/className=\{`\$\{HIT_AREA_44\} \$\{PAGER_CHIP_CLASS\}`\}/g)]).toHaveLength(2);
+  });
 });
 
 describe("E2 — decorative chip glyphs stay muted", () => {
   for (const [label, file] of [
-    ["/directory", DIRECTORY],
-    ["/validators", VALIDATORS],
+    ["/explore/projects", EXPLORE_KIND],
+    ["/explore/validators", EXPLORE],
   ] as const) {
     it(`${label}: the aria-hidden ✕ is not promoted to text`, () => {
       expect(read(file)).toContain('<span aria-hidden className="text-bcc-text-muted">✕</span>');
@@ -426,7 +446,7 @@ describe("E2 — decorative chip glyphs stay muted", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("E2 — no unaccounted muted text remains in the E2 file set", () => {
-  it("the surviving muted sites are exactly the six exclusions", () => {
+  it("the surviving muted sites are exactly the two exclusions", () => {
     const found: string[] = [];
     for (const file of FILE_SET) {
       read(file)
@@ -439,12 +459,8 @@ describe("E2 — no unaccounted muted text remains in the E2 file set", () => {
     }
     expect([...found].sort()).toEqual(
       [
-        'communities/page.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
-        'communities/page.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
-        'directory/page.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
-        'halls/page.tsx :: <span className="bcc-mono text-bcc-text-muted">← Previous</span>',
-        'halls/page.tsx :: <span className="bcc-mono text-bcc-text-muted">Next →</span>',
-        'validators/page.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
+        'explore/KindDirectoryPage.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
+        'explore/ValidatorDirectoryPage.tsx :: <span aria-hidden className="text-bcc-text-muted">✕</span>',
       ].sort(),
     );
   });

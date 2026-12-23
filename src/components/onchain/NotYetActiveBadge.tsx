@@ -39,7 +39,7 @@ export function NotYetActiveBadge({ className }: { className?: string }) {
       aria-hidden
       title={NOT_YET_ACTIVE_TOOLTIP}
       className={[
-        "bcc-mono inline-flex items-center rounded-[2px] bg-ink/80 px-1.5 py-0.5 text-[9px] uppercase leading-none tracking-[0.16em] text-cardstock",
+        "bcc-mono inline-flex items-center rounded-full bg-ink/80 px-1.5 py-0.5 text-[9px] uppercase leading-none tracking-[0.16em] text-cardstock",
         className ?? "",
       ]
         .filter(Boolean)

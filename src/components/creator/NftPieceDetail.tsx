@@ -32,12 +32,9 @@ import { memo, useCallback, useEffect, useState } from "react";
 
 // <Avatar> import removed with the owner-identity block — the holder's
 // avatar/handle is no longer disclosed. See docs/wallet-privacy-policy.md.
+import { FallbackImg } from "@/components/ui/FallbackImg";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import type {
-  NftPiece,
-  NftPieceAttribute,
-  NftPieceOwner,
-} from "@/lib/api/types";
+import type { NftPiece, NftPieceAttribute } from "@/lib/api/types";
 
 export interface NftPieceDetailProps {
   piece: NftPiece;
@@ -81,7 +78,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
   const showLiveOwnerHint = owner === null && meta.read_time;
 
   return (
-    <main className="mx-auto max-w-[1100px] px-7 pb-24 pt-12">
+    <div className="mx-auto max-w-[1100px] px-7 pb-24 pt-12">
       {/* ── Header / breadcrumb row ─────────────────────────────── */}
       <header className="mb-8">
         <Link
@@ -101,7 +98,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
           </span>
           {collection.is_verified && (
             <span
-              className="bcc-mono inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-blueprint"
+              className="bcc-mono inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.16em] text-bcc-accent-text"
               aria-label="Verified collection"
             >
               <span aria-hidden>◆</span>
@@ -115,7 +112,9 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
       <section className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,600px)_1fr]">
         <HeroImage
           imageUrl={piece.image_url}
+          imageFallbackUrl={piece.image_fallback_url}
           imageUrlThumb={piece.image_url_thumb}
+          imageUrlThumbFallbackUrl={piece.image_url_thumb_fallback_url}
           alt={displayName}
         />
 
@@ -146,12 +145,9 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
             </div>
           )}
 
-          {/* Owner block. */}
-          {owner !== null && (
-            <OwnerBlock
-              owner={owner}
-              ownersSummaryLabel={piece.meta.owners_summary_label}
-            />
+          {/* Owner block — only when there is a holder summary to show. */}
+          {owner !== null && piece.meta.owners_summary_label !== null && (
+            <OwnerBlock ownersSummaryLabel={piece.meta.owners_summary_label} />
           )}
           {showLiveOwnerHint && (
             <div className="bcc-panel px-4 py-3" role="status">
@@ -170,7 +166,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bcc-stencil rounded-sm bg-ink px-4 py-2 text-[11px] tracking-[0.18em] text-cardstock transition hover:bg-ink-soft"
+                  className="bcc-stencil rounded-bcc-md bg-ink px-4 py-2 text-[11px] tracking-[0.18em] text-cardstock transition hover:bg-ink-soft"
                 >
                   Buy on {link.name}
                 </a>
@@ -204,7 +200,7 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
         owner block, which is an aggregate and identifies nobody.
         See docs/wallet-privacy-policy.md.
       */}
-    </main>
+    </div>
   );
 }
 
@@ -216,11 +212,15 @@ function NftPieceDetailImpl({ piece, routeCreatorSlug }: NftPieceDetailProps) {
  */
 function HeroImage({
   imageUrl,
+  imageFallbackUrl,
   imageUrlThumb,
+  imageUrlThumbFallbackUrl,
   alt,
 }: {
   imageUrl: string | null;
+  imageFallbackUrl: string | null | undefined;
   imageUrlThumb: string | null;
+  imageUrlThumbFallbackUrl: string | null | undefined;
   alt: string;
 }) {
   const reducedMotion = usePrefersReducedMotion();
@@ -237,16 +237,29 @@ function HeroImage({
     setFullLoaded(true);
   }, []);
 
+  // Shown inside the panel once every URL for a layer has failed
+  // (F-165: gateway → ipfs.io fallback → placeholder). `hidden` is for the
+  // two-layer hero: once the full image has loaded over an exhausted thumb,
+  // the full image already carries the name, so the placeholder must not
+  // announce it a second time — the same rule as the thumb image's own
+  // aria-hidden={fullLoaded}.
+  const renderNoArtwork = (hidden: boolean) => (
+    <div
+      className="absolute inset-0 flex items-center justify-center"
+      {...(hidden ? { "aria-hidden": true } : { role: "img", "aria-label": alt })}
+    >
+      <span className="bcc-mono text-[11px] uppercase tracking-[0.18em] text-bcc-text-secondary">
+        No artwork
+      </span>
+    </div>
+  );
+  const noArtwork = renderNoArtwork(false);
+
   // Both null → tier-toned placeholder.
   if (imageUrl === null && imageUrlThumb === null) {
     return (
-      <div
-        className="bcc-panel flex aspect-square w-full items-center justify-center bg-cardstock-deep/30"
-        aria-label={alt}
-      >
-        <span className="bcc-mono text-[11px] uppercase tracking-[0.18em] text-bcc-text-secondary">
-          No artwork
-        </span>
+      <div className="bcc-panel relative aspect-square w-full bg-cardstock-deep/30">
+        {noArtwork}
       </div>
     );
   }
@@ -254,37 +267,42 @@ function HeroImage({
   // Single URL — render directly, no swap dance.
   const onlyOne = imageUrl === null || imageUrlThumb === null;
   if (onlyOne) {
-    const src = imageUrl ?? imageUrlThumb;
+    const useFull = imageUrl !== null;
     return (
       <div className="bcc-panel relative aspect-square w-full overflow-hidden bg-cardstock-deep/30">
-        {/* eslint-disable-next-line @next/next/no-img-element -- remote NFT CDN URLs without a domain allowlist for next/image */}
-        <img
-          src={src ?? ""}
+        <FallbackImg
+          src={useFull ? imageUrl : imageUrlThumb}
+          fallbackSrc={useFull ? imageFallbackUrl : imageUrlThumbFallbackUrl}
           alt={alt}
           className="h-full w-full object-cover"
           loading="eager"
           decoding="async"
+          placeholder={noArtwork}
         />
       </div>
     );
   }
 
   // Both present → render thumb, layer full on top, fade in once full
-  // is loaded. Reduced-motion: swap with no transition.
+  // is loaded. Reduced-motion: swap with no transition. Each layer walks
+  // its own fallback chain. If the full image fails entirely it renders
+  // nothing, so the thumb stays visible. "No artwork" shows only when the
+  // thumb is exhausted and the full image has not loaded over it.
   return (
     <div className="bcc-panel relative aspect-square w-full overflow-hidden bg-cardstock-deep/30">
-      {/* eslint-disable-next-line @next/next/no-img-element -- remote NFT CDN URLs without a domain allowlist for next/image */}
-      <img
+      <FallbackImg
         src={imageUrlThumb}
+        fallbackSrc={imageUrlThumbFallbackUrl}
         alt={alt}
         className="absolute inset-0 h-full w-full object-cover"
         loading="eager"
         decoding="async"
         aria-hidden={fullLoaded}
+        placeholder={renderNoArtwork(fullLoaded)}
       />
-      {/* eslint-disable-next-line @next/next/no-img-element -- remote NFT CDN URLs without a domain allowlist for next/image */}
-      <img
+      <FallbackImg
         src={imageUrl}
+        fallbackSrc={imageFallbackUrl}
         alt={alt}
         onLoad={onFullLoad}
         className={
@@ -315,31 +333,23 @@ function HeroImage({
  * forbids: verifying a wallet is not consent to broadcast what it holds.
  * Holdings are disclosed only through the explicit opt-in NFT showcase.
  *
- * What remains is `is_linked` — whether *some* BCC member holds it —
- * which names nobody. The server no longer sends anything else.
+ * `is_linked` ("is the holding wallet a BCC member's") is no longer
+ * rendered either: holder wallets are public on-chain, so a member /
+ * non-member line was a wallet→member signal. The server sends it as
+ * `null` from contract v1.NEXT; an older server's boolean is ignored.
+ * Only the aggregate holder summary remains.
  *
  * See docs/wallet-privacy-policy.md.
  */
-function OwnerBlock({
-  owner,
-  ownersSummaryLabel,
-}: {
-  owner: NftPieceOwner;
-  ownersSummaryLabel: string | null;
-}) {
+function OwnerBlock({ ownersSummaryLabel }: { ownersSummaryLabel: string }) {
   return (
     <div className="bcc-panel flex flex-col gap-3 px-4 py-3">
       <span className="bcc-mono text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary">
         Owner
       </span>
       <span className="bcc-mono text-[12px] text-bcc-text">
-        {owner.is_linked ? "Held by a BCC member" : "Held by an unlinked wallet"}
+        {ownersSummaryLabel}
       </span>
-      {ownersSummaryLabel !== null && (
-        <span className="bcc-mono text-[10px] text-bcc-text-secondary/70">
-          {ownersSummaryLabel}
-        </span>
-      )}
     </div>
   );
 }
@@ -393,7 +403,7 @@ function pickBackHref(routeSlug: string, collectionHandle: string | null): Route
   if (collectionHandle !== null && collectionHandle !== "") {
     return `/c/${collectionHandle}` as Route;
   }
-  return "/directory" as Route;
+  return "/explore/creators" as Route;
 }
 
 export const NftPieceDetail = memo(NftPieceDetailImpl);

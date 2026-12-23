@@ -121,7 +121,8 @@ const isTopmost = (seq: number): boolean => {
   return top === seq;
 };
 
-const FOCUSABLE =
+/** What Tab can reach. Shared with PostedNotice's focus bridge (F-514). */
+export const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 export function Dialog({
@@ -199,16 +200,23 @@ export function Dialog({
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
+  // The element to hand focus back to on close: whatever had focus when
+  // the dialog first rendered (the trigger). Read during render, not in
+  // the effect below: children's mount effects run before this one, so a
+  // child that focuses itself (the New Post dialog's composer focuses its
+  // textarea) would otherwise be recorded instead, and on close focus
+  // went to that unmounted element and fell to <body> (F-494).
+  const [returnFocusTo] = useState(() => document.activeElement as HTMLElement | null);
+
   // Focus the panel on open; restore focus to the trigger on close.
   useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
     (firstFocusable ?? panel)?.focus();
     return () => {
-      previouslyFocused?.focus?.();
+      returnFocusTo?.focus?.();
     };
-  }, []);
+  }, [returnFocusTo]);
 
   // Lock body scroll while the dialog is open.
   useEffect(() => {
@@ -225,6 +233,15 @@ export function Dialog({
   // viewport. Rendered inline, the backdrop would be confined to that
   // ancestor's box instead of covering the screen. The portal sidesteps
   // any ancestor's stacking/containing-block quirks entirely.
+  //
+  // A panel taller than the viewport (a long form on a 375px phone, or
+  // any panel once the on-screen keyboard is up) must stay reachable.
+  // The backdrop is the scroll container, and the panel is placed with
+  // AUTO MARGINS rather than `items-center` / `items-end`: flex
+  // alignment centers an overflowing panel by pushing its top above the
+  // viewport, where no scroll reaches it, while an auto margin drops to
+  // zero when there is no room, so the panel starts at the top and the
+  // rest scrolls into view. A panel that fits sits exactly where it did.
   return createPortal(
     <div
       role="dialog"
@@ -234,9 +251,8 @@ export function Dialog({
         // z-[550] clears the fixed SiteHeader (z-300), MobileNav (z-200),
         // and AuthorHoverPanel (z-500) — a dialog opened from inside the
         // hovercard (e.g. RankInfoModal via RankChip) must render above it.
-        "fixed inset-0 z-[550] flex justify-center " + backdropClassName + " " +
+        "fixed inset-0 z-[550] flex justify-center overflow-y-auto overscroll-contain " + backdropClassName + " " +
         (mobileSheet ? "p-0 md:p-4 " : "p-4 ") +
-        (center ? "items-center " : "items-end md:items-center ") +
         (fade ? "transition-opacity duration-200 " + (shown ? "opacity-100" : "opacity-0") : "")
       }
       onClick={(e) => {
@@ -252,6 +268,9 @@ export function Dialog({
             : glass
               ? "relative w-full rounded-2xl p-6 outline-none md:p-8 "
               : "bcc-panel relative w-full p-6 outline-none md:p-8 ") +
+          // Vertical placement (see the note above the portal): centered,
+          // or a bottom sheet on phones that centers on md+.
+          (center ? "my-auto " : "mt-auto md:mb-auto ") +
           (mobileSheet
             ? "md:translate-y-0 " +
               (slide ? "transition-transform duration-200 " + (shown ? "translate-y-0" : "translate-y-full") + " " : "")
@@ -279,7 +298,7 @@ export function Dialog({
             onClick={onClose}
             aria-label="Close"
             disabled={closeDisabled}
-            className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition-colors hover:text-[var(--bcc-text)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-[var(--bcc-text-secondary)]"
+            className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition-colors hover:text-[var(--bcc-text)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-[var(--bcc-text-secondary)]"
             style={{
               background: "var(--bcc-glass-bg)",
               backdropFilter: "blur(var(--bcc-glass-blur))",

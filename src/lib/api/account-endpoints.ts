@@ -5,9 +5,10 @@
  * Auth required. Every operation re-verifies the user's current password
  * — there is no session-elevation flag.
  *
- * Three operations:
- *   - patchAccountEmail    → PATCH  /me/account/email
- *   - patchAccountPassword → PATCH  /me/account/password
+ * Operations:
+ *   - patchAccountEmail        → PATCH  /me/account/email (stages; sends a code)
+ *   - verifyAccountEmailChange → POST   /me/account/email/verify (applies)
+ *   - patchAccountPassword     → PATCH  /me/account/password
  *   - deleteAccount        → DELETE /me/account
  *
  * Plus the §V2 recovery-email pair (wallet-only accounts attaching a real
@@ -23,26 +24,52 @@
 import { bccFetchAsClient } from "@/lib/api/client";
 import type {
   AccountActivityResponse,
+  AccountEmailChangePending,
+  AccountEmailChangeUnchanged,
   LogoutEverywhereResponse,
   RecoveryEmailRequestBody,
   RecoveryEmailRequestResponse,
+  VerifyAccountEmailChangeBody,
+  VerifyAccountEmailChangeResponse,
   VerifyRecoveryEmailBody,
   VerifyRecoveryEmailResponse,
 } from "@/lib/api/types";
 
-export interface PatchAccountEmailBody {
+/**
+ * F-253 (contract v1.130): how an account change is confirmed. Accounts
+ * with a password type it; an account with NO password
+ * (`recovery.has_password === false`) signs a purpose-bound challenge with
+ * one of its verified, established wallets instead.
+ */
+export interface PasswordCredential {
   current_password: string;
-  email: string;
 }
-
-export interface PatchAccountEmailResponse {
-  email: string;
+export interface WalletCredential {
+  wallet_address: string;
+  chain_slug: string;
+  signature: string;
+  /** Chain-specific (Cosmos: pub_key, chain_id). */
+  extra?: Record<string, string>;
 }
+export type AccountCredential = PasswordCredential | WalletCredential;
 
-export interface PatchAccountPasswordBody {
-  current_password: string;
+export type PatchAccountEmailBody = AccountCredential & {
+  email: string;
+};
+
+/**
+ * Verify-before-apply: this call NEVER changes the email. A new address
+ * comes back `pending: true` (a code went to it; confirm with
+ * {@link verifyAccountEmailChange}); the account's current address comes
+ * back `pending: false`. Discriminate on `pending`.
+ */
+export type PatchAccountEmailResponse =
+  | AccountEmailChangePending
+  | AccountEmailChangeUnchanged;
+
+export type PatchAccountPasswordBody = AccountCredential & {
   password: string;
-}
+};
 
 /**
  * The server does NOT just acknowledge. `wp_set_password` destroys every
@@ -66,11 +93,10 @@ export interface PatchAccountPasswordResponse {
   token_type: "Bearer";
 }
 
-export interface DeleteAccountBody {
-  current_password: string;
+export type DeleteAccountBody = AccountCredential & {
   /** Must be the literal string "DELETE" — the server rejects any other value. */
   confirm: "DELETE";
-}
+};
 
 export interface DeleteAccountResponse {
   deleted: true;
@@ -84,6 +110,24 @@ export function patchAccountEmail(
     method: "PATCH",
     body,
   });
+}
+
+/**
+ * POST /me/account/email/verify — confirm the code and apply the pending
+ * address. Every earlier bearer is revoked server-side; the response's
+ * `token` is the replacement and must be swapped into the session.
+ *
+ * Errors (thrown as BccApiError) — see VerifyAccountEmailChangeErrorCode.
+ * A wrong code is `bcc_invalid_otp`; `bcc_invalid_request` is "no pending
+ * change" (400) or an empty code (422).
+ */
+export function verifyAccountEmailChange(
+  body: VerifyAccountEmailChangeBody,
+): Promise<VerifyAccountEmailChangeResponse> {
+  return bccFetchAsClient<VerifyAccountEmailChangeResponse>(
+    "me/account/email/verify",
+    { method: "POST", body },
+  );
 }
 
 export function patchAccountPassword(

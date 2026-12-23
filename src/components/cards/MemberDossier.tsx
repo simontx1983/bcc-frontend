@@ -45,7 +45,7 @@ export function MemberDossierBack({ dossier }: { dossier: MemberDossier }) {
           only renders the chips with content so a community member with
           no owned pages and no primary hall doesn't get an empty band. */}
       {(typedRoles.length > 0 || dossier.primary_hall !== null) && (
-        <div className="mt-2 flex flex-wrap items-center gap-1">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
           {typedRoles.map((role) => (
             <TypedRoleBadge
               key={role.type}
@@ -111,8 +111,8 @@ export function MemberDossierBack({ dossier }: { dossier: MemberDossier }) {
           </DossierSection>
         </>
       ) : (
-        <p className="bcc-mono mt-6 text-center text-[12px] italic leading-relaxed text-[var(--bcc-text-secondary)]">
-          Nothing on file yet — fresh account.
+        <p className="bcc-mono mt-6 text-center text-[14px] italic leading-relaxed text-[var(--bcc-text-secondary)]">
+          Nothing here yet.
         </p>
       )}
     </>
@@ -133,13 +133,13 @@ export function DossierSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className={topGap ? "mt-3" : "mt-2"}>
+    <div className={topGap ? "mt-2" : "mt-1.5"}>
       {/* Section labels take full text colour, not the muted tone —
           these are structural headers ("VERIFIED" / "ON THE FLOOR"),
           not supplementary chrome, so they need to read as first-class
           sections against the card surface. */}
-      <p className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-text)]">{label}</p>
-      <dl className="mt-1 space-y-0.5">{children}</dl>
+      <p className="bcc-mono text-[12px] leading-4 tracking-[0.08em] text-[var(--bcc-text)]">{label}</p>
+      <dl>{children}</dl>
     </div>
   );
 }
@@ -157,7 +157,7 @@ export function Row({
     <div className="flex items-baseline justify-between gap-3">
       <dt
         className={
-          "bcc-mono text-[10px] tracking-[0.16em] " +
+          "bcc-mono text-[12px] leading-[15px] tracking-[0.03em] " +
           (dim ? "text-[var(--bcc-text-secondary)]" : "text-[var(--bcc-text)]")
         }
       >
@@ -165,7 +165,7 @@ export function Row({
       </dt>
       <dd
         className={
-          "bcc-mono text-[11px] " + (dim ? "text-[var(--bcc-text-secondary)]" : "text-[var(--bcc-text)]")
+          "bcc-mono text-[12px] leading-[15px] " + (dim ? "text-[var(--bcc-text-secondary)]" : "text-[var(--bcc-text)]")
         }
       >
         {value}
@@ -229,12 +229,12 @@ export function TypedRoleBadge({
   const palette = TYPE_CHIP_STYLE[type];
   return (
     <span
-      className="bcc-mono px-1.5 py-[2px]"
+      className="bcc-mono px-1.5 py-px leading-4"
       style={{
         background: palette.bg,
         color: palette.text,
-        fontSize: "9px",
-        letterSpacing: "0.18em",
+        fontSize: "12px",
+        letterSpacing: "0.1em",
       }}
     >
       {count} {label}
@@ -249,8 +249,8 @@ export function PrimaryHallChip({
 }) {
   return (
     <span
-      className="bcc-mono inline-flex items-center gap-1 border border-[var(--bcc-glass-border)] px-1.5 py-[2px] text-[var(--bcc-text)]"
-      style={{ fontSize: "9px", letterSpacing: "0.16em" }}
+      className="bcc-mono inline-flex items-center gap-1 rounded-full border border-[var(--bcc-glass-border)] px-1.5 py-px leading-4 text-[var(--bcc-text)]"
+      style={{ fontSize: "12px", letterSpacing: "0.1em" }}
     >
       <span className="truncate">{hall.name.toUpperCase()}</span>
     </span>

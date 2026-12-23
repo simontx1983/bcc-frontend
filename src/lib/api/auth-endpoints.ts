@@ -14,6 +14,7 @@
  *   - token                → POST /auth/token                (re-mint for already-authed user)
  *   - wallet nonce         → GET  /auth/nonce                (§N8 claim challenge)
  *   - wallet link          → POST /auth/wallet-link          (§N8 verify + persist)
+ *   - logout               → POST /auth/logout               (revoke THIS bearer; F-120 / F-282)
  *
  * Email login flow (2FA):
  *   loginWithEmail() → {status:"2fa_required", challenge_token} → /login/two-factor page
@@ -26,6 +27,7 @@
 import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import type {
   AuthTokenResponse,
+  VerifyEmailResponse,
   LinkWalletRequest,
   LinkWalletResponse,
   WalletNonceResponse,
@@ -59,14 +61,24 @@ export interface TwoFaChallengeResponse {
  *   bcc_email_not_verified   — account hasn't completed signup verification
  *   bcc_invalid_state        — account missing a handle (legacy account)
  *   bcc_rate_limited         — too many attempts from this IP
+ *   bcc_captcha_required     — 429, the captcha step-up is on (v1.161):
+ *                              render Turnstile from error.data.captcha and
+ *                              re-submit with `captchaToken`
+ *                              (lib/auth/login-captcha)
  */
 export async function loginWithIdentifier(
   identifier: string,
   password: string,
+  /** The Turnstile token, only once the server has asked for one. */
+  captchaToken?: string,
 ): Promise<TwoFaChallengeResponse | AuthTokenResponse> {
   return bccFetch<TwoFaChallengeResponse | AuthTokenResponse>("auth/login", {
     method: "POST",
-    body: { identifier, password },
+    body: {
+      identifier,
+      password,
+      ...(captchaToken !== undefined ? { captcha_token: captchaToken } : {}),
+    },
   });
 }
 
@@ -171,7 +183,8 @@ export interface SignupResponse {
  * email, then returns {ok, email}. No JWT is minted — the user must
  * complete email verification before they can log in.
  *
- * On success: redirect the user to /verify-email?email=<email>.
+ * On success: stash the address (lib/auth/pending-verification-email) and
+ * redirect the user to /verify-email. The address never goes in the URL.
  *
  * Errors (thrown as BccApiError):
  *   bcc_invalid_request    — missing or malformed fields
@@ -210,8 +223,8 @@ export async function verifyEmail(input: {
   email?: string;
   code?: string;
   token?: string;
-}): Promise<AuthTokenResponse> {
-  return bccFetch<AuthTokenResponse>("auth/verify-email", {
+}): Promise<VerifyEmailResponse> {
+  return bccFetch<VerifyEmailResponse>("auth/verify-email", {
     method: "POST",
     body: input,
   });
@@ -222,12 +235,18 @@ export async function verifyEmail(input: {
  *
  * Always resolves (backend returns ok=true regardless of whether the
  * email matches a real unverified account — anti-enumeration). Only
- * throws on network error or rate-limit (3/hour per IP).
+ * throws on network error or rate-limit.
+ *
+ * Pass the address (sent as `email`), or `{ identifier }` — an email or a
+ * handle (contract v1.175, F-294) — when only the handle is known, as after
+ * an unverified handle sign-in (F-378). After a resend by handle the
+ * emailed LINK works on its own; the 6-digit code still needs the address
+ * at /verify-email.
  */
-export async function resendVerification(email: string): Promise<void> {
+export async function resendVerification(target: string | { identifier: string }): Promise<void> {
   await bccFetch<{ ok: true }>("auth/resend-verification", {
     method: "POST",
-    body: { email },
+    body: typeof target === "string" ? { email: target } : { identifier: target.identifier },
   });
 }
 
@@ -242,6 +261,12 @@ export interface NonceQueryParams {
   chain_slug: string;
   /** bech32 address — must match the wallet that will sign. */
   wallet_address: string;
+  /**
+   * F-253: bind the challenge to one account change. The server only
+   * accepts a confirmation signed over a challenge of the matching purpose.
+   * Omitted for wallet linking.
+   */
+  purpose?: "confirm_email_change" | "confirm_password_change" | "confirm_account_delete";
 }
 
 /**
@@ -257,6 +282,9 @@ export function getWalletNonce(
     chain_slug:     params.chain_slug,
     wallet_address: params.wallet_address,
   });
+  if (params.purpose !== undefined) {
+    search.set("purpose", params.purpose);
+  }
   return bccFetchAsClient<WalletNonceResponse>(
     `auth/nonce?${search.toString()}`,
     { method: "GET" }
@@ -399,5 +427,19 @@ export async function confirmPasswordReset(
   await bccFetch<{ ok: true }>("auth/reset-password", {
     method: "POST",
     body: { key, login, password },
+  });
+}
+
+/**
+ * POST /auth/logout — revoke the PRESENTED bearer, and only it (bcc-trust
+ * F-120). Always 200 (`{ ok: true }`), including for an already-dead
+ * token. Takes an EXPLICIT token through the low-level `bccFetch`, like
+ * the sign-out push cleanup: its only caller is the session teardown, and
+ * the session-aware client's 401 handling could re-enter that teardown.
+ */
+export function logoutToken(token: string): Promise<{ ok: true }> {
+  return bccFetch<{ ok: true }>("auth/logout", {
+    method: "POST",
+    token,
   });
 }

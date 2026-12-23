@@ -11,10 +11,12 @@
  * before the change; the numbers are not guesses.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
+
+import { stripComments } from "@/app/source-comments.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
@@ -33,7 +35,7 @@ function ruleBody(css: string, selector: string): string {
   const i = css.indexOf(`\n${selector} {`);
   if (i === -1) return "";
   const start = css.indexOf("{", i);
-  return css.slice(start, css.indexOf("}", start)).replace(/\/\*[\s\S]*?\*\//g, "");
+  return stripComments(css.slice(start, css.indexOf("}", start)), "rule.css");
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -57,6 +59,55 @@ describe("tap targets meet the project's compact minimum", () => {
   it("keeps the primary action at or above 44px worth of padding", () => {
     // 0.9rem text + 10px/24px padding measured at 45px tall.
     expect(CSS).toMatch(/--bcc-display-btn-pad-md:\s*10px 24px/);
+  });
+});
+
+describe("on a phone the wizard's small controls are 44px tall", () => {
+  const PHONE = /@media \(max-width: 640px\) \{([\s\S]*?)\n\}/g;
+  const phoneRules = (css: string) =>
+    [...css.replace(/\r\n/g, "\n").matchAll(PHONE)].map((m) => stripComments(m[1] ?? "", "rule.css")).join("\n");
+  const TALL = /\n\s*([^{}]*)\{ min-height: 44px; \}/;
+
+  it("Back, Skip, the small buttons, Add cover and Enable", () => {
+    expect(TALL.exec(phoneRules(CSS))?.[1]?.split(",").map((s) => s.trim())).toEqual([
+      ".bcc-onb-link",
+      ".bcc-onb-mini-btn",
+      ".bcc-onb-id-media-btn",
+      ".bcc-onb-opt-toggle",
+    ]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────
+// One column, no box. The shell centres the wizard and sizes it to its
+// content: every step used to be as wide as its own longest line, so the
+// heading and buttons moved sideways from step to step, and the wizard's
+// own background showed as a box on the shell's.
+// ─────────────────────────────────────────────────────────────────────
+
+describe("the wizard is one steady column with no box behind it", () => {
+  it("fills the shell and paints nothing of its own", () => {
+    const body = ruleBody(CSS, ".bcc-onb-root");
+    expect(body).toMatch(/(^|[\s;{])width:\s*100%/);
+    expect(body).not.toMatch(/background/);
+    expect(CSS).not.toContain("bcc-onboarding-backdrop");
+  });
+
+  it("header, progress bar and steps share one width", () => {
+    for (const sel of [".bcc-onb-rail", ".bcc-onb-progress", ".bcc-onb-wrap"]) {
+      expect(ruleBody(CSS, sel), sel).toContain("max-width: var(--bcc-onb-column)");
+    }
+  });
+
+  it("no step sets a width of its own", () => {
+    const dir = "src/components/onboarding";
+    const steps = readdirSync(resolve(process.cwd(), dir)).filter((f) => /Steps?\.tsx$/.test(f));
+    expect(steps.length).toBeGreaterThanOrEqual(7);
+    for (const f of steps) {
+      const src = stripComments(read(`${dir}/${f}`), f);
+      expect(src, f).not.toMatch(/<section[^>]*(maxWidth|max-w-)/);
+      expect(src, f).not.toMatch(/maxWidth: "(680px|36rem)"/);
+    }
   });
 });
 

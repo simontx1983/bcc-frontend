@@ -36,12 +36,14 @@
  * below proves the removal is real rather than cosmetic.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const SRC = resolve(process.cwd(), "src");
+import { stripComments } from "@/app/source-comments.testing";
+import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 const CSS = read("src/app/globals.css");
 
@@ -49,34 +51,24 @@ const CSS = read("src/app/globals.css");
 // Corpus
 // ─────────────────────────────────────────────────────────────────────────
 
-function walk(dir: string): string[] {
-  const out: string[] = [];
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, e.name);
-    if (e.isDirectory()) out.push(...walk(full));
-    // Test files are excluded: they carry deliberate broken fixtures.
-    else if (/\.(tsx?|css)$/.test(e.name) && !/\.(test|spec)\./.test(e.name)) out.push(full);
-  }
-  return out;
-}
-
 interface SourceFile {
   path: string;
   code: string;
   isCode: boolean;
 }
 
-/** Comment-stripped: a property named in prose is documentation, not a use. */
-const FILES: readonly SourceFile[] = walk(SRC).map((f) => {
-  const path = f.slice(SRC.length + 1).replace(/\\/g, "/");
-  return {
-    path,
-    isCode: /\.tsx?$/.test(path),
-    code: readFileSync(f, "utf-8")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(?<!:)\/\/.*$/gm, ""),
-  };
-});
+/**
+ * Production .ts/.tsx/.css from the shared walk (F-449). Test files are
+ * excluded: they carry deliberate broken fixtures. Comment-stripped: a
+ * property named in prose is documentation, not a use.
+ */
+const FILES: readonly SourceFile[] = sourceFiles()
+  .filter((f) => !isTestFile(f.rel))
+  .map((f) => ({
+    path: f.rel,
+    isCode: isScript(f.rel),
+    code: stripComments(f.code, f.rel),
+  }));
 
 // ─────────────────────────────────────────────────────────────────────────
 // The detector
@@ -87,6 +79,10 @@ const FILES: readonly SourceFile[] = walk(SRC).map((f) => {
  *   CSS rule            `--foo: #fff;`
  *   JSX style object    `"--foo": value` / `["--foo"]: value`
  *   imperative          `el.style.setProperty("--foo", …)`
+ *   next/font           `localFont({ …, variable: "--foo" })` — the font
+ *                       loader sets the property on <html> (layout.tsx), so
+ *                       CSS consumes it without any CSS declaration. Only
+ *                       counted in files that import next/font.
  */
 function declaredProperties(files: readonly SourceFile[]): Set<string> {
   const out = new Set<string>();
@@ -94,6 +90,9 @@ function declaredProperties(files: readonly SourceFile[]): Set<string> {
     for (const m of f.code.matchAll(/(?:^|[;{\s(])(--[a-zA-Z0-9_-]+)\s*:/g)) out.add(m[1] ?? "");
     for (const m of f.code.matchAll(/["'`](--[a-zA-Z0-9_-]+)["'`]\s*\]?\s*:/g)) out.add(m[1] ?? "");
     for (const m of f.code.matchAll(/setProperty\(\s*["'`](--[a-zA-Z0-9_-]+)["'`]/g)) out.add(m[1] ?? "");
+    if (/from\s+["']next\/font\//.test(f.code)) {
+      for (const m of f.code.matchAll(/\bvariable:\s*["'`](--[a-zA-Z0-9_-]+)["'`]/g)) out.add(m[1] ?? "");
+    }
   }
   return out;
 }
@@ -177,12 +176,16 @@ describe("the detector flags what it must and ignores what it must not", () => {
     ["a fallback to a literal", `color: var(--nope, #dc2626)`],
     ["a property declared in the same file", `.x { --local: red; color: var(--local); }`],
     ["a JSX-declared property consumed in CSS", `style={{ "--local": "4px" }}; width: var(--local)`],
+    [
+      "a next/font variable consumed in CSS",
+      `import localFont from "next/font/local"; const f = localFont({ variable: "--font-x" }); .h { font-family: var(--font-x); }`,
+    ],
     ["a token named in prose only", `/* --nope is documented here, not used */`],
   ];
 
   for (const [label, sample] of MUST_NOT_FLAG) {
     it(`ignores: ${label}`, () => {
-      const files = fixture(sample.replace(/\/\*[\s\S]*?\*\//g, ""));
+      const files = fixture(stripComments(sample, "fixture.tsx"));
       const declared = new Set([...withDeclared, ...declaredProperties(files)]);
       expect(undeclared(files, declared)).toEqual([]);
     });

@@ -10,7 +10,7 @@
  * Flow:
  *   1. User enters the 6-digit OTP sent to their email.
  *   2. POST /auth/2fa/verify (challenge_token + code) → JWT.
- *   3. signIn("bcc-verified", JWT fields) → NextAuth session.
+ *   3. signIn("bcc-verified", token) → NextAuth session.
  *   4. router.replace(callbackUrl ?? "/"). Returning users only reach this
  *      page, so the default is the Floor; new signups route to /onboarding
  *      via their own flows (verify-email / complete-profile / wallet).
@@ -26,6 +26,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { OneTimeCodeInput } from "@/components/auth/OneTimeCodeInput";
 import { resend2faCode, verify2fa } from "@/lib/api/auth-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
@@ -118,14 +119,7 @@ function TwoFactorContent() {
     try {
       const tokenResp = await verify2fa(ct, code);
       setSigningIn(true);
-      const result = await signIn("bcc-verified", {
-        user_id:          String(tokenResp.user_id),
-        handle:           tokenResp.handle,
-        token:            tokenResp.token,
-        expires_in:       String(tokenResp.expires_in),
-        in_good_standing: String(tokenResp.in_good_standing),
-        redirect:         false,
-      });
+      const result = await signIn("bcc-verified", { token: tokenResp.token, redirect: false });
       if (result?.ok) {
         clearChallengeToken();
         router.replace(targetAfterLogin());
@@ -240,18 +234,12 @@ function TwoFactorContent() {
           <label className="bcc-auth-label" htmlFor="2fa-code">
             Verification code
           </label>
-          <input
+          <OneTimeCodeInput
             id="2fa-code"
-            type="text"
-            inputMode="numeric"
-            maxLength={6}
-            autoComplete="one-time-code"
             autoFocus
             placeholder="000000"
             value={code}
-            onChange={(e) => {
-              setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
-            }}
+            onChange={setCode}
             className="bcc-auth-input"
             style={{
               textAlign:     "center",

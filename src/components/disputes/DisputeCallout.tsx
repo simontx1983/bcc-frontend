@@ -17,6 +17,8 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+
 // Code-split — the modal only mounts after the owner clicks the CTA,
 // so its chunk (form flow + dispute hooks) stays out of the entity
 // profile bundle until then.
@@ -52,8 +54,7 @@ export function DisputeCallout({
         type="button"
         onClick={() => setOpen(true)}
         title={`Open a dispute against a downvote on ${pageName}.`}
-        className="bcc-stencil mt-3 w-fit rounded-sm bg-cardstock px-4 py-2 text-[11px] tracking-[0.2em] text-ink ring-1 ring-cardstock-edge transition hover:bg-cardstock-deep"
-        style={{ boxShadow: "inset 0 -3px 0 var(--safety)" }}
+        className={BUTTON_ROLE.secondary}
       >
         OPEN A DISPUTE
       </button>

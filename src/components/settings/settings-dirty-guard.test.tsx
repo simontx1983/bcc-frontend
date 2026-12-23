@@ -23,6 +23,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 
+import { stripComments } from "@/app/source-comments.testing";
 import {
   SettingsDirtyProvider,
   useSettingsDirtyGuard,
@@ -587,9 +588,7 @@ describe("scope boundaries, asserted at the source", () => {
   it("has no clearAll — the provider owns no drafts and cannot reset a form", () => {
     // Strip comments first: the file's own docblock explains WHY there is no
     // clearAll, and that sentence is worth keeping.
-    const src = read("src/components/settings/SettingsDirtyProvider.tsx")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(^|[^:])\/\/.*$/gm, "$1");
+    const src = stripComments(read("src/components/settings/SettingsDirtyProvider.tsx"), "SettingsDirtyProvider.tsx");
     expect(src).not.toMatch(/\bclearAll\b/);
   });
 });
@@ -699,6 +698,10 @@ describe("confirmed baselines, asserted at the source", () => {
       "utf-8",
     );
     expect(src).toContain("email.trim() !== confirmedEmail.trim()");
-    expect(src).toContain("setConfirmedEmail(email)");
+    // Verify-before-apply: the baseline moves only when the code is
+    // confirmed, to the address the server reports — never on the PATCH,
+    // which changes nothing.
+    expect(src).toContain("setConfirmedEmail(outcome.email)");
+    expect(src).not.toContain("setConfirmedEmail(email)");
   });
 });

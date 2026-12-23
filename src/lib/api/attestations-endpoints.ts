@@ -21,7 +21,8 @@
  *   - bcc_internal_error                     (500)
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type {
   AttestationCastRequest,
   AttestationCastResponse,
@@ -197,16 +198,17 @@ function rosterPath(
  * cache one viewer's response for everyone, so there is no token parameter
  * to get wrong.
  *
- * Seeded into React Query as initialData on the server; the client hook
- * takes over from there. Callers MUST pass the same params object the hook
- * uses, or the query keys diverge and the seed is silently ignored.
+ * It returns a seed (`anon-seed.ts`): the page, with how old the shared
+ * copy is, which the client hook takes as its initial data. Callers MUST
+ * pass the same params object the hook uses, or the query keys diverge and
+ * the seed is silently ignored.
  */
-export function getAttestationRosterAnon(
+export function getAttestationRosterAnonSeed(
   targetKind: AttestationTargetKind,
   targetId: number,
-  params: AttestationRosterParams = {},
-  revalidate?: number,
-): Promise<AttestationRosterResponse> {
+  params: AttestationRosterParams,
+  revalidate: number,
+): Promise<AnonSeed<AttestationRosterResponse>> {
   // Rejects rather than throwing synchronously: these are
   // Promise-returning functions, and a caller using `.catch()` instead of
   // `try/await` would otherwise get an uncaught synchronous throw.
@@ -215,12 +217,7 @@ export function getAttestationRosterAnon(
       new InvalidAttestationTargetError(targetKind, targetId),
     );
   }
-  return bccFetch<AttestationRosterResponse>(
-    rosterPath(targetKind, targetId, params),
-    revalidate !== undefined
-      ? { method: "GET", revalidate }
-      : { method: "GET" },
-  );
+  return bccFetchAnonSeed<AttestationRosterResponse>(rosterPath(targetKind, targetId, params), revalidate);
 }
 
 export function getAttestationRoster(

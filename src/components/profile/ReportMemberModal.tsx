@@ -13,7 +13,7 @@
  *   3. No idempotent success status — the endpoint returns only
  *      `{ message }`. Success → "REPORT SUBMITTED"; the "already filed"
  *      case comes back as the `already_reported` error code (409), which
- *      we render as a friendly terminal "ALREADY ON FILE" state rather
+ *      we render as a friendly terminal "ALREADY REPORTED" state rather
  *      than an error.
  *
  * Shell: the shared `Dialog` primitive in `bare` mode — it supplies the
@@ -31,6 +31,7 @@ import { useReportUser } from "@/hooks/useReportUser";
 import { humanizeCode } from "@/lib/api/errors";
 import {
   USER_REPORT_DETAIL_MAX_LENGTH,
+  USER_REPORT_DETAIL_MIN_LENGTH,
   type UserReportReason,
 } from "@/lib/api/types";
 
@@ -96,7 +97,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     !overCap &&
     !mutation.isPending &&
     submittedState === null &&
-    (!detailRequired || trimmedDetail !== "");
+    (!detailRequired || trimmedDetail.length >= USER_REPORT_DETAIL_MIN_LENGTH);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -126,7 +127,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
         <div className="flex flex-col items-center gap-2 py-4 text-center">
           <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
           <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
-            {submittedState === "existing" ? "ALREADY ON FILE" : "REPORT SUBMITTED"}
+            {submittedState === "existing" ? "ALREADY REPORTED" : "REPORT SUBMITTED"}
           </p>
         </div>
       ) : (
@@ -181,7 +182,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
 
           <label className="flex flex-col gap-1">
             <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-              DESCRIPTION {detailRequired ? "(required)" : "(optional)"}
+              DESCRIPTION {detailRequired ? `(required, at least ${USER_REPORT_DETAIL_MIN_LENGTH} characters)` : "(optional)"}
             </span>
             <textarea
               value={detail}
@@ -196,7 +197,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
                   ? "What did this member do?"
                   : "Add context if it helps."
               }
-              className="bcc-mono w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
+              className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
             />
             <span
               className={
@@ -217,7 +218,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
             <button
               type="button"
               onClick={onClose}
-              className="bcc-mono border-2 border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
+              className="bcc-mono border-2 rounded-bcc-md border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
             >
               CANCEL
             </button>
@@ -226,9 +227,9 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
               className={
-                "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
+                "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
                 (canSubmit
-                  ? "bg-ink text-cardstock hover:bg-blueprint"
+                  ? "bg-bcc-accent text-bcc-on-accent hover:bg-bcc-accent-light"
                   : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
               }
             >
@@ -247,6 +248,9 @@ function humanizeError(err: unknown): string {
     {
       bcc_unauthorized: "Sign in to report.",
       bcc_rate_limited: "Too many reports just now. Wait a moment, then retry.",
+      // F-311 (M5): /report-user's throttle sends the bare code (shared
+      // with the dispute routes); without this the member saw "Try again".
+      rate_limited: "Too many reports just now. Wait a moment, then retry.",
       report_limit_reached: "You've hit today's report limit. Try again later.",
       target_report_limit: "This member already has reports under review.",
       cannot_self_report: "You can't report yourself.",

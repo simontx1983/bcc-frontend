@@ -16,10 +16,14 @@
 import { bccFetchAsClient } from "@/lib/api/client";
 import type { MentionSearchResponse } from "@/lib/api/types";
 
-/** GET /bcc/v1/users/mention-search?q=&limit=. Auth-required. */
+/**
+ * GET /bcc/v1/users/mention-search?q=&limit=. Auth-required. `signal`
+ * aborts the request once its term is superseded (React Query passes it).
+ */
 export function searchMentions(
   query: string,
-  limit?: number
+  limit?: number,
+  signal?: AbortSignal
 ): Promise<MentionSearchResponse> {
   const params = new URLSearchParams({ q: query });
   if (typeof limit === "number" && limit > 0) {
@@ -27,6 +31,6 @@ export function searchMentions(
   }
   return bccFetchAsClient<MentionSearchResponse>(
     `users/mention-search?${params.toString()}`,
-    { method: "GET" }
+    { method: "GET", ...(signal !== undefined ? { signal } : {}) }
   );
 }

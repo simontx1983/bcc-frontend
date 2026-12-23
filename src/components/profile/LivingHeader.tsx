@@ -39,6 +39,7 @@
 
 import { StatusTick } from "@/components/profile/StatusTick";
 import type { MemberLiving, MemberProgression, MemberReadiness } from "@/lib/api/types";
+import { pluralize } from "@/lib/format";
 
 interface LivingHeaderProps {
   living: MemberLiving;
@@ -155,7 +156,7 @@ export function LivingHeader({ living, progression, hideEmptyShiftFallback }: Li
             {/* A value readout, so primary text. */}
             <span className="text-bcc-text">{pct}%</span>
           </div>
-          <div className="relative h-3 border border-cardstock/25 bg-concrete-hi">
+          <div className="relative h-3 border border-bcc-border bg-concrete-hi">
             {/* Phosphor fill */}
             <div
               className="absolute inset-y-0 left-0"
@@ -240,10 +241,6 @@ export function composeTodayLine(today: MemberLiving["today"], hideEmptyFallback
 
 function pushIf(parts: string[], n: number, fmt: (n: number) => string): void {
   if (n > 0) parts.push(fmt(n));
-}
-
-function pluralize(n: number, one: string, many: string): string {
-  return n === 1 ? one : many;
 }
 
 // ─────────────────────────────────────────────────────────────────────

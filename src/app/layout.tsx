@@ -1,55 +1,77 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Big_Shoulders_Stencil,
-  Fraunces,
-  JetBrains_Mono,
-  Homemade_Apple,
-} from "next/font/google";
+import localFont from "next/font/local";
 import { getServerSession } from "next-auth";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import { Providers } from "./providers";
+import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
 import { Preloader } from "@/components/preloader/Preloader";
+import { PRELOADER_GATE_SCRIPT, PRELOADER_HIDE_CSS } from "@/components/preloader/preloader-gate";
 import { NavigationProgress } from "@/components/preloader/NavigationProgress";
 import { authOptions } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
+import { SITE_NAME, SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
 import "./globals.css";
 
-const stencil = Big_Shoulders_Stencil({
-  subsets: ["latin"],
-  weight: ["400", "700", "800", "900"],
+// Self-hosted brand fonts. The Google font loader fetched these from Google
+// at BUILD time, and that fetch failing intermittently failed Vercel
+// builds ("Cannot read properties of null (reading '1')" in
+// next/font/dist/google/loader.js). The files in ./fonts are the exact
+// latin woff2 files Google served for the same families, weights and
+// styles. They are variable fonts, so one file covers every weight below.
+// Licences sit beside them: SIL OFL 1.1 (Big Shoulders Stencil, Fraunces,
+// JetBrains Mono) and Apache 2.0 (Homemade Apple).
+
+const stencil = localFont({
+  src: [{ path: "./fonts/BigShouldersStencil-latin.woff2", weight: "400 900", style: "normal" }],
   variable: "--font-stencil",
   display: "swap",
 });
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  style: ["normal", "italic"],
+const fraunces = localFont({
+  src: [
+    { path: "./fonts/Fraunces-latin.woff2", weight: "400 500", style: "normal" },
+    { path: "./fonts/Fraunces-Italic-latin.woff2", weight: "400 500", style: "italic" },
+  ],
   variable: "--font-serif",
   display: "swap",
+  // A serif: size-adjust its fallback against Times New Roman, as the
+  // Google loader did for serif families (the default is Arial).
+  adjustFontFallback: "Times New Roman",
 });
 
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+const mono = localFont({
+  src: [{ path: "./fonts/JetBrainsMono-latin.woff2", weight: "400 700", style: "normal" }],
   variable: "--font-mono",
   display: "swap",
 });
 
-const script = Homemade_Apple({
-  subsets: ["latin"],
-  weight: ["400"],
+const script = localFont({
+  src: [{ path: "./fonts/HomemadeApple-latin.woff2", weight: "400", style: "normal" }],
   variable: "--font-script",
   display: "swap",
+  // A rare display accent: never compete with the three interface faces.
+  preload: false,
 });
+
+const SITE_DESCRIPTION = "The Floor — trust, identity, and reputation for crypto operators.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(appOrigin()),
-  title: "Blue Collar Crypto",
-  description: "The Floor — trust, identity, and reputation for crypto operators.",
+  // Every page title ends in the site name through this template, so a
+  // route names only its subject ("Members", "Alice (@alice)"). A page
+  // that already spells the brand out (the landing's slogan, a post's
+  // "Name on Blue Collar Crypto") opts out with `title: { absolute }`.
+  // The template never reaches og:title / twitter:title: those carry the
+  // bare subject, and og:site_name carries the brand.
+  title: { default: SITE_NAME, template: SITE_TITLE_TEMPLATE },
+  description: SITE_DESCRIPTION,
+  // Share-preview defaults for a page that sets none of its own (vibe audit
+  // #3): a pasted link shows a title, a line and the branded card from
+  // src/app/opengraph-image.tsx instead of a bare URL. Fixed pages set their
+  // own through staticPageMetadata; subject pages through their builders.
+  openGraph: { title: SITE_NAME, description: SITE_DESCRIPTION, siteName: SITE_NAME, type: "website" },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },
   // Site-wide de-indexing for every deployment that is not the real
   // production host: staging, previews, *.vercel.app project URLs, local,
   // and anything with a missing or unresolvable origin.
@@ -61,9 +83,10 @@ export const metadata: Metadata = {
   // fetch the page and never see this tag.
   //
   // Next merges metadata down the route tree, so a child route can override
-  // this. Nothing does today — no other file in the app exports a `robots`
-  // key except /u/me and /u/[handle], and both only ever tighten it to
-  // noindex, never to index:true.
+  // this. The routes that do (/u/me, the owner-only edit page, /search,
+  // the (auth) group, /communities/new, the NFT piece page, and the
+  // profile heads for a member that may not be indexed) only ever tighten
+  // it to noindex, never to index:true; profile-ssr-seo.test.ts checks.
   ...(isIndexableEnvironment()
     ? {}
     : { robots: { index: false, follow: false } }),
@@ -79,6 +102,10 @@ export const viewport: Viewport = {
   themeColor: "#0d1117",
   width: "device-width",
   initialScale: 1,
+  // F-355: lets env(safe-area-inset-*) report real values, so the fixed
+  // mobile bar can clear the iPhone home indicator. Without it the
+  // insets are always 0.
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({
@@ -111,13 +138,26 @@ export default async function RootLayout({
       style={{ backgroundColor: "var(--bcc-night)" }}
     >
       <body>
+        {/* Decides before the first paint whether the logo animation plays
+            (first load of a session only; not for reduced motion; not on
+            sign-in/sign-up), so a skipped overlay never flashes. It must
+            stay directly before <Preloader />. */}
+        <script dangerouslySetInnerHTML={{ __html: PRELOADER_GATE_SCRIPT }} />
+        {/* Without JavaScript the overlay would still fade out by itself
+            (preloader.css), but there is no gate to skip it, so a no-JS
+            visitor would get the animation on every load. Hide it. */}
+        <noscript dangerouslySetInnerHTML={{ __html: `<style>${PRELOADER_HIDE_CSS}</style>` }} />
         <Preloader />
+        {/* First Tab stop on every page (UI audit B-07). Every shell renders
+            exactly one <main id="main"> for it to land on. */}
+        <a href="#main" className="bcc-skip-link">
+          Skip to content
+        </a>
         <NavigationProgress />
         <Providers session={session}>
           {children}
         </Providers>
-        <Analytics />
-        <SpeedInsights />
+        <VercelAnalytics />
       </body>
     </html>
   );

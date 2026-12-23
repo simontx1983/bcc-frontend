@@ -53,6 +53,10 @@
  * reload). The next mount is an ordinary first load: if permission has been
  * restored, it fetches and renders normally. Nothing needs to clear the
  * latch explicitly, and nothing polls the denied resource in the meantime.
+ *
+ * One thing outlives the page: a withdrawn resource's SEED (a server's copy
+ * handed down with a page) is not used again in this tab. See
+ * `rememberWithdrawnSeed` at the end of this file.
  */
 
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
@@ -83,8 +87,15 @@ export function shouldWithdrawOnDenial(
 export interface DenialGate {
   /** The resource has been withdrawn; render the denial state instead. */
   withdrawn: boolean;
+  /**
+   * The error that withdrew it (null while not withdrawn, or when the
+   * owner reported none). Lets the withdrawn state tell the owner's
+   * `profile_private` apart from an ordinary denial — the latch unmounts
+   * the query owner, so its error is not otherwise reachable.
+   */
+  cause: unknown;
   /** Called by the query owner when it sees a denied same-resource read. */
-  withdraw: () => void;
+  withdraw: (cause?: unknown) => void;
 }
 
 /**
@@ -96,7 +107,9 @@ export interface DenialGate {
  */
 export function useDenialGate(queryKey: QueryKey): DenialGate {
   const qc = useQueryClient();
-  const [withdrawn, setWithdrawn] = useState(false);
+  // `null` = not withdrawn; otherwise the cause that latched it.
+  const [latch, setLatch] = useState<{ cause: unknown } | null>(null);
+  const withdrawn = latch !== null;
 
   // Serialised so the reset below compares by VALUE: a fresh array literal
   // every render would otherwise reset the latch on every render.
@@ -118,7 +131,7 @@ export function useDenialGate(queryKey: QueryKey): DenialGate {
       // A different resource is being shown now; the previous refusal says
       // nothing about it. Reset during render so the new resource is never
       // painted as denied, not even for one commit.
-      setWithdrawn(false);
+      setLatch(null);
     }
     // No re-arm needed here: `removedFor` holds the OLD key, so the guard
     // below compares it against the NEW `serialised` and lets the removal
@@ -140,8 +153,13 @@ export function useDenialGate(queryKey: QueryKey): DenialGate {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [withdrawn, qc, serialised]);
 
-  const withdraw = useCallback(() => setWithdrawn(true), []);
-  return { withdrawn, withdraw };
+  // First cause wins; a repeat report returns the same state object, so
+  // React bails out exactly as it did for the old boolean latch.
+  const withdraw = useCallback(
+    (cause?: unknown) => setLatch((prev) => prev ?? { cause: cause ?? null }),
+    [],
+  );
+  return { withdrawn, cause: latch?.cause ?? null, withdraw };
 }
 
 /**
@@ -149,14 +167,72 @@ export function useDenialGate(queryKey: QueryKey): DenialGate {
  *
  * In an effect rather than during render because it sets parent state.
  *
- * No once-guard: `withdraw()` is `setWithdrawn(true)`, which React bails
- * out of when the value is unchanged, and the latch unmounts this component
- * anyway — so a second call is unobservable. A ref guard here also survived
+ * No once-guard: `withdraw()` keeps the first latch and returns the same
+ * state object on a repeat, which React bails out of, and the latch
+ * unmounts this component anyway — so a second call is unobservable. A ref guard here also survived
  * its mutation, confirming it was insurance against nothing.
  */
-export function useReportDenial(shouldWithdraw: boolean, withdraw: () => void): void {
+export function useReportDenial(
+  shouldWithdraw: boolean,
+  withdraw: (cause?: unknown) => void,
+  cause?: unknown,
+): void {
   useEffect(() => {
     if (!shouldWithdraw) return;
-    withdraw();
-  }, [shouldWithdraw, withdraw]);
+    withdraw(cause);
+  }, [shouldWithdraw, withdraw, cause]);
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// A withdrawn seed, remembered for the life of the tab
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * How many withdrawn seeds a tab remembers. Each is a resource this tab was
+ * refused while showing it, so a tab that reaches the cap is far past any
+ * ordinary visit. Past it the oldest is forgotten, which costs that resource
+ * no more than it cost before this memory existed (see below).
+ */
+export const WITHDRAWN_SEED_LIMIT = 100;
+
+/** Serialised query keys, in the order they were first withdrawn. */
+const withdrawnSeeds = new Set<string>();
+
+/**
+ * Remember that `queryKey`'s resource was withdrawn, so a SEED for it is not
+ * used again in this tab.
+ *
+ * Why outside the page: the latch above lasts as long as the component that
+ * holds it. Back/Forward, or an in-app return to the page, mounts a new one
+ * from the browser's copy of the page, seed included, which would paint the
+ * withdrawn rows again until the browser's read was refused once more.
+ *
+ * It drops only the seed, never the browser's read: the next mount is a
+ * first load, so a resource the server allows again shows normally and the
+ * "Recovery" rule above still holds. A reload starts with an empty memory.
+ * It is not a security control, for the same reason the latch is not.
+ *
+ * Call it from an effect, never during render. Then a page's first render
+ * in the browser (hydration) finds it as empty as the server did, so the
+ * two cannot disagree. On the server it does nothing, whoever calls it:
+ * there one module serves every request, so one visitor's withdrawn wall
+ * must not drop another visitor's seed.
+ */
+export function rememberWithdrawnSeed(queryKey: QueryKey): void {
+  if (typeof window === "undefined") return;
+  withdrawnSeeds.add(JSON.stringify(queryKey));
+  for (const oldest of withdrawnSeeds) {
+    if (withdrawnSeeds.size <= WITHDRAWN_SEED_LIMIT) return;
+    withdrawnSeeds.delete(oldest);
+  }
+}
+
+/** A seed for `queryKey` was withdrawn earlier in this tab: don't use it. */
+export function isSeedWithdrawn(queryKey: QueryKey): boolean {
+  return withdrawnSeeds.has(JSON.stringify(queryKey));
+}
+
+/** Test seam: forget every withdrawn seed (module state outlives a test). */
+export function forgetWithdrawnSeeds(): void {
+  withdrawnSeeds.clear();
 }

@@ -11,7 +11,8 @@
  * passes the same cursor back as the `cursor` query param.
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetch, bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type { FeedItem, FeedResponse, FeedScope } from "@/lib/api/types";
 
 export interface FeedQueryParams {
@@ -19,6 +20,16 @@ export interface FeedQueryParams {
   cursor?: string | null;
   /** Items per page. Server caps at 50; default 20. */
   limit?: number;
+  /**
+   * `/feed/hot` only (contract §4 `GET /feed/hot`, `authored_only`):
+   * return only posts a person wrote (`status`, `photo`, `gif`, `review`,
+   * `blog_excerpt`, `announcement`), never the items the platform writes
+   * on a member's behalf (`watch_batch`, `page_claim`, `dispute_signed`).
+   * Sent as `authored_only=1`; omitted (the default) the request is
+   * byte-identical to the one before the flag existed. The server refuses
+   * it with a cursor, so callers pass it only on a first page.
+   */
+  authored_only?: boolean;
 }
 
 /**
@@ -32,6 +43,26 @@ export function getHotFeed(
 ): Promise<FeedResponse> {
   const path = `feed/hot${buildQueryString(params)}`;
   return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
+}
+
+/** The landing page's peek: a first page of posts people wrote, no cursor. */
+function hotFeedPeekPath(count: number): string {
+  return `feed/hot${buildQueryString({ limit: count, authored_only: true })}`;
+}
+
+/** The peek, read in the browser as whoever is signed in. */
+export function getHotFeedPeek(count: number, signal?: AbortSignal): Promise<FeedResponse> {
+  return bccFetchAsClient<FeedResponse>(hotFeedPeekPath(count), { method: "GET", signal });
+}
+
+/**
+ * ANONYMOUS server-side read of the same peek, so the posts are in the
+ * landing page's HTML. It takes no token: the answer goes into a Data Cache
+ * entry every signed-out reader shares. A seed (`anon-seed.ts`): the posts,
+ * with how old the shared copy is.
+ */
+export function getHotFeedPeekAnonSeed(count: number, revalidate: number): Promise<AnonSeed<FeedResponse>> {
+  return bccFetchAnonSeed<FeedResponse>(hotFeedPeekPath(count), revalidate);
 }
 
 /**
@@ -50,6 +81,12 @@ export function getFeed(
   return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
 }
 
+function tagFeedPath(tag: string, params: FeedQueryParams): string {
+  const search = paramSearch(params);
+  search.set("tag", tag);
+  return `feed/tag?${search.toString()}`;
+}
+
 /**
  * GET /feed/tag — posts carrying a given PeepSo hashtag. Same response
  * shape as /feed (FeedResponse + cursor pagination). The `tag` carries
@@ -60,9 +97,31 @@ export function getTagFeed(
   params: FeedQueryParams = {},
   signal?: AbortSignal
 ): Promise<FeedResponse> {
-  const search = paramSearch(params);
-  search.set("tag", tag);
-  const path = `feed/tag?${search.toString()}`;
+  return bccFetchAsClient<FeedResponse>(tagFeedPath(tag, params), { method: "GET", signal });
+}
+
+/**
+ * ANONYMOUS server-side read of the same feed's first posts. It takes no
+ * token: the answer goes into a Data Cache entry every signed-out reader
+ * shares.
+ */
+export function getTagFeedAnon(tag: string, limit: number, revalidate: number): Promise<FeedResponse> {
+  return bccFetch<FeedResponse>(tagFeedPath(tag, { limit }), { method: "GET", token: null, revalidate });
+}
+
+/**
+ * GET /pages/:id/feed — everyday posts on one validator page, newest
+ * first. Anonymous-OK; same envelope and cursor as /groups/:id/feed.
+ *
+ * 404 `bcc_not_found` unless the id is a published validator page, so
+ * callers mount this only behind the card's `page_stream` block.
+ */
+export function getPageFeed(
+  pageId: number,
+  params: FeedQueryParams = {},
+  signal?: AbortSignal
+): Promise<FeedResponse> {
+  const path = `pages/${pageId}/feed${buildQueryString(params)}`;
   return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
 }
 
@@ -128,6 +187,9 @@ function paramSearch(params: FeedQueryParams): URLSearchParams {
   }
   if (params.limit !== undefined) {
     search.set("limit", String(params.limit));
+  }
+  if (params.authored_only === true) {
+    search.set("authored_only", "1");
   }
   return search;
 }

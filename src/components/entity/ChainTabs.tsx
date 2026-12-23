@@ -41,7 +41,7 @@ export function ChainTabs({ chains }: ChainTabsProps) {
 
   return (
     <section
-      aria-label="Chains this operator runs on"
+      aria-label="Chains this validator runs on"
       className="bcc-panel mt-6 flex flex-col gap-3 p-5"
     >
       <header className="flex items-baseline justify-between gap-3">
@@ -67,7 +67,7 @@ export function ChainTabs({ chains }: ChainTabsProps) {
 function ChainPill({ chain }: { chain: CardChain }) {
   return (
     <div
-      className="bcc-mono inline-flex items-center gap-2 rounded-sm border-2 border-cardstock-edge bg-cardstock px-3 py-1.5 text-[11px] tracking-[0.14em]"
+      className="bcc-mono inline-flex items-center gap-2 rounded-bcc-md border-2 border-cardstock-edge bg-cardstock px-3 py-1.5 text-[11px] tracking-[0.14em]"
       style={{
         // Per-chain accent comes from the same CSS-variable family as
         // the card crest backgrounds (see globals.css). Falls back to

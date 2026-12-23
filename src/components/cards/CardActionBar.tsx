@@ -22,20 +22,24 @@
  * swapping its label) is pure CSS on .bcc-card-pill-on, so hover and
  * keyboard focus behave identically without any React hover state.
  *
- * Watch fallback (2026-07-23): like Review before it, the Watch button was
- * a SILENT NO-OP on every surface that didn't wire `onPull` — which was
- * every profile hero card. When no `onPull` is supplied the bar composes
- * the same primitives CardGrid uses: the shared `useWatching` query
- * (React Query dedupes it against the grids' identical key, and it
- * self-gates on session) resolves the true watching state + follow_id,
- * and the watch/unwatch mutations toggle it. Hosts that pass `onPull` are
- * untouched.
+ * Never-claimed validators (destination "queue"): no operator stands
+ * behind the page, so slot 2 renders Message instead of Vouch — the
+ * server parks the message for the first verified operator. Keyed on
+ * `messaging.destination`, never `is_claimed` (isNeverClaimedValidator).
+ * Claimed validators keep Watch + Vouch exactly as before: a Message
+ * pill there would need the stacked second row, which takes ~42px of
+ * portrait from every grid tile.
+ *
+ * Watch fallback: when no `onPull` is supplied (the profile hero), the bar
+ * owns the watch itself through `useViewerWatch`, reading the card's own
+ * `viewer_is_watching` / `viewer_watch` (F-255) — never a page of
+ * /me/watching. Hosts that pass `onPull` own the state themselves.
  */
 
 import type { Route } from "next";
 import Link from "next/link";
-import type { MouseEvent, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   WatchIcon,
@@ -44,16 +48,24 @@ import {
   MessageIcon,
 } from "@/components/icons/registry";
 import { useCastAttestation, useRevokeAttestation } from "@/hooks/useAttestations";
-import { useWatchMutation, useUnwatchMutation } from "@/hooks/useWatch";
-import { useWatching } from "@/hooks/useWatching";
+import { useViewerWatch, WATCH_UNKNOWN_COPY } from "@/hooks/useViewerWatch";
 import type {
   AttestationTargetKind,
   Card,
   CardCommunityDossier,
   CardKind,
 } from "@/lib/api/types";
+import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
+import { humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
-import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
+import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
+import { SIGN_IN_REASON_CODES, isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
+import {
+  isNeverClaimedValidator,
+  isOwnerlessValidator,
+  resolveValidatorMessageAction,
+} from "@/lib/validators/messaging";
 
 /**
  * Card kind → §J attestation target taxonomy.
@@ -73,6 +85,25 @@ function vouchTargetKind(kind: CardKind): AttestationTargetKind | undefined {
   }
 }
 
+/** The pills' accent (border and fill). */
+const PILL_ACCENT = "var(--bcc-accent)";
+
+/**
+ * A pill's colours: `--pill-color` paints its border and fill; `--pill-text`
+ * its label. The accent is too light to read as text on a light card, so an
+ * accent pill's label takes the accent's text value (UI audit B-03); any
+ * other colour (verified) already reads as text and is used as is.
+ */
+export function pillStyle(color: string): CSSProperties {
+  return {
+    ["--pill-color" as string]: color,
+    ["--pill-text" as string]: color === PILL_ACCENT ? "var(--bcc-accent-text)" : color,
+    // The active pill's label on its own fill: dark on the light accent
+    // (--bcc-on-accent), the theme inverse on verified, which reads either way.
+    ["--pill-on" as string]: color === PILL_ACCENT ? "var(--bcc-on-accent)" : "var(--bcc-text-inverse)",
+  };
+}
+
 /**
  * One pill. `onLabel`/`undoLabel` are both rendered; CSS decides which is
  * visible, so the undo wording appears on hover AND on keyboard focus.
@@ -81,6 +112,8 @@ function ActionPill({
   color,
   active,
   disabled,
+  locked = false,
+  describedBy,
   title,
   icon,
   idleLabel,
@@ -88,10 +121,18 @@ function ActionPill({
   undoLabel,
   ariaLabel,
   onClick,
+  onLocked,
 }: {
   color: string;
   active: boolean;
   disabled: boolean;
+  /**
+   * F-321: unavailable for a reason the viewer should be told. Stays
+   * focusable (aria-disabled, not disabled) so a tap — there is no hover
+   * on a phone — runs onLocked, which shows the reason under the pills.
+   */
+  locked?: boolean;
+  describedBy?: string | undefined;
   title: string;
   icon: ReactNode;
   idleLabel: string;
@@ -99,11 +140,14 @@ function ActionPill({
   undoLabel: string;
   ariaLabel: string;
   onClick: () => void;
+  onLocked?: () => void;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
+      aria-disabled={locked || undefined}
+      aria-describedby={describedBy}
       title={title}
       aria-label={ariaLabel}
       aria-pressed={active}
@@ -111,10 +155,14 @@ function ActionPill({
         // The card body is a link; an action must never navigate it.
         e.preventDefault();
         e.stopPropagation();
+        if (locked) {
+          onLocked?.();
+          return;
+        }
         onClick();
       }}
       className={`bcc-card-pill${active ? " bcc-card-pill-on" : ""}`}
-      style={{ ["--pill-color" as string]: color }}
+      style={pillStyle(color)}
     >
       {icon}
       {active ? (
@@ -148,21 +196,172 @@ function ActionPill({
  * profile the host passes `suppressBodyLink` so there is no body link at all.
  * No anchor ever nests inside another.
  */
+/**
+ * F-321: the one short line under a card's pills that says why a tapped
+ * pill is unavailable, or why an action failed. The LATEST event wins: a
+ * locked-pill tap replaces an earlier error and vice versa. An explanation
+ * fades after a few seconds; a failure stays until the next event.
+ *
+ * #276 follow-ups:
+ *  - Each notice records which pill raised it (`source`), and only THAT
+ *    pill is described by the line. Before, a Vouch failure also became
+ *    Watch's description, and a screen reader read it on the wrong pill.
+ *  - Every event gets a new `seq`; its text is a fresh `<span key={seq}>`
+ *    inside a region that stays mounted (PillNoticeLine), so the same
+ *    failure twice in a row is announced again. Before, identical text
+ *    never re-announced.
+ */
+type PillNoticeSource = "watch" | "vouch" | "message" | "join";
+type PillNotice = {
+  text: string;
+  tone: "status" | "alert";
+  source: PillNoticeSource;
+  seq: number;
+};
+
+function usePillNotice() {
+  const id = useId();
+  const [notice, setNotice] = useState<PillNotice | null>(null);
+  const seq = useRef(0);
+  useEffect(() => {
+    if (notice === null || notice.tone !== "status") return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  return {
+    id,
+    notice,
+    show: (text: string, source: PillNoticeSource, tone: "status" | "alert" = "status") => {
+      seq.current += 1;
+      setNotice({ text, tone, source, seq: seq.current });
+    },
+    /** The line's id for the pill that raised the notice; undefined for any other. */
+    describes: (source: PillNoticeSource): string | undefined =>
+      notice !== null && notice.source === source ? id : undefined,
+    clear: () => setNotice(null),
+  };
+}
+
+/** How long a freshly mounted notice region stays empty before its text. */
+export const NOTICE_FILL_DELAY_MS = 50;
+
+/**
+ * The notice line. A live region inserted already holding its text is
+ * often not read (NVDA/Chrome, VoiceOver), so this one mounts EMPTY and the
+ * first text arrives a beat later. Call sites key it by TONE, so a status
+ * and an alert are never one element changing role. Within a tone the
+ * region stays mounted and each event's text is a fresh `<span key={seq}>`,
+ * so a repeat is an insertion into a region that already exists.
+ */
+function PillNoticeLine({ id, notice }: { id: string; notice: PillNotice }) {
+  const [shown, setShown] = useState<PillNotice | null>(null);
+  const filled = useRef(false);
+  useEffect(() => {
+    if (!filled.current) {
+      filled.current = true;
+      let fired = false;
+      const timer = setTimeout(() => {
+        fired = true;
+        setShown(notice);
+      }, NOTICE_FILL_DELAY_MS);
+      return () => {
+        clearTimeout(timer);
+        // StrictMode (dev) runs this cleanup before the timer fires and then
+        // the effect again: reset, so the re-run waits too instead of filling
+        // a just-mounted region at once.
+        if (!fired) filled.current = false;
+      };
+    }
+    setShown(notice);
+    return undefined;
+  }, [notice]);
+  return (
+    <p
+      id={id}
+      role={notice.tone}
+      className="bcc-mono basis-full text-center text-[12px] leading-snug tracking-[0.03em] text-bcc-text-secondary"
+    >
+      {shown !== null && <span key={shown.seq}>{shown.text}</span>}
+    </p>
+  );
+}
+
+/**
+ * Denial codes that mean "you're signed out" (lib/permissions). F-321: a
+ * signed-out viewer's Watch / Vouch / Join pill is a link to sign in (and
+ * back), not a dead control.
+ */
+const SIGN_IN_CODES = SIGN_IN_REASON_CODES;
+
+function SignInPill({
+  color,
+  icon,
+  label,
+  ariaLabel,
+  href,
+  onClick,
+}: {
+  color: string;
+  icon: ReactNode;
+  label: string;
+  ariaLabel: string;
+  href: Route;
+  onClick: (e: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-label={ariaLabel}
+      onClick={onClick}
+      className="bcc-card-pill"
+      style={pillStyle(color)}
+    >
+      {icon}
+      <span>{label}</span>
+    </Link>
+  );
+}
+
 /** Denial codes whose disabled pill + hint the viewer can act on. */
 const VISIBLE_DENIAL_CODES: ReadonlySet<string> = new Set([
   "auth_required",
-  "friends_only",
   "sender_chat_disabled",
 ]);
 
-function MessagePill({
+/**
+ * How the Message control looks: "pill" on a card's action row, "button"
+ * (the secondary button role, like a validator page's Message) in a detail
+ * header, where a pill's `flex: 1` collapsed it beside the 44px Watch.
+ */
+export type MessageLook = "pill" | "button";
+
+const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: string; style?: CSSProperties }> = {
+  pill: {
+    className: "bcc-card-pill bcc-card-pill-message",
+    lockedClassName: "bcc-card-pill bcc-card-pill-message",
+    style: pillStyle(PILL_ACCENT),
+  },
+  // Locked, the shared gated look (readable text, a solid edge on a grey fill), as on the
+  // Vouch / Back / Report cluster beside it in the header. It was the
+  // allowed button's accent outline, which read as live.
+  button: { className: BUTTON_ROLE.secondary, lockedClassName: `${BUTTON_SIZE} ${BUTTON_GATED}` },
+};
+
+export function MessagePill({
   permissions,
   recipientId,
+  recipientHandle,
   recipientName,
+  onLocked,
+  look = "pill",
 }: {
   permissions: unknown;
+  /** Names this control's hint element only; the link carries the handle. */
   recipientId: number;
+  recipientHandle: string;
   recipientName: string;
+  onLocked: (reason: string) => void;
+  look?: MessageLook;
 }) {
   const allowed = isAllowed(permissions, "can_message");
   const hint = unlockHint(permissions, "can_message");
@@ -188,48 +387,138 @@ function MessagePill({
   }
 
   if (!allowed) {
-    return (
-      <>
-        <button
-          type="button"
-          // aria-disabled, NOT the disabled attribute: a disabled button is
-          // skipped by the tab order, which would make the explanation below
-          // unreachable by keyboard. This stays focusable and announced.
-          aria-disabled="true"
-          aria-describedby={hintId}
-          // Narrowing doesn't carry across the two guards above; the early
-          // return already proved this is a non-empty string.
-          title={hint ?? undefined}
-          onClick={(e: MouseEvent) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          className="bcc-card-pill bcc-card-pill-message"
-          style={{ ["--pill-color" as string]: "var(--bcc-accent)", opacity: 0.55 }}
-        >
-          <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
-          <span>Message</span>
-        </button>
-        <span id={hintId} className="sr-only">
-          {hint}
-        </span>
-      </>
-    );
+    // Narrowing doesn't carry across the two guards above; the early
+    // return already proved this is a non-empty string.
+    return <DisabledMessagePill hint={hint ?? ""} hintId={hintId} onLocked={onLocked} look={look} />;
   }
 
   return (
+    <MessageLinkPill
+      href={`/messages/new?to_handle=${encodeURIComponent(recipientHandle)}`}
+      ariaLabel={`Message ${recipientName}`}
+      look={look}
+    />
+  );
+}
+
+/**
+ * Validator Message — slot 2 on a never-claimed validator card, in place
+ * of Vouch. The decision (label, href, disabled hint, or hidden) is the
+ * same `resolveValidatorMessageAction` that MessageValidatorButton renders
+ * on the entity profile; only the visual register differs.
+ *
+ * The visible label stays "Message": "MESSAGE VALIDATOR" at the pill's
+ * 10.5px / 0.14em tracking does not fit a half-width pill in the 316px
+ * card. The full label ("Message Validator" / "Message Operator") is the
+ * accessible name and the tooltip.
+ *
+ * The `unavailable` shield renders nothing here: the profile's one-line
+ * notice has no room on a fixed-height card, and nothing is still
+ * identity-free.
+ */
+function ValidatorMessagePill({
+  card,
+  onLocked,
+}: {
+  card: Card;
+  onLocked: (reason: string) => void;
+}) {
+  const action = resolveValidatorMessageAction({
+    pageId: card.id,
+    permissions: card.permissions,
+    messaging: card.messaging,
+  });
+
+  if (action.kind === "disabled") {
+    return (
+      <DisabledMessagePill
+        hint={action.hint}
+        hintId={`card-validator-message-hint-${card.id}`}
+        ariaLabel={action.label}
+        onLocked={onLocked}
+      />
+    );
+  }
+  if (action.kind === "link") {
+    return (
+      <MessageLinkPill
+        href={action.href}
+        ariaLabel={`${action.label}: ${card.name}`}
+        title={action.label}
+      />
+    );
+  }
+  return null;
+}
+
+function MessageLinkPill({
+  href,
+  ariaLabel,
+  title,
+  look = "pill",
+}: {
+  href: string;
+  ariaLabel: string;
+  title?: string | undefined;
+  look?: MessageLook;
+}) {
+  return (
     <Link
-      href={`/messages/new?to_user=${recipientId}` as Route}
-      aria-label={`Message ${recipientName}`}
+      href={href as Route}
+      aria-label={ariaLabel}
+      title={title}
       // The card body is a link on grid surfaces; an action must never
       // navigate it. Harmless where suppressBodyLink is set.
       onClick={(e: MouseEvent) => e.stopPropagation()}
-      className="bcc-card-pill bcc-card-pill-message"
-      style={{ ["--pill-color" as string]: "var(--bcc-accent)" }}
+      className={MESSAGE_LOOK[look].className}
+      style={MESSAGE_LOOK[look].style}
     >
       <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
       <span>Message</span>
     </Link>
+  );
+}
+
+function DisabledMessagePill({
+  hint,
+  hintId,
+  ariaLabel,
+  onLocked,
+  look = "pill",
+}: {
+  hint: string;
+  hintId: string;
+  ariaLabel?: string | undefined;
+  /** F-321: a tap shows the reason under the pills (no hover on a phone). */
+  onLocked: (reason: string) => void;
+  look?: MessageLook;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        // aria-disabled, NOT the disabled attribute: a disabled button is
+        // skipped by the tab order, which would make the explanation below
+        // unreachable by keyboard. This stays focusable and announced.
+        aria-disabled="true"
+        aria-describedby={hintId}
+        aria-label={ariaLabel}
+        title={hint}
+        onClick={(e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onLocked(hint);
+        }}
+        className={MESSAGE_LOOK[look].lockedClassName}
+        style={MESSAGE_LOOK[look].style}
+      >
+        <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
+        <span>Message</span>
+      </button>
+      <span id={hintId} className="sr-only">
+        {hint}
+      </span>
+    </>
   );
 }
 
@@ -251,39 +540,28 @@ export function ActionBar({
   messagePermissions?: unknown;
 }) {
   // ── Watch ────────────────────────────────────────────────────────
-  // Same follow-map semantics as CardGrid's buildFollowMap: a watching
-  // row matches this card when kinds agree and (page_id ?? card_id)
-  // equals card.id. The query self-gates on session, so anon viewers
-  // never fire it (their button is server-disabled via can_watch).
-  const watchFallbackActive = onPull === undefined;
-  const watchingQuery = useWatching({ page_size: 50 });
-  const watchMutation = useWatchMutation();
-  const unwatchMutation = useUnwatchMutation();
-  const fallbackEntry = useMemo(() => {
-    if (!watchFallbackActive) return undefined;
-    const items = watchingQuery.data?.items ?? [];
-    const hit = items.find(
-      (item) =>
-        item.card_kind === card.card_kind &&
-        (item.page_id !== null ? item.page_id : item.card_id) === card.id
-    );
-    return hit !== undefined
-      ? { follow_id: hit.follow_id, source: hit.follow_source ?? "peepso" }
-      : undefined;
-  }, [watchFallbackActive, watchingQuery.data, card.card_kind, card.id]);
-  const effectivePulled = watchFallbackActive ? fallbackEntry !== undefined : isPulled;
+  // A host that owns watch state (CardGrid, the onboarding wizard) passes
+  // `onPull` + `isPulled`. Otherwise (the profile hero) the bar reads the
+  // card's own `viewer_is_watching` / `viewer_watch` (F-255) — never a page
+  // of /me/watching, which is partial past the 50th watch. Unknown (null)
+  // disables the pill with a reason instead of offering "Watch".
+  const hostOwnsWatch = onPull !== undefined;
+  const viewerWatch = useViewerWatch(card);
+  const effectivePulled = hostOwnsWatch ? isPulled : viewerWatch.watching;
+  const watchUnknown = !hostOwnsWatch && viewerWatch.unknown;
+  // F-236: a refused or failed watch surfaces through the pill's tooltip,
+  // the same place a failed vouch does: the card is a fixed 440px with no
+  // room for a line. Keyed on the error code, never err.message.
+  const watchError = hostOwnsWatch ? null : viewerWatch.error;
 
+  const [watchAttempt, setWatchAttempt] = useState(0);
   const handleWatchClick = () => {
     if (onPull !== undefined) {
       onPull(card);
       return;
     }
-    if (watchMutation.isPending || unwatchMutation.isPending) return;
-    if (fallbackEntry !== undefined) {
-      unwatchMutation.mutate({ follow_id: fallbackEntry.follow_id, source: fallbackEntry.source });
-    } else {
-      watchMutation.mutate({ target_kind: card.card_kind, target_id: card.id });
-    }
+    setWatchAttempt((n) => n + 1);
+    viewerWatch.toggle();
   };
 
   // ── Vouch ────────────────────────────────────────────────────────
@@ -302,6 +580,7 @@ export function ActionBar({
   // server still adjudicates), and the id captured from the response
   // keeps withdraw working before any refetch arrives. Server truth
   // wins again on the next fetched card.
+  const targetKind = vouchTargetKind(card.card_kind);
   const [vouchError, setVouchError] = useState<string | null>(null);
   const [localVouch, setLocalVouch] = useState<
     { active: true; id: number } | { active: false } | null
@@ -312,7 +591,7 @@ export function ActionBar({
       // status 'existing' returns the pre-existing row — same end state.
       setLocalVouch({ active: true, id: data.id });
     },
-    onError: () => setVouchError("Couldn't update your vouch. Try again."),
+    onError: (err) => setVouchError(humanizeCardCastError(err, targetKind)),
   });
   const revokeVouch = useRevokeAttestation({
     onSuccess: () => {
@@ -322,7 +601,6 @@ export function ActionBar({
     onError: () => setVouchError("Couldn't update your vouch. Try again."),
   });
 
-  const targetKind = vouchTargetKind(card.card_kind);
   const serverVouch = card.viewer_attestation?.vouch ?? null;
   // Local mutation result beats the card snapshot; the snapshot beats
   // nothing. A refetched card that already agrees makes the override a
@@ -348,30 +626,103 @@ export function ActionBar({
     castVouch.mutate({ kind: "vouch", target_kind: targetKind, target_id: card.id });
   };
 
-  const watchAllowed = isAllowed(card.permissions, "can_watch");
+  // The server's permission decides first (anonymous, own card, community
+  // cards are "not applicable" there); only a permitted watch can be
+  // blocked by an unknown state.
+  const watchPermitted = isAllowed(card.permissions, "can_watch");
+  const watchAllowed = watchPermitted && !watchUnknown;
+
+  // ── Why a pill is unavailable (F-321) ─────────────────────────────
+  // A title tooltip never shows on a phone, so a tapped locked pill did
+  // nothing and said nothing. Signed out, the pill is a sign-in link
+  // instead. Locked for another reason, a tap shows the reason in a short
+  // line under the pills for a few seconds; a failed watch or vouch shows
+  // there too (it used to live in the tooltip only, F-236).
+  const signIn = useSignInLink();
+  const watchNeedsSignIn =
+    !watchAllowed && SIGN_IN_CODES.has(reasonCode(card.permissions, "can_watch") ?? "");
+  const vouchNeedsSignIn =
+    !canVouch && !hasVouched && SIGN_IN_CODES.has(reasonCode(card.permissions, "can_vouch") ?? "");
+  // F-255: a permitted watch blocked only because the state is unknown says
+  // so; otherwise the server's own reason.
+  const watchLockedReason =
+    watchPermitted && watchUnknown
+      ? WATCH_UNKNOWN_COPY
+      : unlockHint(card.permissions, "can_watch") ?? `${FOLLOW_COPY.cta} is unavailable for this card.`;
+  // No frontend-written eligibility rule (§A2): the server's hint, or a
+  // neutral line.
+  const vouchLockedReason = unlockHint(card.permissions, "can_vouch") ?? "Not available yet.";
+
+  const pillNotice = usePillNotice();
+  const { show: showNotice } = pillNotice;
+  // A failure is the latest event when it happens: it replaces whatever
+  // the line was saying.
+  // `watchAttempt` re-fires it when a retry fails with the SAME copy in
+  // the same render (useViewerWatch's no-handle case clears and re-sets
+  // the error synchronously, so the value never changes).
+  useEffect(() => {
+    if (watchError !== null) showNotice(watchError, "watch", "alert");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on a new error or attempt only
+  }, [watchError, watchAttempt]);
+  useEffect(() => {
+    if (vouchError !== null) showNotice(vouchError, "vouch", "alert");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on a new error only
+  }, [vouchError]);
+  /** A locked pill was tapped: its reason replaces any earlier failure. */
+  const explain = (reason: string, source: PillNoticeSource) => {
+    viewerWatch.clearError();
+    setVouchError(null);
+    showNotice(reason, source);
+  };
+  const explainMessage = (reason: string) => explain(reason, "message");
+  const shownNotice = pillNotice.notice;
 
   // A member card's `id` IS the user id (CardViewService emits
   // 'id' => $userId on that branch), so the recipient needs no extra lookup.
   const showMessage =
     messagePermissions !== undefined && card.card_kind === "member";
 
+  // Never-claimed validator: Message takes the Vouch slot. Back and
+  // Report never render on the card row; EntityProfile applies the same
+  // predicate to AttestationActionCluster.
+  const neverClaimedValidator = isNeverClaimedValidator(card);
+  // Also a validator claimed once and released: no Vouch for it either. (Only
+  // the signed-in pill below reads this: the signed-out pill's sign-in codes
+  // never include the server's "unclaimed", so it stays on the narrower check.)
+  const ownerlessValidator = isOwnerlessValidator(card);
+
   return (
     <div
       className={
-        showMessage ? "bcc-card-actions bcc-card-actions-stacked" : "bcc-card-actions"
+        showMessage || shownNotice !== null
+          ? "bcc-card-actions bcc-card-actions-stacked"
+          : "bcc-card-actions"
       }
     >
+      {watchNeedsSignIn ? (
+        <SignInPill
+          color={PILL_ACCENT}
+          icon={<WatchIcon size={14} strokeWidth={1.9} aria-hidden />}
+          label="Watch"
+          ariaLabel={`Sign in to watch ${card.name}`}
+          href={signIn.href}
+          onClick={signIn.onClick}
+        />
+      ) : (
       <ActionPill
-        color="var(--bcc-accent)"
+        color={PILL_ACCENT}
         active={effectivePulled}
-        disabled={!watchAllowed}
+        disabled={false}
+        locked={!watchAllowed}
+        describedBy={pillNotice.describes("watch")}
+        onLocked={() => explain(watchLockedReason, "watch")}
         title={
-          watchAllowed
+          watchError ??
+          (watchAllowed
             ? effectivePulled
               ? FOLLOW_COPY.tooltipActive
               : FOLLOW_COPY.tooltipIdle
-            : unlockHint(card.permissions, "can_watch") ??
-              `${FOLLOW_COPY.cta} is unavailable for this card.`
+            : watchLockedReason)
         }
         icon={<WatchIcon size={14} strokeWidth={1.9} aria-hidden />}
         idleLabel="Watch"
@@ -382,22 +733,38 @@ export function ActionBar({
         }
         onClick={handleWatchClick}
       />
+      )}
 
       {/* Vouch is absent on community cards entirely — the community bar
           below renders Join in this slot instead. */}
-      {targetKind !== undefined && (
+      {neverClaimedValidator && <ValidatorMessagePill card={card} onLocked={explainMessage} />}
+
+      {targetKind !== undefined && !neverClaimedValidator && vouchNeedsSignIn && (
+        <SignInPill
+          color="var(--bcc-verified)"
+          icon={<VouchIcon size={14} strokeWidth={1.9} aria-hidden />}
+          label="Vouch"
+          ariaLabel={`Sign in to vouch for ${card.name}`}
+          href={signIn.href}
+          onClick={signIn.onClick}
+        />
+      )}
+
+      {targetKind !== undefined && !ownerlessValidator && !vouchNeedsSignIn && (
         <ActionPill
           color="var(--bcc-verified)"
           active={hasVouched}
-          disabled={vouchPending || (!canVouch && !hasVouched)}
+          disabled={vouchPending}
+          locked={!canVouch && !hasVouched}
+          describedBy={pillNotice.describes("vouch")}
+          onLocked={() => explain(vouchLockedReason, "vouch")}
           title={
             vouchError ??
             (canVouch || hasVouched
               ? hasVouched
                 ? `You vouch for ${card.name}. Click to withdraw.`
-                : `Vouch for ${card.name} — back this operator.`
-              : unlockHint(card.permissions, "can_vouch") ??
-                "Vouching unlocks at neutral reputation.")
+                : `Vouch for ${card.name} — ${targetKind === "user_profile" ? "back this member." : "back this page."}`
+              : vouchLockedReason)
           }
           icon={<VouchIcon size={14} strokeWidth={1.9} aria-hidden />}
           idleLabel="Vouch"
@@ -415,6 +782,13 @@ export function ActionBar({
         />
       )}
 
+      {/* F-321: the reason a tapped pill is unavailable, or why an action
+          failed — readable on touch. Sits under the pills; the portrait
+          (flex: 1) absorbs the height, as for the Message row below. */}
+      {shownNotice !== null && (
+        <PillNoticeLine key={shownNotice.tone} id={pillNotice.id} notice={shownNotice} />
+      )}
+
       {/* Second row. NOT a third pill across: CardActionBar's own history
           records that a three-across layout stacked to 132px under 640px
           inside a fixed 440px overflow:hidden card and cut the card's bottom
@@ -424,11 +798,30 @@ export function ActionBar({
         <MessagePill
           permissions={messagePermissions}
           recipientId={card.id}
+          recipientHandle={card.handle}
           recipientName={card.name}
+          onLocked={explainMessage}
         />
       )}
     </div>
   );
+}
+
+/**
+ * Card vouch-cast failure copy. Generic by default (the pill tooltip has
+ * no room for detail), except `bcc_not_found` on a PAGE target, which the
+ * server returns when the page has no claimed operator to attest to.
+ * Member targets keep the generic line.
+ */
+function humanizeCardCastError(
+  err: unknown,
+  targetKind: AttestationTargetKind | undefined,
+): string {
+  const generic = "Couldn't update your vouch. Try again.";
+  if (targetKind === undefined || targetKind === "user_profile") {
+    return generic;
+  }
+  return humanizeCode(err, { bcc_not_found: ATTESTATION_COPY.unclaimed_page_target }, generic);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -445,22 +838,71 @@ export function ActionBar({
 // Join therefore takes the full width on its own.
 // ─────────────────────────────────────────────────────────────────────
 
+/** F-244: the JOIN cell when the viewer's membership could not be read. */
+export const JOIN_UNKNOWN_COPY = "Couldn't check whether you can join. Reload to try again.";
+
 /**
- * JOIN-cell state machine. Branches ONLY on `card.community_dossier`
- * (§A2 — the server already resolved membership/gating; nothing here
- * recomputes eligibility):
+ * F-244: no verdict on the card at all (`can_join` absent or `null`, §3.2.4)
+ * — the surface that built it has not adopted the verdict, so a reload
+ * would not help; the group page has the answer.
+ */
+export const JOIN_ASK_PAGE_COPY = "Open the community page to see whether you can join.";
+
+/** Locked-pill labels by the server's `can_join.reason_code`. */
+const JOIN_LOCKED_LABELS: Readonly<Record<string, string>> = {
+  removed: "Removed",
+  requires_approval: "Private",
+  invite_only: "Invite-only",
+};
+
+/** Reasons to show when the server sends no `unlock_hint`. */
+const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
+  removed: "A moderator removed you from this community.",
+  requires_approval: "This community is private.",
+  invite_only: "Members join by invitation.",
+  trust_threshold: "Your standing is below what this community requires.",
+  not_eligible: "You can't join this community.",
+  // bcc-trust #908: every join door refuses a suspended account. The pill
+  // keeps its "Join" label (locked); the reason is the server's hint.
+  suspended: "Your account is suspended.",
+  unavailable: JOIN_UNKNOWN_COPY,
+};
+
+/**
+ * JOIN-cell state machine, driven ONLY by the server's verdict on
+ * `card.community_dossier` (F-244, §A2): `can_join`, `can_request_join`
+ * and `viewer_membership_status`, computed by the same logic as the group
+ * page. It used to recompute eligibility from `privacy` / `type` /
+ * `trust_min`, which was wrong for banned viewers, delegator groups, trust
+ * below the threshold, and pending requests and invites.
  *
- *   viewer_is_member (or optimistic isJoined) → MEMBER ✓   (inert)
- *   nft, not a member                         → CHECK & JOIN (onJoin)
- *   trust-gated non-member                    → JOIN (enabled — the
- *                                               server adjudicates the
- *                                               threshold on the POST)
- *   local / open plain group                  → JOIN
- *   closed non-trust                          → PRIVATE   (disabled)
- *   secret                                    → INVITE-ONLY (disabled)
+ *   member (status, viewer_is_member or optimistic isJoined) → MEMBER ✓
+ *   verdict absent / null                                    → locked, "Open the community page…"
+ *   signed out (auth_required)                               → JOIN → sign in
+ *   can_join.allowed (incl. verify_on_join)                  → JOIN (onJoin)
+ *   nft / validator + not_eligible                           → JOIN (onJoin): the join IS the check
+ *   status requested                                         → REQUESTED (locked)
+ *   status invited                                           → INVITED (locked)
+ *   unavailable                                              → locked "Couldn't check…"
+ *   otherwise                                                → locked, label + reason
+ *                                                               from can_join
  *
- * The dimmed states are explained by the standing strip's T2 barrier row,
- * so the pill itself doesn't have to carry the reason.
+ * The nft / validator rule is the one GroupMembershipStrip
+ * (HolderEligibilityCheck / ValidatorEligibilityCheck) and the profile
+ * Groups tab (ValidatorEligibilityRow) already apply: the server sends
+ * `not_eligible` for a delegator group always, and for a holder group on
+ * the detail card, because no live on-chain check runs at render time —
+ * the verified join settles it, and its refusal is mapped under the card.
+ * All three surfaces agree.
+ *
+ * A closed group the viewer could ask to join (`can_request_join.allowed`)
+ * still reads "Private" on the card, and its tap shows the server's hint
+ * ("Visit the group page to request to join."): the request itself lives
+ * in the group page's membership strip (F-272, #290). The card offers no
+ * Request button of its own yet (a separate follow-up).
+ *
+ * Locked pills explain themselves on tap (F-321) — a title never shows on
+ * a phone.
  */
 export function CommunityActionBar({
   card,
@@ -475,48 +917,85 @@ export function CommunityActionBar({
   isJoined: boolean;
   joinPending: boolean;
 }) {
-  const isMember = dossier.viewer_is_member || isJoined;
-  const isNft = dossier.type === "nft";
-  const isPrivate =
-    !isNft && dossier.trust_min === null && dossier.privacy === "closed";
-  const isSecret = !isNft && dossier.privacy === "secret";
+  const status = dossier.viewer_membership_status;
+  const canJoin = dossier.can_join;
+  const reason = canJoin?.reason_code ?? null;
+  const isMember =
+    isJoined || dossier.viewer_is_member || status === "member" || reason === "already_member";
+  const onChainGated = dossier.type === "nft" || dossier.type === "validator";
+  const verifies = reason === "verify_on_join" || onChainGated;
+  // Not a refusal: the server cannot pre-confirm a holding or delegation
+  // without a live check, so the verified join is the check (see above).
+  const verifiedJoin = onChainGated && reason === "not_eligible";
+  const signIn = useSignInLink();
+  const pillNotice = usePillNotice();
 
   let joinLabel: string;
   let joinTitle: string;
-  let joinDisabled: boolean;
+  let locked = false;
   if (isMember) {
     joinLabel = "Member";
     joinTitle = "You're a member — manage membership on the community page.";
-    joinDisabled = false;
-  } else if (isPrivate) {
-    joinLabel = "Private";
-    joinTitle = "Request to join on the community page.";
-    joinDisabled = true;
-  } else if (isSecret) {
-    joinLabel = "Invite-only";
-    joinTitle = "Members join by invitation.";
-    joinDisabled = true;
+  } else if (canJoin === undefined || canJoin === null) {
+    joinLabel = "Join";
+    joinTitle = JOIN_ASK_PAGE_COPY;
+    locked = true;
+  } else if (reason !== null && SIGN_IN_CODES.has(reason)) {
+    return (
+      <div className="bcc-card-actions">
+        <SignInPill
+          color="var(--bcc-verified)"
+          icon={<JoinIcon size={14} strokeWidth={1.9} aria-hidden />}
+          label="Join"
+          ariaLabel={`Sign in to join ${card.name}`}
+          href={signIn.href}
+          onClick={signIn.onClick}
+        />
+      </div>
+    );
+  } else if (canJoin.allowed || verifiedJoin) {
+    // "Join" even on the holder / delegator path: the check IS the join.
+    joinLabel = joinPending ? (verifies ? "Checking…" : "Joining…") : "Join";
+    joinTitle =
+      dossier.type === "nft" || reason === "verify_on_join"
+        ? "Verifies your linked wallet holds this collection, then joins."
+        : dossier.type === "validator"
+          ? "Verifies your linked wallet delegates enough to this validator, then joins."
+          : "Join this community.";
+  } else if (status === "requested") {
+    joinLabel = "Requested";
+    joinTitle = dossier.can_request_join?.unlock_hint ?? "Your request to join is waiting for a moderator.";
+    locked = true;
+  } else if (status === "invited") {
+    joinLabel = "Invited";
+    joinTitle = dossier.can_request_join?.unlock_hint ?? "You've been invited to this community.";
+    locked = true;
   } else {
-    // Always just "Join", including the NFT holder-gate path. "Check &
-    // join" named a step the viewer never performs separately: the
-    // ownership check IS the join request, and the server adjudicates it
-    // either way. Splitting the two would be worse still — nobody would
-    // choose "check" when "join" is sitting next to it. A viewer whose
-    // wallet doesn't hold the collection gets the server's refusal, which
-    // is the same information the label was trying to pre-empt.
-    joinLabel = joinPending ? (isNft ? "Checking…" : "Joining…") : "Join";
-    joinTitle = isNft
-      ? "Verifies your linked wallet holds this collection, then joins."
-      : "Join this community.";
-    joinDisabled = joinPending;
+    joinLabel = (reason !== null ? JOIN_LOCKED_LABELS[reason] : undefined) ?? "Join";
+    joinTitle =
+      reason === "unavailable"
+        ? JOIN_UNKNOWN_COPY
+        : canJoin.unlock_hint ??
+          (reason !== null ? JOIN_LOCKED_FALLBACK[reason] : undefined) ??
+          "You can't join this community.";
+    locked = true;
   }
 
+  const joinDisabled = !isMember && !locked && joinPending;
+
   return (
-    <div className="bcc-card-actions">
+    <div
+      className={
+        pillNotice.notice !== null ? "bcc-card-actions bcc-card-actions-stacked" : "bcc-card-actions"
+      }
+    >
       <ActionPill
         color="var(--bcc-verified)"
         active={isMember}
         disabled={joinDisabled}
+        locked={locked}
+        describedBy={pillNotice.describes("join")}
+        onLocked={() => pillNotice.show(joinTitle, "join")}
         title={joinTitle}
         icon={<JoinIcon size={14} strokeWidth={1.9} aria-hidden />}
         idleLabel={joinLabel}
@@ -524,12 +1003,23 @@ export function CommunityActionBar({
         // Leaving a community is a real decision made on the community
         // page, not a hover-to-undo on a directory card.
         undoLabel="Member"
-        ariaLabel={isMember ? `You are a member of ${card.name}` : `Join ${card.name}`}
+        // The name carries the visible label (WCAG 2.5.3): "Join Atlas", or
+        // "Private — Atlas" for a locked pill, never "Join" under "Private".
+        ariaLabel={
+          isMember
+            ? `You are a member of ${card.name}`
+            : joinLabel === "Join"
+              ? `Join ${card.name}`
+              : `${joinLabel} — ${card.name}`
+        }
         onClick={() => {
-          if (isMember || joinDisabled) return;
+          if (isMember || locked || joinDisabled) return;
           if (onJoin !== undefined) onJoin(card);
         }}
       />
+      {pillNotice.notice !== null && (
+        <PillNoticeLine key={pillNotice.notice.tone} id={pillNotice.id} notice={pillNotice.notice} />
+      )}
     </div>
   );
 }

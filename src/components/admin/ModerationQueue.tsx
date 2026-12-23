@@ -23,7 +23,8 @@
  *
  * Keyboard shortcuts (admin power-user):
  *   - J / K           — focus next/previous report row
- *   - H               — Hide focused row (when allowed)
+ *   - H               — Hide focused row (when allowed); on a post that is
+ *                       already hidden, Uphold (same action, F-306)
  *   - D               — Dismiss focused row (when allowed)
  *   - R               — Restore focused row (when allowed)
  *   - /               — focus the reporter-handle search
@@ -41,8 +42,11 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FilterChipRow } from "@/components/ui/FilterChipRow";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
+import { AdminEmptyState, AdminListSkeleton } from "@/components/admin/validators/AdminListStates";
 import { UndoToast, type UndoToastDescriptor } from "@/components/admin/UndoToast";
 import {
   useAdminReports,
@@ -61,6 +65,7 @@ import type {
   ModerationTargetPostKind,
 } from "@/lib/api/types";
 import { formatRelativeTime } from "@/lib/format";
+import { isAdminDenial } from "@/lib/api/admin-errors";
 import { humanizeCode } from "@/lib/api/errors";
 
 const STATUS_FILTERS: Array<{ key: ModerationStatusFilter; label: string }> = [
@@ -166,11 +171,46 @@ export function ModerationQueue() {
     setPage(1);
   };
 
+  const filtersActive =
+    (Object.keys(DEFAULT_ADMIN_REPORTS_FILTERS) as (keyof AdminReportsFilters)[]).some(
+      (key) => filters[key] !== DEFAULT_ADMIN_REPORTS_FILTERS[key],
+    ) ||
+    handleDraft !== "" ||
+    sinceDraft !== "" ||
+    untilDraft !== "";
+
+  // CLEAR FILTERS unmounts its own button; focus moves to the restored
+  // (Pending) status tab instead of dropping to <body>.
+  const focusStatusTab = useRef(false);
+
+  const clearFilters = () => {
+    focusStatusTab.current = true;
+    setHandleDraft("");
+    setSinceDraft("");
+    setUntilDraft("");
+    setFilters(DEFAULT_ADMIN_REPORTS_FILTERS);
+    setPage(1);
+  };
+
   const handleStatusChange = (next: ModerationStatusFilter) => updateFilter("status", next);
   const handleReasonChange = (next: ContentReportReason | null) => updateFilter("reason", next);
   const handlePostKindChange = (next: ModerationTargetPostKind | null) => updateFilter("postKind", next);
 
   const query = useAdminReports(filters, page);
+  // The rows on screen belong to the previous page or filter while the
+  // new one loads: no action may run against them.
+  const updating = query.isPlaceholderData;
+
+  // F-311 (M6): resolving the last rows of a later page leaves the server
+  // answering that page with no items while `total` is still > 0, and
+  // total_pages drops below it. The view then showed "QUEUE CLEAR" with no
+  // pagination bar to leave it. Step back to the last real page.
+  const totalPages = query.data?.pagination.total_pages;
+  useEffect(() => {
+    if (totalPages !== undefined && totalPages >= 1 && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
 
   // Track which row is keyboard-focused. Index into `items`. Reset to
   // 0 whenever the visible row count changes (page or filter flip).
@@ -222,10 +262,12 @@ export function ModerationQueue() {
   };
 
   const triggerOnFocused = (action: ModerationAction) => {
-    if (focusedItem === null) return;
+    if (focusedItem === null || updating) return;
     // Mirror the per-row visibility rules so the shortcut never fires
     // an action the user couldn't click.
-    if (action === "hide" && (focusedItem.status !== 0 || focusedItem.currently_hidden)) return;
+    // F-306: hide is allowed on any PENDING row, hidden or not. On an
+    // already-hidden post it is the "uphold" verdict.
+    if (action === "hide" && focusedItem.status !== 0) return;
     if (action === "restore" && !focusedItem.currently_hidden) return;
     if (action === "dismiss" && focusedItem.status !== 0) return;
     rowActionRef.current.get(focusedItem.id)?.(action);
@@ -318,8 +360,9 @@ export function ModerationQueue() {
           untilDraft={untilDraft}
           onUntilDraftChange={setUntilDraft}
           reporterInputRef={reporterInputRef}
+          focusStatusTab={focusStatusTab}
         />
-        <p className="bcc-mono text-bcc-text-secondary">Loading reports…</p>
+        <AdminListSkeleton label="Loading reports…" rowClassName="h-40" />
       </div>
     );
   }
@@ -329,7 +372,15 @@ export function ModerationQueue() {
   // so a blanket `isError` here meant one failed background refetch
   // blanked every report the moderator was working through.
   if (query.isLoadingError || (query.isRefetchError && isAdminDenial(query.error))) {
-    return <QueueError filter={filters.status} onChange={handleStatusChange} error={query.error} />;
+    return (
+      <QueueError
+        filter={filters.status}
+        onChange={handleStatusChange}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        onClearFilters={filtersActive ? clearFilters : undefined}
+      />
+    );
   }
 
   const { pagination } = query.data;
@@ -348,6 +399,7 @@ export function ModerationQueue() {
         untilDraft={untilDraft}
         onUntilDraftChange={setUntilDraft}
         reporterInputRef={reporterInputRef}
+        focusStatusTab={focusStatusTab}
       />
 
       <KeyboardHint onOpenOverlay={() => setShortcutsOpen(true)} />
@@ -367,20 +419,28 @@ export function ModerationQueue() {
           not support it. */}
       {items.length === 0 ? (
         query.isError ? null : (
-        <div className="bcc-panel p-6">
-          <p
-            className="bcc-mono mb-3 text-bcc-text-safety"
-            style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-          >
-            QUEUE CLEAR
-          </p>
-          <p className="font-serif italic text-bcc-text-secondary">
-            No reports {filters.status === "all" ? "match the current filters." : `with status "${filters.status}".`}
-          </p>
-        </div>
+        <AdminEmptyState
+          eyebrow="QUEUE CLEAR"
+          heading="Nothing to review"
+          body={`No reports ${filters.status === "all" ? "match the current filters." : `with status "${filters.status}".`}`}
+          action={filtersActive ? { label: "CLEAR FILTERS", onClick: clearFilters } : undefined}
+        />
         )
       ) : (
-        <ul className="flex flex-col gap-3">
+        <>
+        {updating && (
+          <p
+            role="status"
+            className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+          >
+            UPDATING…
+          </p>
+        )}
+        <ul
+          className={"flex flex-col gap-3" + (updating ? " pointer-events-none opacity-60" : "")}
+          aria-busy={updating}
+          inert={updating}
+        >
           {items.map((item, idx) => (
             <ReportRow
               key={item.id}
@@ -393,6 +453,7 @@ export function ModerationQueue() {
             />
           ))}
         </ul>
+        </>
       )}
 
       {pagination.total_pages > 1 && (
@@ -404,7 +465,7 @@ export function ModerationQueue() {
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="border-2 border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
+            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
           >
             ← PREV
           </button>
@@ -415,7 +476,7 @@ export function ModerationQueue() {
             type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= pagination.total_pages}
-            className="border-2 border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
+            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
           >
             NEXT →
           </button>
@@ -457,6 +518,7 @@ interface FilterPanelProps {
   untilDraft: string;
   onUntilDraftChange: (next: string) => void;
   reporterInputRef: React.RefObject<HTMLInputElement | null>;
+  focusStatusTab: React.RefObject<boolean>;
 }
 
 function FilterPanel({
@@ -471,13 +533,14 @@ function FilterPanel({
   untilDraft,
   onUntilDraftChange,
   reporterInputRef,
+  focusStatusTab,
 }: FilterPanelProps) {
   return (
     <section
       aria-label="Report filters"
       className="bcc-panel flex flex-col gap-5 p-5"
     >
-      <StatusTabs value={filters.status} onChange={onStatusChange} />
+      <StatusTabs value={filters.status} onChange={onStatusChange} focusActive={focusStatusTab} />
 
       <FilterChipRow
         label="REASON"
@@ -508,7 +571,7 @@ function FilterPanel({
             value={handleDraft}
             onChange={(e) => onHandleDraftChange(e.target.value)}
             placeholder="Handle fragment…"
-            className="bcc-mono w-full bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none ring-1 ring-bcc-input-border focus:ring-2 focus:ring-bcc-accent"
+            className="bcc-mono w-full rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none ring-1 ring-bcc-input-border focus:ring-2 focus:ring-bcc-accent"
           />
         </div>
 
@@ -524,7 +587,7 @@ function FilterPanel({
             type="date"
             value={sinceDraft}
             onChange={(e) => onSinceDraftChange(e.target.value)}
-            className="bcc-mono bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
+            className="bcc-mono rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
           />
         </div>
 
@@ -540,7 +603,7 @@ function FilterPanel({
             type="date"
             value={untilDraft}
             onChange={(e) => onUntilDraftChange(e.target.value)}
-            className="bcc-mono bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
+            className="bcc-mono rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
           />
         </div>
       </div>
@@ -551,11 +614,20 @@ function FilterPanel({
 interface StatusTabsProps {
   value: ModerationStatusFilter;
   onChange: (next: ModerationStatusFilter) => void;
+  /** When set, the next render focuses the active tab and clears the flag. */
+  focusActive?: React.RefObject<boolean> | undefined;
 }
 
-function StatusTabs({ value, onChange }: StatusTabsProps) {
+function StatusTabs({ value, onChange, focusActive }: StatusTabsProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusActive?.current !== true) return;
+    focusActive.current = false;
+    listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+  });
+
   return (
-    <div role="tablist" aria-label="Report status filter" className="flex flex-wrap gap-2">
+    <div ref={listRef} role="tablist" aria-label="Report status filter" className="flex flex-wrap gap-2">
       {STATUS_FILTERS.map((tab) => {
         const active = value === tab.key;
         return (
@@ -566,7 +638,7 @@ function StatusTabs({ value, onChange }: StatusTabsProps) {
             aria-selected={active}
             onClick={() => onChange(tab.key)}
             className={
-              "bcc-mono inline-flex min-h-[36px] items-center border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition " +
+              "bcc-mono inline-flex min-h-[36px] items-center rounded-full border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition " +
               (active
                 ? "border-bcc-accent bg-bcc-accent text-bcc-on-accent"
                 : "border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
@@ -590,10 +662,10 @@ function KeyboardHint({ onOpenOverlay }: KeyboardHintProps) {
       <button
         type="button"
         onClick={onOpenOverlay}
-        className="inline-flex items-center gap-1.5 hover:text-bcc-text"
+        className="inline-flex min-h-6 items-center gap-1.5 hover:text-bcc-text"
         aria-label="Open keyboard-shortcut help"
       >
-        <kbd className="border border-bcc-border px-1.5 py-0.5 text-[10px] not-italic">?</kbd>
+        <kbd className="rounded-bcc-md border border-bcc-border px-1.5 py-0.5 text-[10px] not-italic">?</kbd>
         <span>shortcuts</span>
       </button>
     </div>
@@ -696,19 +768,19 @@ function ReportRow({
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-2">
           <span
-            className="bcc-mono inline-flex items-center border-2 border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+            className="bcc-mono inline-flex items-center border-2 rounded-full border-bcc-border px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
             data-status={item.status_label.toLowerCase()}
           >
             {item.status_label}
           </span>
           <span
-            className="bcc-mono inline-flex items-center border-2 border-safety/50 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
+            className="bcc-mono inline-flex items-center rounded-full border-2 border-safety/50 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
           >
             {item.reason_code.toUpperCase()}
           </span>
           {item.currently_hidden && (
             <span
-              className="bcc-mono inline-flex items-center border-2 border-safety bg-safety/10 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
+              className="bcc-mono inline-flex items-center rounded-full border-2 border-safety bg-safety/10 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
             >
               HIDDEN
             </span>
@@ -735,8 +807,8 @@ function ReportRow({
         )}
       </div>
 
-      <div className="bcc-paper flex flex-col gap-1 px-4 py-3">
-        <p className="bcc-mono text-[10px] tracking-[0.18em] text-ink-soft">
+      <div className="flex flex-col gap-1 rounded-bcc-md border border-bcc-border bg-bcc-surface-hover px-4 py-3">
+        <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           TARGET · {item.target.post_kind?.toUpperCase() ?? "DELETED"}{" "}
           {item.target.posted_at !== null && (
             <span> · {formatRelativeTime(item.target.posted_at)}</span>
@@ -754,9 +826,9 @@ function ReportRow({
           )}
         </p>
         {item.target.preview !== "" ? (
-          <p className="font-serif text-ink">{item.target.preview}</p>
+          <p className="font-serif text-bcc-text">{item.target.preview}</p>
         ) : (
-          <p className="font-serif italic text-ink-soft">
+          <p className="font-serif italic text-bcc-text-secondary">
             {item.target.post_url !== ""
               ? "(No preview available — use VIEW POST to see it in full.)"
               : "(No preview available and no permalink resolved for this activity.)"}
@@ -780,9 +852,14 @@ function ReportRow({
       )}
 
       <footer className="flex flex-wrap items-center justify-end gap-2">
-        {item.status === 0 && !item.currently_hidden && (
+        {/* F-306: on a post that is already hidden (auto-hide, or an
+            earlier admin hide) the same action is the UPHOLD verdict: the
+            server keeps the hide and closes every pending report on the
+            post as upheld. Before, only Restore and Dismiss were offered
+            here, so clearing the queue recorded the reports as rejected. */}
+        {item.status === 0 && (
           <ActionButton
-            label="Hide"
+            label={item.currently_hidden ? "Uphold" : "Hide"}
             shortcut="H"
             tone="primary"
             onClick={() => trigger("hide")}
@@ -832,17 +909,12 @@ function ActionButton({ label, shortcut, tone, onClick, disabled }: ActionButton
       onClick={onClick}
       disabled={disabled}
       title={`${label} (${shortcut})`}
-      className={
-        "bcc-mono inline-flex min-h-[36px] items-center gap-2 border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition disabled:opacity-50 " +
-        (tone === "primary"
-          ? "border-ink bg-ink text-cardstock hover:bg-blueprint"
-          : "border-bcc-border text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
-      }
+      className={`${tone === "primary" ? BUTTON_ROLE.primary : BUTTON_ROLE.quiet} gap-2 disabled:opacity-50`}
     >
       <span>{label.toUpperCase()}</span>
       <kbd
         aria-hidden
-        className="border border-current/30 px-1 text-[9px] opacity-70"
+        className="rounded-bcc-md border border-current/30 px-1 text-[9px] opacity-70"
       >
         {shortcut}
       </kbd>
@@ -860,7 +932,7 @@ interface ShortcutOverlayProps {
 
 const SHORTCUT_TABLE: Array<{ keys: string; description: string }> = [
   { keys: "J / K", description: "Focus next / previous report" },
-  { keys: "H",     description: "Hide focused report" },
+  { keys: "H",     description: "Hide focused report (Uphold if already hidden)" },
   { keys: "D",     description: "Dismiss focused report" },
   { keys: "R",     description: "Restore focused report" },
   { keys: "/",     description: "Focus reporter-handle search" },
@@ -900,7 +972,7 @@ function ShortcutOverlay({ onClose }: ShortcutOverlayProps) {
             key={row.keys}
             className="flex items-center justify-between gap-3 py-2"
           >
-            <kbd className="bcc-mono inline-flex min-w-[60px] justify-center rounded-sm border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] not-italic text-bcc-text">
+            <kbd className="bcc-mono inline-flex min-w-[60px] justify-center rounded-bcc-md border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[11px] not-italic text-bcc-text">
               {row.keys}
             </kbd>
             <span className="font-serif text-bcc-text-secondary">{row.description}</span>
@@ -922,18 +994,9 @@ interface QueueErrorProps {
   filter: ModerationStatusFilter;
   onChange: (next: ModerationStatusFilter) => void;
   error: BccApiError;
-}
-
-/**
- * Two codes, one meaning: the endpoint's in-handler adminGate() emits
- * bcc_forbidden, but the REST permission_callback rejects first with
- * WP-core's rest_forbidden — which is what non-admins actually receive.
- * Branching on only bcc_forbidden made the admin-required panel
- * unreachable (non-admins got the generic retry copy, which invites
- * retrying something that can never succeed).
- */
-function isAdminDenial(error: BccApiError): boolean {
-  return error.code === "bcc_forbidden" || error.code === "rest_forbidden";
+  onRetry: () => void;
+  /** Offered when filters are narrowed, so a failed narrowed view can be cleared. */
+  onClearFilters?: (() => void) | undefined;
 }
 
 function queueFailureCopy(error: BccApiError): string {
@@ -949,32 +1012,22 @@ function queueFailureCopy(error: BccApiError): string {
   );
 }
 
-function QueueError({ filter, onChange, error }: QueueErrorProps) {
+function QueueError({ filter, onChange, error, onRetry, onClearFilters }: QueueErrorProps) {
   if (isAdminDenial(error)) {
-    return (
-      <div className="bcc-panel p-6">
-        <p
-          className="bcc-mono mb-3 text-bcc-text-safety"
-          style={{ fontSize: "10px", letterSpacing: "0.24em" }}
-        >
-          ADMIN ACCESS REQUIRED
-        </p>
-        <p className="font-serif italic text-bcc-text-secondary">
-          The moderation queue is restricted to platform admins. If you
-          should have access, ask an admin to grant your account the
-          <code className="bcc-mono mx-1 text-[12px]">manage_options</code>
-          capability.
-        </p>
-      </div>
-    );
+    return <AdminAccessRequired subject="The moderation queue" />;
   }
 
   return (
     <div className="bcc-panel p-6">
       <StatusTabs value={filter} onChange={onChange} />
-      <p role="alert" className="bcc-mono mt-4 text-bcc-text-error">
-        {queueFailureCopy(error)}
-      </p>
+      <LoadFailure message={queueFailureCopy(error)} onRetry={onRetry} />
+      {onClearFilters !== undefined && (
+        <div className="flex justify-center">
+          <button type="button" onClick={onClearFilters} className="bcc-btn bcc-btn-outline min-h-[44px]">
+            CLEAR FILTERS
+          </button>
+        </div>
+      )}
     </div>
   );
 }

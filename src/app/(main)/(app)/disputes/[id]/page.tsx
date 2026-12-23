@@ -14,6 +14,7 @@
  * user navigates from the list.
  */
 
+import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 
@@ -23,6 +24,8 @@ import { authOptions } from "@/lib/auth";
 interface PageProps {
   params: Promise<{ id: string }>;
 }
+
+export const metadata: Metadata = { title: "Dispute" };
 
 export default async function DisputeDetailPage({ params }: PageProps) {
   const { id } = await params;

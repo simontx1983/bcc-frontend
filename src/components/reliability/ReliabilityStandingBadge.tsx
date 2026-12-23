@@ -60,8 +60,8 @@ export function ReliabilityStandingBadge({
     <span
       className={
         isAchievement
-          ? "bcc-mono border border-verified/60 px-2 py-[3px] text-verified"
-          : "bcc-mono border border-bcc-border px-2 py-[3px] text-bcc-text-secondary"
+          ? "bcc-mono rounded-full border border-verified/60 px-2 py-[3px] text-verified"
+          : "bcc-mono rounded-full border border-bcc-border px-2 py-[3px] text-bcc-text-secondary"
       }
     >
       {label.toUpperCase()}

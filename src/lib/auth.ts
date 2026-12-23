@@ -36,98 +36,23 @@ import type { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import TwitterProvider from "next-auth/providers/twitter";
+import { cookies } from "next/headers";
 
+import { analyticsIdFor } from "@/lib/analytics/analytics-id";
+import { appOrigin } from "@/lib/app-origin";
+import { githubSignInConfigured, githubSignInProvider } from "@/lib/auth/github-signin";
+import { bearerFailsConsistencyCheck, readBearerConsistencyClaims } from "@/lib/auth/bearer-claims";
+import {
+  PROVIDER_TOKEN_COOKIE,
+  PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
+  PROVIDER_TOKEN_COOKIE_PATH,
+  providerHandoffCookieValue,
+  type ProviderHandoff,
+} from "@/lib/auth/provider-token-handoff";
 import { clientEnv, serverEnv } from "@/lib/env";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
 import type { ApiSuccess, AuthTokenResponse } from "@/lib/api/types";
 import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
-
-/** GET /auth/session data (contract §4, owned by bcc-trust AuthSupport). */
-interface BccSessionData {
-  user_id: number;
-  handle: string;
-  /** Fails OPEN on the backend: display only, never a security gate. */
-  in_good_standing: boolean;
-  /** Unix seconds — the token's own `exp`. */
-  expires_at: number;
-}
-
-const SESSION_MAX_AHEAD_MS = 30 * 24 * 60 * 60 * 1000;
-/** The backend treats a token as expired only after exp + 60s of skew. */
-const SESSION_EXP_SKEW_MS = 60 * 1000;
-
-/**
- * Resolve the session for a BCC bearer token by asking the backend.
- *
- * The token is the only input. GET /auth/session decodes it server-side
- * (the Bearer header, never a cookie) and returns the CURRENT handle,
- * standing and the token's exp. Throws `bcc_*` codes that NextAuth hands
- * back as `signIn(...).error`:
- *   401 → bcc_unauthorized (missing / invalid / expired / revoked)
- *   409 → bcc_invalid_state (no handle) — no session
- *   429 → bcc_rate_limited
- * and `bcc_invalid_envelope` for a malformed body or an expiry outside
- * (now − 60s, now + 30d].
- */
-export async function resolveBccSession(token: string): Promise<{
-  id: string;
-  handle: string;
-  bccToken: string;
-  bccTokenExpiresAt: number;
-  inGoodStanding: boolean;
-}> {
-  let response: Response;
-  try {
-    response = await fetch(`${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/session`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      cache: "no-store",
-    });
-  } catch {
-    throw new Error("bcc_network_error");
-  }
-
-  const parsed = (await response.json().catch(() => null)) as
-    | ApiSuccess<BccSessionData>
-    | { error?: { code?: string } }
-    | null;
-
-  if (!response.ok) {
-    const code =
-      parsed && "error" in parsed && typeof parsed.error?.code === "string"
-        ? parsed.error.code
-        : "bcc_unknown";
-    throw new Error(code);
-  }
-
-  const data = parsed && "data" in parsed ? parsed.data : null;
-  if (
-    data === null ||
-    typeof data !== "object" ||
-    !Number.isInteger(data.user_id) ||
-    data.user_id <= 0 ||
-    typeof data.handle !== "string" ||
-    data.handle === "" ||
-    typeof data.in_good_standing !== "boolean" ||
-    !Number.isInteger(data.expires_at)
-  ) {
-    throw new Error("bcc_invalid_envelope");
-  }
-
-  const expiresAtMs = data.expires_at * 1000;
-  const now = Date.now();
-  if (expiresAtMs <= now - SESSION_EXP_SKEW_MS || expiresAtMs > now + SESSION_MAX_AHEAD_MS) {
-    throw new Error("bcc_invalid_envelope");
-  }
-
-  return {
-    id: String(data.user_id),
-    handle: data.handle,
-    bccToken: token,
-    bccTokenExpiresAt: expiresAtMs,
-    inGoodStanding: data.in_good_standing,
-  };
-}
 
 /**
  * The email an OAuth sign-in may forward to the BCC bridge, or "".
@@ -137,8 +62,10 @@ export async function resolveBccSession(token: string): Promise<{
  * at /auth/oauth as provider-verified when it creates the account in
  * oauth-complete. So an address the provider has not verified must never
  * reach it. Deny by default:
- *   - Google: only when the profile says `email_verified: true`;
- *   - every other provider (X returns no email): "".
+ *   - Google and GitHub: only when the profile says `email_verified: true`
+ *     (GitHub sets it only for an address that is both primary and verified,
+ *     lib/auth/github-signin.ts);
+ *   - every other provider (X returns no email): "", whatever the profile says.
  * An empty email is X's existing path: no email match, and
  * /signup/complete-profile collects a typed address that goes through
  * email verification.
@@ -148,7 +75,7 @@ export function verifiedOAuthEmail(
   email: string | null | undefined,
   profile: unknown,
 ): string {
-  if (provider !== "google" || typeof email !== "string" || email === "") return "";
+  if ((provider !== "google" && provider !== "github") || typeof email !== "string" || email === "") return "";
   const verified =
     typeof profile === "object" &&
     profile !== null &&
@@ -160,7 +87,7 @@ export function verifiedOAuthEmail(
  * The email fields of an /auth/oauth bridge body.
  *
  * `email_verified: true` (a JSON boolean) is present exactly when
- * {@link verifiedOAuthEmail} let a Google address through, and omitted
+ * {@link verifiedOAuthEmail} let a Google or GitHub address through, and omitted
  * otherwise, so the backend can require a positive assertion rather
  * than inferring "verified" from the email being present. Today's
  * backend ignores the key, and the signature covers the raw body as
@@ -173,6 +100,131 @@ export function oauthBridgeEmail(
 ): { email: string; email_verified?: true } {
   const verified = verifiedOAuthEmail(provider, email, profile);
   return verified === "" ? { email: "" } : { email: verified, email_verified: true };
+}
+
+/** What a credentials sign-in puts on the session. */
+interface SignedInUser {
+  id: string;
+  handle: string;
+  bccToken: string;
+  bccTokenExpiresAt: number;
+  inGoodStanding: boolean;
+  canModerate?: boolean;
+  suspended?: boolean;
+}
+
+/**
+ * The session fields of a server answer whose identity was checked: an auth
+ * response, or GET /auth/session.
+ *
+ * The three flags are display only; the server decides on every request.
+ * `in_good_standing` defaults to false, so a backend without the field
+ * shows nothing. The other two stay ABSENT, not false, when the answer has
+ * no boolean (bcc-trust #876; contract v1.136, F-582).
+ */
+function signedInUser(
+  data: { user_id: number; handle: string; in_good_standing?: unknown; can_moderate?: unknown; suspended?: unknown },
+  bccToken: string,
+  bccTokenExpiresAt: number,
+): SignedInUser {
+  return {
+    id: String(data.user_id),
+    handle: data.handle,
+    bccToken,
+    bccTokenExpiresAt,
+    inGoodStanding: data.in_good_standing === true,
+    ...(typeof data.can_moderate === "boolean" ? { canModerate: data.can_moderate } : {}),
+    ...(typeof data.suspended === "boolean" ? { suspended: data.suspended } : {}),
+  };
+}
+
+/** GET /auth/session's `data`: the identity checked, the rest as it came. */
+interface BccSessionData {
+  user_id: number;
+  handle: string;
+  /** Unix seconds: the token's own `exp`. */
+  expires_at?: unknown;
+  in_good_standing?: unknown;
+  can_moderate?: unknown;
+  suspended?: unknown;
+}
+
+/**
+ * Ask the server whose session a BCC token is.
+ *
+ * `GET /auth/session` validates the presented bearer (signature, version,
+ * revocation, expiry) and answers with the CURRENT handle and standing, so
+ * it is right straight after a rename, when the token's own claim is not.
+ * Throws the server's `bcc_*` code, `bcc_network_error` or
+ * `bcc_invalid_envelope`.
+ */
+async function readBccSession(bccToken: string, timeoutMs: number): Promise<BccSessionData> {
+  let response: Response;
+  try {
+    response = await fetch(`${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/session`, {
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: `Bearer ${bccToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new Error("bcc_network_error");
+  }
+
+  const parsed = (await response.json().catch(() => null)) as
+    | { data?: Partial<BccSessionData> | null; error?: { code?: unknown } }
+    | null;
+  if (!response.ok) {
+    const code = parsed?.error?.code;
+    throw new Error(typeof code === "string" && code !== "" ? code : "bcc_unknown");
+  }
+
+  const data = parsed?.data;
+  const userId = data?.user_id;
+  const handle = data?.handle;
+  if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 || typeof handle !== "string" || handle === "") {
+    throw new Error("bcc_invalid_envelope");
+  }
+  return { ...data, user_id: userId, handle };
+}
+
+/**
+ * F-333 / F-582: the account's CURRENT handle and standing for a session
+ * token. `suspended` is included only when it is a boolean. Returns null on
+ * any failure; the caller then keeps what it had.
+ */
+async function fetchCurrentSession(
+  bccToken: string,
+): Promise<{ userId: string; handle: string; suspended?: boolean } | null> {
+  try {
+    const { user_id, handle, suspended } = await readBccSession(bccToken, 5_000);
+    return {
+      userId: String(user_id),
+      handle,
+      ...(typeof suspended === "boolean" ? { suspended } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The "bcc-verified" sign-in: the session for a token the server just
+ * minted, built from the server's answer alone.
+ *
+ * Throws on any failure, so there is either a whole session or none. That
+ * includes an expiry that is missing or already past: it would be a session
+ * that names the member but can't make a request.
+ */
+export async function resolveBccSession(token: string): Promise<SignedInUser> {
+  // Longer than a background re-read: the step before it (a code, a link)
+  // is spent, so giving up early costs the member a new one.
+  const data = await readBccSession(token, 10_000);
+  const expiresAt = data.expires_at;
+  if (typeof expiresAt !== "number" || !Number.isInteger(expiresAt) || expiresAt * 1000 <= Date.now()) {
+    throw new Error("bcc_invalid_envelope");
+  }
+  return signedInUser(data, token, expiresAt * 1000);
 }
 
 /**
@@ -189,13 +241,7 @@ export function oauthBridgeEmail(
 async function callBccAuth(
   url: string,
   body: Record<string, unknown>
-): Promise<{
-  id: string;
-  handle: string;
-  bccToken: string;
-  bccTokenExpiresAt: number;
-  inGoodStanding: boolean;
-}> {
+): Promise<SignedInUser> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -236,23 +282,43 @@ async function callBccAuth(
     throw new Error("bcc_invalid_envelope");
   }
 
-  // `in_good_standing` is required on the backend response shape per
-  // AuthTokenResponse, but be defensive about absence so a backend that
-  // hasn't deployed the field yet doesn't blow up the frontend during
-  // a rolling deploy. Default to false (the more conservative default —
-  // the SiteFooter stamp shows only when truthy).
-  const inGoodStanding =
-    typeof parsed.data.in_good_standing === "boolean"
-      ? parsed.data.in_good_standing
-      : false;
+  return signedInUser(parsed.data, parsed.data.token, Date.now() + parsed.data.expires_in * 1000);
+}
 
-  return {
-    id: String(parsed.data.user_id),
-    handle: parsed.data.handle,
-    bccToken: parsed.data.token,
-    bccTokenExpiresAt: Date.now() + parsed.data.expires_in * 1000,
-    inGoodStanding,
-  };
+/**
+ * Where a new OAuth member goes to pick a handle. The URL carries neither
+ * the provider token nor the email address: handOffToCompleteProfile()
+ * puts what the page needs in a cookie.
+ *
+ * `provider` is for the `signup_completed` analytics method: a provider
+ * name, never an identifier, and the page validates it against a closed
+ * set.
+ */
+export function completeProfileUrl(provider: string): string {
+  return provider === "google" || provider === "twitter" || provider === "github"
+    ? `/signup/complete-profile?provider=${provider}`
+    : "/signup/complete-profile";
+}
+
+/**
+ * Hand the provider token, and whether to ask for an email, to
+ * /signup/complete-profile in a short-lived cookie that only that path
+ * receives (lib/auth/provider-token-handoff.ts says why not the URL).
+ *
+ * Called from the signIn callback, which runs inside NextAuth's App Router
+ * route handler: Next merges a cookie set there into the handler's
+ * response, so it arrives on the same 302 as the redirect. Secure exactly
+ * when this app is served over https, as NextAuth's own cookies are (local
+ * dev runs on http://localhost).
+ */
+export async function handOffToCompleteProfile(handoff: ProviderHandoff): Promise<void> {
+  (await cookies()).set(PROVIDER_TOKEN_COOKIE, providerHandoffCookieValue(handoff), {
+    path:     PROVIDER_TOKEN_COOKIE_PATH,
+    maxAge:   PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
+    sameSite: "lax",
+    secure:   appOrigin().startsWith("https://"),
+    httpOnly: false,
+  });
 }
 
 /**
@@ -325,6 +391,32 @@ async function callBccOauth(body: {
   return parsed.data;
 }
 
+/**
+ * F-358: may `candidate` replace this session's bearer through the jwt
+ * `update` seam? Only if its claims name THIS session's user, and — when the
+ * current bearer is readable — it is not older than the current one (a lower
+ * token version was minted before a revocation the current one carries).
+ *
+ * The claims are read without signature verification (bearer-claims): this
+ * can only REFUSE, never establish anything. An unreadable or claimless
+ * candidate, or a session with no user id, is refused.
+ */
+function bearerMayReplaceSessionBearer(candidate: string, sessionUserId: unknown, current: unknown): boolean {
+  const claims = readBearerConsistencyClaims(candidate);
+  if (claims === null) {
+    return false;
+  }
+  const userId =
+    typeof sessionUserId === "string" || typeof sessionUserId === "number" ? String(sessionUserId) : "";
+  if (userId === "" || claims.subject !== userId) {
+    return false;
+  }
+  if (readBearerConsistencyClaims(current) !== null && bearerFailsConsistencyCheck(candidate, current)) {
+    return false;
+  }
+  return true;
+}
+
 export const authOptions: NextAuthOptions = {
   // JWT-strategy sessions — required for headless deploys where the
   // Next.js host doesn't share cookies with the WP origin.
@@ -362,23 +454,32 @@ export const authOptions: NextAuthOptions = {
       userinfo: { url: "https://api.x.com/2/users/me" },
     }),
 
+    // GitHub exists only when both settings are present (a preview
+    // deployment has neither), and the sign-in and sign-up pages test the
+    // same thing before they show the button. The provider's userinfo step
+    // keeps only a primary, verified address: lib/auth/github-signin.ts.
+    ...(githubSignInConfigured()
+      ? [
+          githubSignInProvider(
+            process.env["GITHUB_CLIENT_ID"] ?? "",
+            process.env["GITHUB_CLIENT_SECRET"] ?? "",
+          ),
+        ]
+      : []),
+
     // No email/password "credentials" provider (F-132). Login posts to
     // /auth/login from the browser and finishes through "bcc-verified".
     // The old provider was unused by the UI but its callback stayed
     // reachable, letting anyone drive /auth/login from the server's IP:
     // a brute-force path that skipped the per-client throttle.
 
-    // Post-verification bridge — signs in with a BCC JWT just minted by
-    // /auth/login (+ 2FA), /auth/verify-email, /auth/wallet-signup or
-    // complete-profile.
+    // Post-verification bridge: signs in with a BCC token the browser just
+    // got from /auth/login, /auth/2fa/verify, /auth/verify-email or
+    // /auth/oauth-complete.
     //
-    // ONLY the token is taken from the POST. Identity, standing and expiry
-    // come from GET /auth/session, which validates the token server-side
-    // (signature, issuer, audience, version, revocation, exp). Before this,
-    // authorize() returned the POSTed user_id/handle as the session, so
-    // anyone could mint a session for any account by posting to
-    // /api/auth/callback/bcc-verified. Callers may still send the other
-    // fields; they are ignored.
+    // ONLY the token is read. Who it belongs to, its expiry and the display
+    // flags come from GET /auth/session. A page from an earlier deployment
+    // may still send them; they are ignored.
     Credentials({
       id: "bcc-verified",
       name: "BCC Verified",
@@ -444,7 +545,7 @@ export const authOptions: NextAuthOptions = {
 
   callbacks: {
     /**
-     * OAuth gate — runs after a successful Google/Twitter redirect.
+     * OAuth gate — runs after a successful Google/Twitter/GitHub redirect.
      *
      * For credentials providers this is a no-op (authorize() is the
      * gate there). For OAuth, we call /auth/oauth:
@@ -465,11 +566,15 @@ export const authOptions: NextAuthOptions = {
         });
 
         if ("status" in result && result.status === "handle_required") {
-          // Twitter doesn't return an email, so result.email is "" — the
-          // complete-profile page treats a missing param as "collect one".
-          const params = new URLSearchParams({ pt: result.provider_token });
-          if (result.email !== "") params.set("email", result.email);
-          return `/signup/complete-profile?${params.toString()}`;
+          // If the cookie cannot be set, sign-in fails (catch below)
+          // rather than putting the token in the URL. The page asks for
+          // an email only when the provider gave none (X never does); the
+          // address itself stays on the backend's token.
+          await handOffToCompleteProfile({
+            pt:           result.provider_token,
+            collectEmail: result.email === "",
+          });
+          return completeProfileUrl(account.provider);
         }
 
         return true;
@@ -495,6 +600,10 @@ export const authOptions: NextAuthOptions = {
             token.bccToken        = result.token;
             token.bccTokenExpiresAt = Date.now() + result.expires_in * 1000;
             token.inGoodStanding  = result.in_good_standing;
+            const canModerate: unknown = result.can_moderate;
+            if (typeof canModerate === "boolean") token.canModerate = canModerate;
+            const suspended: unknown = result.suspended;
+            if (typeof suspended === "boolean") token.suspended = suspended;
           }
         } catch {
           // OAuth→BCC bridge failed — token stays empty; protected routes will 401.
@@ -509,6 +618,10 @@ export const authOptions: NextAuthOptions = {
         token.bccToken = user.bccToken;
         token.bccTokenExpiresAt = user.bccTokenExpiresAt;
         token.inGoodStanding = user.inGoodStanding;
+        if (typeof user.canModerate === "boolean") token.canModerate = user.canModerate;
+        else delete token.canModerate;
+        if (typeof user.suspended === "boolean") token.suspended = user.suspended;
+        else delete token.suspended;
       }
 
       // Phase β.3 silent-refresh hook. When the SPA's
@@ -518,17 +631,53 @@ export const authOptions: NextAuthOptions = {
       // `session`. We accept ONLY the fields we expect (bccToken +
       // bccTokenExpiresAt) and IGNORE anything else — a compromised
       // page cannot use this seam to forge identity (id / handle /
-      // inGoodStanding stay at their current values).
+      // inGoodStanding / canModerate stay at their current values).
       if (trigger === "update" && session !== null && typeof session === "object") {
         const next = session as {
           bccToken?: unknown;
           bccTokenExpiresAt?: unknown;
+          refreshHandle?: unknown;
+          refreshStanding?: unknown;
         };
-        if (typeof next.bccToken === "string" && next.bccToken !== "") {
+        // F-358: a replacement bearer is adopted only when it belongs to
+        // THIS session's user — a second layer behind the client's
+        // subject + epoch guard (lib/auth/current-bearer), so a token for
+        // another account can never be swapped into this session through
+        // this seam. Its expiry travels with it: a refused token's expiry
+        // is refused too.
+        if (
+          typeof next.bccToken === "string" &&
+          next.bccToken !== "" &&
+          bearerMayReplaceSessionBearer(next.bccToken, token.id, token.bccToken)
+        ) {
           token.bccToken = next.bccToken;
+          if (typeof next.bccTokenExpiresAt === "number") {
+            token.bccTokenExpiresAt = next.bccTokenExpiresAt;
+          }
         }
-        if (typeof next.bccTokenExpiresAt === "number") {
-          token.bccTokenExpiresAt = next.bccTokenExpiresAt;
+        // F-333: after a handle change the session keeps the old handle
+        // (written only at sign-in). The client may ASK for a refresh, but
+        // never says what the handle is: the value comes from the server,
+        // read with this session's own token, and is adopted only when it
+        // belongs to this session's user. A client-supplied `handle` is
+        // still ignored, so this seam cannot forge identity.
+        if (next.refreshHandle === true && typeof token.bccToken === "string" && token.bccToken !== "") {
+          const current = await fetchCurrentSession(token.bccToken);
+          if (current !== null && current.userId === String(token.id)) {
+            token.handle = current.handle;
+          }
+        }
+        // F-582: the client may likewise ASK for the standing to be re-read
+        // (after a refresh, or for a session from before the field). The
+        // value comes from GET /auth/session with this session's own token,
+        // adopted only for this session's user; a client-supplied
+        // `suspended` is ignored. A failed read changes nothing, so an
+        // unknown standing stays unknown (no notice).
+        if (next.refreshStanding === true && typeof token.bccToken === "string" && token.bccToken !== "") {
+          const current = await fetchCurrentSession(token.bccToken);
+          if (current !== null && current.userId === String(token.id) && current.suspended !== undefined) {
+            token.suspended = current.suspended;
+          }
         }
       }
 
@@ -543,12 +692,9 @@ export const authOptions: NextAuthOptions = {
       // because the new bccTokenExpiresAt is way in the future, so
       // the predicate evaluates false. The blanking only fires when
       // a refresh wasn't attempted OR the refresh failed.
-      // A non-finite expiry (e.g. NaN from a malformed value) counts as
-      // expired: `Date.now() >= NaN` is false, which used to keep the
-      // bearer forever.
       if (
         typeof token.bccTokenExpiresAt === "number" &&
-        (!Number.isFinite(token.bccTokenExpiresAt) || Date.now() >= token.bccTokenExpiresAt)
+        Date.now() >= token.bccTokenExpiresAt
       ) {
         token.bccToken = "";
       }
@@ -563,6 +709,13 @@ export const authOptions: NextAuthOptions = {
         id: token.id,
         handle: token.handle,
         inGoodStanding: token.inGoodStanding,
+        // Display only; absent stays absent (the Admin group hides).
+        ...(typeof token.canModerate === "boolean" ? { canModerate: token.canModerate } : {}),
+        // Display only: the suspension notice. Absent means unknown.
+        ...(typeof token.suspended === "boolean" ? { suspended: token.suspended } : {}),
+        // Keyed, server-computed analytics pseudonym; null (no identify)
+        // when ANALYTICS_ID_SECRET is unset.
+        analyticsId: typeof token.id === "string" ? analyticsIdFor(token.id) : null,
       };
       session.bccToken = token.bccToken;
       session.bccTokenExpiresAt = token.bccTokenExpiresAt;

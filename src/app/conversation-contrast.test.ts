@@ -59,6 +59,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { stripComments } from "@/app/source-comments.testing";
 import { counterToneClass } from "@/lib/counter-tone";
 
 const CSS = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf-8");
@@ -194,9 +195,7 @@ describe("counterToneClass — the shared ladder", () => {
   it("the top rung is the error-text token, never safety or muted (#205)", () => {
     // Comments stripped: the header explains WHICH token this replaced, so
     // asserting on raw text would fail on the documentation itself.
-    const body = read("src/lib/counter-tone.ts")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/^\s*\/\/.*$/gm, "");
+    const body = stripComments(read("src/lib/counter-tone.ts"), "src/lib/counter-tone.ts");
     expect(body).toContain("text-bcc-text-error");
     expect(body).not.toContain("text-safety");
     expect(body).not.toContain("bcc-text-muted");
@@ -291,11 +290,12 @@ describe("E4 — hover ladders keep a visible step", () => {
   });
 });
 
-describe("E4 — the ten preserved sites", () => {
+// Ten until A9 phase 2, which moved the composer's three submits and the
+// report dialog's onto the button roles (a not-ready submit dims as a role).
+describe("E4 — the six preserved sites", () => {
   const PRESERVED: ReadonlyArray<readonly [string, number]> = [
-    [COMPOSER, 4], // three disabled submits + two disabled icon buttons share lines
+    [COMPOSER, 2], // the two disabled icon buttons
     [DRAWER, 2],
-    [`${F}/ReportButton.tsx`, 1],
     ["src/components/notifications/NotificationsPanel.tsx", 1],
     [`${M}/ConversationsPanel.tsx`, 1],
   ];
@@ -319,7 +319,7 @@ describe("E4 — the ten preserved sites", () => {
         if (MUTED.test(l)) survivors.push({ label: `${f.split("/").pop()} :: ${l.trim().slice(0, 70)}`, line: l });
       });
     }
-    expect(survivors).toHaveLength(10);
+    expect(survivors).toHaveLength(6);
     for (const s of survivors) {
       // Classify on the FULL line — several carry `disabled:` well past the
       // 70-char label used for readable failure output.

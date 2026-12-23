@@ -110,10 +110,10 @@ export function DemoAuthorCard({
 
         <div className="flex min-w-0 flex-col">
           <span className="bcc-stencil truncate text-[15px] leading-tight text-[var(--bcc-text)]">
-            Demo Operator
+            Demo Member
           </span>
           <span className="bcc-mono truncate text-[12px] leading-tight text-[var(--bcc-text-secondary)]">
-            @demo-operator
+            @demo-member
           </span>
           <span
             key={reducedMotion ? "static" : combo.id}
@@ -162,7 +162,7 @@ export function DemoAuthorCard({
                 disabled
                 aria-hidden={introDone}
                 tabIndex={-1}
-                className="bcc-btn bcc-btn-sm bcc-btn-outline w-full whitespace-nowrap"
+                className="bcc-btn bcc-btn-sm bcc-btn-outline w-full whitespace-nowrap max-sm:min-h-[44px]"
               >
                 Watch
               </button>
@@ -186,7 +186,7 @@ export function DemoAuthorCard({
                 type="button"
                 onClick={handleVouchClick}
                 aria-pressed={vouched}
-                className={"bcc-btn bcc-btn-sm relative w-full " + (vouched ? "bcc-btn-vouch-on" : "bcc-btn-vouch")}
+                className={"bcc-btn bcc-btn-sm relative w-full max-sm:min-h-[44px] " + (vouched ? "bcc-btn-vouch-on" : "bcc-btn-vouch")}
               >
                 {vouched ? "Vouched" : "Vouch"}
               </button>

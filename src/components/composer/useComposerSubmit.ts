@@ -15,9 +15,14 @@ import {
   useCreatePostMutation,
 } from "@/hooks/useCreatePost";
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
+import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { humanizeCode } from "@/lib/api/errors";
+import { exactPhotoId } from "@/lib/api/photo-id";
 import {
   BccApiError,
+  type CreateGifPostResponse,
+  type CreatePhotoPostResponse,
+  type CreatePostResponse,
   type GiphySearchResult,
   type GroupPostVisibility,
   type HallFeedChannel,
@@ -41,13 +46,26 @@ interface UseInlineComposerSubmitArgs {
    */
   hallFeed: HallFeedChannel | undefined;
   /**
+   * When present, a status submit carries `target_page_id` so the post
+   * lands on that validator page's feed. Text only, so photo and GIF
+   * submits never carry it. Operator status is enforced server-side.
+   */
+  pageId: number | undefined;
+  /**
    * §3.3.9 alt text — read at photo-success time so the chained §4.18
    * PATCH carries whatever the author had typed when the upload landed.
    */
   altText: string;
-  onStatusSuccess: () => void;
-  onPhotoSuccess: () => void;
-  onGifSuccess: () => void;
+  /**
+   * Each success callback receives the new post's activity id (`act_id`
+   * from the create response), so the composer can link to it (F-258
+   * M6). `/post/{act_id}` is the numeric permalink the `/post/[id]`
+   * page serves; the `feed_<n>` wire id matches no `GET /feed/{id}`
+   * route. Null when the server sent no usable id.
+   */
+  onStatusSuccess: (actId: number | null) => void;
+  onPhotoSuccess: (actId: number | null) => void;
+  onGifSuccess: (actId: number | null) => void;
   onError: (message: string) => void;
 }
 
@@ -61,6 +79,7 @@ export function useInlineComposerSubmit({
   groupId,
   visibility,
   hallFeed,
+  pageId,
   altText,
   onStatusSuccess,
   onPhotoSuccess,
@@ -68,7 +87,10 @@ export function useInlineComposerSubmit({
   onError,
 }: UseInlineComposerSubmitArgs) {
   const statusMutation = useCreatePostMutation({
-    onSuccess: onStatusSuccess,
+    onSuccess: (response) => {
+      capturePostPublished("status", groupId !== undefined, visibility, hallFeed);
+      onStatusSuccess(createdPostActId(response));
+    },
     onError: (err) => onError(humanizeError(err)),
   });
 
@@ -77,27 +99,31 @@ export function useInlineComposerSubmit({
   // POST fails we surface a non-blocking inline note but the post
   // itself stays published. The user can re-set alt later via the
   // same endpoint (Phase 2 surface; not built yet).
-  const photoAltMutation = useSetPhotoAltMutation({
-    onError: () => {
-      onError(
-        "Photo posted, but we couldn't save your alt text. You can edit the photo to try again."
-      );
-    },
-  });
+  const onAltTextNotSaved = () =>
+    onError("Photo posted, but we couldn't save your alt text. You can edit the photo to try again.");
+  const photoAltMutation = useSetPhotoAltMutation({ onError: onAltTextNotSaved });
 
   const photoMutation = useCreatePhotoPostMutation({
     onSuccess: (response) => {
       const cleanedAlt = altText.trim();
-      if (cleanedAlt !== "") {
-        photoAltMutation.mutate({ pho_id: response.photo_id, alt: cleanedAlt });
+      const photoId = exactPhotoId(response.photo_id);
+      if (cleanedAlt !== "" && photoId !== null) {
+        photoAltMutation.mutate({ pho_id: photoId, alt: cleanedAlt });
       }
-      onPhotoSuccess();
+      capturePostPublished("photo", groupId !== undefined, visibility, hallFeed);
+      onPhotoSuccess(createdPostActId(response));
+      // No exact id: never write the text to a guessed photo. Said after the
+      // success callback, which clears the note.
+      if (cleanedAlt !== "" && photoId === null) onAltTextNotSaved();
     },
     onError: (err) => onError(humanizeError(err)),
   });
 
   const gifMutation = useCreateGifPostMutation({
-    onSuccess: onGifSuccess,
+    onSuccess: (response) => {
+      capturePostPublished("gif", groupId !== undefined, visibility, hallFeed);
+      onGifSuccess(createdPostActId(response));
+    },
     onError: (err) => onError(humanizeError(err)),
   });
 
@@ -144,11 +170,39 @@ export function useInlineComposerSubmit({
       statusMutation.mutate({
         content: trimmed,
         ...groupScope,
+        ...(pageId !== undefined ? { target_page_id: pageId } : {}),
       });
     }
   };
 
   return { isPending, submit };
+}
+
+/**
+ * The new post's id for its `/post/{id}` link (PostedNotice), or null: a
+ * missing or malformed id links nowhere. CreatePostResponse is a union
+ * (status / review / blog) and only the status shape carries `act_id`.
+ * Shared by the inline composer and the modal StatusForm.
+ */
+function createdPostActId(
+  response: CreatePostResponse | CreatePhotoPostResponse | CreateGifPostResponse,
+): number | null {
+  const actId = "act_id" in response ? response.act_id : null;
+  return typeof actId === "number" && Number.isInteger(actId) && actId > 0 ? actId : null;
+}
+
+function capturePostPublished(
+  postType: "status" | "photo" | "gif",
+  isGroupPost: boolean,
+  visibility: GroupPostVisibility,
+  hallFeed: HallFeedChannel | undefined,
+) {
+  captureAnalyticsEvent("post_published", {
+    post_type: postType,
+    is_group_post: isGroupPost,
+    visibility,
+    feed_channel: hallFeed ?? "main",
+  });
 }
 
 /**
@@ -184,6 +238,12 @@ export function humanizeError(err: unknown): string {
     const reason = err.data?.["reason"];
     if (isRankedFeedDenyReason(reason)) {
       return RANKED_FEED_DENY_COPY[reason];
+    }
+    // A page post refused because the viewer no longer operates the
+    // validator. The generic copy below describes an unlock, which this
+    // is not. Same wording as the announcement composer's refusal.
+    if (err.data?.["reason_code"] === "not_claimer") {
+      return "You're not the verified operator of this validator any more.";
     }
   }
   // `bcc_too_many_mentions` carries a structured `data.max` we want to

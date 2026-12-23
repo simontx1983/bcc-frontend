@@ -23,8 +23,13 @@
  * up the fresh `viewer_has_endorsed` and `endorsements` count.
  */
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
+
+import { BUTTON_GATED, BUTTON_SIZE } from "@/components/ui/button-roles";
+import { DisabledReason } from "@/components/ui/DisabledReason";
+import { useSignInLink } from "@/lib/auth/sign-in-link";
 
 import { useEndorsePage, useRevokeEndorsement } from "@/hooks/useEndorse";
 import { humanizeCode } from "@/lib/api/errors";
@@ -51,6 +56,11 @@ export function EndorseButton({
   viewerAuthed,
 }: EndorseButtonProps) {
   const router = useRouter();
+  // Sign in and come back to this page — path AND query (F-321).
+  const signIn = useSignInLink();
+  // Above every early return (rules of hooks): ties the locked VOUCH to
+  // its visible reason line (F-321).
+  const reasonId = useId();
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const endorse = useEndorsePage({
@@ -96,17 +106,10 @@ export function EndorseButton({
           disabled={removing}
           aria-disabled={removing}
           title={`Remove your vouch for ${pageName}.`}
-          className={
-            "bcc-stencil mt-4 w-fit rounded-sm px-4 py-2 text-[11px] tracking-[0.2em] transition " +
-            (removing
-              ? "cursor-wait bg-bcc-surface-active text-bcc-text-muted"
-              : "ring-1 ring-cardstock-edge bg-cardstock text-ink hover:bg-cardstock-deep")
-          }
-          style={
-            !removing
-              ? { boxShadow: "inset 0 -3px 0 var(--verified)" }
-              : undefined
-          }
+          // The vouch pair's cast state (.bcc-btn-vouch-on: verified label
+          // and edge on a neutral plate). While removing, `.bcc-btn:disabled`
+          // dims it like every busy button.
+          className={`${BUTTON_SIZE} bcc-btn-vouch-on`}
         >
           {removing ? "REMOVING…" : "REMOVE VOUCH"}
         </button>
@@ -128,6 +131,10 @@ export function EndorseButton({
       : `Vouch for ${pageName}. Adds to their trust score.`;
 
   const pending = endorse.isPending;
+  // F-321: the reason a locked VOUCH is unavailable is a visible line under
+  // it (a title tooltip never shows on touch). Signed out, it links to
+  // sign-in and back.
+  const locked = !enabled && !pending;
 
   return (
     <>
@@ -136,21 +143,43 @@ export function EndorseButton({
         onClick={handleEndorse}
         disabled={!enabled || pending}
         aria-disabled={!enabled || pending}
+        aria-describedby={locked ? reasonId : undefined}
         title={tooltip}
         className={
-          "bcc-stencil mt-4 w-fit rounded-sm px-4 py-2 text-[11px] tracking-[0.2em] transition " +
-          (enabled && !pending
-            ? "bg-cardstock text-ink ring-1 ring-cardstock-edge hover:bg-cardstock-deep"
-            : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-        }
-        style={
-          enabled && !pending
-            ? { boxShadow: "inset 0 -3px 0 var(--verified)" }
-            : undefined
+          `${BUTTON_SIZE} ` +
+          // Enabled, or pending ("VOUCHING…"): the vouch pair's neutral
+          // state (.bcc-btn-vouch). Pending is busy, not locked: the button
+          // just clicked keeps its plate, dimmed by `.bcc-btn:disabled` like
+          // every busy button. It was a cream cardstock slab with a verified
+          // bar, off the button system and verified before any vouch.
+          (enabled || pending
+            ? "bcc-btn-vouch"
+            // Locked: the shared gated look, as on the attestation cluster
+            // (credibility audit 2026-12-03, #4). It was muted text on a
+            // grey fill, which read as an empty square.
+            : BUTTON_GATED)
         }
       >
         {pending ? "VOUCHING…" : "VOUCH"}
       </button>
+      {locked && (
+        <DisabledReason id={reasonId}>
+          {!viewerAuthed ? (
+            <>
+              <Link
+                href={signIn.href}
+                onClick={signIn.onClick}
+                className="underline underline-offset-2"
+              >
+                Sign in
+              </Link>{" "}
+              to vouch.
+            </>
+          ) : (
+            tooltip
+          )}
+        </DisabledReason>
+      )}
       {errorText !== null && (
         <p role="alert" className="bcc-mono mt-2 text-[11px] text-bcc-text-error">
           {errorText}

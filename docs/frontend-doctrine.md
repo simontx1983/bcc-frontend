@@ -40,10 +40,10 @@ bcc-frontend is one of five sibling repos under `github.com/simontx1983/`:
 
 Two on-disk layouts exist and both are legitimate:
 
-- **Phillip's (umbrella) layout** — plugins nested inside a Local-by-Flywheel
+- **The umbrella layout** (the project owner's machine) — plugins nested inside a Local-by-Flywheel
   WordPress install, umbrella repo at the root. The umbrella's `.claude/` hooks
   and skills assume this layout.
-- **Tia's (flat) layout** — the repos checked out side by side in one folder,
+- **The flat layout** (the second engineer's machine) — the repos checked out side by side in one folder,
   with the umbrella cloned as a plain sibling (`Blue-collar-crypto/`).
 
 The umbrella **docs** are layout-agnostic and canonical. Before inventing or
@@ -451,15 +451,37 @@ Separation in this UI comes from **lines**, not from elevation.
 
 - **1px borders are the primary divider.** `border` + `border-bcc-border` is the
   most common structural pairing in the codebase.
-- **Dashed rules are a real motif** — `border-dashed` on a `-t` / `-b` edge, or
-  a full dashed box for a hero region. See
-  [`PageHero`](../src/components/layout/PageHero.tsx), whose entire hero frame is
-  `border border-dashed border-cardstock-edge`.
-- **Radii are tight.** `rounded-sm` (2px) and `rounded-full` are the working
-  scale. `rounded-lg`/`xl`/`2xl` appear on a small number of deliberately
-  soft objects (hovercards, glass modal panels, offcanvas identity card) — not
-  as a default. Squared corners are part of the look; don't round things to
-  "modernize" them.
+- **Dashed rules are a real motif** — `border-dashed` on a `-t` / `-b` edge,
+  e.g. [`CaseFileChrome`](../src/components/disputes/CaseFileChrome.tsx)'s
+  `border-b border-dashed border-bcc-border` and `border-t …` rules.
+- **Radii come from the `--bcc-radius-*` scale, and the soft corners are
+  decided.** The rounded corners stay rather than being squared (the project
+  owner's decision, 2026-12-02, UI audit A7); this replaces the old "radii are
+  tight" rule. The scale lives in `globals.css` and reaches the UI through the
+  shared classes:
+  - `--bcc-radius-md` **10px**: buttons, inputs and menu items (`.bcc-btn` in every
+    size, `.bcc-btn-icon`, `.bcc-nav-item`, the auth inputs and buttons, and every
+    form field: input, textarea and select, 2026-12-15, via `field-classes.ts`,
+    §5.13);
+  - `--bcc-radius-lg` **16px**: surfaces (`.bcc-panel`, `.bcc-widget`, the
+    offcanvas identity card, the onboarding and landing panels); the trading
+    card's face is 16px too;
+  - `--bcc-radius-xl` **24px**: the largest floating surfaces (the auth card,
+    16px under 480px wide; the sign-out modal);
+  - `--bcc-radius-full` / `50%`: small chips (filter, rank, tag and status
+    chips), pills, avatars and dots. A chip is never square or 2px;
+  - `--bcc-radius-sm` 6px is the focus outline only.
+
+  A new surface or control gets its radius by reusing the shared class (§5.13),
+  so it lands on this scale. Don't invent an off-scale radius, and don't square
+  or further round a surface on your own: the scale is the decided look, not
+  drift. Inside components, use `rounded-bcc-md` (buttons, inputs, menu items),
+  `rounded-bcc-lg` (panels and cards) or `rounded-full` (small chips, tags,
+  badges). Tailwind's `rounded-sm` (2px) and a square (0px) corner are not used on
+  a control, chip or surface; only thin bars (skeleton rows, a stacked-bar
+  segment, a legend swatch) keep `rounded-sm`, and a few full-bleed phone
+  layouts (the post back-button strip, the lightbox panel) stay square on
+  purpose. No square corner beside a round one.
 - **Shadows are close to absent.** There are ~16 `shadow-*` utilities in the
   whole app. `.bcc-paper` and the trading card carry their own shadow because
   they are physical objects; almost nothing else should. If you are reaching for
@@ -491,13 +513,19 @@ The UI is dense. Use the rhythm already in place rather than the unused
 - **The center column caps reading width at 680px** (`--bcc-content-max-w`)
   automatically.
 - **`.bcc-page-wide` is the sanctioned escape hatch** for grid pages
-  (`/members`, `/directory`, `/communities`, `/validators`, `/mentors`,
+  (`/members`, `/members/mentors`, `/explore` and its tabs, `/communities`,
   `/watching`). The page then owns its own cap — `max-w-[1560px]` for full-bleed
   grids, `max-w-[1440px]` for hero pages — with `px-4 sm:px-7`.
-- **`PageHero` is the hero grammar** for every profile-style and group-style
-  page: dashed box containing card + action cluster, optional full-width
-  `belowHero` slot, then trust panel, then tabs. Compose it; don't hand-roll a
-  parallel hero.
+- **[`DetailLayout`](../src/components/detail/DetailLayout.tsx) is the one
+  layout for detail pages** (Site Structure A §12; the project owner chose the
+  compact identity header, option B): the page's rail → an owner banner (owner and team
+  only) → `DetailHeader` (avatar or crest, kind word, name, @handle, chips,
+  actions, the card's counts) → tabs and `DetailBody`, a main column beside a
+  300px side column of `SideBlock`s (on phones the side blocks follow the main
+  column). Validator, project, creator, community and Hall pages use it; the
+  member profile moves next. Compose it; don't hand-roll a parallel header. It
+  replaced the old `PageHero` hero card, now deleted; the trading card stays on
+  lists.
 - Content-width helpers in use: `max-w-2xl` (centered empty states, dialogs),
   `max-w-3xl`, `max-w-md` (auth cards), `max-w-prose`.
 - **Layering** (established, don't invent new bands): MobileNav 200 · header 200
@@ -634,12 +662,20 @@ Before building a new screen or component:
    - [`Skeleton` / `SKELETON_CLASS`](../src/components/ui/Skeleton.tsx),
      [`Spinner`](../src/components/ui/Spinner.tsx),
      [`LoadFailure`](../src/components/ui/LoadFailure.tsx)
+   - [`field-classes.ts`](../src/components/ui/field-classes.ts) — every text
+     input, textarea and select: `FIELD_INPUT_CLASS` / `FIELD_TEXTAREA_CLASS` /
+     `FIELD_SELECT_CLASS`. One look: 10px corners like `.bcc-btn`, one
+     `--bcc-input-border` edge, the focus-ring token, 44px tall, serif 16px,
+     `aria-invalid` and `disabled` states. A new field takes these; the ratchet
+     in `src/app/form-fields.test.ts` fails on a hand-rolled one, and lists
+     the fields still to migrate
    - [`FilterChipRow`](../src/components/ui/FilterChipRow.tsx) — labelled
      single-select chip rows
    - [`PagerNav`](../src/components/ui/PagerNav.tsx) — PREV / PAGE x / y / NEXT
    - [`Lightbox`](../src/components/ui/Lightbox.tsx),
      [`VerifiedBadge`](../src/components/ui/VerifiedBadge.tsx)
-   - [`PageHero`](../src/components/layout/PageHero.tsx) — profile/group hero
+   - [`DetailLayout`](../src/components/detail/DetailLayout.tsx) — `DetailPage` /
+     `DetailHeader` / `DetailBody` / `SideBlock`, the detail-page layout
    - `.bcc-panel`, `.bcc-paper` / `.bcc-paper-head`, `.bcc-widget`,
      `.bcc-btn` + `-primary` / `-outline` / `-ghost` / `-icon` / `-sm` / `-lg`,
      `.bcc-tab`, `.bcc-nav-item`, `.bcc-mono`, `.bcc-stencil`, `.bcc-avatar-*`,
@@ -649,8 +685,14 @@ Before building a new screen or component:
 4. Several classes defined in `globals.css` have **zero consumers**
    (`.bcc-card-interactive`, `.bcc-glass`, `.bcc-post*`, `.bcc-input`,
    `.bcc-label`, `.bcc-field`, `.bcc-badge*`, `.bcc-tabs`, `.bcc-divider`), as do
-   the `rounded-bcc-*` and `shadow-bcc-*` Tailwind aliases. They are dead CSS,
-   not the standard — don't adopt them because they look official.
+   the `shadow-bcc-*` Tailwind aliases. They are dead CSS, not the standard —
+   don't adopt them because they look official. (The `rounded-bcc-*` aliases
+   are not dead: `rounded-bcc-md` (10px, fields, buttons, menu items) and
+   `rounded-bcc-lg` (16px, panels and cards) are the live corner classes, §5.5;
+   `rounded-bcc-sm`, `-xl` and `-full` have no consumers, so use
+   `rounded-full` for a pill. The radius **tokens** behind them are live too.)
+   Form fields take `field-classes.ts` (item 2), not `.bcc-input` /
+   `.bcc-field`.
 
 ### 5.14 Tailwind, inline styles, and tokens
 
@@ -686,7 +728,7 @@ and don't cite them as precedent:
 - [`IndexerStateChip`](../src/components/onchain/IndexerStateChip.tsx) — the only
   file that puts `text-ink-*` on an unspecified surface (and computes an unused
   `stateColor`). A latent §5.3 violation, not a pattern.
-- Single-use oddities: `shadow-[3px_3px_0_0_var(--safety)]`, `rounded-[3px]`,
+- Single-use oddities: `shadow-[3px_3px_0_0_var(--safety)]`,
   `text-[8.5px]`, `text-[9.5px]`, `text-[44px]`, `border-4`, `border-0`.
 - The tracking tail — `0.04em`, `0.1em`, `0.22em`, `0.25em`, `0.3em` — versus the
   `0.16 / 0.18 / 0.2 / 0.24em` core in §5.2.
@@ -770,7 +812,7 @@ Visual checks (§5):
       literals (§5.4)
 - [ ] Type roles respected: mono for labels, stencil for headings/controls,
       serif for prose (§5.1–5.2)
-- [ ] No new shadow, large radius, gradient or decorative effect that the
+- [ ] No new shadow, off-scale radius, gradient or decorative effect that the
       surrounding UI doesn't already use (§5.5, §5.15)
 - [ ] Reused an existing shared primitive, or stated why none fit (§5.13)
 - [ ] Empty / loading / error states present and drawn from the §5.11 shapes

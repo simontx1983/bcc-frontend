@@ -135,7 +135,12 @@ export function MentionPopover({
         return;
       }
       if (event.key === "Escape") {
+        // H3: Esc closes the LIST only. This listener runs in the capture
+        // phase on window, ahead of the Dialog's and the composer's own
+        // Escape handlers (both bubble-phase on window); stopping here
+        // keeps one Esc from also closing the New Post dialog.
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }
     };
@@ -169,7 +174,7 @@ export function MentionPopover({
       role="listbox"
       id={listboxId}
       aria-label="Mention suggestions"
-      className="flex flex-col rounded-sm border border-bcc-border bg-bcc-surface-raised"
+      className="flex flex-col overflow-hidden rounded-bcc-lg border border-bcc-border bg-bcc-surface-raised"
     >
       {search.isLoading && (
         <p className="bcc-mono px-3 py-3 text-[11px] text-bcc-text-secondary">
@@ -204,8 +209,11 @@ export function MentionPopover({
                   // No transition on the active-state toggle — the popover
                   // is "temporary expressive enhancement" per the same
                   // product call as the GIF picker; animated row highlight
-                  // would fight reduced-motion users.
-                  className={`flex items-center gap-2 px-3 py-2 text-left focus:outline-none ${
+                  // would fight reduced-motion users. The focus ring is
+                  // inset (UI audit B-15): the rows are stacked edge to
+                  // edge, so the global ring's 2px offset would draw over
+                  // the neighbouring rows.
+                  className={`flex items-center gap-2 px-3 py-2 text-left focus-visible:outline-offset-[-2px] ${
                     isActive ? "bg-blueprint/10" : "hover:bg-blueprint/5"
                   }`}
                 >

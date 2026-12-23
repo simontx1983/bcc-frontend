@@ -52,7 +52,6 @@ function stub(id: string) {
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("panel-reviews") }));
 vi.mock("./panels/ActivityPanel", () => ({ ActivityPanel: stub("panel-activity") }));
 vi.mock("./panels/BackingPanel", () => ({ BackingPanel: stub("panel-backing") }));
-vi.mock("./panels/ComingSoonPanel", () => ({ ComingSoonPanel: stub("panel-soon") }));
 vi.mock("./panels/DisputesPanel", () => ({ DisputesPanel: stub("panel-disputes") }));
 vi.mock("./panels/GroupsPanel", () => ({ GroupsPanel: stub("panel-groups") }));
 vi.mock("./panels/PhotosPanel", () => ({ PhotosPanel: stub("panel-photos") }));
@@ -306,6 +305,6 @@ describe("mutation controls", () => {
     renderAt("profile");
     const labels = within(groupStrip()).getAllByRole("tab")
       .map((t) => (t.firstChild?.textContent ?? "").trim());
-    expect(labels).toEqual(["My Profile", "Reputation", "Network", "Activity", "Content"]);
+    expect(labels).toEqual(["Activity", "Reputation", "Network", "Content", "My Profile"]);
   });
 });

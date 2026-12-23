@@ -26,6 +26,7 @@
 
 import { useEffect, useState } from "react";
 
+import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Dialog } from "@/components/ui/Dialog";
 import { useReportContent } from "@/hooks/useReportContent";
 import { humanizeCode } from "@/lib/api/errors";
@@ -168,7 +169,7 @@ export function ReportModal({
           <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
           <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
             {submittedState === "existing"
-              ? "ALREADY ON FILE"
+              ? "ALREADY REPORTED"
               : "REPORT SUBMITTED"}
           </p>
         </div>
@@ -239,7 +240,7 @@ export function ReportModal({
                   ? "What's wrong with this post?"
                   : "Add context if it helps."
               }
-              className="bcc-mono w-full resize-y rounded-sm border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
+              className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
             />
             <span
               className={
@@ -261,7 +262,7 @@ export function ReportModal({
             <button
               type="button"
               onClick={onClose}
-              className="bcc-mono border-2 border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
+              className={BUTTON_ROLE.quiet}
             >
               CANCEL
             </button>
@@ -269,12 +270,7 @@ export function ReportModal({
               type="submit"
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
-              className={
-                "bcc-stencil rounded-sm px-5 py-2 text-[12px] tracking-[0.2em] transition " +
-                (canSubmit
-                  ? "bg-ink text-cardstock hover:bg-blueprint"
-                  : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-              }
+              className={buttonRoleClass("primary", !canSubmit)}
             >
               {mutation.isPending ? "Sending…" : "SUBMIT REPORT"}
             </button>
@@ -293,7 +289,9 @@ function humanizeError(err: unknown): string {
       bcc_invalid_request: "Check the form and try again.",
       bcc_rate_limited: "Too many reports just now. Wait a moment, then retry.",
       bcc_unavailable: "Reports are temporarily unavailable. Try again shortly.",
-      bcc_forbidden: "You can't file a report against this content.",
+      // F-315 (L8): the report path's only 403 is the reporter's own
+      // suspension (ContentReportService). The old copy blamed the content.
+      bcc_forbidden: "Your account is suspended, so you can't file reports right now.",
       bcc_not_found: "That content no longer exists.",
     },
     "Couldn't file the report. Try again.",
