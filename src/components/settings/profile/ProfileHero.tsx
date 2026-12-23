@@ -346,8 +346,11 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
     // Both removals, and closing the position panel, hand focus back to the
     // one stable anchor: the menu trigger. What was activated no longer
     // exists (Remove became Add; the panel's buttons went with it), and the
-    // menu itself is closed, so there is nothing else to return to.
-    menuAnchorRef.current?.querySelector("button")?.focus();
+    // menu itself is closed, so there is nothing else to return to. Only a
+    // lost focus: somebody typing their name by then keeps their place.
+    if (document.activeElement === null || document.activeElement === document.body) {
+      menuAnchorRef.current?.querySelector("button")?.focus();
+    }
     setFocusAfter(null);
   }, [focusAfter]);
 
@@ -520,8 +523,9 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
   /** Closes without saving: the picture shows the saved position again. */
   function cancelReposition() {
     setReposMode(false);
-    // A failed save was about the position just given up.
-    setMedia(IDLE_MEDIA);
+    // A failed save was about the position just given up. What it says about
+    // the profile photo stays.
+    setMedia((now) => (now.subject === "cover photo" ? IDLE_MEDIA : now));
     setFocusAfter("cover");
   }
 

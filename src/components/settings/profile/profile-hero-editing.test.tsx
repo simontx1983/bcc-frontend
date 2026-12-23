@@ -12,8 +12,8 @@ import { BccApiError, type MemberProfile } from "@/lib/api/types";
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
-const patchCoverPosition = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api/profile-endpoints", async (orig) => ({ ...(await orig<object>()), patchCoverPosition }));
+const { patchCoverPosition, uploadAvatar } = vi.hoisted(() => ({ patchCoverPosition: vi.fn(), uploadAvatar: vi.fn() }));
+vi.mock("@/lib/api/profile-endpoints", async (orig) => ({ ...(await orig<object>()), patchCoverPosition, uploadAvatar }));
 
 import { ProfileHero } from "./ProfileHero";
 
@@ -84,6 +84,32 @@ describe("moving the cover photo", () => {
     await waitFor(() => expect(button("Cancel")).toBeDisabled());
     await act(async () => finish());
     await waitFor(() => expect(screen.queryByText("CROP POSITION")).toBeNull());
+  });
+
+  it("somebody typing their name when the save finishes keeps their place", async () => {
+    let finish: () => void = () => {};
+    patchCoverPosition.mockReturnValue(new Promise((resolve) => (finish = () => resolve({ cover_photo_position: { x: 50, y: 80 } }))));
+    moveTo(80);
+    fireEvent.click(button("Save position"));
+    fireEvent.click(button("Edit display name"));
+    const field = screen.getByRole("textbox", { name: "Display name" });
+    field.focus();
+    await act(async () => finish());
+    await waitFor(() => expect(screen.queryByText("CROP POSITION")).toBeNull());
+    expect(field).toHaveFocus();
+  });
+
+  it("Cancel leaves a message about the profile photo alone", async () => {
+    uploadAvatar.mockRejectedValue(new BccApiError("bcc_upload_failed", "raw", 500, null as never));
+    moveTo(80);
+    // The first of the two file fields is the profile photo's.
+    const field = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(field, { target: { files: [new File(["x"], "me.png", { type: "image/png" })] } });
+    expect(await screen.findByText(/Couldn't update your profile photo/)).toBeInTheDocument();
+    await waitFor(() => expect(button("Cancel")).toBeEnabled());
+    fireEvent.click(button("Cancel"));
+    expect(screen.queryByText("CROP POSITION")).toBeNull();
+    expect(screen.getByText(/Couldn't update your profile photo/)).toBeInTheDocument();
   });
 });
 

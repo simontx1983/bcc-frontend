@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
@@ -31,9 +31,10 @@ afterEach(() => {
   getUserAsClient.mockReset();
 });
 
+// Its rank differs from the chips', so the window shows when it has landed.
 const profile = (is_self: boolean) => ({
   user_id: 1, handle: "ada", display_name: "Ada", reputation_tier: "trusted", reputation_tier_label: "Trusted",
-  rank: "journeyman", rank_label: "Journeyman", trust_score: 72, bio: "", is_self,
+  rank: "foreman", rank_label: "Foreman", trust_score: 72, bio: "", is_self,
   counts: {}, flags: [], halls: [], privacy: {}, permissions: {}, verifications: {},
 });
 
@@ -74,7 +75,7 @@ describe.each(PLACES)("opened from %s", (_name, ui, needsHover) => {
   it("somebody else's, which is also what a signed-out visitor gets: no YOU", async () => {
     getUserAsClient.mockResolvedValue(profile(false));
     await open();
-    await vi.waitFor(() => expect(getUserAsClient).toHaveBeenCalled());
+    expect(await within(screen.getByRole("dialog", { name: "Rank & trust" })).findByText("Foreman")).toBeInTheDocument();
     expect(screen.getByText("THIS MEMBER")).toBeInTheDocument();
     expect(screen.queryByText("YOU")).toBeNull();
   });
