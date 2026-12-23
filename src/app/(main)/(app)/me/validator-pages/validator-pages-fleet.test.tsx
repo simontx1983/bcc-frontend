@@ -125,6 +125,11 @@ describe("/me/validator-pages: the fleet strip", () => {
     getMeValidatorPages.mockResolvedValue({ items: [], total: 0 });
     await renderPage();
     expect(screen.getByText("You have not claimed a validator page yet.")).toBeInTheDocument();
+    expect(screen.getByText(/One account can run several pages; each is claimed on its own\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Learn more about claiming" })).toHaveAttribute(
+      "href",
+      "/who-we-are#how-claiming-works",
+    );
     expect(screen.queryByRole("heading", { name: "Your validators" })).toBeNull();
   });
 });
