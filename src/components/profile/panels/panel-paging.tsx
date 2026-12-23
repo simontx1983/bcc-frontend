@@ -16,9 +16,10 @@
  * are no buttons under a read the server refused, whatever was known before.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PagerNav } from "@/components/ui/PagerNav";
+import { useListTop } from "@/components/ui/useListTop";
 import { isPermissionDenial } from "@/lib/api/errors";
 import { BccApiError, type OffsetPagination } from "@/lib/api/types";
 
@@ -65,8 +66,6 @@ function isRefused({ error, isLoadingError }: PagedQuery): boolean {
 
 export function usePanelPager(paging: ReturnType<typeof usePanelPaging>, query: PagedQuery) {
   const { page, known, isReturn, go, stepBack, arrived } = paging;
-  const topRef = useRef<HTMLElement>(null);
-  const moved = useRef(false);
   const total = isReturn ? known : (query.data?.pagination.total_pages ?? known);
   const isBusy = query.isPlaceholderData || isReturn;
   const settled = !query.isPending && !isBusy;
@@ -76,20 +75,13 @@ export function usePanelPager(paging: ReturnType<typeof usePanelPaging>, query: 
   // back would bring up the rows from before.
   const gone = settled && page > last && query.data?.hidden !== true;
   if (gone) stepBack(last, total);
+  const { topRef, pageTurned } = useListTop<HTMLElement>(page, settled && !gone);
 
   useEffect(() => {
     if (isReturn) void query.refetch().then(arrived);
     // Once for each step back; the two functions belong to that step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReturn, page]);
-
-  useEffect(() => {
-    if (!moved.current || !settled || gone) return;
-    moved.current = false;
-    topRef.current?.scrollIntoView({ block: "start" });
-    // Only one page left: the buttons are gone, and the focus with them.
-    if (document.activeElement === document.body) topRef.current?.focus({ preventScroll: true });
-  }, [page, settled, gone]);
 
   return {
     /** For the panel itself, with `tabIndex={-1}`. */
@@ -101,7 +93,7 @@ export function usePanelPager(paging: ReturnType<typeof usePanelPaging>, query: 
         totalPages={total}
         isBusy={isBusy}
         onPageChange={(next) => {
-          moved.current = true;
+          pageTurned();
           go(next, total);
         }}
       />

@@ -28,6 +28,7 @@ import { useEffect, useState } from "react";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
 import { PagerNav } from "@/components/ui/PagerNav";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { WatchingHeader } from "@/components/watching/WatchingHeader";
 import { useUnwatchMutation } from "@/hooks/useWatch";
@@ -90,11 +91,14 @@ export function WatchingCardsPanel({
   // at `page - 1`, max floors at 1 which is below any page that passes
   // the guard), so it strictly decreases and terminates at 1.
   const serverTotalPages = watching.data?.pagination.total_pages;
+  const overflow = watching.isSuccess && items.length === 0 && page > 1;
   useEffect(() => {
-    if (watching.isSuccess && items.length === 0 && page > 1) {
+    if (overflow) {
       onPageChange(Math.max(1, Math.min(page - 1, serverTotalPages ?? 1)));
     }
-  }, [watching.isSuccess, serverTotalPages, items.length, page, onPageChange]);
+  }, [overflow, serverTotalPages, page, onPageChange]);
+
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(page, !watching.isPending && !overflow);
 
   const pagination = watching.data?.pagination ?? lastPagination;
 
@@ -224,7 +228,7 @@ export function WatchingCardsPanel({
         {...(!isPermissionDenial(summary.error) ? { onRetrySummary: () => void summary.refetch() } : {})}
       />
 
-      <div className="mt-10">
+      <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-10`}>
         {watching.isError ? (
           // Only the grid swaps — the pager below stays mounted, so PREV is
           // still there to get back to a page that works.
@@ -241,7 +245,10 @@ export function WatchingCardsPanel({
       <PagerNav
         page={page}
         totalPages={pagination.total_pages}
-        onPageChange={onPageChange}
+        onPageChange={(next) => {
+          pageTurned();
+          onPageChange(next);
+        }}
         isBusy={watching.isFetching}
       />
     </>
