@@ -20,7 +20,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -185,13 +185,13 @@ describe("REMOVE VOUCH confirms in the app's dialog", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("REMOVE YOUR REVIEW confirms in the app's dialog", () => {
-  const callout = () => (
+  const callout = (hasReviewed = true) => (
     <ReviewCallout
       target={{ kind: "entity", pageId: 7 }}
       pageName="Example Validator"
       canReview
       unlockHint={null}
-      hasReviewed
+      hasReviewed={hasReviewed}
       viewerAuthed
     />
   );
@@ -244,6 +244,26 @@ describe("REMOVE YOUR REVIEW confirms in the app's dialog", () => {
     fireEvent.click(within(dialog(REMOVE_REVIEW_COPY.title)).getByRole("button", { name: REMOVE_REVIEW_COPY.retry }));
     await waitFor(() => expect(api.removeReview).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it("is busy until the refreshed page is there, and a new review can be removed again", async () => {
+    let arrive = () => {};
+    refresh.mockImplementationOnce(() => new Promise<void>((resolve) => (arrive = resolve)));
+    api.removeReview.mockResolvedValue({ ok: true, page_id: 7 });
+    const { rerender } = render(wrap(callout()));
+    open();
+    fireEvent.click(within(dialog(REMOVE_REVIEW_COPY.title)).getByRole("button", { name: REMOVE_REVIEW_COPY.confirm }));
+    await waitFor(noDialog);
+    expect(button("REMOVING…")).toBeDisabled();
+
+    await act(async () => arrive());
+    rerender(wrap(callout(false)));
+    expect(button("WRITE A REVIEW")).toBeEnabled();
+    // The member writes a new one: same page, same component.
+    rerender(wrap(callout(true)));
+    expect(button("REMOVE YOUR REVIEW")).toBeEnabled();
+    open();
+    expect(dialog(REMOVE_REVIEW_COPY.title)).toBeInTheDocument();
   });
 });
 

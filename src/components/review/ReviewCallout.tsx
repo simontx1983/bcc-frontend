@@ -39,7 +39,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -117,7 +117,11 @@ export function ReviewCallout({
   const queryClient = useQueryClient();
 
   const [open, setOpen] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const [sending, setSending] = useState(false);
+  // Busy until the refreshed page arrives, then over: this component stays
+  // mounted, and a member may write a new review here and remove that too.
+  const [refreshing, startRefresh] = useTransition();
+  const removing = sending || refreshing;
   const [error, setError] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
 
@@ -169,7 +173,7 @@ export function ReviewCallout({
   const handleRemove = async () => {
     if (!viewerAuthed || removeId === undefined) return;
 
-    setRemoving(true);
+    setSending(true);
     setError(null);
     try {
       await removeReview(removeId);
@@ -182,10 +186,11 @@ export function ReviewCallout({
       void queryClient.invalidateQueries({ queryKey: CARD_REVIEWS_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: USER_REVIEWS_QUERY_KEY_ROOT });
       setConfirmingRemove(false);
-      router.refresh();
+      startRefresh(() => router.refresh());
     } catch (err) {
       setError(humanizeError(err));
-      setRemoving(false);
+    } finally {
+      setSending(false);
     }
   };
 
