@@ -209,7 +209,7 @@ describe("M23 — /signup's wallet path keeps the email typed on the page", () =
 
   it("a malformed email holds the wallet button and says why, rather than failing on the server", () => {
     const { email } = signupPage();
-    fireEvent.change(email, { target: { value: "jo-at-example" } });
+    fireEvent.change(email, { target: { value: "jo-at-example.com" } });
     expect(h.lastSignupProps?.disabled).toBe(true);
     expect(screen.getByText("Fix the email above, or clear it, to sign up with a wallet.")).toBeInTheDocument();
 
