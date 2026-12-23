@@ -42,7 +42,7 @@ export function CardBackFace({
   // Same rule as the front's nameplate, so a flip never shows what the front
   // hid: a handle the indexer generated is a URL, not a name (contract
   // §3.2), and the page's chain stands in its place, or nothing does.
-  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const showHandle = card.handle !== "" && !handleIsMachineMade(card) && !card.handle.includes("@");
   const chainLine = machineHandleChainLabel(card);
 
   return (
@@ -64,7 +64,7 @@ export function CardBackFace({
             color: kindTextColor(card.card_kind),
           }}
         >
-          {/* The same word as the front's header (HOLDER GROUP, CHAIN HALL, ...). */}
+          {/* The same word as the front's header (NFT COLLECTION, CHAIN HALL, ...). */}
           {cardHeaderWord(card)}
         </span>
       </div>

@@ -48,6 +48,7 @@ import { removeComments } from "@/app/source-comments.testing";
 /** Pages that never render a document, with the reason. */
 const EXEMPT: Readonly<Record<string, string>> = {
   "src/app/(main)/(app)/u/me/page.tsx": "redirects every request (to the sign-in page or to the viewer's own profile); it renders no document",
+  "src/app/(main)/(app)/explore/creators/groups/page.tsx": "redirects every request to NFT Collections (/explore/creators); it renders no document",
 };
 
 /** Fewer pages than this means the scan stopped matching, not that the app shrank. */

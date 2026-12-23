@@ -14,9 +14,9 @@
  *   4. a non-Hall community's header lists the card's counts too, with
  *      Access left to the chips; access is said the ONE way the card back
  *      says it (community-access.ts): a delegator group is "Delegators
- *      only", a trust group "Trust N+", and a holder group adds its holding
- *      requirement for a non-member, with its collection in the side column
- *      (no prices);
+ *      only", a trust group "Trust N+". An NFT collection has no access word:
+ *      the side column holds the collection's facts (no prices) and how
+ *      joining works;
  *   5. the build boundary (the shell takes the card rules from hook-free
  *      modules, never from a client card component) moved to the app-wide
  *      scan in src/app/server-client-boundary.test.ts, which also pins this
@@ -29,6 +29,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
 import type { Card, CardStat, CollectionStats, GroupDetailResponse } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -467,21 +468,24 @@ describe("4. any other community", () => {
       ...over,
     }) as CollectionStats;
 
-  it("a holder group, to a non-member: open to all AND requires the holding; its collection sits in the side column, no prices", () => {
-    render(
+  it("an NFT collection: its facts and how joining works beside the feed, no prices, no access word", () => {
+    const { container } = render(
       <GroupDetailShell
-        group={group(communityCard([members], "nft"), { type: "nft", collection_stats: collection() })}
+        group={group(communityCard([members, posts, access], "nft"), { type: "nft", chain_tag: "ethereum", member_count: 12, collection_stats: collection() })}
       />,
     );
-    const header = screen.getByRole("banner");
-    expect(within(header).getByText("Open to all")).toBeInTheDocument();
-    expect(within(header).getByText("Requires 1 NFT")).toBeInTheDocument();
+    // Nobody approves anyone: the wallet decides, and the join box says so.
+    expect(document.body).not.toHaveTextContent(/Open to all|Private|Requires/);
+    // Its members are a fact of the collection's block, not a header count.
+    expect(headerStats(container)).toEqual([]);
 
-    const block = screen.getByRole("region", { name: "Collection" });
+    const block = screen.getByRole("region", { name: "The collection" });
+    expect(Array.from(block.querySelectorAll("dt")).map((dt) => dt.textContent)).toEqual([
+      "Chain", "Standard", "Holders", "Supply", "Members here",
+    ]);
     expect(block).toHaveTextContent("ERC-721");
     expect(block).toHaveTextContent("1,204");
     expect(block).toHaveTextContent("5,000");
-    expect(block).toHaveTextContent("Requires 1 NFT");
     const link = within(block).getByRole("link", { name: "View on Market ↗" });
     expect(link).toHaveAttribute("href", "https://market.example/c/smiths");
     expect(link).toHaveAttribute("target", "_blank");
@@ -489,29 +493,32 @@ describe("4. any other community", () => {
     // BCC never puts price forward.
     expect(document.body).not.toHaveTextContent(/0\.42 ETH|88 ETH|Floor|Volume|Royalty|Listed/);
 
+    const how = screen.getByRole("region", { name: "How joining works" });
+    expect(Array.from(how.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
+      "Own 1 NFT from this collection. We check the wallets you linked to BCC.",
+      "Joining shows others that you own one: members see who’s in, and your profile lists your communities.",
+      "If you later own fewer than that, you leave the community automatically.",
+    ]);
+
     const order = within(screen.getByRole("complementary"))
       .getAllByRole("region")
       .map((r) => r.getAttribute("aria-label"));
-    expect(order).toEqual(["Collection", "About", "Facts"]);
+    expect(order).toEqual(["The collection", "How joining works"]);
   });
 
-  it("a member of the holder group sees no barrier chip (the requirement stays a collection fact)", () => {
-    render(
-      <GroupDetailShell
-        group={group(communityCard([members], "nft"), {
-          type: "nft",
-          collection_stats: collection(),
-          viewer_membership: { is_member: true, joined_at: null },
-        })}
-      />,
+  it("an NFT collection's address is not shown as a name", () => {
+    // As community-detail.tsx hands it over.
+    const shown = asNftCollectionGroup(
+      group({ ...communityCard([members], "nft"), bio: "" }, { type: "nft", chain_tag: "ethereum", member_count: 12, collection_stats: collection() }),
     );
-    expect(within(screen.getByRole("banner")).queryByText("Requires 1 NFT")).toBeNull();
-    expect(screen.getByRole("region", { name: "Collection" })).toHaveTextContent("Requires 1 NFT");
+    render(<GroupDetailShell group={shown} />);
+    expect(screen.getByText("NFT COLLECTION")).toBeInTheDocument();
+    expect(within(screen.getByRole("banner")).queryByText(/^@/)).toBeNull();
   });
 
   it("no Collection block for a group without a collection", () => {
     render(<GroupDetailShell group={group(communityCard([members], "user"))} />);
-    expect(screen.queryByRole("region", { name: "Collection" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "The collection" })).toBeNull();
   });
 
   it("an empty group image falls through to the card's crest image", () => {

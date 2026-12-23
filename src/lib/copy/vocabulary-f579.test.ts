@@ -70,7 +70,7 @@ const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   ["src/app/(main)/(app)/explore/explore-tabs.ts", "Research validators, projects and NFT collections", "the pages operators vouch for"],
   // The follow-up: the Explore rails, and a member's meta description.
   ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL PROJECTS", "ALL OPERATORS"],
-  ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL NFT COLLECTIONS", "ALL OPERATORS"],
+  ["src/components/communities/explore-group-lists.ts", "FILE INDEX  //  ALL NFT COLLECTIONS", "ALL OPERATORS"],
   ["src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL VALIDATORS", "STAKING OPERATORS"],
   ["src/app/(main)/(app)/members/members-tabs.ts", "The people on BCC: find them by trust, rank and what they run.", "Every operator on the floor."],
   ["src/lib/profile/member-search-text.ts", "is a member of ${SITE_NAME}.", "reputation for crypto operators"],

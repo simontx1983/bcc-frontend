@@ -17,7 +17,8 @@
  *     page to request to join.").
  *
  * Action dispatch (V1 hardcoded paths, per contract §3.3 line 770):
- *   - type === "nft"             → useJoin/LeaveHolderGroupMutation
+ *   - type === "nft"             → useNftListJoin (the page's wallet step
+ *                                  when one is needed) / HolderLeaveConfirm
  *   - type === "validator"       → useJoin/LeaveValidatorGroupMutation
  *   - type === "hall"            → useJoin/LeaveHallMutation
  *   - type === "user" | "system" → useJoin/LeavePlainGroupMutation
@@ -37,7 +38,8 @@ import { GroupActionButton } from "@/components/groups/GroupActionButton";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { HolderLeaveConfirm, ValidatorLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
-import { useJoinHolderGroupMutation } from "@/hooks/useHolderGroups";
+import { NftJoinRefusal } from "@/components/groups/NftJoinRefusal";
+import { useNftListJoin } from "@/components/groups/useNftListJoin";
 import {
   useJoinHallMutation,
   useLeaveHallMutation,
@@ -213,6 +215,10 @@ function GroupRowActions({ item }: { item: UserGroupItem }) {
     return <JoinAction item={item} />;
   }
   const joinHint = unlockHint(permissions, "can_join");
+  // "Not eligible" is about the wallets linked so far; another may hold it.
+  if (item.type === "nft" && reasonCode(permissions, "can_join") === "not_eligible") {
+    return <NftJoinButton item={item} />;
+  }
   if (
     item.type === "validator" &&
     reasonCode(permissions, "can_join") === "not_eligible"
@@ -261,7 +267,7 @@ function ValidatorEligibilityRow({
 function JoinAction({ item }: { item: UserGroupItem }) {
   switch (item.type) {
     case "nft":
-      return <HolderJoinButton groupId={item.group_id} />;
+      return <NftJoinButton item={item} />;
     case "validator":
       return <ValidatorJoinButton groupId={item.group_id} />;
     case "hall":
@@ -336,21 +342,29 @@ export function validatorLeaveError(err: unknown): string | null {
   return groupActionError(err);
 }
 
-function HolderJoinButton({ groupId }: { groupId: number }) {
-  const onSuccess = useInvalidateUserGroups();
-  const mutation = useJoinHolderGroupMutation({ onSuccess });
+function NftJoinButton({ item }: { item: UserGroupItem }) {
+  const onJoined = useInvalidateUserGroups();
+  // This list doesn't say which chain a collection is on, so the join is
+  // sent and the refusal leads to the page's wallet step.
+  const { pending, refusal, join } = useNftListJoin({
+    groupId: item.group_id,
+    pagePath: `/communities/${encodeURIComponent(item.slug)}`,
+    chainSlug: null,
+    humanizeError: humanizeGroupActionError,
+    onJoined,
+  });
   return (
-    <GroupActionButton
-      groupId={groupId}
-      label="JOIN"
-      pendingLabel="JOINING…"
-      isPending={mutation.isPending}
-      errorMessage={groupActionError(mutation.error)}
-      onClick={() => {
-        mutation.reset();
-        mutation.mutate(groupId);
-      }}
-    />
+    <div className="flex flex-col items-end gap-1.5">
+      <GroupActionButton
+        groupId={item.group_id}
+        label="JOIN"
+        pendingLabel="CHECKING…"
+        isPending={pending}
+        errorMessage={null}
+        onClick={join}
+      />
+      {refusal !== null && <NftJoinRefusal refusal={refusal} className="max-w-[14rem] text-right" />}
+    </div>
   );
 }
 

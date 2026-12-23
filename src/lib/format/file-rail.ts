@@ -17,12 +17,20 @@ export function entityFileStatus(isClaimed: boolean): string {
   return isClaimed ? "OPEN" : "UNCLAIMED";
 }
 
-/** A group's status, from its privacy. */
-export const GROUP_FILE_STATUS: Readonly<Record<GroupDetailResponse["privacy"], string>> = {
+/** From a group's privacy. */
+const GROUP_FILE_STATUS: Readonly<Record<GroupDetailResponse["privacy"], string>> = {
   open: "OPEN",
   closed: "CLOSED",
   secret: "SECRET",
 };
+
+/**
+ * A group's status. An NFT collection is OPEN whatever its group's privacy:
+ * everyone can read its page, and nobody approves anyone, the wallet decides.
+ */
+export function groupFileStatus({ type, privacy }: Pick<GroupDetailResponse, "type" | "privacy">): string {
+  return type === "nft" ? "OPEN" : GROUP_FILE_STATUS[privacy];
+}
 
 /** The line as FileRail prints it, for a surface that draws it as one string. */
 export function fileLine(id: number, status: string): string {
