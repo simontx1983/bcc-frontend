@@ -47,7 +47,7 @@
  * FeedRankingService hydration. No optimistic insert.
  */
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { counterToneClass } from "@/lib/counter-tone";
@@ -68,7 +68,6 @@ import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
-import { DisabledReason } from "@/components/ui/DisabledReason";
 import { Spinner } from "@/components/ui/Spinner";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
@@ -470,7 +469,6 @@ function InlineStatusComposer({
   onDraftChange,
   onPosted,
 }: InlineStatusComposerProps) {
-  const attachmentReasonId = useId();
   // Phase 3.3 split — the entire form state machine (expand/collapse,
   // prompt rotation, body + validation, photo/GIF attachment slots,
   // §3.3.12 mention detection, and the submit dispatch) lives in
@@ -963,36 +961,6 @@ function InlineStatusComposer({
                     GIF
                   </button>
                 )}
-                {/* Poll / Location — visual stubs for the planned
-                    attachment types, disabled until the backend supports
-                    them. */}
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Poll — coming soon"
-                  aria-describedby={attachmentReasonId}
-                  title="Poll — coming soon"
-                  className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M3 13V7" />
-                    <path d="M8 13V3" />
-                    <path d="M13 13V9" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Location — coming soon"
-                  aria-describedby={attachmentReasonId}
-                  title="Location — coming soon"
-                  className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M8 14.5C8 14.5 13 10.5 13 6.5C13 3.74 10.76 1.5 8 1.5C5.24 1.5 3 3.74 3 6.5C3 10.5 8 14.5 8 14.5Z" />
-                    <circle cx="8" cy="6.5" r="1.75" />
-                  </svg>
-                </button>
                 </>
                 )}
                 <span
@@ -1042,12 +1010,6 @@ function InlineStatusComposer({
                 )}
               </button>
             </footer>
-
-            {!isPageScoped && (
-              <DisabledReason id={attachmentReasonId}>
-                Polls and location attachments are not available yet.
-              </DisabledReason>
-            )}
 
             <LongFormOffer
               length={length}

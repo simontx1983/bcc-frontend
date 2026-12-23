@@ -143,3 +143,9 @@ describe("a mention in the post box", () => {
     expect(document.getElementById("composer-status-content")).toHaveValue("");
   });
 });
+
+it("offers no attachment that can't be used yet", () => {
+  expect(screen.getByRole("button", { name: "Attach a photo" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: /poll|location/i })).toBeNull();
+  expect(screen.queryByText(/not available yet/i)).toBeNull();
+});

@@ -292,9 +292,9 @@ describe("E4 — hover ladders keep a visible step", () => {
 
 // Ten until A9 phase 2, which moved the composer's three submits and the
 // report dialog's onto the button roles (a not-ready submit dims as a role).
-describe("E4 — the six preserved sites", () => {
+// Four since the post box dropped its unusable Poll and Location buttons.
+describe("E4 — the four preserved sites", () => {
   const PRESERVED: ReadonlyArray<readonly [string, number]> = [
-    [COMPOSER, 2], // the two disabled icon buttons
     [DRAWER, 2],
     ["src/components/notifications/NotificationsPanel.tsx", 1],
     [`${M}/ConversationsPanel.tsx`, 1],
@@ -319,7 +319,7 @@ describe("E4 — the six preserved sites", () => {
         if (MUTED.test(l)) survivors.push({ label: `${f.split("/").pop()} :: ${l.trim().slice(0, 70)}`, line: l });
       });
     }
-    expect(survivors).toHaveLength(6);
+    expect(survivors).toHaveLength(4);
     for (const s of survivors) {
       // Classify on the FULL line — several carry `disabled:` well past the
       // 70-char label used for readable failure output.
