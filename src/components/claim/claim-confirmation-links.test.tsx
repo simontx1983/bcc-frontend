@@ -79,7 +79,7 @@ afterEach(() => cleanup());
 function renderFlow() {
   return render(
     <QueryClientProvider client={client}>
-      <ClaimFlow pageId={7} pageName="Atlas Validator" target={TARGET} onClose={onClose} />
+      <ClaimFlow pageId={7} pageName="Atlas Validator" viewerHandle="mara" target={TARGET} onClose={onClose} />
     </QueryClientProvider>,
   );
 }
@@ -96,8 +96,15 @@ describe("claim confirmation — what's next", () => {
     fireEvent.click(await toSignStep());
     // The confirmation's own marker (other steps also say "yours").
     expect(await screen.findByText("✓ VERIFIED")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Atlas Validator is claimed." })).toBeInTheDocument();
+    expect(screen.getByRole("status").textContent?.replace(/\s+/g, " ")).toContain(
+      "Your member account @mara runs this page now. You can describe the validator in your own words and post announcements.",
+    );
     expect(screen.getByRole("link", { name: "Visit your profile" })).toHaveAttribute("href", "/u/me");
     expect(screen.getByText(/Post your first announcement from this page\./)).toBeInTheDocument();
     expect(screen.queryByText(/\/u\/null/)).toBeNull();
+    // It closes the window: you are still on the validator's page.
+    fireEvent.click(screen.getByRole("button", { name: "BACK TO THE PAGE" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

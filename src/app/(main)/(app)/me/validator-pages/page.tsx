@@ -30,6 +30,7 @@ import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
@@ -250,9 +251,12 @@ function EmptyState() {
         You have not claimed a validator page yet.
       </p>
       <p className="mt-3 max-w-2xl font-serif text-bcc-text-secondary">
-        Find your validator in the directory and claim its page by signing a
-        challenge with the operator wallet. Claiming one chain does not stop
-        you claiming others — each validator is proved separately.
+        Your account and a validator&apos;s page are two separate things. Find
+        your validator, open its page and claim it there. One account can run
+        several pages; each is claimed on its own.
+      </p>
+      <p className="mt-3">
+        <LearnMoreAboutClaiming />
       </p>
       <Link
         href={"/explore/validators" as Route}

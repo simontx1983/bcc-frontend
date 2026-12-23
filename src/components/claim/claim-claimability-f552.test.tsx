@@ -12,7 +12,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as KeplrModule from "@/lib/wallet/keplr";
@@ -21,6 +21,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   usePathname: () => "/v/atlas",
 }));
+const session = vi.hoisted(() => ({ data: null as { user: { handle: string } } | null }));
+vi.mock("next-auth/react", () => ({ useSession: () => session }));
+const endSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/session-boundary", () => ({ endSession }));
 const connectKeplr = vi.fn();
 const signKeplrChallenge = vi.fn();
 vi.mock("@/lib/wallet/keplr", async (importActual) => {
@@ -74,7 +78,8 @@ beforeAll(() => {
   }
 });
 beforeEach(() => {
-  for (const m of [connectKeplr, signKeplrChallenge, getWalletNonce, linkWallet, getMyWallets, claimPage]) m.mockReset();
+  session.data = null;
+  for (const m of [endSession, connectKeplr, signKeplrChallenge, getWalletNonce, linkWallet, getMyWallets, claimPage]) m.mockReset();
   connectKeplr.mockResolvedValue({ address: "cosmos1abc", chainId: "cosmoshub-4", chainSlug: "cosmos" });
   getWalletNonce.mockResolvedValue({ message: "Sign this", nonce: "n", expires_at: "" });
   signKeplrChallenge.mockResolvedValue({ signature: "c2ln", pubKey: "cHVi" });
@@ -144,10 +149,10 @@ describe("ClaimCallout renders the server's answer", () => {
     expect(screen.getByRole("link", { name: /SIGN IN TO CLAIM/ })).toBeInTheDocument();
   });
 
-  it("signed out: SIGN IN TO CLAIM is the only control, the newcomers' line is text (blind review 2026-12-08)", () => {
+  it("signed out: SIGN IN TO CLAIM is the only claim control, the newcomers' line is text (blind review 2026-12-08)", () => {
     wrap(<ClaimCallout pageId={7} pageName="Atlas" target={{ ...COSMOS, claimable: true }} viewerAuthed={false} canClaim={entry(false, "signin_required", "Sign in to claim this page.")} />);
     const controls = [...screen.queryAllByRole("link"), ...screen.queryAllByRole("button")];
-    expect(controls.map((c) => c.textContent)).toEqual(["SIGN IN TO CLAIM →"]);
+    expect(controls.map((c) => c.textContent)).toEqual(["SIGN IN TO CLAIM →", "Learn more about claiming"]);
     expect(controls[0]).toHaveAttribute("href", `/login?callbackUrl=${encodeURIComponent("/v/atlas")}`);
     expect(screen.getByText(/New here\? Create a free account from the sign-in page/)).toBeInTheDocument();
   });
@@ -259,5 +264,60 @@ describe("ClaimCallout makes the page's one claim offer (owner's wording, 2026-1
   it("names 'this validator' when the on-chain name shows nothing", () => {
     wrap(<ClaimCallout pageId={7} pageName={" \u200B "} target={{ ...COSMOS, claimable: true }} viewerAuthed />);
     expect(offer().textContent).toContain("Do you run this validator?");
+  });
+});
+
+describe("the page and the member's account are two separate things", () => {
+  const OPEN: CardClaimTarget = { ...COSMOS, claimable: true };
+  const REFUSED = entry(false, "signin_required", "Sign in to claim this page.");
+  const box = (container: HTMLElement) => (container.textContent ?? "").replace(/\s+/g, " ");
+  const switchButton = () => screen.queryByRole("button", { name: "Not you? Switch account" });
+
+  it("signed out: says an account of their own is needed, and offers no switch", () => {
+    const { container } = wrap(<ClaimCallout pageId={7} pageName="Atlas" target={OPEN} viewerAuthed={false} canClaim={REFUSED} />);
+    expect(box(container)).toContain("This page is about the validator. To run it, you also need a member account of your own. They stay two separate things.");
+    expect(box(container)).not.toContain("signed in");
+    expect(switchButton()).toBeNull();
+  });
+
+  it("signed in: names the account that would run the page", () => {
+    session.data = { user: { handle: "mara" } };
+    const { container } = wrap(<ClaimCallout pageId={7} pageName="Atlas" target={OPEN} viewerAuthed />);
+    expect(box(container)).toContain("You're signed in as @mara. If you claim Atlas, this account runs the page. The page and your account stay two separate things.");
+  });
+
+  it("signed in, the handle not known: the sentence still reads right", () => {
+    const { container } = wrap(<ClaimCallout pageId={7} pageName="Atlas" target={OPEN} viewerAuthed />);
+    expect(box(container)).toContain("You're signed in. If you claim Atlas, this account runs the page.");
+  });
+
+  it("switching account signs out, and the sign-in page leads back to this validator", () => {
+    session.data = { user: { handle: "mara" } };
+    wrap(<ClaimCallout pageId={7} pageName="Atlas" target={OPEN} viewerAuthed />);
+    expect(endSession).not.toHaveBeenCalled();
+    fireEvent.click(switchButton()!);
+    expect(endSession.mock.calls).toEqual([["user", { callbackUrl: `/login?callbackUrl=${encodeURIComponent("/v/atlas")}` }]]);
+  });
+
+  it.each([
+    ["a page that can't be claimed", UNCLAIMABLE, undefined],
+    ["a member the server refuses", OPEN, entry(false, "suspended", "Your account is suspended, so you cannot claim pages.")],
+  ])("names no account and offers no switch on %s, but explains claiming", (_name, target, canClaim) => {
+    session.data = { user: { handle: "mara" } };
+    const { container } = wrap(<ClaimCallout pageId={7} pageName="Atlas" target={target} viewerAuthed canClaim={canClaim} />);
+    expect(box(container)).not.toContain("@mara");
+    expect(switchButton()).toBeNull();
+    const more = screen.getByRole("link", { name: "Learn more about claiming" });
+    expect(more).toHaveAttribute("href", "/who-we-are#how-claiming-works");
+    expect(more).not.toHaveAttribute("target");
+  });
+
+  it("the claim window names the account too, and its link keeps the claim open", () => {
+    session.data = { user: { handle: "mara" } };
+    wrap(<ClaimCallout pageId={7} pageName="Atlas" target={OPEN} viewerAuthed />);
+    fireEvent.click(screen.getByRole("button", { name: /CLAIM THIS PAGE/ }));
+    const dialog = screen.getByRole("dialog");
+    expect(box(dialog)).toContain("After that, your member account @mara runs the page. The page and your account stay two separate things.");
+    expect(within(dialog).getByRole("link", { name: "Learn more about claiming (opens in a new tab)" })).toHaveAttribute("target", "_blank");
   });
 });
