@@ -66,6 +66,7 @@ const flip = async (name: string, nthSave?: number) => {
 };
 const REVIEWS = "Hide my reviews";
 const DISPUTES = "Hide my disputes";
+const pause = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 const failed = (name: string) => row(name).queryByRole("alert");
 
 describe("two quick changes", () => {
@@ -95,7 +96,7 @@ describe("two quick changes", () => {
     await open();
     await flip(REVIEWS, 1);
     await flip(DISPUTES);
-    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    await pause(20);
     expect(saves).toHaveLength(1);
 
     await saves[0]!.answer("stored");
@@ -133,7 +134,8 @@ describe("the screen ends on what the server has", () => {
     act(() => void client.invalidateQueries({ queryKey: ["me", "privacy"] }));
     await saves[0]!.answer("stored");
     await row(REVIEWS).findByText("SAVED");
-    await act(async () => release(old));
+    release(old);
+    await pause(20);
     expect(theSwitch(REVIEWS)).toBeChecked();
   });
 
@@ -175,7 +177,7 @@ describe("what the row says", () => {
     await saves[1]!.answer("refused");
     await waitFor(() => expect(failed(DISPUTES)).not.toBeNull());
     await waitFor(() => expect(row(REVIEWS).queryByText("SAVED")).toBeNull(), { timeout: 4000 });
-    await act(async () => { await new Promise((r) => setTimeout(r, 2300)); });
+    await pause(2300);
     expect(failed(DISPUTES)).not.toBeNull();
 
     await flip(DISPUTES, 3);
