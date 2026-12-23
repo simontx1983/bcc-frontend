@@ -136,3 +136,16 @@ describe("the sign-in providers named on the Privacy and Cookies pages (approved
     expect(t).not.toContain("Google or X");
   });
 });
+
+describe("the handles of a deleted account on the Privacy page (approved 2026-12-23)", () => {
+  it("section 9 says so once, right after the security records, and keeps its other sentences", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = (container.querySelector("section#s9 p")?.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toBe(
+      "We keep personal information for as long as your account is active and as needed to provide the Service, then for a reasonable period to meet legal, security, fraud-prevention, and dispute-resolution needs, after which we delete or anonymize it. " +
+        "Security records such as fingerprint data are retained only for the period necessary for fraud prevention. " +
+        "After you delete your account, we keep a coded record of your handles so that nobody else can use them. " +
+        "Note that public on-chain data cannot be deleted from the blockchain by us.",
+    );
+  });
+});
