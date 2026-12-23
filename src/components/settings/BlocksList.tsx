@@ -99,7 +99,12 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
   // One frame for every state: each page replaces the whole list, buttons
   // included, and the frame is what is left to take the focus.
   const frame = (body: ReactNode) => (
-    <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} flex flex-col gap-4`}>
+    <div
+      ref={topRef}
+      tabIndex={-1}
+      {...(headingId !== undefined ? { role: "group", "aria-labelledby": headingId } : {})}
+      className={`${LIST_TOP} flex flex-col gap-4`}
+    >
       {body}
     </div>
   );

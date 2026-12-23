@@ -191,6 +191,19 @@ describe.each(LISTS)("$name", ({ ui, url }) => {
 });
 
 describe("People you blocked", () => {
+  it("the list that takes the focus says what it is", async () => {
+    show(
+      <>
+        <h2 id="blocked">Blocked members</h2>
+        <BlocksList headingId="blocked" />
+      </>,
+    );
+    await screen.findByText("Entry 1");
+    press(/NEXT/);
+    await screen.findByText("Entry 3");
+    expect(screen.getByRole("group", { name: "Blocked members" })).toHaveFocus();
+  });
+
   it("ignores PREV on the first page and NEXT on the last, and says so", async () => {
     total = 4;
     show(<BlocksList />);
