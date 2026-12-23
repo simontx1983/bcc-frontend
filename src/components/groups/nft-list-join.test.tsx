@@ -231,12 +231,12 @@ describe("JOIN on the profile's Communities tab", () => {
     expect(screen.getByRole("link", { name: "Connect another wallet" })).toHaveAttribute("href", `${PAGE}?wallet=another#join`);
   });
 
-  it("two presses send one join", async () => {
+  it("a press while the server checks sends nothing", async () => {
+    h.join.mockReturnValue(new Promise(() => {}));
     h.groups = [profileRow({})];
     mount(<GroupsPanel handle="someone" />);
-    const button = screen.getByRole("button", { name: /^JOIN/i });
-    fireEvent.click(button);
-    fireEvent.click(button);
+    pressJoin();
+    fireEvent.click(await screen.findByRole("button", { name: "CHECKING…" }));
     await new Promise((done) => setTimeout(done, 20));
     expect(h.join).toHaveBeenCalledTimes(1);
   });
