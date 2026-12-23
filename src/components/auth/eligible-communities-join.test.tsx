@@ -83,7 +83,7 @@ describe("after JOIN", () => {
     expect(joined.queryByRole("button")).toBeNull();
     const open = joined.getByRole("link", { name: "Open Rivet Yard" });
     expect(open).toHaveAttribute("href", "/communities/rivet-yard");
-    expect(open).toHaveFocus();
+    await waitFor(() => expect(open).toHaveFocus());
     expect(rowOf("Ledger Club").getByRole("status")).toBeEmptyDOMElement();
   });
 
@@ -99,6 +99,14 @@ describe("after JOIN", () => {
     fireEvent.click(screen.getByRole("button", { name: "DONE" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.sessionStorage.getItem(KEY)).toBe("1");
+  });
+
+  it("one row, not two, while the list hasn't been read again", async () => {
+    await show();
+    api.list.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
+    await join("Rivet Yard");
+    expect(names()).toEqual(["Ledger Club", "Rivet Yard", "Crane Crew"]);
+    expect(rowOf("Rivet Yard").getByRole("status")).toHaveTextContent("JOINED");
   });
 
   it("OPEN closes the window, so it isn't over the community", async () => {
@@ -128,15 +136,15 @@ it("closes by itself when the communities went without a join from here", async 
 
 it("says where to find them later, for one and for more", async () => {
   await show();
-  expect(lede()).toBe("You hold the NFTs for 3 communities. Join now, or later under Communities on your profile.");
-  const later = screen.getByRole("link", { name: "Communities on your profile" });
+  expect(lede()).toBe("You hold the NFTs for 3 communities. Join now, or later under Community Access on your profile.");
+  const later = screen.getByRole("link", { name: "Community Access on your profile" });
   expect(later).toHaveAttribute("href", "/u/me?tab=communities");
 
   eligible = [row(1, "Ledger Club")];
   await act(() => client.invalidateQueries());
   await waitFor(() =>
-    expect(lede()).toBe("You hold the NFT for this community. Join now, or later under Communities on your profile."),
+    expect(lede()).toBe("You hold the NFT for this community. Join now, or later under Community Access on your profile."),
   );
-  fireEvent.click(screen.getByRole("link", { name: "Communities on your profile" }));
+  fireEvent.click(screen.getByRole("link", { name: "Community Access on your profile" }));
   expect(screen.queryByRole("dialog")).toBeNull();
 });

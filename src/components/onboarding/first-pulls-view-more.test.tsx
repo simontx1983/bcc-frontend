@@ -309,6 +309,17 @@ describe("a choice that keeps saving", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it("counts each wait on its own", async () => {
+    await tap("v1");
+    await wait(6_000);
+    await saved();
+    await tap("v2");
+    await wait(6_000);
+    expect(screen.queryByText(LINE)).toBeNull();
+    await wait(4_100);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+  });
+
   it("goes back to the normal Continue when the save finishes, and starts over for the next one", async () => {
     await tap("v1");
     await wait(10_100);

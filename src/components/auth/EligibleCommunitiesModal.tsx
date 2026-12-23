@@ -268,7 +268,7 @@ function ModalContent({ items, joinedIds, onJoined, onClose }: ModalContentProps
           {count === 1 ? "You hold the NFT for this community." : `You hold the NFTs for ${count} communities.`}
           {" Join now, or later under "}
           <Link href={"/u/me?tab=communities" as Route} onClick={onClose} className="text-bcc-text underline underline-offset-2">
-            Communities on your profile
+            Community Access on your profile
           </Link>
           .
         </p>
