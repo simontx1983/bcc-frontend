@@ -34,12 +34,13 @@ import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
 import { ScrollToHashOnArrival } from "@/components/profile/about/ScrollToHashOnArrival";
+import { OwnedPagesFailure } from "@/components/operator/OwnedPagesFailure";
 import { reportedStatusWords } from "@/components/operator/fleet-summary";
 import { ownerRows } from "@/components/operator/owner-rows";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
-import { humanizeCode } from "@/lib/api/errors";
+import { humanizeCode, isCode } from "@/lib/api/errors";
 import {
   getMeValidatorPages,
   type MeValidatorPageRow,
@@ -55,6 +56,7 @@ export default async function ValidatorPagesDashboard() {
 
   let rows: MeValidatorPageRow[] = [];
   let errorMessage: string | null = null;
+  let canRetry = true;
 
   try {
     const payload = await getMeValidatorPages(session.bccToken);
@@ -70,6 +72,8 @@ export default async function ValidatorPagesDashboard() {
       },
       "Couldn't load your validator pages. Try again in a moment.",
     );
+    // Reading again with an expired sign-in fails the same way.
+    canRetry = !isCode(err, "bcc_unauthorized");
   }
 
   const groups = groupByChain(rows);
@@ -82,10 +86,14 @@ export default async function ValidatorPagesDashboard() {
             <span className="bcc-rail-dot" aria-hidden />
             <span>OPERATOR &nbsp;//&nbsp; VALIDATOR PAGES</span>
           </span>
-          <span className="bcc-mono text-bcc-text-secondary">
-            {rows.length} CLAIMED &nbsp;//&nbsp; {groups.length}{" "}
-            {groups.length === 1 ? "CHAIN" : "CHAINS"}
-          </span>
+          {/* Both counts come from the one read. If it failed there is no
+              count to show: "0 CLAIMED" would say the claims are gone. */}
+          {errorMessage === null && (
+            <span className="bcc-mono text-bcc-text-secondary">
+              {rows.length} CLAIMED &nbsp;//&nbsp; {groups.length}{" "}
+              {groups.length === 1 ? "CHAIN" : "CHAINS"}
+            </span>
+          )}
         </div>
       </div>
 
@@ -117,13 +125,12 @@ export default async function ValidatorPagesDashboard() {
           <Link href={"/me/team-invites" as Route} className={BUTTON_ROLE.secondary}>Team invites</Link>
         </div>
         {errorMessage !== null ? (
-          <p
-            role="status"
-            className="border border-dashed border-bcc-border px-5 py-6 font-serif text-bcc-text-secondary"
-          >
-            {errorMessage} Your claims are unaffected — this is a read
-            problem, not a change to what you operate.
-          </p>
+          <OwnedPagesFailure
+            failure={{
+              message: `${errorMessage} Your claims are unaffected — this is a read problem, not a change to what you operate.`,
+              canRetry,
+            }}
+          />
         ) : rows.length === 0 ? (
           <EmptyState />
         ) : (
