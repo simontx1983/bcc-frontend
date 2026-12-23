@@ -58,7 +58,7 @@ vi.mock("@/components/communities/HallsTabPanel", () => ({
   HallsTabPanel: () => <section data-testid="hall-results">Hall results</section>,
   loadHalls: (...args: unknown[]) => halls.fn(...args),
 }));
-vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
+vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => <p data-testid="rail" /> }));
 // A name search is read in the browser (community-search-results.test.tsx
 // covers it); here, only what the page hands it.
 vi.mock("@/components/communities/CommunitySearchResults", () => ({
@@ -134,6 +134,12 @@ it.each([{}, { mine: "1" }, { chain: "cosmos" }])("%j is headed Communities, and
   await show(params as Record<string, string>);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Communities$/);
   expect(screen.getByText("Communities started by members around shared interests.")).toBeInTheDocument();
+});
+
+it("hides the rail's two path lines on a phone, and only those", async () => {
+  await show({});
+  expect(screen.getByTestId("rail").parentElement).toHaveClass("max-sm:hidden");
+  expect(screen.getByRole("heading", { level: 1 }).closest(".max-sm\\:hidden")).toBeNull();
 });
 
 describe("the list URL helper (group-list-url.ts)", () => {
