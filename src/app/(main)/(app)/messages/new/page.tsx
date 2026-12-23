@@ -575,9 +575,20 @@ function NewMessagePageContent() {
 export default function NewMessagePage() {
   return (
     <Suspense>
-      <NewMessagePageContent />
+      <NewMessageForTarget />
     </Suspense>
   );
+}
+
+/**
+ * A new start for every link and every member: going from one person's
+ * "Message" to another's changes only the address, and React would keep the
+ * recipient, the text and the notices.
+ */
+function NewMessageForTarget() {
+  const session = useSession();
+  const target = useSearchParams().toString();
+  return <NewMessagePageContent key={`${session.data?.user.id ?? ""}-${target}`} />;
 }
 
 function SelectedRecipient({

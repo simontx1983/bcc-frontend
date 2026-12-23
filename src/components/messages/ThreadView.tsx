@@ -27,7 +27,7 @@
  * reader scrolls back to the bottom. No count: it says there is something
  * new, not how much.
  *
- * "Load earlier messages" (E-175) puts older messages in above. The message
+ * "Load earlier messages" puts older messages in above. The message
  * the reader was looking at stays where it is on the screen, the button
  * keeps the focus, and nothing is loaded without a press. No line says that
  * the conversation begins here: the server can't promise it.

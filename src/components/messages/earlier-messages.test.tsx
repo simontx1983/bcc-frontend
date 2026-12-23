@@ -1,5 +1,5 @@
 /**
- * E-175: the Messages page. Older messages can be read, the reading position
+ * The Messages page. Older messages can be read, the reading position
  * holds, and neither a failed refresh nor leaving the page costs the member
  * what they were writing. The real page and hooks run against a fake server
  * that pages as the real one does.
@@ -153,7 +153,7 @@ describe("Load earlier messages", () => {
     }
     expect(shown()).toEqual(upTo(95));
     expect(earlierButton()).toBeNull();
-    // Nothing claims that the conversation begins here (E-176).
+    // Nothing claims that the conversation begins here.
     expect(document.body.textContent).not.toMatch(/beginning|start of/i);
   });
 
@@ -253,6 +253,74 @@ describe("Load earlier messages", () => {
     fireEvent.click(earlierButton() as HTMLElement);
     await waitFor(() => expect(shown().length).toBeGreaterThan(30));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says so when so much arrived meanwhile that the older ones no longer fit", async () => {
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    const release = holdNextRead();
+    fireEvent.click(earlierButton() as HTMLElement);
+    await waitFor(() => expect(api.getConversation).toHaveBeenCalledTimes(2));
+    const older = page(2, 30);
+    messages = [...messages, ...upTo(195, 96).map((id) => msg(id))];
+    await refresh();
+    await waitFor(() => expect(shown()).toEqual(upTo(195, 166)));
+    // The held read answers with what it asked for before all that.
+    api.getConversation.mockImplementation(() => Promise.resolve(older));
+    messages = messages.slice(0, 95);
+    await act(async () => release());
+    expect(await screen.findByText(/Couldn't load earlier messages/)).toBeInTheDocument();
+    expect(shown()).toEqual(upTo(195, 166));
+    expect(earlierButton()).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the reader is no longer in it", new BccApiError("bcc_forbidden", "x", 403, null)],
+    ["the conversation is gone", new BccApiError("bcc_not_found", "x", 404, null)],
+    ["the session ended", new BccApiError("bcc_token_expired", "x", 401, null)],
+  ])("takes the whole conversation away when, while loading, %s", async (_why, error) => {
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.click(earlierButton() as HTMLElement);
+    await waitFor(() => expect(shown().length).toBeGreaterThan(30));
+    api.getConversation.mockRejectedValue(error);
+    fireEvent.click(earlierButton() as HTMLElement);
+    await waitFor(() => expect(shown()).toHaveLength(0));
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  });
+
+  it("a failure that isn't about access asks nothing more", async () => {
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    api.getConversation.mockClear();
+    api.getConversation.mockRejectedValueOnce(new BccApiError("bcc_unavailable", "x", 503, null));
+    fireEvent.click(earlierButton() as HTMLElement);
+    await screen.findByRole("alert");
+    expect(api.getConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocking somebody in another tab folds their older messages too, and unblocking opens them", async () => {
+    const block = (on: boolean) => {
+      messages = messages.map((m) => ({
+        ...m,
+        body: on ? "hidden by the server" : `message ${m.id}`,
+        sender_blocked_by_viewer: on,
+      }));
+    };
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.click(earlierButton() as HTMLElement);
+    expect(await screen.findByText("message 60")).toBeInTheDocument();
+    block(true);
+    await refresh();
+    await waitFor(() => expect(screen.queryByText("message 60")).toBeNull());
+    expect(document.body.textContent).not.toMatch(/message \d/);
+    fireEvent.click(earlierButton() as HTMLElement);
+    await screen.findByText("Earlier messages loaded.");
+    block(false);
+    await refresh();
+    expect(await screen.findByText("message 95")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("hidden by the server");
   });
 
   it("what was revealed of a blocked member stays revealed when older ones join it", async () => {
@@ -364,6 +432,66 @@ describe("a refresh that fails", () => {
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
   });
 
+  const refused = [
+    ["403", new BccApiError("bcc_forbidden", "x", 403, null)],
+    ["403 with another code", new BccApiError("bcc_fraud_locked", "x", 403, null)],
+    ["404", new BccApiError("bcc_not_found", "x", 404, null)],
+    ["404 without our code", new BccApiError("rest_no_route", "x", 404, null)],
+    ["401", new BccApiError("bcc_token_expired", "x", 401, null)],
+  ] as const;
+  const broken = new BccApiError("bcc_unavailable", "x", 503, null);
+
+  it.each(refused)("once refused (%s) it stays away until a read succeeds", async (_why, error) => {
+    const view = open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    api.getConversation.mockRejectedValue(error);
+    await refresh();
+    await waitFor(() => expect(shown()).toHaveLength(0));
+
+    api.getConversation.mockRejectedValue(broken);
+    await refresh();
+    expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
+    expect(shown()).toHaveLength(0);
+
+    // Nor after coming back to the page.
+    view.unmount();
+    open();
+    await screen.findByText(/temporarily unavailable/);
+    expect(shown()).toHaveLength(0);
+
+    api.getConversation.mockImplementation(answer);
+    await refresh();
+    await waitFor(() => expect(shown()).toEqual(upTo(95, 66)));
+  });
+
+  it("a refusal while older ones load closes it, also when the next read is broken", async () => {
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.click(earlierButton() as HTMLElement);
+    await waitFor(() => expect(shown().length).toBeGreaterThan(30));
+    api.getConversation.mockRejectedValue(broken);
+    api.getConversation.mockRejectedValueOnce(refused[0][1]);
+    fireEvent.click(earlierButton() as HTMLElement);
+    expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
+    expect(shown()).toHaveLength(0);
+    // Allowed again: from the newest page, without what was loaded before.
+    api.getConversation.mockImplementation(answer);
+    await refresh();
+    await waitFor(() => expect(shown()).toEqual(upTo(95, 66)));
+  });
+
+  it("older messages are not left in any cache", async () => {
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.click(earlierButton() as HTMLElement);
+    await waitFor(() => expect(shown()).toContain(60));
+    cleanup();
+    await waitFor(() => expect(qc.getMutationCache().getAll()).toHaveLength(0));
+    const cached = JSON.stringify(qc.getQueryCache().getAll().map((q) => q.state.data));
+    expect(cached).toContain("message 95");
+    expect(cached).not.toContain("message 60");
+  });
+
   it("leaves the inbox on screen too, but not when it may not be read", async () => {
     const list = {
       items: [{ id: 5, is_group: false, participants: [], peer: { id: PEER, display_name: "Dana", handle: "dana", avatar_url: null }, unread_count: 0, last_activity: "2026-11-01T12:00:00Z", last_message: { id: 1, author: null, preview: "hi", posted_at: "2026-11-01T12:00:00Z", sender_blocked_by_viewer: false } }],
@@ -380,6 +508,10 @@ describe("a refresh that fails", () => {
     api.listConversations.mockRejectedValue(new BccApiError("bcc_forbidden", "x", 403, null));
     await again();
     await waitFor(() => expect(screen.queryByText("Dana")).toBeNull());
+    api.listConversations.mockRejectedValue(broken);
+    await again();
+    await screen.findByText(/temporarily unavailable/);
+    expect(screen.queryByText("Dana")).toBeNull();
   });
 });
 
@@ -416,6 +548,35 @@ describe("a message that hasn't been sent", () => {
     qc.clear();
     await reopen();
     expect(replyBox()).toHaveValue("");
+  });
+
+  it("doesn't move along when only the address changes", async () => {
+    const view = open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.change(replyBox(), { target: { value: "for number 5" } });
+    const go = (ui: React.JSX.Element) =>
+      view.rerender(
+        <QueryClientProvider client={qc}>
+          <main data-testid="column" style={{ overflowY: "auto" }}>{ui}</main>
+        </QueryClientProvider>,
+      );
+    state.conversationId = "6";
+    go(<ConversationPage />);
+    await waitFor(() => expect(replyBox()).toHaveValue(""));
+    state.conversationId = "5";
+    go(<ConversationPage />);
+    await waitFor(() => expect(replyBox()).toHaveValue("for number 5"));
+
+    state.params = "to_handle=dana";
+    go(<NewMessagePage />);
+    const box = () => screen.findByRole("textbox", { name: "MESSAGE" });
+    fireEvent.change(await box(), { target: { value: "for Dana" } });
+    state.params = "to_handle=erin";
+    go(<NewMessagePage />);
+    expect(await box()).toHaveValue("");
+    state.params = "to_handle=dana";
+    go(<NewMessagePage />);
+    expect(await box()).toHaveValue("for Dana");
   });
 
   it("is gone once it was sent", async () => {

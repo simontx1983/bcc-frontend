@@ -61,9 +61,10 @@ function MessagesPageContent() {
   });
 
   // A list that was read stays when refreshing it fails; the failure goes
-  // under it. Not when the answer is that it may not be read.
-  const inbox = !query.isError || keepsList(query.error) ? query.data : undefined;
-  const queued = !queuedQuery.isError || keepsList(queuedQuery.error) ? queuedQuery.data : undefined;
+  // under it. When the server refuses the read, the data is gone
+  // (`lib/messages/refused-read`).
+  const inbox = query.data;
+  const queued = queuedQuery.data;
 
   // Two independent retention slots — the tabs are separate queries and
   // their failures must not affect one another. Each holds its own last
@@ -287,10 +288,6 @@ function MessagesPageContent() {
       </section>
     </div>
   );
-}
-
-function keepsList(error: BccApiError): boolean {
-  return !isPermissionDenial(error) && error.status !== 401;
 }
 
 function TabBar({ active }: { active: MessagesTab }) {

@@ -30,10 +30,18 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
-import { BccApiError, type ConversationThreadResponse } from "@/lib/api/types";
+import type { BccApiError, ConversationThreadResponse } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
 export default function ConversationPage() {
+  const params = useParams<{ id: string }>();
+  const session = useSession();
+  // A new start for every conversation and every member, so nothing of one
+  // (older messages, unsent text, an error) shows up in another.
+  return <Conversation key={`${session.data?.user.id ?? ""}-${params?.id ?? ""}`} />;
+}
+
+function Conversation() {
   const params = useParams<{ id: string }>();
   const session = useSession();
   const isAuthed = session.status === "authenticated";
@@ -55,9 +63,9 @@ export default function ConversationPage() {
   const signIn = useSignInLink("/messages");
   const loading = session.status === "loading" || (isAuthed && query.isPending);
   // A conversation that was read stays on screen, with the reply being
-  // written, when a later refresh fails. Not when the answer is that the
-  // reader may no longer see it.
-  const data = query.isSuccess || (query.isError && !closesThread(query.error)) ? query.data : undefined;
+  // written, when a later refresh fails. When the server refuses the read,
+  // the data is gone (`lib/messages/refused-read`).
+  const data = query.data;
 
   const failure = query.isError
     ? describeFailure(query.error, data !== undefined, () => void query.refetch())
@@ -211,14 +219,6 @@ function RefreshFailure({ message, onRetry }: { message: string; onRetry?: () =>
         </button>
       )}
     </div>
-  );
-}
-
-/** Answers after which the reader must not go on seeing the thread. */
-function closesThread(error: unknown): boolean {
-  return (
-    isPermissionDenial(error) ||
-    (error instanceof BccApiError && (error.code === "bcc_not_found" || error.status === 401))
   );
 }
 

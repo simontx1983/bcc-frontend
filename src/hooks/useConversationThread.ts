@@ -10,12 +10,13 @@
  * request, however far back the reader has gone.
  */
 
-import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect, useRef, useState } from "react";
 
-import { useConversation } from "@/hooks/useConversation";
+import { CONVERSATION_QUERY_KEY_ROOT, useConversation } from "@/hooks/useConversation";
 import { getConversation } from "@/lib/api/messages-endpoints";
 import type { ConversationThreadResponse } from "@/lib/api/types";
+import { forgetRead, isRefusedRead } from "@/lib/messages/refused-read";
 import {
   foldEarlier,
   foldLatest,
@@ -44,12 +45,28 @@ export function useConversationThread(id: number | null, options: { enabled?: bo
     current = { id, latest, history: foldLatest(before, latest) };
     setLoaded(current);
   }
+  // The conversation was taken away (`refused-read`): the older pages too.
+  if (latest === undefined && current !== null) {
+    current = null;
+    setLoaded(null);
+  }
   const history = current !== null && current.id === id ? current.history : NOTHING;
 
+  const queryClient = useQueryClient();
+  const onScreenRef = useRef(current);
+  useLayoutEffect(() => {
+    onScreenRef.current = current;
+  });
+
   const earlier = useMutation({
+    // Older messages live in this component only, not in the mutation cache.
+    gcTime: 0,
     mutationFn: async (from: { id: number; history: ThreadHistory }) => {
       const page = await readEarlier(from.history, (window) => getConversation(from.id, window));
-      if (foldEarlier(from.history, page) === null) {
+      // More than a page may have arrived meanwhile, and the list started
+      // again from the newest. Then this page has no place in it any more.
+      const now = onScreenRef.current?.id === from.id ? onScreenRef.current.history : from.history;
+      if (foldEarlier(now, page) === null) {
         throw new Error("The older messages no longer reach the ones on screen.");
       }
       return page;
@@ -61,6 +78,15 @@ export function useConversationThread(id: number | null, options: { enabled?: bo
         const joined = foldEarlier(now.history, page);
         return joined === null ? now : { ...now, history: joined };
       });
+    },
+    // Refused is about the whole conversation, not about this page of it.
+    // Take it away, and let the page's own read say what is the matter.
+    onError: async (error, from) => {
+      if (!isRefusedRead(error)) return;
+      const queryKey = [...CONVERSATION_QUERY_KEY_ROOT, from.id];
+      await queryClient.cancelQueries({ queryKey });
+      forgetRead(queryClient, queryKey);
+      void queryClient.invalidateQueries({ queryKey });
     },
     onSettled: () => {
       loadingRef.current = false;
