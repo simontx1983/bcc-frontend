@@ -64,15 +64,20 @@ const FEED_PAGE_ROOTS = [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT] as cons
 /**
  * Is a cached value a feed list in pages (`InfiniteData<FeedResponse>`)?
  * A query key prefix says where a value lives, not what shape it has (see
- * the peek above), so every walker checks this first. Also read by
- * useCachedFeedItemByPath, which scans the whole cache.
+ * the peek above), so every walker checks this first, down to each page
+ * having its `items`. It doesn't say that the rows are posts: other lists
+ * come in pages too. useCachedFeedItemByPath scans the whole cache, so it
+ * checks each row as well.
  */
 export function isInfiniteFeedData(data: unknown): data is InfiniteData<FeedResponse> {
+  if (data === null || typeof data !== "object" || !("pages" in data)) return false;
+  const { pages } = data;
   return (
-    data !== null &&
-    typeof data === "object" &&
-    "pages" in data &&
-    Array.isArray((data as { pages: unknown }).pages)
+    Array.isArray(pages) &&
+    pages.every(
+      (page: unknown) =>
+        page !== null && typeof page === "object" && "items" in page && Array.isArray(page.items)
+    )
   );
 }
 
