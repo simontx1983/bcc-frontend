@@ -86,6 +86,9 @@ export function useBodyDraft(autosaveKey: string | null, body: string): BodyDraf
       const saved = window.localStorage.getItem(keyRef.current);
       if (saved === null || saved === "") return null;
       storedRef.current = saved;
+      // The text is on its way into `body`. A save before it has arrived there
+      // would write the empty text over the draft.
+      bodyRef.current = saved;
       return saved;
     } catch {
       return null;

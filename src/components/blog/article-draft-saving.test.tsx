@@ -5,6 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-auth/react", () => ({
@@ -139,6 +140,24 @@ describe("a new article", () => {
     view.unmount();
     open();
     expect(bodyField()).toHaveValue("half an article");
+  });
+
+  it("is never emptied while it is being put back", () => {
+    window.localStorage.setItem(KEY, "my unpublished draft");
+    const written = vi.spyOn(Storage.prototype, "setItem");
+    // StrictMode runs the effects, their cleanup and the effects again, before
+    // the restored text has been rendered: the narrowest moment there is.
+    render(
+      <StrictMode>
+        <QueryClientProvider client={new QueryClient()}>
+          <BlogComposer />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    expect(written.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
+    written.mockRestore();
+    expect(bodyField()).toHaveValue("my unpublished draft");
+    expect(stored()).toBe("my unpublished draft");
   });
 
   it("says when it was saved, and goes on counting", async () => {
