@@ -157,6 +157,53 @@ describe.each(PATCHES)("%s", (_name, patch) => {
   });
 });
 
+describe("a read of a marked list that another action cancels", () => {
+  const FOR_YOU = ["feed", "for_you"];
+  const openForYou = () => renderHook(() => useFeed("for_you"), { wrapper });
+  const post = () => client.getQueryData<InfiniteData<FeedResponse>>(FOR_YOU)?.pages[0]?.items[0];
+
+  it.each([
+    ["a comment", async () => { await PATCHES[3]?.[1]("in-list"); }, { comment_count: 1 }],
+    ["a watched card", async () => { await watch("validator", 501); }, { attached_card: { viewer_is_watching: true } }],
+    ["nothing", async () => {}, {}],
+  ])("is still made later, with %s written during it", async (_name, write, shown) => {
+    const first = openForYou();
+    await settle();
+    first.unmount();
+    await run(() => useCreatePostMutation(), { content: "mine" });
+
+    // The fresh read is under way when the write lands, and a Stoke stops it.
+    api.getFeed.mockReset().mockReturnValue(new Promise(() => {}));
+    const second = openForYou();
+    await settle();
+    expect(api.getFeed).toHaveBeenCalledTimes(1);
+    await write();
+    await run(() => useStokeMutation(), "in-list");
+    expect(client.getQueryState(FOR_YOU)?.fetchStatus).toBe("idle");
+    expect(post()).toMatchObject({ reactions: STOKED, ...shown });
+    second.unmount();
+
+    api.getFeed.mockReset().mockResolvedValue(LIST);
+    openForYou();
+    await settle();
+    expect(api.getFeed).toHaveBeenCalledTimes(1);
+
+    // That read settles it: opening the tab once more reads nothing.
+    openForYou();
+    await settle();
+    expect(api.getFeed).toHaveBeenCalledTimes(1);
+  });
+});
+
+it.each(PATCHES)("%s does not write the Discover entry when it doesn't hold the post", async (_name, patch) => {
+  const DISCOVER = ["feed", "cold-start"];
+  client.setQueryData(DISCOVER, { hot_posts: LIST.items, halls: [], recent_operators: [] });
+  const before = client.getQueryState(DISCOVER);
+  await patch("elsewhere");
+  expect(client.getQueryState(DISCOVER)?.dataUpdateCount).toBe(before?.dataUpdateCount);
+  expect(client.getQueryData(DISCOVER)).toBe(before?.data);
+});
+
 describe("the changed post itself", () => {
   it("shows its new counts at once, also in a list that is marked", async () => {
     const tab = openWatching();
@@ -192,16 +239,29 @@ describe("the changed post itself", () => {
   });
 });
 
-it("a watch changes the card attached to a post and keeps the age and mark of the other tabs", async () => {
+describe("a watch changes the card attached to a post", () => {
   const FOR_YOU = ["feed", "for_you"];
-  const tab = renderHook(() => useFeed("for_you"), { wrapper });
-  await settle(MINUTE);
-  tab.unmount();
-  const age = client.getQueryState(FOR_YOU)?.dataUpdatedAt;
-  await run(() => useCreatePostMutation(), { content: "mine" });
-  await watch("validator", 501);
-  const after = client.getQueryState<InfiniteData<FeedResponse>>(FOR_YOU);
-  expect(after?.data?.pages[0]?.items[0]?.attached_card?.viewer_is_watching).toBe(true);
-  expect(after?.dataUpdatedAt).toBe(age);
-  expect(after?.isInvalidated).toBe(true);
+  const state = () => client.getQueryState<InfiniteData<FeedResponse>>(FOR_YOU);
+  const openAndLeave = async () => {
+    const tab = renderHook(() => useFeed("for_you"), { wrapper });
+    await settle(MINUTE);
+    tab.unmount();
+  };
+
+  it("and the list keeps its age", async () => {
+    await openAndLeave();
+    const age = state()?.dataUpdatedAt;
+    await watch("validator", 501);
+    expect(state()?.data?.pages[0]?.items[0]?.attached_card?.viewer_is_watching).toBe(true);
+    expect(state()?.dataUpdatedAt).toBe(age);
+    expect(state()?.isInvalidated).toBe(false);
+  });
+
+  it("and a marked list keeps its mark", async () => {
+    await openAndLeave();
+    await run(() => useCreatePostMutation(), { content: "mine" });
+    await watch("validator", 501);
+    expect(state()?.data?.pages[0]?.items[0]?.attached_card?.viewer_is_watching).toBe(true);
+    expect(state()?.isInvalidated).toBe(true);
+  });
 });
