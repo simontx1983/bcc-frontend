@@ -265,6 +265,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/how-to-choose-a-validator",
       "/staking-risks",
       "/who-we-are",
+      "/contact",
       "/explore",
       "/explore/validators",
       "/explore/validator-communities",

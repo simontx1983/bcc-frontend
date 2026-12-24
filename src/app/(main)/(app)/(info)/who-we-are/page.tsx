@@ -9,6 +9,7 @@ import {
   CONTAINER_CLASS,
   EYEBROW_CLASS,
   HEADING_CLASS,
+  LINK_CLASS,
   MEASURE_CLASS,
   PAGE_HEADING_CLASS,
   PAGE_HEADING_STYLE,
@@ -290,6 +291,12 @@ export default function WhoWeArePage() {
             ))}
           </div>
         </section>
+
+        <p className="mt-6">
+          <Link className={LINK_CLASS} href="/contact">
+            Contact us
+          </Link>
+        </p>
       </div>
     </PageFrame>
   );
