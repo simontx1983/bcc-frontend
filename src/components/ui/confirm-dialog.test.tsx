@@ -243,11 +243,14 @@ describe("one press, one request, from the first paint of each label", () => {
     reactGlobal.IS_REACT_ACT_ENVIRONMENT = false;
     running = sent = mostAtOnce = 0;
   });
-  afterEach(() => {
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  afterEach(async () => {
+    // The last request still changes the dialog when it ends. After the last
+    // test there is no page left by then, and the whole run failed on it.
+    while (running > 0) await pause(5);
     reactGlobal.IS_REACT_ACT_ENVIRONMENT = before;
   });
-
-  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   function SlowCaller({ clearOnRetry = true, wordsFirst = false }: { clearOnRetry?: boolean; wordsFirst?: boolean }) {
     const [error, setError] = useState<string | null>(null);
