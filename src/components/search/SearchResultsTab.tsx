@@ -277,7 +277,7 @@ export const ProjectRow = memo(function ProjectRow({ row }: { row: ProjectSearch
       <Avatar src={row.avatar_url} name={row.page_name} shape="circle" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="bcc-stencil truncate text-sm text-bcc-text">
+          <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">
             {row.page_name}
           </span>
           {/* Claim-verified checkmark (§ verified-wins) — server-resolved
@@ -308,7 +308,7 @@ export const UserRow = memo(function UserRow({ row }: { row: UserSearchResult })
     >
       <Avatar src={row.avatar_url} name={row.display_name || row.username} shape="circle" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="bcc-stencil truncate text-sm text-bcc-text">
+        <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">
           {row.display_name || row.username}
         </span>
         <span className="bcc-mono truncate text-xs text-bcc-text-secondary">
@@ -327,7 +327,7 @@ export const GroupRow = memo(function GroupRow({ row }: { row: GroupSearchResult
     >
       <Avatar src={row.avatar_url} name={row.name} shape="square" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="bcc-stencil truncate text-sm text-bcc-text">{row.name}</span>
+        <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">{row.name}</span>
         <span className="bcc-mono truncate text-xs text-bcc-text-secondary">
           /{row.slug}
         </span>
