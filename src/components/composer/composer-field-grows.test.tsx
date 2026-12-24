@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-auth/react", () => ({
@@ -27,6 +27,7 @@ vi.stubGlobal("matchMedia", (media: string) => ({
 }));
 
 import { Composer, type ComposerProps } from "@/components/composer/Composer";
+import { NewPostTrigger } from "@/components/composer/NewPostTrigger";
 
 afterEach(cleanup);
 
@@ -41,6 +42,18 @@ function field(id: string, props: ComposerProps): HTMLTextAreaElement {
   return el;
 }
 
+it("the New Post window starts at the top on a phone, where the keyboard leaves room", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NewPostTrigger>New post</NewPostTrigger>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New post" }));
+  const panel = screen.getByRole("dialog", { name: "Compose a post" }).firstElementChild;
+  // `my-auto` centres it from `sm` up; below that only the top margin changes.
+  expect(panel).toHaveClass("my-auto", "max-sm:mt-[env(safe-area-inset-top)]");
+});
+
 describe("the composer's text fields grow with their text", () => {
   it.each<{ name: string; id: string; rows: number; min: string; max: string[]; props: ComposerProps }>([
     {
@@ -48,8 +61,9 @@ describe("the composer's text fields grow with their text", () => {
       id: "composer-status-content",
       rows: 3,
       min: "min-h-[3lh]",
-      // Six lines on a phone, so that Post stays above the keyboard.
-      max: ["max-h-[6lh]", "sm:max-h-[40dvh]"],
+      // Six lines on a phone and three on a low screen, so that Post stays
+      // above the keyboard.
+      max: ["max-h-[6lh]", "sm:max-h-[40dvh]", "[@media(max-height:600px)]:max-h-[3lh]"],
       props: { variant: "inline", startExpanded: true },
     },
     {

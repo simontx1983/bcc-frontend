@@ -800,9 +800,10 @@ function InlineStatusComposer({
               // the card's bottom edge when collapsed. A child's margin
               // is ordinary overflowing content and collapses cleanly.
               //
-              // Six lines at most on a phone, as in the comment field: the
-              // window is centred, so a taller one puts Post under the keyboard.
-              className={`${GROWS} bcc-field-frame-input mt-2 max-h-[6lh] min-h-[3lh] w-full sm:max-h-[40dvh] resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60`}
+              // Six lines at most on a phone, as in the comment field, and
+              // three on a low screen (a small phone, or one held sideways):
+              // Post has to stay clear of the keyboard.
+              className={`${GROWS} bcc-field-frame-input mt-2 max-h-[6lh] min-h-[3lh] w-full resize-none sm:max-h-[40dvh] [@media(max-height:600px)]:max-h-[3lh] bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60`}
             />
 
             {/*
