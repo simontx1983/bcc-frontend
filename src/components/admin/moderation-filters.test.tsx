@@ -108,6 +108,9 @@ describe("the drop-downs", () => {
     pick("REASON", "hate");
     pick("POST KIND", "blog");
     expect(asked.last).toMatchObject({ status: "resolved", reason: "hate", postKind: "blog" });
+    expect(screen.getByLabelText("STATUS")).toHaveDisplayValue("Resolved");
+    expect(screen.getByLabelText("REASON")).toHaveDisplayValue("Hate");
+    expect(screen.getByLabelText("POST KIND")).toHaveDisplayValue("Article");
     pick("REASON", "");
     pick("POST KIND", "");
     expect(asked.last).toMatchObject({ status: "resolved", reason: null, postKind: null });
