@@ -385,8 +385,10 @@ export function StepUpDialog({
 
   return (
     <Dialog title={title} onClose={close} closeDisabled={pending} panelClassName="max-w-md">
-      <p className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-safety">
-        {title.toUpperCase()}
+      {/* Names the member and the page, as written: this line is the last
+          chance to notice a wrong pick. Clear of the close button. */}
+      <p className="break-words pr-12 font-serif text-[15px] font-semibold leading-snug text-bcc-text">
+        {title}
       </p>
 
       {step === 1 ? (

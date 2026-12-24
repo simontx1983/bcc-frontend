@@ -423,6 +423,7 @@ describe("Link an owner — the full flow", () => {
     expect(
       await screen.findByRole("dialog", { name: "Link @lin as the owner of Figment" }),
     ).toBeInTheDocument();
+    expect(within(dialog()).getByText("Link @lin as the owner of Figment")).toHaveClass("pr-12");
     expect(screen.getByLabelText("CURRENT PASSWORD")).toHaveFocus();
 
     await passPassword();
