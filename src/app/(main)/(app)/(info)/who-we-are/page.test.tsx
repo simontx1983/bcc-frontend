@@ -88,6 +88,12 @@ describe("Who We Are", () => {
     expect(section).toHaveTextContent("Project pages are for research. They can’t be claimed.");
     expect(within(section).getByRole("link", { name: "Your validator pages" })).toHaveAttribute("href", "/me/validator-pages");
     expect(within(section).getByRole("link", { name: "validator guide" })).toHaveAttribute("href", "/for-validators");
+    const byHand = within(section).getByRole("link", { name: "link the page by hand" });
+    expect(byHand).toHaveAttribute("href", "/for-validators#by-hand");
+    expect(byHand.closest("li")?.textContent).toBe(
+      "Proving it with a wallet doesn’t work on every chain yet. On the others, our team can link the page by hand. The validator guide shows each step.",
+    );
+    expect(section).not.toHaveTextContent("Not every chain is ready");
     expect(screen.queryByText("Which pages can be claimed?")).toBeNull();
   });
 

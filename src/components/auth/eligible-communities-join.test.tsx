@@ -166,6 +166,25 @@ it("closes by itself when the communities went without a join from here", async 
   expect(window.sessionStorage.getItem(KEY)).toBe("1");
 });
 
+it("says so once every row is joined, and not before", async () => {
+  await show();
+  await join("Ledger Club");
+  await join("Rivet Yard");
+  expect(lede()).toBe("You hold the NFTs for 3 communities. Join now, or later under Community Access on your profile.");
+  await join("Crane Crew");
+  expect(lede()).toBe(
+    "You hold the NFTs for 3 communities. You've joined them all. You'll find them under Community Access on your profile.",
+  );
+  expect(screen.getByRole("link", { name: "Community Access on your profile" })).toHaveAttribute("href", "/u/me?tab=communities");
+
+  // A community that turns up afterwards is still to join.
+  eligible = [row(4, "Plumb Line")];
+  await act(() => client.invalidateQueries());
+  await waitFor(() =>
+    expect(lede()).toBe("You hold the NFTs for 4 communities. Join now, or later under Community Access on your profile."),
+  );
+});
+
 it("says where to find them later, for one and for more", async () => {
   await show();
   expect(lede()).toBe("You hold the NFTs for 3 communities. Join now, or later under Community Access on your profile.");

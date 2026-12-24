@@ -259,6 +259,7 @@ interface ModalContentProps {
 function ModalContent({ items, joinedIds, onJoined, onClose }: ModalContentProps) {
   const sorted = sortByHeat(items);
   const count = items.length;
+  const allJoined = items.every((item) => joinedIds.has(item.group_id));
 
   return (
     <>
@@ -271,7 +272,7 @@ function ModalContent({ items, joinedIds, onJoined, onClose }: ModalContentProps
         </h2>
         <p className="font-serif mt-2 italic text-bcc-text-secondary">
           {count === 1 ? "You hold the NFT for this community." : `You hold the NFTs for ${count} communities.`}
-          {" Join now, or later under "}
+          {allJoined ? " You've joined them all. You'll find them under " : " Join now, or later under "}
           <Link href={"/u/me?tab=communities" as Route} onClick={onClose} className="text-bcc-text underline underline-offset-2">
             Community Access on your profile
           </Link>
