@@ -63,8 +63,7 @@ it("drops each part as it is filled in, and says nothing when the button works",
 });
 
 it("says so when only the category is missing, and a tap sends nothing", () => {
-  const { category: _category, ...rest } = FULL;
-  open({ initialValues: rest });
+  open({ initialValues: { title: FULL.title, excerpt: FULL.excerpt, content: FULL.content } });
   expect(button()).toHaveAccessibleDescription("Still missing: a category.");
   fireEvent.click(button());
   expect(api.createBlog).not.toHaveBeenCalled();
