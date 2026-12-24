@@ -11,7 +11,7 @@
  * so the checklist and multiplier update.
  *
  * Requires a connected X account (the verifier needs the stored access token);
- * when X isn't connected yet, it points at the identity settings instead.
+ * when X isn't connected yet, it points at the account settings instead.
  */
 
 import type { Route } from "next";
@@ -19,13 +19,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { useVerifyXShare } from "@/hooks/useOAuthConnections";
 
-const SETTINGS_IDENTITY = "/u/me?tab=profile" as Route;
+/** Connecting X is on the settings' Account tab. */
+const CONNECT_X_HREF = "/u/me?tab=account" as Route;
 const SHARE_TEXT = "Building trust on the floor at Blue Collar Crypto.";
 
-const linkClass =
-  "bcc-mono text-bcc-text-safety hover:underline underline-offset-4 disabled:opacity-50";
+const linkClass = `bcc-mono text-bcc-text-safety underline-offset-4 hover:underline disabled:opacity-50 ${HIT_AREA_44}`;
 
 export function TrustQuestShareAction({
   handle,
@@ -48,7 +49,7 @@ export function TrustQuestShareAction({
 
   if (!xVerified) {
     return (
-      <Link href={SETTINGS_IDENTITY} className={linkClass}>
+      <Link href={CONNECT_X_HREF} className={linkClass}>
         Connect X first →
       </Link>
     );
