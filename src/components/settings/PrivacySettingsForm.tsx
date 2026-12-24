@@ -53,7 +53,8 @@ const SECTIONS: ToggleSection[] = [
       {
         key: "watching_hidden",
         label: "Hide my watchlist",
-        helper: "Others see a private placeholder; the count drops to 0.",
+        helper:
+          "Others can't open the two watch lists on your profile. Those you watch still get a notice, and others can still see you in their lists of watchers.",
       },
       {
         key: "reviews_hidden",

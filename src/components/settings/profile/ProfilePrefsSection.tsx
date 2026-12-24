@@ -121,9 +121,9 @@ const POST_VISIBILITY_OPTIONS: ReadonlyArray<{
 ];
 
 /**
- * Audience options for the user's OWN wall posts (default-audience picker).
- * Different copy from PROFILE_VISIBILITY_OPTIONS because here we're
- * scoping audience for a specific post, not "who can see my profile".
+ * Audience options for the member's OWN posts on their profile. Who sees a
+ * post is the stricter of this and "who can see my profile", so the two
+ * wider options say so.
  */
 const DEFAULT_POST_AUDIENCE_OPTIONS: ReadonlyArray<{
   value: PostAudience;
@@ -133,12 +133,12 @@ const DEFAULT_POST_AUDIENCE_OPTIONS: ReadonlyArray<{
   {
     value: "public",
     label: "Public",
-    blurb: "Anyone can see your post — including signed-out visitors.",
+    blurb: "Anyone, including signed-out visitors, if your profile is public too.",
   },
   {
     value: "members",
     label: "Members only",
-    blurb: "Only signed-in community members see your post.",
+    blurb: "Only signed-in members, if your profile is open to them too.",
   },
   {
     value: "private",
@@ -272,7 +272,9 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
           WHO CAN SEE MY PROFILE
         </h3>
         <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-          Using anything other than Public may reduce the visibility and reach of your posts.
+          This also covers the posts on your profile, old ones too. Posts in a community follow that
+          community&apos;s rules. Your name, picture and standing still show elsewhere, like on your
+          comments and reviews. Link previews can take an hour or more to change.
         </p>
         <RadioGroup
           name="profile_visibility"
@@ -306,8 +308,10 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
           DEFAULT AUDIENCE FOR MY POSTS
         </h3>
         <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-          The audience picker on new wall posts starts on this. Posting with a different audience
-          updates the default to match — this is a sticky preference, not a hard lock.
+          Who sees new posts on your profile. Until you choose, it follows your profile. Older posts
+          don&apos;t change. Posts in a community follow that community&apos;s rules. Articles and
+          automatic posts follow the profile setting above. Reviews are always public on the page
+          you reviewed.
         </p>
         <RadioGroup
           name="default_post_audience"

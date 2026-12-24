@@ -53,6 +53,7 @@ describe("what a profile hides", () => {
       "Hide my real name",
     ]);
     expect(container).toHaveTextContent("Other members never see your email address. BCC staff can.");
+    expect(container).toHaveTextContent("Others can't open the two watch lists on your profile.");
     expect(container).toHaveTextContent("They stay public on the pages you reviewed, with your name");
     expect(container).toHaveTextContent("A page with an open dispute still says it's under review.");
     expect(container).toHaveTextContent("The list itself stays open unless you hide your watchlist too.");
@@ -81,5 +82,17 @@ describe("who can see and post", () => {
       "Only you. BCC staff can still see it for moderation.",
     );
     expect(document.body).not.toHaveTextContent(/nobody else sees them/);
+  });
+
+  it("says what the profile setting covers, and that the default is for new posts only", async () => {
+    const { container } = show(<ProfilePrefsSection />);
+    const audience = await screen.findByRole("radiogroup", { name: "DEFAULT AUDIENCE FOR MY POSTS" });
+    expect(audience.parentElement).toHaveTextContent(
+      "Who sees new posts on your profile. Until you choose, it follows your profile. Older posts don't change.",
+    );
+    expect(audience).toHaveTextContent("if your profile is public too.");
+    expect(audience).toHaveTextContent("if your profile is open to them too.");
+    expect(container).toHaveTextContent("This also covers the posts on your profile, old ones too.");
+    expect(container).not.toHaveTextContent(/picker|sticky|reach/);
   });
 });
