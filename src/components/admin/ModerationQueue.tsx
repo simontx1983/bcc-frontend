@@ -280,10 +280,15 @@ export function ModerationQueue() {
 
   const reporterInputRef = useRef<HTMLInputElement>(null);
 
-  // A letter pressed in the date pop-up or in a window belongs to it, not to
-  // the report behind it.
-  const behindWindow = (event: KeyboardEvent): boolean =>
-    shortcutsOpen || (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null);
+  // Letters that aren't for the report: with Ctrl, Cmd or Alt they are the
+  // browser's (reload, bookmark), and in the date pop-up or a window they
+  // belong to it, not to the report behind it.
+  const meantForOther = (event: KeyboardEvent): boolean =>
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    shortcutsOpen ||
+    (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null);
 
   useKeyboardShortcuts(
     [
@@ -318,7 +323,7 @@ export function ModerationQueue() {
             return next;
           });
         },
-        when: (event) => items.length > 0 && !behindWindow(event),
+        when: (event) => items.length > 0 && !meantForOther(event),
       },
       {
         key: "k",
@@ -331,25 +336,25 @@ export function ModerationQueue() {
             return next;
           });
         },
-        when: (event) => items.length > 0 && !behindWindow(event),
+        when: (event) => items.length > 0 && !meantForOther(event),
       },
       {
         key: "h",
         description: "Hide the focused report",
         run: () => triggerOnFocused("hide"),
-        when: (event) => focusedItem !== null && !behindWindow(event),
+        when: (event) => focusedItem !== null && !meantForOther(event),
       },
       {
         key: "d",
         description: "Dismiss the focused report",
         run: () => triggerOnFocused("dismiss"),
-        when: (event) => focusedItem !== null && !behindWindow(event),
+        when: (event) => focusedItem !== null && !meantForOther(event),
       },
       {
         key: "r",
         description: "Restore the focused report",
         run: () => triggerOnFocused("restore"),
-        when: (event) => focusedItem !== null && !behindWindow(event),
+        when: (event) => focusedItem !== null && !meantForOther(event),
       },
     ],
     true,

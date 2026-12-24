@@ -168,6 +168,25 @@ describe("the letter shortcuts next to a drop-down", () => {
   });
 });
 
+describe("a letter with Ctrl, Cmd or Alt is the browser's", () => {
+  it.each([
+    ["Ctrl+R, reload, on a hidden post", { key: "r", ctrlKey: true }, true],
+    ["Cmd+R", { key: "r", metaKey: true }, true],
+    ["Ctrl+D, bookmark, on a pending report", { key: "d", ctrlKey: true }, false],
+    ["Ctrl+H, history", { key: "h", ctrlKey: true }, false],
+    ["Alt+D, address bar", { key: "d", altKey: true }, false],
+  ])("%s", (_name, press, hidden) => {
+    asked.hidden = hidden;
+    render(<ModerationQueue />);
+    fireEvent.keyDown(document.body, press);
+    fireEvent.keyDown(screen.getByLabelText("REPORTER"), press);
+    expect(asked.resolved).toHaveLength(0);
+    // Without the modifier the same letter acts.
+    fireEvent.keyDown(document.body, { key: press.key });
+    expect(asked.resolved).toHaveLength(1);
+  });
+});
+
 describe("the letter shortcuts behind a window", () => {
   // On a post that is hidden already, all three letters have something to do.
   beforeEach(() => {
