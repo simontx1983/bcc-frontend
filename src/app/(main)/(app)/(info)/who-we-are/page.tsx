@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HOW_CLAIMING_WORKS_ID } from "@/components/claim/LearnMoreAboutClaiming";
 import { WhoRunsWhat } from "@/components/claim/WhoRunsWhat";
 import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
+import { FollowUs } from "@/components/layout/FollowUs";
 import {
   ANCHOR_CLASS,
   BODY_CLASS,
@@ -301,6 +302,8 @@ export default function WhoWeArePage() {
             Contact us
           </Link>
         </p>
+
+        <FollowUs />
       </div>
     </PageFrame>
   );
