@@ -280,6 +280,11 @@ export function ModerationQueue() {
 
   const reporterInputRef = useRef<HTMLInputElement>(null);
 
+  // A letter pressed in the date pop-up or in a window belongs to it, not to
+  // the report behind it.
+  const behindWindow = (event: KeyboardEvent): boolean =>
+    shortcutsOpen || (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null);
+
   useKeyboardShortcuts(
     [
       {
@@ -313,7 +318,7 @@ export function ModerationQueue() {
             return next;
           });
         },
-        when: () => items.length > 0,
+        when: (event) => items.length > 0 && !behindWindow(event),
       },
       {
         key: "k",
@@ -326,25 +331,25 @@ export function ModerationQueue() {
             return next;
           });
         },
-        when: () => items.length > 0,
+        when: (event) => items.length > 0 && !behindWindow(event),
       },
       {
         key: "h",
         description: "Hide the focused report",
         run: () => triggerOnFocused("hide"),
-        when: () => focusedItem !== null,
+        when: (event) => focusedItem !== null && !behindWindow(event),
       },
       {
         key: "d",
         description: "Dismiss the focused report",
         run: () => triggerOnFocused("dismiss"),
-        when: () => focusedItem !== null,
+        when: (event) => focusedItem !== null && !behindWindow(event),
       },
       {
         key: "r",
         description: "Restore the focused report",
         run: () => triggerOnFocused("restore"),
-        when: () => focusedItem !== null,
+        when: (event) => focusedItem !== null && !behindWindow(event),
       },
     ],
     true,

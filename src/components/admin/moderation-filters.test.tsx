@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[] }));
+const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[], hidden: false }));
 
 vi.mock("@/hooks/useAdminReports", () => ({
   ADMIN_REPORTS_QUERY_KEY_ROOT: ["admin", "reports"],
@@ -49,7 +49,7 @@ vi.mock("@/hooks/useAdminReports", () => ({
               author_id: 9,
               posted_at: "2026-10-31T00:00:00Z",
             },
-            currently_hidden: false,
+            currently_hidden: asked.hidden,
           },
         ],
         pagination: { page: 1, per_page: 20, total: 60, total_pages: 3 },
@@ -83,6 +83,7 @@ beforeAll(() => {
 beforeEach(() => {
   asked.last = null;
   asked.resolved = [];
+  asked.hidden = false;
 });
 
 afterEach(cleanup);
@@ -154,6 +155,46 @@ describe("the letter shortcuts next to a drop-down", () => {
     pick("REASON", "harassment");
     expect(reason).toHaveFocus();
     expect(asked.resolved).toHaveLength(0);
+  });
+
+  it("a choice finished with the keyboard keeps focus, even when the mouse opened the list", () => {
+    render(<ModerationQueue />);
+    const reason = screen.getByLabelText("REASON");
+    fireEvent.pointerDown(reason);
+    act(() => reason.focus());
+    fireEvent.keyDown(reason, { key: "ArrowDown" });
+    pick("REASON", "spam");
+    expect(reason).toHaveFocus();
+  });
+});
+
+describe("the letter shortcuts behind a window", () => {
+  // On a post that is hidden already, all three letters have something to do.
+  beforeEach(() => {
+    asked.hidden = true;
+  });
+  const press = (target: Element, ...keys: string[]) => keys.forEach((key) => fireEvent.keyDown(target, { key }));
+
+  it("stay quiet in the date pop-up, also with focus on its edge", () => {
+    render(<ModerationQueue />);
+    fireEvent.click(dateButton());
+    const panel = datePanel()!;
+    act(() => panel.focus());
+    press(panel, "h", "d", "r");
+    expect(datePanel()).not.toBeNull();
+    expect(asked.resolved).toHaveLength(0);
+  });
+
+  it("stay quiet while the shortcut sheet is open, and act again once it's closed", () => {
+    render(<ModerationQueue />);
+    fireEvent.click(screen.getByRole("button", { name: "Open keyboard-shortcut help" }));
+    const close = screen.getByRole("button", { name: "Close shortcut sheet" });
+    press(close, "h", "d", "r");
+    press(document.body, "h", "d", "r");
+    expect(asked.resolved).toHaveLength(0);
+    fireEvent.click(close);
+    press(document.body, "r");
+    expect(asked.resolved).toHaveLength(1);
   });
 });
 
@@ -247,6 +288,12 @@ describe("the date pop-up", () => {
     fireEvent.mouseDown(dateButton());
     fireEvent.click(dateButton());
     expect(datePanel()).toBeNull();
+  });
+
+  it("stays open when the browser window itself loses focus", () => {
+    open();
+    fireEvent.blur(screen.getByLabelText("SINCE"), { relatedTarget: null });
+    expect(datePanel()).not.toBeNull();
   });
 
   it("/ closes it and leaves focus in the reporter field", () => {
