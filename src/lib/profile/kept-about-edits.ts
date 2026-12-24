@@ -26,7 +26,8 @@ export interface AboutEdits {
 
 export const NO_ABOUT_EDITS: AboutEdits = { overrides: {}, bioDraft: null };
 
-const isEmpty = (edits: AboutEdits) => edits.bioDraft === null && Object.keys(edits.overrides).length === 0;
+export const hasAboutEdits = (edits: AboutEdits) =>
+  edits.bioDraft !== null || Object.keys(edits.overrides).length > 0;
 
 /** The switches the form has. A key from an older version is not taken back. */
 const SWITCHES: Record<SectionPrefKey, true> = {
@@ -55,7 +56,7 @@ export function readAboutEdits(scope: ViewerScope): AboutEdits | null {
     for (const [name, value] of Object.entries(overrides ?? {})) {
       if (name in SWITCHES && typeof value === "boolean") edits.overrides[name as SectionPrefKey] = value;
     }
-    return isEmpty(edits) ? null : edits;
+    return hasAboutEdits(edits) ? edits : null;
   } catch {
     return null;
   }
@@ -66,8 +67,8 @@ export function keepAboutEdits(scope: ViewerScope, edits: AboutEdits): void {
   const key = keyFor(scope);
   if (key === null) return;
   try {
-    if (isEmpty(edits)) window.sessionStorage.removeItem(key);
-    else window.sessionStorage.setItem(key, JSON.stringify(edits));
+    if (hasAboutEdits(edits)) window.sessionStorage.setItem(key, JSON.stringify(edits));
+    else window.sessionStorage.removeItem(key);
   } catch {
     // Not kept. The edits are still on the page.
   }

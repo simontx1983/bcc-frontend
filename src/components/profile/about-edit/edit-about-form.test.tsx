@@ -102,13 +102,13 @@ afterEach(() => {
   client.clear();
 });
 
-function renderForm(prefs: Record<string, unknown> = BASE_PREFS, groupsTyped = true) {
+function renderForm(prefs: Record<string, unknown> = BASE_PREFS, groupsTyped = true, bio = "Original bio") {
   api.getProfilePrefs.mockResolvedValue(prefs);
   return render(
     <QueryClientProvider client={client}>
       <EditAboutForm
         handle="alice"
-        bio="Original bio"
+        bio={bio}
         verifications={VERIFICATIONS}
         halls={HALLS}
         groups={GROUPS}
@@ -371,6 +371,114 @@ describe("leaving with unsaved edits", () => {
     type(again.container, "Original bio");
     fireEvent.click(pill(again.container, "Verifications"));
     expect(again.container).not.toHaveTextContent(BACK);
+  });
+
+  /** Comes back after the settings, or the bio, were changed on another page. */
+  async function comeBackTo(prefs: Record<string, unknown>, bioNow?: string) {
+    client.clear();
+    const { container, unmount } = renderForm(prefs, true, bioNow);
+    await loaded(container);
+    return { container, unmount };
+  }
+
+  it("a switch that was put back is no edit, also when the setting changes elsewhere", async () => {
+    const first = renderForm();
+    await loaded(first.container);
+    fireEvent.click(pill(first.container, "reviews you wrote"));
+    fireEvent.click(pill(first.container, "reviews you wrote"));
+    expect(window.sessionStorage).toHaveLength(0);
+    first.unmount();
+    const { container } = await comeBackTo({ ...BASE_PREFS, show_reviews_on_profile: false });
+    expect(pill(container, "reviews you wrote")).toHaveAttribute("aria-checked", "false");
+    expect(container).not.toHaveTextContent(BACK);
+    expect(saveButton(container)).toBeDisabled();
+    // Saving something else leaves it hidden.
+    type(container, "A new bio");
+    fireEvent.click(saveButton(container));
+    await waitFor(() => expect(api.patchProfile).toHaveBeenCalledWith({ bio: "A new bio" }));
+    expect(api.patchProfilePrefs).not.toHaveBeenCalled();
+  });
+
+  it("a bio that was put back is no edit, also when the bio changes elsewhere", async () => {
+    const first = renderForm();
+    await loaded(first.container);
+    type(first.container, "Original bio!");
+    type(first.container, "Original bio");
+    expect(window.sessionStorage).toHaveLength(0);
+    first.unmount();
+    const { container } = await comeBackTo(BASE_PREFS, "Written elsewhere");
+    expect(bio(container)).toHaveValue("Written elsewhere");
+    expect(container).not.toHaveTextContent(BACK);
+    expect(saveButton(container)).toBeDisabled();
+  });
+
+  it("putting one change back keeps the other", async () => {
+    const first = renderForm();
+    await loaded(first.container);
+    type(first.container, "Half a sentence");
+    fireEvent.click(pill(first.container, "Verifications"));
+    fireEvent.click(pill(first.container, "Verifications"));
+    first.unmount();
+    const { container } = await comeBackTo({ ...BASE_PREFS, show_verifications_on_profile: false });
+    expect(bio(container)).toHaveValue("Half a sentence");
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
+    expect(container).toHaveTextContent(BACK);
+  });
+
+  it("an edit that was made elsewhere in the meantime is forgotten", async () => {
+    await editAndLeave();
+    const again = await comeBackTo(
+      { ...BASE_PREFS, show_verifications_on_profile: false },
+      "Half a sentence",
+    );
+    expect(window.sessionStorage).toHaveLength(0);
+    // A change made now is new, not one that came back.
+    fireEvent.click(pill(again.container, "Articles"));
+    expect(again.container).not.toHaveTextContent(BACK);
+    fireEvent.click(pill(again.container, "Articles"));
+    again.unmount();
+    // And it doesn't return when the setting is changed again.
+    const { container } = await comeBackTo(BASE_PREFS);
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "true");
+    expect(bio(container)).toHaveValue("Original bio");
+    expect(saveButton(container)).toBeDisabled();
+  });
+
+  it("compares with the settings as they are now, not with an old copy", async () => {
+    await editAndLeave();
+    await client.invalidateQueries({ refetchType: "none" });
+    const again = renderForm({ ...BASE_PREFS, show_verifications_on_profile: false });
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem("bcc.about.edits::7")).toBe(
+        JSON.stringify({ overrides: {}, bioDraft: "Half a sentence" }),
+      ),
+    );
+    again.unmount();
+  });
+
+  it("text typed before the settings have loaded doesn't drop a switch that came back", async () => {
+    await editAndLeave();
+    client.clear();
+    api.getProfilePrefs.mockReturnValueOnce(new Promise(() => {}));
+    const early = render(
+      <QueryClientProvider client={client}>
+        <EditAboutForm
+          handle="alice"
+          bio="Original bio"
+          verifications={VERIFICATIONS}
+          halls={[]}
+          groups={[]}
+          groupsTyped
+          blogTotal={0}
+          reviewTotal={undefined}
+        />
+      </QueryClientProvider>,
+    );
+    type(early.container, "A whole sentence");
+    early.unmount();
+    const { container } = await comeBackTo(BASE_PREFS);
+    expect(bio(container)).toHaveValue("A whole sentence");
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
   });
 
   it("keeps what the server refused, and only that", async () => {

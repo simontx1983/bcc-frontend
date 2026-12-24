@@ -29,7 +29,7 @@ beforeEach(() => {
     watching_hidden: false, reviews_hidden: false, disputes_hidden: false, delegations_hidden: true,
     follower_count_hidden: false, real_name_hidden: false, email_hidden: true, discovery_optout: false,
   });
-  prefsApi.getProfilePrefs.mockResolvedValue(PREFS);
+  prefsApi.getProfilePrefs.mockReset().mockResolvedValue(PREFS);
   prefsApi.patchProfilePrefs.mockReset().mockImplementation(async (body: object) => ({ ...PREFS, ...body }));
 });
 afterEach(cleanup);
@@ -58,6 +58,39 @@ describe("what a profile hides", () => {
     expect(container).toHaveTextContent("A page with an open dispute still says it's under review.");
     expect(container).toHaveTextContent("The list itself stays open unless you hide your watchlist too.");
     expect(container).toHaveTextContent("BCC administrators can still see your name.");
+  });
+});
+
+describe("Edit About shows the same switches", () => {
+  const PREFS_KEY = ["bcc", "me", "profile-prefs"];
+  async function press(name: string) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(PREFS_KEY, PREFS);
+    render(
+      <QueryClientProvider client={client}>
+        <PrivacySettingsForm />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("switch", { name }));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(api.updateMyPrivacy).toHaveBeenCalled();
+    return client.getQueryState(PREFS_KEY)?.isInvalidated;
+  }
+
+  it.each(["Hide my reviews", "Hide my disputes"])("%s: it reads them again when opened next", async (name) => {
+    api.updateMyPrivacy.mockReset().mockResolvedValue({});
+    expect(await press(name)).toBe(true);
+    expect(prefsApi.getProfilePrefs).not.toHaveBeenCalled();
+  });
+
+  it("also when it isn't known whether the change was saved", async () => {
+    api.updateMyPrivacy.mockReset().mockRejectedValue(new Error("down"));
+    expect(await press("Hide my reviews")).toBe(true);
+  });
+
+  it("a switch it doesn't have costs no extra read", async () => {
+    api.updateMyPrivacy.mockReset().mockResolvedValue({});
+    expect(await press("Hide my watchlist")).toBe(false);
   });
 });
 

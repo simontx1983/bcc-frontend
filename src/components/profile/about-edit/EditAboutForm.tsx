@@ -70,6 +70,7 @@ import { pluralize } from "@/lib/format";
 import type { PatchProfilePrefsBody } from "@/lib/api/profile-prefs-endpoints";
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
 import {
+  hasAboutEdits,
   keepAboutEdits,
   NO_ABOUT_EDITS,
   readAboutEdits,
@@ -132,13 +133,10 @@ export function EditAboutForm({
   const scope = useViewerScope();
   const [staged, setStaged] = useState<AboutEdits>(NO_ABOUT_EDITS);
   const { overrides, bioDraft } = staged;
-  /** Every change goes through here, so what is kept is what is on the page. */
-  const stage = (next: AboutEdits) => {
-    setStaged(next);
-    keepAboutEdits(scope, next);
-  };
   const [cameBack, setCameBack] = useState(false);
   const restoredFor = useRef<string | null>(null);
+  /** Edits that came back and are not compared with the server's settings yet. */
+  const [toCompare, setToCompare] = useState(false);
   useEffect(() => {
     const before = restoredFor.current;
     if (scope === null || before === scope) return;
@@ -148,6 +146,7 @@ export function EditAboutForm({
     // Another account's edits never stay on the page.
     setStaged(kept ?? NO_ABOUT_EDITS);
     setCameBack(kept !== null);
+    setToCompare(kept !== null);
   }, [scope]);
   const [savedBio, setSavedBio] = useState<string | null>(null);
 
@@ -167,6 +166,36 @@ export function EditAboutForm({
   const bioDirty = bioDraft !== null && bioDraft !== baselineBio;
 
   const dirty = prefsDirty || bioDirty;
+
+  /**
+   * Every change goes through here, so what is kept is what is on the page.
+   * Only what differs from the server counts: a change that was undone must
+   * not come back as an edit once the setting is changed somewhere else.
+   */
+  const stage = (next: AboutEdits) => {
+    const changes: AboutEdits = {
+      overrides:
+        prefs === undefined
+          ? next.overrides
+          : Object.fromEntries(
+              Object.entries(next.overrides).filter(
+                ([key, value]) => value !== isSectionPrefShown(prefs, key as SectionPrefKey),
+              ),
+            ),
+      bioDraft: next.bioDraft === baselineBio ? null : next.bioDraft,
+    };
+    setStaged(changes);
+    keepAboutEdits(scope, changes);
+    if (!hasAboutEdits(changes)) setCameBack(false);
+  };
+
+  // The same for edits that came back: one that was made elsewhere in the
+  // meantime is no longer an edit. Once, when the settings have been read.
+  useEffect(() => {
+    if (!toCompare || prefs === undefined || prefsQuery.isFetching || saving) return;
+    setToCompare(false);
+    stage(staged);
+  });
 
   // Refresh / tab close with staged edits or a save in flight.
   useEffect(() => {
@@ -230,7 +259,6 @@ export function EditAboutForm({
 
   function handleCancel() {
     stage(NO_ABOUT_EDITS);
-    setCameBack(false);
     prefsMutation.reset();
     bioMutation.reset();
   }
