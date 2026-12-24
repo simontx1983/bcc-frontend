@@ -41,6 +41,7 @@ describe("/contact", () => {
       "h1: Contact Blue Collar Crypto",
       `p: Questions, corrections or a problem with the site? Write to us at ${LEGAL.privacyEmail}. We never ask for your recovery phrase or private keys.`,
       "p: Who we are",
+      "h2: Follow us",
       "h2: Our link checker",
       "p: We sometimes check whether links on public web pages still work. Our checker calls itself BlueCollarLabs-LinkCheck. It reads a small number of public pages, slowly, and follows robots.txt. It does not sign in or fill in forms.",
       "p: To stop it, add this to your robots.txt:",
