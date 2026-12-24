@@ -41,7 +41,6 @@ import { ConversationsPanel } from "@/components/messages/ConversationsPanel";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { requestTour, SHOW_ME_AROUND_HREF, SHOW_ME_AROUND_TOUR } from "@/lib/tour/replay";
-import { useIsMobile } from "@/hooks/useIsMobile";
 import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { useUnreadCount } from "@/hooks/useNotifications";
 import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
@@ -513,7 +512,7 @@ interface SearchOverlayProps {
 }
 
 /**
- * The phone search panel. F-264: it was a hand-made dialog with no
+ * The search panel below 768px. F-264: it was a hand-made dialog with no
  * aria-modal, no focus trap and no focus return, Esc worked only while
  * the input had focus, and its backdrop value carried a stray semicolon
  * (`"var(--bcc-glass-bg-frosted);"`), so the declaration was dropped and
@@ -651,10 +650,7 @@ export function SiteHeader() {
   // Sign-out confirmation dropdown 
   const [showSignOut, setShowSignOut] = useState(false);
 
-  // Mobile: track viewport width to show search icon vs search bar
-  const isMobile = useIsMobile();
-
-  // Mobile search overlay open state
+  // Search overlay (below 768px) open state
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
   const searchIconRef = useRef<HTMLButtonElement>(null);
   // What the overlay's input opens holding: on /search, the page's query
@@ -723,8 +719,8 @@ export function SiteHeader() {
              trending + recents pre-search surface, keyboard nav).
              GlobalSearch owns the role="search" landmark and the
              "/" + ⌘K focus shortcut; this wrapper is only the layout
-             slot (hidden ≤599px by the .bcc-search media query — the
-             mobile overlay below takes over). The magnifier sits as a
+             slot (hidden below 768px by the .bcc-search media query — the
+             search icon and its overlay take over). The magnifier sits as a
              sibling so the .bcc-search-icon absolute positioning keeps
              working against the .bcc-search relative box. ── */}
       <div className="bcc-search">
@@ -742,24 +738,26 @@ export function SiteHeader() {
       {/* ── Right controls ── */}
       <div className="bcc-header-actions" style={{ position: "relative" }}>
 
-        {/* Search icon — mobile only, shown via CSS class */}
-        {isMobile && (
-          <button
-            ref={searchIconRef}
-            onClick={toggleSearchOverlay}
-            aria-haspopup="dialog"
-            aria-expanded={searchOverlayOpen}
-            aria-controls={searchOverlayOpen ? POPOVER_IDS.search : undefined}
-            className="bcc-btn-icon bcc-header-search-icon-btn"
-            aria-label="Search"
-            title="Search"
-          >
-            <Search size={18} aria-hidden strokeWidth={1.8} />
-          </button>)}
+        {/* Which of these three show at which width is decided in
+            globals.css (beside .bcc-btn-icon), not here: the first paint is
+            then right, before any script runs. */}
 
-        {/* Palette — theme/accent */}
-        {!isMobile && (
-          <button
+        {/* Search icon — below 768px, in place of the search box */}
+        <button
+          ref={searchIconRef}
+          onClick={toggleSearchOverlay}
+          aria-haspopup="dialog"
+          aria-expanded={searchOverlayOpen}
+          aria-controls={searchOverlayOpen ? POPOVER_IDS.search : undefined}
+          className="bcc-btn-icon bcc-header-search-icon-btn"
+          aria-label="Search"
+          title="Search"
+        >
+          <Search size={18} aria-hidden strokeWidth={1.8} />
+        </button>
+
+        {/* Palette — theme/accent. From 600px. */}
+        <button
           ref={paletteRef}
           onClick={() => themeOpen ? setThemeOpen(false) : openTheme()}
           aria-haspopup="dialog"
@@ -771,19 +769,20 @@ export function SiteHeader() {
           style={activeStyle(themeOpen)}
         >
           <PaletteIcon />
-        </button>)}
+        </button>
 
-        {/* Settings — links to profile edit */}
-        {viewerHandle && !isMobile && (
-         <Link
-          href="/u/me?tab=profile"
-          className={`bcc-btn-icon bcc-header-settings-btn${pathname.startsWith("/settings") ? " active" : ""}`}
-          aria-label="Settings"
-          title="Settings"
-          style={activeStyle(pathname.startsWith("/settings"))}
-        >
-          <CogIcon />
-        </Link>)}
+        {/* Settings — links to profile edit. From 600px. */}
+        {viewerHandle && (
+          <Link
+            href="/u/me?tab=profile"
+            className={`bcc-btn-icon bcc-header-settings-btn${pathname.startsWith("/settings") ? " active" : ""}`}
+            aria-label="Settings"
+            title="Settings"
+            style={activeStyle(pathname.startsWith("/settings"))}
+          >
+            <CogIcon />
+          </Link>
+        )}
 
         {/* Messages */}
         {viewerHandle &&

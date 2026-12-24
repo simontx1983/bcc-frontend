@@ -2,9 +2,8 @@
 
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
-/** The app's one mobile breakpoint — SiteHeader's search-bar-vs-icon
- * switch, the (detail) shell's chrome swap. Matches the mobile overlay's
- * own `<= 599px` cutoff (see globals.css `.bcc-search` media query). */
+/** The app's one mobile breakpoint in script: the (detail) shell's chrome
+ * swap. The site header is styled by width in globals.css instead. */
 const MOBILE_BREAKPOINT = 599;
 
 /**
