@@ -411,6 +411,25 @@ describe("a further page that fails, and then loads on Retry", () => {
     expect(rows()[0]).toBe("mine");
   });
 
+  it("nor that a refresh begun after the failure was cancelled before Retry", async () => {
+    const home = await openHome();
+    refusePages = true;
+    fireEvent.click(loadMore()!);
+    await settle();
+    refusePages = false;
+    holdTheRefresh();
+    await publishOwnPost();
+    // What a Stoke does. The list goes back to its state before the refresh,
+    // the failed page included.
+    await act(() => queryClient.cancelQueries({ queryKey: ["feed"] }));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await settle();
+    expect(rows()).toEqual(["a", "b", "c", "d"]);
+    await leaveAndComeBack(home);
+    expect(rows()[0]).toBe("mine");
+  });
+
   it("nor that one became due after it", async () => {
     const home = await openHome();
     await failThenRetry();

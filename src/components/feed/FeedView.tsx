@@ -155,6 +155,11 @@ function AuthedFeedData({
   // nothing about a refresh, so the list is remembered here and its mark
   // not kept once the page has loaded.
   const markedByFailedPage = useRef<FeedScope | null>(null);
+  // A refresh that begins ends that: if it is cancelled, the list goes back
+  // to the failed page's state, but the refresh is still due.
+  useEffect(() => {
+    if (query.isRefetching) markedByFailedPage.current = null;
+  }, [query.isRefetching]);
   const fetchNextPage = useCallback(
     async (options?: NextPageOptions) => {
       const queryKey = [...FEED_QUERY_KEY_ROOT, scope];
