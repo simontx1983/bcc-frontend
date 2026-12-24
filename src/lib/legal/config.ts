@@ -39,12 +39,12 @@ export const LEGAL = {
    * Effective + last-updated date shown on each document. Change only the
    * one whose text changed.
    *
-   * GitHub sign-in: the Privacy and Cookies text names GitHub, and both
-   * dates are the day the GitHub button went live.
+   * Privacy: the day the sentence about the handles of a deleted account
+   * went live. Cookies: the day the GitHub sign-in button went live.
    */
   effectiveDate: {
     terms: "2 December 2026",
-    privacy: "17 December 2026",
+    privacy: "24 December 2026",
     cookies: "17 December 2026",
   },
 
