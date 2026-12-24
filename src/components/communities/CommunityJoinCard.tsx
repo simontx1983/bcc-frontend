@@ -21,13 +21,11 @@
  *     validator paths do NOT (CHECK & JOIN is a speculative on-chain
  *     ownership or delegation check — flipping to MEMBER then snapping
  *     back on a 403 would read as "joined then kicked").
+ *   - An NFT collection whose join needs a wallet the member hasn't linked
+ *     leads to its page, which has the wallet steps (useNftListJoin).
  *   - Errors render under the card via the same §γ key-maps
  *     GroupMembershipStrip uses (copy keyed on err.code, never
  *     err.message).
- *
- * On the detail page this JOIN cell coexists with GroupMembershipStrip
- * in the hero's actions slot — benign duplication by design: both fire
- * the same server mutations and refresh the same SSR truth.
  */
 
 import { useCallback, useState } from "react";
@@ -36,7 +34,8 @@ import { useRouter } from "next/navigation";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { CardFactory } from "@/components/cards/CardFactory";
 import { humanizeMembershipError } from "@/components/groups/GroupMembershipStrip";
-import { useJoinHolderGroupMutation } from "@/hooks/useHolderGroups";
+import { NftJoinRefusal } from "@/components/groups/NftJoinRefusal";
+import { useNftListJoin } from "@/components/groups/useNftListJoin";
 import { useJoinHallMutation } from "@/hooks/useHallsPrimary";
 import { useJoinPlainGroupMutation } from "@/hooks/useMyGroups";
 import {
@@ -71,8 +70,15 @@ export function CommunityJoinCard({
     [router],
   );
 
-  const holderJoin = useJoinHolderGroupMutation({
-    onSuccess: refresh,
+  const nftJoin = useNftListJoin({
+    groupId: card.id,
+    pagePath: card.links.self,
+    chainSlug: card.community_dossier?.chain_tag ?? null,
+    humanizeError: (err) => humanizeMembershipError(err, "join", "group"),
+    onJoined: () => {
+      captureCommunityJoined("nft");
+      refresh();
+    },
     onError: onJoinError,
   });
   const hallJoin = useJoinHallMutation({
@@ -85,15 +91,14 @@ export function CommunityJoinCard({
   });
   const validatorJoin = useJoinValidatorGroupMutation({ onSuccess: refresh });
 
+  const startNftJoin = nftJoin.join;
   const handleJoin = useCallback(
     (joinCard: Card) => {
       const dossier = joinCard.community_dossier;
       if (dossier === null) return;
       if (dossier.type === "nft") {
         // No optimistic flip — server adjudicates ownership.
-        holderJoin.mutate(joinCard.id, {
-          onSuccess: () => captureCommunityJoined(dossier.type),
-        });
+        startNftJoin();
         return;
       }
       if (dossier.type === "validator") {
@@ -115,11 +120,11 @@ export function CommunityJoinCard({
         });
       }
     },
-    [holderJoin, hallJoin, plainJoin, validatorJoin],
+    [startNftJoin, hallJoin, plainJoin, validatorJoin],
   );
 
   const joinPending =
-    holderJoin.isPending ||
+    nftJoin.pending ||
     hallJoin.isPending ||
     plainJoin.isPending ||
     validatorJoin.isPending;
@@ -130,8 +135,8 @@ export function CommunityJoinCard({
       ? humanizeValidatorJoinError(validatorJoin.error)
       : hallJoin.error !== null
         ? humanizeMembershipError(hallJoin.error, "join", "Hall")
-        : (holderJoin.error ?? plainJoin.error) !== null
-          ? humanizeMembershipError(holderJoin.error ?? plainJoin.error, "join", "group")
+        : plainJoin.error !== null
+          ? humanizeMembershipError(plainJoin.error, "join", "group")
           : null;
 
   return (
@@ -156,6 +161,9 @@ export function CommunityJoinCard({
         >
           {joinErrorCopy}
         </p>
+      )}
+      {nftJoin.refusal !== null && (
+        <NftJoinRefusal refusal={nftJoin.refusal} className="max-w-[316px] text-center" />
       )}
     </div>
   );

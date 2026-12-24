@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +20,11 @@ const sdk = vi.hoisted(() => {
 });
 
 vi.mock("posthog-js", () => ({ default: sdk }));
+const route = vi.hoisted(() => ({ pathname: "/", segment: "(main)" as string | null }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => route.pathname,
+  useSelectedLayoutSegment: () => route.segment,
+}));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -29,12 +36,37 @@ vi.mock("next/link", () => ({
 import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentBanner";
 import { AnalyticsConsentControl } from "@/components/analytics/AnalyticsConsentControl";
 
+/** The screen: which of the component's two media queries match. */
+function screenIs(kind: "computer" | "phone" | "phone sideways"): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches:
+      (kind === "phone" && query === "(max-width: 599px)") ||
+      (kind === "phone sideways" && query === "(max-height: 480px) and (pointer: coarse)"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+/** Scroll an inner scroller, as the app's shell does; scroll doesn't bubble. */
+function scrollTo(scroller: Element, top: number, left = 0): void {
+  scroller.scrollTop = top;
+  scroller.scrollLeft = left;
+  fireEvent.scroll(scroller);
+}
+
+const question = () => screen.queryByRole("region", { name: "Analytics" });
+
 beforeEach(() => {
   window.localStorage.clear();
+  route.pathname = "/";
+  route.segment = "(main)";
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  document.documentElement.scrollTop = 0;
 });
 
 describe("AnalyticsConsentBanner", () => {
@@ -102,7 +134,151 @@ describe("AnalyticsConsentBanner", () => {
   });
 });
 
+describe("AnalyticsConsentBanner on a phone", () => {
+  function page() {
+    return (
+      <>
+        <div data-testid="shell">page</div>
+        <AnalyticsConsentBanner />
+      </>
+    );
+  }
+  const shell = () => screen.getByTestId("shell");
+
+  // Sideways: one whole screen, so not over the main button as it comes up.
+  it.each([
+    { kind: "phone", enough: 120 },
+    { kind: "phone sideways", enough: 375 },
+  ] as const)(
+    "$kind: asks only after the page was scrolled, and stays until answered",
+    ({ kind, enough }) => {
+      screenIs(kind);
+      vi.stubGlobal("innerHeight", 375);
+      sdk.init.mockClear();
+      sdk.capture.mockClear();
+      render(page());
+      expect(question()).toBeNull();
+
+      scrollTo(shell(), enough);
+      expect(question()).toBeNull();
+      scrollTo(shell(), enough + 1);
+      expect(question()).not.toBeNull();
+
+      scrollTo(shell(), 0);
+      expect(question()).not.toBeNull();
+      // Not asked, or asked and not answered: nothing chosen, nothing sent.
+      expect(window.localStorage.getItem("bcc-analytics-consent")).toBeNull();
+      expect(sdk.init).not.toHaveBeenCalled();
+      expect(sdk.capture).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+      expect(window.localStorage.getItem("bcc-analytics-consent")).toBe("denied");
+      expect(question()).toBeNull();
+    },
+  );
+
+  it("counts the document's own scrolling too, but not a row moved sideways", () => {
+    screenIs("phone");
+    render(page());
+    scrollTo(shell(), 0, 400);
+    expect(question()).toBeNull();
+
+    Object.defineProperty(document, "scrollingElement", {
+      configurable: true,
+      value: document.documentElement,
+    });
+    document.documentElement.scrollTop = 300;
+    fireEvent.scroll(document);
+    expect(question()).not.toBeNull();
+    Reflect.deleteProperty(document, "scrollingElement");
+  });
+
+  it("starts anew on the next page", () => {
+    screenIs("phone");
+    const view = render(page());
+    scrollTo(shell(), 300);
+    expect(question()).not.toBeNull();
+
+    route.pathname = "/communities";
+    view.rerender(page());
+    expect(question()).toBeNull();
+    scrollTo(shell(), 300);
+    expect(question()).not.toBeNull();
+  });
+
+  // Tapping a field scrolls the page for the keyboard.
+  it.each(["phone", "phone sideways"] as const)(
+    "%s: never asks on the sign-in and sign-up pages, and asks on the next page",
+    (kind) => {
+      screenIs(kind);
+      route.pathname = "/signup";
+      route.segment = "(auth)";
+      const view = render(page());
+      scrollTo(shell(), 900);
+      expect(question()).toBeNull();
+
+      route.pathname = "/";
+      route.segment = "(main)";
+      view.rerender(page());
+      expect(question()).toBeNull();
+      scrollTo(shell(), 900);
+      expect(question()).not.toBeNull();
+    },
+  );
+
+  it.each([
+    { by: "sign in", pathname: "/login", segment: "(auth)" },
+    { by: "a page that wasn't scrolled", pathname: "/communities", segment: "(main)" },
+  ])("starts anew on a page the reader comes back to, by way of $by", ({ pathname, segment }) => {
+    screenIs("phone");
+    const view = render(page());
+    scrollTo(shell(), 300);
+    expect(question()).not.toBeNull();
+
+    route.pathname = pathname;
+    route.segment = segment;
+    view.rerender(page());
+    expect(question()).toBeNull();
+
+    route.pathname = "/";
+    route.segment = "(main)";
+    view.rerender(page());
+    expect(question()).toBeNull();
+    scrollTo(shell(), 300);
+    expect(question()).not.toBeNull();
+  });
+
+  // The rule above goes by the route group's name.
+  it("those pages are in the (auth) route group", () => {
+    for (const name of ["login", "signup"]) {
+      expect(existsSync(`src/app/(auth)/${name}/page.tsx`)).toBe(true);
+    }
+  });
+
+  it("a computer is asked at once, on the sign-in page too", () => {
+    screenIs("computer");
+    route.pathname = "/login";
+    route.segment = "(auth)";
+    render(page());
+    expect(question()).not.toBeNull();
+  });
+});
+
 describe("AnalyticsConsentControl", () => {
+  it("works on a phone that never saw the question", () => {
+    screenIs("phone");
+    render(
+      <>
+        <AnalyticsConsentControl />
+        <AnalyticsConsentBanner />
+      </>,
+    );
+    expect(question()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Allow analytics" }));
+    expect(window.localStorage.getItem("bcc-analytics-consent")).toBe("granted");
+    expect(screen.getByText("Analytics is on for this browser.")).toBeInTheDocument();
+  });
+
   it("shows the current choice and lets it be changed", () => {
     window.localStorage.setItem("bcc-analytics-consent", "granted");
     render(<AnalyticsConsentControl />);

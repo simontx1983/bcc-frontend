@@ -47,17 +47,18 @@
  * FeedRankingService hydration. No optimistic insert.
  */
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { useCreatePostMutation } from "@/hooks/useCreatePost";
 import { PhotoIcon } from "@/components/feed/actionIcons";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { GifPicker } from "@/components/composer/GifPicker";
 import { LongFormOffer } from "@/components/composer/LongFormOffer";
 import { MentionPopover } from "@/components/composer/MentionPopover";
-import { PhotoPicker } from "@/components/composer/PhotoPicker";
+import { PhotoPicker, REMOVE_AREA } from "@/components/composer/PhotoPicker";
 import {
   COMPOSER_PROMPTS,
   MENTION_LISTBOX_ID,
@@ -68,7 +69,6 @@ import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
-import { DisabledReason } from "@/components/ui/DisabledReason";
 import { Spinner } from "@/components/ui/Spinner";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
@@ -90,6 +90,14 @@ import {
   USER_ACTIVITY_QUERY_KEY_ROOT,
   USER_REVIEWS_QUERY_KEY_ROOT,
 } from "@/hooks/useUserActivity";
+
+/**
+ * The 44×44 tap area of the photo and GIF buttons. It starts at the button's
+ * left edge: the form cuts off what goes past its own, and the next button's
+ * area begins where this one ends.
+ */
+const ATTACH_AREA =
+  "relative before:absolute before:left-0 before:top-1/2 before:h-11 before:w-11 before:-translate-y-1/2 before:content-['']";
 
 export type ComposerMode = "status" | "review";
 
@@ -470,7 +478,6 @@ function InlineStatusComposer({
   onDraftChange,
   onPosted,
 }: InlineStatusComposerProps) {
-  const attachmentReasonId = useId();
   // Phase 3.3 split — the entire form state machine (expand/collapse,
   // prompt rotation, body + validation, photo/GIF attachment slots,
   // §3.3.12 mention detection, and the submit dispatch) lives in
@@ -483,10 +490,9 @@ function InlineStatusComposer({
     promptIndex,
     setPromptPaused,
     content,
-    setContent,
+    handleTextChange,
     contentAsPlainText,
     error,
-    setError,
     length,
     canSubmit,
     isPending,
@@ -506,8 +512,7 @@ function InlineStatusComposer({
     handleGifSelect,
     giphyConfig,
     giphyEnabled,
-    setCaretPos,
-    mentionRanges,
+    mentionCount,
     mentionTrigger,
     mentionPickerOpen,
     overMentionCap,
@@ -515,7 +520,6 @@ function InlineStatusComposer({
     setMentionActiveOptionId,
     handleMentionSelect,
     syncCaretFromEvent,
-    handleTextareaKeyDown,
     closeMentionPicker,
     containerRef,
     textareaRef,
@@ -526,7 +530,7 @@ function InlineStatusComposer({
     hasGif,
     hasAttachment,
     placeholder,
-  } = useComposerState({ groupId, hallFeed, pageId, initialExpanded: startExpanded, onClose, onPosted });
+  } = useComposerState({ groupId, hallFeed, pageId, initialExpanded: startExpanded, hosted, onClose, onPosted });
 
   // H3: report "is there a draft?" to a host that can dismiss us itself.
   const hasDraft = content.trim() !== "" || hasAttachment;
@@ -659,7 +663,7 @@ function InlineStatusComposer({
                 onClick={dismiss}
                 aria-label="Discard draft"
                 title="Discard draft"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]"
+                className={`${HIT_AREA_44} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]`}
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
                   <path
@@ -759,19 +763,11 @@ function InlineStatusComposer({
               id="composer-status-content"
               ref={textareaRef}
               value={content}
-              onChange={(e) => {
-                setContent(e.target.value);
-                setCaretPos(e.target.selectionEnd);
-                if (error !== null) setError(null);
-              }}
+              onChange={handleTextChange}
               // §3.3.12 — keep caretPos in lockstep with the textarea
               // so the mention-trigger detector reflects arrow-key
               // movement / mouse drag-positioning / focus restore.
               onSelect={syncCaretFromEvent}
-              // §3.3.12 — atomic-token Backspace / Delete. The handler
-              // returns early on non-Backspace/Delete keys, so other
-              // bindings (Enter, etc.) still fall through to default.
-              onKeyDown={handleTextareaKeyDown}
               placeholder={placeholder}
               rows={3}
               maxLength={STATUS_POST_MAX_LENGTH + 100}
@@ -849,7 +845,8 @@ function InlineStatusComposer({
                   type="button"
                   onClick={clearGif}
                   aria-label="Remove GIF"
-                  className="bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[10px] leading-none text-[var(--bcc-text)] hover:bg-safety"
+                  // In quotes, whole: solid-safety-foreground.test.ts reads it.
+                  className={[REMOVE_AREA, "bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[10px] leading-none text-[var(--bcc-text)] hover:bg-safety"].join(" ")}
                   title="Remove GIF"
                 >
                   ×
@@ -929,7 +926,9 @@ function InlineStatusComposer({
             )}
 
             <footer className="flex items-center justify-between gap-2 sm:gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+              {/* The gap is what a 44px tap area needs beside a 24px (28px)
+                  button: see ATTACH_AREA. */}
+              <div className="flex min-w-0 flex-1 items-center gap-5 sm:gap-4">
                 {!isPageScoped && (
                 <>
                 {/* Photo — leftmost in the footer per the "attachment
@@ -944,7 +943,7 @@ function InlineStatusComposer({
                   aria-label={hasPhoto ? "Replace photo" : "Attach a photo"}
                   title={hasPhoto ? "Replace photo" : "Attach a photo"}
                   className={
-                    "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
+                    `${ATTACH_AREA} inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 ` +
                     (hasPhoto
                       ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                       : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
@@ -965,7 +964,7 @@ function InlineStatusComposer({
                     aria-expanded={gifPickerOpen}
                     title={hasGif ? "Replace GIF" : "Attach a GIF"}
                     className={
-                      "bcc-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[9px] transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
+                      `${ATTACH_AREA} bcc-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[9px] transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 ` +
                       (hasGif || gifPickerOpen
                         ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                         : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
@@ -974,36 +973,6 @@ function InlineStatusComposer({
                     GIF
                   </button>
                 )}
-                {/* Poll / Location — visual stubs for the planned
-                    attachment types, disabled until the backend supports
-                    them. */}
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Poll — coming soon"
-                  aria-describedby={attachmentReasonId}
-                  title="Poll — coming soon"
-                  className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M3 13V7" />
-                    <path d="M8 13V3" />
-                    <path d="M13 13V9" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Location — coming soon"
-                  aria-describedby={attachmentReasonId}
-                  title="Location — coming soon"
-                  className="inline-flex h-6 w-6 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--bcc-border)] text-[var(--bcc-text-muted)] opacity-50 sm:h-7 sm:w-7"
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M8 14.5C8 14.5 13 10.5 13 6.5C13 3.74 10.76 1.5 8 1.5C5.24 1.5 3 3.74 3 6.5C3 10.5 8 14.5 8 14.5Z" />
-                    <circle cx="8" cy="6.5" r="1.75" />
-                  </svg>
-                </button>
                 </>
                 )}
                 <span
@@ -1023,11 +992,11 @@ function InlineStatusComposer({
                   {hasGif && (
                     <span className="ml-2 hidden text-[var(--bcc-text-secondary)] sm:inline">· 1 GIF</span>
                   )}
-                  {mentionRanges.length > 0 && (
+                  {mentionCount > 0 && (
                     <span
                       className={`ml-2 hidden sm:inline ${overMentionCap ? "text-bcc-text-error" : "text-[var(--bcc-text-secondary)]"}`}
                     >
-                      · {mentionRanges.length} / {MENTIONS_PER_POST_MAX} mentions
+                      · {mentionCount} / {MENTIONS_PER_POST_MAX} mentions
                     </span>
                   )}
                 </span>
@@ -1053,12 +1022,6 @@ function InlineStatusComposer({
                 )}
               </button>
             </footer>
-
-            {!isPageScoped && (
-              <DisabledReason id={attachmentReasonId}>
-                Polls and location attachments are not available yet.
-              </DisabledReason>
-            )}
 
             <LongFormOffer
               length={length}

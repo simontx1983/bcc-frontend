@@ -41,6 +41,12 @@ export interface RequestOptions {
   /** Additional headers; merged on top of defaults. */
   headers?: Record<string, string> | undefined;
   /**
+   * How the BROWSER's own HTTP cache treats this request, as `fetch` names
+   * it. Omitted → fetch's default, which may answer from a copy the server
+   * allowed the browser to keep for some seconds.
+   */
+  cache?: RequestCache | undefined;
+  /**
    * SSR-only shared-cache window, in seconds, for an ANONYMOUS read. The
    * answer (the data, or a "gone" answer) is kept for this long and shared
    * by every visitor; see `anon-read-cache.ts` for what is and is not kept.
@@ -61,7 +67,7 @@ export async function bccFetch<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  const { method = "GET", body, token, signal, headers: extraHeaders, revalidate } = options;
+  const { method = "GET", body, token, signal, headers: extraHeaders, cache, revalidate } = options;
 
   // Anonymous reads go through the shared outcome cache (a "gone" answer
   // replaces the saved copy; a temporary failure keeps it). Only inside the
@@ -123,6 +129,9 @@ export async function bccFetch<T>(
   }
   if (signal !== undefined) {
     init.signal = signal;
+  }
+  if (cache !== undefined) {
+    init.cache = cache;
   }
   const response = await fetch(url, init);
 

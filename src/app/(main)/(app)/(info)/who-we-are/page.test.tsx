@@ -7,6 +7,7 @@ vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.
 vi.mock("@/components/seo/StructuredData", () => ({ StructuredData: () => null }));
 
 import MarketingLayout from "@/app/(main)/(marketing)/layout";
+import { HOW_CLAIMING_WORKS_HREF } from "@/components/claim/LearnMoreAboutClaiming";
 import WhoWeArePage, { metadata } from "./page";
 
 afterEach(cleanup);
@@ -61,14 +62,39 @@ describe("Who We Are", () => {
     expect(scoreAnswer).not.toHaveTextContent(/paid grades or placement/i);
     expect(scoreAnswer).toHaveTextContent(/price tracker/i);
 
-    const claimAnswer = screen.getByRole("article", { name: "Which pages can be claimed?" });
-    expect(claimAnswer).toHaveTextContent(/wallet is verified as the collection owner or creator/i);
-    expect(claimAnswer).toHaveTextContent(/holding an NFT alone does not qualify/i);
+    expect(screen.getByRole("article", { name: "Who is Blue Collar Crypto for?" })).toHaveTextContent(
+      "Validator operators can claim their pages. Members can research",
+    );
 
     const walletAnswer = screen.getByRole("article", { name: "Are wallet addresses public?" });
     expect(walletAnswer).toHaveTextContent(/wallet addresses and associated activity are public on their blockchains/i);
     expect(walletAnswer).toHaveTextContent(/may associate that public data with your profile/i);
     expect(within(walletAnswer).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+  });
+
+  it("explains claiming once: what a page and an account are, and who runs what", () => {
+    render(<WhoWeArePage />);
+    const section = screen.getByRole("region", { name: "How claiming works" });
+    // The place every "Learn more about claiming" link leads to.
+    expect(HOW_CLAIMING_WORKS_HREF).toBe("/who-we-are#how-claiming-works");
+    expect(within(section).getByRole("heading", { level: 2 })).toHaveAttribute("id", "how-claiming-works");
+    expect(section).toHaveTextContent("When you claim a page, your account runs it. The page and your account stay two separate things.");
+    expect(within(section).getByRole("img")).toHaveAccessibleName(
+      "Member account @mara runs two validator pages: Iron Forge on Cosmos Hub and Iron Forge on Osmosis.",
+    );
+    expect(section).toHaveTextContent("One account can run several pages. Each page is run by one account.");
+    expect(section).toHaveTextContent("Write your description once, and it shows on every page you run. Announcements are posted page by page.");
+    expect(section).toHaveTextContent("Claiming a collection’s page is for its creator, and it isn’t open yet.");
+    expect(section).toHaveTextContent("Project pages are for research. They can’t be claimed.");
+    expect(within(section).getByRole("link", { name: "Your validator pages" })).toHaveAttribute("href", "/me/validator-pages");
+    expect(within(section).getByRole("link", { name: "validator guide" })).toHaveAttribute("href", "/for-validators");
+    expect(screen.queryByText("Which pages can be claimed?")).toBeNull();
+  });
+
+  it("draws one line for each page an account runs, from that account to that page", () => {
+    const { container } = render(<WhoWeArePage />);
+    const lines = [...container.querySelectorAll("figure line")].map((line) => [line.getAttribute("x1"), line.getAttribute("x2")]);
+    expect(lines).toEqual([["50", "25"], ["50", "75"]]);
   });
 
   it("links to Who We Are, Articles and Education from the public marketing footer", () => {

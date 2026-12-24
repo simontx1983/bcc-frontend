@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ params: new URLSearchParams(), failed: false }));
 vi.mock("next/navigation", () => ({
@@ -21,7 +21,10 @@ vi.mock("./WatchersPanel", () => ({
 
 import { WatchingTabs } from "./WatchingTabs";
 
-afterEach(() => { cleanup(); state.failed = false; });
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.failed = false; });
 
 it.each([["watching", "Watching"], ["watchers", "Watchers"]])("%s has a section heading before cards and during failures", (tab, label) => {
   state.params = new URLSearchParams(`tab=${tab}`);

@@ -24,7 +24,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   session: { user: { handle: "welder" } } as unknown,
-  mobile: false,
   badges: undefined as Record<string, unknown> | undefined,
   teamsEntry: true,
   asked: [] as boolean[],
@@ -46,7 +45,6 @@ vi.mock("next/image", () => ({
     <img alt={alt} className={className} height={height} src={src} width={width} />
   ),
 }));
-vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { unread_count: 0 } }) }));
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
 vi.mock("@/hooks/useBadges", () => ({
@@ -91,7 +89,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   state.session = { user: { handle: "welder" } };
-  state.mobile = false;
   state.badges = undefined;
   state.teamsEntry = true;
   state.asked = [];
@@ -101,12 +98,8 @@ const avatar = () => screen.getByRole("button", { name: /^User menu/ });
 const menuLabels = () => screen.getAllByRole("menuitem").map((el) => el.textContent?.trim());
 
 describe("1. a guest's header", () => {
-  it.each([
-    ["phone", true],
-    ["desktop", false],
-  ])("%s: Sign In and Sign Up, both 44px targets, and no avatar", (_label, mobile) => {
+  it("Sign In and Sign Up, both 44px targets, and no avatar", () => {
     state.session = null;
-    state.mobile = mobile;
     render(<SiteHeader />);
     const brand = screen.getByRole("link", {
       name: (name, element) => {
@@ -135,7 +128,6 @@ describe("1. a guest's header", () => {
    */
   it("the pair is styled by class, and tightens below 390px without dropping either button", () => {
     state.session = null;
-    state.mobile = true;
     render(<SiteHeader />);
     const pair = screen.getByRole("link", { name: "Sign In" }).parentElement as HTMLElement;
     expect(pair.className).toContain("bcc-header-guest-actions");

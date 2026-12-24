@@ -1,5 +1,6 @@
 import type { Route } from "next";
 
+import type { CountedNoun } from "@/components/communities/CommunitiesResults";
 import type { GroupListPath } from "@/components/communities/group-list-url";
 import type { GroupKind } from "@/lib/api/types";
 
@@ -15,9 +16,8 @@ import type { GroupKind } from "@/lib/api/types";
  *     GET /halls.
  *   - Validators Communities (/explore/validator-communities): the
  *     delegator groups a validator's operator opens, `kind=validator`.
- *   - NFT Collections ▸ Groups (/explore/creators/groups): holder groups for
- *     NFT collections, `kind=nft`. A view of the NFT Collections tab, beside
- *     its Collections view.
+ *   - NFT Collections (/explore/creators): one page per NFT collection, which
+ *     is its holders' community, `kind=nft`.
  *
  * A plain module (no "use client"): server and client components read it.
  */
@@ -37,12 +37,16 @@ export interface ExploreGroupList {
   lede: string;
   /** On the page after the lede, not in the share description. */
   note?: string;
+  /** What the count counts, when the list says something other than communities. */
+  counted?: CountedNoun;
   /** The empty state; a Hall list draws its own (HallsTabPanel). */
   empty?: {
     label: string;
     title: string;
     body: string;
     chainTitle: (chainLabel: string) => string;
+    /** A name search with no match; "No communities match your search." when absent. */
+    searchTitle?: string;
   };
 }
 
@@ -79,29 +83,22 @@ export const EXPLORE_GROUP_LISTS = {
     },
   },
   holders: {
-    path: "/explore/creators/groups",
+    path: "/explore/creators",
     kind: "nft",
     tab: "/explore/creators",
-    title: "NFT holder groups",
-    description: "Holder groups for NFT collections. You join by holding the collection's NFTs, checked on chain.",
-    railLabel: "FILE INDEX  //  ALL NFT HOLDER GROUPS",
-    lede: "Holder groups for NFT collections. You join by holding the collection's NFTs, checked on chain.",
+    title: "NFT Collections",
+    description: "NFT collections: one page each, with a community for the people who own one.",
+    railLabel: "FILE INDEX  //  ALL NFT COLLECTIONS",
+    lede: "One page for each NFT collection. If you own one of its NFTs, you can join its community.",
+    counted: { one: "COLLECTION", many: "COLLECTIONS", results: "NFT collection results" },
     empty: {
-      label: "NO GATED GROUPS",
-      title: "No NFT-gated groups.",
-      body: "Each one is for the holders of an NFT collection, and it opens here once the collection is approved.",
-      chainTitle: (chainLabel) => `No NFT-gated groups on ${chainLabel}.`,
+      label: "NO COLLECTIONS",
+      title: "No NFT collections yet.",
+      body: "A collection shows up here once BCC has approved it.",
+      chainTitle: (chainLabel) => `No NFT collections on ${chainLabel}.`,
+      searchTitle: "No NFT collections match your search.",
     },
   },
 } as const satisfies Record<string, ExploreGroupList>;
 
 export type ExploreGroupListKey = keyof typeof EXPLORE_GROUP_LISTS;
-
-/**
- * NFT Collections' two views: the collections themselves (the tab's own
- * route) and their holder groups. A chip row under the tabs switches them.
- */
-export const NFT_COLLECTIONS_VIEWS: ReadonlyArray<{ label: string; href: Route }> = [
-  { label: "Collections", href: "/explore/creators" },
-  { label: "Groups", href: EXPLORE_GROUP_LISTS.holders.path },
-];
