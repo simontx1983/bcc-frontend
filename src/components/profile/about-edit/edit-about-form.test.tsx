@@ -506,6 +506,24 @@ describe("leaving with unsaved edits", () => {
     expect(container).toHaveTextContent(BACK);
   });
 
+  it("edits that come back late, after the settings and a first letter, are compared too", async () => {
+    await editAndLeave();
+    client.clear();
+    // It isn't known yet who is signed in.
+    viewer.scope = null;
+    const { container } = renderForm({ ...BASE_PREFS, show_verifications_on_profile: false });
+    await loaded(container);
+    type(container, "H");
+    viewer.scope = "7";
+    type(container, "He");
+    await waitFor(() => expect(bio(container)).toHaveValue("Half a sentence"));
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem("bcc.about.edits::7")).toBe(
+        JSON.stringify({ overrides: {}, bioDraft: "Half a sentence" }),
+      ),
+    );
+  });
+
   it("a switch that still differs after such a read stays an edit", async () => {
     client.setQueryData(["bcc", "me", "profile-prefs"], BASE_PREFS);
     await client.invalidateQueries({ refetchType: "none" });

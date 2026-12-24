@@ -146,6 +146,8 @@ export function EditAboutForm({
     // Another account's edits never stay on the page.
     setStaged(kept ?? NO_ABOUT_EDITS);
     setCameBack(kept !== null);
+    // What came back hasn't been compared with any settings yet.
+    setComparedWith(undefined);
   }, [scope]);
   const [savedBio, setSavedBio] = useState<string | null>(null);
 
