@@ -207,7 +207,8 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
                     );
                   case "explore_projects":
                     return (
-                      <span className="flex flex-col items-end gap-1">
+                      // gap-7: the two links' 44px tap areas don't overlap.
+                      <span className="flex flex-col items-end gap-7">
                         <QuestNavLink
                           href={"/communities" as Route}
                           label="Communities →"
@@ -253,9 +254,11 @@ function SectionFrame({
   return (
     <section className="mx-auto mt-12 max-w-[1560px]">
       <div className="mb-6 flex items-baseline justify-between border-b border-dashed border-safety/40 pb-2">
-        <span className="bcc-mono text-bcc-text-safety">
-          FILE {fileNumber} &nbsp;//&nbsp; {label}
-        </span>
+        {/* A heading, so a screen reader can jump between the sections. The file number is decoration. */}
+        <h2 className="bcc-mono font-normal leading-[1.6] text-bcc-text-safety">
+          <span aria-hidden>FILE {fileNumber} &nbsp;//&nbsp; </span>
+          {label}
+        </h2>
       </div>
       {children}
     </section>
@@ -272,7 +275,7 @@ function QuestNavLink({ href, label }: { href: Route; label: string }) {
   return (
     <Link
       href={href}
-      className="bcc-mono whitespace-nowrap text-bcc-text-safety hover:underline underline-offset-4"
+      className={`bcc-mono whitespace-nowrap text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
     >
       {label}
     </Link>
@@ -337,7 +340,8 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
   // backend — reads as NOT complete: the "Complete →" CTA shows, same
   // as prod today. Never fabricate completeness from missing data.
   const profileComplete = verifications.profile_complete === true;
-  const settingsRoute = "/u/me?tab=profile" as Route;
+  // Wallets, GitHub and X are on the Account tab, the profile on Details.
+  const accountRoute = "/u/me?tab=account" as Route;
   const profileEditRoute = "/u/me?tab=profile" as Route;
   const hallsRoute = HALLS_TAB_HREF;
 
@@ -356,7 +360,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
           ? "Not connected"
           : `${walletCount} verified ${walletCount === 1 ? "link" : "links"}`,
       ctaLabel: walletCount > 0 ? "Manage →" : "Connect →",
-      href: settingsRoute,
+      href: accountRoute,
     },
     {
       label: "GitHub",
@@ -365,7 +369,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
         ? `@${verifications.github_username ?? "connected"}`
         : "Not connected",
       ctaLabel: verifications.github_verified ? "Manage →" : "Connect →",
-      href: settingsRoute,
+      href: accountRoute,
     },
     {
       label: "X",
@@ -374,7 +378,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
         ? `@${verifications.x_username ?? "connected"}`
         : "Not connected",
       ctaLabel: verifications.x_verified ? "Manage →" : "Connect →",
-      href: settingsRoute,
+      href: accountRoute,
     },
     {
       label: "Profile",
@@ -834,7 +838,9 @@ function pausedPrivilegeLabel(slug: string): string {
 // ──────────────────────────────────────────────────────────────────────
 
 function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
-  const settingsRoute = "/u/me?tab=profile" as Route;
+  const profileEditRoute = "/u/me?tab=profile" as Route;
+  // Email and wallets are on the Account tab.
+  const accountRoute = "/u/me?tab=account" as Route;
   const floorRoute = "/" as Route;
 
   const rows: Array<{
@@ -851,7 +857,7 @@ function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
         : "Add a photo and a few details",
       cta: readiness.profile_setup
         ? null
-        : { href: settingsRoute, label: "Complete →" },
+        : { href: profileEditRoute, label: "Complete →" },
     },
     {
       label: "Identity",
@@ -861,7 +867,7 @@ function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
         : "Verify your email or connect a wallet",
       cta: readiness.verified_identity
         ? null
-        : { href: settingsRoute, label: "Verify →" },
+        : { href: accountRoute, label: "Verify →" },
     },
     {
       label: "First contribution",

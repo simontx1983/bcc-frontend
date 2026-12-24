@@ -108,8 +108,8 @@ function profile(progression: unknown): MemberProfile {
   } as unknown as MemberProfile;
 }
 
-const findingsFrame = () => screen.queryByText(/FILE 07\s*\/\/\s*FINDINGS/);
-const questsLabel = () => screen.getByText(/\/\/\s*TRUST QUESTS/).textContent ?? "";
+const findingsFrame = () => screen.queryByRole("heading", { level: 2, name: "FINDINGS" });
+const questsLabel = () => screen.getByRole("heading", { level: 2, name: "TRUST QUESTS" }).textContent ?? "";
 
 beforeEach(() => {
   router.refresh.mockReset();
@@ -133,7 +133,7 @@ describe("absent findings_unavailable renders exactly as before (merge-safety ev
 
   it("absent field + findings: the list, TRUST QUESTS moves to 08", () => {
     render(<StandingFileBody profile={profile(ranked({ findings: [FINDING] }))} />);
-    expect(findingsFrame()).not.toBeNull();
+    expect(findingsFrame()).toHaveTextContent("FILE 07");
     expect(screen.getByTestId("findings-list")).toHaveTextContent("1 findings");
     expect(screen.queryByText("Couldn't load your findings.")).toBeNull();
     expect(questsLabel()).toMatch(/FILE 08/);
@@ -149,7 +149,7 @@ describe("findings_unavailable", () => {
 
   it("true: the section says it couldn't load them and offers Retry — never the list, never nothing", () => {
     render(<StandingFileBody profile={profile(ranked({ findings: [], findings_unavailable: true }))} />);
-    expect(findingsFrame()).not.toBeNull();
+    expect(findingsFrame()).toHaveTextContent("FILE 07");
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your findings.");
     expect(screen.queryByTestId("findings-list")).toBeNull();
     expect(questsLabel()).toMatch(/FILE 08/);
