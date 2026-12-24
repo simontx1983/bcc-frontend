@@ -47,7 +47,7 @@ export function humanizeReviewError(err: unknown): string {
       bcc_unauthorized: "Sign in to post a review.",
       bcc_invalid_request: "That review can't be sent — check the grade and body.",
       bcc_forbidden:
-        "This review was blocked by a trust-safety gate. Caution reviews require trusted or elite standing and a verified identity (linked wallet or GitHub).",
+        "This review can't be posted right now. New accounts have extra checks. Caution reviews also need Trusted or Elite standing and a linked wallet or GitHub.",
       bcc_not_found: "You can't review this member.",
       bcc_rate_limited: reviewLimitCopy(err),
       bcc_unavailable: "Reviews are temporarily unavailable. Try again shortly.",
