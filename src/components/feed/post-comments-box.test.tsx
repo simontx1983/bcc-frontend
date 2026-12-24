@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FeedItem } from "@/lib/api/types";
@@ -93,6 +93,40 @@ describe("the comments' box", () => {
     expect(form?.parentElement).toBe(box);
     expect(box).not.toHaveTextContent("A long post.");
     expect(within(box).queryByTitle(/^Jump to/)).toBeNull();
+  });
+});
+
+describe("writing a comment", () => {
+  const formAt = (form: HTMLElement, bottom: number) => {
+    form.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+  };
+  const write = (visibleHeight: number, formBottom: number) => {
+    vi.stubGlobal("visualViewport", { offsetTop: 0, height: visibleHeight });
+    const field = within(open(0)).getByLabelText("Write a comment");
+    const form = field.closest("form") as HTMLElement;
+    formAt(form, formBottom);
+    act(() => field.focus());
+    scrolled = [];
+    fireEvent.change(field, { target: { value: "Three lines of text" } });
+    return { form, field };
+  };
+
+  it("keeps the send button on the screen when the box grows past its bottom, keyboard open or not", () => {
+    const { form } = write(440, 500);
+    expect(scrolled).toEqual([{ to: form, how: { block: "end" } }]);
+  });
+
+  it("doesn't move the page while the whole box is visible", () => {
+    write(440, 440);
+    expect(scrolled).toEqual([]);
+  });
+
+  it("doesn't pull the page back once the writer has left the box", () => {
+    const { form, field } = write(440, 440);
+    act(() => field.blur());
+    formAt(form, 900);
+    fireEvent.change(field, { target: { value: "Changed from elsewhere" } });
+    expect(scrolled).toEqual([]);
   });
 });
 

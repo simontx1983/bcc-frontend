@@ -1728,6 +1728,17 @@ function CommentComposer({
     }
   }, [expanded, draft]);
 
+  // Under a post without comments the box can't stick any higher than the
+  // post's end, so a growing draft pushed the send button off the screen, and
+  // sooner with a phone's keyboard open. The browser follows the cursor only.
+  useEffect(() => {
+    const form = formRef.current;
+    if (!expanded || form === null || !form.contains(document.activeElement)) return;
+    const view = window.visualViewport;
+    const visibleBottom = view != null ? view.offsetTop + view.height : window.innerHeight;
+    if (form.getBoundingClientRect().bottom > visibleBottom) form.scrollIntoView({ block: "end" });
+  }, [expanded, draft, photo, gif, replyTarget]);
+
   useEffect(() => {
     if (!autoFocus) return;
     setExpanded(true);
