@@ -114,6 +114,8 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
               minLength={3}
               maxLength={20}
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               pattern="[a-z0-9\-]{3,20}"
               value={handle}
               onChange={(e) => setHandle(e.target.value.toLowerCase())}

@@ -1,6 +1,7 @@
 /**
  * The recovery-email form (Settings and the first steps):
  *   - both steps are real forms, so Enter and a phone keyboard's Go send them;
+ *   - a second press before the first is answered sends nothing;
  *   - a failed "Send code" says what happened, never "Couldn't link the wallet."
  */
 
@@ -17,6 +18,9 @@ const h = vi.hoisted(() => ({
   request: vi.fn(),
   verify: vi.fn(),
   requestError: null as unknown,
+  /** The server hasn't answered yet: neither callback runs. */
+  unanswered: false,
+  verifyError: null as unknown,
 }));
 vi.mock("@/hooks/useRecoveryEmail", () => ({
   useRequestRecoveryEmail: (o: {
@@ -25,6 +29,7 @@ vi.mock("@/hooks/useRecoveryEmail", () => ({
   }) => ({
     mutate: (vars: unknown) => {
       h.request(vars);
+      if (h.unanswered) return;
       if (h.requestError !== null) o.onError?.(h.requestError);
       else o.onSuccess?.({ email_masked: "m***@example.com" });
     },
@@ -32,7 +37,14 @@ vi.mock("@/hooks/useRecoveryEmail", () => ({
     error: null,
     reset: vi.fn(),
   }),
-  useVerifyRecoveryEmail: () => ({ mutate: h.verify, isPending: false, reset: vi.fn() }),
+  useVerifyRecoveryEmail: (o: { onError?: (e: unknown) => void }) => ({
+    mutate: (code: string) => {
+      h.verify(code);
+      if (h.verifyError !== null) o.onError?.(h.verifyError);
+    },
+    isPending: false,
+    reset: vi.fn(),
+  }),
 }));
 
 const { RecoveryEmailForm } = await import("@/components/settings/RecoveryEmail");
@@ -42,11 +54,20 @@ const WALLETS = [
 ] as unknown as LinkedWallet[];
 
 const onClose = vi.fn();
+const onAlreadyHasEmail = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
   h.requestError = null;
-  render(<RecoveryEmailForm verifiedWallets={WALLETS} onClose={onClose} />);
+  h.verifyError = null;
+  h.unanswered = false;
+  render(
+    <RecoveryEmailForm
+      verifiedWallets={WALLETS}
+      onClose={onClose}
+      onAlreadyHasEmail={onAlreadyHasEmail}
+    />,
+  );
 });
 afterEach(cleanup);
 
@@ -100,9 +121,110 @@ describe("Enter or Go", () => {
     expect(h.request).not.toHaveBeenCalled();
 
     sendCode();
+    // A whole code, so a button that sent the form would really confirm it.
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
     expect(h.verify).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Recovery email")).toBeInTheDocument();
+  });
+});
+
+describe("the page stays put", () => {
+  // fireEvent returns false when the handler stopped the browser's own
+  // submit, which would reload the page with the fields in its address.
+  const submitForm = () => fireEvent.submit(document.querySelector("form") as HTMLFormElement);
+
+  it("in both steps, with the field filled in or empty", () => {
+    expect(submitForm()).toBe(false);
+    fireEvent.change(screen.getByLabelText("Recovery email"), { target: { value: "me@example.com" } });
+    expect(submitForm()).toBe(false);
+
+    expect(screen.getByLabelText("Verification code")).toBeInTheDocument();
+    expect(submitForm()).toBe(false);
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    expect(submitForm()).toBe(false);
+  });
+});
+
+describe("two presses before the first is answered", () => {
+  // The buttons switch off on the next render; both presses land before it.
+  it("ask for one code and open the wallet once", () => {
+    h.unanswered = true;
+    sendCode();
+    pressEnter(screen.getByLabelText("Recovery email"));
+    expect(h.request).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirm the code once", () => {
+    sendCode();
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    pressEnter(screen.getByLabelText("Verification code"));
+    pressEnter(screen.getByLabelText("Verification code"));
+    expect(h.verify).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refused request can be sent again", () => {
+    h.requestError = new TypeError("Failed to fetch");
+    sendCode();
+    sendCode();
+    expect(h.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("a wrong code can be tried again", () => {
+    h.verifyError = new BccApiError("bcc_invalid_otp", "raw server prose", 422, null);
+    sendCode();
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    pressEnter(screen.getByLabelText("Verification code"));
+    pressEnter(screen.getByLabelText("Verification code"));
+    expect(h.verify).toHaveBeenCalledTimes(2);
+  });
+
+  it("a field left empty doesn't block the next press", () => {
+    pressEnter(screen.getByLabelText("Recovery email"));
+    sendCode();
+    expect(h.request).toHaveBeenCalledTimes(1);
+    pressEnter(screen.getByLabelText("Verification code"));
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    pressEnter(screen.getByLabelText("Verification code"));
+    expect(h.verify).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the account has an email already (E-249)", () => {
+  const HAS_EMAIL =
+    "Your account already has an email address. You can change it in Settings → Account.";
+  const exists = () => new BccApiError("bcc_recovery_email_exists", "raw", 409, null);
+
+  it("Send code says so and tells the page around the form", () => {
+    h.requestError = exists();
+    sendCode();
+    expect(screen.getByRole("alert")).toHaveTextContent(HAS_EMAIL);
+    expect(onAlreadyHasEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("so does Confirm", () => {
+    h.verifyError = exists();
+    sendCode();
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    pressEnter(screen.getByLabelText("Verification code"));
+    expect(screen.getByRole("alert")).toHaveTextContent(HAS_EMAIL);
+    expect(onAlreadyHasEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("an address another account has keeps its sentence in both steps", () => {
+    const taken = new BccApiError("bcc_conflict", "raw", 409, null);
+    const TAKEN = "That email is already in use by another account. Try a different address.";
+    h.requestError = taken;
+    sendCode();
+    expect(screen.getByRole("alert")).toHaveTextContent(TAKEN);
+
+    h.requestError = null;
+    h.verifyError = taken;
+    sendCode();
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    pressEnter(screen.getByLabelText("Verification code"));
+    expect(screen.getByRole("alert")).toHaveTextContent(TAKEN);
+    expect(onAlreadyHasEmail).not.toHaveBeenCalled();
   });
 });
 

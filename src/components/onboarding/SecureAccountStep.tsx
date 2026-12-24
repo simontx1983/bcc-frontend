@@ -269,6 +269,8 @@ export function SecureAccountStep({
             formOpen={walletFormOpen}
             canSign={canSign}
             verifiedWallets={verifiedWallets}
+            // Read again, the account shows as `secured` and Continue opens.
+            onAlreadyHasEmail={() => void confirmedOnServer()}
           />
         )}
       </div>
@@ -564,12 +566,14 @@ function AddRecoveryEmail({
   formOpen,
   canSign,
   verifiedWallets,
+  onAlreadyHasEmail,
 }: {
   availability: RecoveryAvailability;
   formOpen: boolean;
   /** One of the wallets is on a chain the form can sign with. */
   canSign: boolean;
   verifiedWallets: LinkedWallet[];
+  onAlreadyHasEmail: () => void;
 }) {
   // Availability is the server's call (bcc-trust #658); the mapping lives
   // in lib/onboarding/recovery-availability.
@@ -599,7 +603,7 @@ function AddRecoveryEmail({
           we email you.
         </p>
       )}
-      <RecoveryEmailForm verifiedWallets={verifiedWallets} />
+      <RecoveryEmailForm verifiedWallets={verifiedWallets} onAlreadyHasEmail={onAlreadyHasEmail} />
     </div>
   );
 }
