@@ -25,8 +25,8 @@
  *   - the group is a Hall but the Hall read fails → the plain community
  *     view, which still works (join, stream, about, members).
  *
- * As before the move, only the stream route caches the anonymous read
- * (`ANON_SSR_REVALIDATE_SECONDS`) and offers Share.
+ * Signed out, both reads come from the shared guest copy on every tab
+ * (`ANON_SSR_REVALIDATE_SECONDS`). Only the stream route offers Share.
  *
  * The back link goes to the list the group is in (BACK_TO_LIST): Explore
  * holds the groups BCC creates and Communities the ones members make (the
@@ -86,20 +86,16 @@ export async function CommunityDetail({
 
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
+  // A signed-in answer holds the viewer's own membership: always read fresh.
+  const guestCopy = token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined;
 
   let group: GroupDetailResponse;
   try {
     // An NFT collection's group in the collection's own words, for all below.
-    group = asNftCollectionGroup(
-      await getGroup(
-        slug,
-        token,
-        isStream && token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
-      ),
-    );
+    group = asNftCollectionGroup(await getGroup(slug, token, guestCopy));
   } catch (groupErr) {
     // A Hall can still render from its own read.
-    const hall = await getHall(slug, token).catch(() => null);
+    const hall = await getHall(slug, token, guestCopy).catch(() => null);
     if (hall !== null) {
       return <DegradedHallView hall={hall} />;
     }
@@ -109,7 +105,7 @@ export async function CommunityDetail({
     throw groupErr;
   }
 
-  const hall = group.type === "hall" ? await getHall(slug, token).catch(() => null) : null;
+  const hall = group.type === "hall" ? await getHall(slug, token, guestCopy).catch(() => null) : null;
   const back = BACK_TO_LIST[group.type] ?? BACK_TO_COMMUNITIES;
   const urlBase = `/communities/${slug}`;
   const sharePath = isStream ? `/communities/${encodeURIComponent(slug)}` : undefined;
