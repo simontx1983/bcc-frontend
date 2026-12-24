@@ -469,22 +469,24 @@ describe("a viewer who lost the role", () => {
     await expectGone();
   });
 
-  it.each([
-    ["DENY, 403", api.denyJoinRequest, FORBIDDEN],
-    ["DENY, 404", api.denyJoinRequest, HIDDEN],
-    ["APPROVE, 404", api.approveJoinRequest, HIDDEN],
-    ["APPROVE, suspended", api.approveJoinRequest, SUSPENDED],
-    ["REVOKE, 403", api.revokeGroupInvite, FORBIDDEN],
-    ["REVOKE, 404", api.revokeGroupInvite, HIDDEN],
-  ])("a refused press takes them away: %s", async (press, call, error) => {
-    await show();
-    call.mockRejectedValue(error);
-    if (press.startsWith("DENY")) {
+  const pressIt = (what: string) => {
+    if (what.startsWith("DENY")) {
       fireEvent.click(screen.getByRole("button", { name: "Deny Jo Rigger" }));
       fireEvent.click(within(denyDialog()).getByRole("button", { name: "DENY" }));
     } else {
-      fireEvent.click(screen.getByRole("button", { name: press.startsWith("APPROVE") ? "Approve Jo Rigger" : REVOKE }));
+      fireEvent.click(screen.getByRole("button", { name: what.startsWith("APPROVE") ? "Approve Jo Rigger" : REVOKE }));
     }
+  };
+
+  it.each([
+    ["DENY, 404", api.denyJoinRequest, HIDDEN],
+    ["APPROVE, 404", api.approveJoinRequest, HIDDEN],
+    ["APPROVE, suspended", api.approveJoinRequest, SUSPENDED],
+    ["REVOKE, 404", api.revokeGroupInvite, HIDDEN],
+  ])("a refused press takes them away: %s", async (what, call, error) => {
+    await show();
+    call.mockRejectedValue(error);
+    pressIt(what);
     await expectGone();
   });
 
@@ -498,7 +500,7 @@ describe("a viewer who lost the role", () => {
     await expectGone();
   });
 
-  // These two answers can be about the other person, so the lists decide.
+  // A refused press can be about the other person, so the lists decide.
   const invite = async (error: BccApiError) => {
     api.useMembers.mockReturnValue(searchResults([{ id: 160, handle: "boltann", name: "Ann Bolt" }]));
     api.inviteToGroup.mockRejectedValue(error);
@@ -529,15 +531,32 @@ describe("a viewer who lost the role", () => {
   });
 
   it.each([
-    ["APPROVE", api.getGroupJoinRequests],
-    ["INVITE", api.getGroupInvites],
-  ])("%s refused, and its list as well: it was the role", async (press, read) => {
+    ["DENY", api.denyJoinRequest, api.getGroupJoinRequests],
+    ["REVOKE", api.revokeGroupInvite, api.getGroupInvites],
+  ])("%s refused for somebody who was banned meanwhile: the lists stay", async (what, call, read) => {
+    await show();
+    const before = read.mock.calls.length;
+    call.mockRejectedValue(FORBIDDEN);
+    pressIt(what);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
+    await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+    expect(screen.getByRole("button", { name: "Approve Jo Rigger", hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: REVOKE, hidden: true })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["APPROVE", api.approveJoinRequest, api.getGroupJoinRequests],
+    ["DENY", api.denyJoinRequest, api.getGroupJoinRequests],
+    ["REVOKE", api.revokeGroupInvite, api.getGroupInvites],
+    ["INVITE", api.inviteToGroup, api.getGroupInvites],
+  ])("%s refused, and its list as well: it was the role", async (what, call, read) => {
     await show();
     read.mockRejectedValue(FORBIDDEN);
-    if (press === "INVITE") await invite(FORBIDDEN);
+    if (what === "INVITE") await invite(FORBIDDEN);
     else {
-      api.approveJoinRequest.mockRejectedValue(FORBIDDEN);
-      fireEvent.click(screen.getByRole("button", { name: "Approve Jo Rigger" }));
+      call.mockRejectedValue(FORBIDDEN);
+      pressIt(what);
     }
     await expectGone();
   });

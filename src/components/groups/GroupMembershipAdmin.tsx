@@ -70,17 +70,17 @@ type DecisionAction = "approve" | "deny" | "invite" | "revoke";
  * Does this answer say that the viewer may no longer manage the community?
  *
  * `bcc_forbidden` is always about the viewer (a suspended account). Besides
- * it, a list, a deny and a revoke answer 403 only to someone without the
- * role, and 404 only when the community is gone or hidden from them; a
- * request or invitation that is already gone answers 409. Two presses can be
- * refused because of the OTHER person: an approval with 403 (suspended), an
- * invitation with 403 or 404. Those re-read their list, which decides.
+ * it, a list answers 403 only to someone without the role. A 404 means the
+ * community is gone or hidden from them, except on an invitation, where it is
+ * the person; a request or invitation that is already gone answers 409.
+ * Every press can answer 403 because of the OTHER person (suspended, or
+ * banned from the community). It re-reads its list, which decides.
  */
 function isRoleLost(err: unknown, from: "list" | DecisionAction): boolean {
   if (!(err instanceof BccApiError)) return false;
   if (err.code === "bcc_forbidden") return true;
   if (from === "invite") return false;
-  return err.status === 404 || (from !== "approve" && isPermissionDenial(err));
+  return err.status === 404 || (from === "list" && isPermissionDenial(err));
 }
 
 /** §γ — keyed on err.code (contract §4.7.3 F-272), never err.message. */

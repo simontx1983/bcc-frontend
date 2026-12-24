@@ -77,7 +77,7 @@ export function PhotoPicker({
           rows={2}
           disabled={disabled}
           className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-[13px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
-          placeholder="e.g. Phillip standing under the BCC banner holding the demo board."
+          placeholder="e.g. Two people in hard hats in front of a server rack."
         />
         {/*
           Live region is unconditionally mounted so AT engines
