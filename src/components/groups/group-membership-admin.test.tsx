@@ -614,7 +614,7 @@ describe("a viewer who lost the role", () => {
       expect(screen.queryByText(LOST)).toBeNull();
     });
 
-    it("never says the new line to somebody who lost the role", async () => {
+    it("says neither line to somebody who lost the role", async () => {
       await show();
       const heard = listen();
       call.mockRejectedValue(FORBIDDEN);
@@ -622,6 +622,7 @@ describe("a viewer who lost the role", () => {
       pressIt(what);
       await expectGone();
       expect(heard).not.toContain(line);
+      expect(heard).not.toContain(general);
     });
 
     it("goes with the next press in the list", async () => {

@@ -108,19 +108,19 @@ function needsTheList(err: unknown): boolean {
 /**
  * What to say above a list after such a refusal. Nothing until the list has
  * answered: if it loads, the viewer still has the role, so it was the person.
- * If it is refused, `onRoleLost` takes the lists away and says so instead. If
- * it fails otherwise, nobody knows, and the general line stands.
+ * If it is refused, nothing here: `onRoleLost` takes the lists away and says
+ * so. If it fails otherwise, nobody knows, and the general line stands.
  *
  * Held above the rows, because the person's row leaves with that read. It
  * stays, as one element, until the next press in the list.
  */
 function useRefusedPress(
   action: keyof typeof REFUSED,
-  list: { dataUpdatedAt: number; errorUpdatedAt: number },
+  list: { dataUpdatedAt: number; errorUpdatedAt: number; error: unknown },
 ) {
   // Read on every render: React Query re-renders only for what a render read,
   // and a refresh before the press must not count as the answer after it.
-  const { dataUpdatedAt, errorUpdatedAt } = list;
+  const { dataUpdatedAt, errorUpdatedAt, error } = list;
   const [seen, setSeen] = useState<{ data: number; error: number } | null>(null);
   const refused = () => setSeen({ data: dataUpdatedAt, error: errorUpdatedAt });
   const clear = () => setSeen(null);
@@ -129,7 +129,7 @@ function useRefusedPress(
       ? null
       : dataUpdatedAt !== seen.data
         ? REFUSED[action]
-        : errorUpdatedAt !== seen.error
+        : errorUpdatedAt !== seen.error && !isRoleLost(error, "list")
           ? FAILED[action]
           : null;
   return { line, refused, clear };
