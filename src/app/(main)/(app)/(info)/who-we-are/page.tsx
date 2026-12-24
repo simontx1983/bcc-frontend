@@ -199,7 +199,11 @@ function HowClaimingWorks() {
         <li>
           <strong className={LEAD_CLASS}>Who can claim:</strong> the person who holds the
           validator&rsquo;s key. You prove it on the validator&rsquo;s page by signing one free
-          message with that wallet.
+          message with that wallet. If you&rsquo;d rather not sign,{" "}
+          <Link className={TEXT_LINK_CLASS} href="/for-validators#by-hand">
+            our team can link the page by hand
+          </Link>
+          .
         </li>
         <li>
           <strong className={LEAD_CLASS}>What you get:</strong> you can describe the validator in

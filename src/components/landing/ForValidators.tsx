@@ -25,6 +25,7 @@
  */
 
 import Image from "next/image";
+import Link from "next/link";
 
 import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
@@ -249,6 +250,22 @@ export function ForValidators() {
           <div className="mt-3">
             <LearnMoreAboutClaiming />
           </div>
+        </section>
+
+        {/* ── Linked by staff instead. Don't promise a wallet proof later:
+            the server refuses one from the account that already owns the
+            page. ── */}
+        <section className={PANEL_CLASS}>
+          <h2 id="by-hand" className={HEADING_CLASS}>Rather not sign?</h2>
+          <p className={lead}>
+            Our team can link your page by hand. Create your free account, then{" "}
+            <Link href="/contact" className={TEXT_LINK_CLASS}>contact us</Link>{" "}
+            with your handle, a link to your validator&rsquo;s page, and something
+            public that shows you run it, like a note with your handle on your
+            validator&rsquo;s website or Keybase. We check it and link the page to
+            your account.
+          </p>
+          <p className={lead}>We&rsquo;ll never message you first about this.</p>
         </section>
 
         {/* ── After you claim ──────────────────────────────────────── */}
