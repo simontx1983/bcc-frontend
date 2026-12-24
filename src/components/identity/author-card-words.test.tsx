@@ -1,6 +1,6 @@
 /**
- * The hover card's plain words: a member without a bio gets one plain line,
- * never a joke that reads as their own words, and one watcher is a "Watcher".
+ * The hover card's words: a member without a bio gets one of five light lines,
+ * always the same one for the same member, and one watcher is a "Watcher".
  */
 
 import { cleanup, render } from "@testing-library/react";
@@ -36,13 +36,15 @@ function show(handle: string, followers: number) {
   return render(<AuthorCard handle={handle} rankLabel="" userId={7} />).container;
 }
 
-describe("AuthorCard: plain words", () => {
-  it("a member without a bio: the same plain line for everyone", () => {
-    for (const handle of ["alice", "bob", "carol", "dan", "erin"]) {
-      const card = show(handle, 2);
-      expect(card.querySelector("p.italic")?.textContent).toBe("No bio yet.");
-      cleanup();
-    }
+describe("AuthorCard: words", () => {
+  it.each([
+    ["a", "No bio yet — still mining for the right words."],
+    ["b", "No bio yet — trust the work, not the tagline."],
+    ["c", "No bio yet — clocked in, heads down."],
+    ["d", "No bio yet — too busy stacking sats."],
+    ["e", "No bio yet — actions on-chain, words off."],
+  ])("no bio, @%s: %s", (handle, line) => {
+    expect(show(handle, 2).querySelector("p.italic")?.textContent).toBe(line);
   });
 
   it.each([
