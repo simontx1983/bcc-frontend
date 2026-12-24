@@ -31,6 +31,7 @@ import {
 } from "@/components/composer/mention-draft";
 import { usePostedEvent } from "@/components/composer/PostedNotice";
 import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
+import { readTouchOnly } from "@/hooks/useTouchOnly";
 import {
   MENTIONS_PER_POST_MAX,
   STATUS_POST_MAX_LENGTH,
@@ -88,6 +89,8 @@ interface UseComposerStateArgs {
   pageId?: number | undefined;
   /** Mount already expanded — used when the composer opens as an explicit action (e.g. inside a modal) rather than sitting idle in a feed. */
   initialExpanded?: boolean | undefined;
+  /** See ComposerProps.hosted. */
+  hosted?: boolean | undefined;
   /** Called after a discard or a successful submit. Modal call sites use this to close their wrapping Dialog; the homepage inline composer leaves it unset and just collapses back to the idle row. */
   onClose?: (() => void) | undefined;
   /**
@@ -99,7 +102,7 @@ interface UseComposerStateArgs {
   onPosted?: ((actId: number | null) => void) | undefined;
 }
 
-export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, onClose, onPosted }: UseComposerStateArgs) {
+export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, hosted, onClose, onPosted }: UseComposerStateArgs) {
   const [expanded, setExpanded] = useState(initialExpanded ?? false);
   // Sprint 2 — civic prompt rotation in the collapsed composer.
   // 18s cadence; halts on hover/focus (promptPaused). Group composer
@@ -323,11 +326,13 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
 
   // Autofocus textarea on expand. The state-driven render means the
   // textarea remounts each time, so the ref is fresh when this fires.
+  // Not in a window that opens with it on a phone: the keyboard would come
+  // up over the photo, GIF and POST buttons before a word is written.
+  const opensInWindow = hosted === true && initialExpanded === true;
   useEffect(() => {
-    if (expanded) {
-      textareaRef.current?.focus();
-    }
-  }, [expanded]);
+    if (!expanded || (opensInWindow && readTouchOnly())) return;
+    textareaRef.current?.focus();
+  }, [expanded, opensInWindow]);
 
   // Cleanup any pending blob URL on unmount so the browser doesn't
   // leak object URLs for a composer that disappeared mid-flight.
