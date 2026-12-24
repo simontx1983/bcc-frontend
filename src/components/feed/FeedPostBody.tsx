@@ -28,7 +28,7 @@ import type { FeedItem } from "@/lib/api/types";
 
 // ─────────────────────────────────────────────────────────────────────
 // Review variant — grade chip + target page link + body text.
-// Mirrors the review composer's grade tones (Trust/Neutral/Caution); the
+// Mirrors the review composer's grade tones (Trust/Caution); the
 // tones live in review-grade-tones.ts, shared with the landing ledger.
 // ─────────────────────────────────────────────────────────────────────
 

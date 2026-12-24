@@ -40,7 +40,7 @@
  *   - REQUIRES reviewTargetId (numeric page id) + reviewTargetName
  *   - Renders a "Reviewing @handle" header + locks the target (no
  *     mid-composer target switching in V1)
- *   - Adds a grade picker (trust / neutral / caution per §D2)
+ *   - Adds a grade picker (trust / caution)
  *
  * Cache: each submit path invalidates the feed + highlights query
  * roots so a refetch surfaces the new post via the canonical
@@ -1362,9 +1362,7 @@ function StatusForm({
  * Each grade's hue colours its MARK (the dot and the selected bar), never
  * its label: the label stays in the theme text colour (doctrine §5.4,
  * "colour the mark, not the word"). Every mark clears 3:1 on the card in
- * both themes. NEUTRAL was `--blueprint`, a theme-blind dark blue at
- * 1.09:1 on the dark card, so its label and bar all but vanished in dark
- * mode (UI audit B-03).
+ * both themes (UI audit B-03).
  */
 export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   key: ReviewGrade;
@@ -1373,7 +1371,6 @@ export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   mark: string;
 }> = [
   { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", mark: "var(--verified)" },
-  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", mark: "var(--bcc-text-secondary)" },
   { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  mark: "var(--bcc-text-safety)" },
 ];
 
@@ -1474,7 +1471,7 @@ function ReviewForm({
         <legend className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           YOUR READ
         </legend>
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-2">
           {REVIEW_GRADE_OPTIONS.map((opt) => {
             const active = grade === opt.key;
             return (
