@@ -571,6 +571,9 @@ function InlineStatusComposer({
     onDraftChange?.(hasDraft);
   }, [hasDraft, onDraftChange]);
   const [askingDiscard, setAskingDiscard] = useState(false);
+  // The post went up while the question was open: nothing is left to ask, and
+  // the next draft must not find the question still open.
+  if (askingDiscard && !hasDraft) setAskingDiscard(false);
 
   // A page post is text only in this version, so nothing that attaches
   // anything is offered, and neither is the "where does this go" stub:
@@ -1051,8 +1054,7 @@ function InlineStatusComposer({
           the card (whose click expands the composer) and outside its flex
           gap. Cleared when a new draft opens. */}
       <PostedNotice posted={posted} className="px-2" />
-      {/* A post that goes up meanwhile leaves nothing to ask about. */}
-      {askingDiscard && hasDraft && (
+      {askingDiscard && (
         <DiscardPostDialog
           onDiscard={() => {
             setAskingDiscard(false);
