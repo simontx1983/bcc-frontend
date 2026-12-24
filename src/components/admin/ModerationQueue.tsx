@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ModerationQueue — admin queue list with filter tabs + filter chips
+ * ModerationQueue — admin queue list with drop-down filters
  * + keyboard shortcuts + per-row actions.
  *
  * Reads from useAdminReports; per-row actions use useResolveAdminReport.
@@ -10,12 +10,16 @@
  * non-admins who hit the URL directly).
  *
  * Filtering surface (server-side):
- *   - Status tabs (existing): pending / resolved / dismissed / all
- *   - Reason chips (new): spam / harassment / hate / violence /
- *     misinformation / other / [any]
- *   - Post-kind chips (new): status / blog / review / photo / gif / [any]
- *   - Reporter handle search (new): debounced 200ms
- *   - Date range (new): since / until — native <input type="date">
+ *   - Status: pending / resolved / dismissed / all
+ *   - Reason: spam / harassment / hate / violence / misinformation /
+ *     other / [any]
+ *   - Post kind: status / blog / review / photo / gif / [any]
+ *   - Reporter handle search: debounced 200ms
+ *   - Date range: since / until — native <input type="date">, in a
+ *     pop-up under the DATE button
+ *
+ * Each is one drop-down, except the reporter (owner's wish, 2026-12-23):
+ * chips for every option pushed the first report below the fold.
  *
  * Each filter posts back to the URL-equivalent server param via the
  * useAdminReports hook; cache key includes every filter so flips
@@ -37,13 +41,13 @@
  * of the rest of the admin chrome.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 
 import { Dialog } from "@/components/ui/Dialog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
-import { FilterChipRow } from "@/components/ui/FilterChipRow";
+import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
 import { AdminEmptyState, AdminListSkeleton } from "@/components/admin/validators/AdminListStates";
@@ -55,6 +59,7 @@ import {
   DEFAULT_ADMIN_REPORTS_FILTERS,
 } from "@/hooks/useAdminReports";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useModalDismiss } from "@/hooks/useModalDismiss";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type {
   BccApiError,
@@ -68,11 +73,11 @@ import { formatRelativeTime } from "@/lib/format";
 import { isAdminDenial } from "@/lib/api/admin-errors";
 import { humanizeCode } from "@/lib/api/errors";
 
-const STATUS_FILTERS: Array<{ key: ModerationStatusFilter; label: string }> = [
-  { key: "pending",   label: "Pending" },
-  { key: "resolved",  label: "Resolved" },
-  { key: "dismissed", label: "Dismissed" },
-  { key: "all",       label: "All" },
+const STATUS_OPTIONS: Array<{ value: ModerationStatusFilter; label: string }> = [
+  { value: "pending",   label: "Pending" },
+  { value: "resolved",  label: "Resolved" },
+  { value: "dismissed", label: "Dismissed" },
+  { value: "all",       label: "All" },
 ];
 
 const REASON_OPTIONS: Array<{ value: ContentReportReason | null; label: string }> = [
@@ -180,11 +185,11 @@ export function ModerationQueue() {
     untilDraft !== "";
 
   // CLEAR FILTERS unmounts its own button; focus moves to the restored
-  // (Pending) status tab instead of dropping to <body>.
-  const focusStatusTab = useRef(false);
+  // (Pending) status filter instead of dropping to <body>.
+  const focusStatus = useRef(false);
 
   const clearFilters = () => {
-    focusStatusTab.current = true;
+    focusStatus.current = true;
     setHandleDraft("");
     setSinceDraft("");
     setUntilDraft("");
@@ -360,7 +365,7 @@ export function ModerationQueue() {
           untilDraft={untilDraft}
           onUntilDraftChange={setUntilDraft}
           reporterInputRef={reporterInputRef}
-          focusStatusTab={focusStatusTab}
+          focusStatus={focusStatus}
         />
         <AdminListSkeleton label="Loading reports…" rowClassName="h-40" />
       </div>
@@ -399,7 +404,7 @@ export function ModerationQueue() {
         untilDraft={untilDraft}
         onUntilDraftChange={setUntilDraft}
         reporterInputRef={reporterInputRef}
-        focusStatusTab={focusStatusTab}
+        focusStatus={focusStatus}
       />
 
       <KeyboardHint onOpenOverlay={() => setShortcutsOpen(true)} />
@@ -503,7 +508,7 @@ export function ModerationQueue() {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Filter panel — status tabs + chip rows + reporter search + date range
+// Filter panel — four drop-downs + reporter search
 // ─────────────────────────────────────────────────────────────────────
 
 interface FilterPanelProps {
@@ -518,7 +523,8 @@ interface FilterPanelProps {
   untilDraft: string;
   onUntilDraftChange: (next: string) => void;
   reporterInputRef: React.RefObject<HTMLInputElement | null>;
-  focusStatusTab: React.RefObject<boolean>;
+  /** When set, the next render focuses the status filter and clears the flag. */
+  focusStatus: React.RefObject<boolean>;
 }
 
 function FilterPanel({
@@ -533,123 +539,252 @@ function FilterPanel({
   untilDraft,
   onUntilDraftChange,
   reporterInputRef,
-  focusStatusTab,
+  focusStatus,
 }: FilterPanelProps) {
+  const statusRef = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!focusStatus.current) return;
+    focusStatus.current = false;
+    statusRef.current?.focus();
+  });
+
   return (
     <section
       aria-label="Report filters"
-      className="bcc-panel flex flex-col gap-5 p-5"
+      className="bcc-panel grid grid-cols-2 gap-3 sm:grid-cols-3"
     >
-      <StatusTabs value={filters.status} onChange={onStatusChange} focusActive={focusStatusTab} />
-
-      <FilterChipRow
+      <FilterSelect
+        id="bcc-mod-status"
+        label="STATUS"
+        options={STATUS_OPTIONS}
+        value={filters.status}
+        onChange={onStatusChange}
+        selectRef={statusRef}
+      />
+      <FilterSelect
+        id="bcc-mod-reason"
         label="REASON"
         options={REASON_OPTIONS}
-        selected={filters.reason}
-        onSelect={onReasonChange}
+        value={filters.reason}
+        onChange={onReasonChange}
       />
-
-      <FilterChipRow
+      <FilterSelect
+        id="bcc-mod-kind"
         label="POST KIND"
         options={POST_KIND_OPTIONS}
-        selected={filters.postKind}
-        onSelect={onPostKindChange}
+        value={filters.postKind}
+        onChange={onPostKindChange}
       />
-
-      <div className="grid gap-4 md:grid-cols-[1fr_auto_auto]">
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="bcc-mod-reporter"
-            className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary"
-          >
-            REPORTER · / TO FOCUS
-          </label>
-          <input
-            id="bcc-mod-reporter"
-            ref={reporterInputRef}
-            type="search"
-            value={handleDraft}
-            onChange={(e) => onHandleDraftChange(e.target.value)}
-            placeholder="Handle fragment…"
-            className="bcc-mono w-full rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none ring-1 ring-bcc-input-border focus:ring-2 focus:ring-bcc-accent"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="bcc-mod-since"
-            className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary"
-          >
-            SINCE
-          </label>
-          <input
-            id="bcc-mod-since"
-            type="date"
-            value={sinceDraft}
-            onChange={(e) => onSinceDraftChange(e.target.value)}
-            className="bcc-mono rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="bcc-mod-until"
-            className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary"
-          >
-            UNTIL
-          </label>
-          <input
-            id="bcc-mod-until"
-            type="date"
-            value={untilDraft}
-            onChange={(e) => onUntilDraftChange(e.target.value)}
-            className="bcc-mono rounded-bcc-md bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text ring-1 ring-bcc-input-border focus:outline-none focus:ring-2 focus:ring-bcc-accent"
-          />
-        </div>
+      <DateFilter
+        since={sinceDraft}
+        onSinceChange={onSinceDraftChange}
+        until={untilDraft}
+        onUntilChange={onUntilDraftChange}
+      />
+      <div className="col-span-2 flex min-w-0 flex-col gap-1">
+        <label htmlFor="bcc-mod-reporter" className={FILTER_LABEL_CLASS}>
+          REPORTER
+        </label>
+        <input
+          id="bcc-mod-reporter"
+          ref={reporterInputRef}
+          type="search"
+          value={handleDraft}
+          onChange={(e) => onHandleDraftChange(e.target.value)}
+          placeholder="Handle fragment…"
+          className={`${FILTER_SELECT_CLASS} placeholder:text-bcc-text-placeholder`}
+        />
       </div>
     </section>
   );
 }
 
-interface StatusTabsProps {
-  value: ModerationStatusFilter;
-  onChange: (next: ModerationStatusFilter) => void;
-  /** When set, the next render focuses the active tab and clears the flag. */
-  focusActive?: React.RefObject<boolean> | undefined;
+interface FilterSelectProps<T extends string | null> {
+  id: string;
+  label: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T;
+  onChange: (next: T) => void;
+  selectRef?: React.RefObject<HTMLSelectElement | null>;
 }
 
-function StatusTabs({ value, onChange, focusActive }: StatusTabsProps) {
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (focusActive?.current !== true) return;
-    focusActive.current = false;
-    listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
-  });
+function FilterSelect<T extends string | null>({
+  id,
+  label,
+  options,
+  value,
+  onChange,
+  selectRef,
+}: FilterSelectProps<T>) {
+  // Letter shortcuts are quiet while a <select> has focus. After a choice
+  // made with the mouse or a finger it gives focus up, so J / K / H / D / R
+  // work right away. A choice made on the keyboard keeps it.
+  const byPointer = useRef(false);
 
   return (
-    <div ref={listRef} role="tablist" aria-label="Report status filter" className="flex flex-wrap gap-2">
-      {STATUS_FILTERS.map((tab) => {
-        const active = value === tab.key;
-        return (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(tab.key)}
-            className={
-              "bcc-mono inline-flex min-h-[36px] items-center rounded-full border-2 px-3 py-1.5 text-[11px] tracking-[0.18em] transition " +
-              (active
-                ? "border-bcc-accent bg-bcc-accent text-bcc-on-accent"
-                : "border-bcc-border bg-bcc-surface-hover text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
-            }
-          >
-            {tab.label.toUpperCase()}
-          </button>
-        );
-      })}
+    <div className="flex min-w-0 flex-col gap-1">
+      <label htmlFor={id} className={FILTER_LABEL_CLASS}>
+        {label}
+      </label>
+      <select
+        id={id}
+        ref={selectRef}
+        value={value ?? ""}
+        onPointerDown={() => {
+          byPointer.current = true;
+        }}
+        onKeyDown={() => {
+          byPointer.current = false;
+        }}
+        onChange={(e) => {
+          const picked = options.find((opt) => (opt.value ?? "") === e.target.value);
+          if (picked === undefined) return;
+          onChange(picked.value);
+          if (byPointer.current) e.currentTarget.blur();
+        }}
+        className={FILTER_SELECT_CLASS}
+      >
+        {options.map((opt) => (
+          <option key={opt.value ?? ""} value={opt.value ?? ""}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
+}
+
+const DATE_PANEL_ID = "bcc-mod-date-panel";
+
+interface DateFilterProps {
+  since: string;
+  onSinceChange: (next: string) => void;
+  until: string;
+  onUntilChange: (next: string) => void;
+}
+
+function DateFilter({ since, onSinceChange, until, onUntilChange }: DateFilterProps) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  return (
+    <div className="relative flex min-w-0 flex-col gap-1">
+      <span id="bcc-mod-date-label" className={FILTER_LABEL_CLASS}>
+        DATE
+      </span>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? DATE_PANEL_ID : undefined}
+        aria-labelledby="bcc-mod-date-label bcc-mod-date-value"
+        onClick={() => setOpen((prev) => !prev)}
+        className={`${FILTER_SELECT_CLASS} flex items-center justify-between gap-2 text-left`}
+      >
+        <span id="bcc-mod-date-value" className="min-w-0 truncate">
+          {dateRangeLabel(since, until)}
+        </span>
+        <svg
+          aria-hidden
+          width="10"
+          height="6"
+          viewBox="0 0 10 6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          className={"shrink-0" + (open ? " rotate-180" : "")}
+        >
+          <path d="M1 1l4 4 4-4" />
+        </svg>
+      </button>
+      {open && (
+        <DatePanel triggerRef={triggerRef} onClose={close}>
+          <DateField id="bcc-mod-since" label="SINCE" value={since} onChange={onSinceChange} />
+          <DateField id="bcc-mod-until" label="UNTIL" value={until} onChange={onUntilChange} />
+        </DatePanel>
+      )}
+    </div>
+  );
+}
+
+/** Mounts on open and unmounts on close, as `useModalDismiss` expects. */
+function DatePanel({
+  triggerRef,
+  onClose,
+  children,
+}: {
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalDismiss(panelRef, triggerRef, onClose);
+
+  return (
+    <div
+      id={DATE_PANEL_ID}
+      ref={panelRef}
+      role="dialog"
+      aria-label="Report dates"
+      tabIndex={-1}
+      // The / and ? shortcuts move focus out without a click.
+      onBlur={(e) => {
+        const to = e.relatedTarget;
+        if (to === null || e.currentTarget.contains(to) || triggerRef.current?.contains(to)) return;
+        onClose();
+      }}
+      className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col gap-3 rounded-bcc-md border border-bcc-border bg-bcc-surface-raised p-3 shadow-bcc-lg sm:left-0 sm:right-auto"
+    >
+      {children}
+    </div>
+  );
+}
+
+function DateField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className={FILTER_LABEL_CLASS}>
+        {label}
+      </label>
+      <input
+        id={id}
+        type="date"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={FILTER_SELECT_CLASS}
+      />
+    </div>
+  );
+}
+
+/**
+ * What the DATE button says. The inputs hold `YYYY-MM-DD` and the server
+ * reads them as UTC days (see `dateToIso`), so the day is written in UTC.
+ */
+function dateRangeLabel(since: string, until: string): string {
+  const day = (value: string) =>
+    new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  if (since !== "" && until !== "") return `${day(since)} – ${day(until)}`;
+  if (since !== "") return `Since ${day(since)}`;
+  if (until !== "") return `Until ${day(until)}`;
+  return "Any";
 }
 
 interface KeyboardHintProps {
@@ -1019,7 +1154,15 @@ function QueueError({ filter, onChange, error, onRetry, onClearFilters }: QueueE
 
   return (
     <div className="bcc-panel p-6">
-      <StatusTabs value={filter} onChange={onChange} />
+      <div className="max-w-[14rem]">
+        <FilterSelect
+          id="bcc-mod-status"
+          label="STATUS"
+          options={STATUS_OPTIONS}
+          value={filter}
+          onChange={onChange}
+        />
+      </div>
       <LoadFailure message={queueFailureCopy(error)} onRetry={onRetry} />
       {onClearFilters !== undefined && (
         <div className="flex justify-center">
