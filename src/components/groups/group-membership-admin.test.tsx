@@ -428,9 +428,10 @@ describe("a viewer who lost the role", () => {
   };
   /** Both lists, the search, the hidden lines and the cached answers. */
   const expectGone = async () => {
-    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    // First the search field: a refused Deny or Revoke shows the same sentence.
+    await waitFor(() => expect(screen.queryByRole("searchbox", { hidden: true })).toBeNull());
+    expect(screen.getByText(LOST)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Jo Rigger|Kim Welder|out of date/);
-    expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     // The page's memory is emptied right after the sentence is on the screen.
     await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ["me", "groups"] })).toEqual([]));
