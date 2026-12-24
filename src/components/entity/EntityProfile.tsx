@@ -338,6 +338,7 @@ export function EntityProfile({
                       pageName={card.name}
                       canReview={isAllowed(card.permissions, "can_review")}
                       unlockHint={unlockHint(card.permissions, "can_review")}
+                      cautionPermission={card.permissions?.can_review_caution}
                       hasReviewed={card.viewer_has_reviewed}
                       viewerAuthed={viewerAuthed}
                     />

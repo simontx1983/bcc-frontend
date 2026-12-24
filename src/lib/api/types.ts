@@ -295,8 +295,24 @@ export interface CardPermissionEntry {
   reason_code: string | null;
 }
 
+/**
+ * A permission that also needs points earned on BCC. `points` are the
+ * viewer's own, rounded down, and `minimum` is how many are needed; both are
+ * set for `points_required` and when allowed, otherwise null.
+ */
+export interface PointsPermissionEntry extends CardPermissionEntry {
+  points: number | null;
+  minimum: number | null;
+}
+
 export interface CardPermissions {
   can_review: CardPermissionEntry;
+  /**
+   * May the viewer give a `caution` review here? Only on ONE card (a page or
+   * a profile). Null in every list, and missing on an older backend: not
+   * asked, so behave as before. Read it with `readGate` (lib/points-gate).
+   */
+  can_review_caution?: PointsPermissionEntry | null;
   can_watch: CardPermissionEntry;
   /** §V1.5 — endorse this entity (page-cards only; member cards always denied). */
   can_endorse: CardPermissionEntry;
@@ -6020,6 +6036,11 @@ export interface DisputeVoteViewer {
   my_effective_weight: number | null;
   can_change: boolean;
   can_withdraw: boolean;
+  /**
+   * May the viewer vote on this dispute, or change their vote? Taking a vote
+   * back is `can_withdraw` alone. Optional: an older backend doesn't send it.
+   */
+  can_vote?: PointsPermissionEntry;
 }
 
 /**

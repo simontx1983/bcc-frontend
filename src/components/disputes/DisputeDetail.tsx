@@ -28,7 +28,7 @@
  * (CaseFileChrome / CaseHeader / CaseBody / VoteResultBreakdown).
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   useCastDisputeVote,
@@ -37,6 +37,7 @@ import {
   useWithdrawDisputeVote,
 } from "@/hooks/useDisputes";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
 import {
@@ -45,6 +46,7 @@ import {
   type DisputeVoteChoice,
   type DisputeVoteViewerState,
 } from "@/lib/api/types";
+import { minimumPoints, pointsNeeded, readGate, type PointsSource } from "@/lib/points-gate";
 
 import { CaseBody } from "./CaseBody";
 import {
@@ -181,8 +183,10 @@ function WaitingForStaff() {
 // open. Shows the viewer's choice + effective weight, cast controls
 // when no ballot exists, change/withdraw controls when the server says
 // so (can_change / can_withdraw). Eligibility lives entirely on the
-// server — a deny comes back as bcc_dispute_vote_forbidden with a
-// machine reason we map to copy.
+// server: `can_vote` says it before a click, and a deny comes back as
+// bcc_dispute_vote_forbidden with the same machine reasons, which we map to
+// copy. A member who may not vote sees the buttons locked with the reason.
+// Withdrawing never needs `can_vote`.
 //
 // C10: no running totals anywhere on this card; its last line says so.
 // ─────────────────────────────────────────────────────────────────────
@@ -203,8 +207,18 @@ function BallotCard({
   const [confirming, setConfirming] = useState<BallotConfirm | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
-  const { my_choice, my_effective_weight, can_change, can_withdraw } =
+  const { my_choice, my_effective_weight, can_change, can_withdraw, can_vote } =
     state.viewer;
+  const gate = readGate(can_vote);
+  const locked = gate.state === "locked";
+  const gateNote = locked
+    ? (ballotReasonCopy(gate.reason, can_vote, my_choice !== null) ?? NOT_ELIGIBLE)
+    : gate.state === "unchecked"
+      ? "We couldn't check whether you can vote. You can still try."
+      : null;
+  const gateNoteId = useId();
+  // The points are read again when the votes are counted.
+  const needed = locked && my_choice === null ? null : minimumPoints(can_vote);
   const busy = cast.isPending || withdraw.isPending;
 
   const openConfirm = (next: BallotConfirm): void => {
@@ -227,7 +241,7 @@ function BallotCard({
     setError(null);
     cast.mutate(
       { disputeId, request: { choice } },
-      { onError: (err) => setError(humanizeBallotError(err)) },
+      { onError: (err) => setError(humanizeBallotError(err, false)) },
     );
   };
 
@@ -241,7 +255,7 @@ function BallotCard({
     setConfirmError(null);
     const callbacks = {
       onSuccess: closeConfirm,
-      onError: (err: unknown) => setConfirmError(humanizeBallotError(err)),
+      onError: (err: unknown) => setConfirmError(humanizeBallotError(err, true)),
     };
     if (confirming.kind === "recast") {
       cast.mutate({ disputeId, request: { choice: confirming.to } }, callbacks);
@@ -260,9 +274,11 @@ function BallotCard({
       <p className="bcc-mono text-bcc-text-secondary">YOUR BALLOT //</p>
 
       {my_choice === null ? (
-        <p className="mt-3 font-serif leading-relaxed text-bcc-text">
-          Weigh the reason and the evidence, then make the call.
-        </p>
+        !locked && (
+          <p className="mt-3 font-serif leading-relaxed text-bcc-text">
+            Weigh the reason and the evidence, then make the call.
+          </p>
+        )
       ) : (
         <p className="bcc-stencil mt-3 text-2xl text-bcc-text">
           {CHOICE_LABEL[my_choice]}
@@ -279,15 +295,18 @@ function BallotCard({
           <ChoiceButton
             label="UPHOLD THE DISPUTE"
             active={my_choice === "uphold"}
-            disabled={busy || my_choice === "uphold"}
+            disabled={busy || locked || my_choice === "uphold"}
+            describedBy={gateNote !== null ? gateNoteId : undefined}
             onClick={() => handleCast("uphold")}
           />
           <ChoiceButton
             label="REJECT THE DISPUTE"
             active={my_choice === "reject"}
-            disabled={busy || my_choice === "reject"}
+            disabled={busy || locked || my_choice === "reject"}
+            describedBy={gateNote !== null ? gateNoteId : undefined}
             onClick={() => handleCast("reject")}
           />
+          {gateNote !== null && <DisabledReason id={gateNoteId}>{gateNote}</DisabledReason>}
         </div>
       )}
 
@@ -309,6 +328,7 @@ function BallotCard({
       )}
 
       <p className="mt-5 border-t border-dashed border-bcc-border pt-4 font-serif text-sm leading-relaxed text-bcc-text-secondary">
+        {needed !== null && <>Your vote only counts if you have at least {needed} earned on BCC when voting ends. </>}
         The count stays hidden until BCC staff have decided. Voting ends by{" "}
         {formatAbsoluteUTC(state.expires_at)} at the latest.
       </p>
@@ -367,11 +387,13 @@ function ChoiceButton({
   label,
   active,
   disabled,
+  describedBy,
   onClick,
 }: {
   label: string;
   active: boolean;
   disabled: boolean;
+  describedBy: string | undefined;
   onClick: () => void;
 }) {
   return (
@@ -380,12 +402,13 @@ function ChoiceButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
+      aria-describedby={describedBy}
       className={
         "bcc-stencil border px-4 py-2.5 text-left text-[12px] tracking-[0.2em] transition motion-reduce:transition-none " +
         (active
           ? "border-safety text-bcc-text-safety"
           : disabled
-            ? "cursor-not-allowed border-bcc-border text-bcc-text-muted"
+            ? "cursor-not-allowed border-dashed border-bcc-border-strong text-bcc-text-secondary"
             : "border-bcc-border text-bcc-text hover:border-safety hover:text-bcc-text-safety")
       }
     >
@@ -410,16 +433,28 @@ const FORBIDDEN_REASON_COPY: Record<string, string> = {
     "This is your dispute, so you can't vote on it. Other members vote, and BCC staff confirm the result.",
   party_check_unavailable: "This dispute isn't accepting votes right now.",
   fraud_blocked: "Voting is temporarily unavailable for this account.",
+  dispute_resolved: "Voting on this dispute has ended.",
+  poll_closed: "Voting on this dispute has ended.",
 };
 
-function humanizeBallotError(err: unknown): string {
+const NOT_ELIGIBLE = "You're not eligible to vote on this dispute.";
+
+/** The line for a reason, before a click and after one. Null for a reason without words. */
+function ballotReasonCopy(
+  reason: unknown,
+  source: PointsSource | null | undefined,
+  hasVoted: boolean,
+): string | null {
+  if (reason === "points_required") {
+    const goal = hasVoted ? "change your vote" : "vote on disputes";
+    return pointsNeeded((points) => `You need ${points} earned on BCC to ${goal}.`, source);
+  }
+  return typeof reason === "string" ? (FORBIDDEN_REASON_COPY[reason] ?? null) : null;
+}
+
+function humanizeBallotError(err: unknown, hasVoted: boolean): string {
   if (isCode(err, "bcc_dispute_vote_forbidden") && err instanceof BccApiError) {
-    const reason = err.data?.["reason"];
-    if (typeof reason === "string") {
-      const copy = FORBIDDEN_REASON_COPY[reason];
-      if (copy !== undefined) return copy;
-    }
-    return "You're not eligible to vote on this dispute.";
+    return ballotReasonCopy(err.data?.["reason"], err.data, hasVoted) ?? NOT_ELIGIBLE;
   }
   return humanizeCode(
     err,
@@ -433,6 +468,7 @@ function humanizeBallotError(err: unknown): string {
         "No active ballot to act on. Refresh and try again.",
       bcc_dispute_vote_closed:
         "Voting ended before your vote was saved.",
+      bcc_unavailable: "We couldn't check this right now. Please try again.",
       rate_limited: "Too fast — wait a few seconds and try again.",
       bcc_rate_limited: "Too fast — wait a few seconds and try again.",
     },

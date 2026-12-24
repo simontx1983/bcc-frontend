@@ -50,6 +50,7 @@ import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/compo
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { humanizeCode } from "@/lib/api/errors";
 import { removeReview } from "@/lib/api/posts-endpoints";
+import type { PointsPermissionEntry } from "@/lib/api/types";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
@@ -95,6 +96,8 @@ interface ReviewCalloutProps {
    * at view-model assembly time. Null when allowed.
    */
   unlockHint: string | null;
+  /** `permissions.can_review_caution`, passed on to the form. Absent = not asked. */
+  cautionPermission?: PointsPermissionEntry | null | undefined;
   hasReviewed: boolean;
   viewerAuthed: boolean;
 }
@@ -104,6 +107,7 @@ export function ReviewCallout({
   pageName,
   canReview,
   unlockHint,
+  cautionPermission,
   hasReviewed,
   viewerAuthed,
 }: ReviewCalloutProps) {
@@ -292,6 +296,7 @@ export function ReviewCallout({
             ? { reviewTargetId: target.pageId }
             : { reviewTargetUserId: target.userId })}
           reviewTargetName={pageName}
+          cautionPermission={cautionPermission}
           onClose={() => {
             setOpen(false);
             router.refresh();

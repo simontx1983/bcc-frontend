@@ -47,7 +47,7 @@
  * FeedRankingService hydration. No optimistic insert.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { counterToneClass } from "@/lib/counter-tone";
@@ -69,9 +69,10 @@ import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import { Spinner } from "@/components/ui/Spinner";
 import { buttonRoleClass } from "@/components/ui/button-roles";
-import { humanizeReviewError } from "@/components/composer/review-error-copy";
+import { cautionChoice, humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
 import { imageAccept } from "@/lib/images/prepare-image";
 import {
@@ -79,6 +80,7 @@ import {
   REVIEW_BODY_MAX_LENGTH,
   STATUS_POST_MAX_LENGTH,
   type HallFeedChannel,
+  type PointsPermissionEntry,
   type ReputationTier,
   type GroupPostVisibility,
   type ReviewGrade,
@@ -125,6 +127,8 @@ export interface ComposerProps {
   reviewTargetUserId?: number;
   /** Required for review mode — the name shown in the "Reviewing @x" header. */
   reviewTargetName?: string;
+  /** Review mode: `permissions.can_review_caution` of the target's card. Absent = not asked. */
+  cautionPermission?: PointsPermissionEntry | null | undefined;
   /** "inline" embeds in the page; "modal" wraps in a fixed-position overlay with backdrop + close. */
   variant?: ComposerVariant;
   /** Called on dismiss + on success. Required when variant === "modal"; inline callers pass it when they're hosting the composer inside their own Dialog (e.g. the New Post modal — see NewPostTrigger). */
@@ -241,6 +245,7 @@ export function Composer({
   reviewTargetId,
   reviewTargetUserId,
   reviewTargetName,
+  cautionPermission,
   variant = "inline",
   onClose,
   startExpanded,
@@ -322,6 +327,7 @@ export function Composer({
       reviewTargetId={reviewAvailable && hasEntityTarget ? reviewTargetId : undefined}
       reviewTargetUserId={reviewAvailable && hasMemberTarget ? reviewTargetUserId : undefined}
       reviewTargetName={reviewAvailable ? reviewTargetName : undefined}
+      cautionPermission={cautionPermission}
       reviewAvailable={reviewAvailable}
     />
   );
@@ -1095,6 +1101,7 @@ interface ModalCoreProps {
   reviewTargetId: number | undefined;
   reviewTargetUserId: number | undefined;
   reviewTargetName: string | undefined;
+  cautionPermission: PointsPermissionEntry | null | undefined;
   reviewAvailable: boolean;
   onSubmitSuccess: (() => void) | undefined;
   /** Whether the active form holds a draft (see ModalComposerShell). */
@@ -1106,6 +1113,7 @@ function ModalCore({
   reviewTargetId,
   reviewTargetUserId,
   reviewTargetName,
+  cautionPermission,
   reviewAvailable,
   onSubmitSuccess,
   onDraftChange,
@@ -1164,6 +1172,7 @@ function ModalCore({
         <ReviewForm
           target={reviewTarget}
           targetName={reviewTargetName ?? ""}
+          cautionPermission={cautionPermission}
           onSubmitSuccess={onSubmitSuccess}
           onDraftChange={reportDraft}
         />
@@ -1389,11 +1398,13 @@ type ReviewTarget =
 function ReviewForm({
   target,
   targetName,
+  cautionPermission,
   onSubmitSuccess,
   onDraftChange,
 }: {
   target: ReviewTarget;
   targetName: string;
+  cautionPermission: PointsPermissionEntry | null | undefined;
   onSubmitSuccess: (() => void) | undefined;
   onDraftChange: (hasDraft: boolean) => void;
 }) {
@@ -1412,6 +1423,8 @@ function ReviewForm({
   const targetReady =
     target.kind === "entity" ? target.pageId > 0 : target.userId > 0;
   const canSubmit = grade !== null && !isEmpty && !overCap && !pending && targetReady;
+  const caution = cautionChoice(cautionPermission);
+  const cautionNoteId = useId();
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1477,21 +1490,28 @@ function ReviewForm({
         <div className="grid gap-2 md:grid-cols-3">
           {REVIEW_GRADE_OPTIONS.map((opt) => {
             const active = grade === opt.key;
+            const locked = opt.key === "caution" && caution.locked;
             return (
               <button
                 key={opt.key}
                 type="button"
                 onClick={() => setGrade(opt.key)}
                 aria-pressed={active}
+                disabled={locked}
+                aria-describedby={opt.key === "caution" && caution.note !== null ? cautionNoteId : undefined}
                 className={
                   "rounded-bcc-md border px-3 py-3 text-left transition " +
                   (active
                     ? "border-[var(--bcc-accent-indicator)] bg-bcc-surface-hover"
-                    : "border-bcc-border bg-bcc-surface-hover hover:border-bcc-border-strong")
+                    : locked
+                      ? "cursor-not-allowed border-dashed border-bcc-border-strong"
+                      : "border-bcc-border bg-bcc-surface-hover hover:border-bcc-border-strong")
                 }
                 style={active ? { boxShadow: `inset 0 -3px 0 ${opt.mark}` } : {}}
               >
-                <span className="bcc-stencil flex items-center gap-2 text-[12px] tracking-[0.2em] text-bcc-text">
+                <span
+                  className={`bcc-stencil flex items-center gap-2 text-[12px] tracking-[0.2em] ${locked ? "text-bcc-text-secondary" : "text-bcc-text"}`}
+                >
                   <span
                     aria-hidden
                     className="inline-block h-2 w-2 shrink-0 rounded-full"
@@ -1506,6 +1526,7 @@ function ReviewForm({
             );
           })}
         </div>
+        {caution.note !== null && <DisabledReason id={cautionNoteId}>{caution.note}</DisabledReason>}
       </fieldset>
 
       <div>

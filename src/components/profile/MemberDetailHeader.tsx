@@ -211,6 +211,7 @@ function VisitorActions({
           pageName={name}
           canReview={isAllowed(profile.card.permissions, "can_review")}
           unlockHint={unlockHint(profile.card.permissions, "can_review")}
+          cautionPermission={profile.card.permissions?.can_review_caution}
           hasReviewed={profile.card.viewer_has_reviewed}
           viewerAuthed
         />
