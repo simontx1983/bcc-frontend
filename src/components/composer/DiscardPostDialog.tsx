@@ -12,7 +12,7 @@ export function DiscardPostDialog({ onDiscard, onKeep }: { onDiscard: () => void
   return (
     <ConfirmDialog
       title="Discard this post?"
-      body="What you've written and any photo or GIF you attached will be lost."
+      body="Discard this post? What you've written and any photo or GIF you attached will be lost."
       confirmLabel="DISCARD"
       cancelLabel="KEEP EDITING"
       pending={false}

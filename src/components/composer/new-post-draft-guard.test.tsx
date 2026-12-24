@@ -167,7 +167,7 @@ describe("New Post dialog — draft guard", () => {
       fireEvent.click(within(discardDialog() as HTMLElement).getByRole("button", { name }));
     type(textarea, "half a thought");
     fireEvent.click(x);
-    expect(discardDialog()).toHaveTextContent("What you've written and any photo or GIF you attached will be lost.");
+    expect(discardDialog()).toHaveTextContent("Discard this post? What you've written and any photo or GIF you attached will be lost.");
     answer("KEEP EDITING");
     expect(discardDialog()).toBeNull();
     fireEvent.click(x);

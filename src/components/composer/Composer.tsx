@@ -367,7 +367,7 @@ function ModalComposerShell({
       {confirmingDiscard && (
         <ConfirmDialog
           title="Discard this post?"
-          body="What you've written will be lost."
+          body="Discard this post? What you've written will be lost."
           confirmLabel="DISCARD"
           cancelLabel="KEEP EDITING"
           pending={false}
