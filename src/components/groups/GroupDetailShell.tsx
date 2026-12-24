@@ -12,7 +12,8 @@
  *   1. FileRail      — top status strip (FLOOR // KIND  {SLUG}  ·  FILE / OPEN)
  *   2. DetailHeader  — avatar · the card's kind word · name · @slug · chips
  *                      (access, chain, verification) · membership actions ·
- *                      Share · the card's counts. An NFT collection shows
+ *                      Share · the card's counts. The access chip is for
+ *                      people who aren't members; an NFT collection shows
  *                      no access chip, @slug or counts here
  *   3. DetailBody    — GroupTabs (Stream / About / Members [+ a Hall's
  *                      Collections / Validators]) beside the side column
@@ -148,6 +149,11 @@ export function GroupDetailShell({
   // An NFT collection: the join box and "How joining works" say how to get
   // in, so no access word or chip repeats it, and its address isn't a name.
   const isCollection = group.type === "nft";
+  // The access chip says how to get in, so only to someone who isn't in: not
+  // signed in, not a member, or still waiting for an answer.
+  const showAccess = !isCollection && group.viewer_membership?.is_member !== true;
+  // No chip at all: no row either, or its margin would stay as a gap.
+  const hasChips = showAccess || chain !== null || group.verification !== null;
 
   return (
     <DetailPage>
@@ -171,13 +177,17 @@ export function GroupDetailShell({
         kindColor={COMMUNITY_COLOR}
         name={group.name}
         handle={isCollection ? "" : group.slug}
-        chips={
-          <>
-            {!isCollection && <Chip>{access}</Chip>}
-            {chain !== null && <Chip>{chain}</Chip>}
-            {group.verification !== null && <Chip verified>{group.verification.label}</Chip>}
-          </>
-        }
+        {...(hasChips
+          ? {
+              chips: (
+                <>
+                  {showAccess && <Chip>{access}</Chip>}
+                  {chain !== null && <Chip>{chain}</Chip>}
+                  {group.verification !== null && <Chip verified>{group.verification.label}</Chip>}
+                </>
+              ),
+            }
+          : {})}
         actions={actions}
         aside={membershipStrip}
         {...(showShare
