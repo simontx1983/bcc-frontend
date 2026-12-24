@@ -436,6 +436,9 @@ export function EntityProfile({
                     <div key={fact.label} className="contents">
                       <dt className="text-bcc-text-secondary">{fact.label}</dt>
                       <dd>{fact.value}</dd>
+                      {fact.note !== undefined && (
+                        <dd className="col-span-2 mb-1 text-[13px] leading-snug text-bcc-text-secondary">{fact.note}</dd>
+                      )}
                     </div>
                   ))}
                 </dl>

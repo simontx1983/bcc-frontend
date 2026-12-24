@@ -21,6 +21,7 @@ vi.mock("@/hooks/useAttestations", () => ({
   }),
   useRevokeAttestation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, variables: undefined }),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/profile/SlotHoldersPicker", () => ({ SlotHoldersPicker: () => null }));
 
 const { AttestationActionCluster } = await import("@/components/profile/AttestationActionCluster");

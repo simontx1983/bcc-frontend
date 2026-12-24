@@ -117,3 +117,22 @@ describe("3. a row without a card", () => {
     expect(within(cells[2] as HTMLElement).getByTestId("member-card")).toHaveTextContent("Cy");
   });
 });
+
+describe("a roster the viewer may not see", () => {
+  const closed = (type: string) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GroupMembersStrip group={{ ...GROUP, type, member_count: 12, members_visible: false } as GroupDetailResponse} />
+      </QueryClientProvider>,
+    );
+    return document.body.textContent;
+  };
+  it("an NFT collection says how many members it has and who sees them", () => {
+    expect(closed("nft")).toBe("12 members. Only members see who’s in.");
+  });
+  it.each(["user", "validator"])("any other closed group (%s) says the roster is private, without a number", (type) => {
+    const text = closed(type);
+    expect(text).toContain("This roster is private to members.");
+    expect(text).not.toMatch(/12|Only members see/);
+  });
+});

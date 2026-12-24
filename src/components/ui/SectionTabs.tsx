@@ -34,8 +34,7 @@
  * Active = exact pathname match, so `/explore` is not also active on
  * `/explore/projects`. Tabs keyed by a query (Communities ▸ All · My
  * communities, `/communities?mine=1`) can't be told apart by pathname, so
- * their page passes `current`: the href of the tab it is showing. So does
- * a page under a tab (NFT Collections ▸ Groups, /explore/creators/groups).
+ * their page passes `current`: the href of the tab it is showing.
  */
 
 import type { Route } from "next";

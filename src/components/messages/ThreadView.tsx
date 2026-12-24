@@ -27,6 +27,14 @@
  * reader scrolls back to the bottom. No count: it says there is something
  * new, not how much.
  *
+ * "Load earlier messages" puts older messages in above. The message
+ * the reader was looking at stays where it is on the screen, the button
+ * keeps the focus, and nothing is loaded without a press. No line says that
+ * the conversation begins here: the server can't promise it.
+ *
+ * A line with the day stands above the first message of each day, because
+ * the bubbles only carry the time.
+ *
  * F-319 (M-me1): a long unbroken string (a hash, an address, a URL) ran
  * out of the bubble. `break-words` only breaks a word that can't fit on a
  * line of its own, and the flex column it sits in wouldn't shrink below
@@ -43,12 +51,22 @@
  * a blocked sender's (they render collapsed) or inline notices.
  */
 
-import { memo, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  Fragment,
+  memo,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import { Avatar } from "@/components/identity/Avatar";
 import { stripHtml } from "@/components/messages/strip-html";
 import { BottomSlot } from "@/components/ui/BottomSlot";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useRevealBlockedMessages } from "@/hooks/useRevealBlockedMessages";
@@ -58,6 +76,12 @@ import {
   type MessageItem,
   type MessageUserMini,
 } from "@/lib/api/types";
+import {
+  distanceToBottom,
+  findScrollAncestor,
+  readScrollTop,
+  setScrollTop,
+} from "@/lib/dom/scroll-ancestor";
 
 interface ThreadViewProps {
   conversationId: number;
@@ -69,6 +93,11 @@ interface ThreadViewProps {
    * the fold. Falls back to the end of the thread.
    */
   bottomAnchorRef?: RefObject<HTMLElement | null>;
+  /** There are older messages than the ones in `items`. */
+  hasEarlier?: boolean;
+  onLoadEarlier?: () => void;
+  isLoadingEarlier?: boolean;
+  earlierFailed?: boolean;
 }
 
 type ThreadSegment =
@@ -97,13 +126,16 @@ function segmentThread(items: readonly MessageItem[]): ThreadSegment[] {
 /** Within this many px of the bottom counts as "reading the latest". */
 const NEAR_BOTTOM_PX = 240;
 
-function isNearPageBottom(): boolean {
-  if (typeof window === "undefined") return true;
-  const doc = document.documentElement;
-  return doc.scrollHeight - (window.scrollY + window.innerHeight) < NEAR_BOTTOM_PX;
-}
-
-export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }: ThreadViewProps) {
+export function ThreadView({
+  conversationId,
+  items,
+  viewerId,
+  bottomAnchorRef,
+  hasEarlier = false,
+  onLoadEarlier,
+  isLoadingEarlier = false,
+  earlierFailed = false,
+}: ThreadViewProps) {
   const reducedMotion = usePrefersReducedMotion();
   const endRef = useRef<HTMLDivElement | null>(null);
   const prevLastIdRef = useRef<number | null>(null);
@@ -112,18 +144,21 @@ export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }:
   // Where the reader was BEFORE new messages rendered: measured on scroll,
   // because by the time the effect below runs the page has already grown.
   // L-me3: what's new from someone else, announced once per arrival.
+  const [earlierLoaded, setEarlierLoaded] = useState(0);
   const [arrival, setArrival] = useState<{ seq: number; text: string } | null>(null);
   const arrivalSeq = useRef(0);
-  const seenIdsRef = useRef<Set<number> | null>(null);
+  const newestSeenRef = useRef<number | null>(null);
   useEffect(() => {
-    if (seenIdsRef.current === null) {
+    const newest = Math.max(0, ...items.map((m) => m.id));
+    if (newestSeenRef.current === null) {
       // What the thread opened with is already on screen, not news.
-      seenIdsRef.current = new Set(items.map((m) => m.id));
+      newestSeenRef.current = newest;
       return;
     }
-    const seen = seenIdsRef.current;
-    const fresh = items.filter((m) => !seen.has(m.id));
-    for (const m of fresh) seen.add(m.id);
+    // By id, so the older messages somebody loads are not news either.
+    const seen = newestSeenRef.current;
+    const fresh = items.filter((m) => m.id > seen);
+    newestSeenRef.current = Math.max(seen, newest);
     const fromOthers = fresh.filter(
       (m) => !m.is_inline_notice && !m.sender_blocked_by_viewer && !isMine(m, viewerId),
     );
@@ -143,20 +178,71 @@ export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }:
       {arrival !== null && <span key={arrival.seq}>{arrival.text}</span>}
     </p>
   );
+  const earlierAnnouncer = (
+    <p aria-live="polite" aria-atomic="true" className="sr-only">
+      {earlierLoaded > 0 && <span key={earlierLoaded}>Earlier messages loaded.</span>}
+    </p>
+  );
 
   const nearBottomRef = useRef(true);
   // F-319: a message arrived while the reader was up in history.
   const [hasUnseen, setHasUnseen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const isEmpty = items.length === 0;
   useEffect(() => {
+    // The middle column scrolls, not the window.
+    const scroller = findScrollAncestor(containerRef.current);
     const onScroll = () => {
-      const near = isNearPageBottom();
+      const near = distanceToBottom(scroller) < NEAR_BOTTOM_PX;
       nearBottomRef.current = near;
       if (near) setHasUnseen(false);
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
+    // The first message puts the container on the page.
+  }, [isEmpty]);
+
+  // Older messages go in ABOVE the ones on screen. Move the scroll position
+  // along by the height they take, before the browser paints.
+  const firstRef = useRef<{ messageId: number; rowId: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const messageId = items[0]?.id;
+    const firstSegment = segments[0];
+    if (container === null || messageId === undefined || firstSegment === undefined) {
+      firstRef.current = null;
+      return;
+    }
+    const topOf = (rowId: number): number | null => {
+      const row = container.querySelector(`[data-row-id="${rowId}"]`);
+      if (row === null) return null;
+      return row.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    };
+    const before = firstRef.current;
+    if (before !== null && messageId < before.messageId) {
+      const top = topOf(before.rowId);
+      if (top !== null) {
+        const scroller = findScrollAncestor(container);
+        setScrollTop(scroller, readScrollTop(scroller) + top - before.top);
+        setEarlierLoaded((n) => n + 1);
+      }
+    }
+    const rowId = rowIdOf(firstSegment);
+    firstRef.current = { messageId, rowId, top: topOf(rowId) ?? 0 };
+  }, [items, segments]);
+
+  // The button goes away after the last part. Whoever pressed it with the
+  // keyboard keeps their place in the thread instead of landing on <body>.
+  const earlierButtonRef = useRef<HTMLButtonElement | null>(null);
+  const showEarlier = hasEarlier && onLoadEarlier !== undefined;
+  const earlierHadFocusRef = useRef(false);
+  useEffect(() => {
+    if (!showEarlier && earlierHadFocusRef.current && document.activeElement === document.body) {
+      containerRef.current?.focus({ preventScroll: true });
+    }
+    earlierHadFocusRef.current =
+      showEarlier && document.activeElement === earlierButtonRef.current;
+  });
 
   // Bring the newest message into view — together with the composer
   // below it (bottomAnchorRef), not just the last bubble, which used to
@@ -203,7 +289,7 @@ export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }:
     target?.focus({ preventScroll: true });
   };
 
-  if (items.length === 0) {
+  if (isEmpty) {
     return (
       <>
         {announcer}
@@ -217,37 +303,58 @@ export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }:
   return (
     <>
       {announcer}
+      {earlierAnnouncer}
       <div
         ref={containerRef}
         tabIndex={-1}
-        className="flex flex-col gap-3 focus:outline-none"
+        // The browser's own scroll anchoring would move the page a second
+        // time when older messages go in.
+        className="flex flex-col gap-3 [overflow-anchor:none] focus:outline-none"
       >
-        {segments.map((seg) => {
-          if (seg.kind === "blocked") {
-            // Keyed on the run's first message so reveal state survives a
-            // refetch that appends to the same run.
-            return (
-              <BlockedRun
-                key={`blocked-${seg.msgs[0]?.id ?? 0}`}
-                conversationId={conversationId}
-                msgs={seg.msgs}
-                viewerId={viewerId}
-              />
-            );
-          }
-          const msg = seg.msg;
-          if (msg.is_inline_notice) {
-            return (
-              <p
-                key={msg.id}
-                className="bcc-mono mx-auto text-center text-[10px] tracking-[0.18em] text-bcc-text-secondary"
-              >
-                {stripHtml(msg.body)}
+        {showEarlier && (
+          <div className="mb-3 flex flex-col items-center gap-2">
+            {earlierFailed && !isLoadingEarlier && (
+              <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
+                Couldn&apos;t load earlier messages. Try again in a moment.
               </p>
-            );
-          }
+            )}
+            <button
+              ref={earlierButtonRef}
+              type="button"
+              onClick={onLoadEarlier}
+              // Not `disabled`, which would drop the keyboard's place.
+              aria-disabled={isLoadingEarlier}
+              className={buttonRoleClass("quiet", isLoadingEarlier)}
+            >
+              {isLoadingEarlier ? "Loading…" : "Load earlier messages"}
+            </button>
+          </div>
+        )}
+        {segments.map((seg, index) => {
+          const first = seg.kind === "blocked" ? seg.msgs[0] : seg.msg;
+          if (first === undefined) return null;
+          const previous = segments[index - 1];
+          const day = dayOf(first.posted_at);
+          const showDay = day !== "" && (previous === undefined || dayOf(lastOf(previous)?.posted_at ?? "") !== day);
           return (
-            <Bubble key={msg.id} msg={msg} isMine={isMine(msg, viewerId)} />
+            <Fragment key={`${seg.kind}-${rowIdOf(seg)}`}>
+              {showDay && <DayLine iso={first.posted_at} />}
+              <div data-row-id={rowIdOf(seg)}>
+                {seg.kind === "blocked" ? (
+                  <BlockedRun
+                    conversationId={conversationId}
+                    msgs={seg.msgs}
+                    viewerId={viewerId}
+                  />
+                ) : seg.msg.is_inline_notice ? (
+                  <p className="bcc-mono mx-auto text-center text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+                    {stripHtml(seg.msg.body)}
+                  </p>
+                ) : (
+                  <Bubble msg={seg.msg} isMine={isMine(seg.msg, viewerId)} />
+                )}
+              </div>
+            </Fragment>
           );
         })}
         <div ref={endRef} aria-hidden />
@@ -272,6 +379,46 @@ export function ThreadView({ conversationId, items, viewerId, bottomAnchorRef }:
       )}
     </>
   );
+}
+
+function lastOf(segment: ThreadSegment): MessageItem | undefined {
+  return segment.kind === "blocked" ? segment.msgs[segment.msgs.length - 1] : segment.msg;
+}
+
+/**
+ * A row goes by its LAST message. Older messages can join a blocked run at
+ * the top, and what was revealed there has to stay revealed.
+ */
+function rowIdOf(segment: ThreadSegment): number {
+  return lastOf(segment)?.id ?? 0;
+}
+
+/** The reader's own calendar day, or "" when there is no usable date. */
+function dayOf(iso: string): string {
+  const ts = Date.parse(iso);
+  return Number.isNaN(ts) ? "" : new Date(ts).toDateString();
+}
+
+function DayLine({ iso }: { iso: string }) {
+  return (
+    <p className="bcc-mono mt-3 text-center text-[11px] text-bcc-text-secondary">
+      <time dateTime={iso}>{formatDay(iso)}</time>
+    </p>
+  );
+}
+
+function formatDay(iso: string): string {
+  const date = new Date(Date.parse(iso));
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return "Today";
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  });
 }
 
 function isMine(msg: MessageItem, viewerId: number | null): boolean {

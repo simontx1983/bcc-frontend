@@ -69,6 +69,8 @@ const MEMBERS = `${APP}/members/page.tsx`;
 const EXPLORE_KIND = `${APP}/explore/KindDirectoryPage.tsx`;
 const EXPLORE = `${APP}/explore/ValidatorDirectoryPage.tsx`;
 const MENTORS = `${APP}/members/mentors/page.tsx`;
+// Explore ▸ Chain Halls and the other group tabs.
+const EXPLORE_GROUPS = `${APP}/explore/ExploreGroupListPage.tsx`;
 const MESSAGES = `${APP}/messages/page.tsx`;
 const MESSAGES_NEW = `${APP}/messages/new/page.tsx`;
 const MESSAGES_ID = `${APP}/messages/[id]/page.tsx`;
@@ -293,6 +295,15 @@ for (const site of CALL_SITES) {
     });
   });
 }
+
+describe("on a phone, Explore and Members open with their title", () => {
+  // At 375px the rail's two labels wrap to two lines that repeat the title.
+  it.each([EXPLORE, EXPLORE_KIND, EXPLORE_GROUPS, MEMBERS, MENTORS])("%s hides the rail, and only the rail", (file) => {
+    const src = read(file);
+    expect(src).toMatch(/<div className="max-sm:hidden">\s*<RouteRail [^\n]*\/>\s*<\/div>\s*<SectionHeader/);
+    expect(src.match(/max-sm:hidden/g)).toHaveLength(1);
+  });
+});
 
 describe("the extraction is complete", () => {
   it("no rail markup survives outside RouteRail and FileRail", () => {

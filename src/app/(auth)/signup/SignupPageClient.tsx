@@ -18,7 +18,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { AuthCard, AuthDivider, SSOButton } from "@/components/auth/AuthCard";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
@@ -29,7 +29,9 @@ import { signup } from "@/lib/api/auth-endpoints";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
 import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
+import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
+import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Email, password, and handle are all required.",
@@ -43,6 +45,23 @@ const ERROR_COPY: Record<string, string> = {
   [NETWORK_ERROR_CODE]: NETWORK_ERROR_COPY,
 };
 
+/**
+ * What the wallet path treats as a malformed email (F-263 M23). The
+ * browser's own type="email" check, plus a dot in the domain: the browser
+ * accepts "a@b", but the server's address check (WordPress is_email)
+ * rejects it, and the sign-up would fail after the wallet was asked.
+ */
+function isMalformedEmail(input: HTMLInputElement): boolean {
+  const value = input.value.trim();
+  if (value === "") return false;
+  if (input.validity.typeMismatch) return true;
+  const domain = value.slice(value.lastIndexOf("@") + 1);
+  return !domain.includes(".");
+}
+
+/** Why the wallet button is held: shown above it, and read out on leaving the email field. */
+const WALLET_EMAIL_HOLD_COPY = "Fix the email above, or clear it, to sign up with a wallet.";
+
 /** Refusals about the handle alone: shown on the handle field, not in the form-level message. */
 const HANDLE_CODES = new Set(["bcc_invalid_handle", "bcc_handle_reserved"]);
 
@@ -54,6 +73,20 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
   const router = useRouter();
 
   const [email, setEmail]             = useState("");
+  /** See isMalformedEmail: holds the wallet button (F-263 M23). */
+  const [emailMalformed, setEmailMalformed] = useState(false);
+  /**
+   * WALLET_EMAIL_HOLD_COPY, read out once on leaving the field: the visible
+   * line changes far below it, and Tab skips the held button. Not on every
+   * keystroke, like handleAnnouncement.
+   */
+  const [emailAnnouncement, setEmailAnnouncement] = useState("");
+  /**
+   * The email the wallet sign-up was sent with. Signing in is a second step
+   * that can be retried later, and the field can be edited in between; the
+   * code went to this address, whatever the field says by then.
+   */
+  const walletSignupEmail = useRef("");
   const [password, setPassword]       = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [handle, setHandle]           = useState("");
@@ -185,12 +218,16 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
+              setEmailMalformed(isMalformedEmail(e.target));
+              setEmailAnnouncement("");
               setConflict(false);
             }}
+            onBlur={() => { setEmailAnnouncement(emailMalformed ? WALLET_EMAIL_HOLD_COPY : ""); }}
             aria-invalid={conflict || undefined}
             aria-describedby={conflict ? ERROR_ID : undefined}
             className="bcc-auth-input"
           />
+          <span role="status" className="sr-only">{emailAnnouncement}</span>
         </div>
 
         <div className="bcc-auth-field">
@@ -248,6 +285,8 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
               minLength={3}
               maxLength={20}
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="your-handle"
               value={handle}
               onChange={(e) => {
@@ -316,20 +355,40 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
       <AuthDivider />
 
       <div className="bcc-auth-field">
+        {/* F-263 (M23): an email typed above used to be dropped by the
+            wallet path without a word. It now goes with the sign-up, and
+            onboarding's "Secure your account" step picks it up (the
+            server mails a code to it), as /login's wallet prompt does.
+            A malformed one holds the wallet button rather than failing
+            the sign-up on the server. */}
         <p className="bcc-auth-hint" style={{ marginBottom: "8px" }}>
-          Pick a handle above, then sign up with a wallet instead of a password.
+          {emailMalformed
+            ? WALLET_EMAIL_HOLD_COPY
+            : "Pick a handle above, then sign up with a wallet instead of a password. An email typed above becomes your recovery email once you confirm it."}
         </p>
         <WalletAuthButton
           mode="signup"
           handle={handle}
           {...(displayName.trim() !== "" ? { displayName } : {})}
-          disabled={!handleValid || submitting}
-          onStart={() => { captureAnalyticsEvent("signup_started", { method: "wallet" }); }}
+          {...(email.trim() !== "" ? { email: email.trim() } : {})}
+          disabled={!handleValid || submitting || emailMalformed}
+          onStart={() => {
+            walletSignupEmail.current = email.trim();
+            captureAnalyticsEvent("signup_started", { method: "wallet" });
+          }}
           onSuccess={() => {
             // The account now exists. /signup is allowed, but the event
             // is owed to the next pageview like every other method.
             noteSignupCompleted("wallet");
-            router.replace("/onboarding");
+            const sentEmail = walletSignupEmail.current;
+            void (async () => {
+              // Keyed to the NEW account, read from its session; only on
+              // success, since a failed sign-up mailed nothing.
+              if (sentEmail !== "") {
+                writePendingRecoveryEmail(sentEmail, await newAccountScope());
+              }
+              router.replace("/onboarding");
+            })();
           }}
         />
       </div>

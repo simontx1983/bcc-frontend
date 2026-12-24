@@ -66,14 +66,29 @@ export interface FeedViewProps {
   isAuthenticated: boolean;
 }
 
+/**
+ * The tab the viewer last chose. Opening a post unmounts this view, so its
+ * own state can't carry the tab back. Module-level for the same reason as
+ * the `positions` map in useScrollRestoration, which puts the scroll back:
+ * a place in one tab's list means nothing in another's. Both end with a
+ * page load, and signing out is one. Written only by a tap, never on the
+ * server.
+ */
+let chosenScope: FeedScope = "for_you";
+
 export function FeedView({ isAuthenticated }: FeedViewProps) {
-  const [scope, setScope] = useState<FeedScope>("for_you");
+  const [scope, setScope] = useState<FeedScope>(chosenScope);
+
+  const chooseScope = useCallback((next: FeedScope) => {
+    chosenScope = next;
+    setScope(next);
+  }, []);
 
   return (
     <section className="mx-auto w-full max-w-3xl px-2 sm:px-3">
       {isAuthenticated ? (
         <>
-          <FeedTabs active={scope} onChange={setScope} />
+          <FeedTabs active={scope} onChange={chooseScope} />
           <AuthedFeed scope={scope} />
         </>
       ) : (

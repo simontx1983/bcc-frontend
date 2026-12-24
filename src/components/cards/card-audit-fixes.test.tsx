@@ -5,7 +5,7 @@
  *    hit-test a turned-over, tilted card, so the first click on "Front"
  *    often landed on the outer frame);
  *  - the back's title is the front's word (HOLDER GROUP, CHAIN HALL, ...);
- *  - "Requires 1 NFT" is said exactly once on a back: by the standing strip
+ *  - "Own 1 NFT to join" is said exactly once on a back: by the standing strip
  *    when it leads there, by the collection block when it does not.
  */
 
@@ -182,38 +182,40 @@ describe("hover tilt: a mouse on the front only", () => {
 });
 
 describe("a community card's back", () => {
-  it("the title is the front's word, not the bare kind", () => {
+  it("the title is the front's word, not the bare kind: NFT COLLECTION, whatever the server's kicker", () => {
     render(<CardFactory card={nftCard()} />);
     const frontWord = front().querySelector(".bcc-stencil")?.textContent ?? "";
     const backWord = back().querySelector(".bcc-stencil")?.textContent ?? "";
-    expect(frontWord.trim().toUpperCase()).toBe("HOLDER GROUP");
-    expect(backWord.trim().toUpperCase()).toBe("HOLDER GROUP");
+    expect(frontWord.trim().toUpperCase()).toBe("NFT COLLECTION");
+    expect(backWord.trim().toUpperCase()).toBe("NFT COLLECTION");
   });
 
   it("without a kicker the back still says community, as the front does", () => {
-    render(<CardFactory card={{ ...nftCard(), kicker: "" } as Card} />);
+    const card = nftCard();
+    const dossier = { ...card.community_dossier, type: "user", collection_stats: null } as Card["community_dossier"];
+    render(<CardFactory card={{ ...card, kicker: "", community_dossier: dossier } as Card} />);
     expect((back().querySelector(".bcc-stencil")?.textContent ?? "").trim().toLowerCase()).toBe("community");
   });
 
-  it('says "Requires 1 NFT" once on the back, in the strip, when the strip leads with it', () => {
+  it('says "Own 1 NFT to join" once on the back, in the strip, when the strip leads with it', () => {
     render(<CardFactory card={nftCard()} />);
-    expect(within(back()).getAllByText("Requires 1 NFT")).toHaveLength(1);
-    expect(back().querySelector(".bcc-card-standing")?.textContent).toContain("Requires 1 NFT");
+    expect(within(back()).getAllByText("Own 1 NFT to join")).toHaveLength(1);
+    expect(back().querySelector(".bcc-card-standing")?.textContent).toContain("Own 1 NFT to join");
   });
 
   it('says it once, in the collection block, when an alarm takes the strip', () => {
     render(<CardFactory card={{ ...nftCard(), flags: ["suspended"] } as Card} />);
     const strip = back().querySelector(".bcc-card-standing");
     expect(strip?.textContent).toContain("Suspended");
-    expect(strip?.textContent).not.toContain("Requires 1 NFT");
-    expect(within(back()).getAllByText("Requires 1 NFT")).toHaveLength(1);
+    expect(strip?.textContent).not.toContain("Own 1 NFT to join");
+    expect(within(back()).getAllByText("Own 1 NFT to join")).toHaveLength(1);
   });
 
   it('says it once, in the collection block, to a member (the strip shows no barrier to one)', () => {
     const card = nftCard();
     const dossier = { ...card.community_dossier, viewer_is_member: true } as Card["community_dossier"];
     render(<CardFactory card={{ ...card, community_dossier: dossier } as Card} />);
-    expect(back().querySelector(".bcc-card-standing")?.textContent).not.toContain("Requires 1 NFT");
-    expect(within(back()).getAllByText("Requires 1 NFT")).toHaveLength(1);
+    expect(back().querySelector(".bcc-card-standing")?.textContent).not.toContain("Own 1 NFT to join");
+    expect(within(back()).getAllByText("Own 1 NFT to join")).toHaveLength(1);
   });
 });

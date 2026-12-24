@@ -45,13 +45,14 @@
  *      server's slot_holders[] + remembers the original cast request.
  *   2. User clicks Release on row X.
  *   3. revokeAttestation(X) fires. Row dims while pending; error
- *      surfaces inline below the row on failure.
- *   4. On revoke success, the cluster's onRetry callback fires the
- *      original cast (now with a free slot). Loading copy switches
- *      to a quiet "Adding…" state on the row.
- *   5. On retry success the picker dismisses. The cluster surfaces
- *      the new cast state via its normal viewer_attestation prop
- *      flow — no toast, no celebration, no flicker.
+ *      surfaces inline below the row on failure, and every row can be
+ *      used again.
+ *   4. On revoke success the cluster fires the original cast (now with
+ *      a free slot). Loading copy switches to a quiet "Adding…" state
+ *      on the row. If it fails, the row says that the release worked
+ *      and the backing didn't, and its button sends only the cast.
+ *   5. On success the picker dismisses. The cluster refreshes the page,
+ *      which carries the new state — no toast, no celebration.
  *
  * Shell: the shared `Dialog` primitive, which supplies the portal,
  * z-[550] layering, focus trap, focus return, scroll lock and
@@ -61,6 +62,7 @@
  * @see SLOT_HOLDERS_PICKER_INVARIANTS in docs/trust-attestation-layer.md
  */
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Dialog } from "@/components/ui/Dialog";
 import { humanizeCode } from "@/lib/api/errors";
 import type { BccApiError, SlotHolder } from "@/lib/api/types";
@@ -89,11 +91,19 @@ export interface SlotHoldersPickerProps {
    */
   retryingCast: boolean;
   /**
-   * Latest BccApiError from either the revoke or the retry-cast.
-   * Renders below the row that was being released so the operator
-   * sees the failure in context.
+   * A release that failed (nothing changed), or a limit still reached after
+   * one. Shown below the row `errorHolderId`, or above the list when that
+   * row is gone (null).
    */
   error: BccApiError | null;
+  errorHolderId: number | null;
+  /**
+   * The release worked, but the new backing didn't: the row says both, and
+   * its button now only sends the new backing (`onRetryCast`). The other
+   * rows are held, because a place is already free.
+   */
+  released: { holderId: number; message: string } | null;
+  onRetryCast: () => Promise<void> | void;
   onDismiss: () => void;
 }
 
@@ -105,6 +115,9 @@ export function SlotHoldersPicker({
   releasingHolderId,
   retryingCast,
   error,
+  errorHolderId,
+  released,
+  onRetryCast,
   onDismiss,
 }: SlotHoldersPickerProps) {
   if (!open) {
@@ -146,6 +159,12 @@ export function SlotHoldersPicker({
         </p>
       </header>
 
+      {errorText !== null && errorHolderId === null && (
+        <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
+          {errorText}
+        </p>
+      )}
+
       {holders.length === 0 ? (
         <p className="bcc-mono py-6 text-center text-bcc-text-secondary">
           No active commitments to show. Try again.
@@ -160,14 +179,20 @@ export function SlotHoldersPicker({
               isRetryingCast={retryingCast && releasingHolderId === holder.id}
               disabled={
                 (releasingHolderId !== null && releasingHolderId !== holder.id) ||
-                (retryingCast && releasingHolderId !== holder.id)
+                (retryingCast && releasingHolderId !== holder.id) ||
+                (released !== null && released.holderId !== holder.id)
               }
+              isReleased={released?.holderId === holder.id}
               errorText={
-                errorText !== null && releasingHolderId === holder.id
-                  ? errorText
-                  : null
+                released?.holderId === holder.id
+                  ? released.message
+                  : errorText !== null && errorHolderId === holder.id
+                    ? errorText
+                    : null
               }
-              onRelease={() => void onRelease(holder.id)}
+              onRelease={() =>
+                void (released?.holderId === holder.id ? onRetryCast() : onRelease(holder.id))
+              }
             />
           ))}
         </ul>
@@ -192,6 +217,7 @@ function HolderRow({
   holder,
   isReleasing,
   isRetryingCast,
+  isReleased,
   disabled,
   errorText,
   onRelease,
@@ -199,6 +225,7 @@ function HolderRow({
   holder: SlotHolder;
   isReleasing: boolean;
   isRetryingCast: boolean;
+  isReleased: boolean;
   disabled: boolean;
   errorText: string | null;
   onRelease: () => void;
@@ -250,17 +277,21 @@ function HolderRow({
         </div>
         <button
           type="button"
-          onClick={onRelease}
-          disabled={dimmed}
+          onClick={isReleasing ? undefined : onRelease}
+          // The pressed button is only marked: switched off, it would drop
+          // the keyboard focus, and a failure is answered on this button.
+          disabled={disabled}
           aria-busy={isReleasing || isRetryingCast}
           aria-disabled={dimmed}
-          className="bcc-mono shrink-0 rounded-bcc-md border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text disabled:cursor-not-allowed"
+          className={`${HIT_AREA_44} bcc-mono shrink-0 rounded-bcc-md border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text aria-disabled:cursor-not-allowed`}
         >
           {isRetryingCast
             ? "ADDING…"
             : releasing
               ? "RELEASING…"
-              : "RELEASE"}
+              : isReleased
+                ? "TRY AGAIN"
+                : "RELEASE"}
         </button>
       </div>
       {errorText !== null && (
@@ -273,11 +304,10 @@ function HolderRow({
 }
 
 /**
- * Branch on err.code (§γ error-contract rule). The picker only
- * surfaces release-side failures + retry-cast failures; tier-gate
- * errors can't fire inside this flow (the operator already cast
- * once to reach the bandwidth-exhausted state, so eligibility
- * hasn't changed).
+ * Branch on err.code (§γ error-contract rule). Release failures, and the
+ * limit still being reached after a release. A new backing that failed for
+ * another reason has its own sentence (`released.message`): saying the
+ * release failed would be untrue.
  */
 function humanizeReleaseError(err: BccApiError): string {
   return humanizeCode(
