@@ -68,11 +68,15 @@ const write = () =>
   fireEvent.change(screen.getByRole("textbox", { name: "YOUR REASONING" }), { target: { value: "Missed blocks." } });
 const send = () => fireEvent.click(screen.getByRole("button", { name: "POST REVIEW" }));
 
-const POINTS = "Caution needs 4 points earned on BCC. You have 1.2. Reviews and vouches from other members count. Wallet points don't.";
+const POINTS = "Caution needs 4 points earned on BCC. You have 1.2. Reviews, vouches and backing from other members count. Wallet points don't.";
 
 describe("Caution is locked", () => {
   it.each([
     [refused("points_required", { points: 1.2, minimum: 4 }), POINTS],
+    [
+      refused("points_required", { points: 1.2, minimum: 4, vouch_min_days: 7 }),
+      `${POINTS} A vouch or backing counts once the member who gives it has been here for 7 days.`,
+    ],
     [refused("tier_required"), "Caution needs Trusted or Elite standing."],
     [refused("verification_required"), "Caution needs a linked wallet or GitHub."],
     [refused("downvote_after_dispute"), "You can't downvote this page again. BCC staff decided your earlier downvote was unfair."],

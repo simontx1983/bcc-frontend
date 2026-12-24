@@ -32,7 +32,19 @@ describe("the numbers are the server's", () => {
     [{ points: -0.5, minimum: 1 }, "Needs 1 point. You have -0.5."],
   ])("%j", (source, start) => {
     expect(pointsNeeded(need, source)).toBe(
-      `${start} Reviews and vouches from other members count. Wallet points don't.`,
+      `${start} Reviews, vouches and backing from other members count. Wallet points don't.`,
+    );
+  });
+
+  it.each([
+    [7, " A vouch or backing counts once the member who gives it has been here for 7 days."],
+    [1, " A vouch or backing counts once the member who gives it has been here for 1 day."],
+    [null, ""],
+    [undefined, ""],
+    ["7", ""],
+  ])("how long a member must be here before their vouch counts: %j", (vouch_min_days, end) => {
+    expect(pointsNeeded(need, { points: 1.2, minimum: 3, vouch_min_days })).toBe(
+      `Needs 3 points. You have 1.2. Reviews, vouches and backing from other members count. Wallet points don't.${end}`,
     );
   });
 
@@ -40,7 +52,7 @@ describe("the numbers are the server's", () => {
     "%j: no usable number, so none is written", (source) => {
       expect(minimumPoints(source)).toBeNull();
       expect(pointsNeeded(need, source)).toBe(
-        "Needs more points. Reviews and vouches from other members count. Wallet points don't.",
+        "Needs more points. Reviews, vouches and backing from other members count. Wallet points don't.",
       );
     },
   );

@@ -3,8 +3,8 @@
  * server decides and sends the member's own points and the minimum, both in
  * the permission it answers beforehand and in a refusal after a click.
  *
- * The minimum can change, so no sentence here or at a call site writes a
- * number of its own.
+ * The minimum and the days can change, so no sentence here or at a call site
+ * writes a number of its own.
  */
 
 import type { PointsPermissionEntry } from "@/lib/api/types";
@@ -13,6 +13,7 @@ import type { PointsPermissionEntry } from "@/lib/api/types";
 export interface PointsSource {
   points?: unknown;
   minimum?: unknown;
+  vouch_min_days?: unknown;
 }
 
 /**
@@ -50,5 +51,9 @@ export function minimumPoints(source: PointsSource | null | undefined): string |
 export function pointsNeeded(need: (points: string) => string, source: PointsSource | null | undefined): string {
   const points = source?.points;
   const have = finite(points) ? ` You have ${points}.` : "";
-  return `${need(minimumPoints(source) ?? "more points")}${have} Reviews and vouches from other members count. Wallet points don't.`;
+  const days = source?.vouch_min_days;
+  const wait = finite(days)
+    ? ` A vouch or backing counts once the member who gives it has been here for ${days} ${days === 1 ? "day" : "days"}.`
+    : "";
+  return `${need(minimumPoints(source) ?? "more points")}${have} Reviews, vouches and backing from other members count. Wallet points don't.${wait}`;
 }

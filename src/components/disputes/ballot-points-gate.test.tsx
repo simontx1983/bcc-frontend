@@ -52,9 +52,11 @@ afterEach(cleanup);
 const entry = (over: Partial<PointsPermissionEntry>): PointsPermissionEntry => ({
   allowed: false, unlock_hint: "RAW SERVER TEXT", reason_code: null, points: null, minimum: null, ...over,
 });
-const TOO_FEW = entry({ reason_code: "points_required", points: 1.2, minimum: 4 });
+const TOO_FEW = entry({ reason_code: "points_required", points: 1.2, minimum: 4, vouch_min_days: 7 });
 const ENOUGH = entry({ allowed: true, points: 4.5, minimum: 4 });
-const WHAT_COUNTS = "Reviews and vouches from other members count. Wallet points don't.";
+const WHAT_COUNTS =
+  "Reviews, vouches and backing from other members count. Wallet points don't. " +
+  "A vouch or backing counts once the member who gives it has been here for 7 days.";
 const COUNTS_LATER = "Your vote only counts if you have at least 4 points earned on BCC when voting ends.";
 
 function show(can_vote: PointsPermissionEntry | undefined, voted: Partial<DisputeVoteViewer> = {}) {
@@ -136,7 +138,7 @@ describe("refused after the click", () => {
     cb.onError?.(new BccApiError(code, "RAW SERVER TEXT", 403, { error: { code, message: "x", status: 403, data } } as never));
 
   it("too few points, with the server's numbers", () => {
-    fx.cast.mockImplementation(refuse("bcc_dispute_vote_forbidden", { reason: "points_required", points: 2.9, minimum: 5 }));
+    fx.cast.mockImplementation(refuse("bcc_dispute_vote_forbidden", { reason: "points_required", points: 2.9, minimum: 5, vouch_min_days: 7 }));
     show(undefined);
     fireEvent.click(uphold());
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -145,7 +147,7 @@ describe("refused after the click", () => {
   });
 
   it("a refused change says so in the window that asked", () => {
-    fx.cast.mockImplementation(refuse("bcc_dispute_vote_forbidden", { reason: "points_required", points: 2.9, minimum: 5 }));
+    fx.cast.mockImplementation(refuse("bcc_dispute_vote_forbidden", { reason: "points_required", points: 2.9, minimum: 5, vouch_min_days: 7 }));
     show(undefined, VOTED);
     fireEvent.click(reject());
     const dialog = screen.getByRole("dialog");

@@ -81,7 +81,11 @@ describe("a downvote refused with a reason of its own", () => {
     [{ reason: "verification_required" }, "Caution needs a linked wallet or GitHub."],
     [
       { reason: "points_required", points: 2.9, minimum: 5 },
-      "Caution needs 5 points earned on BCC. You have 2.9. Reviews and vouches from other members count. Wallet points don't.",
+      "Caution needs 5 points earned on BCC. You have 2.9. Reviews, vouches and backing from other members count. Wallet points don't.",
+    ],
+    [
+      { reason: "points_required", points: 2.9, minimum: 5, vouch_min_days: 7 },
+      "Caution needs 5 points earned on BCC. You have 2.9. Reviews, vouches and backing from other members count. Wallet points don't. A vouch or backing counts once the member who gives it has been here for 7 days.",
     ],
   ])("%j says that reason", (data, words) => {
     expect(humanizeReviewError(forbidden(data))).toBe(words);
