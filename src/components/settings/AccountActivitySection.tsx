@@ -159,7 +159,7 @@ export function AccountActivitySection() {
       {totalPages > 1 && (
         <nav
           aria-label="Activity pagination"
-          className="bcc-mono mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-bcc-border pt-3 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+          className="bcc-mono mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-5 border-t border-dashed border-bcc-border pt-3 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
         >
           <button
             type="button"
