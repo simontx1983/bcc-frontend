@@ -55,6 +55,7 @@ export const STATIC_PATHS: readonly Route[] = [
   "/how-to-choose-a-validator",
   "/staking-risks",
   "/who-we-are",
+  "/contact",
   "/explore",
   "/explore/validators",
   "/explore/validator-communities",

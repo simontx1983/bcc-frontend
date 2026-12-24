@@ -22,7 +22,7 @@ import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn(), notFound: vi.fn(), pathname: "/explore" }));
 const discovery = vi.hoisted(() => ({ fn: vi.fn() }));
-const halls = vi.hoisted(() => ({ fn: vi.fn() }));
+const halls = vi.hoisted(() => ({ fn: vi.fn(), chains: vi.fn() }));
 
 vi.mock("next-auth", () => ({ getServerSession: async () => session.value }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
@@ -55,6 +55,7 @@ vi.mock("@/components/communities/CommunityCardGrid", () => ({
 vi.mock("@/components/communities/HallsTabPanel", () => ({
   HallsTabPanel: ({ chain }: { chain: string | null }) => <section data-testid="hall-results" data-chain={chain ?? ""}>Hall results</section>,
   loadHalls: (...args: unknown[]) => halls.fn(...args),
+  loadHallChains: () => halls.chains(),
 }));
 vi.mock("@/components/layout/RouteRail", () => ({
   RouteRail: ({ kicker, label }: { kicker: string; label: string }) => <p data-testid="rail">{`${kicker} | ${label}`}</p>,
@@ -105,6 +106,8 @@ beforeEach(() => {
   nav.notFound.mockReset();
   discovery.fn.mockReset();
   discovery.fn.mockResolvedValue(listPage(1, 0));
+  halls.chains.mockReset();
+  halls.chains.mockResolvedValue([]);
   halls.fn.mockReset();
   halls.fn.mockResolvedValue({ result: { items: [], pagination: { page: 1, page_size: 24, total: 12, total_pages: 1 } }, fetchError: null });
 });
@@ -158,6 +161,35 @@ describe("Chain Halls (/explore)", () => {
     cleanup();
     await show("/explore", { hall_chain: "unknown-chain" });
     expect(screen.getByRole("option", { name: "Unknown chain" })).toHaveAttribute("value", "unknown-chain");
+  });
+
+  const chainChoices = () =>
+    within(screen.getByRole("combobox", { name: "CHAIN" }))
+      .getAllByRole("option")
+      .map((option) => [option.getAttribute("value"), option.textContent]);
+
+  it("offers every chain that has a Hall, by name", async () => {
+    halls.chains.mockResolvedValue(["thorchain", "bsc", "cryptoorgchain", "akash", "newchain"]);
+    await show("/explore", { hall_chain: "akash" });
+    expect(chainChoices()).toEqual([
+      ["", "All chains"],
+      ["akash", "Akash"],
+      ["bsc", "BNB Smart Chain"],
+      ["cryptoorgchain", "Cronos POS"],
+      ["newchain", "NEWCHAIN"],
+      ["thorchain", "THORChain"],
+    ]);
+    expect(screen.getByRole("combobox", { name: "CHAIN" })).toHaveValue("akash");
+  });
+
+  it("falls back to the short list when the Halls' chains can't be read; the other lists never ask", async () => {
+    await show("/explore");
+    expect(chainChoices()).toContainEqual(["cosmos", "Cosmos Hub"]);
+    cleanup();
+    halls.chains.mockClear();
+    await show("/explore/creators");
+    expect(halls.chains).not.toHaveBeenCalled();
+    expect(chainChoices()).toContainEqual(["cosmos", "Cosmos Hub"]);
   });
 
   it("says what a Hall is, with the primary-Hall hint, and counts them", async () => {
