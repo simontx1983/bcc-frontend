@@ -48,7 +48,7 @@ afterEach(cleanup);
 it("names everything an empty article needs, in the order of the form", () => {
   open();
   expect(button()).toHaveAttribute("aria-disabled", "true");
-  expect(button()).toHaveAccessibleDescription(`Still missing: a category, a title, ${EXCERPT}, the text.`);
+  expect(button()).toHaveAccessibleDescription(`Still missing: a category, a title, ${EXCERPT}, the body.`);
   // A keyboard has to reach the button to have its reason read out.
   expect(button()).not.toBeDisabled();
 });

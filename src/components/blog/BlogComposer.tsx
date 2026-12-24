@@ -193,12 +193,12 @@ export function BlogComposer({
   const excerptFits =
     excerptTrimmed.length >= BLOG_EXCERPT_MIN_LENGTH &&
     excerptTrimmed.length <= BLOG_EXCERPT_MAX_LENGTH;
-  // What the button waits for, in the order of the form.
+  // What the button waits for, in the order and the words of the form.
   const missing = [
     category === null && "a category",
     title.trim() === "" && "a title",
     !excerptFits && `an excerpt of ${BLOG_EXCERPT_MIN_LENGTH} to ${BLOG_EXCERPT_MAX_LENGTH} characters`,
-    body.trim() === "" && "the text",
+    body.trim() === "" && "the body",
   ].filter((part) => part !== false);
 
   const locked = picturePending || missing.length > 0;
