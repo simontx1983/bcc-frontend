@@ -1733,14 +1733,19 @@ function CommentComposer({
   // sooner with a phone's keyboard open. The browser follows the cursor only.
   useEffect(() => {
     const form = formRef.current;
-    if (!expanded || form === null || !form.contains(document.activeElement)) return;
-    const view = window.visualViewport;
-    const visibleBottom = view != null ? view.offsetTop + view.height : window.innerHeight;
-    const hidden = form.getBoundingClientRect().bottom - visibleBottom;
-    if (hidden <= 0) return;
-    // Not scrollIntoView: Chrome leaves the page where it is for a sticky box.
-    const scroller = findScrollAncestor(form);
-    setScrollTop(scroller, readScrollTop(scroller) + hidden);
+    if (!expanded || form === null || !form.contains(document.activeElement)) return undefined;
+    // A frame later: the browser moves the page to the cursor right after a
+    // key press, and would undo this.
+    const frame = requestAnimationFrame(() => {
+      const view = window.visualViewport;
+      const visibleBottom = view != null ? view.offsetTop + view.height : window.innerHeight;
+      const hidden = form.getBoundingClientRect().bottom - visibleBottom;
+      if (hidden <= 0) return;
+      // Not scrollIntoView: Chrome leaves the page where it is for a sticky box.
+      const scroller = findScrollAncestor(form);
+      setScrollTop(scroller, readScrollTop(scroller) + hidden);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [expanded, draft, photo, gif, replyTarget]);
 
   useEffect(() => {

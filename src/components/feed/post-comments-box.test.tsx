@@ -97,6 +97,25 @@ describe("the comments' box", () => {
 });
 
 describe("writing a comment", () => {
+  let frames = new Map<number, () => void>();
+  beforeEach(() => {
+    let last = 0;
+    frames = new Map();
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
+      last += 1;
+      frames.set(last, run);
+      return last;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      frames.delete(id);
+    });
+  });
+  const nextFrame = () => {
+    const due = [...frames.values()];
+    frames.clear();
+    due.forEach((run) => run());
+  };
+
   const formAt = (form: HTMLElement, bottom: number) => {
     form.getBoundingClientRect = () => ({ bottom }) as DOMRect;
   };
@@ -110,26 +129,33 @@ describe("writing a comment", () => {
     column.scrollTop = 100;
     formAt(form, formBottom);
     act(() => field.focus());
-    column.scrollTop = 100;
+    frames.clear();
     fireEvent.change(field, { target: { value: "Three lines of text" } });
     return { form, field, column };
   };
 
   it("keeps the send button on the screen when the box reaches past the visible part", () => {
-    const { column } = write(440, 500);
-    expect(column.scrollTop).toBe(160);
+    const { field, column } = write(440, 500);
+    fireEvent.change(field, { target: { value: "Three lines of text, and one more" } });
+    // The browser follows the cursor first, and stops too early.
+    column.scrollTop = 130;
+    nextFrame();
+    expect(column.scrollTop).toBe(190);
   });
 
   it("doesn't move the page while the whole box is visible", () => {
     const { column } = write(440, 380);
+    nextFrame();
     expect(column.scrollTop).toBe(100);
   });
 
   it("doesn't pull the page back once the writer has left the box", () => {
     const { form, field, column } = write(440, 440);
+    nextFrame();
     act(() => field.blur());
     formAt(form, 900);
     fireEvent.change(field, { target: { value: "Changed from elsewhere" } });
+    nextFrame();
     expect(column.scrollTop).toBe(100);
   });
 });
