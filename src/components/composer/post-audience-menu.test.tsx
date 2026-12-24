@@ -104,6 +104,7 @@ describe("who can see a post in a community", () => {
     expect(everyone).toHaveFocus();
     expect(everyone).toHaveAttribute("aria-disabled", "true");
     expect(everyone).toHaveAccessibleDescription(LOCKED);
+    expect(choice("Community page")).toHaveAttribute("aria-disabled", "false");
     fireEvent.click(everyone);
     expect(screen.getByRole("menu")).toBeInTheDocument();
     fireEvent.keyDown(everyone, { key: "Escape" });
