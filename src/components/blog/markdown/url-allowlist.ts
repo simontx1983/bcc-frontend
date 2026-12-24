@@ -72,6 +72,25 @@ function resolveSameOrigin(url: string): string | null {
   return resolved.pathname + resolved.search + resolved.hash;
 }
 
+/**
+ * Where a picture that isn't loaded links to: a same-site path, or an
+ * absolute http(s) address, as the parser reads it. Null when it has no
+ * safe address (`data:` and friends arrive here as "").
+ */
+export function pictureLinkOf(src: string): { href: string; host: string } | null {
+  if (src === "") return null;
+  let resolved: URL;
+  try {
+    resolved = new URL(src, INTERNAL_BASE);
+  } catch {
+    return null;
+  }
+  if (resolved.protocol !== "https:" && resolved.protocol !== "http:") return null;
+  if (resolved.origin !== INTERNAL_ORIGIN) return { href: resolved.href, host: resolved.hostname };
+  const path = internalPathOf(src);
+  return path === null ? null : { href: path, host: "" };
+}
+
 /** True when {@link internalPathOf} finds a same-site path. */
 export function isInternalPath(url: string): boolean {
   return internalPathOf(url) !== null;

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * UserBlogList — paginated blog post list for the §D6 Blog tab.
+ * UserBlogList — a member's paginated article list, for the profile's
+ * Articles tab (`?tab=blog`) and /u/[handle]/articles.
  *
  * Each FeedItem comes back with the rich §D6 body shape (PR-A
  * hydrator):
@@ -17,8 +18,8 @@
  * markdown pipeline), so the published surface and the composer
  * preview cannot drift.
  *
- * No reactions, no inline composer — the blog tab is read-only in V1.
- * Posting happens through the Blog tab CREATE sub-tab.
+ * No reactions, no inline composer — the list is read-only in V1.
+ * Writing happens through the Articles tab's CREATE sub-tab.
  */
 
 import { Fragment } from "react";
@@ -31,17 +32,10 @@ import { formatRelativeTime } from "@/lib/format";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
+import { readBlogChainTags } from "@/lib/blog/article-body";
 
+import { ArticleLabels } from "./ArticleLabels";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
-
-const CATEGORY_LABELS: Record<string, string> = {
-  news:     "News",
-  analysis: "Analysis",
-  guide:    "Guide",
-  opinion:  "Opinion",
-  tools:    "Tools",
-  events:   "Events",
-};
 
 export interface UserBlogListProps {
   handle: string;
@@ -63,7 +57,7 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
   if (query.isPending) {
     return (
       <div aria-busy="true" className="flex flex-col gap-3">
-        <p className="sr-only">Loading posts…</p>
+        <p className="sr-only">Loading articles…</p>
         <Skeleton className="h-24" count={3} />
       </div>
     );
@@ -73,11 +67,11 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
   const failureCopy = humanizeCode(
     query.error,
     {
-      bcc_unauthorized: "Sign in to read these posts.",
+      bcc_unauthorized: "Sign in to read these articles.",
       bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-      bcc_unavailable: "Posts are temporarily unavailable. Try again shortly.",
+      bcc_unavailable: "Articles are temporarily unavailable. Try again shortly.",
     },
-    "Couldn't load posts. Try again in a moment.",
+    "Couldn't load articles. Try again in a moment.",
   );
 
   const pages = query.data?.pages ?? [];
@@ -118,7 +112,7 @@ export function UserBlogList({ handle, onEdit }: UserBlogListProps) {
     return (
       <div className="bcc-panel p-6">
         <p className="bcc-mono text-bcc-text-secondary">
-          No blog posts yet.
+          No articles yet.
         </p>
       </div>
     );
@@ -183,7 +177,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
   const fullText = readString(item.body, "full_text") ?? "";
   const category = readString(item.body, "category");
   const coverUrl = readString(item.body, "cover_image_url");
-  const chainTags = readChainTags(item.body);
+  const chainTags = readBlogChainTags(item.body);
   const disclosure = readDisclosure(item.body);
   const sources = readSources(item.body);
 
@@ -203,22 +197,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
       )}
 
       <header className="flex flex-col gap-2 border-b border-bcc-border pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {category !== null && (
-            <span className="bcc-mono rounded-full border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
-              {(CATEGORY_LABELS[category] ?? category).toUpperCase()}
-            </span>
-          )}
-          {chainTags.map((c) => (
-            <span
-              key={c.slug}
-              className="bcc-mono inline-flex items-center gap-1 rounded-full border border-bcc-border bg-bcc-surface-hover px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text"
-              style={c.color !== null ? { borderColor: c.color, color: c.color } : { borderColor: "var(--bcc-border)", color: "var(--bcc-text-secondary)" }}
-            >
-              {c.name.toUpperCase()}
-            </span>
-          ))}
-        </div>
+        <ArticleLabels category={category} chainTags={chainTags} />
 
         {title !== "" && (
           <h2 className="bcc-stencil text-2xl text-bcc-text leading-tight sm:text-3xl">
@@ -256,7 +235,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
       </header>
 
       {fullText !== "" ? (
-        <BlogMarkdownRenderer body={fullText} />
+        <BlogMarkdownRenderer body={fullText} memberArticle />
       ) : (
         <p className="bcc-mono text-bcc-text-secondary">
           (Body unavailable.)
@@ -335,24 +314,6 @@ function readString(body: Record<string, unknown>, key: string): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
-function readChainTags(
-  body: Record<string, unknown>
-): Array<{ slug: string; name: string; color: string | null }> {
-  const raw = body["chain_tags"];
-  if (!Array.isArray(raw)) return [];
-  const out: Array<{ slug: string; name: string; color: string | null }> = [];
-  for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue;
-    const obj = item as Record<string, unknown>;
-    const slug = typeof obj["slug"] === "string" ? obj["slug"] : "";
-    const name = typeof obj["name"] === "string" ? obj["name"] : slug;
-    if (slug === "") continue;
-    const color = typeof obj["color"] === "string" && obj["color"] !== "" ? obj["color"] : null;
-    out.push({ slug, name, color });
-  }
-  return out;
-}
-
 function readDisclosure(body: Record<string, unknown>): { tickers: string[]; note: string } | null {
   const raw = body["disclosure"];
   if (typeof raw !== "object" || raw === null) return null;
@@ -385,7 +346,7 @@ function SourceEntry({ value }: { value: string }) {
       <a
         href={trimmed}
         target="_blank"
-        rel="noopener noreferrer nofollow"
+        rel="ugc nofollow noopener noreferrer"
         className="min-w-0 break-all text-bcc-accent-text hover:underline underline-offset-2"
       >
         {trimmed}

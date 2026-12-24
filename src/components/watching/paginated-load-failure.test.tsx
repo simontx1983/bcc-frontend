@@ -127,7 +127,7 @@ describe("UserBlogList — initial failure (isLoadingError)", () => {
   it("shows the full failure panel with a Retry", () => {
     render(<UserBlogList handle="ada" />);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /posts are temporarily unavailable/i,
+      /articles are temporarily unavailable/i,
     );
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
@@ -282,7 +282,7 @@ describe("UserBlogList — retained state survives pending and recovery", () => 
   });
 
   it("the empty state never appears during a failure", () => {
-    // Zero posts loaded AND the refresh failed: "No blog posts yet." would
+    // Zero posts loaded AND the refresh failed: "No articles yet." would
     // be a lie dressed as a terminal state.
     state.blog = blogState({
       isError: true,
@@ -293,7 +293,7 @@ describe("UserBlogList — retained state survives pending and recovery", () => 
     });
     render(<UserBlogList handle="ada" />);
 
-    expect(screen.queryByText(/no blog posts yet/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no articles yet/i)).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
@@ -301,7 +301,7 @@ describe("UserBlogList — retained state survives pending and recovery", () => 
     state.blog = blogState({ data: { pages: [{ items: [] }] } });
     render(<UserBlogList handle="ada" />);
 
-    expect(screen.getByText(/no blog posts yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/no articles yet/i)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

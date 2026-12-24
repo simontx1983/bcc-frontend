@@ -166,7 +166,7 @@ describe("the parent strip", () => {
       "Privacy", "Notifications", "Communities", "Showcase", "Account", "Blocks", "Details",
       // content/reputation/network leaves
       "Supporters", "Reviews Received", "Reviews Written", "Disputes",
-      "Standing", "Reliability", "Watchers", "Watching", "Groups", "Photos", "Blog",
+      "Standing", "Reliability", "Watchers", "Watching", "Groups", "Photos", "Articles",
     ]) {
       expect(labels, `${leaf} should be a leaf, not a group`).not.toContain(leaf);
     }

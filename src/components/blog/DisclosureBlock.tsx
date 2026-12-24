@@ -101,7 +101,7 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
         <div className="flex flex-col gap-3 rounded-bcc-lg border border-bcc-border bg-bcc-surface-hover p-3">
           <p className="font-serif text-sm text-bcc-text-secondary">
             Tickers and a brief note disclosing any positions
-            relevant to this post. Renders as a fixed footer aside.
+            relevant to this article. Renders as a fixed footer aside.
             Leave both blank if you have nothing to disclose.
           </p>
 

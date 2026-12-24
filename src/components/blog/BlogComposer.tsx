@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * BlogComposer — V1 crypto-native blog composer.
+ * BlogComposer — V1 crypto-native article composer.
  *
  * Orchestrates: TitleInput · CategoryPicker · CoverImageUpload ·
  * BodyEditor · ChainTagsPicker · TagsInput · DisclosureBlock ·
@@ -99,8 +99,8 @@ const HANDOFF_NOTICE_COPY: Record<LongFormHandoffNotice, string> = {
 
 const COMPOSER_COPY: Record<string, string> = {
   bcc_unauthorized:   "Sign in to publish.",
-  bcc_forbidden:      "You don't have permission to edit this post.",
-  bcc_not_found:      "Post not found — it may have been deleted.",
+  bcc_forbidden:      "You don't have permission to edit this article.",
+  bcc_not_found:      "Article not found — it may have been deleted.",
   bcc_invalid_request: "One of the fields didn't validate. Check title, category, and disclosure.",
   bcc_rate_limited:   "Slow down — too many submissions in a short window.",
   bcc_unavailable:    "Publishing is temporarily unavailable.",
@@ -135,6 +135,8 @@ export function BlogComposer({
   const [status,    setStatus]    = useState<BlogStatus>(initialValues?.status ?? "publish");
 
   const [submitting, setSubmitting] = useState(false);
+  // A picked picture that isn't in the text yet would be lost on publish.
+  const [picturePending, setPicturePending] = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
 
@@ -191,6 +193,7 @@ export function BlogComposer({
 
   const canSubmit =
     !submitting &&
+    !picturePending &&
     title.trim() !== "" &&
     body.trim() !== "" &&
     excerptTrimmed.length >= BLOG_EXCERPT_MIN_LENGTH &&
@@ -280,7 +283,7 @@ export function BlogComposer({
         void handleSubmit(e);
       }}
       className="flex flex-col gap-5"
-      aria-label="Compose a blog post"
+      aria-label="Compose an article"
     >
       {handoffNotice !== null && (
         <div className="flex items-start justify-between gap-3 rounded-bcc-lg border border-dashed border-bcc-border px-3 py-2">
@@ -309,7 +312,7 @@ export function BlogComposer({
         <textarea
           value={excerpt}
           onChange={(e) => setExcerpt(e.target.value)}
-          placeholder="One sentence that pulls people into the full post."
+          placeholder="One sentence that pulls people into the full article."
           rows={2}
           maxLength={BLOG_EXCERPT_MAX_LENGTH + 100}
           disabled={submitting}
@@ -343,6 +346,7 @@ export function BlogComposer({
         // missing key as "do not autosave", which is what an unresolved
         // viewer means.
         {...(autosaveKey !== null ? { autosaveKey } : {})}
+        onPicturePendingChange={setPicturePending}
         disabled={submitting}
       />
 
@@ -369,10 +373,16 @@ export function BlogComposer({
             : status === "draft"
               ? "SAVE DRAFT"
               : editingPostId !== undefined
-                ? "UPDATE BLOG POST"
-                : "PUBLISH BLOG POST"}
+                ? "UPDATE ARTICLE"
+                : "PUBLISH ARTICLE"}
         </button>
       </div>
+
+      {picturePending && !submitting && (
+        <p className="text-[12px] text-bcc-text-secondary">
+          A picture is waiting above the text. Add it to the article or cancel it first.
+        </p>
+      )}
 
       {error !== null && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">

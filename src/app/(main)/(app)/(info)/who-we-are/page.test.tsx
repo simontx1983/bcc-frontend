@@ -97,7 +97,7 @@ describe("Who We Are", () => {
     expect(lines).toEqual([["50", "25"], ["50", "75"]]);
   });
 
-  it("links to Who We Are and Education from the public marketing footer", () => {
+  it("links to Who We Are, Articles and Education from the public marketing footer", () => {
     render(
       <MarketingLayout>
         <p>Marketing page</p>
@@ -106,6 +106,7 @@ describe("Who We Are", () => {
 
     const siteNavigation = within(screen.getByRole("navigation", { name: "Site" }));
     expect(siteNavigation.getByRole("link", { name: "Who We Are" })).toHaveAttribute("href", "/who-we-are");
+    expect(siteNavigation.getByRole("link", { name: "Articles" })).toHaveAttribute("href", "/articles");
     expect(siteNavigation.getByRole("link", { name: "Education" })).toHaveAttribute("href", "/education");
   });
 });

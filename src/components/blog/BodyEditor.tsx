@@ -18,16 +18,22 @@
  * means the viewer is not known yet, and nothing is written — an
  * unpublished body must never land somewhere another viewer reads.
  *
+ * Pictures: "Add picture" uploads one and puts it in at the cursor, as a
+ * paragraph of its own (`BodyPictureUpload`). A writer who went on writing
+ * meanwhile, here or in another field, isn't moved.
+ *
  * Excerpt is a separate field on the composer, NOT in this editor.
  * The excerpt textarea is small + bounded; the body is the unbounded
  * markdown surface.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_FULL_TEXT_MAX_LENGTH } from "@/lib/api/types";
+import { insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
 
+import { BodyPictureUpload } from "./BodyPictureUpload";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
 
 type EditorMode = "compose" | "preview" | "both";
@@ -41,6 +47,8 @@ export interface BodyEditorProps {
    * the viewer is unknown, which means "do not autosave".
    */
   autosaveKey?: string;
+  /** True while a picked picture is neither added nor cancelled. */
+  onPicturePendingChange?: (pending: boolean) => void;
   disabled?: boolean;
 }
 
@@ -48,6 +56,7 @@ export function BodyEditor({
   value,
   onChange,
   autosaveKey,
+  onPicturePendingChange,
   disabled = false,
 }: BodyEditorProps) {
   const [mode, setMode] = useState<EditorMode>("both");
@@ -74,6 +83,51 @@ export function BodyEditor({
     }, 5000);
     return () => window.clearInterval(id);
   }, [autosaveKey, value]);
+
+  // Where a picture goes: the cursor, or where it was when the writer left
+  // the text (the textarea is gone in preview mode). Before the first visit
+  // to the text that is null, and the picture goes at the end.
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastCursorRef = useRef<number | null>(null);
+  // The text as it is NOW: a picture lands seconds after it was sent, and
+  // the writer may have typed since.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const pictureAreaRef = useRef<HTMLDivElement>(null);
+  // New text sends the field's cursor to its end; this is where it belongs.
+  const selectionRef = useRef<{ start: number; end: number } | null>(null);
+  useLayoutEffect(() => {
+    const selection = selectionRef.current;
+    selectionRef.current = null;
+    if (selection === null || textareaRef.current === null) return;
+    textareaRef.current.focus();
+    textareaRef.current.setSelectionRange(selection.start, selection.end);
+  }, [value]);
+
+  const insertPicture = ({ url, description }: { url: string; description: string }) => {
+    const text = valueRef.current;
+    const field = textareaRef.current;
+    const focused = document.activeElement;
+    const picture = pictureMarkup(url, description);
+
+    if (field !== null && field === focused) {
+      const { selectionStart: start, selectionEnd: end } = field;
+      const place = placeWhileTyping(text, end);
+      const next = insertBlock(text, place.at, picture);
+      selectionRef.current = place.onEmptyLine ? { start: next.cursor, end: next.cursor } : { start, end };
+      onChange(next.text);
+      return;
+    }
+
+    const next = insertBlock(text, lastCursorRef.current ?? text.length, picture);
+    lastCursorRef.current = next.cursor;
+    // Go on in the text, unless the writer is already in another field.
+    if (focused === null || focused === document.body || pictureAreaRef.current?.contains(focused) === true) {
+      selectionRef.current = { start: next.cursor, end: next.cursor };
+    }
+    onChange(next.text);
+  };
 
   const len = value.length;
   const overCap = len > BLOG_FULL_TEXT_MAX_LENGTH;
@@ -109,6 +163,10 @@ export function BodyEditor({
         </div>
       </div>
 
+      <div ref={pictureAreaRef}>
+        <BodyPictureUpload onInsert={insertPicture} onPendingChange={onPicturePendingChange} disabled={disabled} />
+      </div>
+
       <div
         className={
           "flex gap-3 " +
@@ -117,8 +175,12 @@ export function BodyEditor({
       >
         {(mode === "compose" || mode === "both") && (
           <textarea
+            ref={textareaRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}
+            onBlur={(e) => {
+              lastCursorRef.current = e.currentTarget.selectionEnd;
+            }}
             onKeyDown={(e) => {
               // Tab inserts two spaces instead of changing focus —
               // markdown lists / code blocks need it. Shift-Tab still
@@ -136,7 +198,7 @@ export function BodyEditor({
                 });
               }
             }}
-            placeholder="Write your post in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
+            placeholder="Write your article in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
             rows={20}
             maxLength={BLOG_FULL_TEXT_MAX_LENGTH + 1000}
             disabled={disabled}
@@ -155,7 +217,7 @@ export function BodyEditor({
                 Live preview renders here.
               </p>
             ) : (
-              <BlogMarkdownRenderer body={previewSrc} />
+              <BlogMarkdownRenderer body={previewSrc} memberArticle />
             )}
           </div>
         )}
@@ -191,7 +253,7 @@ export function BodyEditor({
 const READ_WORDS_PER_MINUTE = 200;
 
 function countWords(text: string): number {
-  const trimmed = text.trim();
+  const trimmed = withoutPictures(text).trim();
   if (trimmed === "") return 0;
   // Split on any run of whitespace. Markdown noise (asterisks,
   // brackets, backticks) doesn't get stripped — a "word" here is a

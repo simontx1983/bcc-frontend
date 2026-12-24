@@ -193,7 +193,7 @@ describe("About card titles and the switches that hide them", () => {
       { title: "Verifications", pref: "show_verifications_on_profile" },
       { title: "Halls", pref: null },
       { title: "Operator / Projects", pref: "show_groups_on_profile" },
-      { title: "Blogs", pref: "show_blogs_on_profile" },
+      { title: "Articles", pref: "show_blogs_on_profile" },
       { title: "Reviews", pref: null },
     ]);
 

@@ -57,6 +57,7 @@ vi.mock("@/lib/images/browser-picture", () => ({
   },
 }));
 
+const { BodyPictureUpload } = await import("@/components/blog/BodyPictureUpload");
 const { CoverImageUpload } = await import("@/components/blog/CoverImageUpload");
 const { Crest } = await import("@/components/cards/Crest");
 const { Composer } = await import("@/components/composer/Composer");
@@ -91,8 +92,8 @@ interface UploadPoint {
   busy: RegExp | null;
   /** What it says for a file the browser can't open. */
   unreadable: string;
-  /** The last step, where picking doesn't send by itself. */
-  send?: () => void;
+  /** The button that sends, where picking doesn't send by itself. */
+  send?: string;
 }
 
 const POINTS: Record<string, UploadPoint> = {
@@ -120,7 +121,7 @@ const POINTS: Record<string, UploadPoint> = {
     file: "components/composer/Composer.tsx", ui: () => <Composer variant="inline" viewerHandle="alice" startExpanded />,
     input: 0, path: "posts/photo", field: "photo", maxBytes: 5 * MB, busy: null,
     unreadable: "Photo must be JPEG, PNG, WebP, or GIF.",
-    send: () => fireEvent.click(screen.getByRole("button", { name: "POST" })),
+    send: "POST",
   },
   "comment photo": {
     file: "components/feed/CommentDrawer.tsx", ui: () => <CommentDrawer feedId="feed_1" isOpen />, input: 0,
@@ -131,6 +132,12 @@ const POINTS: Record<string, UploadPoint> = {
     file: "components/blog/CoverImageUpload.tsx", ui: () => <CoverImageUpload value={null} onChange={() => {}} />,
     input: 0, path: "blog/cover-image", field: "cover_image", maxBytes: 8 * MB, busy: /^UPLOADING…$/,
     unreadable: "Cover image must be JPEG, PNG, WebP, or GIF.",
+  },
+  "article picture": {
+    file: "components/blog/BodyPictureUpload.tsx", ui: () => <BodyPictureUpload onInsert={() => {}} />,
+    input: 0, path: "blog/cover-image", field: "cover_image", maxBytes: 8 * MB, busy: /^Preparing the picture…$/,
+    unreadable: "Picture must be JPEG, PNG, WebP, or GIF.",
+    send: "Add to article",
   },
   "page image": {
     file: "components/cards/Crest.tsx", ui: () => <Crest card={PAGE} canEditAvatar size={64} />, input: 0,
@@ -165,8 +172,9 @@ async function open(point: UploadPoint): Promise<(file: File) => void> {
 const uploads = () => request.mock.calls.filter(([, init]) => (init as { body?: unknown }).body instanceof FormData);
 async function uploaded(point: UploadPoint): Promise<File> {
   if (point.send !== undefined) {
-    await waitFor(() => expect(screen.getByRole("button", { name: "POST" })).toBeEnabled());
-    point.send();
+    const name = point.send;
+    await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name }));
   }
   await waitFor(() => expect(uploads()).toHaveLength(1));
   const [path, init] = uploads()[0] as [string, { body: FormData }];
@@ -216,7 +224,8 @@ describe.each(Object.entries(POINTS))("%s", (_name, point) => {
     } else {
       expect(await screen.findByRole("status", { name: "Loading" })).toBeInTheDocument();
     }
-    if (point.send !== undefined) expect(screen.getByRole("button", { name: "POST" })).toBeDisabled();
+    // Nothing to send yet: the button is off, or not there.
+    if (point.send !== undefined) expect(screen.queryByRole("button", { name: point.send })?.matches(":enabled") ?? false).toBe(false);
     expect(uploads()).toHaveLength(0);
     await act(async () => finish());
     await uploaded(point);
