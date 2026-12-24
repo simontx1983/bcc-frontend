@@ -234,7 +234,9 @@ function MembersPageContent() {
 
   return (
     <div className="bcc-page-wide pb-24">
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 ALL MEMBERS"} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 ALL MEMBERS"} />
+      </div>
 
       <SectionHeader
         eyebrow={MEMBERS_SECTION.eyebrow}
@@ -390,6 +392,12 @@ function TypeFilterRow({
   counts: MembersTypeCounts;
   onSelect: (next: MembersTypeFilter | null) => void;
 }) {
+  // A role nobody holds is no choice, unless it is the current filter: that
+  // chip stays even at 0 so the viewer can deselect (e.g., they had
+  // `?type=dao` and the count dropped to 0 between renders).
+  const types = VALID_TYPE_FILTERS.filter((type) => counts[type] > 0 || active === type);
+  // ALL alone is nothing to choose from.
+  if (types.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
       <span id="members-role-label" className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
@@ -402,22 +410,14 @@ function TypeFilterRow({
           onClick={() => onSelect(null)}
           label="ALL"
         />
-        {VALID_TYPE_FILTERS.map((type) => {
-          const count = counts[type];
+        {types.map((type) => {
           const isActive = active === type;
-          // Hide zero-count chips unless they're the currently-active
-          // filter — preserve the active chip even at 0 so the viewer
-          // can deselect (e.g., they had `?type=dao` and the count
-          // dropped to 0 between renders).
-          if (count === 0 && !isActive) {
-            return null;
-          }
           return (
             <FilterChip
               key={type}
               isActive={isActive}
               onClick={() => onSelect(isActive ? null : type)}
-              label={`${TYPE_FILTER_LABEL[type]} · ${count}`}
+              label={`${TYPE_FILTER_LABEL[type]} · ${counts[type]}`}
             />
           );
         })}

@@ -297,7 +297,7 @@ describe("2c. phase 2's surfaces use the roles", () => {
     // Busy is aria-disabled (it keeps keyboard focus), so BUTTON_LOCKED dims it.
     quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", query\.isFetchingNextPage\)\}/g, 2);
     quiet("groups/GroupMembershipAdmin.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} self-start`\}/g);
-    quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto`\}/g);
+    quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{expanded \? buttonRoleClass\("quiet", query\.isFetchingNextPage\) : "[^"]*"\} mx-auto`\}/g);
     quiet("profile/panels/ActivityPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
   });
 
