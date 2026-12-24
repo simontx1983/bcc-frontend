@@ -49,6 +49,13 @@ it("not found, but in the owner's own list: shows what the list holds, no vote b
   expect(screen.queryByRole("region", { name: /your vote|result/i })).toBeNull();
 });
 
+it("in the owner's own list, filed without a link: says so", async () => {
+  api.read.mockRejectedValue(NOT_FOUND);
+  api.mine.mockResolvedValue([filed({ evidence_url: "" })]);
+  show(<DisputeDetail id={12} />);
+  expect(await screen.findByText("No link was added.")).toBeInTheDocument();
+});
+
 it("not found and not in the list: doesn't exist, with the way back", async () => {
   api.read.mockRejectedValue(NOT_FOUND);
   api.mine.mockResolvedValue([filed({ id: 13 })]);

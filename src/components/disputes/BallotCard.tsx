@@ -18,7 +18,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
-import { useCastDisputeVote, useWithdrawDisputeVote } from "@/hooks/useDisputes";
+import { useCastDisputeVote, useWithdrawDisputeVote, VOTE_UNCLEAR } from "@/hooks/useDisputes";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type DisputeVoteChoice, type DisputeVoteViewerState } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
@@ -207,7 +207,8 @@ export function BallotCard({ state, onRetry }: { state: DisputeVoteViewerState; 
         <ConfirmDialog
           {...confirmCopy(confirming, changes_left, mayVote)}
           cancelLabel="Keep my vote"
-          retryLabel="Try again"
+          // Whoever is told to reload isn't also told to try again.
+          {...(isUnclear(confirmError) ? {} : { retryLabel: "Try again" })}
           errorMessage={confirmError}
           pending={busy}
           onConfirm={() => {
@@ -249,6 +250,12 @@ function confirmCopy(c: Confirm, changesLeft: number, mayVote: boolean): { title
   };
 }
 
+const UNCLEAR = {
+  vote: "We couldn't check whether your vote was saved. Reload the page to see.",
+  takeBack: "We couldn't check whether your vote was taken back. Reload the page to see.",
+};
+const isUnclear = (message: string | null) => message === UNCLEAR.vote || message === UNCLEAR.takeBack;
+
 // Branch on the code and the documented reason, never on err.message.
 function ballotErrorCopy(err: unknown, voted: boolean, choice: DisputeVoteChoice | null): string {
   if (isCode(err, "bcc_dispute_vote_forbidden") && err instanceof BccApiError) {
@@ -264,6 +271,7 @@ function ballotErrorCopy(err: unknown, voted: boolean, choice: DisputeVoteChoice
       bcc_dispute_vote_not_found:
         choice === null ? "There's no vote to take back." : "This dispute doesn't exist, or you can't open it.",
       bcc_dispute_vote_closed: "Voting ended before your vote was saved.",
+      [VOTE_UNCLEAR]: choice === null ? UNCLEAR.takeBack : UNCLEAR.vote,
       bcc_unavailable: "We couldn't check this right now. Please try again.",
       rate_limited: tooFast,
       bcc_rate_limited: tooFast,

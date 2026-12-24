@@ -295,7 +295,7 @@ function NotifModal({ onClose, anchorRef }: NotifModalProps) {
 
 /*
  * Order (Site Structure A): the shared "You" items (nav-items YOU_ITEMS:
- * My profile · Standing · My Reliability · Validator teams when the member has a claim or a team · My cases · Settings), Show me
+ * My profile · Standing · My Reliability · Validator teams when the member has a claim or a team · Disputes · Settings), Show me
  * around, the Admin group when allowed, a rule, then Theme and Sign out.
  *
  * Admin: the only inbound links to the admin screens — without them the
@@ -913,7 +913,7 @@ export function SiteHeader() {
                 ringColor="var(--bcc-accent)"
               />
               {/* Open-case dot: status, not a call to act. The count is
-                  in the button's name and on My cases in the menu. */}
+                  in the button's name and on Disputes in the menu. */}
               {openCases !== null && (
                 <span
                   aria-hidden

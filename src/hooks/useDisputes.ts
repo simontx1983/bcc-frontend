@@ -163,10 +163,14 @@ export function useDisputeVote(
   });
 }
 
+/** Made here, never sent by the server: nobody can say whether the vote was stored. */
+export const VOTE_UNCLEAR = "bcc_vote_unclear";
+
 /**
  * A server error or a lost connection doesn't say whether the vote was
  * stored. Read it before reporting a failure: when it is what the member
- * asked for (null = taken back), that is the answer.
+ * asked for (null = taken back), that is the answer. When that read fails
+ * too, the error is VOTE_UNCLEAR.
  */
 async function voteOrRead(
   disputeId: number,
@@ -177,16 +181,21 @@ async function voteOrRead(
     return await send();
   } catch (err) {
     if (err instanceof BccApiError && err.status > 0 && err.status < 500) throw err;
-    const now = await getDisputeVote(disputeId).catch(() => null);
-    if (now?.viewer.my_choice === wanted) return now;
+    const now = await getDisputeVote(disputeId).catch(() => {
+      throw new BccApiError(VOTE_UNCLEAR, "The vote and the read after it both failed", 0, null);
+    });
+    if (now.viewer.my_choice === wanted) return now;
     throw err;
   }
 }
 
 type BallotVariables = { disputeId: number; request: CastDisputeVoteRequest };
 
-function storeVote(queryClient: QueryClient, disputeId: number, state: DisputeVoteViewerState): void {
-  queryClient.setQueryData([...DISPUTE_VOTE_QUERY_KEY_ROOT, disputeId], state);
+async function storeVote(queryClient: QueryClient, disputeId: number, state: DisputeVoteViewerState): Promise<void> {
+  const queryKey = [...DISPUTE_VOTE_QUERY_KEY_ROOT, disputeId];
+  // A read that began before the vote was stored would put the old state back.
+  await queryClient.cancelQueries({ queryKey, exact: true });
+  queryClient.setQueryData(queryKey, state);
   void queryClient.invalidateQueries({ queryKey: DISPUTE_ROOM_QUERY_KEY_ROOT });
 }
 
@@ -229,8 +238,8 @@ export function useCastDisputeVote(
     mutationFn: ({ disputeId, request }) =>
       voteOrRead(disputeId, request.choice, () => castDisputeVote(disputeId, request)),
     ...options,
-    onSuccess: (state, variables, onMutateResult, context) => {
-      storeVote(queryClient, variables.disputeId, state);
+    onSuccess: async (state, variables, onMutateResult, context) => {
+      await storeVote(queryClient, variables.disputeId, state);
       options.onSuccess?.(state, variables, onMutateResult, context);
     },
     onError: (err, variables, onMutateResult, context) => {
@@ -263,8 +272,8 @@ export function useWithdrawDisputeVote(
   >({
     mutationFn: ({ disputeId }) => voteOrRead(disputeId, null, () => withdrawDisputeVote(disputeId)),
     ...options,
-    onSuccess: (state, variables, onMutateResult, context) => {
-      storeVote(queryClient, variables.disputeId, state);
+    onSuccess: async (state, variables, onMutateResult, context) => {
+      await storeVote(queryClient, variables.disputeId, state);
       options.onSuccess?.(state, variables, onMutateResult, context);
     },
     onError: (err, variables, onMutateResult, context) => {

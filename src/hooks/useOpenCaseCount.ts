@@ -5,7 +5,7 @@
  * poll (BadgesProvider): how many of the viewer's own filed disputes are
  * still open. No request of its own.
  *
- * Drives the avatar's dot and the "N open" pill on My cases. Both show
+ * Drives the avatar's dot and the "N open" pill on Disputes. Both show
  * only for a whole number above zero. The server sends `null` when it
  * could not read the count, and an older backend sends nothing; those,
  * and anything malformed, read as "no count" rather than as 0 or as a

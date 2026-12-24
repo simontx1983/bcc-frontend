@@ -52,7 +52,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
   // The session/JWT never carries an avatar_url — fetch the viewer's own
   // profile for it, same seam AuthorCard's hover-card uses.
   const { data: viewerProfile } = useUser(handle ?? "", { enabled: handle !== null });
-  // "N open" on My cases: the same /me/badges poll as the header's dot.
+  // "N open" on Disputes: the same /me/badges poll as the header's dot.
   const openCases = useOpenCaseCount();
   // The panel is always mounted, so ask only while it is open and signed in.
   const showValidatorTeams = useValidatorTeamsEntry(open && handle !== null);

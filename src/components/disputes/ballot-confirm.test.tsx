@@ -4,7 +4,7 @@
  * Afterwards the focus is on the line that says what happened.
  */
 
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DisputeVoteViewer } from "@/lib/api/types";
@@ -73,13 +73,39 @@ describe("no clear answer after the click", () => {
     expect(box()).toHaveTextContent("You voted: Yes, remove it.");
   });
 
-  it("the vote can't be read either: still offers another try", async () => {
+  it.each(LOST)("%s, and the vote can't be read either: doesn't claim that it wasn't saved", async (err) => {
     await open();
-    api.cast.mockRejectedValue(LOST[0]);
+    api.cast.mockRejectedValue(err);
     api.read.mockRejectedValue(LOST[1]);
     fireEvent.click(button("Yes, remove it")!);
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't check this right now. Please try again.");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "We couldn't check whether your vote was saved. Reload the page to see.",
+    );
     expect(button("Yes, remove it")).toBeEnabled();
+  });
+
+  it.each([
+    ["Change my vote", "Change your vote?", "We couldn't check whether your vote was saved. Reload the page to see."],
+    ["Take it back", "Take your vote back?", "We couldn't check whether your vote was taken back. Reload the page to see."],
+  ])("%s, the same in the window, whose button doesn't say 'Try again'", async (name, title, words) => {
+    await open(VOTED);
+    api.cast.mockRejectedValue(LOST[0]);
+    api.takeBack.mockRejectedValue(LOST[0]);
+    api.read.mockRejectedValue(LOST[1]);
+    const { dialog, yes } = confirm(name, title);
+    yes();
+    await waitFor(() => expect(dialog).toHaveTextContent(words));
+    expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name })).toBeEnabled();
+  });
+
+  it("the vote wasn't stored: the window offers another try", async () => {
+    await open(VOTED);
+    api.cast.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { dialog, yes } = confirm("Change my vote", "Change your vote?");
+    yes();
+    await waitFor(() => expect(dialog).toHaveTextContent("Your vote wasn't saved. Try again."));
+    expect(within(dialog).getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
   it("a clear refusal is shown as it is, although another tab stored the same vote", async () => {
@@ -110,6 +136,25 @@ describe("a first vote", () => {
     expect(api.cast).toHaveBeenCalledExactlyOnceWith(12, { choice: "reject" });
     expect(box()).toHaveTextContent(/You can change your vote or take it back from .+\./);
     expect([button("Yes, remove it"), button("Change my vote"), button("Take it back")]).toEqual([null, null, null]);
+  });
+
+  it("a read that began before the vote doesn't bring the old state back", async () => {
+    api.read.mockResolvedValue(openVote());
+    const { client } = show(<DisputeDetail id={12} />);
+    await screen.findByRole("region", { name: "Your vote" });
+    let late: (state: ReturnType<typeof openVote>) => void = () => {};
+    api.read.mockReturnValue(new Promise((resolve) => (late = resolve)));
+    void client.invalidateQueries({ queryKey: ["disputes", "vote", 12] });
+    await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
+    api.cast.mockResolvedValue(openVote({ my_choice: "uphold", next_action_at: at(1) }));
+    fireEvent.click(button("Yes, remove it")!);
+    await screen.findByText("You voted: Yes, remove it.");
+    await act(async () => {
+      late(openVote());
+      // React Query tells the page about it on the next turn.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(box()).toHaveTextContent("You voted: Yes, remove it.");
   });
 
   it("the room is read again, so that its row can say YOU VOTED", async () => {
@@ -218,5 +263,7 @@ describe("taking a vote back", () => {
     const { dialog, yes } = confirm("Take it back", "Take your vote back?");
     yes();
     await waitFor(() => expect(dialog).toHaveTextContent("You can change or take back your vote once every 24 hours."));
+    // The page showed an old state, so the dispute is read again.
+    await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
   });
 });

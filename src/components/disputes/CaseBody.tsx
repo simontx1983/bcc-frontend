@@ -3,7 +3,7 @@
  * their link. It never says who gave the downvote.
  */
 
-import { safeUrlTransform } from "@/components/blog/markdown/url-allowlist";
+import { pictureLinkOf, safeUrlTransform } from "@/components/blog/markdown/url-allowlist";
 import type { DisputeCase } from "@/lib/api/types";
 
 /** `downvote` is missing in the list a member filed, which doesn't hold its text. */
@@ -42,6 +42,15 @@ export function CaseBody({ text }: { text: CaseText }) {
 }
 
 /**
+ * The other website a link opens, as the browser reads the address. Null for
+ * a page on BCC and for an email address.
+ */
+function otherSite(url: string): string | null {
+  const host = pictureLinkOf(url)?.host ?? "";
+  return host === "" || host === window.location.hostname ? null : host;
+}
+
+/**
  * The scheme allowlist shared with blog markdown (http, https, mailto, or a
  * relative URL). Anything else is shown as text, never as a link.
  */
@@ -50,6 +59,7 @@ function Evidence({ url }: { url: string }) {
   if (href === "") {
     return <p className="mt-3 break-all font-serif text-bcc-text-secondary">{url}</p>;
   }
+  const site = otherSite(href);
   return (
     <>
       <a
@@ -60,7 +70,9 @@ function Evidence({ url }: { url: string }) {
       >
         {url}
       </a>
-      <p className="mt-1 font-serif text-sm text-bcc-text-secondary">This opens another website.</p>
+      {site !== null && (
+        <p className="mt-1 break-words font-serif text-sm text-bcc-text-secondary">This opens {site}.</p>
+      )}
     </>
   );
 }

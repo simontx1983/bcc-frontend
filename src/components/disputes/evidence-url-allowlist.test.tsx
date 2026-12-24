@@ -41,6 +41,26 @@ describe("CaseBody — evidence link scheme allowlist", () => {
     });
   }
 
+  it.each([
+    ["https://example.com/proof", "example.com"],
+    ["http://sub.example.com:8080/a?u=https://bluecollarcrypto.io", "sub.example.com"],
+    ["https://bluecollarcrypto.io@example.com/", "example.com"],
+    ["//example.com/proof", "example.com"],
+    ["https://bücher.example/", "xn--bcher-kva.example"],
+  ])("%s: names the website it opens", (url, site) => {
+    render(<CaseBody text={text(url)} />);
+    expect(screen.getByRole("link").nextElementSibling).toHaveTextContent(new RegExp(`^This opens ${site}\\.$`));
+  });
+
+  it.each(["/v/atlas", "proof", "mailto:proof@example.com", `${window.location.origin}/v/atlas`])(
+    "%s: no other website, so no line about one",
+    (url) => {
+      render(<CaseBody text={text(url)} />);
+      expect(screen.getByRole("link")).toHaveAttribute("href", url);
+      expect(screen.queryByText(/This opens/)).toBeNull();
+    },
+  );
+
   it("no evidence says that no link was added", () => {
     render(<CaseBody text={text(null)} />);
     expect(screen.getByText("No link was added.")).toBeInTheDocument();
