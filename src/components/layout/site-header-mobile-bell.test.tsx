@@ -10,7 +10,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  mobile: true,
   session: { user: { handle: "welder" } } as unknown,
   unread: 0,
 }));
@@ -22,7 +21,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("next/image", () => ({ default: () => null }));
-vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { unread_count: state.unread } }) }));
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
 // MainOffcanvas / SiteHeader read the open-case count from /me/badges.
@@ -51,14 +49,14 @@ beforeEach(() => {
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
-  state.mobile = true;
   state.session = { user: { handle: "welder" } };
   state.unread = 0;
 });
 afterEach(cleanup);
 
 describe("SiteHeader notifications bell (C1)", () => {
-  it("renders on a phone for a signed-in viewer", () => {
+  // No rule hides .bcc-header-notif-btn at any width.
+  it("renders for a signed-in viewer", () => {
     render(<SiteHeader />);
     expect(bell()).not.toBeNull();
   });
@@ -70,17 +68,11 @@ describe("SiteHeader notifications bell (C1)", () => {
     expect(bell()?.textContent).toContain("9+");
   });
 
-  it("opens the notifications list on a phone", () => {
+  it("opens the notifications list", () => {
     render(<SiteHeader />);
     fireEvent.click(bell() as HTMLElement);
     expect(screen.getByRole("dialog", { name: "Notifications" })).toBeInTheDocument();
     expect(screen.getByText("notifications list")).toBeInTheDocument();
-  });
-
-  it("still renders on desktop", () => {
-    state.mobile = false;
-    render(<SiteHeader />);
-    expect(bell()).not.toBeNull();
   });
 
   it("is absent for a signed-out visitor", () => {

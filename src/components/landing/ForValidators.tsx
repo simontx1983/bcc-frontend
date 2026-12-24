@@ -25,6 +25,7 @@
  */
 
 import Image from "next/image";
+import Link from "next/link";
 
 import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
@@ -83,6 +84,20 @@ const CLAIM_STEPS: ReadonlyArray<{ title: string; body: string }> = [
   { title: "Sign the message", body: "We match the signature against your on-chain address. If they match, your account runs the page." },
 ];
 
+/** The big number over a step. */
+const STEP_NUMBER_CLASS = "bcc-stencil text-3xl text-[var(--bcc-accent-text)]";
+
+const BY_HAND_STEPS: ReadonlyArray<React.ReactNode> = [
+  "Create a free account with your email address, and confirm the email.",
+  <>
+    <Link href="/contact" className={TEXT_LINK_CLASS}>Contact us</Link> with your
+    handle, a link to your validator&rsquo;s page, and something public that
+    shows you run it. The best proof is a short note with your handle on your
+    validator&rsquo;s website or Keybase.
+  </>,
+  "A person on our team checks it. If it’s clear you run the validator, we link the page to your account.",
+];
+
 const TIERS = "Risky, Caution, Neutral, Trusted and Elite";
 
 const FAQ: ReadonlyArray<{ q: string; a: string }> = [
@@ -114,6 +129,7 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
 
 export function ForValidators() {
   const lead = `mt-3 ${MEASURE_CLASS} ${BODY_CLASS}`;
+  const list = `mt-4 ${MEASURE_CLASS} list-disc space-y-3 pl-6 ${BODY_CLASS}`;
   return (
     <PageFrame kicker={"FLOOR \u00a0//\u00a0 EDUCATION"}>
       <div className={`${CONTAINER_CLASS} pt-2`}>
@@ -154,7 +170,7 @@ export function ForValidators() {
         <section className={PANEL_CLASS}>
           <p className={EYEBROW_CLASS}>Before you do anything</p>
           <h2 className={`mt-2 ${HEADING_CLASS}`}>You&rsquo;re right to be careful.</h2>
-          <ul className={`mt-4 ${MEASURE_CLASS} list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
+          <ul className={list}>
             {SAFETY_POINTS.map((point) => (
               <li key={point}>{point}</li>
             ))}
@@ -226,7 +242,7 @@ export function ForValidators() {
         <section className={PANEL_CLASS}>
           <p className={EYEBROW_CLASS}>What the Trust Score means</p>
           <h2 className={`mt-2 ${HEADING_CLASS}`}>A 50 means no evidence yet.</h2>
-          <ul className={`mt-4 ${MEASURE_CLASS} list-disc space-y-3 pl-6 ${BODY_CLASS}`}>
+          <ul className={list}>
             <li>Scores run from 0 to 100 and every page starts at 50. That isn&rsquo;t an average or a bad rating. It means nobody has weighed in yet.</li>
             <li>It moves with what people on the platform say about you and with on-chain signals, and it can go down as well as up. The tiers are {TIERS}.</li>
             <li>It isn&rsquo;t an uptime rating. Commission appears separately on your page.</li>
@@ -240,7 +256,7 @@ export function ForValidators() {
           <ol className="mt-4 grid gap-5 sm:grid-cols-2">
             {CLAIM_STEPS.map((step, i) => (
               <li key={step.title}>
-                <p aria-hidden="true" className="bcc-stencil text-3xl text-[var(--bcc-accent-text)]">{i + 1}</p>
+                <p aria-hidden="true" className={STEP_NUMBER_CLASS}>{i + 1}</p>
                 <h3 className={SUBHEADING_CLASS}>{step.title}</h3>
                 <p className={`mt-1 ${BODY_CLASS}`}>{step.body}</p>
               </li>
@@ -249,6 +265,47 @@ export function ForValidators() {
           <div className="mt-3">
             <LearnMoreAboutClaiming />
           </div>
+        </section>
+
+        {/* ── Linked by our team instead. Don't promise a wallet proof later. ── */}
+        <section className={PANEL_CLASS}>
+          <h2 id="by-hand" className={HEADING_CLASS}>Rather not sign?</h2>
+          <p className={lead}>
+            Signing a message with your wallet can feel scary, even when
+            it&rsquo;s free. You don&rsquo;t know us yet, and trust has to be
+            earned. So our team can link the page to your account by hand. No
+            wallet connection, no signature, no transaction, no cost.
+          </p>
+
+          <h3 className={`mt-6 ${SUBHEADING_CLASS}`}>How it works</h3>
+          <ol className="mt-4 grid gap-5 sm:grid-cols-2">
+            {BY_HAND_STEPS.map((step, i) => (
+              <li key={i}>
+                <p aria-hidden="true" className={STEP_NUMBER_CLASS}>{i + 1}</p>
+                <p className={`mt-1 ${BODY_CLASS}`}>{step}</p>
+              </li>
+            ))}
+          </ol>
+
+          <h3 className={`mt-6 ${SUBHEADING_CLASS}`}>What you get</h3>
+          <ul className={list}>
+            <li>Describe your validator in your own words</li>
+            <li>Post announcements on your page</li>
+            <li>Your page shows &ldquo;Verified by BCC&rdquo;, so people know we checked</li>
+          </ul>
+
+          <h3 className={`mt-6 ${SUBHEADING_CLASS}`}>Good to know</h3>
+          <ul className={list}>
+            <li>This also works if your chain isn&rsquo;t ready for wallet claims yet.</li>
+            <li>This is for validator pages. Linking a personal wallet to your profile still takes a signature.</li>
+            <li>You don&rsquo;t have to do anything. Your page stays up either way.</li>
+          </ul>
+
+          <h3 className={`mt-6 ${SUBHEADING_CLASS}`}>Stay safe</h3>
+          <p className={lead}>
+            We may say hello, but we will never ask you to sign, pay or share a
+            recovery phrase or private key in a DM.
+          </p>
         </section>
 
         {/* ── After you claim ──────────────────────────────────────── */}

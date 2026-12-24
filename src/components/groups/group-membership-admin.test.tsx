@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -300,7 +300,7 @@ describe("inviting", () => {
     fireEvent.click(invite);
 
     await waitFor(() => expect(api.inviteToGroup).toHaveBeenCalledWith(52, 150));
-    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Invitation sent to Kim Welder.")).toHaveAttribute("role", "status");
     expect(await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" })).toBeInTheDocument();
   });
@@ -347,8 +347,8 @@ describe("inviting", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "it" } });
     fireEvent.click(await screen.findByRole("button", { name: "Invite Kim Welder" }));
     fireEvent.click(screen.getByRole("button", { name: "Invite Lee Fitter" }));
-    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
-    expect(await screen.findByRole("button", { name: "Invited Lee Fitter" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
+    expect(await screen.findByRole("button", { name: "Invited Lee Fitter" })).toHaveAttribute("aria-disabled", "true");
     api.revokeGroupInvite.mockImplementation(() => {
       if (!succeeds) return Promise.reject(new BccApiError("bcc_unavailable", "raw", 503, null));
       waiting = [LEE];
@@ -363,12 +363,12 @@ describe("inviting", () => {
 
     const again = await screen.findByRole("button", { name: "Invite Kim Welder" });
     expect(again).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Invited Lee Fitter" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Invited Lee Fitter" })).toHaveAttribute("aria-disabled", "true");
     // Emptied in between, or the second invitation would be spoken by no one.
     expect(screen.queryByText(/^Invitation sent to/)).toBeNull();
 
     fireEvent.click(again);
-    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
     expect(api.inviteToGroup.mock.calls).toEqual([[52, 150], [52, 151], [52, 150]]);
     expect(screen.getByText("Invitation sent to Kim Welder.")).toHaveAttribute("role", "status");
   });
@@ -376,7 +376,322 @@ describe("inviting", () => {
   it("a REVOKE that fails keeps the person INVITED", async () => {
     await inviteThenRevoke({ succeeds: false });
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing changed — try again.");
-    expect(screen.getByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", { name: "Invite Kim Welder" })).toBeNull();
+  });
+});
+
+describe("a list that can't be read again", () => {
+  const STALE = "Couldn't refresh this list. It may be out of date.";
+  const lists = () => {
+    api.getGroupJoinRequests.mockResolvedValue(page([REQUEST]));
+    api.getGroupInvites.mockResolvedValue(page([INVITE]));
+  };
+  /** Both blocks are on the page; the other one keeps working. */
+  const CASES = [
+    { name: "requests", read: api.getGroupJoinRequests, row: "Approve Jo Rigger", good: [REQUEST] },
+    { name: "invitations", read: api.getGroupInvites, row: "Revoke the invitation to Kim Welder", good: [INVITE] },
+  ];
+
+  it.each(CASES)("$name: keeps the rows, says so, and Retry reads it again", async ({ read, row, good }) => {
+    lists();
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: row });
+    read.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
+    await act(() => client.invalidateQueries());
+
+    expect(await screen.findByText(STALE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: row })).toBeEnabled();
+    read.mockResolvedValue(page(good));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(STALE)).toBeNull());
+    expect(screen.getByRole("button", { name: row })).toBeEnabled();
+  });
+});
+
+describe("a viewer who lost the role", () => {
+  const LOST = "You can't manage who joins this community.";
+  const refusal = (code: string, status: number) => new BccApiError(code, "raw", status, null);
+  const FORBIDDEN = refusal("bcc_permission_denied", 403);
+  const HIDDEN = refusal("bcc_invalid_request", 404);
+  const SUSPENDED = refusal("bcc_forbidden", 403);
+  const DOWN = refusal("bcc_unavailable", 503);
+  const REVOKE = "Revoke the invitation to Kim Welder";
+  const reads = { requests: api.getGroupJoinRequests, invitations: api.getGroupInvites };
+
+  const show = async (more = false) => {
+    api.getGroupJoinRequests.mockResolvedValue(page([REQUEST], more));
+    api.getGroupInvites.mockResolvedValue(page([INVITE], more));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: "Approve Jo Rigger" });
+    await screen.findByRole("button", { name: REVOKE });
+  };
+  /** Both lists, the search, the hidden lines and the cached answers. */
+  const expectGone = async () => {
+    // First the search field: a refused Deny or Revoke shows the same sentence.
+    await waitFor(() => expect(screen.queryByRole("searchbox", { hidden: true })).toBeNull());
+    expect(screen.getByText(LOST)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Jo Rigger|Kim Welder|out of date/);
+    expect(screen.queryByRole("button")).toBeNull();
+    // The page's memory is emptied right after the sentence is on the screen.
+    await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ["me", "groups"] })).toEqual([]));
+  };
+  const expectStill = () => {
+    expect(screen.queryByText(LOST)).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve Jo Rigger" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: REVOKE })).toBeInTheDocument();
+  };
+
+  it.each([
+    ["requests", "403", FORBIDDEN],
+    ["requests", "404", HIDDEN],
+    ["requests", "a suspended account", SUSPENDED],
+    ["invitations", "403", FORBIDDEN],
+    ["invitations", "404", HIDDEN],
+    ["invitations", "a suspended account", SUSPENDED],
+  ] as const)("%s, refresh answered with %s: every name goes, for good", async (list, _answer, error) => {
+    await show();
+    reads[list].mockRejectedValue(error);
+    await act(() => client.invalidateQueries());
+    await expectGone();
+
+    // A later failure says nothing about the role, and nothing is asked again.
+    const before = [api.getGroupJoinRequests.mock.calls.length, api.getGroupInvites.mock.calls.length];
+    for (const read of Object.values(reads)) read.mockRejectedValue(DOWN);
+    await act(() => client.invalidateQueries());
+    expect([api.getGroupJoinRequests.mock.calls.length, api.getGroupInvites.mock.calls.length]).toEqual(before);
+    await expectGone();
+  });
+
+  it.each(["requests", "invitations"] as const)("%s: a refused further page counts too", async (list) => {
+    await show(true);
+    reads[list].mockRejectedValue(FORBIDDEN);
+    fireEvent.click(screen.getAllByRole("button", { name: "SHOW MORE" })[list === "requests" ? 0 : 1]!);
+    await expectGone();
+  });
+
+  const pressIt = (what: string) => {
+    if (what.startsWith("DENY")) {
+      fireEvent.click(screen.getByRole("button", { name: "Deny Jo Rigger" }));
+      fireEvent.click(within(denyDialog()).getByRole("button", { name: "DENY" }));
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: what.startsWith("APPROVE") ? "Approve Jo Rigger" : REVOKE }));
+    }
+  };
+
+  it.each([
+    ["DENY, 404", api.denyJoinRequest, HIDDEN],
+    ["APPROVE, 404", api.approveJoinRequest, HIDDEN],
+    ["APPROVE, suspended", api.approveJoinRequest, SUSPENDED],
+    ["REVOKE, 404", api.revokeGroupInvite, HIDDEN],
+  ])("a refused press takes them away: %s", async (what, call, error) => {
+    await show();
+    call.mockRejectedValue(error);
+    pressIt(what);
+    await expectGone();
+  });
+
+  it("the spoken line goes with them", async () => {
+    await show();
+    api.approveJoinRequest.mockResolvedValue(decided("member", 140));
+    fireEvent.click(screen.getByRole("button", { name: "Approve Jo Rigger" }));
+    expect(await screen.findByText("Jo Rigger is now a member.")).toHaveAttribute("role", "status");
+    api.getGroupInvites.mockRejectedValue(HIDDEN);
+    await act(() => client.invalidateQueries());
+    await expectGone();
+  });
+
+  // A refused press can be about the other person, so the lists decide.
+  const invite = async (error: BccApiError) => {
+    api.useMembers.mockReturnValue(searchResults([{ id: 160, handle: "boltann", name: "Ann Bolt" }]));
+    api.inviteToGroup.mockRejectedValue(error);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bolt" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Invite Ann Bolt" }));
+  };
+
+  it.each([
+    ["a suspended requester", FORBIDDEN, "This member can't be approved."],
+    ["a request that is already gone", refusal("bcc_conflict", 409), "This changed a moment ago. Showing the latest."],
+    ["a server problem", DOWN, "Something went wrong on our side. Nothing changed — try again."],
+  ])("APPROVE refused for %s: the lists stay", async (_name, error, line) => {
+    await show();
+    api.approveJoinRequest.mockRejectedValue(error);
+    fireEvent.click(screen.getByRole("button", { name: "Approve Jo Rigger" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    expectStill();
+  });
+
+  it.each([
+    ["403", FORBIDDEN, "This member can't be invited."],
+    ["404", HIDDEN, "We couldn't find that member."],
+  ])("INVITE refused with %s: the lists stay", async (_status, error, line) => {
+    await show();
+    await invite(error);
+    expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    expectStill();
+  });
+
+  it.each([
+    ["DENY", api.denyJoinRequest, api.getGroupJoinRequests],
+    ["REVOKE", api.revokeGroupInvite, api.getGroupInvites],
+  ])("%s refused for somebody who was banned meanwhile: the lists stay", async (what, call, read) => {
+    await show();
+    const before = read.mock.calls.length;
+    call.mockRejectedValue(FORBIDDEN);
+    pressIt(what);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
+    await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+    expect(screen.getByRole("button", { name: "Approve Jo Rigger", hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: REVOKE, hidden: true })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["APPROVE", api.approveJoinRequest, api.getGroupJoinRequests],
+    ["DENY", api.denyJoinRequest, api.getGroupJoinRequests],
+    ["REVOKE", api.revokeGroupInvite, api.getGroupInvites],
+    ["INVITE", api.inviteToGroup, api.getGroupInvites],
+  ])("%s refused, and its list as well: it was the role", async (what, call, read) => {
+    await show();
+    read.mockRejectedValue(FORBIDDEN);
+    if (what === "INVITE") await invite(FORBIDDEN);
+    else {
+      call.mockRejectedValue(FORBIDDEN);
+      pressIt(what);
+    }
+    await expectGone();
+  });
+
+  it("INVITE by a suspended viewer: the names go", async () => {
+    await show();
+    await invite(SUSPENDED);
+    await expectGone();
+  });
+});
+
+describe("the keyboard after a row leaves", () => {
+  const SAM = person(141, "samweld", "Sam Weld", { requested_at: "2026-11-17T09:00:00Z" });
+  const LEE = person(142, "leefit", "Lee Fitter", { requested_at: "2026-11-17T10:00:00Z" });
+  const row = (name: string) => screen.getByText(name).closest("li");
+  const conflict = () => new BccApiError("bcc_conflict", "raw", 409, null);
+
+  /** The three requests; after the press the server lists `left`. */
+  async function open(left: unknown[]) {
+    api.getGroupJoinRequests.mockResolvedValueOnce(page([REQUEST, SAM, LEE])).mockResolvedValue(page(left));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: "Approve Jo Rigger" });
+  }
+  const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  function press(name: string) {
+    const button = screen.getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+  }
+
+  it.each([
+    ["the row that took its place", "Sam Weld", [REQUEST, LEE], "Lee Fitter"],
+    ["the last row, when the last one left", "Lee Fitter", [REQUEST, SAM], "Sam Weld"],
+  ])("goes to %s", async (_where, approved, left, next) => {
+    api.approveJoinRequest.mockResolvedValue(decided("approved", 1));
+    await open(left);
+    press(`Approve ${approved}`);
+    await waitFor(() => expect(screen.queryByText(approved)).toBeNull());
+    expect(row(next)).toHaveFocus();
+  });
+
+  it("goes to the heading when nobody is left", async () => {
+    api.approveJoinRequest.mockResolvedValue(decided("approved", 140));
+    await open([]);
+    press("Approve Jo Rigger");
+    await screen.findByText("No one is waiting to join.");
+    expect(screen.getByRole("heading", { name: "ASKING TO JOIN" })).toHaveFocus();
+  });
+
+  it("also after a request that was already gone, and after a confirmed Deny", async () => {
+    api.approveJoinRequest.mockRejectedValue(conflict());
+    await open([SAM, LEE]);
+    press("Approve Jo Rigger");
+    await waitFor(() => expect(row("Sam Weld")).toHaveFocus());
+
+    api.denyJoinRequest.mockResolvedValue(decided("denied", 141));
+    api.getGroupJoinRequests.mockResolvedValue(page([LEE]));
+    press("Deny Sam Weld");
+    fireEvent.click(within(denyDialog()).getByRole("button", { name: "DENY" }));
+    await waitFor(() => expect(row("Lee Fitter")).toHaveFocus());
+  });
+
+  it("stays where the member has gone in the meantime", async () => {
+    api.approveJoinRequest.mockResolvedValue(decided("approved", 140));
+    await open([SAM, LEE]);
+    press("Approve Jo Rigger");
+    const search = screen.getByRole("searchbox");
+    search.focus();
+    await waitFor(() => expect(screen.queryByText("Jo Rigger")).toBeNull());
+    expect(search).toHaveFocus();
+  });
+
+  it("leaves the focus alone when a row goes that nobody pressed", async () => {
+    await open([SAM, LEE]);
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByText("Jo Rigger")).toBeNull());
+    expect(document.body).toHaveFocus();
+  });
+
+  it("the pressed button keeps the focus while it works, and a second press sends nothing", async () => {
+    api.approveJoinRequest.mockReturnValue(new Promise(() => {}));
+    await open([SAM, LEE]);
+    press("Approve Jo Rigger");
+    const button = screen.getByRole("button", { name: "Approve Jo Rigger" });
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Deny Jo Rigger" }));
+    await settle();
+    expect(api.approveJoinRequest).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each([
+    ["INVITE", "Invite Kim Welder", api.inviteToGroup],
+    ["REVOKE", "Revoke the invitation to Pat Pipe", api.revokeGroupInvite],
+  ])("%s pressed twice sends one", async (_what, name, sent) => {
+    api.useMembers.mockReturnValue({
+      ...IDLE_SEARCH,
+      isPending: false,
+      data: { items: [{ id: 150, handle: "welderkim", name: "Kim Welder", crest: { image_url: null } }] },
+    });
+    api.getGroupJoinRequests.mockResolvedValue(page([]));
+    api.getGroupInvites.mockResolvedValue(page([person(151, "patpipe", "Pat Pipe", { invited_at: "2026-11-16T09:00:00Z" })]));
+    sent.mockReturnValue(new Promise(() => {}));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kim" } });
+    const button = await screen.findByRole("button", { name });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(button);
+    await settle();
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it("REVOKE: the next invitation, and the withdrawal is spoken", async () => {
+    const PAT = person(151, "patpipe", "Pat Pipe", { invited_at: "2026-11-16T09:00:00Z" });
+    api.getGroupJoinRequests.mockResolvedValue(page([]));
+    api.getGroupInvites.mockResolvedValueOnce(page([INVITE, PAT])).mockResolvedValue(page([PAT]));
+    api.revokeGroupInvite.mockResolvedValue(decided("revoked", 150));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" });
+    press("Revoke the invitation to Kim Welder");
+    await waitFor(() => expect(row("Pat Pipe")).toHaveFocus());
+    expect(screen.getByText("Invitation to Kim Welder withdrawn.")).toHaveAttribute("role", "status");
+  });
+
+  it.each([409, 503])("a REVOKE answered with %i doesn't say it was withdrawn", async (status) => {
+    api.getGroupJoinRequests.mockResolvedValue(page([]));
+    api.getGroupInvites.mockResolvedValue(page([INVITE]));
+    api.revokeGroupInvite.mockRejectedValue(status === 409 ? conflict() : new BccApiError("bcc_unavailable", "raw", 503, null));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/withdrawn/)).toBeNull();
   });
 });

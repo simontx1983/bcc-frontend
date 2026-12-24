@@ -100,6 +100,44 @@ describe("the mutations patch every cached copy", () => {
   });
 });
 
+describe("Home after a watch or an unwatch", () => {
+  const WATCHING_TAB = ["feed", "following"];
+  const OTHERS = [
+    ["feed", "for_you"], ["feed", "signals"], ["feed", "tag", "welding"], ["feed", "page", 35], ["feed", "cold-start"],
+  ];
+  const LIST = { pages: [{ items: [{ id: "kept" }] }], pageParams: [null] };
+  const marked = (key: readonly unknown[]) => qc.getQueryState(key)?.isInvalidated;
+  const WATCH = { target_kind: "validator", target_id: 501 } as const;
+  const UNWATCH = { follow_id: 9100, source: "peepso" } as const;
+
+  beforeEach(() => {
+    watchCard.mockResolvedValue({ status: "watched", item: { follow_id: 77, follow_source: "page" } });
+    for (const key of [WATCHING_TAB, ...OTHERS]) qc.setQueryData(key, LIST);
+  });
+
+  it.each([
+    ["a watch", () => useWatchMutation(), WATCH],
+    ["an unwatch", () => useUnwatchMutation(), UNWATCH],
+  ] as const)("%s marks the Watching tab for a fresh read, keeps its posts, and leaves every other feed", async (_name, useHook, vars) => {
+    const { result } = renderHook(useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, { wrapper });
+    await act(async () => { await result.current.mutateAsync(vars); });
+    expect(marked(WATCHING_TAB)).toBe(true);
+    expect(qc.getQueryData(WATCHING_TAB)).toEqual(LIST);
+    for (const key of OTHERS) expect(marked(key)).toBe(false);
+  });
+
+  it.each([
+    ["watch", () => useWatchMutation(), WATCH],
+    ["unwatch", () => useUnwatchMutation(), UNWATCH],
+  ] as const)("a refused %s marks nothing", async (_name, useHook, vars) => {
+    watchCard.mockRejectedValue(new Error("refused"));
+    unwatchCard.mockRejectedValue(new Error("refused"));
+    const { result } = renderHook(useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, { wrapper });
+    await act(async () => { await result.current.mutateAsync(vars).catch(() => {}); });
+    expect(marked(WATCHING_TAB)).toBe(false);
+  });
+});
+
 /** The author card's button, fed from the cached profile like AuthorCard is. */
 function CachedProfileButton() {
   const { data } = useQuery<MemberProfile>({

@@ -3,12 +3,14 @@ import Link from "next/link";
 import { HOW_CLAIMING_WORKS_ID } from "@/components/claim/LearnMoreAboutClaiming";
 import { WhoRunsWhat } from "@/components/claim/WhoRunsWhat";
 import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
+import { FollowUs } from "@/components/layout/FollowUs";
 import {
   ANCHOR_CLASS,
   BODY_CLASS,
   CONTAINER_CLASS,
   EYEBROW_CLASS,
   HEADING_CLASS,
+  LINK_CLASS,
   MEASURE_CLASS,
   PAGE_HEADING_CLASS,
   PAGE_HEADING_STYLE,
@@ -198,7 +200,11 @@ function HowClaimingWorks() {
         <li>
           <strong className={LEAD_CLASS}>Who can claim:</strong> the person who holds the
           validator&rsquo;s key. You prove it on the validator&rsquo;s page by signing one free
-          message with that wallet.
+          message with that wallet. If you&rsquo;d rather not sign,{" "}
+          <Link className={TEXT_LINK_CLASS} href="/for-validators#by-hand">
+            our team can link the page by hand
+          </Link>
+          .
         </li>
         <li>
           <strong className={LEAD_CLASS}>What you get:</strong> you can describe the validator in
@@ -290,6 +296,14 @@ export default function WhoWeArePage() {
             ))}
           </div>
         </section>
+
+        <p className="mt-6">
+          <Link className={LINK_CLASS} href="/contact">
+            Contact us
+          </Link>
+        </p>
+
+        <FollowUs />
       </div>
     </PageFrame>
   );

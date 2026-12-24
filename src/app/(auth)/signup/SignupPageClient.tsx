@@ -285,6 +285,8 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
               minLength={3}
               maxLength={20}
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="your-handle"
               value={handle}
               onChange={(e) => {

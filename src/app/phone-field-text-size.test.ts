@@ -101,6 +101,20 @@ describe("fields have 16px text on touch devices", () => {
     expect(filter.map((r) => r.body.trim())).toEqual(["max-width: 132px;"]);
   });
 
+  it("from 768px the filter is as wide as its choice, so no choice is cut off", () => {
+    // At 16px "Validators", "Communities" and "NFT Collections" need more
+    // than 132px. Only where the browser can size a select to its choice:
+    // elsewhere it would always be as wide as the longest one.
+    const wide = RULES.filter((r) => r.selector === ".bcc-search select" && r.media !== rule.media);
+    expect(wide).toHaveLength(1);
+    expect(wide[0]?.media).toContain("(pointer: coarse)");
+    expect(wide[0]?.media).toContain("(min-width: 768px)");
+    expect(wide[0]?.body.replace(/\s+/g, " ").trim()).toBe("field-sizing: content; max-width: none;");
+    expect(RULES.indexOf(wide[0] as CssRule)).toBeGreaterThan(
+      RULES.findIndex((r) => r.selector === ".bcc-search select"),
+    );
+  });
+
   it("the scan sees the fields", () => {
     expect(FIELDS.length).toBeGreaterThan(80);
   });

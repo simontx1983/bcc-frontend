@@ -16,7 +16,8 @@
  *      invited → ACCEPT / DECLINE; requested → CANCEL REQUEST;
  *      can_request_join.allowed → REQUEST TO JOIN
  *   4. can_join denied for a signed-out viewer (auth_required /
- *      signin_required) → the hint verbatim + SIGN IN TO JOIN, back here
+ *      signin_required) → SIGN IN TO JOIN, back here; no hint, which
+ *      would only repeat the button
  *   5. permissions.can_join.unlock_hint !== null → render hint verbatim
  *   6. otherwise → no action surface
  *
@@ -394,7 +395,7 @@ function MembershipBody({ group, onActionStart, onActionError }: MembershipBodyP
   // detail header has no trading card any more, so this is the visitor's
   // only way in.
   if (isSignInGate(permissions, "can_join")) {
-    return group.type === "nft" ? <NftSignInToJoin group={group} /> : <SignInToJoin hint={joinHint} />;
+    return group.type === "nft" ? <NftSignInToJoin group={group} /> : <SignInToJoin />;
   }
   if (joinHint !== null) {
     if (group.type === "nft") return <NftJoinNote text={joinHint} />;
@@ -403,19 +404,11 @@ function MembershipBody({ group, onActionStart, onActionError }: MembershipBodyP
   return <RestingCopy />;
 }
 
-/** The server's sign-in hint, verbatim (§A4), beside a link that signs in and returns here. */
-function SignInToJoin({ hint }: { hint: string | null }) {
+/** A link that signs in and returns here. */
+function SignInToJoin() {
   const signIn = useSignInLink();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      {hint !== null && (
-        <p
-          className="font-serif italic text-bcc-text-secondary"
-          style={{ fontSize: "15px", lineHeight: 1.5, maxWidth: "44ch" }}
-        >
-          {hint}
-        </p>
-      )}
+    <div className="flex">
       <Link
         href={signIn.href}
         onClick={signIn.onClick}

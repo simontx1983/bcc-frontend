@@ -11,7 +11,7 @@
  * imports it back.
  */
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import {
   RECOVERY_EMAIL_SESSION_LOST,
@@ -59,6 +59,10 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 /** The wallet was verified after this sign-in: the panel's and the form's line. */
 const SIGN_IN_AGAIN =
   "Adding a recovery email needs a recently signed-in wallet. Sign out and back in with your wallet, then add it here.";
+
+/** Added elsewhere, in another tab for example (`useRecoveryEmail`). */
+const ALREADY_HAS_EMAIL =
+  "Your account already has an email address. You can change it in Settings → Account.";
 
 interface RecoveryEmailPanelProps {
   verifiedWalletCount: number;
@@ -165,6 +169,7 @@ export function recoveryChainOptions(
 export function RecoveryEmailForm({
   verifiedWallets,
   onClose,
+  onAlreadyHasEmail,
 }: {
   verifiedWallets: LinkedWallet[];
   /**
@@ -172,6 +177,8 @@ export function RecoveryEmailForm({
    * there is nothing to go back to (onboarding): no Cancel is shown.
    */
   onClose?: () => void;
+  /** The account turned out to have an email already; the form says so too. */
+  onAlreadyHasEmail?: () => void;
 }) {
   const options = recoveryChainOptions(verifiedWallets);
 
@@ -185,24 +192,35 @@ export function RecoveryEmailForm({
   const [done, setDone] = useState<string | null>(null);
   const [sessionLost, setSessionLost] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A second press can land before the button switches off, so sending is
+  // held here until the first is answered (as in StepUpDialog).
+  const latch = useRef(false);
+
+  function refused(err: unknown, sentence: string) {
+    latch.current = false;
+    setError(sentence);
+    if (isCode(err, "bcc_recovery_email_exists")) onAlreadyHasEmail?.();
+  }
 
   const request = useRequestRecoveryEmail({
     onSuccess: (data) => {
+      latch.current = false;
       setError(null);
       setMaskedEmail(data.email_masked);
     },
-    onError: (err) => setError(humanizeRecoveryError(err)),
+    onError: (err) => refused(err, humanizeRecoveryError(err)),
   });
 
   const verify = useVerifyRecoveryEmail({
     onSuccess: (data) => {
+      latch.current = false;
       setError(null);
       // The query invalidation in the hook clears the banner; show a
       // brief confirmation in case the unmount is delayed by a refetch.
       setDone(data.email);
       setSessionLost(data.sessionRestored === false);
     },
-    onError: (err) => setError(humanizeRecoveryVerifyError(err)),
+    onError: (err) => refused(err, humanizeRecoveryVerifyError(err)),
   });
 
   const selected = options.find((o) => o.key === walletKey);
@@ -211,6 +229,7 @@ export function RecoveryEmailForm({
   // `noValidate`: the messages are ours, not the browser's.
   function sendCode(e: FormEvent) {
     e.preventDefault();
+    if (latch.current) return;
     setError(null);
     if (selected === undefined) {
       setError("Pick a verified wallet to sign with.");
@@ -220,6 +239,7 @@ export function RecoveryEmailForm({
       setError("Enter the email you want to use for recovery.");
       return;
     }
+    latch.current = true;
     request.mutate({
       chainSlug: selected.slug,
       chainType: selected.chainType,
@@ -229,11 +249,13 @@ export function RecoveryEmailForm({
 
   function confirmCode(e: FormEvent) {
     e.preventDefault();
+    if (latch.current) return;
     setError(null);
     if (code.trim().length !== 6) {
       setError("Enter the 6-digit code from the email.");
       return;
     }
+    latch.current = true;
     verify.mutate(code.trim());
   }
 
@@ -415,6 +437,7 @@ export function humanizeRecoveryVerifyError(err: unknown): string {
       bcc_otp_exhausted: "Too many attempts. Start over to get a new code.",
       bcc_rate_limited: "Too many attempts. Wait a moment and try again.",
       bcc_unauthorized: "Sign in required.",
+      bcc_recovery_email_exists: ALREADY_HAS_EMAIL,
       bcc_conflict:
         "That email is already in use by another account. Try a different address.",
     },
@@ -452,6 +475,7 @@ export function humanizeRecoveryError(err: unknown): string {
       bcc_unauthorized: "Sign in required.",
       bcc_signature_invalid:
         "Wallet signature didn't verify. Try again.",
+      bcc_recovery_email_exists: ALREADY_HAS_EMAIL,
       bcc_conflict:
         "That email is already in use by another account. Try a different address.",
       bcc_invalid_request:

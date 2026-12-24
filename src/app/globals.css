@@ -810,6 +810,19 @@
   }
 }
 
+/* Three of its choices need more than 132px at 16px ("NFT Collections":
+   194px). From 768px there is room, so the filter is as wide as its choice.
+   Only where the browser can do that: otherwise it would always be as wide
+   as the longest one. */
+@supports (field-sizing: content) {
+  @media (pointer: coarse) and (min-width: 768px) {
+    .bcc-search select {
+      field-sizing: content;
+      max-width: none;
+    }
+  }
+}
+
 /* ========================================================================
    APP SHELL — the fixed 100vh container that holds all columns
    ======================================================================== */
@@ -1158,28 +1171,30 @@
     height: 16px;
   }
 
-  /* Mobile header padding — tighter on small screens. Also drops the
-     middle grid track entirely: .bcc-search is display:none below 599px
-     (mobile uses the icon+overlay pattern instead), but the 3-column
-     grid still reserved min(480px, 40vw) for it either way — on a phone
-     that's 100+ dead px stolen from the logo/actions columns, which is
-     what was pushing the actions cluster off the right edge. */
-  @media (max-width: 599px) {
+  /* Below 768px the search box is an icon that opens the search panel
+     (.bcc-header-search-icon-btn, hidden from 768px up beside .bcc-btn-icon).
+     The brand, the box and the icons need about 700px: at 600px the account
+     button ended 55px past the right edge. The box's grid track goes with
+     it, or it would keep min(480px, 40vw) of the row for nothing. */
+  @media (max-width: 767px) {
     .bcc-header {
       grid-template-columns: auto 1fr;
+    }
+    .bcc-search {
+      display: none;
+    }
+  }
+
+  /* Phones: tighter padding. */
+  @media (max-width: 599px) {
+    .bcc-header {
       padding: 0 calc(10px + env(safe-area-inset-right, 0px)) 0 calc(6px + env(safe-area-inset-left, 0px));
       gap: 8px;
     }
   }
 
-  /* Mobile: hide search bar (replaced by icon button in SiteHeader.tsx) */
-  @media (max-width: 599px) {
-    .bcc-search { display: none; }
-  }
-
-  /* Header icon buttons — visibility is decided in SiteHeader.tsx (the
-     notifications bell shows at every width; palette and settings are
-     desktop-only there). */
+  /* Header icon buttons. The notifications bell shows at every width;
+     palette and settings go on a phone (beside .bcc-btn-icon below). */
   .bcc-header-notif-btn, 
   .bcc-header-palette-btn,
   .bcc-header-settings-btn {
@@ -1643,6 +1658,20 @@
     display: flex;
     align-items: center;
     justify-content: center
+  }
+  /* The site header's icons by width. Here and not in SiteHeader, so the
+     first paint is right too, and after .bcc-btn-icon, whose display they
+     override. A phone has both in its menus. */
+  @media (min-width: 768px) {
+    .bcc-header-search-icon-btn {
+      display: none;
+    }
+  }
+  @media (max-width: 599px) {
+    .bcc-header-actions .bcc-header-palette-btn,
+    .bcc-header-actions .bcc-header-settings-btn {
+      display: none;
+    }
   }
   .bcc-btn-icon:hover {
     background: var(--bcc-surface-hover);

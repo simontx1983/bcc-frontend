@@ -31,6 +31,7 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
@@ -219,14 +220,14 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         {row.page_slug !== null ? (
           <Link
             href={`/v/${row.page_slug}` as Route}
-            className="bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+            className={`${HIT_AREA_44} bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety`}
           >
             VIEW PUBLIC PAGE
           </Link>
         ) : (
           <p className="bcc-mono max-w-xs text-xs text-bcc-text-secondary">
-            YOUR CLAIM IS VERIFIED BUT THIS VALIDATOR HAS NO PUBLIC PAGE YET.
-            NOTHING IS LOST — THE PAGE IS CREATED BY THE INDEXER.
+            YOUR CLAIM IS VERIFIED, BUT THIS VALIDATOR HAS NO PUBLIC PAGE YET.
+            NOTHING IS LOST. THE PAGE IS MADE AUTOMATICALLY.
           </p>
         )}
         {/* The team hangs off the page, so a row with no page has no team. */}
@@ -260,7 +261,7 @@ function EmptyState() {
       </p>
       <Link
         href={"/explore/validators" as Route}
-        className="bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+        className={`${HIT_AREA_44} bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety`}
       >
         BROWSE VALIDATORS
       </Link>

@@ -24,7 +24,7 @@
  *      opacity suffix) and zero inline `color:` uses of the safety colour;
  *   4. every `role="alert"` element painted with a status utility uses the
  *      error-text token — not safety, not danger;
- *   5. the error-line inventory (75 lines), and `text-bcc-danger` confined
+ *   5. the error-line inventory (73 lines), and `text-bcc-danger` confined
  *      to the destructive headings and buttons it still owns.
  * A control proves the scanners find planted offenders.
  *
@@ -406,6 +406,8 @@ describe("#205 — control: the scanners find planted offenders", () => {
  * reached, when the row it would belong to is gone.
  * 74 since the post composer's GIF search failure moved to the shared
  * LoadFailure (retryable).
+ * 73 since the new-owner list's load failure moved to the shared
+ * LoadFailure (retryable).
  */
 const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/app/(main)/(app)/communities/new/page.tsx": 1,
@@ -433,7 +435,7 @@ const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/components/feed/ReportButton.tsx": 2,
   "src/components/groups/GroupActionButton.tsx": 1,
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
-  "src/components/groups/GroupTransferOwnership.tsx": 3,
+  "src/components/groups/GroupTransferOwnership.tsx": 2,
   "src/components/halls/HallMembershipControls.tsx": 1,
   "src/components/messages/MessageComposer.tsx": 1,
   "src/components/onchain/CollectionStancePanel.tsx": 2,
@@ -474,8 +476,8 @@ const countIn = (re: RegExp, src: string, file: string) =>
   uncommented(src, file).split(/\r?\n/).filter((l) => re.test(l)).length;
 
 describe("#205 — error-line inventory", () => {
-  it("74 error lines in total", () => {
-    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(74);
+  it("73 error lines in total", () => {
+    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(73);
   });
 
   for (const [file, n] of Object.entries(ERROR_LINES)) {

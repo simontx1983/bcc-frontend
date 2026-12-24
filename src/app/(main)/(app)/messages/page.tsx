@@ -26,6 +26,7 @@ import { useQueuedMessages } from "@/hooks/useQueuedMessages";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 
 const PER_PAGE = 20;
@@ -149,8 +150,15 @@ function MessagesPageContent() {
   const queuedTotalPages =
     queuedQuery.data?.pagination.total_pages ?? lastQueuedPages;
 
+  // One for both tabs: only one of them is on screen.
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(
+    urlPage,
+    activeTab === "queued" ? !queuedQuery.isPending : !query.isPending,
+  );
+
   // Pagination is per-tab; switching tabs resets to page 1.
   const goToPage = (next: number) => {
+    pageTurned();
     const params = new URLSearchParams();
     if (activeTab === "queued") params.set("tab", "queued");
     if (next > 1) params.set("page", String(next));
@@ -192,7 +200,7 @@ function MessagesPageContent() {
         {isAuthed && <TabBar active={activeTab} />}
 
         {isAuthed && activeTab === "messages" && (
-          <div className="mt-6">
+          <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-6`}>
             {query.isPending && (
               <div aria-busy="true" className="flex flex-col gap-2">
                 <p className="sr-only">Loading conversations…</p>
@@ -242,7 +250,7 @@ function MessagesPageContent() {
         )}
 
         {isAuthed && activeTab === "queued" && (
-          <div className="mt-6">
+          <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-6`}>
             {queuedQuery.isPending && (
               <div aria-busy="true" className="flex flex-col gap-2">
                 <p className="sr-only">Loading queued messages…</p>

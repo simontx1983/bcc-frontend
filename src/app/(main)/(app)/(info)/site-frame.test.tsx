@@ -6,6 +6,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import ContactPage from "./contact/page";
 import CookiesPage from "./cookies/page";
 import ForValidatorsPage from "./for-validators/page";
 import PrivacyPage from "./privacy/page";
@@ -25,6 +26,7 @@ afterEach(() => {
 const PAGES = [
   { path: "/for-validators", Page: ForValidatorsPage, trail: ["Home", "Education"], current: "For validators" },
   { path: "/who-we-are", Page: WhoWeArePage, trail: ["Home"], current: "Who We Are" },
+  { path: "/contact", Page: ContactPage, trail: ["Home"], current: "Contact" },
   { path: "/terms", Page: TermsPage, trail: ["Home"], current: "Terms of Service" },
   { path: "/privacy", Page: PrivacyPage, trail: ["Home"], current: "Privacy Policy" },
   { path: "/cookies", Page: CookiesPage, trail: ["Home"], current: "Cookie Policy" },
