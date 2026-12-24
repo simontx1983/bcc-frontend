@@ -173,7 +173,7 @@ describe("staff have decided", () => {
         row,
         closedVote({ awaiting_staff: false, outcome, tally: TALLY, downvote_gone: true }),
       );
-      // The label, the stamp and the last step of the timeline.
+      // The label, the stamp, the last step of the timeline and the result.
       expect(screen.getAllByText("CLOSED")).toHaveLength(4);
       expect(result()).toHaveTextContent("The downvote was already gone, so there was nothing left to decide.");
       expect(text).not.toContain(STAFF_LINE);
@@ -181,6 +181,15 @@ describe("staff have decided", () => {
       expect(text).not.toMatch(/REJECTED/);
     },
   );
+
+  it("only the vote knows that the downvote was gone: the whole case says closed", () => {
+    const text = showCase(
+      decided("accepted", { awaiting_staff: false, downvote_gone: false }),
+      closedVote({ awaiting_staff: false, outcome: "upheld", tally: TALLY, downvote_gone: true }),
+    );
+    expect(screen.getAllByText("CLOSED")).toHaveLength(4);
+    expect(text).not.toMatch(/ACCEPTED|STRUCK/);
+  });
 
   it("dismissed: no result and no count", () => {
     const text = showCase(decided("dismissed"), closedVote({ awaiting_staff: false, outcome: null }));

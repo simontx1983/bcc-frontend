@@ -18,12 +18,14 @@ import type { Dispute, DisputeStatus, DisputeVoteViewerState } from "@/lib/api/t
 export type DisputeState = DisputeStatus | "awaiting_staff" | "closed";
 
 export function disputeState(dispute: Dispute, vote?: DisputeVoteViewerState): DisputeState {
+  // Two reads, up to half a minute apart, and each can fail on its own:
+  // either may be the only one to know.
   if (dispute.status === "reviewing") {
-    // Two reads, up to half a minute apart: either may be the first to know.
     const waiting = dispute.awaiting_staff === true || vote?.awaiting_staff === true;
     return waiting ? "awaiting_staff" : "reviewing";
   }
-  return dispute.downvote_gone === true ? "closed" : dispute.status;
+  const gone = dispute.downvote_gone === true || vote?.downvote_gone === true;
+  return gone ? "closed" : dispute.status;
 }
 
 /** Still undecided: voting, or waiting for staff. */

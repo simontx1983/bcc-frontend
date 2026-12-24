@@ -7,8 +7,8 @@
  *
  * C10 discipline: this component renders server-provided CLOSED state
  * only — it returns null unless the vote is closed and the tally is
- * present (so not while staff decide, nor for a dismissed dispute), so it can never leak (or fabricate) a running total. The
- * only client-side math is bar proportion (presentation, not business
+ * present (so not while staff decide, nor for a dismissed dispute), so it
+ * can never leak (or fabricate) a running total. The only client-side math is bar proportion (presentation, not business
  * logic). Weighted ballots have no fixed denominator.
  *
  * Static presentation — no animation, so no reduced-motion branch.
@@ -41,9 +41,8 @@ export function VoteResultBreakdown({
   const rejectPct = totalWeight > 0 ? (weight_reject / totalWeight) * 100 : 0;
 
   const outcome = state.outcome ?? null;
-  const closed = gone || state.downvote_gone === true;
   const outcomeConfig =
-    closed ? GONE_OUTCOME : outcome !== null ? OUTCOME_CONFIG[outcome] : FALLBACK_OUTCOME;
+    gone ? GONE_OUTCOME : outcome !== null ? OUTCOME_CONFIG[outcome] : FALLBACK_OUTCOME;
 
   return (
     <section
@@ -59,7 +58,7 @@ export function VoteResultBreakdown({
         {outcomeConfig.label}
       </p>
 
-      {closed ? (
+      {gone ? (
         <p className="mt-3 font-serif text-sm leading-relaxed text-bcc-text-secondary">
           The downvote was already gone, so there was nothing left to decide.
         </p>
