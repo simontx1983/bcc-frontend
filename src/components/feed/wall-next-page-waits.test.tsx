@@ -93,21 +93,24 @@ afterEach(() => {
 describe.each([
   [
     "a validator page",
-    <PageStreamPanel
-      key="page"
-      pageId={9}
-      pageName="Sample"
-      canPost
-      unclaimed={false}
-      emptyState={{ title: "Nothing yet", body: "" }}
-    />,
+    (n: number) => (
+      <PageStreamPanel
+        pageId={n}
+        pageName="Sample"
+        canPost
+        unclaimed={false}
+        emptyState={{ title: "Nothing yet", body: "" }}
+      />
+    ),
   ],
-  ["the member's own profile", <ActivityPanel key="wall" handle="ada" isOwner />],
+  ["the member's own profile", (n: number) => <ActivityPanel handle={`member-${n}`} isOwner />],
 ])("Load more on %s while the posts are being refreshed", (_name, panel) => {
+  const list = (n: number) => <QueryClientProvider client={queryClient}>{panel(n)}</QueryClientProvider>;
   const show = async () => {
-    render(<QueryClientProvider client={queryClient}>{panel}</QueryClientProvider>);
+    const view = render(list(1));
     await settle();
     expect(rows()).toEqual(["a", "b"]);
+    return view;
   };
 
   it("the viewer's own new post is on top, and the further page follows it", async () => {
@@ -134,6 +137,34 @@ describe.each([
     fireEvent.click(loadMore());
     await settle();
     expect(rows()).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
+  it("a refresh the server refuses for good: no further page is asked for", async () => {
+    await show();
+    const refresh = await publishOwnPost();
+    fireEvent.click(loadMore());
+    await settle();
+    await refresh.refuse("bcc_permission_denied", 403);
+    await settle();
+    expect(furtherReads()).toBe(0);
+  });
+
+  it("a page that waits on one list is not loaded on the next", async () => {
+    const { rerender } = await show();
+    rerender(list(2));
+    await settle();
+    rerender(list(1));
+    await settle();
+    const refresh = await publishOwnPost();
+    fireEvent.click(loadMore());
+    await settle();
+    held = null;
+    rerender(list(2));
+    await settle();
+    await refresh.release();
+    await settle();
+    expect(furtherReads()).toBe(0);
+    expect(loadMore()).toBeEnabled();
   });
 
   it("two presses in the same moment send one request, with no refresh too", async () => {
