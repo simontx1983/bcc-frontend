@@ -8,7 +8,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dispute } from "@/lib/api/types";
-import { formatAbsoluteDateTime, formatRelativeTime, parseServerTime } from "@/lib/format";
+import { formatAbsoluteDateTime, formatRelativeTime, formatShortDate, parseServerTime, serverTimeToIso } from "@/lib/format";
 
 import { CaseBody } from "./CaseBody";
 import { formatAbsoluteUTC, formatRelativeUTC } from "./caseFileFormat";
@@ -64,7 +64,17 @@ describe("the times on a dispute", () => {
     expect(formatAbsoluteDateTime(at)).toBe(new Date(Date.UTC(2026, 11, 23, 0, 5)).toLocaleString(undefined, {
       year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     }));
+    expect(serverTimeToIso(at)).toBe("2026-12-23T00:05:00Z");
+    // Still the evening before in Chicago.
+    expect(formatShortDate(at)).toBe(new Date(2026, 11, 22).toLocaleDateString(undefined, {
+      year: "numeric", month: "short", day: "numeric",
+    }));
   });
+
+  it.each(["", "soon", "2026-12-23", "2026-12-23 00:05:00Z", "2026-12-23T00:05:00+00:00"])(
+    "leaves %j as it is",
+    (at) => expect(serverTimeToIso(at)).toBe(at),
+  );
 
   it("an unreadable time is a dash on a dispute and nothing elsewhere", () => {
     expect([formatRelativeUTC("soon"), formatAbsoluteUTC("")]).toEqual(["—", "—"]);

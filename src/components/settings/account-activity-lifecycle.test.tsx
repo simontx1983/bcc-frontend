@@ -105,6 +105,8 @@ describe("first load", () => {
 
     release(page([item(1)]));
     await screen.findByText("Password changed");
+    // A valid `dateTime`, and it says that the server's time is UTC.
+    expect(container.querySelector("time")).toHaveAttribute("datetime", "2026-08-30T12:00:00Z");
   });
 
   it("a SUCCEEDED empty response may say the record is empty", async () => {

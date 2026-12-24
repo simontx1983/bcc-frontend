@@ -95,6 +95,8 @@ describe("EndorsementsGivenView — a failed read is not an empty list (F-421)",
     expect(await screen.findByText("Blacksmith Node", {}, WAIT)).toBeInTheDocument();
     expect(fx.getUserEndorsements).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alert")).toBeNull();
+    // A valid `dateTime`, and it says that the server's time is UTC.
+    expect(document.querySelector("time")).toHaveAttribute("datetime", "2026-11-01T10:00:00Z");
   });
 
   it("any other failure: the generic copy, still never the empty claim", async () => {

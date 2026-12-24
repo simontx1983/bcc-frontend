@@ -303,6 +303,13 @@ describe("inviting", () => {
     expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Invitation sent to Kim Welder.")).toHaveAttribute("role", "status");
     expect(await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" })).toBeInTheDocument();
+
+    // INVITED can still be pressed (it is only aria-disabled): no second request.
+    const invited = screen.getByRole("button", { name: "Invited Kim Welder" });
+    fireEvent.click(invited);
+    await act(async () => {});
+    expect(api.inviteToGroup).toHaveBeenCalledTimes(1);
+    expect(invited).toHaveTextContent("INVITED");
   });
 
   it.each([
