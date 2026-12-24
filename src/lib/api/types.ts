@@ -4977,15 +4977,10 @@ export interface MemberPermissions {
   can_report?: MemberPermission;
 }
 
-/** Server-built relative URLs for profile sub-pages. */
+/** Server-built relative URLs of the member's own pages (contract §3.1). */
 export interface MemberLinks {
   self: string;
-  watching: string;
   reviews: string;
-  activity: string;
-  disputes: string;
-  network: string;
-  blog: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────
