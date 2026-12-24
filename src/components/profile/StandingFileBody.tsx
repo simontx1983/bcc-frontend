@@ -408,7 +408,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
         recurring check, no expiry. Adding more strengthens your
         standing, but nothing here is on a schedule.
       </p>
-      <ul className="flex flex-col">
+      <ul className="bcc-panel flex flex-col px-4 py-1">
         {rows.map((row) => (
           <li
             key={row.label}
@@ -605,8 +605,9 @@ function RankProgressBlock({
         </div>
       )}
 
-      {/* Five category bars — server-scored, rendered verbatim. */}
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Five category bars — server-scored, rendered verbatim. The boxes wrap
+          by the room this column has, so the longest word stays inside its box. */}
+      <ul className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {CATEGORY_ORDER.map((key) => {
           const cat = progression.categories[key];
           if (cat === undefined) {
@@ -615,7 +616,7 @@ function RankProgressBlock({
             return null;
           }
           return (
-            <li key={key} className="bcc-panel flex flex-col gap-2 p-4">
+            <li key={key} className="bcc-panel flex flex-col gap-2 p-4 sm:flex-1 sm:basis-44">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary">
                   {key.toUpperCase()}
@@ -680,7 +681,7 @@ function RequirementsBlock({
 
   return (
     <div className="flex flex-col gap-5">
-      <ul className="flex flex-col">
+      <ul className="bcc-panel flex flex-col px-4 py-1">
         {countRows.map((row) => (
           <li
             key={row.label}
@@ -888,7 +889,7 @@ function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
         the floor reads before it&rsquo;s awarded — each is a one-time
         step, in any order.
       </p>
-      <ul className="flex flex-col">
+      <ul className="bcc-panel flex flex-col px-4 py-1">
         {rows.map((row) => (
           <li
             key={row.label}
