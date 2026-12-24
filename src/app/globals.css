@@ -810,6 +810,19 @@
   }
 }
 
+/* Three of its choices need more than 132px at 16px ("NFT Collections":
+   194px). From 768px there is room, so the filter is as wide as its choice.
+   Only where the browser can do that: otherwise it would always be as wide
+   as the longest one. */
+@supports (field-sizing: content) {
+  @media (pointer: coarse) and (min-width: 768px) {
+    .bcc-search select {
+      field-sizing: content;
+      max-width: none;
+    }
+  }
+}
+
 /* ========================================================================
    APP SHELL — the fixed 100vh container that holds all columns
    ======================================================================== */
