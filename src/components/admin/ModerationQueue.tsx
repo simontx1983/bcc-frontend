@@ -683,7 +683,13 @@ function DateFilter({ since, onSinceChange, until, onUntilChange }: DateFilterPr
         onClick={() => setOpen((prev) => !prev)}
         className={`${FILTER_SELECT_CLASS} flex items-center justify-between gap-2 text-left`}
       >
-        <span id="bcc-mod-date-value" className="min-w-0 truncate">
+        {/* Chosen days are written smaller and may take two lines, so a narrow phone shows both. */}
+        <span
+          id="bcc-mod-date-value"
+          className={
+            since === "" && until === "" ? "min-w-0" : "min-w-0 text-[13px] leading-tight tracking-normal"
+          }
+        >
           {dateRangeLabel(since, until)}
         </span>
         <svg
@@ -772,12 +778,15 @@ function DateField({
 /**
  * What the DATE button says. The inputs hold `YYYY-MM-DD` and the server
  * reads them as UTC days (see `dateToIso`), so the day is written in UTC.
+ * The year is left out while every chosen day is in the current one.
  */
 function dateRangeLabel(since: string, until: string): string {
+  const thisYear = String(new Date().getUTCFullYear());
+  const withYear = [since, until].some((value) => value !== "" && !value.startsWith(`${thisYear}-`));
   const day = (value: string) =>
     new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
       timeZone: "UTC",
-      year: "numeric",
+      ...(withYear ? { year: "numeric" as const } : {}),
       month: "short",
       day: "numeric",
     });

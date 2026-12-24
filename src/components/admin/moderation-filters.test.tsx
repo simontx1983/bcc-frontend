@@ -181,21 +181,51 @@ describe("the date pop-up", () => {
     expect(asked.last).toMatchObject({ since: "2026-12-01T00:00:00Z", until: "2026-12-05T23:59:59Z" });
   });
 
-  it("the button names the chosen days, the same days the server gets", () => {
-    const day = (d: number) =>
-      new Date(Date.UTC(2026, 11, d)).toLocaleDateString(undefined, {
+  describe("the button names the chosen days, the same days the server gets", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-24T10:00:00Z"));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const day = (iso: string, year?: "numeric") =>
+      new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
         timeZone: "UTC",
-        year: "numeric",
         month: "short",
         day: "numeric",
+        ...(year === undefined ? {} : { year }),
       });
-    open();
-    fireEvent.change(screen.getByLabelText("SINCE"), { target: { value: "2026-12-01" } });
-    expect(dateButton()).toHaveAccessibleName(`DATE Since ${day(1)}`);
-    fireEvent.change(screen.getByLabelText("UNTIL"), { target: { value: "2026-12-05" } });
-    expect(dateButton()).toHaveAccessibleName(`DATE ${day(1)} – ${day(5)}`);
-    fireEvent.change(screen.getByLabelText("SINCE"), { target: { value: "" } });
-    expect(dateButton()).toHaveAccessibleName(`DATE Until ${day(5)}`);
+
+    it("without the year while they are in this one", () => {
+      open();
+      fireEvent.change(screen.getByLabelText("SINCE"), { target: { value: "2026-12-01" } });
+      expect(dateButton()).toHaveAccessibleName(`DATE Since ${day("2026-12-01")}`);
+      fireEvent.change(screen.getByLabelText("UNTIL"), { target: { value: "2026-12-05" } });
+      expect(dateButton()).toHaveAccessibleName(`DATE ${day("2026-12-01")} – ${day("2026-12-05")}`);
+      fireEvent.change(screen.getByLabelText("SINCE"), { target: { value: "" } });
+      expect(dateButton()).toHaveAccessibleName(`DATE Until ${day("2026-12-05")}`);
+      expect(dateButton()).not.toHaveTextContent("2026");
+    });
+
+    it("with the year on both as soon as one is in another year", () => {
+      open();
+      fireEvent.change(screen.getByLabelText("SINCE"), { target: { value: "2025-12-28" } });
+      fireEvent.change(screen.getByLabelText("UNTIL"), { target: { value: "2026-01-04" } });
+      expect(dateButton()).toHaveAccessibleName(
+        `DATE ${day("2025-12-28", "numeric")} – ${day("2026-01-04", "numeric")}`,
+      );
+      expect(dateButton()).toHaveTextContent("2025");
+      expect(dateButton()).toHaveTextContent("2026");
+    });
+
+    it("in full: never cut off, and small enough for a narrow phone", () => {
+      open();
+      const value = () => within(dateButton()).getByText(/Any|Since/);
+      expect(value()).not.toHaveClass("text-[13px]");
+      fireEvent.change(screen.getByLabelText("SINCE"), { target: { value: "2026-12-01" } });
+      expect(value()).toHaveClass("text-[13px]", "tracking-normal");
+      expect(value()).not.toHaveClass("truncate");
+    });
   });
 
   it("Escape closes it and gives focus back to the button", () => {
