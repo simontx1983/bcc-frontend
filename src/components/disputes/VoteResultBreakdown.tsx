@@ -68,7 +68,7 @@ export function VoteResultBreakdown({
         // the field.
         state.awaiting_staff !== undefined && (
           <p className="mt-3 font-serif text-sm leading-relaxed text-bcc-text-secondary">
-            BCC staff confirm the result or decide differently.
+            Members vote, then BCC staff make the final decision.
           </p>
         )
       )}

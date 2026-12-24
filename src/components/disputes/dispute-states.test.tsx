@@ -65,7 +65,7 @@ const waiting = () => screen.queryByRole("region", { name: "Waiting for staff" }
 const ballot = () => screen.queryByRole("region", { name: "Your ballot" });
 const count = (text: string, part: string) => text.split(part).length - 1;
 
-const STAFF_LINE = "BCC staff confirm the result or decide differently.";
+const STAFF_LINE = "Members vote, then BCC staff make the final decision.";
 
 beforeEach(() => {
   fx.mine = [];
