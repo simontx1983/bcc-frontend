@@ -504,7 +504,6 @@ const HAND_ROLLED: Record<string, number> = {
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
   "src/components/creator/NftPieceDetail.tsx": 1,
-  "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).

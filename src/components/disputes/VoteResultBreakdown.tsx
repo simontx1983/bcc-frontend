@@ -1,157 +1,86 @@
 /**
- * VoteResultBreakdown — the result of a decided dispute. Renders what
- * staff decided and, apart from it, the members' vote: the number of
- * counted voters and the weighted uphold-vs-reject bar from the §17.3
- * closed tally on GET /disputes/{id}/vote. The two can differ, so the
- * decision never stands under the vote's heading.
+ * VoteResultBreakdown: the box beside a dispute once voting has ended. What
+ * staff decided and, apart from it, the members' vote: the two can differ.
  *
- * C10 discipline: this component renders server-provided CLOSED state
- * only — it returns null unless the vote is closed and the tally is
- * present (so not while staff decide, nor for a dismissed dispute), so it
- * can never leak (or fabricate) a running total. The only client-side math
- * is bar proportion (presentation, not business logic). Weighted ballots
- * have no fixed denominator.
- *
- * Static presentation — no animation, so no reduced-motion branch.
+ * It shows only what the server sent. A viewer who gets no result reads that
+ * voting has ended, and nothing about how it went.
  */
 
-import type {
-  DisputeVoteOutcome,
-  DisputeVoteViewerState,
-} from "@/lib/api/types";
+import { LoadFailure } from "@/components/ui/LoadFailure";
+import type { DisputeVoteTally, DisputeVoteViewerState } from "@/lib/api/types";
 
-import { formatAbsoluteUTC } from "./caseFileFormat";
+import { CHOICE_COPY, RESULT_COPY, VOTING_ENDED } from "./dispute-copy";
+import type { DisputeState } from "./disputeState";
 
 export function VoteResultBreakdown({
+  vote,
   state,
-  gone,
+  onRetry,
 }: {
-  state: DisputeVoteViewerState;
-  /** The case is closed because the downvote was already gone. */
-  gone: boolean;
+  vote: DisputeVoteViewerState;
+  state: DisputeState;
+  onRetry: () => void;
 }) {
-  // Defensive: closed-only surface. An open state has no tally by
-  // contract; render nothing rather than a fabricated zero-bar.
-  if (state.status !== "closed" || state.tally === undefined) {
-    return null;
-  }
-
-  const { counted_voters, weight_uphold, weight_reject } = state.tally;
-  const totalWeight = weight_uphold + weight_reject;
-  const upholdPct = totalWeight > 0 ? (weight_uphold / totalWeight) * 100 : 0;
-  const rejectPct = totalWeight > 0 ? (weight_reject / totalWeight) * 100 : 0;
-
-  const outcome = state.outcome ?? null;
-  const outcomeConfig =
-    gone ? GONE_OUTCOME : outcome !== null ? OUTCOME_CONFIG[outcome] : FALLBACK_OUTCOME;
+  const result = RESULT_COPY[state];
+  const myChoice = vote.viewer.my_choice;
+  // Who may read the dispute after the vote also gets its result.
+  const getsResult = vote.case !== null;
 
   return (
-    <section
-      aria-label="Result of the dispute"
-      className="border-2 border-bcc-border p-6"
-    >
-      <p className="bcc-mono text-bcc-text-secondary">RESULT //</p>
+    <section aria-label="Result of the dispute" className="bcc-panel p-6">
+      <p className="bcc-mono text-bcc-text-secondary">RESULT</p>
 
-      <p
-        className="bcc-stencil mt-2 text-2xl"
-        style={{ color: outcomeConfig.color }}
-      >
-        {outcomeConfig.label}
-      </p>
-
-      {gone ? (
-        <p className="mt-3 font-serif text-sm leading-relaxed text-bcc-text-secondary">
-          The downvote was already gone, so there was nothing left to decide.
+      {result !== undefined ? (
+        <p className="mt-3 font-serif text-lg text-bcc-text">{result}</p>
+      ) : state === "awaiting_staff" && getsResult ? (
+        <p className="mt-3 font-serif text-lg text-bcc-text">
+          Voting has ended. BCC staff confirm the result. You&rsquo;ll see it here when they have decided.
         </p>
       ) : (
-        // An older backend, where the vote decides by itself, doesn't send
-        // the field.
-        state.awaiting_staff !== undefined && (
-          <p className="mt-3 font-serif text-sm leading-relaxed text-bcc-text-secondary">
-            Members vote, then BCC staff make the final decision.
-          </p>
-        )
+        <p className="mt-3 font-serif text-lg text-bcc-text">{VOTING_ENDED}</p>
       )}
 
-      <p className="bcc-mono mt-6 border-t border-dashed border-bcc-border pt-5 text-bcc-text-secondary">
-        THE VOTE //
-      </p>
-      <p className="bcc-mono mt-3 text-bcc-text-secondary">
-        {counted_voters} {counted_voters === 1 ? "VOTER" : "VOTERS"} COUNTED
-        {state.closed_at !== null && state.closed_at !== undefined && (
-          <> &middot; CLOSED {formatAbsoluteUTC(state.closed_at)}</>
-        )}
-      </p>
+      {myChoice !== null && (
+        <p className="mt-2 font-serif text-bcc-text-secondary">You voted: {CHOICE_COPY[myChoice]}.</p>
+      )}
 
-      {totalWeight > 0 ? (
-        <div className="mt-5">
-          <div
-            role="img"
-            aria-label={`Weighted result: uphold ${weight_uphold.toFixed(2)}, reject ${weight_reject.toFixed(2)}`}
-            className="flex h-3 w-full overflow-hidden border border-bcc-border"
-          >
-            <span
-              aria-hidden
-              style={{
-                width: `${upholdPct}%`,
-                background: "var(--verified)",
-              }}
-            />
-            <span
-              aria-hidden
-              style={{
-                width: `${rejectPct}%`,
-                background: "var(--safety)",
-              }}
-            />
-          </div>
+      {/* A member who voted gets the result: without one, it couldn't be read. */}
+      {state === "ended" && vote.status === "closed" && myChoice !== null && (
+        <LoadFailure message="Couldn't load the result. Try again." onRetry={onRetry} />
+      )}
 
-          <div className="bcc-mono mt-3 flex items-baseline justify-between gap-4">
-            <span style={{ color: "var(--verified)" }}>
-              UPHOLD {weight_uphold.toFixed(2)}
-            </span>
-            <span style={{ color: "var(--bcc-text-safety)" }}>
-              REJECT {weight_reject.toFixed(2)}
-            </span>
-          </div>
-          <p className="bcc-mono mt-1 text-bcc-text-secondary">
-            WEIGHTED BALLOTS — NO FIXED DENOMINATOR
-          </p>
+      {vote.tally !== undefined && (
+        <div className="mt-5 border-t border-dashed border-bcc-border pt-4 font-serif text-sm leading-relaxed text-bcc-text-secondary">
+          {vote.tally === null ? (
+            <p>Too few votes counted to show the numbers.</p>
+          ) : (
+            <Tally tally={vote.tally} />
+          )}
+          <p className="mt-2">Members vote, then BCC staff make the final decision.</p>
         </div>
-      ) : (
-        <p className="bcc-mono mt-5 text-bcc-text-secondary">
-          NO WEIGHTED BALLOTS WERE COUNTED.
-        </p>
       )}
     </section>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// Outcome vocabulary — mirrors DisputeVoteService::DECISION_TO_VIEW.
-// `upheld` is the reporter's win (downvote struck); `rejected` means
-// the downvote stands; `inconclusive` means no decision (no reporter
-// penalty).
-// ─────────────────────────────────────────────────────────────────────
-
-const OUTCOME_CONFIG: Record<
-  DisputeVoteOutcome,
-  { label: string; color: string }
-> = {
-  upheld: { label: "UPHELD · DOWNVOTE STRUCK", color: "var(--verified)" },
-  rejected: { label: "REJECTED · DOWNVOTE STANDS", color: "var(--bcc-text-safety)" },
-  inconclusive: {
-    label: "NO DECISION · DOWNVOTE STAYS",
-    color: "var(--bcc-text-secondary)",
-  },
-};
-
-const GONE_OUTCOME = {
-  label: "CLOSED",
-  color: "var(--bcc-text-secondary)",
-} as const;
-
-const FALLBACK_OUTCOME = {
-  label: "VOTE CLOSED",
-  color: "var(--bcc-text-secondary)",
-} as const;
+function Tally({ tally }: { tally: DisputeVoteTally }) {
+  const total = tally.weight_uphold + tally.weight_reject;
+  const yes = total > 0 ? Math.round((tally.weight_uphold / total) * 100) : null;
+  return (
+    <>
+      <p className="text-base text-bcc-text">
+        {tally.counted_voters} {tally.counted_voters === 1 ? "vote" : "votes"} counted.
+        {yes !== null && ` Yes ${yes}%, no ${100 - yes}%.`}
+      </p>
+      {yes !== null && (
+        <>
+          <div aria-hidden className="mt-2 flex h-3 w-full overflow-hidden border border-bcc-border">
+            <span style={{ width: `${yes}%`, background: "var(--verified)" }} />
+            <span style={{ width: `${100 - yes}%`, background: "var(--safety)" }} />
+          </div>
+          <p className="mt-2">Votes from members with a higher rank and standing count more.</p>
+        </>
+      )}
+    </>
+  );
+}

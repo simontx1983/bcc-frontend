@@ -428,7 +428,7 @@ const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/components/composer/Composer.tsx": 4,
   "src/components/composer/MentionPopover.tsx": 1,
   "src/components/composer/PhotoPicker.tsx": 1,
-  "src/components/disputes/DisputeDetail.tsx": 1,
+  "src/components/disputes/BallotCard.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 2,
   "src/components/endorse/EndorseButton.tsx": 2,

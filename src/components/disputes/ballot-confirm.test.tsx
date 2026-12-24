@@ -1,209 +1,159 @@
 /**
- * The ballot's two rationed actions confirm first; the first cast does not.
- *
- * Changing a ballot spends the engine's recast budget and withdrawing
- * starts the 24h cooldown, so neither may fire on the click alone. A
- * FIRST cast spends neither and stays one-click.
- *
- * The view-model has no remaining-recast count (`DisputeVoteViewer` is
- * my_choice / my_effective_weight / can_change / can_withdraw), so the
- * recast copy states the limit without a number — pinned below so a
- * fabricated count cannot creep in.
+ * Voting, changing a vote and taking it back. A first vote is one click; the
+ * other two use something up, so they ask first, with the server's own count.
+ * Afterwards the focus is on the line that says what happened.
  */
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  BccApiError,
-  type Dispute,
-  type DisputeVoteChoice,
-  type DisputeVoteViewerState,
-} from "@/lib/api/types";
+import type { DisputeVoteViewer } from "@/lib/api/types";
 
-type Callbacks = { onSuccess?: () => void; onError?: (err: unknown) => void };
+import { at, openVote, RAW, refusal, show, stubMatchMedia, theCase, TOO_FEW } from "./test-fixtures";
 
-const fx = vi.hoisted(() => ({
-  viewer: {
-    my_choice: null as DisputeVoteChoice | null,
-    my_effective_weight: null as number | null,
-    can_change: false,
-    can_withdraw: false,
-  },
-  cast: vi.fn(),
-  withdraw: vi.fn(),
+const api = vi.hoisted(() => ({ read: vi.fn(), cast: vi.fn(), takeBack: vi.fn(), room: vi.fn() }));
+vi.mock("@/lib/api/disputes-endpoints", () => ({
+  getDisputeVote: api.read, castDisputeVote: api.cast, withdrawDisputeVote: api.takeBack,
+  getDisputeRoom: api.room, getMyDisputes: vi.fn(), getDisputableVotes: vi.fn(), openDispute: vi.fn(),
 }));
+const { DisputeDetail } = await import("./DisputeDetail");
 
-const DISPUTE: Dispute = {
-  id: 12,
-  vote_id: 3,
-  page_id: 40,
-  page_title: "Example Validator",
-  voter_name: "voter",
-  reporter_name: "reporter",
-  reason: "The downvote cites a slashing event that never happened.",
-  evidence_url: "",
-  status: "reviewing",
-  created_at: "2026-11-01T00:00:00Z",
-  resolved_at: null,
-} as Dispute;
+const button = (name: string) => screen.queryByRole("button", { name });
+const box = () => screen.getByRole("region", { name: "Your vote" });
 
-vi.mock("@/hooks/useDisputes", () => ({
-  useMyDisputes: () => ({
-    isPending: false,
-    isLoadingError: false,
-    isRefetchError: false,
-    error: null,
-    data: [DISPUTE],
-    refetch: vi.fn(),
-  }),
-  useDisputeVote: (): { data: DisputeVoteViewerState } => ({
-    data: {
-      dispute_id: 12,
-      status: "open",
-      opened_at: "2026-11-01T00:00:00Z",
-      binding_earliest_at: "2026-11-03T00:00:00Z",
-      expires_at: "2026-11-08T00:00:00Z",
-      viewer: { ...fx.viewer },
-    },
-  }),
-  useCastDisputeVote: () => ({ mutate: fx.cast, isPending: false }),
-  useWithdrawDisputeVote: () => ({ mutate: fx.withdraw, isPending: false }),
-}));
+async function open(viewer: Partial<DisputeVoteViewer> = {}, text = theCase()) {
+  api.read.mockResolvedValue(openVote(viewer, text));
+  show(<DisputeDetail id={12} />);
+  await screen.findByRole("region", { name: "Your vote" });
+}
+/** Opens the window and presses its own button. */
+function confirm(name: string, title: string) {
+  fireEvent.click(button(name)!);
+  const dialog = screen.getByRole("dialog", { name: title });
+  return { dialog, yes: () => fireEvent.click(within(dialog).getByRole("button", { name })) };
+}
 
-const { DisputeDetail } = await import("@/components/disputes/DisputeDetail");
-
-beforeAll(() => {
-  window.matchMedia = ((q: string) => ({
-    matches: false,
-    media: q,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
-});
-
+beforeAll(stubMatchMedia);
 beforeEach(() => {
-  fx.cast.mockReset();
-  fx.withdraw.mockReset();
-  fx.viewer = { my_choice: null, my_effective_weight: null, can_change: false, can_withdraw: false };
+  for (const mock of Object.values(api)) mock.mockReset();
 });
-
 afterEach(cleanup);
 
-const fail = (code: string) => (_vars: unknown, cb: Callbacks) =>
-  cb.onError?.(new BccApiError(code, "raw server prose", 409, null));
-const succeed = (_vars: unknown, cb: Callbacks) => cb.onSuccess?.();
+const VOTED = { my_choice: "uphold", my_effective_weight: 1, can_change: true, can_withdraw: true } as const;
 
-describe("first cast", () => {
-  it("has no confirm: the click casts", () => {
-    render(<DisputeDetail id={12} />);
-    fireEvent.click(screen.getByRole("button", { name: "UPHOLD THE DISPUTE" }));
+describe("a first vote", () => {
+  it("is one click, and says how often it can be changed", async () => {
+    await open();
+    expect(box()).toHaveTextContent("Was the downvote unfair?");
+    expect(box()).toHaveTextContent("Your vote only counts if you have at least 4 points earned on BCC when voting ends.");
+    expect(box()).toHaveTextContent("You can change your vote twice, once every 24 hours.");
+    expect(box()).toHaveTextContent("Other members don’t see how you voted.");
+
+    api.cast.mockResolvedValue(openVote({ my_choice: "reject", my_effective_weight: 1, next_action_at: at(1) }));
+    fireEvent.click(button("No, keep it")!);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(fx.cast).toHaveBeenCalledTimes(1);
-    expect(fx.cast.mock.calls[0]?.[0]).toEqual({ disputeId: 12, request: { choice: "uphold" } });
+    const line = await screen.findByText("You voted: No, keep it.");
+    await waitFor(() => expect(line).toHaveFocus());
+    expect(api.cast).toHaveBeenCalledExactlyOnceWith(12, { choice: "reject" });
+    expect(box()).toHaveTextContent(/You can change your vote or take it back from .+\./);
+    expect([button("Yes, remove it"), button("Change my vote"), button("Take it back")]).toEqual([null, null, null]);
+  });
+
+  it("the last change is announced before it is used", async () => {
+    await open({ changes_left: 1 });
+    expect(box()).toHaveTextContent("If you vote again, that uses your last change.");
+    expect(box()).not.toHaveTextContent("twice");
+  });
+
+  it("no changes left: says so, without buttons", async () => {
+    await open({ changes_left: 0 });
+    expect(box()).toHaveTextContent("You've used both changes, so you can't vote again on this dispute.");
+    expect(within(box()).queryAllByRole("button")).toEqual([]);
+  });
+
+  it("the downvote is gone: nothing to vote on, although the server would allow it", async () => {
+    await open({}, theCase({ downvote: null }));
+    expect(box()).toHaveTextContent("This downvote is no longer there, so there's nothing to vote on.");
+    expect(within(box()).queryAllByRole("button")).toEqual([]);
   });
 });
 
-describe("recast", () => {
-  beforeEach(() => {
-    fx.viewer = { my_choice: "uphold", my_effective_weight: 1.2, can_change: true, can_withdraw: true };
-  });
+describe("changing a vote", () => {
+  it.each([
+    [2, "You can change it again after 24 hours."],
+    [1, "This is your last change."],
+  ])("with %i left asks first, and sends the other answer", async (changes_left, last) => {
+    await open({ ...VOTED, changes_left });
+    const { dialog, yes } = confirm("Change my vote", "Change your vote?");
+    expect(dialog).toHaveTextContent(`Change your vote from "Yes, remove it" to "No, keep it"? ${last}`);
+    expect(api.cast).not.toHaveBeenCalled();
 
-  const open = () => {
-    render(<DisputeDetail id={12} />);
-    fireEvent.click(screen.getByRole("button", { name: "REJECT THE DISPUTE" }));
-    return screen.getByRole("dialog", { name: "Change your vote?" });
-  };
-
-  it("opens a confirmation and casts nothing", () => {
-    const dialog = open();
-    expect(
-      within(dialog).getByText(
-        "Your ballot changes from UPHOLD to REJECT. You can only change your vote a limited number of times.",
-      ),
-    ).toBeInTheDocument();
-    expect(fx.cast).not.toHaveBeenCalled();
-  });
-
-  it("states the limit without inventing a count", () => {
-    const text = open().textContent ?? "";
-    expect(text).not.toMatch(/\d+ (?:change|time)/i);
-  });
-
-  it("confirming casts the new choice and closes", () => {
-    fx.cast.mockImplementation(succeed);
-    const dialog = open();
-    fireEvent.click(within(dialog).getByRole("button", { name: "CHANGE VOTE" }));
-    expect(fx.cast).toHaveBeenCalledTimes(1);
-    expect(fx.cast.mock.calls[0]?.[0]).toEqual({ disputeId: 12, request: { choice: "reject" } });
+    api.cast.mockResolvedValue(openVote({ my_choice: "reject", changes_left: changes_left - 1, next_action_at: at(1) }));
+    yes();
+    const line = await screen.findByText("You voted: No, keep it.");
+    await waitFor(() => expect(line).toHaveFocus());
+    expect(api.cast).toHaveBeenCalledExactlyOnceWith(12, { choice: "reject" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("KEEP MY VOTE casts nothing", () => {
-    const dialog = open();
-    fireEvent.click(within(dialog).getByRole("button", { name: "KEEP MY VOTE" }));
+  it("keeping the vote sends nothing", async () => {
+    await open(VOTED);
+    const { dialog } = confirm("Change my vote", "Change your vote?");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep my vote" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(fx.cast).not.toHaveBeenCalled();
+    expect(api.cast).not.toHaveBeenCalled();
   });
 
-  it("an exhausted budget shows inside the dialog, code-keyed", () => {
-    fx.cast.mockImplementation(fail("bcc_dispute_vote_recast_exhausted"));
-    const dialog = open();
-    fireEvent.click(within(dialog).getByRole("button", { name: "CHANGE VOTE" }));
-    expect(within(dialog).getByRole("alert")).toHaveTextContent(
-      "You've used all your ballot changes on this dispute.",
-    );
-    expect(screen.queryByText(/raw server prose/)).toBeNull();
+  it("a refusal shows in the window, by its code, and the dispute is read again", async () => {
+    await open(VOTED);
+    api.cast.mockRejectedValue(refusal("bcc_dispute_vote_recast_exhausted", 409));
+    const { dialog, yes } = confirm("Change my vote", "Change your vote?");
+    yes();
+    await waitFor(() => expect(dialog).toHaveTextContent("You've used both changes on this dispute."));
+    expect(document.body).not.toHaveTextContent(RAW);
+    await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
   });
 });
 
-describe("withdraw", () => {
-  beforeEach(() => {
-    fx.viewer = { my_choice: "reject", my_effective_weight: 1, can_change: false, can_withdraw: true };
-  });
-
-  const open = () => {
-    render(<DisputeDetail id={12} />);
-    fireEvent.click(screen.getByRole("button", { name: "WITHDRAW BALLOT" }));
-    return screen.getByRole("dialog", { name: "Withdraw your ballot?" });
-  };
-
-  it("opens a confirmation with the cooldown and withdraws nothing", () => {
-    const dialog = open();
-    expect(
-      within(dialog).getByText(
-        "Withdrawing removes your vote. You'll have to wait 24 hours before you can vote on this dispute again.",
-      ),
-    ).toBeInTheDocument();
-    expect(fx.withdraw).not.toHaveBeenCalled();
-  });
-
-  it("WITHDRAW withdraws and closes", () => {
-    fx.withdraw.mockImplementation(succeed);
-    const dialog = open();
-    fireEvent.click(within(dialog).getByRole("button", { name: "WITHDRAW" }));
-    expect(fx.withdraw).toHaveBeenCalledTimes(1);
-    expect(fx.withdraw.mock.calls[0]?.[0]).toEqual({ disputeId: 12 });
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("KEEP MY VOTE withdraws nothing", () => {
-    const dialog = open();
-    fireEvent.click(within(dialog).getByRole("button", { name: "KEEP MY VOTE" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(fx.withdraw).not.toHaveBeenCalled();
-  });
-
-  it("a failure shows inside the dialog, code-keyed", () => {
-    fx.withdraw.mockImplementation(fail("bcc_dispute_vote_cooldown"));
-    const dialog = open();
-    fireEvent.click(within(dialog).getByRole("button", { name: "WITHDRAW" }));
-    expect(within(dialog).getByRole("alert")).toHaveTextContent(
-      "You withdrew recently — ballots reopen after a 24-hour cooldown.",
+describe("taking a vote back", () => {
+  it.each([
+    [{ changes_left: 2 }, "You can vote again, but that uses one of your two changes."],
+    [{ changes_left: 1 }, "You can vote again, but that uses your last change."],
+    [{ changes_left: 0, can_change: false }, "You've used both changes, so you can't vote again on this dispute."],
+    [{ can_vote: TOO_FEW }, "You can't vote again right now."],
+  ])("%j: the window says what it means", async (over, what) => {
+    await open({ ...VOTED, ...over });
+    expect(confirm("Take it back", "Take your vote back?").dialog).toHaveTextContent(
+      `Take your vote back? It won't count. ${what}`,
     );
+    expect(api.takeBack).not.toHaveBeenCalled();
+  });
+
+  it("the two answers are there again, and the focus is on what happened", async () => {
+    await open(VOTED);
+    api.takeBack.mockResolvedValue(openVote({ changes_left: 2 }));
+    confirm("Take it back", "Take your vote back?").yes();
+    const line = await screen.findByText("You took your vote back. You can vote again.");
+    await waitFor(() => expect(line).toHaveFocus());
+    expect(api.takeBack).toHaveBeenCalledExactlyOnceWith(12);
+    expect(button("Yes, remove it")).toBeEnabled();
+  });
+
+  it("with no changes left the line doesn't promise another vote", async () => {
+    await open({ ...VOTED, changes_left: 0, can_change: false });
+    expect(box()).toHaveTextContent("If you take your vote back now, you can't vote again on this dispute.");
+    expect(button("Change my vote")).toBeNull();
+    api.takeBack.mockResolvedValue(openVote({ changes_left: 0 }));
+    confirm("Take it back", "Take your vote back?").yes();
+    expect(await screen.findByText("You took your vote back.")).toBeInTheDocument();
+    expect(button("Yes, remove it")).toBeNull();
+  });
+
+  it("too early: says once every 24 hours", async () => {
+    await open(VOTED);
+    api.takeBack.mockRejectedValue(refusal("bcc_dispute_vote_cooldown", 429));
+    const { dialog, yes } = confirm("Take it back", "Take your vote back?");
+    yes();
+    await waitFor(() => expect(dialog).toHaveTextContent("You can change or take back your vote once every 24 hours."));
   });
 });

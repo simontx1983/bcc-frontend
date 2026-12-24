@@ -4,9 +4,9 @@
  *   2. the landing's floor peek leads to the (members-only) feed via sign-up;
  *   3. the Explore tabs' filter chips print option labels, not
  *      wire slugs, and the tier filter says "Elite" like the card chip;
- *   4. guests aren't shown Messages, Watching or My cases (they bounce to
+ *   4. guests aren't shown Messages, Watching or Disputes (they bounce to
  *      /login), in either nav. Disputes left the primary nav for the
- *      avatar's "My cases" in Site Structure A; it stays members-only.
+ *      avatar menu in Site Structure A; it stays members-only.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -87,7 +87,7 @@ describe("4. the nav hides signed-in-only pages from guests", () => {
     const guest = navGroupsFor(false).flat().map((item) => item.label);
     for (const label of SIGNED_IN_ONLY) expect(guest).not.toContain(label);
     expect(guest).toEqual(["Home", "Explore", "Members", "Communities", "Articles", "Education"]);
-    // Disputes is no primary item for anyone now; members reach it as My cases.
+    // Disputes is no primary item for anyone now; members reach it from the You items.
     expect(navGroupsFor(true).flat().map((item) => item.label)).not.toContain("Disputes");
   });
 
@@ -95,12 +95,12 @@ describe("4. the nav hides signed-in-only pages from guests", () => {
     session.data = null;
     render(<MainOffcanvas open onClose={() => {}} />);
     for (const label of SIGNED_IN_ONLY) expect(primaryNavLabels()).not.toContain(label);
-    expect(screen.queryByRole("link", { name: /My cases/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Disputes/ })).toBeNull();
     cleanup();
     session.data = { user: { handle: "anvil" } };
     render(<MainOffcanvas open onClose={() => {}} />);
     for (const label of SIGNED_IN_ONLY) expect(primaryNavLabels()).toContain(label);
-    expect(screen.getByRole("link", { name: "My cases" })).toHaveAttribute("href", "/disputes");
+    expect(screen.getByRole("link", { name: "Disputes" })).toHaveAttribute("href", "/disputes");
   });
 
   it("desktop sidebar: a guest doesn't see them, a member does", () => {

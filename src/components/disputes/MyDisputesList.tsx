@@ -9,22 +9,20 @@
  * status-only, and the closed tally lives on the case detail's vote
  * breakdown.
  *
- * Status legend (from the reporter's POV):
- *   - reviewing          → community vote open
- *   - accepted           → vote upheld the dispute; the downvote was struck
- *   - rejected           → vote rejected the dispute; the downvote stands
- *   - timeout_no_quorum  → vote expired inconclusive; downvote stands
+ * Where a dispute stands: disputeState + StatusBadge, the words of the
+ * dispute's own page. The only place that says who gave the downvote.
  */
 
 import Link from "next/link";
 
 import { formatRelativeUTC } from "@/components/disputes/caseFileFormat";
-import { disputeState, isUndecided, type DisputeState } from "@/components/disputes/disputeState";
+import { disputeState, isUndecided } from "@/components/disputes/disputeState";
+import { RoomNote } from "@/components/disputes/OpenDisputesList";
+import { StatusBadge } from "@/components/disputes/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { safeUrlTransform } from "@/components/blog/markdown/url-allowlist";
 import { useMyDisputes } from "@/hooks/useDisputes";
 import { LoadFailure } from "@/components/ui/LoadFailure";
-import { PanelEmpty } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { Dispute } from "@/lib/api/types";
 
@@ -59,8 +57,7 @@ export function MyDisputesList() {
   ) : null;
 
   // Only a first-load failure, or a REFRESH the server refused, may
-  // replace the list. Every ballot cast or withdrawn invalidates this
-  // query, so a blanket `isError` meant one failed refetch erased it.
+  // replace the list: a blanket `isError` meant one failed refetch erased it.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
     return failure;
   }
@@ -155,7 +152,7 @@ function MyDisputeRow({ dispute }: { dispute: Dispute }) {
           <StatusBadge state={state} />
           <Link
             href={`/disputes/${dispute.id}`}
-            className="bcc-mono text-bcc-text-secondary underline-offset-4 transition hover:text-bcc-text-safety hover:underline motion-reduce:transition-none"
+            className="bcc-mono inline-flex min-h-[44px] items-center text-bcc-text-secondary underline-offset-4 transition hover:text-bcc-text-safety hover:underline motion-reduce:transition-none"
           >
             VIEW CASE &rarr;
           </Link>
@@ -165,95 +162,19 @@ function MyDisputeRow({ dispute }: { dispute: Dispute }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// StatusBadge — tints the verdict from the REPORTER's POV. Accepted
-// is a win (verified-green), rejected is a loss (safety-orange),
-// no decision and closed are a wash (secondary text), the vote and the
-// wait for staff are in-flight.
-// ─────────────────────────────────────────────────────────────────────
-
-function StatusBadge({ state }: { state: DisputeState }) {
-  const config = STATUS_CONFIG[state];
-  return (
-    <span
-      className="bcc-mono rounded-bcc-md border px-3 py-2 text-[10px] tracking-[0.22em]"
-      style={{
-        color: config.color,
-        background: config.background,
-        borderColor: config.borderColor,
-      }}
-    >
-      {config.label}
-    </span>
-  );
-}
-
-const STATUS_CONFIG: Record<
-  DisputeState,
-  // `background` is optional: the `accepted` tone deliberately has none, so
-  // its verified label is not composited over a verified tint.
-  { label: string; color: string; background?: string; borderColor: string }
-> = {
-  reviewing: {
-    label: "VOTE OPEN",
-    color: "var(--bcc-accent-text-primary)",
-    background: "rgb(var(--steel-blue-rgb) / 0.08)",
-    borderColor: "rgb(var(--steel-blue-rgb) / 0.32)",
-  },
-  awaiting_staff: {
-    label: "WAITING FOR STAFF",
-    color: "var(--bcc-accent-text-primary)",
-    background: "rgb(var(--steel-blue-rgb) / 0.08)",
-    borderColor: "rgb(var(--steel-blue-rgb) / 0.32)",
-  },
-  accepted: {
-    label: "WON · DOWNVOTE STRUCK",
-    color: "var(--verified)",
-    borderColor: "rgb(var(--verified-rgb) / 0.32)",
-  },
-  rejected: {
-    label: "LOST · DOWNVOTE STANDS",
-    color: "var(--bcc-text-safety)",
-    background: "rgb(var(--safety-rgb) / 0.08)",
-    borderColor: "rgb(var(--safety-rgb) / 0.32)",
-  },
-  dismissed: {
-    label: "DISMISSED BY ADMIN",
-    color: "var(--bcc-text-safety)",
-    background: "rgb(var(--safety-rgb) / 0.08)",
-    borderColor: "rgb(var(--safety-rgb) / 0.32)",
-  },
-  timeout_no_quorum: {
-    label: "NO DECISION · DOWNVOTE STAYS",
-    color: "var(--bcc-text-secondary)",
-    borderColor: "var(--bcc-border-strong)",
-  },
-  closed: {
-    label: "CLOSED",
-    color: "var(--bcc-text-secondary)",
-    borderColor: "var(--bcc-border-strong)",
-  },
-};
-
-// ─────────────────────────────────────────────────────────────────────
-// MyDisputesEmpty — most members never file a dispute. Frame the empty
-// state as healthy state, not as missing functionality.
-// ─────────────────────────────────────────────────────────────────────
-
+/** Most members never file a dispute: a healthy state, not missing work. */
 function MyDisputesEmpty() {
   return (
-    <div className="bcc-panel mx-auto max-w-2xl">
-      <PanelEmpty
-        headingAs="h2"
-        heading={<>You haven&rsquo;t filed any disputes.</>}
-        hint={
-          <>
-            Disputes start from a page you own &mdash; open one when a downvote
-            looks bogus. You&rsquo;ll find the option on your page&rsquo;s
-            profile, next to the trust score.
-          </>
-        }
-      />
-    </div>
+    <RoomNote
+      hint={
+        <>
+          Disputes start from a page you own &mdash; open one when a downvote
+          looks bogus. You&rsquo;ll find the option on your page&rsquo;s
+          profile, next to the trust score.
+        </>
+      }
+    >
+      You haven&rsquo;t filed any disputes.
+    </RoomNote>
   );
 }

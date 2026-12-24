@@ -6037,10 +6037,74 @@ export interface DisputeVoteViewer {
   can_change: boolean;
   can_withdraw: boolean;
   /**
-   * May the viewer vote on this dispute, or change their vote? Taking a vote
-   * back is `can_withdraw` alone. Optional: an older backend doesn't send it.
+   * How often the viewer can still change their vote, or vote again after
+   * taking it back. 0 once the vote takes no more votes.
    */
-  can_vote?: PointsPermissionEntry;
+  changes_left: number;
+  /** ISO 8601 UTC. When their vote can be changed or taken back; null when that is now, or without a vote. */
+  next_action_at: string | null;
+  /**
+   * May the viewer vote on this dispute, or change their vote? Taking a vote
+   * back is `can_withdraw` alone.
+   */
+  can_vote: PointsPermissionEntry;
+}
+
+/** What a dispute is about: a page, or a member whose review is disputed. */
+export interface DisputePage {
+  /** Null for a page type without a card. */
+  kind: "validator" | "project" | "creator" | "member" | null;
+  /** For a member, a general sentence. */
+  title: string;
+  /** Relative frontend path. */
+  url: string | null;
+}
+
+/** The text of a dispute. It never says who gave the downvote. */
+export interface DisputeCase {
+  page: DisputePage;
+  /** What the page owner wrote. */
+  reason: string;
+  evidence_url: string | null;
+  /** ISO 8601 UTC. */
+  filed_at: string | null;
+  /** Null once the downvote is no longer shown; `text` is null for one without words. */
+  downvote: { text: string | null } | null;
+}
+
+/** A dispute the viewer may vote on. */
+export interface OpenDisputeItem {
+  id: number;
+  page: DisputePage;
+  reason: string;
+  /** ISO 8601 UTC. */
+  expires_at: string | null;
+  my_choice: DisputeVoteChoice | null;
+}
+
+/** An ended vote the viewer took part in. */
+export interface EndedDisputeItem {
+  id: number;
+  page: DisputePage;
+  my_choice: DisputeVoteChoice | null;
+  awaiting_staff: boolean;
+  /** Null until staff have decided, and for a dismissed dispute. */
+  outcome: DisputeVoteOutcome | null;
+  downvote_gone: boolean;
+  /** ISO 8601 UTC. */
+  closed_at: string | null;
+}
+
+/**
+ * GET /bcc/v1/disputes/open, the dispute room. `items` is empty when
+ * `viewer.can_vote` refuses. A page can hold fewer rows than asked for, even
+ * none, while `has_more` is true. `ended` comes on the first page only.
+ */
+export interface DisputeRoomResponse {
+  viewer: { can_vote: PointsPermissionEntry };
+  items: OpenDisputeItem[];
+  ended: EndedDisputeItem[];
+  pagination: { next_cursor: string | null; has_more: boolean };
 }
 
 /**
@@ -6060,9 +6124,11 @@ export interface DisputeVoteTally {
  *
  * While `status === "open"`: status + windows + the viewer's own ballot
  * facts ONLY. After close: `closed_at` and `awaiting_staff`. `outcome`,
- * `tally` and `downvote_gone` come once staff have decided. A closed state
- * with none of the three and `awaiting_staff: false` couldn't be read: show
- * no result.
+ * `tally` and `downvote_gone` come once staff have decided, and only for
+ * members who voted, the owner who filed the dispute and the member who gave
+ * the downvote. A closed state with none of the three and
+ * `awaiting_staff: false` is for everybody else, or couldn't be read: show no
+ * result.
  */
 export interface DisputeVoteViewerState {
   dispute_id: number;
@@ -6075,14 +6141,19 @@ export interface DisputeVoteViewerState {
   /** ISO 8601 UTC — the vote resolves inconclusive at this deadline. */
   expires_at: string;
   viewer: DisputeVoteViewer;
-  /** Closed-only. Optional: an older backend doesn't send it. */
+  /** Null for a viewer who may not read it. */
+  case: DisputeCase | null;
+  /** Closed-only. */
   awaiting_staff?: boolean;
   /** Staff's decision. Absent until they have decided; null when dismissed. */
   outcome?: DisputeVoteOutcome | null;
   /** Closed-only. ISO 8601 UTC. */
   closed_at?: string | null;
-  /** The members' votes. Absent until staff have decided, and when dismissed. */
-  tally?: DisputeVoteTally;
+  /**
+   * The members' votes. Absent until staff have decided, and when dismissed;
+   * null when too few votes counted to show them.
+   */
+  tally?: DisputeVoteTally | null;
   /** See `Dispute.downvote_gone`. Comes with `outcome` and `tally`. */
   downvote_gone?: boolean;
 }

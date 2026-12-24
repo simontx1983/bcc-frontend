@@ -61,8 +61,8 @@ const MODAL = `${D}/OpenDisputeModal.tsx`;
 const SOURCES = `${B}/SourcesField.tsx`;
 
 const SCOPE = [
-  `${D}/CaseBody.tsx`, `${D}/CaseHeader.tsx`, `${D}/DisputeDetail.tsx`, MODAL,
-  `${D}/VoteResultBreakdown.tsx`,
+  `${D}/BallotCard.tsx`, `${D}/CaseBody.tsx`, `${D}/CaseHeader.tsx`, `${D}/DisputeDetail.tsx`, MODAL,
+  `${D}/OpenDisputesList.tsx`, `${D}/StatusBadge.tsx`, `${D}/VoteResultBreakdown.tsx`,
   `${B}/BlogComposer.tsx`, `${B}/BodyEditor.tsx`, `${B}/ChainTagsPicker.tsx`,
   `${B}/CoverImageUpload.tsx`, `${B}/DisclosureBlock.tsx`, SOURCES, `${B}/TagsInput.tsx`,
   `${C}/CreatorGallery.tsx`, `${C}/NftPieceDetail.tsx`,
@@ -95,13 +95,10 @@ const READABLE: ReadonlyArray<readonly [string, string, string]> = [
   ["CreatorGallery subtitle", `${C}/CreatorGallery.tsx`, "· {subtitle}"],
   ["NftPieceDetail token id", `${C}/NftPieceDetail.tsx`, "#{piece.token_id}"],
   ["NftPieceDetail owner label", `${C}/NftPieceDetail.tsx`, "Owner"],
-  ["CaseBody disputing line", `${D}/CaseBody.tsx`, "S DOWNVOTE"],
-  ["CaseBody no exhibit", `${D}/CaseBody.tsx`, "NO EXHIBIT FILED"],
-  ["CaseHeader reporter line", `${D}/CaseHeader.tsx`, "dispute.reporter_name"],
-  ["DisputeDetail hidden count", `${D}/DisputeDetail.tsx`, "The count stays hidden"],
-  ["VoteResultBreakdown voters counted", `${D}/VoteResultBreakdown.tsx`, '"VOTERS"} COUNTED'],
-  ["VoteResultBreakdown weighted ballots", `${D}/VoteResultBreakdown.tsx`, "WEIGHTED BALLOTS"],
-  ["VoteResultBreakdown none counted", `${D}/VoteResultBreakdown.tsx`, "NO WEIGHTED BALLOTS WERE COUNTED."],
+  ["CaseBody plain line", `${D}/CaseBody.tsx`, "{children}</p>;"],
+  ["CaseHeader dates", `${D}/CaseHeader.tsx`, 'line.join(" · ")'],
+  ["BallotCard hidden count", `${D}/BallotCard.tsx`, "see the result once BCC staff have decided"],
+  ["VoteResultBreakdown too few votes", `${D}/VoteResultBreakdown.tsx`, "Too few votes counted"],
   ["OpenDisputeModal char-range hint", MODAL, "chars)"],
   ["OpenDisputeModal optional hint", MODAL, "(optional)"],
 ];
@@ -333,8 +330,8 @@ describe("E5 — no paper ancestry, verified structurally", () => {
 // 4. Exclusions and totals
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("E5 — exactly two disabled controls survive", () => {
-  it("the survivors are the two disabled branches, and nothing else", () => {
+describe("E5 — exactly one disabled control survives", () => {
+  it("the survivor is a disabled branch, and nothing else", () => {
     const found: string[] = [];
     for (const f of SCOPE) {
       read(f).split(/\r?\n/).forEach((l) => {
@@ -343,13 +340,13 @@ describe("E5 — exactly two disabled controls survive", () => {
     }
     // 3 since the Load more family: CreatorGallery's LOAD MORE is on the quiet role.
     // 2 since the dispute modal's submit moved onto the primary role.
-    expect(found).toHaveLength(2);
+    // 1 since the dispute room: its vote buttons are on the button roles.
+    expect(found).toHaveLength(1);
     for (const s of found) {
       expect(/cursor-not-allowed|cursor-wait/.test(s), `not disabled: ${s}`).toBe(true);
     }
     expect(found.map((s) => s.split(" :: ")[0]).sort()).toEqual([
       "BlogComposer.tsx",
-      "DisputeDetail.tsx",
     ]);
   });
 });
