@@ -40,7 +40,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 
 import {
@@ -194,8 +194,12 @@ function EligibleCommunitiesModalInner({
     (a, b) => a.group_id - b.group_id,
   );
 
+  // A layout effect, because this window opens on an answer and not on a
+  // press. From a plain effect, React would show the window first and run the
+  // effect that gives it its first focus (Dialog) a moment later. That would
+  // take the focus from a JOIN pressed in between.
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (eligible.length > 0) setOpen(true);
   }, [eligible.length]);
 
