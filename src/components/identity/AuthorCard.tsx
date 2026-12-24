@@ -180,8 +180,8 @@ export function AuthorCard({
           )}
         </div>
 
-        {/* Bio — enriched; skeleton while loading, crypto-flavored
-            placeholder when the author hasn't written one. */}
+        {/* Bio — enriched; skeleton while loading. Without one the card only
+            says so: a joke here read as the member's own words. */}
         {loadingProfile ? (
           // Thin bars inside text-line-height boxes: reads as light body
           // text (not heavy blocks) AND reserves ~2 real bio lines so the
@@ -204,7 +204,7 @@ export function AuthorCard({
           </p>
         ) : (
           <p className="font-serif text-[13px] italic leading-snug text-[var(--bcc-text-secondary)]">
-            {emptyBioLine(handle)}
+            No bio yet.
           </p>
         )}
 
@@ -218,7 +218,10 @@ export function AuthorCard({
           profile !== undefined && (
             <div className="flex items-center gap-4 text-[13px]">
               <Count value={profile.counts.following} label="Watching" />
-              <Count value={profile.counts.followers} label="Watchers" />
+              <Count
+                value={profile.counts.followers}
+                label={profile.counts.followers === 1 ? "Watcher" : "Watchers"}
+              />
             </div>
           )
         )}
@@ -252,24 +255,6 @@ export function AuthorCard({
       </div>
     </div>
   );
-}
-
-/**
- * A light, crypto/blue-collar-flavored stand-in for an empty bio — so the
- * card never shows a blank gap. Picked deterministically from the handle
- * so it stays stable across re-renders of the same author's card.
- */
-function emptyBioLine(handle: string): string {
-  const lines = [
-    "No bio yet — too busy stacking sats.",
-    "No bio yet — actions on-chain, words off.",
-    "No bio yet — still mining for the right words.",
-    "No bio yet — trust the work, not the tagline.",
-    "No bio yet — clocked in, heads down.",
-  ];
-  let sum = 0;
-  for (let i = 0; i < handle.length; i += 1) sum += handle.charCodeAt(i);
-  return lines[sum % lines.length] as string;
 }
 
 function Count({ value, label }: { value: number; label: string }) {
