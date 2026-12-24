@@ -383,7 +383,7 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
     expect(warns("ConnectionsSection.tsx")).toBe(1);
     expect(warns("WalletsSection.tsx")).toBe(1);
     expect(read("src/components/settings/ConnectionsSection.tsx")).toMatch(
-      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
+      /onClick=\{\(\) => askDisconnect\(true\)\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
     );
     expect(read("src/components/settings/WalletsSection.tsx")).toMatch(
       /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*Unlink/,

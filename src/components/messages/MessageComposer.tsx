@@ -149,36 +149,36 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
       }}
     >
       <div>
-      <MessageNotSent show={draft.notSent && error === null && !mutation.isPending} />
-      <label className="bcc-mono flex flex-col gap-1 text-[11px] tracking-[0.16em] text-bcc-text-secondary">
-        <span className="sr-only">Message</span>
-        <textarea
-          ref={textareaRef}
-          id="message-composer-body"
-          aria-describedby="message-composer-counter"
-          value={body}
-          onChange={(e) => draft.setText(e.target.value)}
-          onKeyDown={onKeyDown}
-          maxLength={MESSAGE_BODY_MAX_LENGTH}
-          rows={3}
-          // Read-only, not disabled, while sending. Disabling the focused
-          // textarea blurred it: the phone keyboard closed after every
-          // message and focus fell to <body> (UX scan H11). canSend still
-          // blocks a double send.
-          readOnly={mutation.isPending}
-          aria-busy={mutation.isPending}
-          placeholder="Write a message…"
-          className={`${FIELD_TEXTAREA_CLASS} read-only:opacity-70`}
-        />
-        <span
-          id="message-composer-counter"
-          aria-live="polite"
-          hidden={body.length < MESSAGE_BODY_MAX_LENGTH - 200}
-          className={counterToneClass(body.length, MESSAGE_BODY_MAX_LENGTH)}
-        >
-          {body.length}/{MESSAGE_BODY_MAX_LENGTH}
-        </span>
-      </label>
+        <MessageNotSent show={draft.notSent && error === null && !mutation.isPending} />
+        <label className="bcc-mono flex flex-col gap-1 text-[11px] tracking-[0.16em] text-bcc-text-secondary">
+          <span className="sr-only">Message</span>
+          <textarea
+            ref={textareaRef}
+            id="message-composer-body"
+            aria-describedby="message-composer-counter"
+            value={body}
+            onChange={(e) => draft.setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            maxLength={MESSAGE_BODY_MAX_LENGTH}
+            rows={3}
+            // Read-only, not disabled, while sending. Disabling the focused
+            // textarea blurred it: the phone keyboard closed after every
+            // message and focus fell to <body> (UX scan H11). canSend still
+            // blocks a double send.
+            readOnly={mutation.isPending}
+            aria-busy={mutation.isPending}
+            placeholder="Write a message…"
+            className={`${FIELD_TEXTAREA_CLASS} read-only:opacity-70`}
+          />
+          <span
+            id="message-composer-counter"
+            aria-live="polite"
+            hidden={body.length < MESSAGE_BODY_MAX_LENGTH - 200}
+            className={counterToneClass(body.length, MESSAGE_BODY_MAX_LENGTH)}
+          >
+            {body.length}/{MESSAGE_BODY_MAX_LENGTH}
+          </span>
+        </label>
       </div>
 
       {error !== null && (
