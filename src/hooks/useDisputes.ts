@@ -53,6 +53,7 @@ import {
   type DisputableVote,
   type Dispute,
   type DisputeRoomResponse,
+  type DisputeVoteChoice,
   type DisputeVoteViewerState,
   type OpenDisputeRequest,
   type OpenDisputeResponse,
@@ -162,6 +163,26 @@ export function useDisputeVote(
   });
 }
 
+/**
+ * A server error or a lost connection doesn't say whether the vote was
+ * stored. Read it before reporting a failure: when it is what the member
+ * asked for (null = taken back), that is the answer.
+ */
+async function voteOrRead(
+  disputeId: number,
+  wanted: DisputeVoteChoice | null,
+  send: () => Promise<DisputeVoteViewerState>,
+): Promise<DisputeVoteViewerState> {
+  try {
+    return await send();
+  } catch (err) {
+    if (err instanceof BccApiError && err.status > 0 && err.status < 500) throw err;
+    const now = await getDisputeVote(disputeId).catch(() => null);
+    if (now?.viewer.my_choice === wanted) return now;
+    throw err;
+  }
+}
+
 type BallotVariables = { disputeId: number; request: CastDisputeVoteRequest };
 
 function storeVote(queryClient: QueryClient, disputeId: number, state: DisputeVoteViewerState): void {
@@ -205,7 +226,8 @@ export function useCastDisputeVote(
 ) {
   const queryClient = useQueryClient();
   return useMutation<DisputeVoteViewerState, BccApiError, BallotVariables>({
-    mutationFn: ({ disputeId, request }) => castDisputeVote(disputeId, request),
+    mutationFn: ({ disputeId, request }) =>
+      voteOrRead(disputeId, request.choice, () => castDisputeVote(disputeId, request)),
     ...options,
     onSuccess: (state, variables, onMutateResult, context) => {
       storeVote(queryClient, variables.disputeId, state);
@@ -239,7 +261,7 @@ export function useWithdrawDisputeVote(
     BccApiError,
     { disputeId: number }
   >({
-    mutationFn: ({ disputeId }) => withdrawDisputeVote(disputeId),
+    mutationFn: ({ disputeId }) => voteOrRead(disputeId, null, () => withdrawDisputeVote(disputeId)),
     ...options,
     onSuccess: (state, variables, onMutateResult, context) => {
       storeVote(queryClient, variables.disputeId, state);

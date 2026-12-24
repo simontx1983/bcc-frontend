@@ -40,6 +40,58 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("no clear answer after the click", () => {
+  const LOST = [refusal("bcc_unavailable", 503), new TypeError("Failed to fetch")];
+
+  it.each(LOST)("%s, but the vote was stored: shows it, no error", async (err) => {
+    await open();
+    api.cast.mockRejectedValue(err);
+    api.read.mockResolvedValue(openVote({ my_choice: "uphold", next_action_at: at(1) }));
+    fireEvent.click(button("Yes, remove it")!);
+    const line = await screen.findByText("You voted: Yes, remove it.");
+    await waitFor(() => expect(line).toHaveFocus());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(api.cast).toHaveBeenCalledTimes(1);
+  });
+
+  it("the vote was taken back: shows it, no error", async () => {
+    await open(VOTED);
+    api.takeBack.mockRejectedValue(LOST[0]);
+    api.read.mockResolvedValue(openVote());
+    confirm("Take it back", "Take your vote back?").yes();
+    expect(await screen.findByText("You took your vote back. You can vote again.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a change that wasn't stored: says so, and only after reading the vote", async () => {
+    await open(VOTED);
+    api.cast.mockRejectedValue(LOST[0]);
+    const { dialog, yes } = confirm("Change my vote", "Change your vote?");
+    yes();
+    await waitFor(() => expect(dialog).toHaveTextContent("We couldn't check this right now. Please try again."));
+    expect(api.read).toHaveBeenCalledTimes(2);
+    expect(box()).toHaveTextContent("You voted: Yes, remove it.");
+  });
+
+  it("the vote can't be read either: still offers another try", async () => {
+    await open();
+    api.cast.mockRejectedValue(LOST[0]);
+    api.read.mockRejectedValue(LOST[0]);
+    fireEvent.click(button("Yes, remove it")!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't check this right now. Please try again.");
+    expect(button("Yes, remove it")).toBeEnabled();
+  });
+
+  it("a clear refusal is shown as it is, although another tab stored the same vote", async () => {
+    await open();
+    api.cast.mockRejectedValue(refusal("rate_limited", 429));
+    api.read.mockResolvedValue(openVote({ my_choice: "uphold" }));
+    fireEvent.click(button("Yes, remove it")!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too fast. Wait a few seconds and try again.");
+    expect(api.read).toHaveBeenCalledTimes(1);
+  });
+});
+
 const VOTED = { my_choice: "uphold", my_effective_weight: 1, can_change: true, can_withdraw: true } as const;
 
 describe("a first vote", () => {
