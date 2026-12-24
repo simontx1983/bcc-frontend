@@ -27,6 +27,8 @@
 
 import { useId } from "react";
 
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
+
 export function ReloadControl({
   onReload,
   isBusy = false,
@@ -53,7 +55,7 @@ export function ReloadControl({
         aria-describedby={warningId}
         aria-busy={isBusy || undefined}
         data-testid={`${testIdPrefix}-reload-action`}
-        className="bcc-btn bcc-btn-sm bcc-btn-outline"
+        className={BUTTON_ROLE.secondary}
       >
         Reload this page
       </button>
