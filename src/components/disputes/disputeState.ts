@@ -17,6 +17,13 @@ import type { Dispute, DisputeStatus, DisputeVoteViewerState } from "@/lib/api/t
  */
 export type DisputeState = DisputeStatus | "awaiting_staff" | "closed";
 
+/** The outcome on the vote read, as the status the list will have. */
+const DECIDED = {
+  upheld: "accepted",
+  rejected: "rejected",
+  inconclusive: "timeout_no_quorum",
+} as const;
+
 export function disputeState(dispute: Dispute, vote?: DisputeVoteViewerState): DisputeState {
   // Two reads, up to half a minute apart, and each can fail on its own:
   // either may be the only one to know. `downvote_gone` comes with the
@@ -24,7 +31,10 @@ export function disputeState(dispute: Dispute, vote?: DisputeVoteViewerState): D
   if (dispute.downvote_gone === true || vote?.downvote_gone === true) return "closed";
   if (dispute.status === "reviewing") {
     const waiting = dispute.awaiting_staff === true || vote?.awaiting_staff === true;
-    return waiting ? "awaiting_staff" : "reviewing";
+    if (waiting) return "awaiting_staff";
+    // An outcome is only sent once it is final: the list was read before
+    // the decision, the vote after it.
+    return vote?.outcome != null ? DECIDED[vote.outcome] : "reviewing";
   }
   return dispute.status;
 }

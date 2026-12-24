@@ -205,6 +205,22 @@ describe("staff have decided", () => {
     expect([waiting(), ballot()]).toEqual([null, null]);
   });
 
+  it.each([
+    ["upheld", "ACCEPTED", "UPHELD · DOWNVOTE STRUCK"],
+    ["rejected", "REJECTED", "REJECTED · DOWNVOTE STANDS"],
+    ["inconclusive", "NO DECISION · DOWNVOTE STAYS", "NO DECISION · DOWNVOTE STAYS"],
+  ] as const)("only the vote knows the decision (%s): the whole case says it", (outcome, label, inBox) => {
+    const text = showCase(
+      dispute({ awaiting_staff: false, downvote_gone: false }),
+      closedVote({ awaiting_staff: false, outcome, tally: TALLY, downvote_gone: false }),
+    );
+    expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    expect(result()).toHaveTextContent(inBox);
+    expect(text).toContain("RESOLVED");
+    expect(text).not.toMatch(/VOTE OPEN|ON THE FLOOR|WAITING FOR STAFF/);
+    expect([waiting(), ballot()]).toEqual([null, null]);
+  });
+
   it("dismissed: no result and no count", () => {
     const text = showCase(decided("dismissed"), closedVote({ awaiting_staff: false, outcome: null }));
     expect(text).toContain("DISMISSED");
