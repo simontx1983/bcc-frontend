@@ -34,13 +34,26 @@ describe("/contact", () => {
 
   it("says exactly the approved words, in order", () => {
     const { container } = render(<ContactPage />);
-    const text = [...container.querySelectorAll("h1, h2, h3, p, pre")].map(
+    const text = [...container.querySelectorAll("h1, h2, h3, h4, p, pre")].map(
       (el) => `${el.tagName.toLowerCase()}: ${el.textContent}`,
     );
     expect(text).toEqual([
       "h1: Contact Blue Collar Crypto",
       `p: Questions, corrections or a problem with the site? Write to us at ${LEGAL.privacyEmail}. We never ask for your recovery phrase or private keys.`,
       "p: Who we are",
+      "h2: What can we help with?",
+      "h3: Link your validator page by hand",
+      "p: Send us your handle, a link to your validator’s page, and something public that shows you run it. See how it works",
+      "h3: Something is wrong on a page",
+      "p: Send us a link to the page, what’s wrong, and where we can check the right information.",
+      "h3: Trouble signing in",
+      "p: Forgot your password? Reset it here. Still stuck? Write to us from the email address on your account. Never send us your password.",
+      "h3: A post or a member",
+      "p: Use Report on the post or on the member’s profile, so our team sees exactly what you mean.",
+      "h3: Your data or your account",
+      "p: You can delete your account in Settings → Account. For any other privacy question, write to us.",
+      "h3: A security problem",
+      "p: Please tell us by email before you share it anywhere else. Say what you found and how we can see it for ourselves.",
       "h2: Follow us",
       "h2: Our link checker",
       "p: We sometimes check whether links on public web pages still work. Our checker calls itself BlueCollarLabs-LinkCheck. It reads a small number of public pages, slowly, and follows robots.txt. It does not sign in or fill in forms.",
@@ -48,6 +61,18 @@ describe("/contact", () => {
       "pre: User-agent: BlueCollarLabs-LinkCheck\nDisallow: /",
       "p: Or write to us and we will stop visiting your website.",
     ]);
+  });
+
+  it("shows every topic in the server's HTML, with two plain links and nothing to open", () => {
+    const topics = document.createElement("div");
+    topics.innerHTML = renderToStaticMarkup(<ContactPage />);
+    const section = topics.querySelector('[aria-labelledby="topics"]')!;
+    expect(section.querySelectorAll("h3")).toHaveLength(6);
+    expect([...section.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["See how it works", "/for-validators#by-hand"],
+      ["Reset it here", "/forgot-password"],
+    ]);
+    expect(section.querySelector("a[target], button, details, form, [hidden], [aria-expanded]")).toBeNull();
   });
 
   it("links to Who We Are in its content, and Who We Are links back", () => {
