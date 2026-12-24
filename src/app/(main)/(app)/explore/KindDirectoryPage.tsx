@@ -165,7 +165,9 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
   return (
     <div className="bcc-page-wide pb-24">
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={page.label} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={page.label} />
+      </div>
 
       <SectionHeader
         eyebrow={EXPLORE_SECTION.eyebrow}
