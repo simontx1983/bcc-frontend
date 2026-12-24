@@ -15,9 +15,9 @@
  *      place
  *   3. restoreFeed   → put that one item back on error
  *
- * Cache scope: all `["feed", ...]` infinite queries are scanned. The
- * viewer probably has at most 2-3 active at a time (different scope
- * tabs); per-mutation cost is bounded.
+ * Cache scope: every list under `FEED_PAGE_ROOTS` is scanned. The viewer
+ * probably has only a few cached at a time (feed tabs, a community, a
+ * profile); per-mutation cost is bounded.
  *
  * Two entries under `["feed"]` are not feed lists in pages, so every
  * walker checks an entry's shape before it touches it
@@ -37,7 +37,7 @@
  * it locates an item by `id` and replaces its whole `reactions` block,
  * whatever it contains. The walker under it (`updateFeedItemInLists`)
  * also serves the comment count (useComments) and the helpful mark
- * (useMarkHelpful), each with its own roots.
+ * (useMarkHelpful).
  */
 
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
@@ -54,12 +54,18 @@ import type {
 } from "@/lib/api/types";
 
 /**
- * Every infinite-query namespace that carries FeedResponse pages. The
- * group/Hall streams (`["groups","feed"]`, useGroupFeed) mirror the main
- * feed envelope exactly, so any snapshot that skips them leaves a
- * group-stream patch un-rolled-back on error.
+ * Every infinite-query namespace that carries FeedResponse pages: the
+ * feeds, the group/Hall streams (`["groups","feed"]`, useGroupFeed) and the
+ * profile walls (`["users","activity", handle]`, useUserActivity). The same
+ * post can be listed in all of them. One left out keeps showing the post as
+ * it was: a button that doesn't change, a rollback that doesn't happen, or
+ * a deleted post that can still be tapped.
  */
-const FEED_PAGE_ROOTS = [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT] as const;
+export const FEED_PAGE_ROOTS = [
+  FEED_QUERY_KEY_ROOT,
+  GROUP_FEED_QUERY_KEY_ROOT,
+  USER_ACTIVITY_QUERY_KEY_ROOT,
+] as const;
 
 /**
  * Is a cached value a feed list in pages (`InfiniteData<FeedResponse>`)?
@@ -170,12 +176,21 @@ export interface SetMutationContext {
 }
 
 /**
- * Snapshot every place the target item lives — feed pages (main AND
- * group-stream namespaces) plus the single-post detail cache — so an
- * optimistic patch is fully restorable on error. Replaces the former
- * `snapshotMatchingPages` (feed-only), which left the detail view
- * un-rolled-back; the group namespace joined 2026-08-06 alongside the
- * helpful-mark group-stream patch. The cold-start entry is captured too
+ * Stop every read that could answer over an optimistic patch: the lists the
+ * post can be in, and its detail entry.
+ */
+export async function cancelFeedReads(queryClient: QueryClient, feedId: string): Promise<void> {
+  await Promise.all(
+    [...FEED_PAGE_ROOTS, FEED_ITEM_QUERY_KEY(feedId)].map((queryKey) =>
+      queryClient.cancelQueries({ queryKey })
+    )
+  );
+}
+
+/**
+ * Snapshot every place the target item lives (the lists in
+ * `FEED_PAGE_ROOTS` plus the single-post detail cache), so an optimistic
+ * patch is fully restorable on error. The cold-start entry is captured too
  * when one of its cards is the target, since the walkers patch it.
  */
 export function snapshotFeed(
@@ -225,8 +240,8 @@ export function restoreFeed(
 
 /**
  * Apply `update` (returns the new `reactions` block) to the matching item
- * everywhere it's cached: every feed-namespace infinite query AND the
- * `["feedItem", id]` detail cache. Patching both is what keeps the detail
+ * everywhere it's cached: every list in `FEED_PAGE_ROOTS`, as snapshotFeed
+ * captures them, AND the `["feedItem", id]` detail cache. Patching both is what keeps the detail
  * view's rail live and in sync with the feed row after a Stoke.
  */
 export function patchFeedItem(
@@ -234,10 +249,6 @@ export function patchFeedItem(
   feedId: string,
   update: (item: FeedItem) => FeedReactions
 ): void {
-  // Both page namespaces — same roots snapshotFeed captures. Before
-  // 2026-08-06 only the main feed was patched, so a Stoke inside a
-  // community stream recorded server-side but stayed visually inert
-  // until refetch (the gap the helpful-mark patch fixed first).
   updateFeedItemInLists(queryClient, FEED_PAGE_ROOTS, feedId, (item) => ({
     ...item,
     reactions: update(item),
@@ -249,20 +260,12 @@ export function patchFeedItem(
 }
 
 /**
- * Every namespace a post can be listed in: the feed page roots above plus
- * the per-user profile walls (`["users","activity", handle]`, the same
- * FeedResponse envelope). A deleted post must leave all of them, otherwise
- * the stale row stays clickable and its detail route 404s.
- */
-const FEED_LISTING_ROOTS = [...FEED_PAGE_ROOTS, USER_ACTIVITY_QUERY_KEY_ROOT] as const;
-
-/**
  * Drop the item from every cached listing, the cold-start cards included,
  * and clear its `["feedItem", id]` detail cache. Used once the server has
  * confirmed a delete, so there is nothing to snapshot.
  */
 export function removeFeedItem(queryClient: QueryClient, feedId: string): void {
-  mapCachedFeedItems(queryClient, FEED_LISTING_ROOTS, (items) =>
+  mapCachedFeedItems(queryClient, FEED_PAGE_ROOTS, (items) =>
     items.some((item) => item.id === feedId) ? items.filter((item) => item.id !== feedId) : items
   );
   queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });

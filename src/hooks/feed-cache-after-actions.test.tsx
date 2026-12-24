@@ -42,6 +42,7 @@ const api = vi.hoisted(() => ({
   getHotFeed: vi.fn(),
   deleteFeedItem: vi.fn(),
   setStoke: vi.fn(),
+  removeStoke: vi.fn(),
   createComment: vi.fn(),
   deleteComment: vi.fn(),
   markHelpful: vi.fn(),
@@ -73,6 +74,7 @@ vi.mock("@/lib/api/feed-endpoints", async (importOriginal) => ({
 vi.mock("@/lib/api/stoke-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   setStoke: api.setStoke,
+  removeStoke: api.removeStoke,
 }));
 vi.mock("@/lib/api/comment-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -122,7 +124,7 @@ import {
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { useMarkHelpful } from "@/hooks/useMarkHelpful";
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
-import { useStokeMutation } from "@/hooks/useStoke";
+import { useStokeMutation, useUnstokeMutation } from "@/hooks/useStoke";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 import type {
   ColdStartResponse,
@@ -231,6 +233,7 @@ beforeAll(() => {
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   api.setStoke.mockResolvedValue(reactions(true));
+  api.removeStoke.mockResolvedValue(reactions(false));
   api.createComment.mockResolvedValue({ comment: { id: "comment_1" } });
   api.deleteComment.mockResolvedValue({ ok: true });
   api.markHelpful.mockResolvedValue({ helpful_count: 1, viewer_has_marked: true });
@@ -276,6 +279,71 @@ describe("a comment's count in the feed lists", () => {
     });
 
     expect(itemIn(qc, HOT_FEED_QUERY_KEY, "f1")?.comment_count).toBe(1);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────
+// Every list a post can be in
+// ─────────────────────────────────────────────────────────────────────
+
+describe.each([
+  ["a profile's Activity tab", WALL_KEY],
+  ["a community", GROUP_STREAM_KEY],
+  ["the Floor", FOR_YOU_KEY],
+])("a post in %s", (_where, key) => {
+  const withList = () => {
+    const qc = newClient();
+    qc.setQueryData(key, feedPages(["f1", "f2"]));
+    return qc;
+  };
+
+  it("shows a Stoke at once, and takes it back when the server refuses", async () => {
+    const qc = withList();
+    let refuse!: (err: Error) => void;
+    api.setStoke.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const { result } = renderHook(() => useStokeMutation(), { wrapper: wrapperFor(qc) });
+    act(() => result.current.mutate("f1"));
+    await waitFor(() => expect(itemIn(qc, key, "f1")?.reactions).toEqual(reactions(true)));
+    expect(itemIn(qc, key, "f2")?.reactions).toEqual(reactions(false));
+
+    await act(async () => refuse(new Error("no")));
+    await waitFor(() => expect(itemIn(qc, key, "f1")?.reactions).toEqual(reactions(false)));
+  });
+
+  it("shows a Helpful mark at once, and takes it back when the server refuses", async () => {
+    const qc = withList();
+    let refuse!: (err: Error) => void;
+    api.markHelpful.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const { result } = renderHook(() => useMarkHelpful(), { wrapper: wrapperFor(qc) });
+    act(() => result.current.mutate({ feedId: "f1", hasMarked: false }));
+    await waitFor(() => expect(itemIn(qc, key, "f1")).toMatchObject({ helpful_count: 1, viewer_has_marked: true }));
+
+    await act(async () => refuse(new Error("no")));
+    await waitFor(() => expect(itemIn(qc, key, "f1")).toMatchObject({ helpful_count: 0, viewer_has_marked: false }));
+  });
+
+  it("counts a new comment", async () => {
+    const qc = withList();
+    await runMutation(qc, () => useCreateCommentMutation(), { feed_id: "f1", body: "hi" });
+    expect(itemIn(qc, key, "f1")?.comment_count).toBe(3);
+  });
+
+  it.each([
+    ["a Stoke", () => useStokeMutation(), "f1"],
+    ["taking a Stoke back", () => useUnstokeMutation(), "f1"],
+    ["a Helpful mark", () => useMarkHelpful(), { feedId: "f1", hasMarked: false }],
+  ] as const)("%s isn't undone by an older read that answers later", async (_name, useHook, vars) => {
+    const qc = withList();
+    let answer!: (page: InfiniteData<FeedResponse>) => void;
+    void qc.prefetchQuery({
+      queryKey: key,
+      queryFn: () => new Promise<InfiniteData<FeedResponse>>((resolve) => (answer = resolve)),
+    });
+    await waitFor(() => expect(answer).toBeTypeOf("function"));
+    await runMutation(qc, useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, vars);
+    const shown = itemIn(qc, key, "f1");
+    await act(async () => answer({ pages: [{ ...feedPage(["f1"]), items: [{ ...makeItem("f1"), comment_count: 99 }] }], pageParams: [null] }));
+    expect(itemIn(qc, key, "f1")).toEqual(shown);
   });
 });
 

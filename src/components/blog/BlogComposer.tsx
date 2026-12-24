@@ -38,7 +38,7 @@
  * call site, never derived from err.message).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -186,17 +186,22 @@ export function BlogComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
 
+  const lockReasonId = useId();
   const excerptTrimmed = excerpt.trim();
   const excerptUnderMin = excerptTrimmed.length > 0 && excerptTrimmed.length < BLOG_EXCERPT_MIN_LENGTH;
 
-  const canSubmit =
-    !submitting &&
-    !picturePending &&
-    title.trim() !== "" &&
-    body.trim() !== "" &&
+  const excerptFits =
     excerptTrimmed.length >= BLOG_EXCERPT_MIN_LENGTH &&
-    excerptTrimmed.length <= BLOG_EXCERPT_MAX_LENGTH &&
-    category !== null;
+    excerptTrimmed.length <= BLOG_EXCERPT_MAX_LENGTH;
+  // What the button waits for, in the order of the form.
+  const missing = [
+    category === null && "a category",
+    title.trim() === "" && "a title",
+    !excerptFits && `an excerpt of ${BLOG_EXCERPT_MIN_LENGTH} to ${BLOG_EXCERPT_MAX_LENGTH} characters`,
+    body.trim() === "" && "the text",
+  ].filter((part) => part !== false);
+
+  const canSubmit = !submitting && !picturePending && missing.length === 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -355,10 +360,13 @@ export function BlogComposer({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-bcc-border pt-4">
         <StatusToggle value={status} onChange={setStatus} disabled={submitting} />
+        {/* Not `disabled`: a keyboard couldn't reach it then, and a screen
+            reader wouldn't read why it is locked. `handleSubmit` is the
+            guard. */}
         <button
           type="submit"
-          disabled={!canSubmit}
           aria-disabled={!canSubmit}
+          aria-describedby={canSubmit ? undefined : lockReasonId}
           className={
             "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
             (canSubmit
@@ -376,10 +384,13 @@ export function BlogComposer({
         </button>
       </div>
 
-      {picturePending && !submitting && (
-        <p className="text-[12px] text-bcc-text-secondary">
-          A picture is waiting above the text. Add it to the article or cancel it first.
-        </p>
+      {!canSubmit && !submitting && (
+        <div id={lockReasonId} className="-mt-2 flex flex-col gap-1 text-[12px] text-bcc-text-secondary sm:text-right">
+          {missing.length > 0 && <p>Still missing: {missing.join(", ")}.</p>}
+          {picturePending && (
+            <p>A picture is waiting above the text. Add it to the article or cancel it first.</p>
+          )}
+        </div>
       )}
 
       {error !== null && (
