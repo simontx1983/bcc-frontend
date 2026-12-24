@@ -53,11 +53,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { counterToneClass } from "@/lib/counter-tone";
 import { useCreatePostMutation } from "@/hooks/useCreatePost";
 import { PhotoIcon } from "@/components/feed/actionIcons";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { GifPicker } from "@/components/composer/GifPicker";
 import { LongFormOffer } from "@/components/composer/LongFormOffer";
 import { MentionPopover } from "@/components/composer/MentionPopover";
-import { PhotoPicker } from "@/components/composer/PhotoPicker";
+import { PhotoPicker, REMOVE_AREA } from "@/components/composer/PhotoPicker";
 import {
   COMPOSER_PROMPTS,
   MENTION_LISTBOX_ID,
@@ -89,6 +90,14 @@ import {
   USER_ACTIVITY_QUERY_KEY_ROOT,
   USER_REVIEWS_QUERY_KEY_ROOT,
 } from "@/hooks/useUserActivity";
+
+/**
+ * The 44×44 tap area of the photo and GIF buttons. It starts at the button's
+ * left edge: the form cuts off what goes past its own, and the next button's
+ * area begins where this one ends.
+ */
+const ATTACH_AREA =
+  "relative before:absolute before:left-0 before:top-1/2 before:h-11 before:w-11 before:-translate-y-1/2 before:content-['']";
 
 export type ComposerMode = "status" | "review";
 
@@ -654,7 +663,7 @@ function InlineStatusComposer({
                 onClick={dismiss}
                 aria-label="Discard draft"
                 title="Discard draft"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]"
+                className={`${HIT_AREA_44} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]`}
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
                   <path
@@ -836,7 +845,7 @@ function InlineStatusComposer({
                   type="button"
                   onClick={clearGif}
                   aria-label="Remove GIF"
-                  className="bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[10px] leading-none text-[var(--bcc-text)] hover:bg-safety"
+                  className={`${REMOVE_AREA} bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[10px] leading-none text-[var(--bcc-text)] hover:bg-safety`}
                   title="Remove GIF"
                 >
                   ×
@@ -916,7 +925,9 @@ function InlineStatusComposer({
             )}
 
             <footer className="flex items-center justify-between gap-2 sm:gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+              {/* The gap is what a 44px tap area needs beside a 24px (28px)
+                  button: see ATTACH_AREA. */}
+              <div className="flex min-w-0 flex-1 items-center gap-5 sm:gap-4">
                 {!isPageScoped && (
                 <>
                 {/* Photo — leftmost in the footer per the "attachment
@@ -931,7 +942,7 @@ function InlineStatusComposer({
                   aria-label={hasPhoto ? "Replace photo" : "Attach a photo"}
                   title={hasPhoto ? "Replace photo" : "Attach a photo"}
                   className={
-                    "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
+                    `${ATTACH_AREA} inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 ` +
                     (hasPhoto
                       ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                       : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")
@@ -952,7 +963,7 @@ function InlineStatusComposer({
                     aria-expanded={gifPickerOpen}
                     title={hasGif ? "Replace GIF" : "Attach a GIF"}
                     className={
-                      "bcc-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[9px] transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 " +
+                      `${ATTACH_AREA} bcc-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[9px] transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-7 sm:w-7 ` +
                       (hasGif || gifPickerOpen
                         ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)] text-[var(--bcc-accent-text)]"
                         : "border-[var(--bcc-border)] text-[var(--bcc-text-secondary)] hover:border-[var(--bcc-border-strong)] hover:text-[var(--bcc-text)]")

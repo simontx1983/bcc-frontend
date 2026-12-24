@@ -300,7 +300,7 @@ describe("inviting", () => {
     fireEvent.click(invite);
 
     await waitFor(() => expect(api.inviteToGroup).toHaveBeenCalledWith(52, 150));
-    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Invitation sent to Kim Welder.")).toHaveAttribute("role", "status");
     expect(await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" })).toBeInTheDocument();
   });
@@ -347,8 +347,8 @@ describe("inviting", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "it" } });
     fireEvent.click(await screen.findByRole("button", { name: "Invite Kim Welder" }));
     fireEvent.click(screen.getByRole("button", { name: "Invite Lee Fitter" }));
-    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
-    expect(await screen.findByRole("button", { name: "Invited Lee Fitter" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
+    expect(await screen.findByRole("button", { name: "Invited Lee Fitter" })).toHaveAttribute("aria-disabled", "true");
     api.revokeGroupInvite.mockImplementation(() => {
       if (!succeeds) return Promise.reject(new BccApiError("bcc_unavailable", "raw", 503, null));
       waiting = [LEE];
@@ -363,12 +363,12 @@ describe("inviting", () => {
 
     const again = await screen.findByRole("button", { name: "Invite Kim Welder" });
     expect(again).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Invited Lee Fitter" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Invited Lee Fitter" })).toHaveAttribute("aria-disabled", "true");
     // Emptied in between, or the second invitation would be spoken by no one.
     expect(screen.queryByText(/^Invitation sent to/)).toBeNull();
 
     fireEvent.click(again);
-    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
     expect(api.inviteToGroup.mock.calls).toEqual([[52, 150], [52, 151], [52, 150]]);
     expect(screen.getByText("Invitation sent to Kim Welder.")).toHaveAttribute("role", "status");
   });
@@ -376,7 +376,7 @@ describe("inviting", () => {
   it("a REVOKE that fails keeps the person INVITED", async () => {
     await inviteThenRevoke({ succeeds: false });
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing changed — try again.");
-    expect(screen.getByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Invited Kim Welder" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", { name: "Invite Kim Welder" })).toBeNull();
   });
 });
@@ -545,5 +545,108 @@ describe("a viewer who lost the role", () => {
     await show();
     await invite(SUSPENDED);
     await expectGone();
+  });
+});
+
+describe("the keyboard after a row leaves", () => {
+  const SAM = person(141, "samweld", "Sam Weld", { requested_at: "2026-11-17T09:00:00Z" });
+  const LEE = person(142, "leefit", "Lee Fitter", { requested_at: "2026-11-17T10:00:00Z" });
+  const row = (name: string) => screen.getByText(name).closest("li");
+  const conflict = () => new BccApiError("bcc_conflict", "raw", 409, null);
+
+  /** The three requests; after the press the server lists `left`. */
+  async function open(left: unknown[]) {
+    api.getGroupJoinRequests.mockResolvedValueOnce(page([REQUEST, SAM, LEE])).mockResolvedValue(page(left));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: "Approve Jo Rigger" });
+  }
+  function press(name: string) {
+    const button = screen.getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+  }
+
+  it.each([
+    ["the row that took its place", "Sam Weld", [REQUEST, LEE], "Lee Fitter"],
+    ["the last row, when the last one left", "Lee Fitter", [REQUEST, SAM], "Sam Weld"],
+  ])("goes to %s", async (_where, approved, left, next) => {
+    api.approveJoinRequest.mockResolvedValue(decided("approved", 1));
+    await open(left);
+    press(`Approve ${approved}`);
+    await waitFor(() => expect(screen.queryByText(approved)).toBeNull());
+    expect(row(next)).toHaveFocus();
+  });
+
+  it("goes to the heading when nobody is left", async () => {
+    api.approveJoinRequest.mockResolvedValue(decided("approved", 140));
+    await open([]);
+    press("Approve Jo Rigger");
+    await screen.findByText("No one is waiting to join.");
+    expect(screen.getByRole("heading", { name: "ASKING TO JOIN" })).toHaveFocus();
+  });
+
+  it("also after a request that was already gone, and after a confirmed Deny", async () => {
+    api.approveJoinRequest.mockRejectedValue(conflict());
+    await open([SAM, LEE]);
+    press("Approve Jo Rigger");
+    await waitFor(() => expect(row("Sam Weld")).toHaveFocus());
+
+    api.denyJoinRequest.mockResolvedValue(decided("denied", 141));
+    api.getGroupJoinRequests.mockResolvedValue(page([LEE]));
+    press("Deny Sam Weld");
+    fireEvent.click(within(denyDialog()).getByRole("button", { name: "DENY" }));
+    await waitFor(() => expect(row("Lee Fitter")).toHaveFocus());
+  });
+
+  it("stays where the member has gone in the meantime", async () => {
+    api.approveJoinRequest.mockResolvedValue(decided("approved", 140));
+    await open([SAM, LEE]);
+    press("Approve Jo Rigger");
+    const search = screen.getByRole("searchbox");
+    search.focus();
+    await waitFor(() => expect(screen.queryByText("Jo Rigger")).toBeNull());
+    expect(search).toHaveFocus();
+  });
+
+  it("leaves the focus alone when a row goes that nobody pressed", async () => {
+    await open([SAM, LEE]);
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByText("Jo Rigger")).toBeNull());
+    expect(document.body).toHaveFocus();
+  });
+
+  it("the pressed button keeps the focus while it works, and a second press sends nothing", async () => {
+    api.approveJoinRequest.mockReturnValue(new Promise(() => {}));
+    await open([SAM, LEE]);
+    press("Approve Jo Rigger");
+    const button = screen.getByRole("button", { name: "Approve Jo Rigger" });
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Deny Jo Rigger" }));
+    expect(api.approveJoinRequest).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("REVOKE: the next invitation, and the withdrawal is spoken", async () => {
+    const PAT = person(151, "patpipe", "Pat Pipe", { invited_at: "2026-11-16T09:00:00Z" });
+    api.getGroupJoinRequests.mockResolvedValue(page([]));
+    api.getGroupInvites.mockResolvedValueOnce(page([INVITE, PAT])).mockResolvedValue(page([PAT]));
+    api.revokeGroupInvite.mockResolvedValue(decided("revoked", 150));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" });
+    press("Revoke the invitation to Kim Welder");
+    await waitFor(() => expect(row("Pat Pipe")).toHaveFocus());
+    expect(screen.getByText("Invitation to Kim Welder withdrawn.")).toHaveAttribute("role", "status");
+  });
+
+  it.each([409, 503])("a REVOKE answered with %i doesn't say it was withdrawn", async (status) => {
+    api.getGroupJoinRequests.mockResolvedValue(page([]));
+    api.getGroupInvites.mockResolvedValue(page([INVITE]));
+    api.revokeGroupInvite.mockRejectedValue(status === 409 ? conflict() : new BccApiError("bcc_unavailable", "raw", 503, null));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/withdrawn/)).toBeNull();
   });
 });

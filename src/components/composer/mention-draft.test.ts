@@ -69,13 +69,34 @@ describe("changing the text around a mention", () => {
     ["right after the first", maraEnd, maraEnd, "’s"],
     ["between them", maraEnd + 1, maraEnd + 4, "with"],
     ["a deletion before both", 0, 3, ""],
-    ["the space after the first", maraEnd, maraEnd + 1, ""],
+    ["one of two marks after the first", maraEnd, maraEnd + 1, " ("],
     ["at the end", HI.length, HI.length, "!"],
   ])("%s: both stay", (_where, from, to, insert) => {
     const { draft, caret } = change(sample(), from, to, insert);
     expect(draft.text).toBe(HI.slice(0, from) + insert + HI.slice(to));
     expect(labels(draft)).toEqual(["@Mara Quinn", "@Marc (CEO) Duval"]);
     expect(caret).toBe(from + insert.length);
+  });
+
+  it.each([
+    ["the space", 1],
+    ["the space and a letter", 2],
+  ])("%s behind it deleted, so that letters follow: another name", (_what, count) => {
+    const { draft, caret } = change(sample(), maraEnd, maraEnd + count);
+    expect(draft.text).toBe(HI.slice(0, maraEnd) + HI.slice(maraEnd + count));
+    expect(labels(draft)).toEqual(["@Marc (CEO) Duval"]);
+    expect(caret).toBe(maraEnd);
+  });
+
+  it("everything up to the next mention, or to the end, deleted: it stays", () => {
+    expect(labels(change(sample(), maraEnd, marc).draft)).toEqual(["@Mara Quinn", "@Marc (CEO) Duval"]);
+    expect(labels(change(sample(), maraEnd, HI.length).draft)).toEqual(["@Mara Quinn"]);
+  });
+
+  it("the space put back brings the member back, another letter doesn't", () => {
+    const joined = change(sample(), maraEnd, maraEnd + 1).draft;
+    expect(draftToWire(change(joined, maraEnd, maraEnd, " ").draft)).toBe(draftToWire(sample()));
+    expect(labels(change(joined, maraEnd, maraEnd, "s").draft)).toEqual(["@Marc (CEO) Duval"]);
   });
 
   it("the caret decides which of two equal letters was typed", () => {
