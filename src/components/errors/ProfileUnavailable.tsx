@@ -132,7 +132,7 @@ export function ProfileUnavailable({
           out that costs nothing: leaving the page cannot discard work the
           reload might. Present in EVERY state. */}
       <nav
-        className="mt-2 flex flex-wrap items-center justify-center gap-3"
+        className="mt-3 flex flex-wrap items-center justify-center gap-3"
         aria-label="Where to go instead"
       >
         <Link href={"/" as Route} className={BUTTON_ROLE.primary}>
