@@ -65,7 +65,13 @@ vi.mock("@/components/messages/MessageValidatorButton", () => ({ MessageValidato
 vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: stub("standing") }));
 vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
-vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("review-callout") }));
+const review = vi.hoisted(() => ({ caution: undefined as unknown }));
+vi.mock("@/components/review/ReviewCallout", () => ({
+  ReviewCallout: (props: { cautionPermission?: unknown }) => {
+    review.caution = props.cautionPermission;
+    return <div data-testid="review-callout" />;
+  },
+}));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: stub("claim") }));
 vi.mock("@/components/profile/AttestationRoster", () => ({ AttestationRoster: stub("roster") }));
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("reviews") }));
@@ -199,6 +205,16 @@ describe("1. regression guard: the page-image edit moved from the hero card to t
     const header = screen.getByRole("banner");
     expect(header.querySelector('[style*="width: 64px"]')).not.toBeNull();
     expect(header.querySelector('[style*="width: 108px"]')).toBeNull();
+  });
+});
+
+describe("the review form", () => {
+  it("gets the card's own answer about Caution", () => {
+    const can_review_caution = { allowed: false, unlock_hint: null, reason_code: "points_required", points: 1.2, minimum: 3 };
+    renderPage(card({ permissions: { ...card().permissions, can_review_caution } }));
+    fireEvent.click(screen.getByRole("tab", { name: /Reviews/ }));
+    expect(screen.getByTestId("review-callout")).toBeInTheDocument();
+    expect(review.caution).toBe(can_review_caution);
   });
 });
 

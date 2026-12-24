@@ -14,6 +14,7 @@ import type { MemberProfile } from "@/lib/api/types";
 
 const cluster = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
 const nudge = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
+const review = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
 
 vi.mock("@/components/identity/RankInfoModal", () => ({ RankInfoModal: () => null }));
 vi.mock("@/components/profile/AttestationActionCluster", () => ({
@@ -29,7 +30,10 @@ vi.mock("@/components/profile/ProfileMessageButton", () => ({
   ProfileMessageButton: () => <button type="button">Message</button>,
 }));
 vi.mock("@/components/review/ReviewCallout", () => ({
-  ReviewCallout: () => <button type="button">Write a review</button>,
+  ReviewCallout: (p: Record<string, unknown>) => {
+    review.props.push(p);
+    return <button type="button">Write a review</button>;
+  },
 }));
 vi.mock("@/components/profile/BlockToggle", () => ({ BlockToggle: () => <button type="button">Block</button> }));
 vi.mock("@/components/settings/RecoveryEmailNudge", () => ({
@@ -65,6 +69,7 @@ afterEach(() => {
   cleanup();
   cluster.props = [];
   nudge.props = [];
+  review.props = [];
 });
 
 const WALLET = "0x1234567890abcdef1234567890abcdef12345678";
@@ -132,6 +137,13 @@ function makeProfile(overrides: ProfileOverrides = {}): MemberProfile {
 }
 
 describe("MemberDetailHeader: what it shows", () => {
+  it("the review form gets the card's own answer about Caution", () => {
+    const can_review_caution = { allowed: false, unlock_hint: null, reason_code: "points_required", points: 1.2, minimum: 3 };
+    const card = { ...makeProfile().card, permissions: { can_review_caution } } as unknown as MemberProfile["card"];
+    render(<MemberDetailHeader profile={makeProfile({ card })} isOwner={false} viewerAuthed />);
+    expect(review.props[0]?.["cautionPermission"]).toBe(can_review_caution);
+  });
+
   it("the name is the page's <h1>, under the MEMBER kind word, with the @handle", () => {
     render(<MemberDetailHeader profile={makeProfile()} isOwner={false} viewerAuthed />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Alice");
