@@ -107,6 +107,16 @@ describe("New Post dialog — the first focus", () => {
     fireEvent.click(container.querySelector("button[aria-expanded], button") as HTMLButtonElement);
     expect(container.querySelector("textarea")).toHaveFocus();
   });
+
+  it("control: Home, opened to write (?compose=1), goes to the text field on a phone too", () => {
+    touchOnly = true;
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <Composer variant="inline" startExpanded />
+      </QueryClientProvider>,
+    );
+    expect(container.querySelector("textarea")).toHaveFocus();
+  });
 });
 
 describe("New Post dialog — draft guard", () => {
