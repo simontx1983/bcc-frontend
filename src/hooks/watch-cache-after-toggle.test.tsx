@@ -101,8 +101,10 @@ describe("the mutations patch every cached copy", () => {
 });
 
 describe("Home after a watch or an unwatch", () => {
-  const TABS = ["for_you", "following", "signals"].map((scope) => ["feed", scope]);
-  const OTHERS = [["feed", "tag", "welding"], ["feed", "page", 35], ["feed", "cold-start"]];
+  const WATCHING_TAB = ["feed", "following"];
+  const OTHERS = [
+    ["feed", "for_you"], ["feed", "signals"], ["feed", "tag", "welding"], ["feed", "page", 35], ["feed", "cold-start"],
+  ];
   const LIST = { pages: [{ items: [{ id: "kept" }] }], pageParams: [null] };
   const marked = (key: readonly unknown[]) => qc.getQueryState(key)?.isInvalidated;
   const WATCH = { target_kind: "validator", target_id: 501 } as const;
@@ -110,19 +112,17 @@ describe("Home after a watch or an unwatch", () => {
 
   beforeEach(() => {
     watchCard.mockResolvedValue({ status: "watched", item: { follow_id: 77, follow_source: "page" } });
-    for (const key of [...TABS, ...OTHERS]) qc.setQueryData(key, LIST);
+    for (const key of [WATCHING_TAB, ...OTHERS]) qc.setQueryData(key, LIST);
   });
 
   it.each([
     ["a watch", () => useWatchMutation(), WATCH],
     ["an unwatch", () => useUnwatchMutation(), UNWATCH],
-  ] as const)("%s marks the three tabs for a fresh read, keeps their posts, and leaves other feeds", async (_name, useHook, vars) => {
+  ] as const)("%s marks the Watching tab for a fresh read, keeps its posts, and leaves every other feed", async (_name, useHook, vars) => {
     const { result } = renderHook(useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, { wrapper });
     await act(async () => { await result.current.mutateAsync(vars); });
-    for (const key of TABS) {
-      expect(marked(key)).toBe(true);
-      expect(qc.getQueryData(key)).toEqual(LIST);
-    }
+    expect(marked(WATCHING_TAB)).toBe(true);
+    expect(qc.getQueryData(WATCHING_TAB)).toEqual(LIST);
     for (const key of OTHERS) expect(marked(key)).toBe(false);
   });
 
@@ -134,7 +134,7 @@ describe("Home after a watch or an unwatch", () => {
     unwatchCard.mockRejectedValue(new Error("refused"));
     const { result } = renderHook(useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, { wrapper });
     await act(async () => { await result.current.mutateAsync(vars).catch(() => {}); });
-    for (const key of TABS) expect(marked(key)).toBe(false);
+    expect(marked(WATCHING_TAB)).toBe(false);
   });
 });
 

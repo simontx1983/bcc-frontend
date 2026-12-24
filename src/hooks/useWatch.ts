@@ -14,8 +14,8 @@
  * recovers from races where a 429 fires AFTER the row was written).
  * Any active `useWatching()` consumer refetches automatically.
  *
- * On SUCCESS both also mark Home's three tabs for a fresh read: who the
- * viewer watches decides what is in them, and useFeed keeps them for ten
+ * On SUCCESS both also mark Home's Watching tab for a fresh read: the
+ * server fills it from who the viewer watches, and useFeed keeps it for ten
  * minutes. A refused toggle changes nothing there, so it reads nothing.
  *
  * No in-mutation optimistic update — the consumer applies its own
@@ -129,16 +129,15 @@ export function patchViewerWatchInCache(
   }
 }
 
-const HOME_TABS: readonly FeedScope[] = ["for_you", "following", "signals"];
+const WATCHING_TAB: FeedScope = "following";
 
 /**
- * The tabs by name, not the whole `["feed"]` root: a tag, a validator page
- * and the Discover panel don't depend on who the viewer watches.
+ * That tab only, not the `["feed"]` root: For You, Signals and the other
+ * feeds hold the same posts whoever the viewer watches, and reading them
+ * again would move the posts being read.
  */
-function refreshHomeTabs(queryClient: QueryClient): void {
-  for (const scope of HOME_TABS) {
-    void queryClient.invalidateQueries({ queryKey: [...FEED_QUERY_KEY_ROOT, scope] });
-  }
+function refreshWatchingTab(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: [...FEED_QUERY_KEY_ROOT, WATCHING_TAB] });
 }
 
 export function useWatchMutation() {
@@ -150,7 +149,7 @@ export function useWatchMutation() {
         follow_id: res.item.follow_id,
         source: res.item.follow_source ?? "peepso",
       });
-      refreshHomeTabs(queryClient);
+      refreshWatchingTab(queryClient);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
@@ -180,7 +179,7 @@ export function useUnwatchMutation() {
       if (input.target !== undefined) {
         patchViewerWatchInCache(queryClient, input.target.card_kind, input.target.id, null);
       }
-      refreshHomeTabs(queryClient);
+      refreshWatchingTab(queryClient);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
