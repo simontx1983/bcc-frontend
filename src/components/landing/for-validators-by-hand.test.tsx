@@ -20,17 +20,41 @@ function byHandSection(): HTMLElement {
 }
 
 describe("linking a page by hand", () => {
-  it("says exactly these words", () => {
-    expect([...byHandSection().querySelectorAll("p")].map((p) => p.textContent)).toEqual([
-      "Our team can link your page by hand. Create your free account, then contact us with your handle, a link to your validator’s page, and something public that shows you run it, like a note with your handle on your validator’s website or Keybase. We check it and link the page to your account.",
-      "We’ll never message you first about this.",
+  it("says exactly these words, under these headings in this order", () => {
+    // The step numbers are decoration: the list itself carries the order.
+    const parts = [...byHandSection().querySelectorAll("h1, h2, h3, h4, p, li")].filter(
+      (el) => !el.matches("li p, [aria-hidden]"),
+    );
+    const words = (el: Element) => (el.querySelector("p:not([aria-hidden])") ?? el).textContent?.replace(/\s+/g, " ").trim();
+    expect(parts.map((el) => `${el.tagName} ${words(el)}`)).toEqual([
+      "H2 Rather not sign?",
+      "P Signing a message with your wallet can feel scary, even when it’s free. You don’t know us yet, and trust has to be earned. So our team can link the page to your account by hand. No wallet connection, no signature, no transaction, no cost.",
+      "H3 How it works",
+      "LI Create a free account with your email address, and confirm the email.",
+      "LI Contact us with your handle, a link to your validator’s page, and something public that shows you run it. The best proof is a short note with your handle on your validator’s website or Keybase.",
+      "LI A person on our team checks it. If it’s clear you run the validator, we link the page to your account.",
+      "H3 What you get",
+      "LI Describe your validator in your own words",
+      "LI Post announcements on your page",
+      "LI Your page shows “Verified by BCC”, so people know we checked",
+      "H3 Good to know",
+      "LI This also works if your chain isn’t ready for wallet claims yet.",
+      "LI This is for validator pages. Linking a personal wallet to your profile still takes a signature.",
+      "LI You don’t have to do anything. Your page stays up either way.",
+      "H3 Stay safe",
+      "P We may say hello, but we will never ask you to sign, pay or share a recovery phrase or private key in a DM.",
     ]);
+  });
+
+  it("numbers the three steps in an ordered list", () => {
+    const steps = byHandSection().querySelector("ol")!;
+    expect([...steps.querySelectorAll("li > p[aria-hidden]")].map((p) => p.textContent)).toEqual(["1", "2", "3"]);
   });
 
   it("leads to the contact page only: no address and no form", () => {
     const section = byHandSection();
     const links = within(section).getAllByRole("link");
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["contact us", "/contact"]]);
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Contact us", "/contact"]]);
     expect(section.querySelector("form, input, button")).toBeNull();
     expect(section.textContent).not.toContain("@");
   });
