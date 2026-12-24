@@ -356,6 +356,9 @@ describe("leaving with unsaved edits", () => {
     const again = await comeBack();
     fireEvent.click(cancelButton(again.container));
     expect(again.container).not.toHaveTextContent(BACK);
+    type(again.container, "A fresh start");
+    expect(again.container).not.toHaveTextContent(BACK);
+    fireEvent.click(cancelButton(again.container));
     again.unmount();
     const { container } = await comeBack();
     expect(bio(container)).toHaveValue("Original bio");
@@ -382,6 +385,18 @@ describe("leaving with unsaved edits", () => {
     const { container } = await comeBack();
     expect(bio(container)).toHaveValue("Half a sentence");
     expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("the same when it is the switches that were refused", async () => {
+    api.patchProfilePrefs.mockRejectedValue(new Error("down"));
+    await editAndLeave();
+    const again = await comeBack();
+    fireEvent.click(saveButton(again.container));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    again.unmount();
+    const { container } = await comeBack();
+    expect(bio(container)).toHaveValue("Original bio");
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
   });
 
   it("a save that lands after leaving clears what it saved", async () => {
@@ -435,13 +450,14 @@ describe("leaving with unsaved edits", () => {
     },
   );
 
-  it.each(["not json", "[]", '{"overrides":{"show_everything":true},"bioDraft":5}'])(
+  it.each(["not json", "[]", '{"overrides":{"show_everything":false},"bioDraft":5}'])(
     "ignores a value it can't use: %s",
     async (value) => {
       window.sessionStorage.setItem("bcc.about.edits::7", value);
       const { container } = await comeBack();
       expect(bio(container)).toHaveValue("Original bio");
       expect(saveButton(container)).toBeDisabled();
+      type(container, "Something new");
       expect(container).not.toHaveTextContent(BACK);
     },
   );
