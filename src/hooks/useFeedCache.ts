@@ -45,6 +45,7 @@ import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
+import { writeFeedListKeepingAge } from "@/hooks/writeFeedListKeepingAge";
 import type {
   ColdStartResponse,
   FeedItem,
@@ -96,8 +97,8 @@ type CachedFeedData = InfiniteData<FeedResponse> | ColdStartResponse;
 /**
  * Rewrite the posts of every cached feed list under `roots`, page by page,
  * and the cold-start entry's `hot_posts` when a root covers it. Anything
- * else under those roots is left exactly as it is: the updater returns
- * `undefined`, and React Query leaves an entry untouched then.
+ * else under those roots, and a list `mapItems` changes nothing in, is left
+ * exactly as it is. `mapItems` returns the same array for "no change".
  */
 function mapCachedFeedItems(
   queryClient: QueryClient,
@@ -105,19 +106,30 @@ function mapCachedFeedItems(
   mapItems: (items: FeedItem[]) => FeedItem[]
 ): void {
   for (const root of roots) {
-    queryClient.setQueriesData<CachedFeedData>({ queryKey: root }, (oldData) => {
-      if (isInfiniteFeedData(oldData)) {
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({ ...page, items: mapItems(page.items) })),
-        };
-      }
-      if (isColdStartData(oldData)) {
-        return { ...oldData, hot_posts: mapItems(oldData.hot_posts) };
-      }
-      return undefined;
-    });
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: root })) {
+      const next = withMappedItems(query.state.data, mapItems);
+      if (next !== undefined) writeFeedListKeepingAge(queryClient, query, next);
+    }
   }
+}
+
+/** The entry with its posts mapped, or `undefined` when there is nothing to write. */
+function withMappedItems(
+  data: unknown,
+  mapItems: (items: FeedItem[]) => FeedItem[]
+): CachedFeedData | undefined {
+  if (isInfiniteFeedData(data)) {
+    const pages = data.pages.map((page) => {
+      const items = mapItems(page.items);
+      return items === page.items ? page : { ...page, items };
+    });
+    return pages.some((page, i) => page !== data.pages[i]) ? { ...data, pages } : undefined;
+  }
+  if (isColdStartData(data)) {
+    const hotPosts = mapItems(data.hot_posts);
+    return hotPosts === data.hot_posts ? undefined : { ...data, hot_posts: hotPosts };
+  }
+  return undefined;
 }
 
 /**
@@ -133,7 +145,9 @@ export function updateFeedItemInLists(
   update: (item: FeedItem) => FeedItem
 ): void {
   mapCachedFeedItems(queryClient, roots, (items) =>
-    items.map((item) => (item.id === feedId ? update(item) : item))
+    items.some((item) => item.id === feedId)
+      ? items.map((item) => (item.id === feedId ? update(item) : item))
+      : items
   );
 }
 
@@ -244,7 +258,7 @@ const FEED_LISTING_ROOTS = [...FEED_PAGE_ROOTS, USER_ACTIVITY_QUERY_KEY_ROOT] as
  */
 export function removeFeedItem(queryClient: QueryClient, feedId: string): void {
   mapCachedFeedItems(queryClient, FEED_LISTING_ROOTS, (items) =>
-    items.filter((item) => item.id !== feedId)
+    items.some((item) => item.id === feedId) ? items.filter((item) => item.id !== feedId) : items
   );
   queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
 }

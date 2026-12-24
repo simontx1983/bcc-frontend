@@ -34,6 +34,7 @@ import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import { watchCard, unwatchCard, type WatchCardRequest } from "@/lib/api/watching-endpoints";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
+import { writeFeedListKeepingAge } from "@/hooks/writeFeedListKeepingAge";
 import { FOLLOW_COPY } from "@/lib/copy";
 import type {
   BccApiError,
@@ -125,7 +126,13 @@ export function patchViewerWatchInCache(
     const data = query.state.data;
     if (data === undefined) continue;
     const patched = walk(data, 0);
-    if (patched !== data) queryClient.setQueryData(query.queryKey, patched);
+    if (patched === data) continue;
+    if (query.queryKey[0] === FEED_QUERY_KEY_ROOT[0]) {
+      // A card attached to a post: the list keeps its age and its mark.
+      writeFeedListKeepingAge(queryClient, query, patched);
+    } else {
+      queryClient.setQueryData(query.queryKey, patched);
+    }
   }
 }
 
