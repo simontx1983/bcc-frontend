@@ -177,12 +177,14 @@ export interface SetMutationContext {
 
 /**
  * Stop every read that could answer over an optimistic patch: the lists the
- * post can be in, and its detail entry.
+ * post can be in, and its detail entry. A read that loads for the first time
+ * goes on: there is nothing to protect yet, and React Query doesn't start a
+ * stopped first read again, so its list would never come.
  */
 export async function cancelFeedReads(queryClient: QueryClient, feedId: string): Promise<void> {
   await Promise.all(
     [...FEED_PAGE_ROOTS, FEED_ITEM_QUERY_KEY(feedId)].map((queryKey) =>
-      queryClient.cancelQueries({ queryKey })
+      queryClient.cancelQueries({ queryKey, predicate: (query) => query.state.data !== undefined })
     )
   );
 }

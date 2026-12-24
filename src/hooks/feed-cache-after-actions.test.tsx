@@ -40,6 +40,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 const api = vi.hoisted(() => ({
   getHotFeed: vi.fn(),
+  getUserActivity: vi.fn(),
   deleteFeedItem: vi.fn(),
   setStoke: vi.fn(),
   removeStoke: vi.fn(),
@@ -70,6 +71,10 @@ vi.mock("@/lib/api/feed-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getHotFeed: api.getHotFeed,
   deleteFeedItem: api.deleteFeedItem,
+}));
+vi.mock("@/lib/api/user-activity-endpoints", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getUserActivity: api.getUserActivity,
 }));
 vi.mock("@/lib/api/stoke-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -105,6 +110,7 @@ vi.mock("@/lib/api/admin-reports-endpoints", async (importOriginal) => ({
 }));
 
 import { Composer } from "@/components/composer/Composer";
+import { MoreFromAuthor } from "@/components/layout/MoreFromAuthor";
 import { useResolveAdminReport, useUndoAdminReport } from "@/hooks/useAdminReports";
 import { useBlockUser, useUnblockUser } from "@/hooks/useBlocks";
 import { COLD_START_QUERY_KEY } from "@/hooks/useColdStart";
@@ -346,6 +352,24 @@ describe.each([
     await act(async () => answer({ pages: [{ ...feedPage(["f1"]), items: [{ ...makeItem("f1"), comment_count: 99 }] }], pageParams: [null] }));
     expect(itemIn(qc, key, "f1")).toEqual(shown);
   });
+});
+
+it.each([
+  ["a Stoke", () => useStokeMutation(), "f1"],
+  ["a Helpful mark", () => useMarkHelpful(), { feedId: "f1", hasMarked: false }],
+] as const)("%s doesn't stop a list that is still loading for the first time", async (_name, useHook, vars) => {
+  const qc = newClient();
+  let answer!: (page: FeedResponse) => void;
+  api.getUserActivity.mockReturnValue(new Promise<FeedResponse>((resolve) => (answer = resolve)));
+  const Wrapper = wrapperFor(qc);
+  render(<MoreFromAuthor handle="anvil" authorName="Anvil" excludeFeedId="f1" />, { wrapper: Wrapper });
+  expect(screen.getByText("More from Anvil")).toBeInTheDocument();
+
+  await runMutation(qc, useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, vars);
+  await act(async () => answer(feedPage(["f1", "f2"])));
+  expect(await screen.findByRole("link", { name: /View more/ })).toBeInTheDocument();
+  expect(screen.getByText("hello")).toBeInTheDocument();
+  expect(api.getUserActivity).toHaveBeenCalledTimes(1);
 });
 
 it("a Stoke on the post's own page isn't undone by an older read that answers later", async () => {
