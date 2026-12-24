@@ -54,6 +54,7 @@ import {
   WATCHING_PAGE_SIZE,
   WatchingCardsPanel,
 } from "@/components/watching/WatchingCardsPanel";
+import { useRovingTabs } from "@/hooks/useRovingTabs";
 import { useUserFollowers } from "@/hooks/useUserActivity";
 import { useWatching } from "@/hooks/useWatching";
 import { FOLLOW_COPY } from "@/lib/copy";
@@ -126,6 +127,7 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
     include: "cards",
   });
   const watchersCount = useUserFollowers(handle, 0);
+  const { setRef, onKeyDown } = useRovingTabs(VALID_TABS, setTab);
 
   const counts: Record<TabKey, number | undefined> = {
     watching: watchingCount.data?.pagination.total,
@@ -138,7 +140,9 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
     // column, since 680 minus this container's padding falls just short of
     // two. Same opt-out /members, /directory and /validators use.
     <div className="bcc-page-wide min-h-screen pb-24">
-      <header className="bcc-rail">
+      {/* Both lines above the title repeat it: not on phones, as on Explore
+          and Members. */}
+      <header className="bcc-rail max-sm:hidden">
         <span>
           <span className="bcc-rail-dot" />
           BCC // {FOLLOW_COPY.state}
@@ -149,8 +153,8 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
       {/* Width and padding match /members so both roster surfaces lay out
           on the same track and fit the same number of cards per row. */}
       <div className="mx-auto max-w-[1560px] px-4 sm:px-7">
-        <header className="pt-16">
-          <p className="bcc-mono text-bcc-text-secondary">
+        <header className="pt-6 sm:pt-16">
+          <p className="bcc-mono text-bcc-text-secondary max-sm:hidden">
             @{handle} · {FOLLOW_COPY.stateLower}
           </p>
           <h1 className="bcc-stencil mt-2 text-bcc-text text-5xl md:text-6xl">
@@ -172,17 +176,20 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
           aria-label="Watching sections"
           // Scrolls below `sm` (see the bleed note above), wraps from `sm` up
           // so no tab is hidden past the right edge on a normal viewport.
-          className="-mx-4 mt-10 flex items-center gap-x-1 overflow-x-auto border-b border-bcc-border px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+          className="-mx-4 mt-6 flex items-center gap-x-1 overflow-x-auto border-b border-bcc-border px-4 sm:mx-0 sm:mt-10 sm:flex-wrap sm:px-0"
         >
-          {TABS.map((entry) => (
+          {TABS.map((entry, index) => (
             <button
               key={entry.key}
+              ref={setRef(entry.key)}
               type="button"
               role="tab"
               id={`tab-${entry.key}`}
               aria-selected={tab === entry.key}
-              aria-controls={`tabpanel-${entry.key}`}
+              {...(tab === entry.key ? { "aria-controls": `tabpanel-${entry.key}` } : {})}
+              tabIndex={tab === entry.key ? 0 : -1}
               onClick={() => setTab(entry.key)}
+              onKeyDown={(event) => onKeyDown(event, index)}
               className="bcc-tab shrink-0"
             >
               {entry.label}
@@ -198,7 +205,6 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
           role="tabpanel"
           id={`tabpanel-${tab}`}
           aria-labelledby={`tab-${tab}`}
-          aria-live="polite"
         >
           <h2 className="sr-only">{tab === "watching" ? FOLLOW_COPY.state : FOLLOW_COPY.noun}</h2>
           {tab === "watching" ? (
