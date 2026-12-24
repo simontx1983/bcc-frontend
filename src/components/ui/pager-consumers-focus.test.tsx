@@ -118,6 +118,8 @@ const note = (id: number) => ({
 });
 
 beforeEach(() => {
+  // jsdom has no scrollIntoView; the inbox goes to the top of its list.
+  Element.prototype.scrollIntoView = vi.fn();
   onPageChange.mockClear();
   fetchNextPage.mockClear();
   replace.mockClear();

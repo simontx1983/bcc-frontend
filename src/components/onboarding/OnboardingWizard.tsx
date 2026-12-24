@@ -154,14 +154,12 @@ export function screenNumber(
 
 // Exported so step components can reuse the exact same label for their
 // own in-step eyebrow instead of hardcoding a second literal that can
-// drift out of sync (see OnboardingTrustLayerSteps.tsx) — "Learn the
-// graph" (was "How the graph works") is also now clearly distinct from
-// that step's own "How reputation works." headline.
+// drift out of sync (see OnboardingTrustLayerSteps.tsx).
 export const STEP_LABEL: Record<Step, string> = {
   welcome:       "Welcome",
   secure:        "Secure your account",
   identity:      "Your identity",
-  trust:         "Learn the graph",
+  trust:         "How trust works",
   watching:      "Start watching",
   notifications: "Stay posted",
   dopamine:      "You're on the floor",

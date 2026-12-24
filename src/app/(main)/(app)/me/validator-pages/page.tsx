@@ -225,8 +225,8 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
           </Link>
         ) : (
           <p className="bcc-mono max-w-xs text-xs text-bcc-text-secondary">
-            YOUR CLAIM IS VERIFIED BUT THIS VALIDATOR HAS NO PUBLIC PAGE YET.
-            NOTHING IS LOST — THE PAGE IS CREATED BY THE INDEXER.
+            YOUR CLAIM IS VERIFIED, BUT THIS VALIDATOR HAS NO PUBLIC PAGE YET.
+            NOTHING IS LOST. THE PAGE IS MADE AUTOMATICALLY.
           </p>
         )}
         {/* The team hangs off the page, so a row with no page has no team. */}

@@ -29,7 +29,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   MEMBERSHIP_REQUESTS_ANCHOR,
@@ -42,6 +42,8 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useMembers } from "@/hooks/useMembers";
 import {
+  GROUP_INVITES_QUERY_KEY_ROOT,
+  GROUP_JOIN_REQUESTS_QUERY_KEY_ROOT,
   useApproveJoinRequestMutation,
   useDenyJoinRequestMutation,
   useGroupInvites,
@@ -49,16 +51,36 @@ import {
   useInviteToGroupMutation,
   useRevokeGroupInviteMutation,
 } from "@/hooks/useMyGroups";
-import { humanizeCode } from "@/lib/api/errors";
+import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   BccApiError,
   type GroupDetailResponse,
   type GroupJoinRequestItem,
   type GroupOutstandingInviteItem,
 } from "@/lib/api/types";
+import { useDenialGate, useReportDenial } from "@/lib/api/resource-denial";
 import { formatRelativeTime } from "@/lib/format";
 
+const CANNOT_MANAGE = "You can't manage who joins this community.";
+
 type DecisionAction = "approve" | "deny" | "invite" | "revoke";
+
+/**
+ * Does this answer say that the viewer may no longer manage the community?
+ *
+ * `bcc_forbidden` is always about the viewer (a suspended account). Besides
+ * it, a list, a deny and a revoke answer 403 only to someone without the
+ * role, and 404 only when the community is gone or hidden from them; a
+ * request or invitation that is already gone answers 409. Two presses can be
+ * refused because of the OTHER person: an approval with 403 (suspended), an
+ * invitation with 403 or 404. Those re-read their list, which decides.
+ */
+function isRoleLost(err: unknown, from: "list" | DecisionAction): boolean {
+  if (!(err instanceof BccApiError)) return false;
+  if (err.code === "bcc_forbidden") return true;
+  if (from === "invite") return false;
+  return err.status === 404 || (from !== "approve" && isPermissionDenial(err));
+}
 
 /** §γ — keyed on err.code (contract §4.7.3 F-272), never err.message. */
 export function humanizeMembershipDecisionError(err: unknown, action: DecisionAction): string {
@@ -82,7 +104,7 @@ export function humanizeMembershipDecisionError(err: unknown, action: DecisionAc
           ? "This member can't be invited."
           : action === "approve"
             ? "This member can't be approved."
-            : "You can't manage who joins this community.",
+            : CANNOT_MANAGE,
       // An invite 409 is the person's own state (the search lists members,
       // invitees and requesters alike), not a moved list. Every other
       // decision re-reads its list, so its line states what happened.
@@ -103,6 +125,15 @@ export function humanizeMembershipDecisionError(err: unknown, action: DecisionAc
 }
 
 export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) {
+  // One refusal withdraws both lists, on screen and from the cache: the role
+  // is the same. The gates own no query, see lib/api/resource-denial.
+  const { withdrawn, withdraw: withdrawRequests } = useDenialGate([...GROUP_JOIN_REQUESTS_QUERY_KEY_ROOT, group.id]);
+  const { withdraw: withdrawInvites } = useDenialGate([...GROUP_INVITES_QUERY_KEY_ROOT, group.id]);
+  const onRoleLost = useCallback(() => {
+    withdrawRequests();
+    withdrawInvites();
+  }, [withdrawRequests, withdrawInvites]);
+
   if (!canManageMembership(group)) return null;
   // Requests exist only on closed groups; the server sends the count
   // (non-null) exactly when there is a queue this viewer decides on.
@@ -121,8 +152,14 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
           Requests &amp; invitations
         </h2>
       </header>
-      {takesRequests && <JoinRequestsBlock groupId={group.id} />}
-      <InvitesBlock groupId={group.id} />
+      {withdrawn ? (
+        <LoadFailure message={CANNOT_MANAGE} />
+      ) : (
+        <>
+          {takesRequests && <JoinRequestsBlock groupId={group.id} onRoleLost={onRoleLost} />}
+          <InvitesBlock groupId={group.id} onRoleLost={onRoleLost} />
+        </>
+      )}
     </section>
   );
 }
@@ -131,8 +168,16 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
 // Pending requests
 // ──────────────────────────────────────────────────────────────────────
 
-function JoinRequestsBlock({ groupId }: { groupId: number }) {
+interface BlockProps {
+  groupId: number;
+  /** The viewer may no longer manage the community: take the names away. */
+  onRoleLost: () => void;
+}
+
+function JoinRequestsBlock({ groupId, onRoleLost }: BlockProps) {
   const query = useGroupJoinRequests(groupId, true);
+  // A refused further page counts too: it is the role that is gone.
+  useReportDenial(isRoleLost(query.error, "list"), onRoleLost);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const [done, setDone] = useState("");
 
@@ -151,9 +196,15 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       ) : (
         <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
-            <JoinRequestRow key={item.id} groupId={groupId} item={item} onDone={setDone} />
+            <JoinRequestRow key={item.id} groupId={groupId} item={item} onDone={setDone} onRoleLost={onRoleLost} />
           ))}
         </ul>
+      )}
+      {query.isRefetchError && (
+        <LoadFailure
+          message="Couldn't refresh this list. It may be out of date."
+          onRetry={() => void query.refetch()}
+        />
       )}
       <MoreButton
         hasNextPage={query.hasNextPage}
@@ -170,8 +221,8 @@ function JoinRequestRow({
   groupId,
   item,
   onDone,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   item: GroupJoinRequestItem;
   onDone: (message: string) => void;
 }) {
@@ -187,12 +238,18 @@ function JoinRequestRow({
       // The page's request count and roster are server-rendered.
       router.refresh();
     },
+    onError: (err) => {
+      if (isRoleLost(err, "approve")) onRoleLost();
+    },
   });
   const deny = useDenyJoinRequestMutation({
     onSuccess: () => {
       setConfirmingDeny(false);
       onDone(`Request from ${name} denied.`);
       router.refresh();
+    },
+    onError: (err) => {
+      if (isRoleLost(err, "deny")) onRoleLost();
     },
   });
   const busy = approve.isPending || deny.isPending;
@@ -260,8 +317,9 @@ function JoinRequestRow({
 // Invitations
 // ──────────────────────────────────────────────────────────────────────
 
-function InvitesBlock({ groupId }: { groupId: number }) {
+function InvitesBlock({ groupId, onRoleLost }: BlockProps) {
   const query = useGroupInvites(groupId, true);
+  useReportDenial(isRoleLost(query.error, "list"), onRoleLost); // see JoinRequestsBlock
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   // Held here, above the search and the list: withdrawing an invitation in
   // the list has to give the person's INVITE button back in the search.
@@ -275,6 +333,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
         groupId={groupId}
         invited={invited}
         done={done}
+        onRoleLost={onRoleLost}
         onInvited={(userId, name) => {
           setInvited((prev) => new Set(prev).add(userId));
           setDone(`Invitation sent to ${name}.`);
@@ -295,6 +354,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
               key={item.id}
               groupId={groupId}
               item={item}
+              onRoleLost={onRoleLost}
               onRevoked={() => {
                 setInvited((prev) => new Set([...prev].filter((id) => id !== item.id)));
                 // Emptied, so inviting the same person again is announced again.
@@ -303,6 +363,12 @@ function InvitesBlock({ groupId }: { groupId: number }) {
             />
           ))}
         </ul>
+      )}
+      {query.isRefetchError && (
+        <LoadFailure
+          message="Couldn't refresh this list. It may be out of date."
+          onRetry={() => void query.refetch()}
+        />
       )}
       <MoreButton
         hasNextPage={query.hasNextPage}
@@ -323,8 +389,8 @@ function InvitePicker({
   invited,
   done,
   onInvited,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   /** Who was invited from here and not withdrawn since, by user id. */
   invited: ReadonlySet<number>;
   /** The last invitation, spoken to screen readers. */
@@ -384,6 +450,7 @@ function InvitePicker({
                 name={displayName(m.name, m.handle)}
                 avatarUrl={m.crest.image_url}
                 invited={invited.has(m.id)}
+                onRoleLost={onRoleLost}
                 onInvited={(name) => onInvited(m.id, name)}
               />
             ))}
@@ -401,8 +468,8 @@ function InviteCandidateRow({
   avatarUrl,
   invited,
   onInvited,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   userId: number;
   handle: string;
   name: string;
@@ -411,7 +478,12 @@ function InviteCandidateRow({
   onInvited: (name: string) => void;
 }) {
   // On the hook, not on mutate() (see JoinRequestRow).
-  const invite = useInviteToGroupMutation({ onSuccess: () => onInvited(name) });
+  const invite = useInviteToGroupMutation({
+    onSuccess: () => onInvited(name),
+    onError: (err) => {
+      if (isRoleLost(err, "invite")) onRoleLost();
+    },
+  });
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
       <PersonCell handle={handle} name={name} avatarUrl={avatarUrl} meta={`@${handle}`} />
@@ -440,13 +512,18 @@ function OutstandingInviteRow({
   groupId,
   item,
   onRevoked,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   item: GroupOutstandingInviteItem;
   onRevoked: () => void;
 }) {
   // On the hook, not on mutate() (see JoinRequestRow).
-  const revoke = useRevokeGroupInviteMutation({ onSuccess: onRevoked });
+  const revoke = useRevokeGroupInviteMutation({
+    onSuccess: onRevoked,
+    onError: (err) => {
+      if (isRoleLost(err, "revoke")) onRoleLost();
+    },
+  });
   const name = displayName(item.display_name, item.handle);
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">

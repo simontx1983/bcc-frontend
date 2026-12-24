@@ -30,6 +30,7 @@ import { LandingReveal } from "@/components/landing/LandingReveal";
 import { StepFooter } from "@/components/onboarding/StepFooter";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useOnboardingSuggestions } from "@/hooks/useOnboardingSuggestions";
+import { useTakingLong } from "@/hooks/useTakingLong";
 import { humanizeCode } from "@/lib/api/errors";
 import type { Card, HomeChain, OnboardingSuggestions } from "@/lib/api/types";
 
@@ -81,6 +82,10 @@ export function FirstPullsStep({
   const suggestions = useOnboardingSuggestions(homeChain);
   const [opened, setOpened] = useState(NOTHING_OPENED);
   const headingId = useId();
+  // A save that hangs must not hold the member here: Continue is this step's
+  // only way forward. Going on doesn't cancel it.
+  const takingLong = useTakingLong(pulls.anyPending);
+  const saving = pulls.anyPending && !takingLong;
   // F-439: every claim about the chips is read from the RESPONSE. A backend
   // that predates the chain bias ignores ?chain= and sends no `bias` key,
   // so until a response carries that key the heading claims nothing about
@@ -110,7 +115,7 @@ export function FirstPullsStep({
       {/* Home-chain bias — folded in from the old standalone step. */}
       <div style={{ marginTop: "clamp(24px, 4vw, 36px)" }}>
         <span id={headingId} className="bcc-onb-field-label">
-          {canBias ? "Bias validators toward" : "Your home chain"}
+          {canBias ? "Show me validators on" : "Your home chain"}
         </span>
         <div className="bcc-onb-chips" role="group" aria-labelledby={headingId}>
           {CHAIN_OPTIONS.map((opt) => {
@@ -156,6 +161,11 @@ export function FirstPullsStep({
         cancel or roll back a pull that the server already accepted — the
         watchlist is server-owned and the mutation settles on its own.
       */}
+      {takingLong && (
+        <p role="alert" className="bcc-onb-note">
+          This is taking longer than usual.
+        </p>
+      )}
       <StepFooter
         back={
           <button type="button" className="bcc-onb-link" onClick={onBack}>
@@ -165,16 +175,17 @@ export function FirstPullsStep({
       >
         {/* Gate Done while any pull is in flight — otherwise the /complete
             mutation can race a still-flying pull and the server flips
-            `onboarded` before the watchlist row lands. */}
+            `onboarded` before the watchlist row lands. After ten seconds
+            the member may go on anyway. */}
         <button
           type="button"
           onClick={onDone}
-          disabled={pulls.anyPending}
-          aria-disabled={pulls.anyPending}
+          disabled={saving}
+          aria-disabled={saving}
           className="bcc-onb-btn bcc-onb-btn-primary"
         >
           {pulls.anyPending
-            ? "Saving…"
+            ? (takingLong ? "Continue anyway" : "Saving…")
             : pulls.pulledCount > 0
               ? `Continue (${pulls.pulledCount} on your list)`
               : "Continue — skip for now"}
