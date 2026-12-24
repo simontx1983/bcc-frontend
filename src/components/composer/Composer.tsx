@@ -1525,8 +1525,13 @@ function ReviewForm({
               </button>
             );
           })}
+          {/* Under Caution: the last column on a wide screen, the last row on a phone. */}
+          {caution.note !== null && (
+            <div className="md:[grid-column-end:-1]">
+              <DisabledReason id={cautionNoteId}>{caution.note}</DisabledReason>
+            </div>
+          )}
         </div>
-        {caution.note !== null && <DisabledReason id={cautionNoteId}>{caution.note}</DisabledReason>}
       </fieldset>
 
       <div>
