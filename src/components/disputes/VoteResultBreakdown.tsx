@@ -8,8 +8,9 @@
  * C10 discipline: this component renders server-provided CLOSED state
  * only — it returns null unless the vote is closed and the tally is
  * present (so not while staff decide, nor for a dismissed dispute), so it
- * can never leak (or fabricate) a running total. The only client-side math is bar proportion (presentation, not business
- * logic). Weighted ballots have no fixed denominator.
+ * can never leak (or fabricate) a running total. The only client-side math
+ * is bar proportion (presentation, not business logic). Weighted ballots
+ * have no fixed denominator.
  *
  * Static presentation — no animation, so no reduced-motion branch.
  */

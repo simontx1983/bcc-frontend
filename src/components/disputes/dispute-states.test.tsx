@@ -133,6 +133,15 @@ describe("waiting for staff", () => {
   });
 });
 
+it("the result is there but the case hasn't been read again: still waiting, never both", () => {
+  showCase(
+    dispute({ awaiting_staff: true, downvote_gone: false }),
+    closedVote({ awaiting_staff: false, outcome: "upheld", tally: TALLY, downvote_gone: false }),
+  );
+  expect(waiting()).not.toBeNull();
+  expect(result()).toBeNull();
+});
+
 describe("staff have decided", () => {
   it.each([
     ["accepted", "upheld", "UPHELD · DOWNVOTE STRUCK"],
