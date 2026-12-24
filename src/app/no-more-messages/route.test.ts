@@ -210,6 +210,29 @@ describe("pressing", () => {
     expect(JSON.stringify(log.mock.calls)).not.toMatch(new RegExp(`${CODE}|203\\.0\\.113`));
   });
 
+  it("gives up on a server that does not answer, well before the page's own 15 seconds", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    fetchMock.mockImplementation(async (_url, init) => {
+      limit.abort(new DOMException("too slow", "TimeoutError"));
+      init?.signal?.throwIfAborted();
+      return stored();
+    });
+
+    const response = await post(`?c=${CODE}`);
+
+    expect(response.status).toBe(503);
+    expect(text(await response.text())).toContain(FAILED);
+    expect(timeout.mock.calls).toEqual([[8_000]]);
+    expect(8_000).toBeLessThan(route.maxDuration * 1000);
+  });
+
+  it("does not follow a redirect of the server with the signed request", async () => {
+    await post(`?c=${CODE}`);
+
+    expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("error");
+  });
+
   it("without the secret it sends nothing, asks for an e-mail and names the setting in the log", async () => {
     env.secret = "";
 
