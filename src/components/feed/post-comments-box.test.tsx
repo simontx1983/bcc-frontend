@@ -74,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function open(comment_count: number): HTMLElement {
@@ -143,6 +144,24 @@ describe("writing a comment", () => {
     column.scrollTop = 130;
     nextFrame();
     expect(column.scrollTop).toBe(190);
+  });
+
+  it("does the same on a phone, where the whole window scrolls and glides unless told not to", () => {
+    let top = 100;
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => top);
+    // The page has `scroll-behavior: smooth`: only "instant" has moved it by the time we look.
+    vi.spyOn(window, "scrollTo").mockImplementation(((to: ScrollToOptions) => {
+      if (to.behavior === "instant") top = to.top ?? 0;
+    }) as typeof window.scrollTo);
+    vi.stubGlobal("visualViewport", { offsetTop: 0, height: 440 });
+    const field = within(open(0)).getByLabelText("Write a comment");
+    const form = field.closest("form") as HTMLElement;
+    form.getBoundingClientRect = () => ({ bottom: 530 - (top - 100) }) as DOMRect;
+    act(() => field.focus());
+    frames.clear();
+    fireEvent.change(field, { target: { value: "Four lines of text" } });
+    nextFrame();
+    expect(top).toBe(190);
   });
 
   it("leaves the comments where they are when scrolling doesn't move the box", () => {
