@@ -1731,8 +1731,10 @@ function CommentComposer({
   }, [expanded, draft]);
 
   // Under a post without comments the box can't stick any higher than the
-  // post's end, so a growing draft pushed the send button off the screen, and
-  // sooner with a phone's keyboard open. The browser follows the cursor only.
+  // post's end, so a growing draft pushed the send button off the screen. The
+  // browser follows the cursor only.
+  // A phone's keyboard usually covers the page without making it smaller.
+  // Then there is nothing left to scroll here: the button can stay under it.
   useEffect(() => {
     const form = formRef.current;
     if (!expanded || form === null || !form.contains(document.activeElement)) return undefined;
@@ -1741,11 +1743,15 @@ function CommentComposer({
     const frame = requestAnimationFrame(() => {
       const view = window.visualViewport;
       const visibleBottom = view != null ? view.offsetTop + view.height : window.innerHeight;
-      const hidden = form.getBoundingClientRect().bottom - visibleBottom;
-      if (hidden <= 0) return;
+      const bottom = form.getBoundingClientRect().bottom;
+      if (bottom <= visibleBottom) return;
       // Not scrollIntoView: Chrome leaves the page where it is for a sticky box.
       const scroller = findScrollAncestor(form);
-      setScrollTop(scroller, readScrollTop(scroller) + hidden);
+      const before = readScrollTop(scroller);
+      setScrollTop(scroller, before + bottom - visibleBottom);
+      // Among comments the box sticks to the bottom of the page, so scrolling
+      // moves the comments and not the box. Without this they moved at every key.
+      if (form.getBoundingClientRect().bottom >= bottom) setScrollTop(scroller, before);
     });
     return () => cancelAnimationFrame(frame);
   }, [expanded, draft, photo, gif, replyTarget]);

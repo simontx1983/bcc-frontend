@@ -199,7 +199,7 @@ export function PostDetail({
         canInteract={canInteract}
         commentCount={item.comment_count}
         onComment={goToComments}
-        commentTitle={hasComments ? "Jump to comments" : "Jump to the composer"}
+        commentTitle="Jump to comments"
         shareTitle={`${item.author.display_name ?? item.author.handle} on Blue Collar Crypto`}
         timestamp={item.posted_at}
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}

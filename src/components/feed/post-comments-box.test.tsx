@@ -116,18 +116,20 @@ describe("writing a comment", () => {
     due.forEach((run) => run());
   };
 
-  const formAt = (form: HTMLElement, bottom: number) => {
-    form.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+  /** Its bottom edge now. It moves with the page, unless it is stuck to the bottom of it. */
+  const formAt = (form: HTMLElement, column: HTMLElement, bottom: number, stuck = false) => {
+    const start = column.scrollTop;
+    form.getBoundingClientRect = () => ({ bottom: stuck ? bottom : bottom - (column.scrollTop - start) }) as DOMRect;
   };
   /** The post inside the column that scrolls, already 100 px down. */
-  const write = (visibleHeight: number, formBottom: number) => {
+  const write = (visibleHeight: number, formBottom: number, stuck = false) => {
     vi.stubGlobal("visualViewport", { offsetTop: 0, height: visibleHeight });
     const field = within(open(0)).getByLabelText("Write a comment");
     const form = field.closest("form") as HTMLElement;
     const column = field.closest("article") as HTMLElement;
     column.style.overflowY = "auto";
     column.scrollTop = 100;
-    formAt(form, formBottom);
+    formAt(form, column, formBottom, stuck);
     act(() => field.focus());
     frames.clear();
     fireEvent.change(field, { target: { value: "Three lines of text" } });
@@ -135,12 +137,22 @@ describe("writing a comment", () => {
   };
 
   it("keeps the send button on the screen when the box reaches past the visible part", () => {
-    const { field, column } = write(440, 500);
+    const { field, column } = write(440, 530);
     fireEvent.change(field, { target: { value: "Three lines of text, and one more" } });
     // The browser follows the cursor first, and stops too early.
     column.scrollTop = 130;
     nextFrame();
     expect(column.scrollTop).toBe(190);
+  });
+
+  it("leaves the comments where they are when scrolling doesn't move the box", () => {
+    // Stuck to the bottom of the page, under a phone's keyboard.
+    const { field, column } = write(440, 500, true);
+    for (const value of ["one", "two", "three"]) {
+      fireEvent.change(field, { target: { value } });
+      nextFrame();
+      expect(column.scrollTop).toBe(100);
+    }
   });
 
   it("doesn't move the page while the whole box is visible", () => {
@@ -153,7 +165,7 @@ describe("writing a comment", () => {
     const { form, field, column } = write(440, 440);
     nextFrame();
     act(() => field.blur());
-    formAt(form, 900);
+    formAt(form, column, 900);
     fireEvent.change(field, { target: { value: "Changed from elsewhere" } });
     nextFrame();
     expect(column.scrollTop).toBe(100);
@@ -170,7 +182,7 @@ describe("the comment button", () => {
 
   it("goes to the field when there is none", () => {
     const field = within(open(0)).getByLabelText("Write a comment");
-    fireEvent.click(screen.getByTitle("Jump to the composer"));
+    fireEvent.click(screen.getByTitle("Jump to comments"));
     expect(scrolled).toEqual([{ to: field, how: { block: "center", behavior: "smooth" } }]);
     expect(field).toHaveFocus();
   });
@@ -179,7 +191,7 @@ describe("the comment button", () => {
     auth.signedIn = false;
     const box = open(0);
     expect(within(box).getByRole("link", { name: "Sign in" })).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle("Jump to the composer"));
+    fireEvent.click(screen.getByTitle("Jump to comments"));
     expect(scrolled.map((s) => s.to)).toEqual([box]);
     expect(box).toHaveFocus();
   });
