@@ -8,7 +8,7 @@
  *
  * Paginated list of reviews filed against the target (server filters
  * by `votes.page_id`). Each row shows:
- *   - GRADE box (A/B/C — the shared .bcc-grade stencil box, same element
+ *   - GRADE box (A/C — the shared .bcc-grade stencil box, same element
  *     the profile ReviewsPanel uses)
  *   - Author ref (avatar + display_name + safety-accented handle)
  *   - Review body
@@ -289,7 +289,7 @@ function ReviewRow({ review }: { review: CardReview }) {
   );
 }
 
-function GradePill({ grade }: { grade: "A" | "B" | "C" }) {
+function GradePill({ grade }: { grade: CardReview["grade"] }) {
   // The shared .bcc-grade stencil box — same element the
   // profile ReviewsPanel renders, so grades read identically on
   // member and entity surfaces. (The previous per-grade color pills

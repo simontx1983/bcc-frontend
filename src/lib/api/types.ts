@@ -3318,7 +3318,8 @@ export type ReviewTargetKind = EntityCardKind | "user_profile";
  */
 export interface CardReview {
   id: number;
-  grade: "A" | "B" | "C";
+  /** The letter for the reviewer's choice: A is trust, C is caution. */
+  grade: "A" | "C";
   text: string;
   posted_at_label: string;
   author: MemberSummary;
@@ -3843,7 +3844,7 @@ export interface BlogEditViewModel {
 }
 
 /** §D2 review grade — symbolic key, server maps to vote_type internally. */
-export type ReviewGrade = "trust" | "neutral" | "caution";
+export type ReviewGrade = "trust" | "caution";
 
 /**
  * §4.7.6 — group-post visibility. Only honored when `group_id` is set;
