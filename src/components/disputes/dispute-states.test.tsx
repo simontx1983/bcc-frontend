@@ -111,10 +111,12 @@ describe("after the vote", () => {
   });
 
   it.each([
+    [undefined, "Too few votes counted to show the numbers."],
     [null, "Too few votes counted to show the numbers."],
     [{ counted_voters: 1, weight_uphold: 0, weight_reject: 0 }, "1 vote counted."],
   ])("the count %j", async (tally, words) => {
-    await page(endedVote({ outcome: "inconclusive", tally, downvote_gone: false }, voted));
+    await page(endedVote({ outcome: "inconclusive", ...(tally !== undefined ? { tally } : {}), downvote_gone: false }, voted));
+    expect(box()).toHaveTextContent(STAFF_LINE);
     expect(box()).toHaveTextContent(words);
     expect(box()).not.toHaveTextContent("%");
   });
@@ -130,6 +132,7 @@ describe("after the vote", () => {
     const text = await page(endedVote({ outcome: null }, voted));
     expect(text).toContain("DISMISSED");
     expect(box()).toHaveTextContent("This dispute was closed without a decision.");
+    expect(box()).not.toHaveTextContent(/votes counted|final decision/);
   });
 
   it("a member who had no part in it reads that it ended, and nothing about how", async () => {

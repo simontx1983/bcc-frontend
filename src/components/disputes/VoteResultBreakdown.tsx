@@ -49,9 +49,10 @@ export function VoteResultBreakdown({
         <LoadFailure message="Couldn't load the result. Try again." onRetry={onRetry} />
       )}
 
-      {vote.tally !== undefined && (
+      {vote.outcome != null && (
         <div className="mt-5 border-t border-dashed border-bcc-border pt-4 font-serif text-sm leading-relaxed text-bcc-text-secondary">
-          {vote.tally === null ? (
+          {/* No count, or null: both mean the same. */}
+          {vote.tally == null ? (
             <p>Too few votes counted to show the numbers.</p>
           ) : (
             <Tally tally={vote.tally} />

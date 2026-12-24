@@ -6150,8 +6150,8 @@ export interface DisputeVoteViewerState {
   /** Closed-only. ISO 8601 UTC. */
   closed_at?: string | null;
   /**
-   * The members' votes. Absent until staff have decided, and when dismissed;
-   * null when too few votes counted to show them.
+   * The members' votes. Absent until staff have decided, when dismissed, and
+   * when too few votes counted to show them; read null as absent.
    */
   tally?: DisputeVoteTally | null;
   /** See `Dispute.downvote_gone`. Comes with `outcome` and `tally`. */
