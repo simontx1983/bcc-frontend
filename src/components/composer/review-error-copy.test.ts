@@ -50,7 +50,9 @@ describe("review limit copy", () => {
   it("the forbidden copy no longer mentions the daily cap (#763 made it a 429)", () => {
     const forbidden = new BccApiError("bcc_forbidden", "x", 403, null);
     expect(humanizeReviewError(forbidden)).not.toContain("capped daily");
-    expect(humanizeReviewError(forbidden)).toContain("trust-safety gate");
+    expect(humanizeReviewError(forbidden)).toBe(
+      "This review can't be posted right now. New accounts have extra checks. Caution reviews also need Trusted or Elite standing and a linked wallet or GitHub.",
+    );
   });
 });
 
