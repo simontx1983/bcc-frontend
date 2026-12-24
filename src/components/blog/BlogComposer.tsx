@@ -58,6 +58,7 @@ import {
   consumeLongFormHandoff,
   type LongFormHandoffNotice,
 } from "@/lib/blog/long-form-handoff";
+import { FEED_ITEM_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { USER_BLOG_QUERY_KEY_ROOT } from "@/hooks/useUserBlog";
 
 import { BodyEditor } from "./BodyEditor";
@@ -259,6 +260,12 @@ export function BlogComposer({
       void queryClient.invalidateQueries({
         queryKey: USER_BLOG_QUERY_KEY_ROOT,
       });
+      // An article somebody has just read is held with its old text. The
+      // composer knows the article's number, not the held post's, so every
+      // held post goes; each is read again when it is opened.
+      if (editingPostId !== undefined) {
+        queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY_ROOT });
+      }
 
       onSubmitSuccess?.();
       router.refresh();

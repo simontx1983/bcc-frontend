@@ -93,26 +93,17 @@ export function ReviewBody({ body }: { body: Record<string, unknown> }) {
 
 // ─────────────────────────────────────────────────────────────────────
 // Blog excerpt variant — Floor context. Server hydrates body.excerpt
-// only (full_text is null on Floor). The "Read full post" affordance
-// links to the author's Articles tab; deep-linking to the individual post
-// is V1.5 work.
+// only (full_text is empty on Floor). "Read article" opens the article's
+// own page, without a prefetch: that would run the page's metadata read
+// for every article in the feed.
 // ─────────────────────────────────────────────────────────────────────
 
-interface BlogExcerptBodyProps {
-  body: Record<string, unknown>;
-  authorHandle: string;
-}
-
-export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
+export function BlogExcerptBody({ item }: { item: Pick<FeedItem, "body" | "links"> }) {
+  const { body, links } = item;
   const title    = readString(body, "title") ?? "";
   const excerpt  = readString(body, "excerpt") ?? "";
   const category = readString(body, "category");
   const chainTags = readBlogChainTags(body);
-  // Server's body.author_handle wins when present (kept for future
-  // cross-author renders); fall back to the FeedItem author handle.
-  const handle = readString(body, "author_handle") ?? authorHandle;
-  const blogHref =
-    handle !== "" ? (`/u/${handle}?tab=blog` as Route) : null;
 
   return (
     <div className="flex min-w-0 flex-col gap-2 break-words">
@@ -125,12 +116,13 @@ export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
       {excerpt !== "" && (
         <p className="font-serif text-[var(--bcc-text)] whitespace-pre-line break-words">{excerpt}</p>
       )}
-      {blogHref !== null && (
+      {links.self !== "" && (
         <Link
-          href={blogHref}
+          href={links.self as Route}
+          prefetch={false}
           className="bcc-mono self-start text-[11px] tracking-[0.18em] text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)] hover:underline"
         >
-          READ FULL POST →
+          READ ARTICLE →
         </Link>
       )}
     </div>

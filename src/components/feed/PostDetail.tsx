@@ -17,14 +17,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ArticleHeading, ArticleReading } from "@/components/blog/ArticleReading";
 import {
-  BlogExcerptBody,
   GifBody,
   PhotoBody,
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
 import { PageContextLine } from "@/components/feed/PageContextLine";
-import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
+import { POST_KIND_LABELS, deriveBodySummary, readString } from "@/components/feed/postBody";
 import { useFeedItem } from "@/hooks/useFeed";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
 import { PostActionBar } from "@/components/feed/PostActionBar";
@@ -82,6 +82,10 @@ export function PostDetail({
   const isGif     = item.post_kind === "gif";
   const summary   = isReview || isBlog || isPhoto || isGif ? "" : deriveBodySummary(item);
 
+  // An article's own title is the page's heading; without one (an old
+  // article), the author's line stays it, as on every other post.
+  const titleIsHeading = isBlog && readString(item.body, "title") !== null;
+
   const groupVerification = item.group?.verification ?? null;
 
   if (deleted) {
@@ -112,7 +116,8 @@ export function PostDetail({
 
   return (
     <article className={className}>
-      <header>
+      <header className={isBlog ? "flex min-w-0 flex-col gap-3" : undefined}>
+        {isBlog && <ArticleHeading body={item.body} />}
         <AuthorBadge
           author={item.author}
           size="md"
@@ -125,14 +130,15 @@ export function PostDetail({
           // The page's one <h1> (F-674): the permalink had none. The author
           // line is it, as the tab title says "<name> on Blue Collar Crypto";
           // only the element changes, the classes keep the byline's size.
-          nameAs="h1"
+          nameAs={titleIsHeading ? undefined : "h1"}
           // The full author card already lives in the detail right rail —
           // no hover popover on the byline here (B7).
           hovercard={false}
           trailing={
             <div className="flex shrink-0 items-baseline gap-2">
-              {/* "POSTED" adds nothing; keep action kinds only. */}
-              {kindLabel !== "POSTED" && (
+              {/* "POSTED" adds nothing, nor does "PUBLISHED" beside an
+                  article's title; keep action kinds only. */}
+              {kindLabel !== "POSTED" && !isBlog && (
                 <span
                   className="bcc-mono shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--bcc-text-secondary)]"
                   style={{ background: "var(--bcc-surface-active)" }}
@@ -160,7 +166,7 @@ export function PostDetail({
 
       {isReview && <ReviewBody body={item.body} />}
 
-      {isBlog && <BlogExcerptBody body={item.body} authorHandle={item.author.handle} />}
+      {isBlog && <ArticleReading item={item} />}
 
       {isPhoto && <PhotoBody item={item} />}
 

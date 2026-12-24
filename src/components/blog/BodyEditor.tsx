@@ -27,7 +27,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_FULL_TEXT_MAX_LENGTH } from "@/lib/api/types";
-import { insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
+import { codeBlockEnd, insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
 
 import { BodyPictureUpload } from "./BodyPictureUpload";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
@@ -99,7 +99,8 @@ export function BodyEditor({
       return;
     }
 
-    const next = insertBlock(text, lastCursorRef.current ?? text.length, picture);
+    const left = lastCursorRef.current ?? text.length;
+    const next = insertBlock(text, codeBlockEnd(text, left) ?? left, picture);
     lastCursorRef.current = next.cursor;
     // Go on in the text, unless the writer is already in another field.
     if (focused === null || focused === document.body || pictureAreaRef.current?.contains(focused) === true) {
