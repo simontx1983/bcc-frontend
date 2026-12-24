@@ -226,6 +226,28 @@ describe("AnalyticsConsentBanner on a phone", () => {
     },
   );
 
+  it.each([
+    { by: "sign in", pathname: "/login", segment: "(auth)" },
+    { by: "a page that wasn't scrolled", pathname: "/communities", segment: "(main)" },
+  ])("starts anew on a page the reader comes back to, by way of $by", ({ pathname, segment }) => {
+    screenIs("phone");
+    const view = render(page());
+    scrollTo(shell(), 300);
+    expect(question()).not.toBeNull();
+
+    route.pathname = pathname;
+    route.segment = segment;
+    view.rerender(page());
+    expect(question()).toBeNull();
+
+    route.pathname = "/";
+    route.segment = "(main)";
+    view.rerender(page());
+    expect(question()).toBeNull();
+    scrollTo(shell(), 300);
+    expect(question()).not.toBeNull();
+  });
+
   // The rule above goes by the route group's name.
   it("those pages are in the (auth) route group", () => {
     for (const name of ["login", "signup"]) {

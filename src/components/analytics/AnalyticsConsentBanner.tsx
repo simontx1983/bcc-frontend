@@ -56,6 +56,9 @@ function useScrolledOnThisPage(watch: boolean, wholeScreen: boolean): boolean {
   const [scrolledOn, setScrolledOn] = useState<string | null>(null);
   const scrolled = scrolledOn === pathname;
 
+  // Leaving a page forgets it: coming back starts at its top again.
+  useEffect(() => () => setScrolledOn(null), [pathname]);
+
   useEffect(() => {
     if (!watch || scrolled) return undefined;
     const onScroll = (event: Event) => {
