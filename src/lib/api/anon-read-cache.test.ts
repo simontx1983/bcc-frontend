@@ -82,7 +82,12 @@ async function originFetch(input: RequestInfo | URL, init?: RequestInit): Promis
   const url = String(input);
   const auth = new Headers(init?.headers).get("authorization");
   origin.reads.push({ url, authorization: auth });
-  const answer = await origin.answers.get(url);
+  // A real request ends when its signal aborts, so this one does too.
+  const signal = init?.signal;
+  const aborted = new Promise<never>((_resolve, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
+  const answer = await Promise.race([origin.answers.get(url), aborted]);
   if (answer === undefined) throw new Error(`origin has no answer for ${url}`);
   if (answer === "network-error") return Promise.reject(new TypeError("fetch failed"));
   if (answer === "html") {
