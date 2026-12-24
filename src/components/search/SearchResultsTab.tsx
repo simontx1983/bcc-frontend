@@ -8,7 +8,7 @@
  *   - loading  → skeleton rows (DirectoryGrid idiom, narrower)
  *   - error    → the shared LoadFailure with a real Retry
  *   - empty    → "No matches" tile
- *   - results  → list of rows
+ *   - results  → list of rows, and a line below a list the server cut off
  *
  * The "all" tab is composed in the parent (SearchResultsPage)
  * because it interleaves three queries; this component handles a
@@ -39,11 +39,15 @@ interface BaseTabProps {
   isError: boolean;
   /** Refetches this vertical. Rendered as the error state's Retry. */
   onRetry: () => void;
+  /** What wasn't found, e.g. "validators". Omit for "Nothing". */
+  emptyNoun?: string | undefined;
+  /** What to try next. Defaults to another word. */
+  emptyHint?: string | undefined;
 }
 
-/** What each vertical is called in copy (the tab labels' words). */
+/** What each vertical is called in copy. "Pages" is every kind on Explore. */
 export const VERTICAL_NOUN = {
-  projects: "projects",
+  projects: "pages",
   users: "members",
   groups: "communities",
 } as const;
@@ -70,6 +74,26 @@ export type SearchResultsTabProps =
 
 const SKELETON_COUNT = 5;
 
+/**
+ * The most rows the server sends per vertical (bcc-search: `LIMIT` for pages,
+ * `DEFAULT_LIMIT` for the other two, which these requests don't override). It
+ * sends no total, so a full list only means that there may be more.
+ */
+const VERTICAL_LIMIT = { projects: 12, users: 20, groups: 20 } as const;
+
+export function mayHaveMore(kind: keyof typeof VERTICAL_LIMIT, rows: number): boolean {
+  return rows >= VERTICAL_LIMIT[kind];
+}
+
+/** Below a list the server cut off. */
+export function MayHaveMoreLine() {
+  return (
+    <p className="mt-4 font-serif text-sm text-bcc-text-secondary">
+      There may be more. Add another word to narrow the list.
+    </p>
+  );
+}
+
 export function SearchResultsTab(props: SearchResultsTabProps) {
   if (props.isError) {
     return (
@@ -80,8 +104,20 @@ export function SearchResultsTab(props: SearchResultsTabProps) {
     );
   }
   if (props.isLoading) return <SkeletonList />;
-  if (props.results.length === 0) return <EmptyTile query={props.query} />;
+  if (props.results.length === 0) {
+    return <EmptyTile query={props.query} noun={props.emptyNoun} hint={props.emptyHint} />;
+  }
 
+  return (
+    <>
+      <ResultRows {...props} />
+      {/* The list without a search is a short list on purpose: nothing to narrow. */}
+      {props.query !== "" && mayHaveMore(props.kind, props.results.length) && <MayHaveMoreLine />}
+    </>
+  );
+}
+
+function ResultRows(props: SearchResultsTabProps) {
   if (props.kind === "projects") {
     return (
       <ul className="flex flex-col gap-2">
@@ -191,28 +227,33 @@ export function TooShortTile({ query }: { query: string }) {
   );
 }
 
-function EmptyTile({ query }: { query: string }) {
-  // An empty query is the trending-landing state (no user query to echo),
-  // not a failed search — don't render a sentinel like "trending" as if
-  // the user typed it.
+function EmptyTile({
+  query,
+  noun,
+  hint = "Check the spelling or try another word.",
+}: {
+  query: string;
+  noun?: string | undefined;
+  hint?: string | undefined;
+}) {
+  // An empty query is the page without a search (nothing to echo), not a
+  // search that found nothing.
   const trimmed = query.trim();
-  const isTrendingLanding = trimmed === "";
+  const isLanding = trimmed === "";
   return (
     <div className="bcc-panel mx-auto max-w-md p-8 text-center">
       <p className="bcc-mono text-bcc-text-safety">
-        {isTrendingLanding ? "NOTHING TRENDING" : "NO MATCHES"}
+        {isLanding ? "NO PAGES" : "NO MATCHES"}
       </p>
       <h2 className="bcc-stencil mt-2 text-2xl text-bcc-text">
-        {isTrendingLanding ? (
-          "Nothing trending right now."
+        {isLanding ? (
+          "Nothing to show yet."
         ) : (
-          <>Nothing found for &ldquo;{trimmed}&rdquo;.</>
+          <>{noun !== undefined ? `No ${noun}` : "Nothing"} found for &ldquo;{trimmed}&rdquo;.</>
         )}
       </h2>
       <p className="mt-3 font-serif leading-relaxed text-bcc-text-secondary">
-        {isTrendingLanding
-          ? "Check back soon, or search for a project, member, or community."
-          : "Try a different keyword or switch tabs."}
+        {isLanding ? "Search for a page, member or community." : hint}
       </p>
     </div>
   );
@@ -270,7 +311,7 @@ export const UserRow = memo(function UserRow({ row }: { row: UserSearchResult })
         <span className="bcc-stencil truncate text-sm text-bcc-text">
           {row.display_name || row.username}
         </span>
-        <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
+        <span className="bcc-mono truncate text-xs text-bcc-text-secondary">
           @{row.username}
         </span>
       </div>
@@ -287,11 +328,11 @@ export const GroupRow = memo(function GroupRow({ row }: { row: GroupSearchResult
       <Avatar src={row.avatar_url} name={row.name} shape="square" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="bcc-stencil truncate text-sm text-bcc-text">{row.name}</span>
-        <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
+        <span className="bcc-mono truncate text-xs text-bcc-text-secondary">
           /{row.slug}
         </span>
         {row.description !== null && row.description !== "" && (
-          <span className="truncate font-serif text-[11px] text-bcc-text-secondary">
+          <span className="truncate font-serif text-[13px] text-bcc-text-secondary">
             {row.description}
           </span>
         )}

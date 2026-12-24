@@ -47,26 +47,29 @@ export default async function SearchPage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 pb-24 pt-6 sm:px-7">
-      <div className="border-b border-dashed border-bcc-border pb-3">
+      {/* On a phone the title says it already; the line only pushes the results down. */}
+      <div className="max-sm:hidden border-b border-dashed border-bcc-border pb-3">
         <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
           <span className="bcc-rail-dot" aria-hidden />
           <span>FLOOR &nbsp;//&nbsp; SEARCH</span>
         </span>
       </div>
 
-      <header className="mt-6">
+      <header className="sm:mt-6">
         <h1
-          className="bcc-stencil mt-2 text-bcc-text leading-[0.95]"
+          className="bcc-stencil text-bcc-text sm:mt-2 leading-[0.95]"
           style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
         >
           Search
         </h1>
-        <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
-          Find pages, members and communities using the search bar.
-        </p>
+        {query.trim() === "" && (
+          <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
+            Find pages, members and communities.
+          </p>
+        )}
       </header>
 
-      <div className="mt-6">
+      <div className="mt-4 sm:mt-6">
         <SearchResultsPage query={query} />
       </div>
     </div>

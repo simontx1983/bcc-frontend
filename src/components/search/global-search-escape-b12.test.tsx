@@ -111,16 +111,16 @@ describe("B-12 — Escape in the header search", () => {
     expect(second).toBe(false);
     // An empty, open box shows the pre-search panel (always headed
     // TRENDING); it stays closed.
-    expect(screen.queryByText("TRENDING")).toBeNull();
+    expect(screen.queryByText("PAGES BY TRUST SCORE")).toBeNull();
     expect(listbox()).toBeNull();
   });
 
   it("Escape with the list closed and the box empty does nothing", () => {
     const input = renderSearch();
     focus(input);
-    expect(screen.getByText("TRENDING")).toBeTruthy();
+    expect(screen.getByText("PAGES BY TRUST SCORE")).toBeTruthy();
     fireEvent.keyDown(input, { key: "Escape" }); // closes the pre-search panel
-    expect(screen.queryByText("TRENDING")).toBeNull();
+    expect(screen.queryByText("PAGES BY TRUST SCORE")).toBeNull();
     const again = fireEvent.keyDown(input, { key: "Escape" });
     expect(again).toBe(true);
     expect(document.activeElement).toBe(input);
@@ -143,7 +143,7 @@ describe("B-12 — Escape in the header search", () => {
 
     expect(document.activeElement).toBe(input);
     expect(screen.queryByRole("button", { name: "osmosis" })).toBeNull();
-    expect(screen.queryByText("TRENDING")).toBeNull();
+    expect(screen.queryByText("PAGES BY TRUST SCORE")).toBeNull();
   });
 
   it("with focus elsewhere on the page, closes the list and leaves focus there", async () => {

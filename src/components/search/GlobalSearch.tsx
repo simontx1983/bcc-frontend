@@ -586,8 +586,8 @@ function SearchQuerySync({
 
 // ─────────────────────────────────────────────────────────────────────
 // PreSearchSurface — empty-input dropdown content.
-// Two sections: RECENT (localStorage, hidden if none) and TRENDING
-// (top 5 projects from /bcc/v1/search?trending=1).
+// Two sections: RECENT (localStorage, hidden if none) and PAGES BY
+// TRUST SCORE (the top 5 of /bcc/v1/search?trending=1, which sorts by score).
 // ─────────────────────────────────────────────────────────────────────
 
 interface PreSearchSurfaceProps {
@@ -651,14 +651,14 @@ function PreSearchSurface({
       )}
 
       <div className="bg-bcc-surface-raised">
-        <SectionHeader label="TRENDING" />
+        <SectionHeader label="PAGES BY TRUST SCORE" />
         {trendingLoading ? (
           <div className="bcc-mono px-4 py-2.5 text-[11px] text-bcc-text-secondary">
-            Loading trending…
+            Loading…
           </div>
         ) : trendingItems.length === 0 ? (
           <div className="bcc-mono px-4 py-2.5 text-[11px] text-bcc-text-secondary">
-            Nothing trending right now.
+            Nothing to show yet.
           </div>
         ) : (
           <ul role="presentation" className="flex flex-col gap-px">

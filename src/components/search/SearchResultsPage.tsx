@@ -9,7 +9,7 @@
  *     refresh and deep links work — same pattern as
  *     [DisputesRoom](../disputes/DisputesRoom.tsx).
  *   - With a `?q=` under the search floor: a sheet saying so.
- *   - Without a query: landing state shows the trending list as a
+ *   - Without a query: the pages with the highest trust score as a
  *     single panel (no tabs) so the page never feels empty.
  *
  * Hooks fire in parallel on mount, so switching tabs is instant after
@@ -29,6 +29,8 @@ import { useMemo } from "react";
 
 import {
   GroupRow,
+  MayHaveMoreLine,
+  mayHaveMore,
   ProjectRow,
   SearchLoadFailure,
   SearchResultsTab,
@@ -45,6 +47,7 @@ import { useTrendingSearches } from "@/hooks/useTrendingSearches";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
 import { TabRail } from "@/components/ui/TabRail";
 import type {
+  DirectoryKind,
   GroupSearchResult,
   ProjectSearchResult,
   UserSearchResult,
@@ -59,6 +62,32 @@ const VALID_TABS: readonly TabKey[] = [
 ] as const;
 const DEFAULT_TAB: TabKey = "all";
 
+/** The kinds of page on the Explore tab, in the header search's order and words. */
+const PAGE_KINDS: ReadonlyArray<{ value: DirectoryKind; label: string; noun: string }> = [
+  { value: "validator", label: "Validators", noun: "validators" },
+  { value: "project", label: "Projects", noun: "projects" },
+  { value: "creator", label: "NFT Collections", noun: "NFT collections" },
+];
+
+/**
+ * `?type=` used to hold a page category, which pages no longer have. Links
+ * with an old value ("vaildators" is how the category was spelled) open the
+ * kind that took its place.
+ */
+const KIND_BY_OLD_CATEGORY: ReadonlyMap<string, DirectoryKind> = new Map([
+  ["vaildators", "validator"],
+  ["validators", "validator"],
+  ["chain-builder", "project"],
+  ["dapp-builder", "project"],
+  ["nft-creators", "creator"],
+]);
+
+/** The kind a `?type=` value asks for; null (every kind) for anything unknown. */
+function pageKindFrom(raw: string | null): DirectoryKind | null {
+  if (raw === null) return null;
+  return PAGE_KINDS.find((k) => k.value === raw)?.value ?? KIND_BY_OLD_CATEGORY.get(raw) ?? null;
+}
+
 interface SearchResultsPageProps {
   query: string;
 }
@@ -67,7 +96,7 @@ export function SearchResultsPage({ query }: SearchResultsPageProps) {
   const trimmed = query.trim();
   const hasQuery = trimmed.length > 0;
 
-  if (!hasQuery) return <TrendingLanding />;
+  if (!hasQuery) return <TopScoredLanding />;
   if (trimmed.length < SEARCH_MIN_LENGTH) return <TooShortTile query={trimmed} />;
   // Keyed on the query: a new search from the header box is a fresh
   // mount, so its verticals fire at once (no debounce wait) and never
@@ -102,12 +131,10 @@ function ResultsView({ query }: { query: string }) {
     });
   };
 
-  // Category filter for the Projects tab, held in the URL (`?type=`) the
-  // same way `?tab=` is. Only applied when the Projects tab is active — the
-  // All tab stays an unfiltered overview.
-  // `|| null` folds a bare `?type=` (empty value) into the All state.
-  const rawType = searchParams.get("type") || null;
-  const setType = (next: string | null): void => {
+  // Which kind of page the Explore tab shows, held in the URL (`?type=`) the
+  // same way `?tab=` is. The All tab stays an unfiltered overview.
+  const kind = tab === "projects" ? pageKindFrom(searchParams.get("type")) : null;
+  const setKind = (next: DirectoryKind | null): void => {
     const params = new URLSearchParams(searchParams.toString());
     if (next === null) {
       params.delete("type");
@@ -122,25 +149,13 @@ function ResultsView({ query }: { query: string }) {
 
   // Fire all three verticals in parallel. The currently-inactive tabs'
   // queries warm the React Query cache so tab-switch is instant.
-  // The projects query is only type-filtered while the Projects tab is
-  // active, so the All tab and the other verticals are never narrowed.
-  const projectsType = tab === "projects" && rawType !== null ? rawType : null;
-  const projects = useSearchProjects(
-    query,
-    projectsType !== null ? { type: projectsType } : {},
-  );
+  // One kind is a query of its own, so the All tab and every tab's count
+  // stay about the whole search.
+  const projects = useSearchProjects(query);
+  const ofKind = useSearchProjects(query, kind !== null ? { kind } : { enabled: false });
+  const explore = kind !== null ? ofKind : projects;
   const users = useSearchUsers(query);
   const groups = useSearchGroups(query);
-
-  // Canonical category list comes from the projects response (always the
-  // full set for a valid/absent type). A `?type=` that isn't a live
-  // category slug is treated as "All" so a stale/hand-edited link can't
-  // strand the user on an empty, unrecoverable filtered view.
-  const categories = projects.data?.categories ?? [];
-  const selectedType =
-    rawType !== null && categories.some((c) => c.slug === rawType)
-      ? rawType
-      : null;
 
   const anyLoading = projects.isLoading || users.isLoading || groups.isLoading;
 
@@ -155,15 +170,25 @@ function ResultsView({ query }: { query: string }) {
   const retryFailed = (): void => {
     for (const v of failed) void v.refetch();
   };
-  const counts = {
-    all: failed.length > 0 ? null :
-      (projects.data?.results.length ?? 0) +
-      (users.data?.results.length ?? 0) +
-      (groups.data?.results.length ?? 0),
-    projects: projects.isError ? null : projects.data?.results.length ?? 0,
-    users: users.isError ? null : users.data?.results.length ?? 0,
-    groups: groups.isError ? null : groups.data?.results.length ?? 0,
+  const found = {
+    projects: projects.data?.results.length ?? 0,
+    users: users.data?.results.length ?? 0,
+    groups: groups.data?.results.length ?? 0,
   };
+  const total = found.projects + found.users + found.groups;
+  const more = {
+    projects: mayHaveMore("projects", found.projects),
+    users: mayHaveMore("users", found.users),
+    groups: mayHaveMore("groups", found.groups),
+  };
+  const counts: Record<TabKey, TabCount | null> = {
+    all: failed.length > 0 ? null : { rows: total, more: more.projects || more.users || more.groups },
+    projects: projects.isError ? null : { rows: found.projects, more: more.projects },
+    users: users.isError ? null : { rows: found.users, more: more.users },
+    groups: groups.isError ? null : { rows: found.groups, more: more.groups },
+  };
+  // An empty tab points at the others only when they hold something.
+  const otherTabs = total > 0 ? "Try another word, or look at the other tabs." : undefined;
 
   return (
     <section>
@@ -177,21 +202,14 @@ function ResultsView({ query }: { query: string }) {
 
       <TabBar tab={tab} setTab={setTab} counts={counts} loading={anyLoading} />
 
-      {tab === "projects" && (
+      {/* No pages at all: nothing to choose from. A chosen kind keeps its way back. */}
+      {tab === "projects" && (found.projects > 0 || kind !== null) && (
         <div className="mt-6">
-          <FilterChipRow<string | null>
-            label="Category"
-            options={[
-              // Our null "All" chip is the canonical all-categories option;
-              // drop the server's empty-slug "All Types" pseudo-category so
-              // it isn't rendered as a second, redundant "all" chip.
-              { value: null, label: "All" },
-              ...categories
-                .filter((c) => c.slug !== "")
-                .map((c) => ({ value: c.slug, label: c.name })),
-            ]}
-            selected={selectedType}
-            onSelect={setType}
+          <FilterChipRow<DirectoryKind | null>
+            label="Type"
+            options={[{ value: null, label: "All" }, ...PAGE_KINDS]}
+            selected={kind}
+            onSelect={setKind}
           />
         </div>
       )}
@@ -210,6 +228,7 @@ function ResultsView({ query }: { query: string }) {
             users={users.data?.results ?? []}
             groups={groups.data?.results ?? []}
             isLoading={anyLoading}
+            more={more.projects || more.users || more.groups}
             failedNouns={failed.map((v) => v.noun)}
             onRetry={retryFailed}
           />
@@ -218,10 +237,15 @@ function ResultsView({ query }: { query: string }) {
           <SearchResultsTab
             kind="projects"
             query={query}
-            results={projects.data?.results ?? []}
-            isLoading={projects.isLoading}
-            isError={projects.isError}
-            onRetry={() => void projects.refetch()}
+            results={explore.data?.results ?? []}
+            // Another kind's rows, kept while this one loads, are not this one's.
+            isLoading={explore.isLoading || explore.isPlaceholderData}
+            isError={explore.isError}
+            onRetry={() => void explore.refetch()}
+            emptyNoun={PAGE_KINDS.find((k) => k.value === kind)?.noun ?? VERTICAL_NOUN.projects}
+            emptyHint={
+              kind !== null && found.projects > 0 ? "Try another word, or press All above." : otherTabs
+            }
           />
         )}
         {tab === "users" && (
@@ -232,6 +256,8 @@ function ResultsView({ query }: { query: string }) {
             isLoading={users.isLoading}
             isError={users.isError}
             onRetry={() => void users.refetch()}
+            emptyNoun={VERTICAL_NOUN.users}
+            emptyHint={otherTabs}
           />
         )}
         {tab === "groups" && (
@@ -242,6 +268,8 @@ function ResultsView({ query }: { query: string }) {
             isLoading={groups.isLoading}
             isError={groups.isError}
             onRetry={() => void groups.refetch()}
+            emptyNoun={VERTICAL_NOUN.groups}
+            emptyHint={otherTabs}
           />
         )}
       </div>
@@ -256,10 +284,16 @@ function ResultsView({ query }: { query: string }) {
 // doesn't flicker during the initial skeleton.
 // ─────────────────────────────────────────────────────────────────────
 
+/** Rows on a tab; `more` when the server may have cut the list off. */
+interface TabCount {
+  rows: number;
+  more: boolean;
+}
+
 interface TabBarProps {
   tab: TabKey;
   setTab: (next: TabKey) => void;
-  counts: Record<TabKey, number | null>;
+  counts: Record<TabKey, TabCount | null>;
   loading: boolean;
 }
 
@@ -314,7 +348,7 @@ function TabBar({ tab, setTab, counts, loading }: TabBarProps) {
               <span
                 className="bcc-mono ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-bcc-surface-hover px-1 text-[10px] text-bcc-text-secondary"
               >
-                {count === null ? <><span aria-hidden>—</span><span className="sr-only">results unavailable</span></> : count}
+                {count === null ? <><span aria-hidden>—</span><span className="sr-only">results unavailable</span></> : <TabCountText count={count} />}
               </span>
             )}
           </button>
@@ -322,6 +356,17 @@ function TabBar({ tab, setTab, counts, loading }: TabBarProps) {
       })}
     </nav>
     </TabRail>
+  );
+}
+
+/** "7", or "12+" (read out as "12 or more") for a list that may go on. */
+function TabCountText({ count }: { count: TabCount }) {
+  if (!count.more) return <>{count.rows}</>;
+  return (
+    <>
+      <span aria-hidden>{count.rows}+</span>
+      <span className="sr-only">{count.rows} or more</span>
+    </>
   );
 }
 
@@ -347,6 +392,8 @@ interface AllTabProps {
   users: UserSearchResult[];
   groups: GroupSearchResult[];
   isLoading: boolean;
+  /** A vertical's list may have been cut off. */
+  more: boolean;
   /** Copy nouns of the verticals that failed; empty when none did. */
   failedNouns: string[];
   /** Refetches the failed verticals. */
@@ -365,6 +412,7 @@ function AllTab({
   users,
   groups,
   isLoading,
+  more,
   failedNouns,
   onRetry,
 }: AllTabProps) {
@@ -445,34 +493,33 @@ function AllTab({
           );
         })}
       </ul>
+      {more && <MayHaveMoreLine />}
     </>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// TrendingLanding — empty-query landing state. Shows top-scored
-// projects via the trending endpoint so the page is never blank.
+// TopScoredLanding — the page without a query. The endpoint is called
+// "trending", but it lists pages by trust score, so the heading says that.
 // ─────────────────────────────────────────────────────────────────────
 
-function TrendingLanding() {
-  const trending = useTrendingSearches();
-  const results = trending.data?.results ?? [];
+function TopScoredLanding() {
+  const topScored = useTrendingSearches();
+  const results = topScored.data?.results ?? [];
 
   return (
     <section>
       <header className="border-b border-dashed border-bcc-border pb-3">
-        <p className="bcc-mono text-bcc-text-secondary">TRENDING ON THE FLOOR</p>
+        <p className="bcc-mono text-bcc-text-secondary">PAGES BY TRUST SCORE</p>
       </header>
       <div className="mt-6">
         <SearchResultsTab
           kind="projects"
-          // Empty query → EmptyTile renders the trending-landing message
-          // instead of echoing a "trending" sentinel as a user query.
           query=""
           results={results}
-          isLoading={trending.isLoading}
-          isError={trending.isError}
-          onRetry={() => void trending.refetch()}
+          isLoading={topScored.isLoading}
+          isError={topScored.isError}
+          onRetry={() => void topScored.refetch()}
         />
       </div>
     </section>
