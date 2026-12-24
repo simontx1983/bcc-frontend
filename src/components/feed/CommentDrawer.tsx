@@ -562,9 +562,11 @@ function CommentThread({
             renders its skeleton so a load-in-flight isn't confused for
             "no comments yet." */}
         {items.length > 0 && (
-          <DisabledReason id={sharingReasonId}>
-            Comment sharing is not available yet.
-          </DisabledReason>
+          <div className="mb-3">
+            <DisabledReason id={sharingReasonId}>
+              Comment sharing is not available yet.
+            </DisabledReason>
+          </div>
         )}
         <div className="flex flex-col gap-3">
           {rootNodes.map((node) => (
