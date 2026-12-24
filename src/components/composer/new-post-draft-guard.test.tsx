@@ -81,6 +81,11 @@ function type(textarea: HTMLTextAreaElement, value: string) {
 const composeDialog = () => screen.queryByRole("dialog", { name: "Compose a post" });
 const discardDialog = () => screen.queryByRole("dialog", { name: "Discard this post?" });
 
+it("the New Post dialog opens ready to type", () => {
+  const { textarea } = openComposer();
+  expect(textarea).toHaveFocus();
+});
+
 describe("New Post dialog — draft guard", () => {
   it("Esc with an empty composer closes straight away", () => {
     const { textarea } = openComposer();

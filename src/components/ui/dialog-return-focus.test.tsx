@@ -9,7 +9,7 @@
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({
@@ -53,6 +53,52 @@ function openFromTrigger() {
   fireEvent.click(trigger);
   return trigger;
 }
+
+/** A press right after the window is on the page, before the Dialog's own effect. */
+function PressedAtOnce({ children }: { children: string }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <button ref={ref} type="button">
+      {children}
+    </button>
+  );
+}
+
+describe("Dialog — where the focus goes on opening", () => {
+  it("the Close button, when nothing inside has it", () => {
+    render(<Host autofocusChild={false} />);
+    openFromTrigger();
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+  });
+
+  it("stays in a field that focuses itself", () => {
+    render(<Host autofocusChild />);
+    openFromTrigger();
+    expect(screen.getByRole("textbox", { name: "draft" })).toHaveFocus();
+  });
+
+  it("stays on a button pressed before the Dialog got to it", () => {
+    render(
+      <Dialog title="Test dialog" onClose={() => {}}>
+        <PressedAtOnce>JOIN</PressedAtOnce>
+      </Dialog>,
+    );
+    expect(screen.getByRole("button", { name: "JOIN" })).toHaveFocus();
+  });
+
+  it("moves into a second window, away from the first", () => {
+    render(
+      <Dialog title="First" onClose={() => {}}>
+        <Host autofocusChild={false} />
+      </Dialog>,
+    );
+    openFromTrigger();
+    expect(screen.getByRole("dialog", { name: "Test dialog" })).toContainElement(document.activeElement as HTMLElement);
+  });
+});
 
 describe("Dialog — focus returns to the trigger", () => {
   it("when a child focuses itself on mount", () => {
