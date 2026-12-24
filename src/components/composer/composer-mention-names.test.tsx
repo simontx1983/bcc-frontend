@@ -1,7 +1,8 @@
 /**
  * The post box shows a mention as "@" and the member's name. It showed the
  * stored token, a piece of code with a number. The post itself still carries
- * the token, because that is what notifies the member.
+ * the token, because that is what notifies the member. It holds the handle,
+ * not the name.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -70,7 +71,7 @@ describe("a mention in the post box", () => {
 
     type("for the gate");
     fireEvent.click(post());
-    expect(sent()).toBe("Thanks @peepso_user_42(Mara Quinn) for the gate");
+    expect(sent()).toBe("Thanks @peepso_user_42(mara) for the gate");
   });
 
   it("Enter in the list picks too", () => {
@@ -116,11 +117,11 @@ describe("a mention in the post box", () => {
     change(0, 0, "@b");
     pick(/Bo/);
     fireEvent.click(post());
-    expect(sent()).toBe("@peepso_user_43(Bo)  and @peepso_user_42(Mara Quinn)");
+    expect(sent()).toBe("@peepso_user_43(bo)  and @peepso_user_42(mara)");
   });
 
   it("the counter and the limit still count the token, as the server does", () => {
-    const token = "@peepso_user_42(Mara Quinn) ";
+    const token = "@peepso_user_42(mara) ";
     type("@ma");
     pick(/Mara Quinn/);
     expect(screen.getByText(new RegExp(`^${token.length} / ${STATUS_POST_MAX_LENGTH}`))).toBeInTheDocument();
@@ -150,7 +151,7 @@ describe("a mention in the post box", () => {
     expect(box()).toHaveValue("");
     change(0, 0, value);
     fireEvent.click(post());
-    expect(sent()).toBe("Hi @peepso_user_42(Mara Quinn)");
+    expect(sent()).toBe("Hi @peepso_user_42(mara)");
   });
 
   it("the box has the focus again after a pick, and typing on clears an error", () => {

@@ -4225,19 +4225,21 @@ export const MENTIONS_PER_POST_MAX = 10;
  *
  * Source of truth: `peepso/classes/tags.php` `get_tag_template`.
  *
- * The name goes in without round brackets: every parser ends the token at the
- * first ")", so the rest of "Jane (CEO) Doe" would stay in the text. Only the
- * id says who is meant (notification and overlay), and the overlay brings the
- * full name back. The name can't be empty either, or the token isn't read.
+ * The handle goes in, not the display name. Only the id says who is meant
+ * (notification and overlay), and the overlay brings today's name.
+ *
+ * Round brackets are taken out, because every parser ends the token at the
+ * first ")". It can't be empty either, or the token isn't read.
  */
-export function buildMentionToken(userId: number, displayName: string): string {
-  const name = displayName.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+export function buildMentionToken(userId: number, handle: string): string {
+  const name = handle.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
   return `@peepso_user_${userId}(${name || `member-${userId}`})`;
 }
 
 /**
  * Reads those tokens: every one in a text, as PeepSo's parser finds them
- * (peepso/classes/tags.php). Captures the user id and the name literal.
+ * (peepso/classes/tags.php). Captures the user id and what stands in the
+ * brackets: a handle, or a name in older posts.
  */
 export const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
