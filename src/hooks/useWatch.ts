@@ -14,6 +14,10 @@
  * recovers from races where a 429 fires AFTER the row was written).
  * Any active `useWatching()` consumer refetches automatically.
  *
+ * On SUCCESS both also mark Home's three tabs for a fresh read: who the
+ * viewer watches decides what is in them, and useFeed keeps them for ten
+ * minutes. A refused toggle changes nothing there, so it reads nothing.
+ *
  * No in-mutation optimistic update — the consumer applies its own
  * optimistic state because the FOLLOW_ID it needs back for unwatch only
  * exists after the server responds. The wizard's `useWizardPulls`
@@ -28,11 +32,13 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import { watchCard, unwatchCard, type WatchCardRequest } from "@/lib/api/watching-endpoints";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
 import { FOLLOW_COPY } from "@/lib/copy";
 import type {
   BccApiError,
   CardKind,
+  FeedScope,
   ViewerWatch,
   WatchingFollowSource,
   WatchCardResponse,
@@ -123,6 +129,18 @@ export function patchViewerWatchInCache(
   }
 }
 
+const HOME_TABS: readonly FeedScope[] = ["for_you", "following", "signals"];
+
+/**
+ * The tabs by name, not the whole `["feed"]` root: a tag, a validator page
+ * and the Discover panel don't depend on who the viewer watches.
+ */
+function refreshHomeTabs(queryClient: QueryClient): void {
+  for (const scope of HOME_TABS) {
+    void queryClient.invalidateQueries({ queryKey: [...FEED_QUERY_KEY_ROOT, scope] });
+  }
+}
+
 export function useWatchMutation() {
   const queryClient = useQueryClient();
   return useMutation<WatchCardResponse, BccApiError, WatchCardRequest>({
@@ -132,6 +150,7 @@ export function useWatchMutation() {
         follow_id: res.item.follow_id,
         source: res.item.follow_source ?? "peepso",
       });
+      refreshHomeTabs(queryClient);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
@@ -161,6 +180,7 @@ export function useUnwatchMutation() {
       if (input.target !== undefined) {
         patchViewerWatchInCache(queryClient, input.target.card_kind, input.target.id, null);
       }
+      refreshHomeTabs(queryClient);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
