@@ -12,7 +12,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
@@ -116,6 +116,21 @@ describe("while the request is in flight", () => {
   });
 });
 
+describe("after a success", () => {
+  it("a press while the window is still open sends nothing", () => {
+    const onConfirm = vi.fn();
+    const at = (pending: boolean) => (
+      <ConfirmDialog title="T" body="B" confirmLabel="Remove photo" cancelLabel="Keep photo" pending={pending} onConfirm={onConfirm} onCancel={() => {}} />
+    );
+    const { rerender } = render(at(false));
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    rerender(at(true));
+    rerender(at(false));
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("after a failure", () => {
   it("stays open, announces the reason, and offers a retry", () => {
     renderDialog({ errorMessage: "Couldn't remove it. Your image hasn't changed." });
@@ -151,13 +166,9 @@ describe("after a failure", () => {
 });
 
 /**
- * The caller's half of the latch (F-317 C1 review). The one-shot latch
- * re-arms when `errorMessage` goes from empty to set. A caller that clears
- * its error as each retry starts gives it that edge on every failure, even
- * when the copy is identical. A caller that leaves the old message up gives
- * none: React bails on an identical setState, so `failed` never changes,
- * and the third press is silently refused. HolderLeaveConfirm and
- * HallMembershipControls clear first; this pins why that matters.
+ * The latch re-arms when a failed request has ended (F-317 C1 review,
+ * E-283). It needs no edge on `errorMessage`: a caller that leaves the old
+ * message up while it retries gets its next attempt too.
  */
 describe("retrying after the same failure twice", () => {
   const SAME = "Couldn't remove it. Your image hasn't changed.";
@@ -208,7 +219,116 @@ describe("retrying after the same failure twice", () => {
     expect(attemptThreeTimes(true)).toBe(3);
   });
 
-  it("control: a caller that leaves the identical message up has the third press refused", () => {
-    expect(attemptThreeTimes(false)).toBe(2);
+  it("a caller that leaves the identical message up gets it too", () => {
+    expect(attemptThreeTimes(false)).toBe(3);
+  });
+});
+
+/**
+ * E-283. `pending` turns true only some time after the press, as with a real
+ * mutation. The failure's words arrive with the end of the request, or
+ * (`wordsFirst`) some time before it. No act(): it would run React's late
+ * effects early and hide the gap between what is on screen and what the
+ * dialog accepts.
+ */
+describe("one press, one request, from the first paint of each label", () => {
+  const reactGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
+  let before: boolean | undefined;
+  let running = 0;
+  let sent = 0;
+  let mostAtOnce = 0;
+
+  beforeEach(() => {
+    before = reactGlobal.IS_REACT_ACT_ENVIRONMENT;
+    reactGlobal.IS_REACT_ACT_ENVIRONMENT = false;
+    running = sent = mostAtOnce = 0;
+  });
+  afterEach(() => {
+    reactGlobal.IS_REACT_ACT_ENVIRONMENT = before;
+  });
+
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function SlowCaller({ clearOnRetry = true, wordsFirst = false }: { clearOnRetry?: boolean; wordsFirst?: boolean }) {
+    const [error, setError] = useState<string | null>(null);
+    const [pending, setPending] = useState(false);
+    const send = async () => {
+      sent += 1;
+      running += 1;
+      mostAtOnce = Math.max(mostAtOnce, running);
+      if (clearOnRetry) setError(null);
+      await pause(20);
+      setPending(true);
+      await pause(20);
+      setError("Couldn't remove it.");
+      if (wordsFirst) await pause(20);
+      running -= 1;
+      setPending(false);
+    };
+    return (
+      <ConfirmDialog
+        title="Remove your avatar?"
+        body="Your profile will show your initial instead."
+        confirmLabel="Remove photo"
+        cancelLabel="Keep photo"
+        retryLabel="Try again"
+        errorMessage={error}
+        pending={pending}
+        onConfirm={() => void send()}
+        onCancel={() => {}}
+      />
+    );
+  }
+
+  const button = (name: string) => screen.queryByRole<HTMLButtonElement>("button", { name });
+
+  /** Presses `name` the moment it is on screen and enabled, before anything else runs. */
+  function pressOnSight(name: string, times: number): Promise<void> {
+    return new Promise((resolve) => {
+      const look = () => {
+        const target = button(name);
+        if (target === null || target.disabled) return;
+        observer.disconnect();
+        for (let i = 0; i < times; i += 1) target.click();
+        resolve();
+      };
+      const observer = new MutationObserver(look);
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+  }
+
+  it("Try again pressed the moment it appears is sent", async () => {
+    render(<SlowCaller />);
+    const pressed = pressOnSight("Try again", 1);
+    button("Remove photo")!.click();
+    await pressed;
+    expect(sent).toBe(2);
+  });
+
+  it("a double press sends one request, on the first try and on Try again", async () => {
+    render(<SlowCaller />);
+    const pressed = pressOnSight("Try again", 2);
+    button("Remove photo")!.click();
+    button("Remove photo")!.click();
+    expect(sent).toBe(1);
+    await pressed;
+    expect(sent).toBe(2);
+    await pause(100);
+    expect(sent).toBe(2);
+  });
+
+  it.each([
+    { clearOnRetry: true, wordsFirst: false },
+    { clearOnRetry: true, wordsFirst: true },
+    { clearOnRetry: false, wordsFirst: false },
+    { clearOnRetry: false, wordsFirst: true },
+  ])("never sends while a request is running, however often it is pressed: %o", async (caller) => {
+    render(<SlowCaller {...caller} />);
+    for (let i = 0; i < 80; i += 1) {
+      (button("Remove photo") ?? button("Try again") ?? button("Working…"))!.click();
+      await pause(3);
+    }
+    expect(sent).toBeGreaterThan(2);
+    expect(mostAtOnce).toBe(1);
   });
 });

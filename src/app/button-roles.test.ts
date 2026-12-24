@@ -523,7 +523,9 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
   // Not an action: a conversation's list row (its unread fill marks the row).
   "src/components/messages/ConversationList.tsx": 1,
-  "src/components/notifications/NotificationsPanel.tsx": 1,
+  // Not an action: a notification's row, a link or, when its post is gone, a
+  // button (its unread fill marks the row).
+  "src/components/notifications/NotificationsPanel.tsx": 2,
   "src/components/onchain/NftPickerModal.tsx": 2,
   "src/components/onchain/NftShowcaseSettings.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,

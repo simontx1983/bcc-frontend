@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * LongFormOffer — the over-limit status post → blog draft handoff.
+ * LongFormOffer — the over-limit status post → article draft handoff.
  *
  * Renders only once the post passes STATUS_POST_MAX_LENGTH, under the
  * character counter of both status composers (the inline Floor composer
@@ -140,10 +140,10 @@ export function LongFormOffer({
           className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] text-bcc-text underline underline-offset-2 hover:no-underline disabled:cursor-not-allowed disabled:opacity-50"
         >
           {moving ? (
-            "Moving to a blog post…"
+            "Moving to an article…"
           ) : (
             <>
-              Turn it into a blog post<span aria-hidden="true">&nbsp;→</span>
+              Turn it into an article<span aria-hidden="true">&nbsp;→</span>
             </>
           )}
         </button>

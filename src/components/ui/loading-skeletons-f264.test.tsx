@@ -75,6 +75,6 @@ describe("first-load skeletons", () => {
 
   it("a member's blog list", () => {
     render(<UserBlogList handle="anvil" />);
-    expectSkeleton("Loading posts…");
+    expectSkeleton("Loading articles…");
   });
 });

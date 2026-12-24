@@ -114,7 +114,7 @@ const note = (id: number) => ({
   created_at: "2026-10-01T12:00:00Z",
   read: true,
   actor: { id: 1000 + id, handle: "m" + id, display_name: "M" + id, avatar_url: "" },
-  link: null,
+  link: "/post/501",
 });
 
 beforeEach(() => {

@@ -25,7 +25,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useAccountActivity } from "@/hooks/useAccount";
 import type { AccountActivityItem } from "@/lib/api/types";
-import { formatRelativeTime } from "@/lib/format";
+import { formatRelativeTime, serverTimeToIso } from "@/lib/format";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 /**
@@ -205,7 +205,7 @@ function ActivityRow({ item }: { item: AccountActivityItem }) {
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-bcc-border py-3 last:border-b-0">
       <span className="bcc-stencil text-bcc-text">{label}</span>
       <div className="bcc-mono flex flex-wrap items-baseline gap-x-2 text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-        <time dateTime={toIsoDateTime(item.created_at)}>
+        <time dateTime={serverTimeToIso(item.created_at)}>
           {formatRelativeTime(item.created_at)}
         </time>
         {ip !== "" && (
@@ -217,17 +217,4 @@ function ActivityRow({ item }: { item: AccountActivityItem }) {
       </div>
     </li>
   );
-}
-
-/**
- * Normalize MySQL UTC datetime (`YYYY-MM-DD HH:MM:SS`) to ISO so the
- * `dateTime` attribute is HTML-spec-conforming. Mirrors the helper in
- * EndorsementsGivenView (kept local — single line, no shared utility
- * to import). `formatRelativeTime` already normalizes the human-
- * readable label internally.
- */
-function toIsoDateTime(input: string): string {
-  return input.includes("T") || input.includes("Z")
-    ? input
-    : input.replace(" ", "T") + "Z";
 }

@@ -114,7 +114,7 @@ function FootprintCard({ counts }: { counts: MemberCounts }) {
   const rows: ReadonlyArray<{ label: string; value: number }> = [
     { label: "REVIEWS WRITTEN", value: counts.reviews_written },
     { label: "DISPUTES SIGNED", value: counts.disputes_signed },
-    { label: "BLOG POSTS", value: counts.blog_posts_written },
+    { label: "ARTICLES", value: counts.blog_posts_written },
     { label: "SOLIDS RECEIVED", value: counts.solids_received },
   ];
   return (

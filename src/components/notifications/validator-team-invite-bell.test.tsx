@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
-const push = vi.fn();
 const onNavigate = vi.fn();
 const markRead = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -40,7 +39,6 @@ vi.mock("@/hooks/useNotifications", () => ({
   useUnreadCount: () => ({ data: { unread_count: 0 } }),
   useMarkReadMutation: () => markRead,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
@@ -66,7 +64,6 @@ function invite(extra: Record<string, unknown> = {}) {
 const renderPanel = () => render(<NotificationsPanel enabled open onNavigate={onNavigate} />);
 
 beforeEach(() => {
-  push.mockReset();
   onNavigate.mockReset();
   markRead.mutate.mockReset();
   state.items = [];
@@ -79,25 +76,24 @@ describe("a validator team invitation in the bell", () => {
     renderPanel();
     // The accessible name is "Unread:", the sentence, then the relative time.
     expect(
-      screen.getByRole("button", { name: (name) => name.startsWith(`Unread: ${MESSAGE}`) }),
+      screen.getByRole("link", { name: (name) => name.startsWith(`Unread: ${MESSAGE}`) }),
     ).toBeInTheDocument();
   });
 
   it("a click marks it read and opens the validator pages", () => {
     state.items = [invite()];
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /invited you to join the team/ }));
+    const row = screen.getByRole("link", { name: /invited you to join the team/ });
+    expect(row).toHaveAttribute("href", "/me/validator-pages");
+    fireEvent.click(row);
     expect(markRead.mutate).toHaveBeenCalledWith(71);
-    expect(push).toHaveBeenCalledWith("/me/validator-pages");
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
   it("opens whatever link the server sent, not a link of its own", () => {
     state.items = [invite({ link: "/me/team-invites" })];
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /invited you to join the team/ }));
-    expect(push).toHaveBeenCalledWith("/me/team-invites");
-    expect(push).not.toHaveBeenCalledWith("/me/validator-pages");
+    expect(screen.getByRole("link", { name: /invited you to join the team/ })).toHaveAttribute("href", "/me/team-invites");
   });
 
   it("a staff invitation, sent from the system sender, renders the same way", () => {
@@ -109,7 +105,7 @@ describe("a validator team invitation in the bell", () => {
     ];
     renderPanel();
     expect(
-      screen.getByRole("button", { name: /^Unread: BCC staff invited you to join the team of Example Validator as an administrator\./ }),
+      screen.getByRole("link", { name: /^Unread: BCC staff invited you to join the team of Example Validator as an administrator\./ }),
     ).toBeInTheDocument();
   });
 });
