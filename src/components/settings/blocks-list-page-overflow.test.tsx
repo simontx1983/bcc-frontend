@@ -69,6 +69,9 @@ vi.mock("@/hooks/useBlocks", () => ({
 
 import { BlocksList } from "@/components/settings/BlocksList";
 
+// jsdom has no scrolling.
+Element.prototype.scrollIntoView = vi.fn();
+
 afterEach(() => {
   cleanup();
 });

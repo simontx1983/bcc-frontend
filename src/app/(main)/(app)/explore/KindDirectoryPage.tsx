@@ -1,18 +1,16 @@
 "use client";
 
 /**
- * Explore ▸ Projects (/explore/projects) and Explore ▸ NFT Collections
- * (/explore/creators) — the §G1/§G2 browse surface, one kind per route.
+ * Explore ▸ Projects (/explore/projects) — the §G1/§G2 browse surface.
  *
  * This is the former /directory page, moved (Site Structure A). The kind
  * used to be a filter chip; now the route fixes it (a `kind` prop), so it
  * is never read from or written to the URL. Old /directory?kind=… links
  * forward to the matching tab (src/lib/route-moves.ts). The validator
  * kind has its own page (/explore/validators) because it carries extra
- * on-chain filters. NFT Collections is this page's Collections view; its
- * Groups view (/explore/creators/groups) is a group list
- * (ExploreGroupListPage), and the two link to each other
- * (NftCollectionsViews).
+ * on-chain filters, and NFT Collections (/explore/creators) is a group
+ * list (ExploreGroupListPage): the page of a collection is its holders'
+ * community.
  *
  * Composes <DirectoryFilters> + <DirectoryGrid> on top of the
  * useDirectory hook. URL searchParams are the single source of truth
@@ -63,10 +61,9 @@ import type {
 } from "@/lib/api/types";
 
 import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
-import { NftCollectionsViews } from "./NftCollectionsViews";
 
-/** The kinds this page serves; validators have their own page (/explore/validators). */
-export type ExploreKind = Extract<DirectoryKind, "project" | "creator">;
+/** The kind this page serves; validators and NFT collections have their own pages. */
+export type ExploreKind = Extract<DirectoryKind, "project">;
 
 const KIND_PAGE: Record<ExploreKind, { path: string; label: string; resultsHeading: string }> = {
   project: {
@@ -74,11 +71,17 @@ const KIND_PAGE: Record<ExploreKind, { path: string; label: string; resultsHeadi
     label: "FILE INDEX \u00a0//\u00a0 ALL PROJECTS",
     resultsHeading: "Project results",
   },
-  creator: {
-    path: "/explore/creators",
-    label: "FILE INDEX \u00a0//\u00a0 ALL NFT COLLECTIONS",
-    resultsHeading: "NFT collection results",
-  },
+};
+
+const PROJECTS_EMPTY = {
+  label: "NO PROJECTS",
+  title: "No projects yet.",
+  body: "Projects show up here once they have a page on BCC.",
+};
+const PROJECTS_NO_MATCH = {
+  label: "NO MATCHES",
+  title: "No projects match.",
+  body: "Try a different name or clear the filters.",
 };
 
 const VALID_TIERS = new Set<DirectoryTier>(["elite", "trusted", "neutral", "caution", "risky"]);
@@ -94,6 +97,11 @@ function defaultFilters(kind: ExploreKind): Filters {
     goodStandingOnly: false,
     chain: null,
   };
+}
+
+/** A filter that can hide projects is on. The sort order hides none. */
+function isNarrowed({ tier, q, goodStandingOnly }: Filters): boolean {
+  return tier !== null || q !== "" || goodStandingOnly;
 }
 
 function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
@@ -157,7 +165,9 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
   return (
     <div className="bcc-page-wide pb-24">
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={page.label} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={page.label} />
+      </div>
 
       <SectionHeader
         eyebrow={EXPLORE_SECTION.eyebrow}
@@ -166,8 +176,6 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
       />
 
       <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} phoneMenu />
-
-      {kind === "creator" && <NftCollectionsViews current="/explore/creators" />}
 
       <ActiveFiltersStrip filters={filters} onChange={handleChange} onClearAll={handleClearAll} />
 
@@ -178,7 +186,7 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
         <section aria-labelledby="explore-results-heading">
           <h2 id="explore-results-heading" className="sr-only">{page.resultsHeading}</h2>
-          <DirectoryResults filters={filtersFromUrl} />
+          <DirectoryResults filters={filtersFromUrl} empty={isNarrowed(filtersFromUrl) ? PROJECTS_NO_MATCH : PROJECTS_EMPTY} />
         </section>
       </div>
     </div>

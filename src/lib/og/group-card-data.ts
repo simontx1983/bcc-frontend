@@ -28,7 +28,8 @@
  * member/entity card output is therefore byte-identical — no shape change.
  */
 
-import { fileLine, GROUP_FILE_STATUS } from "@/lib/format/file-rail";
+import { nftCollectionName } from "@/lib/communities/nft-collection";
+import { fileLine, groupFileStatus } from "@/lib/format/file-rail";
 import { deriveInitials } from "@/lib/format/initials";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import type { OgCardData } from "@/lib/og/card-image";
@@ -64,8 +65,9 @@ function railLabelForType(type: GroupDetailResponse["type"]): string {
  */
 export function groupCardData(group: GroupDetailResponse): OgCardData {
   const railLabel = railLabelForType(group.type);
+  const name = group.type === "nft" ? nftCollectionName(group.name) : group.name;
 
-  const initials = deriveInitials(group.name, group.slug) || "##";
+  const initials = deriveInitials(name, group.slug) || "##";
 
   // Chip order: member count (neutral) → on-chain verification (accent,
   // server label verbatim) → optional chain tag (neutral). The member
@@ -86,7 +88,7 @@ export function groupCardData(group: GroupDetailResponse): OgCardData {
 
   return {
     railLabel,
-    name: group.name,
+    name,
     // Groups have no @handle — empty string suppresses the @ line in the
     // shared renderer. Secondary identity lives in the chip row above.
     handle: "",
@@ -94,6 +96,6 @@ export function groupCardData(group: GroupDetailResponse): OgCardData {
     initials,
     chips,
     tagline: `${railLabel} · ON THE FLOOR`,
-    fileLine: fileLine(group.id, GROUP_FILE_STATUS[group.privacy]),
+    fileLine: fileLine(group.id, groupFileStatus(group)),
   };
 }

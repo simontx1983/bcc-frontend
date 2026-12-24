@@ -11,6 +11,7 @@
  */
 
 import type { FeedItem } from "@/lib/api/types";
+import { readMentions, textWithMentions } from "@/lib/format/stored-text";
 
 export const POST_KIND_LABELS: Record<string, string> = {
   status:        "POSTED",
@@ -134,6 +135,20 @@ export function deriveBodySummary(item: FeedItem): string {
 
   // Unknown kind — render any text field the server provided, else empty.
   return readString(body, "text") ?? readString(body, "summary") ?? "";
+}
+
+/**
+ * A post's words as one plain string, for a small preview that can't hold
+ * links: each mention is "@" and the member's name, never the stored token.
+ * The feed and the post page render the same text with links instead
+ * (`renderTextWithMentions`).
+ */
+export function postPreviewText(item: FeedItem): string {
+  const { body } = item;
+  const words =
+    deriveBodySummary(item) ||
+    (readString(body, "text") ?? readString(body, "excerpt") ?? readString(body, "caption") ?? "");
+  return textWithMentions(words, readMentions(body)).trim();
 }
 
 export function readString(body: Record<string, unknown>, key: string): string | null {

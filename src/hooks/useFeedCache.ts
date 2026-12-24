@@ -13,7 +13,7 @@
  *      feed_id, and its detail cache (restorable on error)
  *   2. patchFeedItem → mutate the matching item's `reactions` block in
  *      place
- *   3. restoreFeed   → roll back on error
+ *   3. restoreFeed   → put that one item back on error
  *
  * Cache scope: all `["feed", ...]` infinite queries are scanned. The
  * viewer probably has at most 2-3 active at a time (different scope
@@ -45,6 +45,7 @@ import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
+import { writeFeedListKeepingAge } from "@/hooks/writeFeedListKeepingAge";
 import type {
   ColdStartResponse,
   FeedItem,
@@ -96,8 +97,8 @@ type CachedFeedData = InfiniteData<FeedResponse> | ColdStartResponse;
 /**
  * Rewrite the posts of every cached feed list under `roots`, page by page,
  * and the cold-start entry's `hot_posts` when a root covers it. Anything
- * else under those roots is left exactly as it is: the updater returns
- * `undefined`, and React Query leaves an entry untouched then.
+ * else under those roots, and a list `mapItems` changes nothing in, is left
+ * exactly as it is. `mapItems` returns the same array for "no change".
  */
 function mapCachedFeedItems(
   queryClient: QueryClient,
@@ -105,19 +106,30 @@ function mapCachedFeedItems(
   mapItems: (items: FeedItem[]) => FeedItem[]
 ): void {
   for (const root of roots) {
-    queryClient.setQueriesData<CachedFeedData>({ queryKey: root }, (oldData) => {
-      if (isInfiniteFeedData(oldData)) {
-        return {
-          ...oldData,
-          pages: oldData.pages.map((page) => ({ ...page, items: mapItems(page.items) })),
-        };
-      }
-      if (isColdStartData(oldData)) {
-        return { ...oldData, hot_posts: mapItems(oldData.hot_posts) };
-      }
-      return undefined;
-    });
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: root })) {
+      const next = withMappedItems(query.state.data, mapItems);
+      if (next !== undefined) writeFeedListKeepingAge(queryClient, query, next);
+    }
   }
+}
+
+/** The entry with its posts mapped, or `undefined` when there is nothing to write. */
+function withMappedItems(
+  data: unknown,
+  mapItems: (items: FeedItem[]) => FeedItem[]
+): CachedFeedData | undefined {
+  if (isInfiniteFeedData(data)) {
+    const pages = data.pages.map((page) => {
+      const items = mapItems(page.items);
+      return items === page.items ? page : { ...page, items };
+    });
+    return pages.some((page, i) => page !== data.pages[i]) ? { ...data, pages } : undefined;
+  }
+  if (isColdStartData(data)) {
+    const hotPosts = mapItems(data.hot_posts);
+    return hotPosts === data.hot_posts ? undefined : { ...data, hot_posts: hotPosts };
+  }
+  return undefined;
 }
 
 /**
@@ -133,11 +145,15 @@ export function updateFeedItemInLists(
   update: (item: FeedItem) => FeedItem
 ): void {
   mapCachedFeedItems(queryClient, roots, (items) =>
-    items.map((item) => (item.id === feedId ? update(item) : item))
+    items.some((item) => item.id === feedId)
+      ? items.map((item) => (item.id === feedId ? update(item) : item))
+      : items
   );
 }
 
 export interface SetMutationContext {
+  /** The post the mutation changes. */
+  feedId: string;
   /** Snapshot of every feed page we touched, keyed by query key (JSON). */
   snapshots: Array<{ queryKey: readonly unknown[]; data: CachedFeedData | undefined }>;
   /**
@@ -167,10 +183,7 @@ export function snapshotFeed(
       queryKey: root,
     });
     for (const [key, data] of queries) {
-      const holdsTarget = isInfiniteFeedData(data)
-        ? containsFeedId(data, feedId)
-        : isColdStartData(data) && data.hot_posts.some((item) => item.id === feedId);
-      if (holdsTarget) {
+      if (cachedItems(data).some((item) => item.id === feedId)) {
         snapshots.push({ queryKey: key, data });
       }
     }
@@ -178,18 +191,29 @@ export function snapshotFeed(
 
   const singleKey = FEED_ITEM_QUERY_KEY(feedId);
   return {
+    feedId,
     snapshots,
     single: { queryKey: singleKey, data: queryClient.getQueryData<FeedItem>(singleKey) },
   };
 }
 
+/**
+ * Put the target post back as it was, in each list that still holds it.
+ * Only that post, never the whole snapshot: the answer can arrive after the
+ * list was emptied or read again (a block does both), and writing the old
+ * list back would undo that.
+ */
 export function restoreFeed(
   queryClient: QueryClient,
   context: SetMutationContext | undefined
 ): void {
   if (context === undefined) return;
+  const { feedId } = context;
   for (const { queryKey, data } of context.snapshots) {
-    queryClient.setQueryData(queryKey, data);
+    const before = cachedItems(data).find((item) => item.id === feedId);
+    if (before !== undefined) {
+      updateFeedItemInLists(queryClient, [queryKey], feedId, () => before);
+    }
   }
   queryClient.setQueryData(context.single.queryKey, context.single.data);
 }
@@ -234,16 +258,13 @@ const FEED_LISTING_ROOTS = [...FEED_PAGE_ROOTS, USER_ACTIVITY_QUERY_KEY_ROOT] as
  */
 export function removeFeedItem(queryClient: QueryClient, feedId: string): void {
   mapCachedFeedItems(queryClient, FEED_LISTING_ROOTS, (items) =>
-    items.filter((item) => item.id !== feedId)
+    items.some((item) => item.id === feedId) ? items.filter((item) => item.id !== feedId) : items
   );
   queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
 }
 
-function containsFeedId(data: InfiniteData<FeedResponse>, feedId: string): boolean {
-  for (const page of data.pages) {
-    for (const item of page.items) {
-      if (item.id === feedId) return true;
-    }
-  }
-  return false;
+/** The posts in one cached entry; none for a shape the walkers leave alone. */
+function cachedItems(data: unknown): FeedItem[] {
+  if (isInfiniteFeedData(data)) return data.pages.flatMap((page) => page.items);
+  return isColdStartData(data) ? data.hot_posts : [];
 }

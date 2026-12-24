@@ -9,11 +9,30 @@ import type { ReactNode } from "react";
 
 import { humanizeCode } from "@/lib/api/errors";
 
+/** What a list's count counts, in the count's own capitals, and the results' heading for screen readers. */
+export interface CountedNoun {
+  one: string;
+  many: string;
+  results: string;
+}
+
+export const COMMUNITIES_COUNTED: CountedNoun = { one: "COMMUNITY", many: "COMMUNITIES", results: "Community results" };
+
 /**
  * Below the filters, so picking a type never moves the chips: what the
  * type is (`lede`), then how many match. Nothing when there's neither.
  */
-export function CommunitiesResultSummary({ lede, total, q }: { lede: ReactNode; total: number | undefined; q: string }) {
+export function CommunitiesResultSummary({
+  lede,
+  total,
+  q,
+  counted: noun = COMMUNITIES_COUNTED,
+}: {
+  lede: ReactNode;
+  total: number | undefined;
+  q: string;
+  counted?: CountedNoun | undefined;
+}) {
   const counted = total !== undefined && total > 0;
   if (lede === null && !counted) return null;
   return (
@@ -23,7 +42,7 @@ export function CommunitiesResultSummary({ lede, total, q }: { lede: ReactNode; 
         // break-words: a long query with no spaces, from a pasted link,
         // wraps instead of running off a phone's screen.
         <p className="bcc-mono break-words text-bcc-text-secondary">
-          {total.toLocaleString()} {total === 1 ? "COMMUNITY" : "COMMUNITIES"}
+          {total.toLocaleString()} {total === 1 ? noun.one : noun.many}
           {q !== "" && ` MATCHING "${q.toUpperCase()}"`}
         </p>
       )}

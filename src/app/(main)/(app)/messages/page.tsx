@@ -26,6 +26,7 @@ import { useQueuedMessages } from "@/hooks/useQueuedMessages";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 
 const PER_PAGE = 20;
@@ -58,6 +59,12 @@ function MessagesPageContent() {
     perPage: PER_PAGE,
     enabled: isAuthed && activeTab === "queued",
   });
+
+  // A list that was read stays when refreshing it fails; the failure goes
+  // under it. When the server refuses the read, the data is gone
+  // (`lib/messages/refused-read`).
+  const inbox = query.data;
+  const queued = queuedQuery.data;
 
   // Two independent retention slots — the tabs are separate queries and
   // their failures must not affect one another. Each holds its own last
@@ -143,8 +150,15 @@ function MessagesPageContent() {
   const queuedTotalPages =
     queuedQuery.data?.pagination.total_pages ?? lastQueuedPages;
 
+  // One for both tabs: only one of them is on screen.
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(
+    urlPage,
+    activeTab === "queued" ? !queuedQuery.isPending : !query.isPending,
+  );
+
   // Pagination is per-tab; switching tabs resets to page 1.
   const goToPage = (next: number) => {
+    pageTurned();
     const params = new URLSearchParams();
     if (activeTab === "queued") params.set("tab", "queued");
     if (next > 1) params.set("page", String(next));
@@ -186,7 +200,7 @@ function MessagesPageContent() {
         {isAuthed && <TabBar active={activeTab} />}
 
         {isAuthed && activeTab === "messages" && (
-          <div className="mt-6">
+          <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-6`}>
             {query.isPending && (
               <div aria-busy="true" className="flex flex-col gap-2">
                 <p className="sr-only">Loading conversations…</p>
@@ -194,24 +208,21 @@ function MessagesPageContent() {
               </div>
             )}
 
-            {query.isError && (
-              <>
-                <div className="bcc-panel p-6">
-                  <LoadFailure
-                    message={inboxFailureCopy}
-                    {...(isPermissionDenial(query.error)
-                      ? {}
-                      : { onRetry: () => void query.refetch() })}
-                  />
-                </div>
-
-              </>
-            )}
-
             {query.isSuccess && query.data.items.length === 0 && <InboxEmpty />}
 
-            {query.isSuccess && query.data.items.length > 0 && (
-              <ConversationList items={query.data.items} />
+            {inbox !== undefined && inbox.items.length > 0 && (
+              <ConversationList items={inbox.items} />
+            )}
+
+            {query.isError && (
+              <div className={inbox !== undefined ? "mt-4" : "bcc-panel p-6"}>
+                <LoadFailure
+                  message={inboxFailureCopy}
+                  {...(isPermissionDenial(query.error)
+                    ? {}
+                    : { onRetry: () => void query.refetch() })}
+                />
+              </div>
             )}
 
             {/* ONE pager, rendered OUTSIDE every state branch.
@@ -239,7 +250,7 @@ function MessagesPageContent() {
         )}
 
         {isAuthed && activeTab === "queued" && (
-          <div className="mt-6">
+          <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-6`}>
             {queuedQuery.isPending && (
               <div aria-busy="true" className="flex flex-col gap-2">
                 <p className="sr-only">Loading queued messages…</p>
@@ -247,30 +258,27 @@ function MessagesPageContent() {
               </div>
             )}
 
-            {queuedQuery.isError && (
-              <>
-                <div className="bcc-panel p-6">
-                  <LoadFailure
-                    message={queuedFailureCopy}
-                    {...(isPermissionDenial(queuedQuery.error)
-                      ? {}
-                      : { onRetry: () => void queuedQuery.refetch() })}
-                  />
-                </div>
-
-              </>
-            )}
-
             {queuedQuery.isSuccess && queuedQuery.data.items.length === 0 && <QueuedEmpty />}
 
-            {queuedQuery.isSuccess && queuedQuery.data.items.length > 0 && (
+            {queued !== undefined && queued.items.length > 0 && (
               <>
                 <p className="bcc-mono mb-4 text-[11px] leading-relaxed tracking-[0.14em] text-bcc-text-secondary">
                   Messages you&apos;ve sent to validators that haven&apos;t been claimed
                   yet. Each is delivered to the operator the moment they claim the page.
                 </p>
-                <QueuedMessagesList items={queuedQuery.data.items} />
+                <QueuedMessagesList items={queued.items} />
               </>
+            )}
+
+            {queuedQuery.isError && (
+              <div className={queued !== undefined ? "mt-4" : "bcc-panel p-6"}>
+                <LoadFailure
+                  message={queuedFailureCopy}
+                  {...(isPermissionDenial(queuedQuery.error)
+                    ? {}
+                    : { onRetry: () => void queuedQuery.refetch() })}
+                />
+              </div>
             )}
 
             {/* One pager, outside the branches — see the inbox tab. */}

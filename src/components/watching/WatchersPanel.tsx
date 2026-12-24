@@ -34,6 +34,7 @@ import { useEffect, useState } from "react";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
 import { PagerNav } from "@/components/ui/PagerNav";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { FOLLOWS_DEFAULT_LIMIT, useUserFollowers } from "@/hooks/useUserActivity";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -86,15 +87,18 @@ export function WatchersPanel({
   // floors at 1 which is below any page that passes the guard), so it
   // strictly decreases and terminates at 1.
   const total = query.data?.pagination.total;
+  const overflow = query.isSuccess && items.length === 0 && page > 1;
   useEffect(() => {
-    if (query.isSuccess && items.length === 0 && page > 1) {
+    if (overflow) {
       const lastPage = Math.max(
         1,
         Math.ceil((total ?? 0) / FOLLOWS_DEFAULT_LIMIT),
       );
       onPageChange(Math.max(1, Math.min(page - 1, lastPage)));
     }
-  }, [query.isSuccess, total, items.length, page, onPageChange]);
+  }, [overflow, total, page, onPageChange]);
+
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(page, !query.isPending && !overflow);
 
   // §γ — copy is keyed on err.code; never render err.message.
   const failureCopy = humanizeCode(
@@ -152,7 +156,7 @@ export function WatchersPanel({
   }
 
   return (
-    <div className="mt-10">
+    <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-10`}>
       {query.isError ? (
         // Only the grid is swapped — the pager below stays mounted, so
         // PREV is still there to get back to a page that works.
@@ -171,7 +175,10 @@ export function WatchersPanel({
         // …which is exactly why NEXT is gated on the server's own
         // `has_more` instead of `page < totalPages`.
         hasNext={pagination.has_more}
-        onPageChange={onPageChange}
+        onPageChange={(next) => {
+          pageTurned();
+          onPageChange(next);
+        }}
         isBusy={query.isFetching}
       />
     </div>

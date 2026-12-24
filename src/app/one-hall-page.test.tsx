@@ -113,7 +113,7 @@ describe("1. a plain group renders as before", () => {
   // The groups BCC creates are on Explore (the owner, 2026-12-18): their
   // back link goes to the list they're in.
   it.each([
-    ["nft", "/explore/creators/groups", "NFT holder groups"],
+    ["nft", "/explore/creators", "NFT Collections"],
     ["validator", "/explore/validator-communities", "Validators Communities"],
     ["system", "/communities", "Communities"],
   ] as const)("a %s group goes back to %s", async (type, backHref, backLabel) => {
@@ -185,7 +185,7 @@ describe("2b. the breadcrumb trail names the list the group is in", () => {
 
   it.each([
     ["hall", "Chain Halls", "/explore"],
-    ["nft", "NFT holder groups", "/explore/creators/groups"],
+    ["nft", "NFT Collections", "/explore/creators"],
     ["validator", "Validators Communities", "/explore/validator-communities"],
     ["user", "Communities", "/communities"],
     ["system", "Communities", "/communities"],

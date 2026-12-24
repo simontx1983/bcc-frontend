@@ -254,14 +254,12 @@ describe("the page composer", () => {
     expect(composer()).not.toBeInTheDocument();
   });
 
-  it("offers text only: no photo, GIF or attachment stubs", async () => {
+  it("offers text only: no photo or GIF", async () => {
     mount(makeCard({ page_stream: { can_post: true } }));
     openActivity();
     const region = within(composer() as HTMLElement);
     expect(region.queryByRole("button", { name: /photo/i })).toBeNull();
     expect(region.queryByRole("button", { name: /gif/i })).toBeNull();
-    expect(region.queryByRole("button", { name: /poll/i })).toBeNull();
-    expect(region.queryByRole("button", { name: /location/i })).toBeNull();
     expect((composer() as HTMLElement).querySelector('input[type="file"]')).toBeNull();
     await screen.findByText("No posts yet");
   });

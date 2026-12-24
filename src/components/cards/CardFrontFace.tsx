@@ -31,6 +31,7 @@ import { ActionBar, CommunityActionBar } from "@/components/cards/CardActionBar"
 import {
   cardChainSlug,
   cardHeaderWord,
+  chainPillLabel,
   chainSlug,
   handleIsMachineMade,
   machineHandleChainLabel,
@@ -244,7 +245,7 @@ function CardHeader({ card }: { card: Card }) {
           className="relative z-[10]"
         />
       ) : showChainPill ? (
-        <ChainPill slug={slug} />
+        <ChainPill slug={slug} label={chainPillLabel(card, slug)} />
       ) : null}
     </div>
   );
@@ -261,7 +262,7 @@ function CardHeader({ card }: { card: Card }) {
  * Weight 600 because mono at 10px with 0.17em tracking reads thin at
  * the default weight.
  */
-function ChainPill({ slug }: { slug: string }) {
+function ChainPill({ slug, label }: { slug: string; label: string }) {
   const chain = `var(--chain-${slug})`;
   return (
     <span
@@ -278,7 +279,7 @@ function ChainPill({ slug }: { slug: string }) {
         padding: "2px 8px",
       }}
     >
-      {slug}
+      {label}
     </span>
   );
 }
@@ -448,7 +449,7 @@ function Nameplate({
   // reads as broken UI, so the kicker is suppressed until they pick one.
   // A handle the indexer generated is a URL, not a name (contract §3.2):
   // the page's chain stands in its place, or nothing does.
-  const showHandle = !handleIsMachineMade(card) && !card.handle.includes("@");
+  const showHandle = card.handle !== "" && !handleIsMachineMade(card) && !card.handle.includes("@");
   const chainLine = machineHandleChainLabel(card);
 
   // `watchers` is normalised to the floor's word (the server still says

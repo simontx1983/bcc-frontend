@@ -1,12 +1,16 @@
 import Link from "next/link";
 
+import { HOW_CLAIMING_WORKS_ID } from "@/components/claim/LearnMoreAboutClaiming";
+import { WhoRunsWhat } from "@/components/claim/WhoRunsWhat";
 import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
+import { FollowUs } from "@/components/layout/FollowUs";
 import {
   ANCHOR_CLASS,
   BODY_CLASS,
   CONTAINER_CLASS,
   EYEBROW_CLASS,
   HEADING_CLASS,
+  LINK_CLASS,
   MEASURE_CLASS,
   PAGE_HEADING_CLASS,
   PAGE_HEADING_STYLE,
@@ -51,11 +55,7 @@ const QUESTIONS = [
         <Link className={TEXT_LINK_CLASS} href="/for-validators">
           Validator operators
         </Link>{" "}
-        and{" "}
-        <Link className={TEXT_LINK_CLASS} href="/explore/creators">
-          NFT collection creators
-        </Link>{" "}
-        can claim eligible pages. Members can research those pages, browse{" "}
+        can claim their pages. Members can research those pages, browse{" "}
         <Link className={TEXT_LINK_CLASS} href="/explore/projects">
           projects
         </Link>
@@ -142,26 +142,6 @@ const QUESTIONS = [
     ),
   },
   {
-    id: "claimable-pages",
-    question: "Which pages can be claimed?",
-    answer: (
-      <p>
-        Eligible validator pages can be claimed by their operators. Eligible NFT collection pages
-        can be claimed when the connected wallet is verified as the collection owner or creator;
-        holding an NFT alone does not qualify. Project pages are for research and are not claimable.
-        The page itself shows whether claiming is available; see the{" "}
-        <Link className={TEXT_LINK_CLASS} href="/for-validators">
-          validator guide
-        </Link>{" "}
-        or browse{" "}
-        <Link className={TEXT_LINK_CLASS} href="/explore/creators">
-          NFT collections
-        </Link>
-        .
-      </p>
-    ),
-  },
-  {
     id: "wallet-privacy",
     question: "Are wallet addresses public?",
     answer: (
@@ -191,6 +171,76 @@ const QUESTIONS = [
     ),
   },
 ] as const;
+
+const LEAD_CLASS = "font-semibold text-bcc-text";
+
+/** A validator's page and a member's account are two separate things. */
+function HowClaimingWorks() {
+  const text = `mt-2 ${MEASURE_CLASS} ${BODY_CLASS}`;
+  return (
+    <section className={PANEL_CLASS} aria-labelledby={HOW_CLAIMING_WORKS_ID}>
+      <h2 id={HOW_CLAIMING_WORKS_ID} className={HEADING_CLASS}>
+        How claiming works
+      </h2>
+      <p className={`mt-3 ${MEASURE_CLASS} ${BODY_CLASS}`}>
+        A member account is a person. A validator page is about a validator, and it can be here
+        before anyone claims it. When you claim a page, your account runs it. The page and your
+        account stay two separate things.
+      </p>
+
+      <WhoRunsWhat />
+
+      <h3 className={`mt-6 ${SUBHEADING_CLASS}`}>Validators</h3>
+      <ul className={`${text} list-disc space-y-2 pl-6`}>
+        <li>
+          <strong className={LEAD_CLASS}>What you need first:</strong> a member account of your own.
+          You can sign up with your validator&rsquo;s wallet. That creates your account, but it
+          doesn&rsquo;t claim the page.
+        </li>
+        <li>
+          <strong className={LEAD_CLASS}>Who can claim:</strong> the person who holds the
+          validator&rsquo;s key. You prove it on the validator&rsquo;s page by signing one free
+          message with that wallet. If you&rsquo;d rather not sign,{" "}
+          <Link className={TEXT_LINK_CLASS} href="/for-validators#by-hand">
+            our team can link the page by hand
+          </Link>
+          .
+        </li>
+        <li>
+          <strong className={LEAD_CLASS}>What you get:</strong> you can describe the validator in
+          your own words and post announcements. On some chains you can also open a private group for
+          the people who stake with you.
+        </li>
+        <li>
+          <strong className={LEAD_CLASS}>Several validators?</strong> You see all your pages in one
+          place, under{" "}
+          <Link className={TEXT_LINK_CLASS} href="/me/validator-pages">
+            Your validator pages
+          </Link>
+          . Write your description once, and it shows on every page you run. Announcements are
+          posted page by page.
+        </li>
+        <li>
+          Not every chain is ready. The validator&rsquo;s page says whether it can be claimed. The{" "}
+          <Link className={TEXT_LINK_CLASS} href="/for-validators">
+            validator guide
+          </Link>{" "}
+          shows each step.
+        </li>
+      </ul>
+
+      <h3 className={`mt-6 ${SUBHEADING_CLASS}`}>NFT collections</h3>
+      <p className={text}>
+        Owning an NFT lets you join that collection&rsquo;s community. That isn&rsquo;t a claim, and
+        it doesn&rsquo;t make you the owner of a page. Claiming a collection&rsquo;s page is for its
+        creator, and it isn&rsquo;t open yet.
+      </p>
+
+      <h3 className={`mt-6 ${SUBHEADING_CLASS}`}>Projects</h3>
+      <p className={text}>Project pages are for research. They can&rsquo;t be claimed.</p>
+    </section>
+  );
+}
 
 export default function WhoWeArePage() {
   return (
@@ -224,6 +274,8 @@ export default function WhoWeArePage() {
           </Link>
         </div>
 
+        <HowClaimingWorks />
+
         <section id="questions" className={`${PANEL_CLASS} ${ANCHOR_CLASS}`} aria-labelledby="questions-title">
           <p className={EYEBROW_CLASS}>Questions and answers</p>
           <h2 id="questions-title" className={`mt-2 ${HEADING_CLASS}`}>
@@ -244,6 +296,14 @@ export default function WhoWeArePage() {
             ))}
           </div>
         </section>
+
+        <p className="mt-6">
+          <Link className={LINK_CLASS} href="/contact">
+            Contact us
+          </Link>
+        </p>
+
+        <FollowUs />
       </div>
     </PageFrame>
   );

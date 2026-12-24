@@ -238,14 +238,16 @@ describe("a stopped network's page, the parts that spoke of a running one", () =
     render(profile(card({ onchain_signals: signals({ commission_rate: 0.05 }) })));
     const facts = screen.getByRole("region", { name: "Facts" });
     expect(facts).toHaveTextContent("5.00%");
-    expect(facts).not.toHaveTextContent(/Status|Unknown/);
+    expect(facts).not.toHaveTextContent(/Status|Unknown|current state/);
   });
 
   it("leaves a running network's vouch words, Message and Status as they were", () => {
     render(profile(card({ chain_stopped: null })));
     expect(screen.getByTestId("roster").textContent).toMatch(UNCLAIMED_INVITE);
     expect(screen.getByTestId("message-validator")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Facts" })).toHaveTextContent("Unknown");
+    expect(screen.getByRole("region", { name: "Facts" })).toHaveTextContent(
+      "StatusUnknownWe couldn't read this validator's current state from its chain.",
+    );
   });
 
   it.each([

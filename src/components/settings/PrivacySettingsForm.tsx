@@ -3,9 +3,10 @@
 /**
  * PrivacySettingsForm — eight §K2 + discovery toggles, no submit step.
  *
- * Each row is a label + helper + switch. The switch flips optimistically
- * via `useUpdateMyPrivacy`; the row shows a tiny "saving" affordance
- * during the round-trip and a "saved" / "couldn't save" reply for ~2s.
+ * Each row is a label + helper + switch. The switch flips at once and the
+ * row says "saving", then "saved" for ~2s, or "couldn't save" until it is
+ * tried again. Every switch keeps its own state: several can be saving at
+ * the same time, and a failure moves back that switch only.
  *
  * Why no batch submit: privacy toggles are per-thought, not a batch
  * configuration — a user pulls one lever, sees the effect, moves on.
@@ -13,7 +14,7 @@
  * ship a partial bag the user forgot they touched.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useMyPrivacy, useUpdateMyPrivacy } from "@/hooks/useMyPrivacy";
@@ -22,6 +23,12 @@ import type { MyPrivacySettings } from "@/lib/api/types";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 
 type ToggleKey = keyof MyPrivacySettings;
+
+/** One switch's latest save. */
+interface Save {
+  wanted: boolean;
+  state: "saving" | "saved" | "error";
+}
 
 interface ToggleSpec {
   key: ToggleKey;
@@ -96,27 +103,24 @@ export function PrivacySettingsForm() {
     useMyPrivacy();
   const mutation = useUpdateMyPrivacy();
 
-  // Pending-key + last-result tracking so the row can show a tiny
-  // status pip without hijacking React Query's global state.
-  const [recent, setRecent] = useState<{
-    key: ToggleKey;
-    state: "saving" | "saved" | "error";
-  } | null>(null);
+  const [saves, setSaves] = useState<Partial<Record<ToggleKey, Save | undefined>>>({});
 
-  useEffect(() => {
-    if (recent === null || recent.state === "saving") return;
-    const handle = window.setTimeout(() => setRecent(null), 2_200);
-    return () => window.clearTimeout(handle);
-  }, [recent]);
-
-  function flip(key: ToggleKey, next: boolean) {
-    setRecent({ key, state: "saving" });
-    mutation.mutate(
-      { [key]: next },
-      {
-        onSuccess: () => setRecent({ key, state: "saved" }),
-        onError: () => setRecent({ key, state: "error" }),
-      },
+  async function flip(key: ToggleKey, wanted: boolean) {
+    const mark = (state: Save["state"]) =>
+      setSaves((all) => ({ ...all, [key]: { wanted, state } }));
+    mark("saving");
+    try {
+      // `mutateAsync`, not `mutate` with callbacks: those only run for the
+      // latest call, so an earlier switch's failure went unseen.
+      const answer = await mutation.mutateAsync({ [key]: wanted });
+      // The server answers 200 with what is stored, saved or not.
+      mark(answer[key] === wanted ? "saved" : "error");
+    } catch {
+      mark("error");
+    }
+    window.setTimeout(
+      () => setSaves((all) => (all[key]?.state === "saved" ? { ...all, [key]: undefined } : all)),
+      2_200,
     );
   }
 
@@ -170,9 +174,13 @@ export function PrivacySettingsForm() {
 
           <ul className="flex flex-col divide-y divide-bcc-border">
             {section.toggles.map((toggle) => {
-              const value = data[toggle.key] ?? false;
-              const status =
-                recent !== null && recent.key === toggle.key ? recent.state : null;
+              const save = saves[toggle.key];
+              const stored = data[toggle.key] ?? false;
+              const saving = save?.state === "saving";
+              const value = saving ? save.wanted : stored;
+              // A write can land although its answer got lost. Once the
+              // server shows the wanted value, nothing failed.
+              const failed = save?.state === "error" && stored !== save.wanted;
               return (
                 <li
                   key={toggle.key}
@@ -183,12 +191,12 @@ export function PrivacySettingsForm() {
                     <span className="bcc-mono text-[11px] text-bcc-text-secondary">
                       {toggle.helper}
                     </span>
-                    {status === "saving" && (
+                    {saving && (
                       <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary/70">
                         SAVING…
                       </span>
                     )}
-                    {status === "saved" && (
+                    {save?.state === "saved" && (
                       <span
                         className="bcc-mono text-[10px] tracking-[0.18em]"
                         style={{ color: "var(--verified)" }}
@@ -196,8 +204,8 @@ export function PrivacySettingsForm() {
                         SAVED
                       </span>
                     )}
-                    {status === "error" && (
-                      <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-error">
+                    {failed && (
+                      <span role="alert" className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-error">
                         COULDN&apos;T SAVE
                       </span>
                     )}
@@ -206,8 +214,8 @@ export function PrivacySettingsForm() {
                   <ToggleSwitch
                     label={toggle.label}
                     value={value}
-                    pending={mutation.isPending && recent?.key === toggle.key}
-                    onChange={(next) => flip(toggle.key, next)}
+                    pending={saving}
+                    onChange={(next) => void flip(toggle.key, next)}
                   />
                 </li>
               );

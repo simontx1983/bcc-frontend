@@ -70,7 +70,7 @@ const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   ["src/app/(main)/(app)/explore/explore-tabs.ts", "Research validators, projects and NFT collections", "the pages operators vouch for"],
   // The follow-up: the Explore rails, and a member's meta description.
   ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL PROJECTS", "ALL OPERATORS"],
-  ["src/app/(main)/(app)/explore/KindDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL NFT COLLECTIONS", "ALL OPERATORS"],
+  ["src/components/communities/explore-group-lists.ts", "FILE INDEX  //  ALL NFT COLLECTIONS", "ALL OPERATORS"],
   ["src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx", "FILE INDEX \\u00a0//\\u00a0 ALL VALIDATORS", "STAKING OPERATORS"],
   ["src/app/(main)/(app)/members/members-tabs.ts", "The people on BCC: find them by trust, rank and what they run.", "Every operator on the floor."],
   ["src/lib/profile/member-search-text.ts", "is a member of ${SITE_NAME}.", "reputation for crypto operators"],
@@ -107,7 +107,7 @@ const PLAIN_EMPTY: typeof SURFACES = [
   ["src/components/entity/EntityProfile.tsx", "No vouches yet. Be the first to vouch.", "attestations on file"],
   ["src/components/cards/MemberDossier.tsx", "Nothing here yet.", "Nothing on file"],
   ["src/components/profile/panels/ActivityPanel.tsx", "Nothing here yet.", "Nothing on file"],
-  ["src/app/(main)/(app)/members/page.tsx", "Cooking a drop? Claim your page.", "Get a page on file"],
+  ["src/app/(main)/(app)/members/page.tsx", "When members claim an NFT-collection page, they'll show up here.", "Get a page on file"],
   ["src/components/feed/TagFeedView.tsx", "No posts tagged #{tag} yet.", "NOTHING ON FILE"],
   ["src/components/notifications/NotificationsPanel.tsx", "No notifications yet.", "Nothing on file"],
   ["src/components/settings/BlocksList.tsx", "You haven&apos;t blocked anyone.", "NONE ON FILE"],

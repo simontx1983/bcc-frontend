@@ -99,7 +99,7 @@ const sent = (name: string) => capture.mock.calls.filter((c) => c[0] === name).m
 describe("ClaimFlow analytics", () => {
   it("sends claim_started then claim_completed, each with { chain } only", async () => {
     await runToSign();
-    await screen.findByText(/is yours\./);
+    await screen.findByText(/is claimed\./);
 
     expect(sent("claim_started")).toEqual([{ chain: "cosmos" }]);
     expect(sent("claim_completed")).toEqual([{ chain: "cosmos" }]);

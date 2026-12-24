@@ -16,6 +16,8 @@
  *
  *   anonymous              → "WRITE A REVIEW" disabled, sign-in tooltip
  *   has reviewed           → "REMOVE YOUR REVIEW" enabled, confirm-and-delete
+ *                            (the house ConfirmDialog, REMOVE_REVIEW_COPY;
+ *                            never the browser's window.confirm)
  *                            (write_review gate intentionally NOT re-checked
  *                            here — removing your own work is always allowed
  *                            even if your tier later dropped below neutral)
@@ -37,11 +39,12 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 
 import { Composer } from "@/components/composer/Composer";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/components/ui/button-roles";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
@@ -62,6 +65,21 @@ export type ReviewCalloutTarget =
        *  → the remove branch is suppressed (write-only degrade). */
       removePageId?: number | undefined;
     };
+
+/**
+ * What removing a review asks, in the app's own dialog (it was a
+ * `window.confirm`). The body keeps the old sentence's two facts: the trust
+ * signal goes and the body is deleted. The dialog stays open on a failed
+ * removal, with the mapped error and a retry label (ConfirmDialog).
+ */
+export const REMOVE_REVIEW_COPY = {
+  title: "Remove your review?",
+  body: (pageName: string) =>
+    `Your review of ${pageName} will be deleted, including what you wrote, and will stop counting toward its trust.`,
+  confirm: "Remove review",
+  cancel: "Keep review",
+  retry: "Try again",
+} as const;
 
 interface ReviewCalloutProps {
   target: ReviewCalloutTarget;
@@ -99,8 +117,13 @@ export function ReviewCallout({
   const queryClient = useQueryClient();
 
   const [open, setOpen] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const [sending, setSending] = useState(false);
+  // Busy until the refreshed page arrives, then over: this component stays
+  // mounted, and a member may write a new review here and remove that too.
+  const [refreshing, startRefresh] = useTransition();
+  const removing = sending || refreshing;
   const [error, setError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   // The page id DELETE /me/reviews/:id takes. Entities: the card id.
   // Members: the card's review_target_id (self-page id) — undefined on
@@ -135,14 +158,22 @@ export function ReviewCallout({
     router.replace((qs !== "" ? `${pathname}?${qs}` : pathname) as Route);
   }, [searchParams, pathname, router, viewerAuthed, canReview, hasReviewed]);
 
+  // The button only asks. Nothing is sent until the dialog's confirm.
+  const handleRemoveClick = () => {
+    if (!viewerAuthed || removeId === undefined || removing) return;
+    setError(null);
+    setConfirmingRemove(true);
+  };
+
+  const cancelRemove = () => {
+    setConfirmingRemove(false);
+    setError(null);
+  };
+
   const handleRemove = async () => {
     if (!viewerAuthed || removeId === undefined) return;
-    const ok = window.confirm(
-      `Remove your review of ${pageName}? This drops your trust signal and deletes the body.`
-    );
-    if (!ok) return;
 
-    setRemoving(true);
+    setSending(true);
     setError(null);
     try {
       await removeReview(removeId);
@@ -154,10 +185,12 @@ export function ReviewCallout({
       // precision here.
       void queryClient.invalidateQueries({ queryKey: CARD_REVIEWS_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: USER_REVIEWS_QUERY_KEY_ROOT });
-      router.refresh();
+      setConfirmingRemove(false);
+      startRefresh(() => router.refresh());
     } catch (err) {
       setError(humanizeError(err));
-      setRemoving(false);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -170,7 +203,7 @@ export function ReviewCallout({
       <>
         <button
           type="button"
-          onClick={() => { void handleRemove(); }}
+          onClick={handleRemoveClick}
           disabled={removing}
           aria-disabled={removing}
           title={`Remove your review of ${pageName}.`}
@@ -181,10 +214,24 @@ export function ReviewCallout({
         >
           {removing ? "REMOVING…" : "REMOVE YOUR REVIEW"}
         </button>
-        {error !== null && (
+        {/* While the dialog is open it shows the failure itself. */}
+        {error !== null && !confirmingRemove && (
           <p role="alert" className="bcc-mono mt-2 text-[11px] text-bcc-text-error">
             {error}
           </p>
+        )}
+        {confirmingRemove && (
+          <ConfirmDialog
+            title={REMOVE_REVIEW_COPY.title}
+            body={REMOVE_REVIEW_COPY.body(pageName)}
+            confirmLabel={REMOVE_REVIEW_COPY.confirm}
+            cancelLabel={REMOVE_REVIEW_COPY.cancel}
+            retryLabel={REMOVE_REVIEW_COPY.retry}
+            errorMessage={error}
+            pending={removing}
+            onConfirm={() => { void handleRemove(); }}
+            onCancel={cancelRemove}
+          />
         )}
       </>
     );

@@ -17,7 +17,7 @@ import Link from "next/link";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { isWpMediaUrl } from "@/lib/media";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { deriveBodySummary, readString } from "@/components/feed/postBody";
+import { postPreviewText, readString } from "@/components/feed/postBody";
 import { useUserActivity } from "@/hooks/useUserActivity";
 import type { FeedItem } from "@/lib/api/types";
 
@@ -79,11 +79,7 @@ export function MoreFromAuthor({
  * reaction rail — this is a compact pointer, not an interactive row.
  */
 function MoreRow({ item }: { item: FeedItem }) {
-  // deriveBodySummary() returns "" for photo/gif posts (their caption
-  // lives in body.caption, rendered by the feed card's PhotoBody/GifBody
-  // — this mini row has no such renderer, so fall back to the caption
-  // directly instead of silently dropping it behind the thumbnail.
-  const summary = deriveBodySummary(item) || readString(item.body, "caption") || "";
+  const summary = postPreviewText(item);
   const mediaUrl =
     readString(item.body, "photo_url") ?? readString(item.body, "gif_url") ?? "";
 

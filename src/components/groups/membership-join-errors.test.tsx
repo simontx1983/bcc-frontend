@@ -117,10 +117,11 @@ function holderGroup(): GroupDetailResponse {
     name: "Bad Kids",
     type: "nft",
     chain_tag: "stargaze",
+    collection_stats: { min_balance_display: "1 NFT" },
     viewer_membership: { is_member: false, joined_at: null, status: "none" },
     permissions: {
       can_leave: NOT_MEMBER,
-      can_join: { allowed: false, unlock_hint: "Hold a Bad Kids NFT to join.", reason_code: "not_eligible" },
+      can_join: { allowed: true, unlock_hint: null, reason_code: "verify_on_join" },
       can_read_feed: ALLOW,
     },
   } as unknown as GroupDetailResponse;
@@ -210,14 +211,14 @@ describe("GroupMembershipStrip — a refused join", () => {
   });
 });
 
-describe("GroupMembershipStrip — CONNECT ANOTHER WALLET on a holder group", () => {
+describe("GroupMembershipStrip — CONNECT ANOTHER WALLET on an NFT collection", () => {
   const connectAnother = () => screen.queryByRole("button", { name: "CONNECT ANOTHER WALLET" });
 
   it("is offered when the answer is 'doesn't hold it' (bcc_permission_denied)", async () => {
     bccFetchAsClient.mockRejectedValue(refused("bcc_permission_denied", 403));
     withClient(<GroupMembershipStrip group={holderGroup()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "CHECK & JOIN" }));
+    fireEvent.click(screen.getByRole("button", { name: "JOIN" }));
 
     await alert();
     expect(connectAnother()).toBeInTheDocument();
@@ -227,7 +228,7 @@ describe("GroupMembershipStrip — CONNECT ANOTHER WALLET on a holder group", ()
     bccFetchAsClient.mockRejectedValue(refused("bcc_forbidden", 403));
     withClient(<GroupMembershipStrip group={holderGroup()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "CHECK & JOIN" }));
+    fireEvent.click(screen.getByRole("button", { name: "JOIN" }));
 
     expect(await alert()).toHaveTextContent(SUSPENDED);
     expect(connectAnother()).toBeNull();
@@ -237,9 +238,9 @@ describe("GroupMembershipStrip — CONNECT ANOTHER WALLET on a holder group", ()
     bccFetchAsClient.mockRejectedValue(refused("bcc_upstream_unavailable", 503));
     withClient(<GroupMembershipStrip group={holderGroup()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "CHECK & JOIN" }));
+    fireEvent.click(screen.getByRole("button", { name: "JOIN" }));
 
-    expect(await alert()).toHaveTextContent(/Nothing changed — try again/);
+    expect(await alert()).toHaveTextContent("We couldn’t check your wallets just now. Try again.");
     expect(connectAnother()).toBeNull();
   });
 
@@ -247,7 +248,7 @@ describe("GroupMembershipStrip — CONNECT ANOTHER WALLET on a holder group", ()
     bccFetchAsClient.mockRejectedValue(refused("bcc_internal_error", 503));
     withClient(<GroupMembershipStrip group={holderGroup()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "CHECK & JOIN" }));
+    fireEvent.click(screen.getByRole("button", { name: "JOIN" }));
 
     await alert();
     expect(connectAnother()).toBeNull();
@@ -299,6 +300,7 @@ describe("CommunityJoinCard — a refused Hall join is not called a suspension",
   const card = (type: "hall" | "user") =>
     ({
       id: 43,
+      links: { self: "/communities/x" },
       community_dossier: { type, privacy: "open", trust_min: null, viewer_is_member: false },
     }) as unknown as Card;
 

@@ -95,7 +95,7 @@ async function runToSign() {
 describe("ClaimFlow — the Cosmos link request", () => {
   it("sends the public key in extra.pub_key (with chain_id), never at the top level", async () => {
     await runToSign();
-    await screen.findByText(/is yours\./);
+    await screen.findByText(/is claimed\./);
 
     expect(linkWallet).toHaveBeenCalledTimes(1);
     const body = linkWallet.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -120,7 +120,7 @@ describe("ClaimFlow — a wallet already linked to this account", () => {
     await runToSign();
 
     await waitFor(() => expect(claimPage).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByText(/is yours\./)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/is claimed\./)).toBeInTheDocument());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

@@ -57,7 +57,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DopamineStep } from "@/components/onboarding/DopamineStep";
 import { FirstPullsStep } from "@/components/onboarding/FirstPullsStep";
 import { IdentityStep, initialIdentityDraft, type IdentityDraft } from "@/components/onboarding/IdentityStep";
-import { NotificationsStep } from "@/components/onboarding/NotificationsStep";
+import {
+  EMPTY_NOTIFICATIONS_DRAFT,
+  NotificationsStep,
+  type NotificationsDraft,
+} from "@/components/onboarding/NotificationsStep";
 import { OnboardingTrustLayerSteps } from "@/components/onboarding/OnboardingTrustLayerSteps";
 import { SecureAccountStep } from "@/components/onboarding/SecureAccountStep";
 import { WelcomeStep } from "@/components/onboarding/WelcomeStep";
@@ -150,14 +154,12 @@ export function screenNumber(
 
 // Exported so step components can reuse the exact same label for their
 // own in-step eyebrow instead of hardcoding a second literal that can
-// drift out of sync (see OnboardingTrustLayerSteps.tsx) — "Learn the
-// graph" (was "How the graph works") is also now clearly distinct from
-// that step's own "How reputation works." headline.
+// drift out of sync (see OnboardingTrustLayerSteps.tsx).
 export const STEP_LABEL: Record<Step, string> = {
   welcome:       "Welcome",
   secure:        "Secure your account",
   identity:      "Your identity",
-  trust:         "Learn the graph",
+  trust:         "How trust works",
   watching:      "Start watching",
   notifications: "Stay posted",
   dopamine:      "You're on the floor",
@@ -182,6 +184,8 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
   // kept here so leaving the step and coming Back doesn't reset them to
   // the page's server-fetched profile.
   const [identityDraft, setIdentityDraft] = useState<IdentityDraft>(() => initialIdentityDraft(profile));
+  // Same reason: the notification choices, unsaved until Continue.
+  const [notificationsDraft, setNotificationsDraft] = useState<NotificationsDraft>(EMPTY_NOTIFICATIONS_DRAFT);
   const pulls = useWizardPulls();
   const scope = useViewerScope();
 
@@ -502,6 +506,8 @@ export function OnboardingWizard({ handle, profile, initialStep }: OnboardingWiz
 
         {step === "notifications" && (
           <NotificationsStep
+            draft={notificationsDraft}
+            onDraftChange={setNotificationsDraft}
             onBack={() => goTo("watching")}
             onDone={() => goTo("dopamine")}
           />

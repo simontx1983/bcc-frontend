@@ -28,6 +28,7 @@ import { useEffect, useState } from "react";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
 import { PagerNav } from "@/components/ui/PagerNav";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { WatchingHeader } from "@/components/watching/WatchingHeader";
 import { useUnwatchMutation } from "@/hooks/useWatch";
@@ -90,11 +91,14 @@ export function WatchingCardsPanel({
   // at `page - 1`, max floors at 1 which is below any page that passes
   // the guard), so it strictly decreases and terminates at 1.
   const serverTotalPages = watching.data?.pagination.total_pages;
+  const overflow = watching.isSuccess && items.length === 0 && page > 1;
   useEffect(() => {
-    if (watching.isSuccess && items.length === 0 && page > 1) {
+    if (overflow) {
       onPageChange(Math.max(1, Math.min(page - 1, serverTotalPages ?? 1)));
     }
-  }, [watching.isSuccess, serverTotalPages, items.length, page, onPageChange]);
+  }, [overflow, serverTotalPages, page, onPageChange]);
+
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(page, !watching.isPending && !overflow);
 
   const pagination = watching.data?.pagination ?? lastPagination;
 
@@ -224,7 +228,7 @@ export function WatchingCardsPanel({
         {...(!isPermissionDenial(summary.error) ? { onRetrySummary: () => void summary.refetch() } : {})}
       />
 
-      <div className="mt-10">
+      <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-10`}>
         {watching.isError ? (
           // Only the grid swaps — the pager below stays mounted, so PREV is
           // still there to get back to a page that works.
@@ -241,7 +245,10 @@ export function WatchingCardsPanel({
       <PagerNav
         page={page}
         totalPages={pagination.total_pages}
-        onPageChange={onPageChange}
+        onPageChange={(next) => {
+          pageTurned();
+          onPageChange(next);
+        }}
         isBusy={watching.isFetching}
       />
     </>
@@ -281,12 +288,12 @@ function UnresolvedRow({ item }: { item: WatchingItem }) {
   const unwatch = useUnwatchMutation();
 
   return (
-    <li className="flex items-center gap-3 py-2">
+    <li className="flex items-center gap-3">
       <Link
         href={item.links.card as Route}
-        className="bcc-mono min-w-0 flex-1 truncate text-bcc-text-secondary hover:text-bcc-text"
+        className="bcc-mono flex min-h-11 min-w-0 flex-1 items-center text-bcc-text-secondary hover:text-bcc-text"
       >
-        @{item.card_handle}
+        <span className="truncate">@{item.card_handle}</span>
       </Link>
 
       <span className="bcc-mono shrink-0 truncate text-[10px] tracking-[0.18em] text-bcc-text-secondary">
@@ -302,7 +309,7 @@ function UnresolvedRow({ item }: { item: WatchingItem }) {
           });
         }}
         disabled={unwatch.isPending}
-        className="bcc-mono inline-flex min-h-6 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
+        className="bcc-mono inline-flex min-h-11 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
       >
         {unwatch.isPending ? "…" : "UNWATCH"}
       </button>

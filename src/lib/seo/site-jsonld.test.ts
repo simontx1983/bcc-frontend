@@ -49,14 +49,11 @@ describe("buildSiteGraph", () => {
       name: "Blue Collar Crypto",
       url: `${ORIGIN}/`,
       logo: `${ORIGIN}${SITE_LOGO_PATH}`,
+      sameAs: ["https://www.facebook.com/BlueCollarCrypto.io", "https://x.com/BCCrypto_io"],
     });
     expect(site?.["@type"]).toBe("WebSite");
     expect(site?.["@id"]).toBe(`${ORIGIN}/#website`);
     expect(site?.["publisher"]).toEqual({ "@id": `${ORIGIN}/#organization` });
-  });
-
-  it("has no sameAs: no official profiles are listed yet", () => {
-    expect(org).not.toHaveProperty("sameAs");
   });
 
   it("points the SearchAction at the real search page and its query parameter", () => {

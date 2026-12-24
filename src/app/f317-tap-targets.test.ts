@@ -74,14 +74,6 @@ describe("F-317 — the discovery filters have a 44px target", () => {
   // is the page's (CommunityFilters, below), and a wrapping chip row is
   // ChipScrollRow's (gap-y-4, below).
 
-  it("NFT Collections' two views are chips with a 44px tap area", () => {
-    const body = read("src/app/(main)/(app)/explore/NftCollectionsViews.tsx");
-    const chips = openTags(body, "Link");
-    expect(chips).toHaveLength(1);
-    expect(short(chips, body)).toEqual([]);
-    expect(chips[0]).toMatch(/\binline-flex min-h-\[36px\] items-center\b/);
-  });
-
   it("/communities scope tabs use the shared 44px tab target", () => {
     expect(read(COMMUNITIES).match(/<SectionTabs\b/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
     const body = read("src/components/ui/SectionTabs.tsx");
@@ -150,9 +142,9 @@ describe("F-317 — the group page strip draws its actions at 44px", () => {
     const re = /<GroupActionButton[\s>]/g;
     const tags: string[] = [];
     for (let m = re.exec(src); m !== null; m = re.exec(src)) tags.push(src.slice(m.index, src.indexOf("/>", m.index)));
-    // Holder, Hall and plain JOIN; Hall and plain LEAVE; CHECK & JOIN and
+    // Hall and plain JOIN; Hall and plain LEAVE; CHECK & JOIN and
     // CONNECT WALLET & VERIFY; REQUEST TO JOIN; CANCEL REQUEST.
-    expect(tags.length).toBeGreaterThanOrEqual(9);
+    expect(tags.length).toBeGreaterThanOrEqual(8);
     expect(tags.filter((t) => !/\btouchTarget\b/.test(t))).toEqual([]);
   });
 

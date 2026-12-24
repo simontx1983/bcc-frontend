@@ -59,6 +59,9 @@ function isMalformedEmail(input: HTMLInputElement): boolean {
   return !domain.includes(".");
 }
 
+/** Why the wallet button is held: shown above it, and read out on leaving the email field. */
+const WALLET_EMAIL_HOLD_COPY = "Fix the email above, or clear it, to sign up with a wallet.";
+
 /** Refusals about the handle alone: shown on the handle field, not in the form-level message. */
 const HANDLE_CODES = new Set(["bcc_invalid_handle", "bcc_handle_reserved"]);
 
@@ -72,6 +75,12 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
   const [email, setEmail]             = useState("");
   /** See isMalformedEmail: holds the wallet button (F-263 M23). */
   const [emailMalformed, setEmailMalformed] = useState(false);
+  /**
+   * WALLET_EMAIL_HOLD_COPY, read out once on leaving the field: the visible
+   * line changes far below it, and Tab skips the held button. Not on every
+   * keystroke, like handleAnnouncement.
+   */
+  const [emailAnnouncement, setEmailAnnouncement] = useState("");
   /**
    * The email the wallet sign-up was sent with. Signing in is a second step
    * that can be retried later, and the field can be edited in between; the
@@ -210,12 +219,15 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
             onChange={(e) => {
               setEmail(e.target.value);
               setEmailMalformed(isMalformedEmail(e.target));
+              setEmailAnnouncement("");
               setConflict(false);
             }}
+            onBlur={() => { setEmailAnnouncement(emailMalformed ? WALLET_EMAIL_HOLD_COPY : ""); }}
             aria-invalid={conflict || undefined}
             aria-describedby={conflict ? ERROR_ID : undefined}
             className="bcc-auth-input"
           />
+          <span role="status" className="sr-only">{emailAnnouncement}</span>
         </div>
 
         <div className="bcc-auth-field">
@@ -273,6 +285,8 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
               minLength={3}
               maxLength={20}
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="your-handle"
               value={handle}
               onChange={(e) => {
@@ -349,7 +363,7 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
             the sign-up on the server. */}
         <p className="bcc-auth-hint" style={{ marginBottom: "8px" }}>
           {emailMalformed
-            ? "Fix the email above, or clear it, to sign up with a wallet."
+            ? WALLET_EMAIL_HOLD_COPY
             : "Pick a handle above, then sign up with a wallet instead of a password. An email typed above becomes your recovery email once you confirm it."}
         </p>
         <WalletAuthButton
