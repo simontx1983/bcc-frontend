@@ -43,6 +43,8 @@ it("not found, but in the owner's own list: shows what the list holds, no vote b
   expect(container).toHaveTextContent("DOWNVOTE STAYS");
   expect(container).toHaveTextContent("The downvote cites the wrong epoch.");
   expect(screen.getByRole("link", { name: "https://example.org/proof" })).toBeInTheDocument();
+  // It is the member's own dispute, so the reason is theirs.
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["YOUR REASON", "EVIDENCE"]);
   // The list doesn't hold the downvote's text, and says who gave it.
   expect(container).not.toHaveTextContent("THE DOWNVOTE");
   expect(container).not.toHaveTextContent(/\bvoter\b/i);

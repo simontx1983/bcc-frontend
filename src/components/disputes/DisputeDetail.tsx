@@ -106,6 +106,7 @@ function FiledDispute({ dispute }: { dispute: Dispute }) {
     <>
       <CaseHeader id={dispute.id} page={page} state={disputeState(dispute)} dates={{ filed: dispute.created_at }} />
       <CaseBody
+        own
         text={{
           page,
           reason: dispute.reason,

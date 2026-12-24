@@ -9,7 +9,8 @@ import type { DisputeCase } from "@/lib/api/types";
 /** `downvote` is missing in the list a member filed, which doesn't hold its text. */
 export type CaseText = Omit<DisputeCase, "downvote"> & { downvote?: DisputeCase["downvote"] };
 
-export function CaseBody({ text }: { text: CaseText }) {
+/** `own`: read from the viewer's own list, so the reason is theirs. */
+export function CaseBody({ text, own = false }: { text: CaseText; own?: boolean }) {
   const { downvote, reason, evidence_url } = text;
   return (
     <div className="flex flex-col gap-8">
@@ -28,7 +29,11 @@ export function CaseBody({ text }: { text: CaseText }) {
 
       <section>
         <SectionLabel>
-          {text.page.kind === "member" ? "WHY THIS MEMBER DISPUTES IT" : "WHY THE PAGE OWNER DISPUTES IT"}
+          {own
+            ? "YOUR REASON"
+            : text.page.kind === "member"
+              ? "WHY THIS MEMBER DISPUTES IT"
+              : "WHY THE PAGE OWNER DISPUTES IT"}
         </SectionLabel>
         <Quote>{reason}</Quote>
       </section>
