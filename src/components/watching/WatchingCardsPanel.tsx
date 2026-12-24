@@ -288,12 +288,12 @@ function UnresolvedRow({ item }: { item: WatchingItem }) {
   const unwatch = useUnwatchMutation();
 
   return (
-    <li className="flex items-center gap-3 py-2">
+    <li className="flex items-center gap-3">
       <Link
         href={item.links.card as Route}
-        className="bcc-mono min-w-0 flex-1 truncate text-bcc-text-secondary hover:text-bcc-text"
+        className="bcc-mono flex min-h-11 min-w-0 flex-1 items-center text-bcc-text-secondary hover:text-bcc-text"
       >
-        @{item.card_handle}
+        <span className="truncate">@{item.card_handle}</span>
       </Link>
 
       <span className="bcc-mono shrink-0 truncate text-[10px] tracking-[0.18em] text-bcc-text-secondary">
@@ -309,7 +309,7 @@ function UnresolvedRow({ item }: { item: WatchingItem }) {
           });
         }}
         disabled={unwatch.isPending}
-        className="bcc-mono inline-flex min-h-6 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
+        className="bcc-mono inline-flex min-h-11 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
       >
         {unwatch.isPending ? "…" : "UNWATCH"}
       </button>

@@ -62,6 +62,7 @@
  * @see SLOT_HOLDERS_PICKER_INVARIANTS in docs/trust-attestation-layer.md
  */
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Dialog } from "@/components/ui/Dialog";
 import { humanizeCode } from "@/lib/api/errors";
 import type { BccApiError, SlotHolder } from "@/lib/api/types";
@@ -282,7 +283,7 @@ function HolderRow({
           disabled={disabled}
           aria-busy={isReleasing || isRetryingCast}
           aria-disabled={dimmed}
-          className="bcc-mono shrink-0 rounded-bcc-md border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text aria-disabled:cursor-not-allowed"
+          className={`${HIT_AREA_44} bcc-mono shrink-0 rounded-bcc-md border border-bcc-border px-3 py-1 text-[11px] tracking-[0.18em] text-bcc-text-secondary transition hover:bg-bcc-surface-hover hover:text-bcc-text aria-disabled:cursor-not-allowed`}
         >
           {isRetryingCast
             ? "ADDING…"

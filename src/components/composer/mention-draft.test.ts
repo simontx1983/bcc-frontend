@@ -69,13 +69,34 @@ describe("changing the text around a mention", () => {
     ["right after the first", maraEnd, maraEnd, "’s"],
     ["between them", maraEnd + 1, maraEnd + 4, "with"],
     ["a deletion before both", 0, 3, ""],
-    ["the space after the first", maraEnd, maraEnd + 1, ""],
+    ["one of two marks after the first", maraEnd, maraEnd + 1, " ("],
     ["at the end", HI.length, HI.length, "!"],
   ])("%s: both stay", (_where, from, to, insert) => {
     const { draft, caret } = change(sample(), from, to, insert);
     expect(draft.text).toBe(HI.slice(0, from) + insert + HI.slice(to));
     expect(labels(draft)).toEqual(["@Mara Quinn", "@Marc (CEO) Duval"]);
     expect(caret).toBe(from + insert.length);
+  });
+
+  it.each([
+    ["the space", 1],
+    ["the space and a letter", 2],
+  ])("%s behind it deleted, so that letters follow: another name", (_what, count) => {
+    const { draft, caret } = change(sample(), maraEnd, maraEnd + count);
+    expect(draft.text).toBe(HI.slice(0, maraEnd) + HI.slice(maraEnd + count));
+    expect(labels(draft)).toEqual(["@Marc (CEO) Duval"]);
+    expect(caret).toBe(maraEnd);
+  });
+
+  it("everything up to the next mention, or to the end, deleted: it stays", () => {
+    expect(labels(change(sample(), maraEnd, marc).draft)).toEqual(["@Mara Quinn", "@Marc (CEO) Duval"]);
+    expect(labels(change(sample(), maraEnd, HI.length).draft)).toEqual(["@Mara Quinn"]);
+  });
+
+  it("the space put back brings the member back, another letter doesn't", () => {
+    const joined = change(sample(), maraEnd, maraEnd + 1).draft;
+    expect(draftToWire(change(joined, maraEnd, maraEnd, " ").draft)).toBe(draftToWire(sample()));
+    expect(labels(change(joined, maraEnd, maraEnd, "s").draft)).toEqual(["@Marc (CEO) Duval"]);
   });
 
   it("the caret decides which of two equal letters was typed", () => {
@@ -170,6 +191,20 @@ describe("a name that comes back whole", () => {
     expect(typeAll(picked, "@Bo").mentions).toEqual([]);
     const longer = typeAll(picked, "@Bob");
     expect(change(longer, 3, 4).draft).toMatchObject({ text: "@Bo", mentions: [] });
+  });
+
+  it("nor does the space behind it, or an @ put in front of it later", () => {
+    const picked = pickInto(EMPTY_DRAFT, BO);
+    expect(typeAll(change(change(picked, 0, 3).draft, 0, 1).draft, "@Bo ")).toMatchObject({ text: "@Bo ", mentions: [] });
+    const gone = change(typeAll(picked, "ok"), 0, 3).draft;
+    const typed = change(change(gone, 0, 0, "B").draft, 1, 1, "o").draft;
+    expect(change(typed, 0, 0, "@").draft).toMatchObject({ text: "@Bo ok", mentions: [] });
+  });
+
+  it("nor where a mention of the same length used to end", () => {
+    // "Me " is as long as "@Bo", so the "@" goes in where "@Bo" used to end.
+    const cleared = change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft;
+    expect(change(typeAll(cleared, "Me Bo"), 3, 3, "@").draft).toMatchObject({ text: "Me @Bo", mentions: [] });
   });
 
   it.each(["@Bob", "@Bo_1", "me@Bo.example", "Bo"])("%s pasted in is not Bo", (text) => {

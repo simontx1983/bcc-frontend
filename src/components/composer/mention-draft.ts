@@ -44,14 +44,15 @@ const WORD = /[\p{L}\p{N}_]/u;
 
 /**
  * Puts `insert` in place of `[from, to)`. A mention that is touched becomes
- * ordinary text, and so does one that gets letters right behind it: "@Bo"
- * with "bby" is "@Bobby", somebody else.
+ * ordinary text, and so does one that gets letters right behind it, typed or
+ * moved up by a deletion: "@Bo" with "bby" is "@Bobby", somebody else.
  */
 function replaceRange(draft: MentionDraft, from: number, to: number, insert: string): MentionDraft {
   const { text, mentions } = draft;
   const shift = insert.length - (to - from);
+  const behind = insert.charAt(0) || text.charAt(to);
   const kept = mentions.flatMap((m) => {
-    if (m.end < from || (m.end === from && !WORD.test(insert.charAt(0)))) return [m];
+    if (m.end < from || (m.end === from && !WORD.test(behind))) return [m];
     if (m.start >= to) return [{ ...m, start: m.start + shift, end: m.end + shift }];
     return [];
   });
@@ -98,7 +99,8 @@ function relink(draft: MentionDraft, lost: MentionDraft["lost"], from: number, t
  * where the caret belongs.
  *
  * A single typed letter never makes a mention: a name written by hand notifies
- * nobody.
+ * nobody. One exception: the space (or comma) that a deletion took from behind
+ * a mention, put back in the same place, brings that mention back.
  */
 export function editDraft(draft: MentionDraft, next: string, caret: number): { draft: MentionDraft; caret: number } {
   const { text, mentions } = draft;
@@ -117,7 +119,15 @@ export function editDraft(draft: MentionDraft, next: string, caret: number): { d
 
   if (insert !== "" || from === to) {
     const edited = replaceRange(draft, from, to, insert);
-    return { draft: insert.length > 1 ? relink(edited, draft.lost, from, from + insert.length) : edited, caret };
+    // The whole text, not only the place: another text can be as long up to here.
+    const parted =
+      edited.text === draft.lost?.text &&
+      WORD.test(text.charAt(from)) &&
+      draft.lost.mentions.some((m) => m.end === from);
+    return {
+      draft: insert.length > 1 || parted ? relink(edited, draft.lost, from, from + insert.length) : edited,
+      caret,
+    };
   }
 
   for (const m of mentions) {

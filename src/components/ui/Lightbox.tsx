@@ -47,6 +47,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { isWpMediaUrl } from "@/lib/media";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { readString } from "@/components/feed/postBody";
 import { useFeedItem } from "@/hooks/useFeed";
@@ -106,14 +107,16 @@ export function Lightbox({
             user has scrolled up into the comments sheet; absolute (desktop)
             matches the pre-existing pane-relative placement, unchanged
             there since desktop never scrolls the image out of view. */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="fixed right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink/60 text-lg text-paper backdrop-blur-sm transition-colors hover:bg-ink md:absolute"
-        >
-          ✕
-        </button>
+        <div className="fixed right-3 top-3 z-10 md:absolute">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className={`${HIT_AREA_44} inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink/60 text-lg text-paper backdrop-blur-sm transition-colors hover:bg-ink`}
+          >
+            ✕
+          </button>
+        </div>
 
         {isWpMediaUrl(src) ? (
           <Image

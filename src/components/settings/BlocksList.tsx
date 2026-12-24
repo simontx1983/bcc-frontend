@@ -20,6 +20,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -318,7 +319,7 @@ function BlocksPager({
         type="button"
         onClick={() => page > 1 && onPageChange(page - 1)}
         aria-disabled={page <= 1 || undefined}
-        className={PAGE_BUTTON}
+        className={`${HIT_AREA_44} ${PAGE_BUTTON}`}
       >
         ← PREV
       </button>
@@ -329,7 +330,7 @@ function BlocksPager({
         type="button"
         onClick={() => page < last && onPageChange(page + 1)}
         aria-disabled={page >= last || undefined}
-        className={PAGE_BUTTON}
+        className={`${HIT_AREA_44} ${PAGE_BUTTON}`}
       >
         NEXT →
       </button>
