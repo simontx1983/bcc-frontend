@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { PageBreadcrumb } from "@/components/education/PageBreadcrumb";
+import { FollowUs } from "@/components/layout/FollowUs";
 import {
   BODY_CLASS,
   CONTAINER_CLASS,
@@ -50,6 +51,8 @@ export default function ContactPage() {
             Who we are
           </Link>
         </p>
+
+        <FollowUs />
 
         <section className={PANEL_CLASS} aria-labelledby="link-checker">
           <h2 id="link-checker" className={HEADING_CLASS}>

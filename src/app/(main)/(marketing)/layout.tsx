@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { MarketingHeaderCta } from "@/components/landing/MarketingHeaderCta";
 import { CopyrightMark } from "@/components/layout/CopyrightMark";
+import { FollowUsRow } from "@/components/layout/FollowUs";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { LEGAL_ROUTES } from "@/lib/legal/config";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
@@ -106,6 +107,7 @@ export default function MarketingLayout({
             <Link href={LEGAL_ROUTES.cookies} className={`${HIT_AREA_44} bcc-legal-link`}>Cookies</Link>
           </nav>
         </div>
+        <FollowUsRow />
       </footer>
     </div>
   );
