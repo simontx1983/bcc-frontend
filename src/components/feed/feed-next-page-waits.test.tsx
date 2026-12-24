@@ -13,6 +13,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { writeFeedListKeepingAge } from "@/hooks/writeFeedListKeepingAge";
 import type { BccApiError, FeedResponse, FeedScope } from "@/lib/api/types";
 
 const getFeed = vi.hoisted(() => vi.fn());
@@ -73,13 +74,16 @@ async function publishOwnPost() {
 /** A refresh whose answer the test lets through, refuses, or never gives. */
 function holdTheRefresh() {
   let answer!: () => void;
-  let refuse!: () => void;
+  let refuse!: (code: string, status: number) => void;
   refreshAnswer = (page) =>
     new Promise((resolve, reject) => {
       answer = () => resolve(page);
-      refuse = () => reject(new ApiError("bcc_invalid_request", "no", 400, null));
+      refuse = (code, status) => reject(new ApiError(code, "no", status, null));
     });
-  return { answer: () => act(async () => answer()), refuse: () => act(async () => refuse()) };
+  return {
+    answer: () => act(async () => answer()),
+    refuse: (code = "bcc_invalid_request", status = 400) => act(async () => refuse(code, status)),
+  };
 }
 
 beforeEach(async () => {
@@ -254,6 +258,38 @@ describe("a refresh that doesn't arrive never blocks the further page", () => {
     // The refresh never came, so the list is still due for one.
     await leaveAndComeBack(home);
     expect(rows()[0]).toBe("mine");
+  });
+
+  it("a comment lands first, then the refresh is cancelled: the new post is still there on return", async () => {
+    const home = await openHome();
+    holdTheRefresh();
+    await publishOwnPost();
+    // The comment's write. A cancelled read goes back to this state, which
+    // holds the mark as age 0 only.
+    act(() => {
+      const query = queryClient.getQueryCache().find({ queryKey: ["feed", "for_you"] })!;
+      writeFeedListKeepingAge(queryClient, query, { ...(query.state.data as object) });
+    });
+    reachTheEnd();
+    await settle();
+    await act(() => queryClient.cancelQueries({ queryKey: ["feed"] }));
+    await settle();
+    expect(rows()).toEqual(["a", "b", "c", "d"]);
+    await leaveAndComeBack(home);
+    expect(rows()[0]).toBe("mine");
+  });
+
+  it("a refresh the server refuses for good: no further page is asked for", async () => {
+    await openHome();
+    const refresh = holdTheRefresh();
+    await publishOwnPost();
+    reachTheEnd();
+    await settle();
+    await refresh.refuse("bcc_permission_denied", 403);
+    await settle();
+    expect(furtherReads()).toBe(0);
+    expect(rows()).toEqual([]);
+    expect(screen.getByText("You can’t read this feed.")).toBeInTheDocument();
   });
 
   it("a slow refresh gets its time: nothing is dropped after some seconds", async () => {
