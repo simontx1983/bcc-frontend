@@ -1736,7 +1736,11 @@ function CommentComposer({
     if (!expanded || form === null || !form.contains(document.activeElement)) return;
     const view = window.visualViewport;
     const visibleBottom = view != null ? view.offsetTop + view.height : window.innerHeight;
-    if (form.getBoundingClientRect().bottom > visibleBottom) form.scrollIntoView({ block: "end" });
+    const hidden = form.getBoundingClientRect().bottom - visibleBottom;
+    if (hidden <= 0) return;
+    // Not scrollIntoView: Chrome leaves the page where it is for a sticky box.
+    const scroller = findScrollAncestor(form);
+    setScrollTop(scroller, readScrollTop(scroller) + hidden);
   }, [expanded, draft, photo, gif, replyTarget]);
 
   useEffect(() => {

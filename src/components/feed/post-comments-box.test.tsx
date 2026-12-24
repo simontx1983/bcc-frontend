@@ -100,33 +100,37 @@ describe("writing a comment", () => {
   const formAt = (form: HTMLElement, bottom: number) => {
     form.getBoundingClientRect = () => ({ bottom }) as DOMRect;
   };
+  /** The post inside the column that scrolls, already 100 px down. */
   const write = (visibleHeight: number, formBottom: number) => {
     vi.stubGlobal("visualViewport", { offsetTop: 0, height: visibleHeight });
     const field = within(open(0)).getByLabelText("Write a comment");
     const form = field.closest("form") as HTMLElement;
+    const column = field.closest("article") as HTMLElement;
+    column.style.overflowY = "auto";
+    column.scrollTop = 100;
     formAt(form, formBottom);
     act(() => field.focus());
-    scrolled = [];
+    column.scrollTop = 100;
     fireEvent.change(field, { target: { value: "Three lines of text" } });
-    return { form, field };
+    return { form, field, column };
   };
 
-  it("keeps the send button on the screen when the box grows past its bottom, keyboard open or not", () => {
-    const { form } = write(440, 500);
-    expect(scrolled).toEqual([{ to: form, how: { block: "end" } }]);
+  it("keeps the send button on the screen when the box reaches past the visible part", () => {
+    const { column } = write(440, 500);
+    expect(column.scrollTop).toBe(160);
   });
 
   it("doesn't move the page while the whole box is visible", () => {
-    write(440, 440);
-    expect(scrolled).toEqual([]);
+    const { column } = write(440, 380);
+    expect(column.scrollTop).toBe(100);
   });
 
   it("doesn't pull the page back once the writer has left the box", () => {
-    const { form, field } = write(440, 440);
+    const { form, field, column } = write(440, 440);
     act(() => field.blur());
     formAt(form, 900);
     fireEvent.change(field, { target: { value: "Changed from elsewhere" } });
-    expect(scrolled).toEqual([]);
+    expect(column.scrollTop).toBe(100);
   });
 });
 
