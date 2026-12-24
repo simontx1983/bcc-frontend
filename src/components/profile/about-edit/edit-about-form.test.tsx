@@ -480,6 +480,32 @@ describe("leaving with unsaved edits", () => {
     expect(api.patchProfilePrefs).not.toHaveBeenCalled();
   });
 
+  it("edits are compared after every read, not only the first", async () => {
+    const { container } = renderForm();
+    await loaded(container);
+    fireEvent.click(pill(container, "Articles"));
+    fireEvent.click(pill(container, "reviews you wrote"));
+    // Hidden in another tab; this one reads again when the member returns to it.
+    api.getProfilePrefs.mockResolvedValue({ ...BASE_PREFS, show_reviews_on_profile: false });
+    await client.refetchQueries();
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem("bcc.about.edits::7")).toBe(
+        JSON.stringify({ overrides: { show_blogs_on_profile: false }, bioDraft: null }),
+      ),
+    );
+  });
+
+  it("an edit that came back is not dropped because an old copy says the same", async () => {
+    await editAndLeave();
+    client.setQueryData(["bcc", "me", "profile-prefs"], { ...BASE_PREFS, show_verifications_on_profile: false });
+    await client.invalidateQueries({ refetchType: "none" });
+    const { container } = renderForm();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
+    expect(window.sessionStorage.getItem("bcc.about.edits::7")).toContain("show_verifications_on_profile");
+    expect(container).toHaveTextContent(BACK);
+  });
+
   it("a switch that still differs after such a read stays an edit", async () => {
     client.setQueryData(["bcc", "me", "profile-prefs"], BASE_PREFS);
     await client.invalidateQueries({ refetchType: "none" });
