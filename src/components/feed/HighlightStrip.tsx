@@ -37,6 +37,7 @@ import { X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import {
   useDismissHighlightMutation,
   useHighlights,
@@ -187,7 +188,7 @@ function HighlightCard({
             type="button"
             onClick={onDismiss}
             disabled={isDismissing}
-            className="inline-flex text-[var(--bcc-text-secondary)]/70 hover:text-[var(--bcc-text)] disabled:opacity-50"
+            className={`${HIT_AREA_44} inline-flex text-[var(--bcc-text-secondary)]/70 hover:text-[var(--bcc-text)] disabled:opacity-50`}
             aria-label="Dismiss highlight"
           >
             {isDismissing ? <span className="bcc-mono text-[10px]">…</span> : <X size={13} strokeWidth={2} aria-hidden />}

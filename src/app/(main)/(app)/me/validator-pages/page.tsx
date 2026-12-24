@@ -31,6 +31,7 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
@@ -219,7 +220,7 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         {row.page_slug !== null ? (
           <Link
             href={`/v/${row.page_slug}` as Route}
-            className="bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+            className={`${HIT_AREA_44} bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety`}
           >
             VIEW PUBLIC PAGE
           </Link>
@@ -260,7 +261,7 @@ function EmptyState() {
       </p>
       <Link
         href={"/explore/validators" as Route}
-        className="bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+        className={`${HIT_AREA_44} bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety`}
       >
         BROWSE VALIDATORS
       </Link>

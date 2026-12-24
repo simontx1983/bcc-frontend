@@ -49,6 +49,7 @@ import {
   useInviteToGroupMutation,
   useRevokeGroupInviteMutation,
 } from "@/hooks/useMyGroups";
+import { useRowFocus } from "@/hooks/useRowFocus";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   BccApiError,
@@ -139,10 +140,11 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
   const denied = isPermissionDenial(query.error);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const [done, setDone] = useState("");
+  const { listRef, headingRef, pressed } = useRowFocus<HTMLHeadingElement>(items.map((item) => item.id));
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="bcc-mono text-[11px] tracking-[0.2em] text-bcc-text">ASKING TO JOIN</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="bcc-mono text-[11px] tracking-[0.2em] text-bcc-text">ASKING TO JOIN</h3>
       <p role="status" aria-live="polite" className="sr-only">
         {done}
       </p>
@@ -155,9 +157,9 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No one is waiting to join.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
+        <ul ref={listRef} className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
-            <JoinRequestRow key={item.id} groupId={groupId} item={item} onDone={setDone} />
+            <JoinRequestRow key={item.id} groupId={groupId} item={item} onPressed={pressed} onDone={setDone} />
           ))}
         </ul>
       )}
@@ -181,10 +183,13 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
 function JoinRequestRow({
   groupId,
   item,
+  onPressed,
   onDone,
 }: {
   groupId: number;
   item: GroupJoinRequestItem;
+  /** Approve, or a confirmed Deny: this row may leave on the re-read. */
+  onPressed: (userId: number) => void;
   onDone: (message: string) => void;
 }) {
   const router = useRouter();
@@ -210,15 +215,19 @@ function JoinRequestRow({
   const busy = approve.isPending || deny.isPending;
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+    <li tabIndex={-1} className={ROW}>
       <PersonCell handle={item.handle} name={name} avatarUrl={item.avatar_url} meta={`Asked ${formatRelativeTime(item.requested_at)}`} />
       <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
-          disabled={busy}
+          // aria-disabled, not `disabled`: the browser takes the focus from a
+          // button that turns disabled, and a failure is answered here.
+          aria-disabled={busy || undefined}
           onClick={() => {
+            if (busy) return;
             approve.reset();
             deny.reset();
+            onPressed(item.id);
             approve.mutate({ groupId, userId: item.id });
           }}
           aria-label={`Approve ${name}`}
@@ -228,8 +237,9 @@ function JoinRequestRow({
         </button>
         <button
           type="button"
-          disabled={busy}
+          aria-disabled={busy || undefined}
           onClick={() => {
+            if (busy) return;
             approve.reset();
             deny.reset();
             setConfirmingDeny(true);
@@ -256,6 +266,7 @@ function JoinRequestRow({
           pending={deny.isPending}
           onConfirm={() => {
             deny.reset();
+            onPressed(item.id);
             deny.mutate({ groupId, userId: item.id });
           }}
           onCancel={() => {
@@ -280,6 +291,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
   // the list has to give the person's INVITE button back in the search.
   const [invited, setInvited] = useState<ReadonlySet<number>>(new Set());
   const [done, setDone] = useState("");
+  const { listRef, headingRef, pressed } = useRowFocus<HTMLHeadingElement>(items.map((item) => item.id));
 
   return (
     <div className="flex flex-col gap-3">
@@ -294,7 +306,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
         }}
       />
 
-      <h3 className="bcc-mono mt-3 text-[11px] tracking-[0.2em] text-bcc-text">OUTSTANDING INVITATIONS</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="bcc-mono mt-3 text-[11px] tracking-[0.2em] text-bcc-text">OUTSTANDING INVITATIONS</h3>
       {query.isPending ? (
         <RowsSkeleton />
       ) : denied ? (
@@ -304,16 +316,16 @@ function InvitesBlock({ groupId }: { groupId: number }) {
       ) : items.length === 0 ? (
         <p className="font-serif text-bcc-text-secondary">No outstanding invitations.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
+        <ul ref={listRef} className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
             <OutstandingInviteRow
               key={item.id}
               groupId={groupId}
               item={item}
-              onRevoked={() => {
+              onPressed={pressed}
+              onRevoked={(name) => {
                 setInvited((prev) => new Set([...prev].filter((id) => id !== item.id)));
-                // Emptied, so inviting the same person again is announced again.
-                setDone("");
+                setDone(`Invitation to ${name} withdrawn.`);
               }}
             />
           ))}
@@ -348,7 +360,7 @@ function InvitePicker({
   groupId: number;
   /** Who was invited from here and not withdrawn since, by user id. */
   invited: ReadonlySet<number>;
-  /** The last invitation, spoken to screen readers. */
+  /** The last invitation sent or withdrawn, spoken to screen readers. */
   done: string;
   onInvited: (userId: number, name: string) => void;
 }) {
@@ -434,12 +446,13 @@ function InviteCandidateRow({
   // On the hook, not on mutate() (see JoinRequestRow).
   const invite = useInviteToGroupMutation({ onSuccess: () => onInvited(name) });
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+    <li className={ROW}>
       <PersonCell handle={handle} name={name} avatarUrl={avatarUrl} meta={`@${handle}`} />
       <button
         type="button"
-        disabled={invite.isPending || invited}
+        aria-disabled={invite.isPending || invited || undefined}
         onClick={() => {
+          if (invite.isPending || invited) return;
           invite.reset();
           invite.mutate({ groupId, userId });
         }}
@@ -460,23 +473,27 @@ function InviteCandidateRow({
 function OutstandingInviteRow({
   groupId,
   item,
+  onPressed,
   onRevoked,
 }: {
   groupId: number;
   item: GroupOutstandingInviteItem;
-  onRevoked: () => void;
+  onPressed: (userId: number) => void;
+  onRevoked: (name: string) => void;
 }) {
-  // On the hook, not on mutate() (see JoinRequestRow).
-  const revoke = useRevokeGroupInviteMutation({ onSuccess: onRevoked });
   const name = displayName(item.display_name, item.handle);
+  // On the hook, not on mutate() (see JoinRequestRow).
+  const revoke = useRevokeGroupInviteMutation({ onSuccess: () => onRevoked(name) });
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+    <li tabIndex={-1} className={ROW}>
       <PersonCell handle={item.handle} name={name} avatarUrl={item.avatar_url} meta={`Invited ${formatRelativeTime(item.invited_at)}`} />
       <button
         type="button"
-        disabled={revoke.isPending}
+        aria-disabled={revoke.isPending || undefined}
         onClick={() => {
+          if (revoke.isPending) return;
           revoke.reset();
+          onPressed(item.id);
           // One tap: inviting again undoes it. The list re-reads on settle.
           revoke.mutate({ groupId, userId: item.id });
         }}
@@ -498,10 +515,12 @@ function OutstandingInviteRow({
 // Shared bits
 // ──────────────────────────────────────────────────────────────────────
 
+// The ring is drawn inside: the list cuts off what goes past its edge.
+const ROW = "flex flex-wrap items-center justify-between gap-3 px-3 py-2 focus-visible:outline-offset-[-2px]";
 const PRIMARY_BUTTON =
-  "bcc-mono inline-flex min-h-[44px] items-center border-2 rounded-bcc-md border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text hover:border-bcc-border-strong disabled:opacity-60";
+  "bcc-mono inline-flex min-h-[44px] items-center border-2 rounded-bcc-md border-bcc-border px-3 text-[11px] tracking-[0.18em] text-bcc-text hover:border-bcc-border-strong aria-disabled:opacity-60";
 const QUIET_BUTTON =
-  "bcc-mono inline-flex min-h-[44px] items-center px-3 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-60";
+  "bcc-mono inline-flex min-h-[44px] items-center px-3 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text aria-disabled:opacity-60";
 
 function displayName(name: string, handle: string): string {
   return name !== "" ? name : `@${handle}`;
