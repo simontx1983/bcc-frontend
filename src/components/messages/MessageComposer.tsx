@@ -30,6 +30,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { counterToneClass } from "@/lib/counter-tone";
+import { MessageNotSent } from "@/components/messages/MessageNotSent";
 import { useMessageDraft } from "@/hooks/useMessageDraft";
 import { useReplyInConversationMutation } from "@/hooks/useReplyInConversation";
 import { useTouchOnly } from "@/hooks/useTouchOnly";
@@ -147,6 +148,8 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
         submit();
       }}
     >
+      <div>
+      <MessageNotSent show={draft.notSent && error === null && !mutation.isPending} />
       <label className="bcc-mono flex flex-col gap-1 text-[11px] tracking-[0.16em] text-bcc-text-secondary">
         <span className="sr-only">Message</span>
         <textarea
@@ -176,6 +179,7 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
           {body.length}/{MESSAGE_BODY_MAX_LENGTH}
         </span>
       </label>
+      </div>
 
       {error !== null && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">

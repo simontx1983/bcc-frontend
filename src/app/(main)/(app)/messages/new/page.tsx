@@ -65,6 +65,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { Avatar } from "@/components/identity/Avatar";
+import { MessageNotSent } from "@/components/messages/MessageNotSent";
 import { useCardEntity } from "@/hooks/useCardEntity";
 import { useMembers } from "@/hooks/useMembers";
 import { useMessageDraft } from "@/hooks/useMessageDraft";
@@ -502,12 +503,15 @@ function NewMessagePageContent() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label
-                htmlFor="new-message-body"
-                className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
-              >
-                MESSAGE
-              </label>
+              <div>
+                <MessageNotSent show={draft.notSent && error === null && !mutation.isPending} />
+                <label
+                  htmlFor="new-message-body"
+                  className="bcc-mono block text-[10px] tracking-[0.24em] text-bcc-text-secondary"
+                >
+                  MESSAGE
+                </label>
+              </div>
               <textarea
                 id="new-message-body"
                 aria-describedby="new-message-counter"

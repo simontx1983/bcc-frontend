@@ -113,7 +113,7 @@ export function CommunitiesList() {
       <CommunitiesSection
         eyebrow="UNLOCK THESE"
         title="Eligible communities"
-        blurb="You hold the gating NFT for these communities. Join now or flip auto-join above to join them all in one tap."
+        blurb="You hold the NFTs for these communities. Join them one by one, or turn on auto-join above to join them all."
         items={eligibleSorted}
         emptyCopy="No eligible communities right now. Connect a wallet that holds verified NFTs and they'll show up here."
         renderRow={holderRow}

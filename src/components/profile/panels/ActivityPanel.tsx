@@ -301,7 +301,7 @@ function ActivityEmpty() {
       <PanelEmpty
         headingAs="h2"
         heading="Nothing here yet."
-        hint="Reviews, articles, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
+        hint="Posts, reviews, articles and claimed pages will show up here."
       />
     </div>
   );

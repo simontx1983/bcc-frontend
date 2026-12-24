@@ -47,7 +47,7 @@
  * FeedRankingService hydration. No optimistic insert.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { counterToneClass } from "@/lib/counter-tone";
@@ -55,6 +55,7 @@ import { useCreatePostMutation } from "@/hooks/useCreatePost";
 import { PhotoIcon } from "@/components/feed/actionIcons";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
+import { DiscardPostDialog } from "@/components/composer/DiscardPostDialog";
 import { GifPicker } from "@/components/composer/GifPicker";
 import { LongFormOffer } from "@/components/composer/LongFormOffer";
 import { MentionPopover } from "@/components/composer/MentionPopover";
@@ -70,6 +71,7 @@ import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { Spinner } from "@/components/ui/Spinner";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
@@ -163,6 +165,12 @@ export interface ComposerProps {
    */
   onPosted?: (actId: number | null) => void;
   /**
+   * Modal variant only: called when a review was posted, just before
+   * `onClose`. The window closes with it, so the page it was opened from
+   * says that it worked.
+   */
+  onReviewPosted?: () => void;
+  /**
    * Inline-variant props for the collapsed-row identity treatment.
    * All optional — when missing, the composer falls back to a quiet
    * initial-letter placeholder. Server-resolved per §A2 (the Floor
@@ -247,6 +255,7 @@ export function Composer({
   hosted,
   onDraftChange,
   onPosted,
+  onReviewPosted,
   viewerAvatarUrl,
   viewerHandle,
   viewerDisplayName,
@@ -318,6 +327,7 @@ export function Composer({
           : "Compose"
       }
       onClose={onClose ?? noop}
+      onReviewPosted={onReviewPosted}
       initialMode={initialMode}
       reviewTargetId={reviewAvailable && hasEntityTarget ? reviewTargetId : undefined}
       reviewTargetUserId={reviewAvailable && hasMemberTarget ? reviewTargetUserId : undefined}
@@ -381,8 +391,8 @@ function ModalComposerShell({
 //     textarea autofocuses on expand.
 //
 // Click-outside collapses ONLY when the textarea is empty — never lose
-// a draft to a stray click. ESC behaves the same. The X button always
-// collapses + clears (explicit user intent to dismiss).
+// a draft to a stray click. ESC behaves the same. The X button collapses
+// and clears, and asks first when there is something to lose.
 // ─────────────────────────────────────────────────────────────────────
 
 interface InlineStatusComposerProps {
@@ -545,6 +555,7 @@ function InlineStatusComposer({
   useEffect(() => {
     onDraftChange?.(hasDraft);
   }, [hasDraft, onDraftChange]);
+  const [askingDiscard, setAskingDiscard] = useState(false);
 
   // A page post is text only in this version, so nothing that attaches
   // anything is offered, and neither is the "where does this go" stub:
@@ -668,7 +679,7 @@ function InlineStatusComposer({
             {expanded && (
               <button
                 type="button"
-                onClick={dismiss}
+                onClick={() => (hasDraft ? setAskingDiscard(true) : dismiss())}
                 aria-label="Discard draft"
                 title="Discard draft"
                 className={`${HIT_AREA_44} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]`}
@@ -1069,6 +1080,16 @@ function InlineStatusComposer({
           the card (whose click expands the composer) and outside its flex
           gap. Cleared when a new draft opens. */}
       <PostedNotice posted={posted} className="px-2" />
+      {/* A post that goes up meanwhile leaves nothing to ask about. */}
+      {askingDiscard && hasDraft && (
+        <DiscardPostDialog
+          onDiscard={() => {
+            setAskingDiscard(false);
+            dismiss();
+          }}
+          onKeep={() => setAskingDiscard(false)}
+        />
+      )}
     </section>
   );
 }
@@ -1097,6 +1118,7 @@ interface ModalCoreProps {
   reviewTargetName: string | undefined;
   reviewAvailable: boolean;
   onSubmitSuccess: (() => void) | undefined;
+  onReviewPosted: (() => void) | undefined;
   /** Whether the active form holds a draft (see ModalComposerShell). */
   onDraftChange: (hasDraft: boolean) => void;
 }
@@ -1108,6 +1130,7 @@ function ModalCore({
   reviewTargetName,
   reviewAvailable,
   onSubmitSuccess,
+  onReviewPosted,
   onDraftChange,
 }: ModalCoreProps) {
   const [mode, setMode] = useState<ComposerMode>(initialMode);
@@ -1164,7 +1187,10 @@ function ModalCore({
         <ReviewForm
           target={reviewTarget}
           targetName={reviewTargetName ?? ""}
-          onSubmitSuccess={onSubmitSuccess}
+          onSubmitSuccess={() => {
+            onReviewPosted?.();
+            onSubmitSuccess?.();
+          }}
           onDraftChange={reportDraft}
         />
       )}
@@ -1370,7 +1396,7 @@ export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   description: string;
   mark: string;
 }> = [
-  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", mark: "var(--verified)" },
+  { key: "trust",   label: "TRUST",   description: "I'd recommend them to others.", mark: "var(--verified)" },
   { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  mark: "var(--bcc-text-safety)" },
 ];
 
@@ -1409,6 +1435,8 @@ function ReviewForm({
   const targetReady =
     target.kind === "entity" ? target.pageId > 0 : target.userId > 0;
   const canSubmit = grade !== null && !isEmpty && !overCap && !pending && targetReady;
+  const isUnfinished = grade === null || isEmpty;
+  const unfinishedId = useId();
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1537,15 +1565,21 @@ function ReviewForm({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className="flex flex-col items-end">
         <button
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
+          aria-describedby={isUnfinished ? unfinishedId : undefined}
           className={buttonRoleClass("primary", !canSubmit)}
         >
           {pending ? "POSTING REVIEW…" : "POST REVIEW"}
         </button>
+        {isUnfinished && (
+          <DisabledReason id={unfinishedId}>
+            Pick one of the choices above and write your reasoning.
+          </DisabledReason>
+        )}
       </div>
     </form>
   );
