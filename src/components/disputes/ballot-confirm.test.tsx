@@ -76,7 +76,7 @@ describe("no clear answer after the click", () => {
   it("the vote can't be read either: still offers another try", async () => {
     await open();
     api.cast.mockRejectedValue(LOST[0]);
-    api.read.mockRejectedValue(LOST[0]);
+    api.read.mockRejectedValue(LOST[1]);
     fireEvent.click(button("Yes, remove it")!);
     expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't check this right now. Please try again.");
     expect(button("Yes, remove it")).toBeEnabled();
