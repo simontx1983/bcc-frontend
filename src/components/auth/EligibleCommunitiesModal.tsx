@@ -32,6 +32,9 @@
  *     /leave on never-joined groups would record a 90-day opt-out the
  *     user never asked for. Skip is "show me later" only.
  *
+ * An explainer that starts by itself waits for this window: its state is
+ * reported to lib/arrival-window.
+ *
  * Per-row Join uses the existing useJoinHolderGroupMutation — same
  * pipeline as the settings panel. The server moves a joined community out of
  * the eligible bucket, but its row stays here and says JOINED, with a link to
@@ -55,6 +58,7 @@ import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { Dialog } from "@/components/ui/Dialog";
 import { useViewerScope } from "@/hooks/useViewerScope";
+import { useReportArrivalWindow } from "@/lib/arrival-window";
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
 import type { HolderGroupItem } from "@/lib/api/types";
@@ -225,11 +229,13 @@ function EligibleCommunitiesModalInner({
     onDismiss();
   };
 
+  const showing = open && items.length > 0;
+  useReportArrivalWindow(showing ? "open" : listQuery.isPending ? "asking" : "clear");
+
   // ESC dismissal is handled by <Dialog> (onClose → handleDismiss), which
   // matches the click-outside / Skip path.
 
-  if (!open) return null;
-  if (items.length === 0) return null;
+  if (!showing) return null;
 
   return (
     <Dialog title="Communities you qualify for" onClose={handleDismiss} animateIn>
