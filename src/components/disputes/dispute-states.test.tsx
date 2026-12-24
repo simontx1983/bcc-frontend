@@ -128,7 +128,7 @@ describe("waiting for staff", () => {
     expect(waiting()).toHaveTextContent(
       "Voting has ended. BCC staff confirm the result. You’ll see it here when they have decided.",
     );
-    expect(text).not.toMatch(/VOTE OPEN|ON THE FLOOR|COUNTED|RESULT \/\//);
+    expect(text).not.toMatch(/VOTE OPEN|ON THE FLOOR|—|COUNTED|RESULT \/\//);
     expect([result(), ballot()]).toEqual([null, null]);
   });
 });

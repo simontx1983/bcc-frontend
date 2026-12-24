@@ -66,7 +66,7 @@ describe("a downvote after staff decided the earlier one was unfair", () => {
     );
   });
 
-  it.each([[{ reason: "tier_required" }], [{}], [null]])("%j keeps the general line", (data) => {
+  it.each([[{ reason: "tier_required" }], [{}], [null], [undefined]])("%j keeps the general line", (data) => {
     expect(humanizeReviewError(forbidden(data))).toContain("trust-safety gate");
   });
 

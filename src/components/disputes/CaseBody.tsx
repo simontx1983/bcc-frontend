@@ -86,7 +86,7 @@ export function CaseBody({ dispute, state }: { dispute: Dispute; state: DisputeS
           <CustodyEvent
             label={LAST_EVENT[state] ?? "RESOLVED"}
             timestamp={dispute.resolved_at ?? null}
-            statusFallback={state === "reviewing" ? "ON THE FLOOR" : null}
+            statusFallback={state === "reviewing" ? "ON THE FLOOR" : state === "awaiting_staff" ? null : "—"}
             tone={isUndecided(state) ? "live" : "active"}
           />
         </ol>
@@ -120,14 +120,16 @@ function SectionLabel({ n, label }: { n: string; label: string }) {
 function CustodyEvent({
   label,
   timestamp,
-  statusFallback,
+  statusFallback = null,
   tone,
 }: {
   label: string;
   timestamp: string | null;
+  /** Shown where there is no time. Null: the label says it all. */
   statusFallback?: string | null;
   tone: "active" | "live";
 }) {
+  const second = timestamp !== null ? formatAbsoluteUTC(timestamp) : statusFallback;
   return (
     <li className="relative pl-3">
       <span
@@ -143,11 +145,7 @@ function CustodyEvent({
         }}
       />
       <p className="bcc-mono text-bcc-text">{label}</p>
-      <p className="bcc-mono text-bcc-text-secondary">
-        {timestamp !== null
-          ? formatAbsoluteUTC(timestamp)
-          : (statusFallback ?? "—")}
-      </p>
+      {second !== null && <p className="bcc-mono text-bcc-text-secondary">{second}</p>}
     </li>
   );
 }
