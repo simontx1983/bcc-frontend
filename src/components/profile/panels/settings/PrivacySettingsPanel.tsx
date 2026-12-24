@@ -15,7 +15,7 @@ export function PrivacySettingsPanel() {
         <SettingsSectionHeader
           eyebrow="VISIBILITY"
           title="Who can see what"
-          blurb="Audience gate for your whole profile, default audience for posts on your wall, and your birthday year."
+          blurb="Who can open your profile, who sees the posts on it, and where you show up."
         />
         <div className="mt-4">
           <ProfilePrefsSection />

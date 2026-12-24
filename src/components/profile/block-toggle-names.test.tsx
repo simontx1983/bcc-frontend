@@ -124,6 +124,7 @@ describe("BlockToggle — blocking asks first, in the house dialog (F-261 M16)",
     expect(BLOCK_COPY.body).toContain("You won't see each other's posts");
     expect(BLOCK_COPY.body).toContain("neither of you can message the other");
     expect(BLOCK_COPY.body).toContain("Any watching between you stops, and unblocking won't bring it back.");
+    expect(BLOCK_COPY.body).toContain("They can still open your profile if its setting allows it.");
     expect(h.block.mutate).not.toHaveBeenCalled();
   });
 

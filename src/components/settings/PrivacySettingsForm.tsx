@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * PrivacySettingsForm — eight §K2 + discovery toggles, no submit step.
+ * PrivacySettingsForm — the switches that hide parts of a profile, no submit
+ * step.
  *
  * Each row is a label + helper + switch. The switch flips at once and the
  * row says "saving", then "saved" for ~2s, or "couldn't save" until it is
@@ -40,12 +41,14 @@ interface ToggleSection {
   title: string;
   blurb: string;
   toggles: ToggleSpec[];
+  /** A plain line after the switches, for something no switch decides. */
+  note?: string;
 }
 
 const SECTIONS: ToggleSection[] = [
   {
     title: "Visibility on the Floor",
-    blurb: "Hide tabs and counts from non-self viewers.",
+    blurb: "Choose what others see on your profile.",
     toggles: [
       {
         key: "watching_hidden",
@@ -55,41 +58,40 @@ const SECTIONS: ToggleSection[] = [
       {
         key: "reviews_hidden",
         label: "Hide my reviews",
-        helper: "Reviews tab shows as private to others.",
+        helper:
+          "Hides the reviews you wrote from your profile. They stay public on the pages you reviewed, with your name, and can still show in the feeds.",
       },
       {
         key: "disputes_hidden",
         label: "Hide my disputes",
-        helper: "Disputes tab shows as private to others.",
-      },
-      {
-        key: "delegations_hidden",
-        label: "Hide my delegations",
-        helper: "Network panel collapses for non-self viewers.",
+        helper:
+          "Hides the disputes you filed from your profile. A page with an open dispute still says it's under review.",
       },
       {
         key: "follower_count_hidden",
         label: "Hide my watcher count",
-        helper: "“Watchers” drops to 0 on others' renders of your card.",
+        helper:
+          "Others see 0 watchers on your profile and card. The list itself stays open unless you hide your watchlist too. Pages you own still show their number.",
       },
     ],
   },
   {
     title: "Personal info",
-    blurb: "Reduce what's exposed alongside your handle.",
+    blurb: "Show less beside your handle.",
     toggles: [
       {
         key: "real_name_hidden",
         label: "Hide my real name",
-        helper: "Others see @handle in place of your display name.",
-      },
-      {
-        key: "email_hidden",
-        label: "Hide my email",
-        helper: "Email never surfaces in the user view-model.",
+        helper:
+          "Others see your @handle instead of your name. BCC administrators can still see your name.",
       },
     ],
+    note: "Other members never see your email address. BCC staff can.",
   },
+  // No switch for delegations or email: the first is covered by the
+  // Communities switch in Edit About, and other members never get an email
+  // address. The server still sends both flags.
+  //
   // F-257 (H11): the "Discovery" section — "Don't list me in user search"
   // (`discovery_optout`) — is gone. It and the profile-prefs switch were two
   // near-identical controls with different save behaviour. Since
@@ -221,6 +223,11 @@ export function PrivacySettingsForm() {
               );
             })}
           </ul>
+          {section.note !== undefined && (
+            <p className="bcc-mono border-t border-bcc-border pt-3 text-[11px] text-bcc-text-secondary">
+              {section.note}
+            </p>
+          )}
         </section>
       ))}
     </div>

@@ -41,13 +41,15 @@
  * yet: per-Hall hide (`hidden_hall_ids`, v1.181). Each has a marked slot
  * below.
  *
- * Unsaved-changes guard: a `beforeunload` prompt only. The settings
- * dirty-guard (useSettingsDirtyGuard) intercepts the profile's tab
- * switches, and a standalone page has no single navigation choke point to
- * hand it.
+ * ## Leaving with staged edits
+ *
+ * The staged buffer is also kept in this tab (`lib/profile/kept-about-edits`),
+ * so a member who follows a link and comes back finds their edits, with a
+ * line that says so. Closing or reloading the tab still asks first
+ * (`beforeunload`).
  */
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -62,15 +64,20 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { MY_PRIVACY_QUERY_KEY } from "@/hooks/useMyPrivacy";
 import { useProfilePrefs, useUpdateProfilePrefs } from "@/hooks/useProfilePrefs";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
+import { useViewerScope } from "@/hooks/useViewerScope";
 import { humanizeCode } from "@/lib/api/errors";
 import { pluralize } from "@/lib/format";
 import type { PatchProfilePrefsBody } from "@/lib/api/profile-prefs-endpoints";
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
+import {
+  keepAboutEdits,
+  NO_ABOUT_EDITS,
+  readAboutEdits,
+  type AboutEdits,
+} from "@/lib/profile/kept-about-edits";
 import { isSectionPrefShown, type SectionPrefKey } from "@/lib/profile/profile-sections";
 
 import { EditSectionCard, type EditSectionToggle } from "./EditSectionCard";
-
-type Overrides = Partial<Record<SectionPrefKey, boolean>>;
 
 const KEY_CLASS = "bcc-mono text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary";
 const VALUE_CLASS = "bcc-mono text-[11px] uppercase tracking-[0.12em] text-bcc-text";
@@ -122,8 +129,26 @@ export function EditAboutForm({
   const prefsMutation = useUpdateProfilePrefs();
   const bioMutation = useUpdateBio();
 
-  const [overrides, setOverrides] = useState<Overrides>({});
-  const [bioDraft, setBioDraft] = useState<string | null>(null);
+  const scope = useViewerScope();
+  const [staged, setStaged] = useState<AboutEdits>(NO_ABOUT_EDITS);
+  const { overrides, bioDraft } = staged;
+  /** Every change goes through here, so what is kept is what is on the page. */
+  const stage = (next: AboutEdits) => {
+    setStaged(next);
+    keepAboutEdits(scope, next);
+  };
+  const [cameBack, setCameBack] = useState(false);
+  const restoredFor = useRef<string | null>(null);
+  useEffect(() => {
+    const before = restoredFor.current;
+    if (scope === null || before === scope) return;
+    restoredFor.current = scope;
+    const kept = readAboutEdits(scope);
+    if (kept === null && before === null) return;
+    // Another account's edits never stay on the page.
+    setStaged(kept ?? NO_ABOUT_EDITS);
+    setCameBack(kept !== null);
+  }, [scope]);
   const [savedBio, setSavedBio] = useState<string | null>(null);
 
   const prefs = prefsQuery.data;
@@ -159,7 +184,7 @@ export function EditAboutForm({
   const toggleFor = (key: SectionPrefKey): EditSectionToggle => ({
     value: overrides[key] ?? (prefs === undefined ? true : isSectionPrefShown(prefs, key)),
     pending: prefs === undefined || saving,
-    onChange: (next) => setOverrides((prev) => ({ ...prev, [key]: next })),
+    onChange: (next) => stage({ ...staged, overrides: { ...overrides, [key]: next } }),
   });
 
   async function handleSave() {
@@ -176,10 +201,11 @@ export function EditAboutForm({
     const [prefsResult, bioResult] = results;
 
     let anySaved = false;
+    let rest = staged;
     if (prefsDirty && prefsResult.status === "fulfilled") {
       anySaved = true;
       // The mutation already wrote the server's copy into the prefs cache.
-      setOverrides({});
+      rest = { ...rest, overrides: {} };
       if ("show_reviews_on_profile" in prefsBody || "show_disputes_on_profile" in prefsBody) {
         // Same flags as Privacy → Hide my reviews / disputes.
         void queryClient.invalidateQueries({ queryKey: MY_PRIVACY_QUERY_KEY });
@@ -189,15 +215,22 @@ export function EditAboutForm({
       anySaved = true;
       // The server sanitises; keep its copy, not what was typed.
       setSavedBio(bioResult.value.bio);
-      setBioDraft(null);
+      rest = { ...rest, bioDraft: null };
+    }
+    if (rest !== staged) {
+      setStaged(rest);
+      setCameBack(false);
+      // The member may have left, and changed something again since. Only
+      // what this save was about is dropped.
+      if (JSON.stringify(readAboutEdits(scope)) === JSON.stringify(staged)) keepAboutEdits(scope, rest);
     }
     // The About page and header read server props.
     if (anySaved) router.refresh();
   }
 
   function handleCancel() {
-    setOverrides({});
-    setBioDraft(null);
+    stage(NO_ABOUT_EDITS);
+    setCameBack(false);
     prefsMutation.reset();
     bioMutation.reset();
   }
@@ -219,6 +252,13 @@ export function EditAboutForm({
 
   return (
     <div>
+      <div role="status">
+        {cameBack && dirty && (
+          <p className="font-serif mb-4 border-l-2 border-bcc-accent pl-3 text-[15px] text-bcc-text">
+            Your unsaved changes are back. Press Save changes to keep them.
+          </p>
+        )}
+      </div>
       {prefsQuery.isError && prefs === undefined && (
         <div className="mb-4">
           <LoadFailure
@@ -241,7 +281,7 @@ export function EditAboutForm({
           <textarea
             id={bioId}
             value={bioValue}
-            onChange={(e) => setBioDraft(e.target.value)}
+            onChange={(e) => stage({ ...staged, bioDraft: e.target.value })}
             disabled={saving}
             rows={4}
             aria-describedby={bioHelpId}
@@ -334,7 +374,8 @@ export function EditAboutForm({
           </div>
           <p className={`${NOTE_CLASS} mt-3`}>
             This switch covers your communities that aren&apos;t Halls. Your Halls stay on your
-            profile either way.
+            profile either way. This includes delegator communities. You still appear in each
+            community&apos;s own member list.
           </p>
           <Link href={"/communities" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
             + Add a community

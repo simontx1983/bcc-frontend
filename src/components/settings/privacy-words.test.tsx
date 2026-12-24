@@ -1,0 +1,85 @@
+/**
+ * The Privacy settings say what a setting really does, and offer none that
+ * does nothing. The switches that were taken away are never sent either.
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({ getMyPrivacy: vi.fn(), updateMyPrivacy: vi.fn() }));
+const prefsApi = vi.hoisted(() => ({ getProfilePrefs: vi.fn(), patchProfilePrefs: vi.fn() }));
+vi.mock("@/lib/api/privacy-endpoints", () => api);
+vi.mock("@/lib/api/profile-prefs-endpoints", () => prefsApi);
+
+import { PrivacySettingsForm } from "@/components/settings/PrivacySettingsForm";
+import { ProfilePrefsSection } from "@/components/settings/profile/ProfilePrefsSection";
+
+const PREFS = {
+  profile_visibility: "public",
+  post_visibility: "members",
+  hide_birthday_year: true,
+  hide_online: true,
+  hide_from_search: false,
+  default_post_audience: "public",
+};
+
+beforeEach(() => {
+  api.getMyPrivacy.mockResolvedValue({
+    watching_hidden: false, reviews_hidden: false, disputes_hidden: false, delegations_hidden: true,
+    follower_count_hidden: false, real_name_hidden: false, email_hidden: true, discovery_optout: false,
+  });
+  prefsApi.getProfilePrefs.mockResolvedValue(PREFS);
+  prefsApi.patchProfilePrefs.mockReset().mockImplementation(async (body: object) => ({ ...PREFS, ...body }));
+});
+afterEach(cleanup);
+
+const show = (what: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      {what}
+    </QueryClientProvider>,
+  );
+
+describe("what a profile hides", () => {
+  it("has the five switches that work, and a plain line about the email address", async () => {
+    const { container } = show(<PrivacySettingsForm />);
+    await screen.findByRole("switch", { name: "Hide my reviews" });
+    expect(screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label"))).toEqual([
+      "Hide my watchlist",
+      "Hide my reviews",
+      "Hide my disputes",
+      "Hide my watcher count",
+      "Hide my real name",
+    ]);
+    expect(container).toHaveTextContent("Other members never see your email address. BCC staff can.");
+    expect(container).toHaveTextContent("They stay public on the pages you reviewed, with your name");
+    expect(container).toHaveTextContent("A page with an open dispute still says it's under review.");
+    expect(container).toHaveTextContent("The list itself stays open unless you hide your watchlist too.");
+    expect(container).toHaveTextContent("BCC administrators can still see your name.");
+  });
+});
+
+describe("who can see and post", () => {
+  it("has no switch for an online dot or a birthday, and leaves the stored values alone", async () => {
+    const { container } = show(<ProfilePrefsSection />);
+    await screen.findByText("WHO CAN SEE MY PROFILE");
+    expect(container).not.toHaveTextContent(/online|birthday/i);
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Save preferences" }));
+    await waitFor(() => expect(prefsApi.patchProfilePrefs).toHaveBeenCalledWith({ hide_from_search: true }));
+  });
+
+  it("says that posts on other profiles are still to come, and that staff can see an Only me post", async () => {
+    show(<ProfilePrefsSection />);
+    const post = await screen.findByRole("radiogroup", { name: "WHO CAN POST ON MY PROFILE" });
+    expect(post.parentElement).toHaveTextContent(
+      "This starts to work when members can post on each other's profiles.",
+    );
+    expect(post).toHaveTextContent("Any signed-in member who can open your profile.");
+    expect(screen.getByRole("radiogroup", { name: "DEFAULT AUDIENCE FOR MY POSTS" })).toHaveTextContent(
+      "Only you. BCC staff can still see it for moderation.",
+    );
+    expect(document.body).not.toHaveTextContent(/nobody else sees them/);
+  });
+});

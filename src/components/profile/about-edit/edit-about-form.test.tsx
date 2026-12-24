@@ -7,6 +7,7 @@
  *   - each card's pill is bound to its own pref; absent pref = shown
  *   - HALLS has no pill (no switch hides Halls); show_groups_on_profile is on
  *     GROUPS, and both say Halls stay (support agent 1 on #295)
+ *   - unsaved edits are still there after looking at another page
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -39,6 +40,8 @@ vi.mock("@/lib/api/profile-endpoints", () => ({
   deleteCover: vi.fn(),
   patchCoverPosition: vi.fn(),
 }));
+const viewer = vi.hoisted(() => ({ scope: "7" as string | null }));
+vi.mock("@/hooks/useViewerScope", () => ({ useViewerScope: () => viewer.scope }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }),
   useSearchParams: () => null,
@@ -83,6 +86,8 @@ const GROUPS = [
 let client: QueryClient;
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear();
+  viewer.scope = "7";
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -269,7 +274,9 @@ describe("EditAboutForm", () => {
     const groups = within(container).getByTestId("edit-card-groups");
     expect(within(groups).getByRole("switch", { name: "Show on profile: Operator / Projects" })).toBeInTheDocument();
     expect(groups.textContent).toContain("Holders");
-    expect(groups.textContent).toContain("Your Halls stay on your profile either way.");
+    expect(groups.textContent).toContain(
+      "Your Halls stay on your profile either way. This includes delegator communities. You still appear in each community's own member list.",
+    );
   });
 
   // The groups card carries the About groups card's title: "Operator /
@@ -303,4 +310,139 @@ describe("EditAboutForm", () => {
     expect(within(reviews).getByRole("heading", { level: 2 }).textContent).toBe("Reviews");
     expect(within(reviews).getByRole("link", { name: /See all 4 reviews about you/ })).toBeInTheDocument();
   });
+});
+
+describe("leaving with unsaved edits", () => {
+  const BACK = "Your unsaved changes are back. Press Save changes to keep them.";
+  const bio = (c: HTMLElement) => within(c).getByLabelText("Your bio");
+  const type = (c: HTMLElement, value: string) => fireEvent.change(bio(c), { target: { value } });
+
+  /** Edits the bio and one switch, then goes to another page. */
+  async function editAndLeave() {
+    const first = renderForm();
+    await loaded(first.container);
+    type(first.container, "Half a sentence");
+    fireEvent.click(pill(first.container, "Verifications"));
+    expect(first.container).not.toHaveTextContent(BACK);
+    first.unmount();
+  }
+  async function comeBack() {
+    const { container, unmount } = renderForm();
+    await loaded(container);
+    return { container, unmount };
+  }
+
+  it("brings the edits back, says so, and saves them", async () => {
+    await editAndLeave();
+    const { container } = await comeBack();
+    expect(bio(container)).toHaveValue("Half a sentence");
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
+    const line = within(container).getByText(BACK);
+    expect(line.closest('[role="status"]')).not.toBeNull();
+
+    fireEvent.click(saveButton(container));
+    await waitFor(() => expect(api.patchProfile).toHaveBeenCalledWith({ bio: "Half a sentence" }));
+    expect(api.patchProfilePrefs).toHaveBeenCalledWith({ show_verifications_on_profile: false });
+    await waitFor(() => expect(container).not.toHaveTextContent(BACK));
+    expect(window.sessionStorage).toHaveLength(0);
+    // Editing on after the save is a new edit, not one that came back.
+    await waitFor(() => expect(bio(container)).toBeEnabled());
+    type(container, "Something new");
+    expect(container).not.toHaveTextContent(BACK);
+  });
+
+  it("Cancel drops them for good", async () => {
+    await editAndLeave();
+    const again = await comeBack();
+    fireEvent.click(cancelButton(again.container));
+    expect(again.container).not.toHaveTextContent(BACK);
+    again.unmount();
+    const { container } = await comeBack();
+    expect(bio(container)).toHaveValue("Original bio");
+    expect(container).not.toHaveTextContent(BACK);
+  });
+
+  it("says nothing when the edits no longer change anything", async () => {
+    await editAndLeave();
+    const again = await comeBack();
+    type(again.container, "Original bio");
+    fireEvent.click(pill(again.container, "Verifications"));
+    expect(again.container).not.toHaveTextContent(BACK);
+  });
+
+  it("keeps what the server refused, and only that", async () => {
+    api.patchProfile.mockRejectedValue(new Error("down"));
+    await editAndLeave();
+    const again = await comeBack();
+    fireEvent.click(saveButton(again.container));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    again.unmount();
+    // As after a reload: the settings come from the server again.
+    client.clear();
+    const { container } = await comeBack();
+    expect(bio(container)).toHaveValue("Half a sentence");
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("a save that lands after leaving clears what it saved", async () => {
+    let answer: (v: { bio: string }) => void = () => {};
+    api.patchProfile.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const first = renderForm();
+    await loaded(first.container);
+    type(first.container, "Saved on the way out");
+    fireEvent.click(saveButton(first.container));
+    await waitFor(() => expect(api.patchProfile).toHaveBeenCalled());
+    first.unmount();
+    expect(window.sessionStorage).toHaveLength(1);
+    answer({ bio: "Saved on the way out" });
+    await waitFor(() => expect(window.sessionStorage).toHaveLength(0));
+  });
+
+  it("such a save doesn't drop what was written since", async () => {
+    let answer: (v: { bio: string }) => void = () => {};
+    api.patchProfile.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const first = renderForm();
+    await loaded(first.container);
+    type(first.container, "First version");
+    fireEvent.click(saveButton(first.container));
+    await waitFor(() => expect(api.patchProfile).toHaveBeenCalled());
+    first.unmount();
+    const { container } = await comeBack();
+    type(container, "Second version");
+    refresh.mockClear();
+    answer({ bio: "First version" });
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(window.sessionStorage.getItem("bcc.about.edits::7")).toContain("Second version");
+  });
+
+  it("never shows one member's edits to another, also when the account changes on the page", async () => {
+    await editAndLeave();
+    viewer.scope = "8";
+    const other = await comeBack();
+    expect(bio(other.container)).toHaveValue("Original bio");
+    type(other.container, "Written by 8");
+    viewer.scope = "9";
+    fireEvent.click(pill(other.container, "Articles"));
+    await waitFor(() => expect(bio(other.container)).toHaveValue("Original bio"));
+  });
+
+  it.each([["while the viewer isn't known", null], ["for a visitor who is signed out", "anon"]])(
+    "keeps nothing %s",
+    async (_, scope) => {
+      viewer.scope = scope;
+      await editAndLeave();
+      expect(window.sessionStorage).toHaveLength(0);
+    },
+  );
+
+  it.each(["not json", "[]", '{"overrides":{"show_everything":true},"bioDraft":5}'])(
+    "ignores a value it can't use: %s",
+    async (value) => {
+      window.sessionStorage.setItem("bcc.about.edits::7", value);
+      const { container } = await comeBack();
+      expect(bio(container)).toHaveValue("Original bio");
+      expect(saveButton(container)).toBeDisabled();
+      expect(container).not.toHaveTextContent(BACK);
+    },
+  );
 });
