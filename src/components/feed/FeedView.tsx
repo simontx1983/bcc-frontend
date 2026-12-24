@@ -56,6 +56,7 @@ import {
   useHotFeed,
 } from "@/hooks/useFeed";
 import { useEmptyPageAutoFetch } from "@/hooks/useEmptyPageAutoFetch";
+import { useNextPageAfterRefresh, type NextPageOptions } from "@/hooks/useNextPageAfterRefresh";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
@@ -170,7 +171,7 @@ function AuthedFeedData({
           nothing when empty), so it never reserves space without content.
           Auth is satisfied by this being the authed branch. */}
       {scope === "signals" && <HighlightStrip />}
-      <FeedBody {...query} fetchNextPage={fetchNextPage} />
+      <FeedBody {...query} fetchNextPage={fetchNextPage} listKey={scope} />
     </>
   );
 }
@@ -215,11 +216,6 @@ function AnonFeedData({ onDenied }: { onDenied: () => void }) {
 // useHotFeed feed it without a wrapper.
 // ─────────────────────────────────────────────────────────────────────
 
-/** React Query's own option: by default a further page drops the read under way. */
-interface NextPageOptions {
-  cancelRefetch?: boolean;
-}
-
 export interface FeedBodyProps {
   data: { pages: { items: FeedItem[] }[] } | undefined;
   isLoading: boolean;
@@ -240,6 +236,8 @@ export interface FeedBodyProps {
   isRefetching?: boolean;
   hasNextPage: boolean;
   fetchNextPage: (options?: NextPageOptions) => unknown;
+  /** Names the list when one mounted FeedBody shows several, one per tab. */
+  listKey?: string;
   refetch: () => void;
   /**
    * Override the empty-result surface. Defaults to <DiscoverPanel /> —
@@ -247,62 +245,6 @@ export interface FeedBodyProps {
    * pass their own quiet empty tile instead.
    */
   emptyState?: React.ReactNode;
-}
-
-/**
- * How long a further page waits for a refresh. Requests have no time limit
- * of their own, so without this one a refresh that hangs would block it.
- */
-const REFRESH_WAIT_LIMIT_MS = 10_000;
-
-/**
- * Loads the next page, after the refresh when one is running. React Query
- * runs one read per list: a further page asked for during a refresh drops
- * the refresh, and with it the viewer's own new post. So the page waits
- * until the refresh has ended, well or not, or the limit has passed.
- *
- * `cancelRefetch: false` makes a second call join a read under way, so the
- * sentinel and the button together send one request.
- */
-function useNextPageAfterRefresh({
-  isRefreshing,
-  isFetchingNextPage,
-  canLoadMore,
-  fetchNextPage,
-}: {
-  isRefreshing: boolean;
-  isFetchingNextPage: boolean;
-  canLoadMore: boolean;
-  fetchNextPage: FeedBodyProps["fetchNextPage"];
-}): { loadMore: () => void; isLoadingMore: boolean } {
-  // The list the page waits for, held as its own fetchNextPage. This
-  // component stays mounted when the viewer changes tab, and a page asked
-  // for on one tab must not load on the next.
-  const [waitingFor, setWaitingFor] = useState<FeedBodyProps["fetchNextPage"] | null>(null);
-  if (waitingFor !== null && waitingFor !== fetchNextPage) setWaitingFor(null);
-  const isWaiting = waitingFor === fetchNextPage;
-
-  const loadMore = useCallback(() => {
-    if (isFetchingNextPage || !canLoadMore) return;
-    if (isRefreshing) setWaitingFor(() => fetchNextPage);
-    else void fetchNextPage({ cancelRefetch: false });
-  }, [isFetchingNextPage, canLoadMore, isRefreshing, fetchNextPage]);
-
-  useEffect(() => {
-    if (!isWaiting) return undefined;
-    if (!isRefreshing) {
-      setWaitingFor(null);
-      loadMore();
-      return undefined;
-    }
-    const limit = setTimeout(() => {
-      setWaitingFor(null);
-      void fetchNextPage();
-    }, REFRESH_WAIT_LIMIT_MS);
-    return () => clearTimeout(limit);
-  }, [isWaiting, isRefreshing, loadMore, fetchNextPage]);
-
-  return { loadMore, isLoadingMore: isFetchingNextPage || isWaiting };
 }
 
 export function FeedBody(props: FeedBodyProps) {
@@ -331,6 +273,7 @@ export function FeedBody(props: FeedBodyProps) {
   // Every way to a further page goes through this one: the sentinel, the
   // button, the Retry after a failed page and the empty-page run.
   const { loadMore: handleLoadMore, isLoadingMore } = useNextPageAfterRefresh({
+    listKey: props.listKey ?? "",
     isRefreshing: props.isRefetching ?? false,
     isFetchingNextPage,
     canLoadMore: hasNextPage && !denied,
