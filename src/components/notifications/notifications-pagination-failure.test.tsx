@@ -75,7 +75,7 @@ function note(id: number) {
       display_name: "M" + id,
       avatar_url: "",
     },
-    link: null,
+    link: "/post/501",
   };
 }
 
