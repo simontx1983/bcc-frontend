@@ -337,7 +337,8 @@ function EligibleRow({
   const collectionName = item.collection.name ?? item.name;
 
   return (
-    <li className="flex items-center justify-between gap-4 px-5 py-4">
+    // On a phone the button goes under the name, or the name is cut to a letter.
+    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5">
       <div className="flex min-w-0 items-center gap-3">
         {/* Collection art is a remote NFT thumbnail (no next/image domain
             allowlist). F-187: gateway → ipfs.io fallback → initials. */}
@@ -386,7 +387,7 @@ function EligibleRow({
       </div>
 
       {/* Always mounted, so the word is announced when it comes. */}
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3 self-end sm:self-auto">
         <span role="status" className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text">
           {joined && "JOINED"}
         </span>
