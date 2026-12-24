@@ -12,8 +12,9 @@ import { safeUrlTransform } from "@/components/blog/markdown/url-allowlist";
 import type { Dispute } from "@/lib/api/types";
 
 import { formatAbsoluteUTC } from "./caseFileFormat";
+import { isUndecided, type DisputeState } from "./disputeState";
 
-export function CaseBody({ dispute }: { dispute: Dispute }) {
+export function CaseBody({ dispute, state }: { dispute: Dispute; state: DisputeState }) {
   // Same scheme allowlist as blog markdown (http, https, mailto, or a
   // relative URL); anything else becomes "" and renders as text.
   const evidenceHref = safeUrlTransform(dispute.evidence_url);
@@ -83,22 +84,22 @@ export function CaseBody({ dispute }: { dispute: Dispute }) {
             tone="active"
           />
           <CustodyEvent
-            label={
-              dispute.status === "reviewing"
-                ? "COMMUNITY VOTE OPEN"
-                : "RESOLVED"
-            }
+            label={LAST_EVENT[state] ?? "RESOLVED"}
             timestamp={dispute.resolved_at ?? null}
-            statusFallback={
-              dispute.status === "reviewing" ? "ON THE FLOOR" : null
-            }
-            tone={dispute.status === "reviewing" ? "live" : "active"}
+            statusFallback={state === "reviewing" ? "ON THE FLOOR" : null}
+            tone={isUndecided(state) ? "live" : "active"}
           />
         </ol>
       </section>
     </div>
   );
 }
+
+const LAST_EVENT: Partial<Record<DisputeState, string>> = {
+  reviewing: "COMMUNITY VOTE OPEN",
+  awaiting_staff: "WAITING FOR STAFF",
+  closed: "CLOSED",
+};
 
 // ─────────────────────────────────────────────────────────────────────
 // SectionLabel — "01 // THE REASON" kicker matching SectionFrame from

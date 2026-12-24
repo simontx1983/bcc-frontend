@@ -3,22 +3,23 @@
  * quote underneath. Resolved disputes overlay a diagonal verdict stamp
  * across the case-no for unmistakable verdict legibility. Extracted
  * from DisputeDetail.tsx (Phase 3.3 god-component split). Reporter-view
- * only since the Rank Phase 6 panel retirement — the case resolves via
- * an open community vote, so there is no panel kicker and no fixed
+ * only since the Rank Phase 6 panel retirement — members vote and staff
+ * confirm the result, so there is no panel kicker and no fixed
  * panel-size denominator. StatusPill + VerdictStamp ride along —
  * they're header-only vocabulary.
  */
 
-import type { Dispute, DisputeStatus } from "@/lib/api/types";
+import type { Dispute } from "@/lib/api/types";
 
 import { formatRelativeUTC } from "./caseFileFormat";
+import type { DisputeState } from "./disputeState";
 
 export function CaseHeader({
   dispute,
-  resolved,
+  state,
 }: {
   dispute: Dispute;
-  resolved: boolean;
+  state: DisputeState;
 }) {
   return (
     <header>
@@ -35,9 +36,9 @@ export function CaseHeader({
           CASE&nbsp;<span style={{ color: "var(--bcc-text-safety)" }}>№{dispute.id}</span>
         </h1>
 
-        <StatusPill status={dispute.status} />
+        <StatusPill state={state} />
 
-        {resolved && <VerdictStamp status={dispute.status} />}
+        <VerdictStamp state={state} />
       </div>
 
       <div
@@ -61,8 +62,7 @@ export function CaseHeader({
               FILED BY {dispute.reporter_name.toUpperCase()} &middot;{" "}
             </>
           )}
-          FILED {formatRelativeUTC(dispute.created_at)} &middot; DECIDED BY
-          COMMUNITY VOTE
+          FILED {formatRelativeUTC(dispute.created_at)}
           {dispute.resolved_at !== null && (
             <> &middot; CLOSED {formatRelativeUTC(dispute.resolved_at)}</>
           )}
@@ -73,13 +73,14 @@ export function CaseHeader({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// VerdictStamp — the diagonal stamp overlay on resolved cases.
+// VerdictStamp — the diagonal stamp overlay on resolved cases. A state
+// without a stamp (voting, waiting for staff) shows none.
 // Pure CSS; sits absolute-positioned in the header so the case-no
 // reads under it. No JS, no animation — the stamp is the moment.
 // ─────────────────────────────────────────────────────────────────────
 
-function VerdictStamp({ status }: { status: DisputeStatus }) {
-  const config = VERDICT_STAMP[status];
+function VerdictStamp({ state }: { state: DisputeState }) {
+  const config = VERDICT_STAMP[state];
   if (config === undefined) return null;
   return (
     <span
@@ -101,15 +102,16 @@ function VerdictStamp({ status }: { status: DisputeStatus }) {
 }
 
 const VERDICT_STAMP: Partial<
-  Record<DisputeStatus, { label: string; color: string }>
+  Record<DisputeState, { label: string; color: string }>
 > = {
   accepted: { label: "ACCEPTED", color: "var(--verified)" },
   rejected: { label: "REJECTED", color: "var(--bcc-text-safety)" },
   dismissed: { label: "DISMISSED", color: "var(--bcc-text-safety)" },
   timeout_no_quorum: {
-    label: "TIMED OUT",
+    label: "NO DECISION",
     color: "var(--bcc-text-secondary)",
   },
+  closed: { label: "CLOSED", color: "var(--bcc-text-secondary)" },
 };
 
 // ─────────────────────────────────────────────────────────────────────
@@ -117,8 +119,8 @@ const VERDICT_STAMP: Partial<
 // the detail surface and the list speak the same status vocabulary.
 // ─────────────────────────────────────────────────────────────────────
 
-function StatusPill({ status }: { status: DisputeStatus }) {
-  const config = STATUS_CONFIG[status];
+function StatusPill({ state }: { state: DisputeState }) {
+  const config = STATUS_CONFIG[state];
   return (
     <span
       className="bcc-mono inline-flex shrink-0 items-center border px-3 py-2 text-[10px] tracking-[0.22em]"
@@ -134,13 +136,19 @@ function StatusPill({ status }: { status: DisputeStatus }) {
 }
 
 const STATUS_CONFIG: Record<
-  DisputeStatus,
+  DisputeState,
   // `background` is optional: the `accepted` tone deliberately has none, so
   // its verified label is not composited over a verified tint.
   { label: string; color: string; background?: string; borderColor: string }
 > = {
   reviewing: {
     label: "VOTE OPEN",
+    color: "var(--bcc-text)",
+    background: "var(--bcc-surface-hover)",
+    borderColor: "var(--bcc-info)",
+  },
+  awaiting_staff: {
+    label: "WAITING FOR STAFF",
     color: "var(--bcc-text)",
     background: "var(--bcc-surface-hover)",
     borderColor: "var(--bcc-info)",
@@ -163,7 +171,13 @@ const STATUS_CONFIG: Record<
     borderColor: "rgb(var(--safety-rgb) / 0.32)",
   },
   timeout_no_quorum: {
-    label: "TIMED OUT",
+    label: "NO DECISION · DOWNVOTE STAYS",
+    color: "var(--bcc-text-secondary)",
+    background: "var(--bcc-surface-hover)",
+    borderColor: "var(--bcc-border)",
+  },
+  closed: {
+    label: "CLOSED",
     color: "var(--bcc-text-secondary)",
     background: "var(--bcc-surface-hover)",
     borderColor: "var(--bcc-border)",

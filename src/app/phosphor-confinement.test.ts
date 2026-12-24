@@ -460,9 +460,9 @@ describe("verified text is never composited over a verified tint", () => {
       ground: 1,
     },
     "components/disputes/CaseHeader.tsx": {
-      why: "the ACCEPTED pill and the ACCEPTED verdict stamp are verified text with no fill; surface-hover fills the VOTE OPEN and TIMED OUT pills, whose text is --bcc-text / secondary",
+      why: "the ACCEPTED pill and the ACCEPTED verdict stamp are verified text with no fill; surface-hover fills the VOTE OPEN, WAITING FOR STAFF, NO DECISION and CLOSED pills, whose text is --bcc-text / secondary",
       verified: 2,
-      ground: 2,
+      ground: 4,
     },
     "components/groups/GroupMembershipStrip.tsx": {
       why: "the MEMBER pill is verified text with no fill, on the .bcc-panel surface; surface-hover fills the GUEST and NOT A MEMBER pills",

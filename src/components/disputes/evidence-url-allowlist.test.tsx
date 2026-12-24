@@ -34,21 +34,21 @@ afterEach(cleanup);
 
 describe("CaseBody — evidence link scheme allowlist", () => {
   it("an https evidence URL is a link", () => {
-    render(<CaseBody dispute={dispute("https://example.com/proof")} />);
+    render(<CaseBody dispute={dispute("https://example.com/proof")} state="reviewing" />);
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "https://example.com/proof");
   });
 
   for (const bad of ["javascript:alert(1)", "data:text/html,<b>x</b>", "vbscript:msgbox(1)"]) {
     it(`"${bad.split(":")[0]}:" is shown as text, never as a link`, () => {
-      render(<CaseBody dispute={dispute(bad)} />);
+      render(<CaseBody dispute={dispute(bad)} state="reviewing" />);
       expect(screen.queryByRole("link")).toBeNull();
       expect(screen.getByText((t) => t.includes(bad))).toBeInTheDocument();
     });
   }
 
   it("no evidence still says NO EXHIBIT FILED", () => {
-    render(<CaseBody dispute={dispute("")} />);
+    render(<CaseBody dispute={dispute("")} state="reviewing" />);
     expect(screen.getByText("NO EXHIBIT FILED")).toBeInTheDocument();
   });
 });

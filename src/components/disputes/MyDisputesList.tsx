@@ -19,6 +19,7 @@
 import Link from "next/link";
 
 import { formatRelativeUTC } from "@/components/disputes/caseFileFormat";
+import { disputeState, isUndecided, type DisputeState } from "@/components/disputes/disputeState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { safeUrlTransform } from "@/components/blog/markdown/url-allowlist";
 import { useMyDisputes } from "@/hooks/useDisputes";
@@ -87,12 +88,12 @@ export function MyDisputesList() {
 
 // ─────────────────────────────────────────────────────────────────────
 // MyDisputeRow — single filed dispute. Status-driven styling: a live
-// case reads "vote open" (status only — no running totals); a resolved
-// case shows the verdict.
+// case reads "vote open" or "waiting for staff" (status only — no running
+// totals); a resolved case shows the verdict.
 // ─────────────────────────────────────────────────────────────────────
 
 function MyDisputeRow({ dispute }: { dispute: Dispute }) {
-  const reviewing = dispute.status === "reviewing";
+  const state = disputeState(dispute);
   // Scheme allowlist shared with blog markdown; "" means not a safe link.
   const evidenceHref = safeUrlTransform(dispute.evidence_url);
 
@@ -143,15 +144,15 @@ function MyDisputeRow({ dispute }: { dispute: Dispute }) {
 
           <p className="bcc-mono mt-4 text-bcc-text-secondary">
             FILED {formatRelativeUTC(dispute.created_at)}
-            {reviewing && " · COMMUNITY VOTE OPEN"}
-            {!reviewing && dispute.resolved_at !== null && (
+            {state === "reviewing" && " · COMMUNITY VOTE OPEN"}
+            {!isUndecided(state) && dispute.resolved_at !== null && (
               ` · CLOSED ${formatRelativeUTC(dispute.resolved_at)}`
             )}
           </p>
         </div>
 
         <div className="flex flex-col items-stretch gap-2 sm:items-end">
-          <StatusBadge status={dispute.status} />
+          <StatusBadge state={state} />
           <Link
             href={`/disputes/${dispute.id}`}
             className="bcc-mono text-bcc-text-secondary underline-offset-4 transition hover:text-bcc-text-safety hover:underline motion-reduce:transition-none"
@@ -167,11 +168,12 @@ function MyDisputeRow({ dispute }: { dispute: Dispute }) {
 // ─────────────────────────────────────────────────────────────────────
 // StatusBadge — tints the verdict from the REPORTER's POV. Accepted
 // is a win (verified-green), rejected is a loss (safety-orange),
-// timeout is a wash (secondary text), reviewing is in-flight.
+// no decision and closed are a wash (secondary text), the vote and the
+// wait for staff are in-flight.
 // ─────────────────────────────────────────────────────────────────────
 
-function StatusBadge({ status }: { status: Dispute["status"] }) {
-  const config = STATUS_CONFIG[status];
+function StatusBadge({ state }: { state: DisputeState }) {
+  const config = STATUS_CONFIG[state];
   return (
     <span
       className="bcc-mono rounded-bcc-md border px-3 py-2 text-[10px] tracking-[0.22em]"
@@ -187,13 +189,19 @@ function StatusBadge({ status }: { status: Dispute["status"] }) {
 }
 
 const STATUS_CONFIG: Record<
-  Dispute["status"],
+  DisputeState,
   // `background` is optional: the `accepted` tone deliberately has none, so
   // its verified label is not composited over a verified tint.
   { label: string; color: string; background?: string; borderColor: string }
 > = {
   reviewing: {
     label: "VOTE OPEN",
+    color: "var(--bcc-accent-text-primary)",
+    background: "rgb(var(--steel-blue-rgb) / 0.08)",
+    borderColor: "rgb(var(--steel-blue-rgb) / 0.32)",
+  },
+  awaiting_staff: {
+    label: "WAITING FOR STAFF",
     color: "var(--bcc-accent-text-primary)",
     background: "rgb(var(--steel-blue-rgb) / 0.08)",
     borderColor: "rgb(var(--steel-blue-rgb) / 0.32)",
@@ -216,7 +224,12 @@ const STATUS_CONFIG: Record<
     borderColor: "rgb(var(--safety-rgb) / 0.32)",
   },
   timeout_no_quorum: {
-    label: "TIMED OUT · NO QUORUM",
+    label: "NO DECISION · DOWNVOTE STAYS",
+    color: "var(--bcc-text-secondary)",
+    borderColor: "var(--bcc-border-strong)",
+  },
+  closed: {
+    label: "CLOSED",
     color: "var(--bcc-text-secondary)",
     borderColor: "var(--bcc-border-strong)",
   },

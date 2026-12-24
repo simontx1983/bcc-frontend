@@ -134,8 +134,8 @@ export function OpenDisputeModal({
           {pageName}
         </h3>
         <p className="mt-2 max-w-prose font-serif text-bcc-text-secondary">
-          Flag a downvote you believe is invalid. The community votes on
-          the evidence; a decision needs quorum. Disputes are public and
+          Flag a downvote you believe is invalid. Members vote on whether it
+          was fair, and BCC staff confirm the result. Disputes are public and
           permanent — file when you have grounds, not just disagreement.
         </p>
       </header>

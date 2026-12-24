@@ -149,8 +149,8 @@ function PrimerScreen(props: ScreenProps) {
         </div>
         <div className="bcc-onb-prim">
           <div className="k">DISPUTE</div>
-          <p className="q">&ldquo;This needs panel review.&rdquo;</p>
-          <p className="d">Formal. Requires evidence and panel adjudication.</p>
+          <p className="q">&ldquo;This downvote on my page is unfair.&rdquo;</p>
+          <p className="d">For page owners. Members vote on it, and BCC staff confirm the result.</p>
         </div>
       </div>
 

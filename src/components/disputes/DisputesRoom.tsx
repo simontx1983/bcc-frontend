@@ -5,8 +5,8 @@
  *
  * Single queue since the Rank Phase 6 panel retirement: the viewer's
  * filed cases (<MyDisputesList>, the page-owner outbox). Each case
- * resolves via an open community vote that lives on the case detail
- * surface — there is no assignment queue and no participation strip.
+ * goes to an open community vote on the case detail surface, and staff
+ * confirm its result — there is no assignment queue and no participation strip.
  */
 
 import { MyDisputesList } from "@/components/disputes/MyDisputesList";
@@ -30,9 +30,9 @@ export function DisputesRoom() {
           Cases on, cases out.
         </h1>
         <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
-          Downvotes you have challenged on pages you own. Each case goes
-          to an open community vote &mdash; evidence in, weighted ballots
-          in, judgment out. Tallies stay sealed until a vote closes.
+          A page owner can dispute a downvote. Members then vote on whether
+          it was fair, and BCC staff confirm the result. The count stays
+          hidden until staff have decided.
         </p>
       </header>
 

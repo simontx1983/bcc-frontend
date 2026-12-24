@@ -96,10 +96,11 @@ export function useOpenDispute(
 
 /**
  * GET /bcc/v1/disputes/mine — disputes the viewer filed as a page owner.
- * C10: rows never carry tallies; a reviewing row is status-only and the
- * closed tally lives on the per-dispute vote state.
+ * C10: rows never carry tallies; a reviewing row is status-only (it says
+ * whether it waits for staff) and the closed tally lives on the per-dispute
+ * vote state.
  *
- * Stable for 30s. Resolution events (poll close / admin action) will
+ * Stable for 30s. Resolution events (poll close / staff decision) will
  * lag by up to 30s on this view.
  */
 export function useMyDisputes() {
