@@ -14,23 +14,78 @@
  * 720px so it stays clear of the sidebars (UI audit A16). It sits above the mobile
  * bottom nav instead of over it, in the shared BottomSlot (F-514), so it
  * stacks with the other bottom-centre notices instead of covering them.
+ *
+ * On a phone it waits until the page has been scrolled a little. A phone's
+ * first screen has no room beside it: it lay over the page's main button
+ * ("Join the Floor"). Later it covers only what can be scrolled clear of it.
+ * Each page starts anew. It never shows there on the sign-in and sign-up
+ * pages: tapping a field scrolls the page for the keyboard, so it would jump
+ * over the form while somebody types. Nothing is recorded meanwhile, and
+ * `AnalyticsConsentControl` works without the question having been seen.
  */
 
 import Link from "next/link";
-import { useId } from "react";
+import { usePathname, useSelectedLayoutSegment } from "next/navigation";
+import { useEffect, useId, useState } from "react";
 
 import { BottomSlot } from "@/components/ui/BottomSlot";
 import { useAnalyticsConsent } from "@/hooks/useAnalyticsConsent";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   isAnalyticsConfigured,
   setAnalyticsConsent,
 } from "@/lib/analytics/posthog";
 
+/**
+ * How far a phone's page is scrolled before the question shows. Held
+ * sideways it's one whole screen: the box fills half of that low screen, and
+ * the first page's main button only comes into view by scrolling.
+ */
+const SCROLLED_PX = 120;
+
+/** A phone held sideways: wider than `useIsMobile` counts, but low. */
+const SIDEWAYS_PHONE = "(max-height: 480px) and (pointer: coarse)";
+
+/** The route group of sign-in, sign-up, recovery and onboarding. */
+const AUTH_PAGES = "(auth)";
+
+/** True once this page was scrolled past its top, wherever its scroller is. */
+function useScrolledOnThisPage(watch: boolean, wholeScreen: boolean): boolean {
+  const pathname = usePathname();
+  const [scrolledOn, setScrolledOn] = useState<string | null>(null);
+  const scrolled = scrolledOn === pathname;
+
+  // Leaving a page forgets it: coming back starts at its top again.
+  useEffect(() => () => setScrolledOn(null), [pathname]);
+
+  useEffect(() => {
+    if (!watch || scrolled) return undefined;
+    const onScroll = (event: Event) => {
+      const scroller = event.target instanceof Element ? event.target : document.scrollingElement;
+      const enough = wholeScreen ? window.innerHeight : SCROLLED_PX;
+      if (scroller !== null && scroller.scrollTop > enough) setScrolledOn(pathname);
+    };
+    // Capture: the app scrolls inside its shell, and scroll doesn't bubble.
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", onScroll, { capture: true });
+  }, [watch, wholeScreen, scrolled, pathname]);
+
+  return scrolled;
+}
+
 export function AnalyticsConsentBanner() {
   const consent = useAnalyticsConsent();
   const headingId = useId();
+  const isNarrow = useIsMobile();
+  const isSideways = useMediaQuery(SIDEWAYS_PHONE);
+  const isPhone = isNarrow || isSideways;
+  const onAuthPage = useSelectedLayoutSegment() === AUTH_PAGES;
+  const asking = isAnalyticsConfigured && consent === null;
+  const scrolled = useScrolledOnThisPage(asking && isPhone && !onAuthPage, isSideways);
 
-  if (!isAnalyticsConfigured || consent !== null) return null;
+  // Not watched on the sign-in pages, so it never counts as scrolled there.
+  if (!asking || (isPhone && !scrolled)) return null;
 
   return (
     <BottomSlot>
