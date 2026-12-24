@@ -122,6 +122,8 @@ describe("more than one page", () => {
     show(<OpenDisputesList />);
     await screen.findByText(FAILED);
     expect(screen.queryByText(NOTHING)).toBeNull();
+    expect(screen.queryByText("Loading the open disputes…")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(api.room).toHaveBeenCalledTimes(2);
   });
 });

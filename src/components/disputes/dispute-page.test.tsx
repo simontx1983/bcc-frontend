@@ -65,6 +65,16 @@ it("not found, and the list couldn't be read: couldn't load, not 'doesn't exist'
   expect(screen.queryByText(MISSING)).toBeNull();
 });
 
+it("'doesn't exist' isn't claimed any more once the list can't be read again", async () => {
+  api.read.mockRejectedValue(NOT_FOUND);
+  api.mine.mockResolvedValueOnce([]).mockRejectedValue(DOWN);
+  const { client } = show(<DisputeDetail id={12} />);
+  await screen.findByText(MISSING);
+  await client.invalidateQueries({ queryKey: ["disputes", "mine"] });
+  expect(await screen.findByText(FAILED)).toBeInTheDocument();
+  expect(screen.queryByText(MISSING)).toBeNull();
+});
+
 it.each([
   ["bcc_unavailable", 503, FAILED],
   ["bcc_not_found", 404, FAILED],

@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type { DisputeVoteViewer } from "@/lib/api/types";
 
-import { at, openVote, RAW, refusal, show, stubMatchMedia, theCase, TOO_FEW } from "./test-fixtures";
+import { at, MAY_VOTE, openVote, RAW, refusal, show, stubMatchMedia, theCase, TOO_FEW } from "./test-fixtures";
 
 const api = vi.hoisted(() => ({ read: vi.fn(), cast: vi.fn(), takeBack: vi.fn(), room: vi.fn() }));
 vi.mock("@/lib/api/disputes-endpoints", () => ({
@@ -17,6 +17,7 @@ vi.mock("@/lib/api/disputes-endpoints", () => ({
   getDisputeRoom: api.room, getMyDisputes: vi.fn(), getDisputableVotes: vi.fn(), openDispute: vi.fn(),
 }));
 const { DisputeDetail } = await import("./DisputeDetail");
+const { OpenDisputesList } = await import("./OpenDisputesList");
 
 const button = (name: string) => screen.queryByRole("button", { name });
 const box = () => screen.getByRole("region", { name: "Your vote" });
@@ -57,6 +58,16 @@ describe("a first vote", () => {
     expect(api.cast).toHaveBeenCalledExactlyOnceWith(12, { choice: "reject" });
     expect(box()).toHaveTextContent(/You can change your vote or take it back from .+\./);
     expect([button("Yes, remove it"), button("Change my vote"), button("Take it back")]).toEqual([null, null, null]);
+  });
+
+  it("the room is read again, so that its row can say YOU VOTED", async () => {
+    api.read.mockResolvedValue(openVote());
+    api.room.mockResolvedValue({ viewer: { can_vote: MAY_VOTE }, items: [], ended: [], pagination: { next_cursor: null, has_more: false } });
+    show(<><OpenDisputesList /><DisputeDetail id={12} /></>);
+    await screen.findByText("No open disputes right now.");
+    api.cast.mockResolvedValue(openVote({ my_choice: "uphold", next_action_at: at(1) }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, remove it" }));
+    await waitFor(() => expect(api.room).toHaveBeenCalledTimes(2));
   });
 
   it("the last change is announced before it is used", async () => {
