@@ -19,7 +19,7 @@ import MarketingLayout from "@/app/(main)/(marketing)/layout";
 const ACCOUNTS = [
   ["Facebook", "https://www.facebook.com/BlueCollarCrypto.io"],
   ["X", "https://x.com/BCCrypto_io"],
-  ["Discord", "https://discord.gg/Tc6PmbpM9"],
+  ["Discord", "https://discord.gg/2A4uV23UaE"],
   ["Linktree", "https://linktr.ee/Blue_Collar_Crypto"],
 ];
 
