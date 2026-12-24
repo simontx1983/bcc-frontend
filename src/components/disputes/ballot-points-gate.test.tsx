@@ -155,6 +155,13 @@ describe("refused after the click", () => {
     expect(dialog).toHaveTextContent("You need 5 points earned on BCC to change your vote. You have 2.9.");
   });
 
+  it.each([{ reason: "added_later" }, {}, null])("a reason this website doesn't know: a plain no, never the server's text (%j)", (data) => {
+    fx.cast.mockImplementation(refuse("bcc_dispute_vote_forbidden", data));
+    show(undefined);
+    fireEvent.click(uphold());
+    expect(screen.getByRole("alert").textContent).toBe("You're not eligible to vote on this dispute.");
+  });
+
   it("couldn't be read: try again", () => {
     fx.cast.mockImplementation(refuse("bcc_unavailable", null));
     show(undefined);
