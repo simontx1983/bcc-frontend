@@ -468,6 +468,17 @@ describe("a save that neither succeeds nor fails", () => {
     expect(replaceSpy).toHaveBeenCalledWith("/");
   });
 
+  it("whoever pressed Continue goes to the Floor, also when the save finishes in between", async () => {
+    window.sessionStorage.setItem("bcc:onboarding-return-to::4242", "/v/atlas?tab=reviews");
+    renderSendOff();
+    await wait(12_000);
+    fireEvent.click(btn(/continue to the floor/i));
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
+    await wait(0);
+    expect(replaceSpy.mock.calls).toEqual([["/"]]);
+    window.sessionStorage.clear();
+  });
+
   it("a retry gets its own ten seconds", async () => {
     renderSendOff();
     await wait(12_000);
