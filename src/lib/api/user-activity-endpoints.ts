@@ -85,13 +85,17 @@ function activityPath(handle: string, params: ActivityQueryParams): string {
  * frontend renders both through `<FeedItemCard>`.
  *
  * Cursor paginated — different from reviews/disputes which use offset.
+ *
+ * `no-store`, as getFeed: the server lets the browser keep an answer for 15
+ * seconds, so the read after a member's own new post could get the list from
+ * before it.
  */
 export function getUserActivity(
   handle: string,
   params: ActivityQueryParams = {},
   signal?: AbortSignal,
 ): Promise<FeedResponse> {
-  return bccFetchAsClient<FeedResponse>(activityPath(handle, params), { method: "GET", signal });
+  return bccFetchAsClient<FeedResponse>(activityPath(handle, params), { method: "GET", signal, cache: "no-store" });
 }
 
 /**
