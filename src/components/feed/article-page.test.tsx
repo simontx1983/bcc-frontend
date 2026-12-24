@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import type { FeedItem } from "@/lib/api/types";
 
 const SELF = "/u/ada/post/abcdefgh";
 const client = vi.hoisted(() => ({ read: vi.fn() }));
+const posts = vi.hoisted(() => ({ updateBlog: vi.fn(async () => ({ id: 9 })), refresh: vi.fn() }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({
@@ -22,17 +23,25 @@ vi.mock("next-auth/react", () => ({
   signOut: vi.fn(async () => undefined),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), prefetch: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), prefetch: vi.fn(), replace: vi.fn(), refresh: posts.refresh }),
   usePathname: () => SELF,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/components/feed/CommentDrawer", () => ({ CommentDrawer: () => null }));
 vi.mock("@/components/feed/PostRailRegistrar", () => ({ PostRailRegistrar: () => null }));
+vi.mock("@/lib/api/posts-endpoints", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  updateBlog: posts.updateBlog,
+}));
+vi.mock("@/hooks/useBlogChainOptions", () => ({
+  useBlogChainOptions: () => ({ data: [], isLoading: false, error: null }),
+}));
 vi.mock("@/lib/api/feed-endpoints", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getFeedItemByIdAsClient: client.read,
 }));
 
+const { BlogComposer } = await import("@/components/blog/BlogComposer");
 const { PostDetail } = await import("@/components/feed/PostDetail");
 const { BlogExcerptBody } = await import("@/components/feed/FeedPostBody");
 const { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } = await import("@/hooks/useFeed");
@@ -136,6 +145,22 @@ it.each([[""], [null], [undefined]])("shows the title and summary only when the 
   expect(screen.getByText("Only the summary of this article is shown here.")).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/Tags:|DISCLOSURE|SOURCES|More articles/);
   expect(container.querySelector('img[src*="cover.jpg"]')).toBeNull();
+});
+
+it("shows the new text to an author who has just read the article and then edited it", async () => {
+  qc.setQueryData(FEED_ITEM_QUERY_KEY("feed_9"), article());
+  const editor = mount(
+    <BlogComposer
+      editingPostId={9}
+      initialValues={{ title: "How slashing works", excerpt: "x".repeat(120), content: TEXT, category: "guide" }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "UPDATE ARTICLE" }));
+  await waitFor(() => expect(posts.refresh).toHaveBeenCalled());
+  editor.unmount();
+
+  mount(<PostDetail item={article({ full_text: "The corrected text." })} />);
+  expect(screen.getByText("The corrected text.")).toBeInTheDocument();
 });
 
 describe("coming from a feed, which holds the summary only", () => {

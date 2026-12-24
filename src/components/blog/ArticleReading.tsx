@@ -49,8 +49,9 @@ export function ArticleReading({ item }: { item: FeedItem }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-5 break-words">
-      {/* The dates follow the reader's own time zone, which the server
-          doesn't know, so its first render may differ by a day. */}
+      {/* On a direct visit these are the server's dates (UTC): React keeps
+          its text. Opened from another page they follow the reader's own
+          time zone, so the two can differ by a day. */}
       <p className="bcc-mono flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-bcc-text-secondary">
         {posted !== null && (
           <time dateTime={posted} suppressHydrationWarning>{formatShortDate(posted)}</time>

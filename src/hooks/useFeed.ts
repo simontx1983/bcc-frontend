@@ -59,7 +59,8 @@ export const HOT_FEED_QUERY_KEY = ["feed", "hot"] as const;
  * (see useFeedCache) so the detail view's rail stays in sync with the
  * feed row.
  */
-export const FEED_ITEM_QUERY_KEY = (id: string) => ["feedItem", id] as const;
+export const FEED_ITEM_QUERY_KEY_ROOT = ["feedItem"] as const;
+export const FEED_ITEM_QUERY_KEY = (id: string) => [...FEED_ITEM_QUERY_KEY_ROOT, id] as const;
 
 /**
  * useFeedItem — reactive read of one post for the permalink detail view.

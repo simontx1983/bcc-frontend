@@ -69,6 +69,27 @@ describe("where the picture lands", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
   });
 
+  it("after the code block when the cursor was left inside one, before it when left in front", async () => {
+    const block = "```\none\ntwo\n```";
+    open(`Before.\n\n${block}\n\nAfter.`);
+    const leaveAt = (at: number) => {
+      text().focus();
+      text().setSelectionRange(at, at);
+      text().blur();
+    };
+    leaveAt(text().value.indexOf("two"));
+    await pick();
+    send();
+    await waitFor(() => expect(text().value).toBe(`Before.\n\n${block}\n\n![](${SAVED})\n\nAfter.`));
+
+    leaveAt(text().value.indexOf(block));
+    await pick();
+    send();
+    await waitFor(() =>
+      expect(text().value).toBe(`Before.\n\n![](${SAVED})\n\n${block}\n\n![](${SAVED})\n\nAfter.`),
+    );
+  });
+
   it("at the end when the writer never went into the text", async () => {
     open("Text");
     await pick();

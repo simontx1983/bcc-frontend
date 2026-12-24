@@ -30,12 +30,15 @@ export function insertBlock(text: string, at: number, block: string): { text: st
   return { text: before + inserted + after, cursor: position + inserted.length };
 }
 
-/** Where the code block around `at` ends; null when `at` is in none. */
-function codeBlockEnd(text: string, at: number): number | null {
+/**
+ * Where the code block around `at` ends; null when `at` is in none. The place
+ * right before a block is not in it.
+ */
+export function codeBlockEnd(text: string, at: number): number | null {
   let open: string | null = null;
   let position = 0;
   for (const line of text.split("\n")) {
-    if (open === null && position > at) return null;
+    if (open === null && position >= at) return null;
     const end = position + line.length;
     const [, mark = "", rest = ""] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
     if (open === null) {
