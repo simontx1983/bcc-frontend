@@ -230,7 +230,7 @@ function TeachingBlock() {
         {ABSENCE_NOT_NEGATIVE.body}
       </p>
       <p className="font-serif text-bcc-text-secondary">
-        This page updates every night. There is no real-time ticker because
+        This page updates once a day. There is no real-time ticker because
         trust isn&rsquo;t useful at minute-by-minute resolution.
         Reputation can change quickly; reliability should not.
         Reliability is earned over months of observed behavior, not

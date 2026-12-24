@@ -538,19 +538,101 @@ describe("a viewer who lost the role", () => {
     expectStill();
   });
 
-  it.each([
-    ["DENY", api.denyJoinRequest, api.getGroupJoinRequests],
-    ["REVOKE", api.revokeGroupInvite, api.getGroupInvites],
-  ])("%s refused for somebody who was banned meanwhile: the lists stay", async (what, call, read) => {
-    await show();
-    const before = read.mock.calls.length;
-    call.mockRejectedValue(FORBIDDEN);
-    pressIt(what);
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
-    await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
-    expect(screen.getByRole("button", { name: "Approve Jo Rigger", hidden: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: REVOKE, hidden: true })).toBeInTheDocument();
+  // Deny and Revoke: the same answer for a banned person and for a lost role.
+  describe.each([
+    ["DENY", api.denyJoinRequest, api.getGroupJoinRequests, "Jo Rigger", "This request can't be denied.", "Couldn't deny this request. Try again."],
+    ["REVOKE", api.revokeGroupInvite, api.getGroupInvites, "Kim Welder", "This invitation can't be withdrawn.", "Couldn't withdraw the invitation. Try again."],
+  ] as const)("%s refused for somebody who was banned meanwhile", (what, call, read, gone, line, general) => {
+    const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+    /** Every alert that appears from now on: what a screen reader says. */
+    const listen = () => {
+      const heard: string[] = [];
+      const observer = new MutationObserver((changes) => {
+        for (const change of changes) {
+          const target = change.target instanceof Element ? change.target : change.target.parentElement;
+          const inside = target?.closest("[role=alert]");
+          if (inside) heard.push(inside.textContent ?? "");
+          for (const node of change.addedNodes) {
+            if (!(node instanceof Element)) continue;
+            for (const el of [node, ...node.querySelectorAll("*")]) if (el.matches("[role=alert]")) heard.push(el.textContent ?? "");
+          }
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      return heard;
+    };
+
+    it("says so once above the list, and it stays when the row has gone", async () => {
+      await show();
+      const heard = listen();
+      call.mockRejectedValue(FORBIDDEN);
+      read.mockResolvedValue(page([]));
+      pressIt(what);
+      expect(await screen.findByRole("alert")).toHaveTextContent(line);
+      await waitFor(() => expect(screen.queryByText(gone)).toBeNull());
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      await act(() => client.invalidateQueries());
+      await settle();
+      expect(screen.getByRole("alert")).toHaveTextContent(line);
+      expect(heard).toEqual([line]);
+      expect(screen.queryByText(LOST)).toBeNull();
+    });
+
+    it("stands before the rows, and the other list stays", async () => {
+      await show();
+      call.mockRejectedValue(FORBIDDEN);
+      pressIt(what);
+      const alert = await screen.findByRole("alert");
+      expect(alert.compareDocumentPosition(screen.getByText(gone)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expectStill();
+    });
+
+    it("says nothing until the list has answered, even after an earlier refresh", async () => {
+      await show();
+      await act(() => client.invalidateQueries());
+      await settle();
+      let answer: (value: unknown) => void = () => {};
+      read.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      call.mockRejectedValue(FORBIDDEN);
+      const before = read.mock.calls.length;
+      pressIt(what);
+      await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
+      await settle();
+      expect(screen.queryByRole("alert")).toBeNull();
+      await act(async () => answer(page([])));
+      expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    });
+
+    it("keeps to the general line while the list can't be read", async () => {
+      await show();
+      call.mockRejectedValue(FORBIDDEN);
+      read.mockRejectedValue(DOWN);
+      pressIt(what);
+      expect(await screen.findByText(general)).toHaveAttribute("role", "alert");
+      expect(screen.queryByText(line)).toBeNull();
+      expect(screen.queryByText(LOST)).toBeNull();
+    });
+
+    it("never says the new line to somebody who lost the role", async () => {
+      await show();
+      const heard = listen();
+      call.mockRejectedValue(FORBIDDEN);
+      read.mockRejectedValue(FORBIDDEN);
+      pressIt(what);
+      await expectGone();
+      expect(heard).not.toContain(line);
+    });
+
+    it("goes with the next press in the list", async () => {
+      await show();
+      call.mockRejectedValue(FORBIDDEN);
+      pressIt(what);
+      expect(await screen.findByText(line)).toBeInTheDocument();
+      call.mockReturnValue(new Promise(() => {}));
+      pressIt(what);
+      expect(screen.queryByText(line)).toBeNull();
+    });
   });
 
   it.each([

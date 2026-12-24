@@ -185,6 +185,14 @@ it("says so once every row is joined, and not before", async () => {
   );
 });
 
+it("says it in the singular when there is only one", async () => {
+  eligible = [row(1, "Ledger Club")];
+  await show();
+  expect(lede()).toBe("You hold the NFT for this community. Join now, or later under Community Access on your profile.");
+  await join("Ledger Club");
+  expect(lede()).toBe("You hold the NFT for this community. You've joined. You'll find it under Community Access on your profile.");
+});
+
 it("says where to find them later, for one and for more", async () => {
   await show();
   expect(lede()).toBe("You hold the NFTs for 3 communities. Join now, or later under Community Access on your profile.");

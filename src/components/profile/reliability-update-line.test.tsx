@@ -24,9 +24,9 @@ const reliability: MeReliabilityResponse = {
   explainer: { state: "untested", headline: "", body: "" },
 };
 
-it("says that the page updates every night; the rest of the paragraph stays", () => {
+it("says that the page updates once a day; the rest of the paragraph stays", () => {
   render(<ReliabilityMirrorBody reliability={reliability} />);
-  const line = screen.getByText(/^This page updates every night\. There is no real-time ticker/);
+  const line = screen.getByText(/^This page updates once a day\. There is no real-time ticker/);
   expect(line).toHaveTextContent("Reliability is earned over months of observed behavior, not keystrokes.");
   expect(document.body).not.toHaveTextContent("updates weekly");
 });

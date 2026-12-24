@@ -66,6 +66,19 @@ const CANNOT_MANAGE = "You can't manage who joins this community.";
 
 type DecisionAction = "approve" | "deny" | "invite" | "revoke";
 
+const FAILED: Record<DecisionAction, string> = {
+  approve: "Couldn't approve this request. Try again.",
+  deny: "Couldn't deny this request. Try again.",
+  invite: "Couldn't send the invitation. Try again.",
+  revoke: "Couldn't withdraw the invitation. Try again.",
+};
+
+/** The viewer may still manage the community, but not decide about this person. */
+const REFUSED = {
+  deny: "This request can't be denied.",
+  revoke: "This invitation can't be withdrawn.",
+} as const;
+
 /**
  * Does this answer say that the viewer may no longer manage the community?
  *
@@ -83,14 +96,47 @@ function isRoleLost(err: unknown, from: "list" | DecisionAction): boolean {
   return err.status === 404 || (from === "list" && isPermissionDenial(err));
 }
 
+/**
+ * A Deny or Revoke refused with this code is about the person or about the
+ * viewer's role, and the answer doesn't say which. The list does, once it has
+ * been read again: see `useRefusedPress`.
+ */
+function needsTheList(err: unknown): boolean {
+  return err instanceof BccApiError && err.code === "bcc_permission_denied";
+}
+
+/**
+ * What to say above a list after such a refusal. Nothing until the list has
+ * answered: if it loads, the viewer still has the role, so it was the person.
+ * If it is refused, `onRoleLost` takes the lists away and says so instead. If
+ * it fails otherwise, nobody knows, and the general line stands.
+ *
+ * Held above the rows, because the person's row leaves with that read. It
+ * stays, as one element, until the next press in the list.
+ */
+function useRefusedPress(
+  action: keyof typeof REFUSED,
+  list: { dataUpdatedAt: number; errorUpdatedAt: number },
+) {
+  // Read on every render: React Query re-renders only for what a render read,
+  // and a refresh before the press must not count as the answer after it.
+  const { dataUpdatedAt, errorUpdatedAt } = list;
+  const [seen, setSeen] = useState<{ data: number; error: number } | null>(null);
+  const refused = () => setSeen({ data: dataUpdatedAt, error: errorUpdatedAt });
+  const clear = () => setSeen(null);
+  const line =
+    seen === null
+      ? null
+      : dataUpdatedAt !== seen.data
+        ? REFUSED[action]
+        : errorUpdatedAt !== seen.error
+          ? FAILED[action]
+          : null;
+  return { line, refused, clear };
+}
+
 /** §γ — keyed on err.code (contract §4.7.3 F-272), never err.message. */
 export function humanizeMembershipDecisionError(err: unknown, action: DecisionAction): string {
-  const generic: Record<DecisionAction, string> = {
-    approve: "Couldn't approve this request. Try again.",
-    deny: "Couldn't deny this request. Try again.",
-    invite: "Couldn't send the invitation. Try again.",
-    revoke: "Couldn't withdraw the invitation. Try again.",
-  };
   // An unknown OR suspended account answers the same 404, so the form
   // cannot probe account state; a 400 is an open group or yourself.
   if (action === "invite" && err instanceof BccApiError && err.code === "bcc_invalid_request") {
@@ -105,7 +151,7 @@ export function humanizeMembershipDecisionError(err: unknown, action: DecisionAc
           ? "This member can't be invited."
           : action === "approve"
             ? "This member can't be approved."
-            : CANNOT_MANAGE,
+            : REFUSED[action],
       // An invite 409 is the person's own state (the search lists members,
       // invitees and requesters alike), not a moved list. Every other
       // decision re-reads its list, so its line states what happened.
@@ -121,7 +167,7 @@ export function humanizeMembershipDecisionError(err: unknown, action: DecisionAc
           ? "Invitation limit reached for now. Try again later, or withdraw some outstanding invitations."
           : "Too many attempts. Wait a minute and try again.",
     },
-    generic[action],
+    FAILED[action],
   );
 }
 
@@ -182,6 +228,7 @@ function JoinRequestsBlock({ groupId, onRoleLost }: BlockProps) {
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const [done, setDone] = useState("");
   const { listRef, headingRef, pressed } = useRowFocus<HTMLHeadingElement>(items.map((item) => item.id));
+  const { line, refused, clear } = useRefusedPress("deny", query);
 
   return (
     <div className="flex flex-col gap-3">
@@ -189,6 +236,7 @@ function JoinRequestsBlock({ groupId, onRoleLost }: BlockProps) {
       <p role="status" aria-live="polite" className="sr-only">
         {done}
       </p>
+      <RefusedLine line={line} />
       {query.isPending ? (
         <RowsSkeleton />
       ) : query.isError && query.data === undefined ? (
@@ -202,8 +250,12 @@ function JoinRequestsBlock({ groupId, onRoleLost }: BlockProps) {
               key={item.id}
               groupId={groupId}
               item={item}
-              onPressed={pressed}
+              onPressed={(userId) => {
+                clear();
+                pressed(userId);
+              }}
               onDone={setDone}
+              onRefused={refused}
               onRoleLost={onRoleLost}
             />
           ))}
@@ -231,12 +283,15 @@ function JoinRequestRow({
   item,
   onPressed,
   onDone,
+  onRefused,
   onRoleLost,
 }: BlockProps & {
   item: GroupJoinRequestItem;
   /** Approve, or a confirmed Deny: this row may leave on the re-read. */
   onPressed: (userId: number) => void;
   onDone: (message: string) => void;
+  /** Deny was refused, and only the list can tell why. */
+  onRefused: () => void;
 }) {
   const router = useRouter();
   const name = displayName(item.display_name, item.handle);
@@ -262,6 +317,11 @@ function JoinRequestRow({
     },
     onError: (err) => {
       if (isRoleLost(err, "deny")) onRoleLost();
+      else if (needsTheList(err)) {
+        // Closed first: the answer comes above the list, behind this window.
+        setConfirmingDeny(false);
+        onRefused();
+      }
     },
   });
   const busy = approve.isPending || deny.isPending;
@@ -344,6 +404,7 @@ function InvitesBlock({ groupId, onRoleLost }: BlockProps) {
   const [invited, setInvited] = useState<ReadonlySet<number>>(new Set());
   const [done, setDone] = useState("");
   const { listRef, headingRef, pressed } = useRowFocus<HTMLHeadingElement>(items.map((item) => item.id));
+  const { line, refused, clear } = useRefusedPress("revoke", query);
 
   return (
     <div className="flex flex-col gap-3">
@@ -360,6 +421,7 @@ function InvitesBlock({ groupId, onRoleLost }: BlockProps) {
       />
 
       <h3 ref={headingRef} tabIndex={-1} className="bcc-mono mt-3 text-[11px] tracking-[0.2em] text-bcc-text">OUTSTANDING INVITATIONS</h3>
+      <RefusedLine line={line} />
       {query.isPending ? (
         <RowsSkeleton />
       ) : query.isError && query.data === undefined ? (
@@ -373,7 +435,11 @@ function InvitesBlock({ groupId, onRoleLost }: BlockProps) {
               key={item.id}
               groupId={groupId}
               item={item}
-              onPressed={pressed}
+              onPressed={(userId) => {
+                clear();
+                pressed(userId);
+              }}
+              onRefused={refused}
               onRoleLost={onRoleLost}
               onRevoked={(name) => {
                 setInvited((prev) => new Set([...prev].filter((id) => id !== item.id)));
@@ -532,11 +598,14 @@ function OutstandingInviteRow({
   groupId,
   item,
   onPressed,
+  onRefused,
   onRevoked,
   onRoleLost,
 }: BlockProps & {
   item: GroupOutstandingInviteItem;
   onPressed: (userId: number) => void;
+  /** Revoke was refused, and only the list can tell why. */
+  onRefused: () => void;
   onRevoked: (name: string) => void;
 }) {
   const name = displayName(item.display_name, item.handle);
@@ -545,6 +614,7 @@ function OutstandingInviteRow({
     onSuccess: () => onRevoked(name),
     onError: (err) => {
       if (isRoleLost(err, "revoke")) onRoleLost();
+      else if (needsTheList(err)) onRefused();
     },
   });
   return (
@@ -565,7 +635,7 @@ function OutstandingInviteRow({
       >
         {revoke.isPending ? "REVOKING…" : "REVOKE"}
       </button>
-      {revoke.error !== null && (
+      {revoke.error !== null && !needsTheList(revoke.error) && (
         <p role="alert" className="bcc-mono w-full text-[11px] text-bcc-text-error">
           {humanizeMembershipDecisionError(revoke.error, "revoke")}
         </p>
@@ -610,6 +680,16 @@ function PersonCell({
         <p className="bcc-mono truncate text-[10px] tracking-[0.16em] text-bcc-text-secondary">{meta}</p>
       </div>
     </div>
+  );
+}
+
+/** One alert per refused press. It is added once, so it is spoken once. */
+function RefusedLine({ line }: { line: string | null }) {
+  if (line === null) return null;
+  return (
+    <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
+      {line}
+    </p>
   );
 }
 
