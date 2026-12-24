@@ -58,8 +58,8 @@ describe("placeWhileTyping", () => {
     ["three backticks around words in a line are no block", "```one``` tw|o^\n\nafter\n\n```\nx\n```"],
   ])("never inside a code block: %s", (_name, marked) => {
     const text = marked.replace(/[|^]/g, "");
-    const at = marked.replace("^", "").indexOf("|");
-    const place = marked.replace("|", "").indexOf("^");
+    const at = marked.replace(/\^/g, "").indexOf("|");
+    const place = marked.replace(/\|/g, "").indexOf("^");
     expect(placeWhileTyping(text, at)).toEqual({ at: place, onEmptyLine: false });
   });
 });
