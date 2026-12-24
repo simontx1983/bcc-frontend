@@ -216,3 +216,25 @@ export function buildCredentialLinkHeaders(env: SecurityHeaderEnv): SecurityHead
     { key: "Referrer-Policy", value: "strict-origin" },
   ];
 }
+
+/**
+ * Overrides for /no-more-messages. Its address carries a code, so: no CSP
+ * reports (see above) and no Referer at all. It is plain HTML with its own
+ * style, so everything else, scripts included, is refused outright.
+ */
+export function buildNoMoreMessagesHeaders(env: SecurityHeaderEnv): SecurityHeader[] {
+  return [
+    {
+      key: "Content-Security-Policy",
+      value:
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; " +
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    },
+    {
+      key: "Content-Security-Policy-Report-Only",
+      value: buildReportOnlyCsp({ ...env, reports: false }),
+    },
+    { key: "Referrer-Policy", value: "no-referrer" },
+    { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  ];
+}
