@@ -7,9 +7,9 @@
  *
  * The panel head carries the page title, so the panel gets
  * `showTitle={false}` and its strip collapses to the Mark-all action —
- * identical to how SiteHeader's modal hosts it. `onNavigate` is a
- * no-op: a full page has no host surface to close before the panel's
- * own router.push fires.
+ * identical to how SiteHeader's modal hosts it. `scrollsWithPage`: the
+ * list is as long as it is and the page scrolls. `onNavigate` is a no-op:
+ * a full page has no host surface to close when a row opens.
  *
  * Surface family (§5.3): this shell is `.bcc-panel`, NOT `.bcc-paper`.
  * NotificationsPanel deliberately paints no background of its own and
@@ -61,6 +61,7 @@ export function NotificationsPageBody() {
               enabled
               open
               showTitle={false}
+              scrollsWithPage
               onNavigate={NOOP}
             />
           ) : status === "loading" ? null : (
