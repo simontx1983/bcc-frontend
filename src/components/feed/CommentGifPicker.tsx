@@ -17,6 +17,7 @@
 
 import { useRef, useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGiphySearch } from "@/hooks/useGiphySearch";
 import type { GiphyIntegrationConfig, GiphySearchResult } from "@/lib/api/types";
@@ -62,7 +63,7 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
           type="button"
           onClick={onClose}
           aria-label="Close GIF picker"
-          className="bcc-mono shrink-0 px-2 text-[10px] tracking-[0.24em] text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]"
+          className={`${HIT_AREA_44} bcc-mono shrink-0 px-2 text-[10px] tracking-[0.24em] text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]`}
         >
           CLOSE
         </button>

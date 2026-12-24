@@ -40,13 +40,14 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 
 import {
   useJoinHolderGroupMutation,
   useMyHolderGroups,
 } from "@/hooks/useHolderGroups";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { hasHeat, sortByHeat } from "@/components/groups/group-activity";
@@ -193,8 +194,12 @@ function EligibleCommunitiesModalInner({
     (a, b) => a.group_id - b.group_id,
   );
 
+  // A layout effect, because this window opens on an answer and not on a
+  // press. From a plain effect, React would show the window first and run the
+  // effect that gives it its first focus (Dialog) a moment later. That would
+  // take the focus from a JOIN pressed in between.
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (eligible.length > 0) setOpen(true);
   }, [eligible.length]);
 
@@ -290,7 +295,7 @@ function ModalContent({ items, joinedIds, onJoined, onClose }: ModalContentProps
         <button
           type="button"
           onClick={onClose}
-          className="bcc-mono inline-flex items-center px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text"
+          className={`${HIT_AREA_44} bcc-mono inline-flex items-center px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text`}
         >
           {joinedIds.size > 0 ? "DONE" : "MAYBE LATER"}
         </button>
@@ -409,7 +414,7 @@ function EligibleRow({
               mutation.mutate(item.group_id);
             }}
             disabled={mutation.isPending}
-            className="bcc-mono inline-flex items-center border-2 border-ink bg-ink px-4 py-2 text-[11px] tracking-[0.18em] text-cardstock transition hover:bg-ink/80 disabled:opacity-60"
+            className={`${HIT_AREA_44} bcc-mono inline-flex items-center border-2 border-ink bg-ink px-4 py-2 text-[11px] tracking-[0.18em] text-cardstock transition hover:bg-ink/80 disabled:opacity-60`}
           >
             {mutation.isPending ? "JOINING…" : "JOIN"}
           </button>

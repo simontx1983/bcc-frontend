@@ -21,6 +21,7 @@
 
 import { useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useAccountActivity } from "@/hooks/useAccount";
 import type { AccountActivityItem } from "@/lib/api/types";
@@ -105,7 +106,7 @@ export function AccountActivitySection() {
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none"
+              className={`${HIT_AREA_44} rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover motion-reduce:transition-none`}
             >
               ← NEWER
             </button>
@@ -158,13 +159,13 @@ export function AccountActivitySection() {
       {totalPages > 1 && (
         <nav
           aria-label="Activity pagination"
-          className="bcc-mono mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-bcc-border pt-3 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
+          className="bcc-mono mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-5 border-t border-dashed border-bcc-border pt-3 text-[10px] tracking-[0.18em] text-bcc-text-secondary"
         >
           <button
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className={`${HIT_AREA_44} rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none`}
           >
             ← NEWER
           </button>
@@ -175,7 +176,7 @@ export function AccountActivitySection() {
             type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= totalPages}
-            className="rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none"
+            className={`${HIT_AREA_44} rounded-bcc-md border border-bcc-border/30 px-3 py-1 text-bcc-text transition hover:bg-bcc-surface-hover disabled:cursor-not-allowed disabled:opacity-30 motion-reduce:transition-none`}
           >
             OLDER →
           </button>

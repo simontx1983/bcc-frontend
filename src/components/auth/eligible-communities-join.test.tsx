@@ -100,6 +100,25 @@ describe("after JOIN", () => {
     expect(other).toHaveFocus();
   });
 
+  it("a press in the moment the window appears keeps its place", async () => {
+    render(
+      <QueryClientProvider client={client}>
+        <EligibleCommunitiesModal />
+      </QueryClientProvider>,
+    );
+    // Runs as soon as the window is in the page, before anything React has
+    // put off until after the paint. A press gives its button the focus.
+    const button = await waitFor(() => {
+      const found = rowOf("Rivet Yard").getByRole("button", { name: "JOIN" });
+      found.focus();
+      return found;
+    });
+    await act(async () => {});
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Open Rivet Yard" })).toHaveFocus());
+  });
+
   it("the window stays after the last one, until the member closes it", async () => {
     await show();
     expect(screen.getByRole("button", { name: "MAYBE LATER" })).toBeInTheDocument();

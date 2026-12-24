@@ -14,6 +14,7 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { ValidatorTeamScreen } from "@/components/validator-team/ValidatorTeamScreen";
 import { authOptions } from "@/lib/auth";
 
@@ -39,7 +40,7 @@ export default async function ValidatorTeamPage({ params }: PageProps) {
       <section className="mx-auto max-w-4xl px-4 pt-12 sm:px-8">
         <Link
           href={"/me/validator-pages" as Route}
-          className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary hover:text-bcc-text"
+          className={`${HIT_AREA_44} bcc-mono inline-block text-[10px] tracking-[0.24em] text-bcc-text-secondary hover:text-bcc-text`}
         >
           ← YOUR VALIDATOR PAGES
         </Link>
