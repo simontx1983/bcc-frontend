@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * BlogComposer — V1 crypto-native blog composer.
+ * BlogComposer — V1 crypto-native article composer.
  *
  * Orchestrates: TitleInput · CategoryPicker · CoverImageUpload ·
  * BodyEditor · ChainTagsPicker · TagsInput · DisclosureBlock ·
@@ -16,12 +16,12 @@
  *     or `GET /posts/{id}` (cold load / draft) and passes the result
  *     down. Drafts are reachable only via the GET path.
  *
- * Auto-save: BodyEditor writes the body string to the viewer-scoped
- * `bcc.blog.draft::{viewer id}` every 5s. BlogComposer restores that
- * draft once the viewer is known, if one exists AND no initialValues
- * were supplied (a draft restore should never clobber an explicit edit
- * hydration) AND nothing has been typed yet. On successful submit, the
- * key is cleared.
+ * Auto-save: `useBodyDraft` writes the body of a NEW article to the
+ * viewer-scoped `bcc.blog.draft::{viewer id}`. BlogComposer restores that
+ * draft once the viewer is known, if one exists AND nothing has been typed
+ * yet. Publishing clears it. Editing an existing article never reads,
+ * writes or clears it: that key holds the article the member hasn't
+ * published yet.
  *
  * Long-form handoff: a status post moved here from the status composer
  * arrives as that same draft (the body) plus a one-shot handoff record
@@ -69,6 +69,7 @@ import { SourcesField } from "./SourcesField";
 import { StatusToggle, type BlogStatus } from "./StatusToggle";
 import { TagsInput } from "./TagsInput";
 import { TitleInput } from "./TitleInput";
+import { useBodyDraft } from "./useBodyDraft";
 
 export interface BlogComposerInitialValues {
   title?: string;
@@ -99,8 +100,8 @@ const HANDOFF_NOTICE_COPY: Record<LongFormHandoffNotice, string> = {
 
 const COMPOSER_COPY: Record<string, string> = {
   bcc_unauthorized:   "Sign in to publish.",
-  bcc_forbidden:      "You don't have permission to edit this post.",
-  bcc_not_found:      "Post not found — it may have been deleted.",
+  bcc_forbidden:      "You don't have permission to edit this article.",
+  bcc_not_found:      "Article not found — it may have been deleted.",
   bcc_invalid_request: "One of the fields didn't validate. Check title, category, and disclosure.",
   bcc_rate_limited:   "Slow down — too many submissions in a short window.",
   bcc_unavailable:    "Publishing is temporarily unavailable.",
@@ -121,7 +122,8 @@ export function BlogComposer({
   // not durably name an owner. A null key means "we do not know who this
   // is yet" — nothing is read and nothing is written until we do.
   const scope = useViewerScope();
-  const autosaveKey = scopedKey(BLOG_DRAFT_KEY_BASE, scope);
+  const viewerDraftKey = scopedKey(BLOG_DRAFT_KEY_BASE, scope);
+  const autosaveKey = editingPostId === undefined ? viewerDraftKey : null;
 
   const [title,     setTitle]     = useState(initialValues?.title ?? "");
   const [excerpt,   setExcerpt]   = useState(initialValues?.excerpt ?? "");
@@ -135,8 +137,11 @@ export function BlogComposer({
   const [status,    setStatus]    = useState<BlogStatus>(initialValues?.status ?? "publish");
 
   const [submitting, setSubmitting] = useState(false);
+  // A picked picture that isn't in the text yet would be lost on publish.
+  const [picturePending, setPicturePending] = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
+  const draft = useBodyDraft(autosaveKey, body);
 
   /**
    * Restore the auto-saved draft once, when no initialValues were supplied.
@@ -154,14 +159,8 @@ export function BlogComposer({
     if (initialValues !== undefined || autosaveKey === null) return;
     restoredRef.current = true;
     if (body !== "") return;
-    try {
-      const saved = window.localStorage.getItem(autosaveKey);
-      if (saved !== null && saved !== "") {
-        setBody(saved);
-      }
-    } catch {
-      // localStorage unavailable — silent.
-    }
+    const saved = draft.restore();
+    if (saved !== null) setBody(saved);
     // `initialValues` and `body` are read, not tracked: this is deliberately
     // one restore, decided by the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,6 +190,7 @@ export function BlogComposer({
 
   const canSubmit =
     !submitting &&
+    !picturePending &&
     title.trim() !== "" &&
     body.trim() !== "" &&
     excerptTrimmed.length >= BLOG_EXCERPT_MIN_LENGTH &&
@@ -250,12 +250,7 @@ export function BlogComposer({
         });
       }
 
-      // Clear the auto-saved draft on success.
-      try {
-        if (autosaveKey !== null) window.localStorage.removeItem(autosaveKey);
-      } catch {
-        /* silent */
-      }
+      draft.clear();
 
       // Invalidate the blog-tab list so VIEW reflects the create/edit
       // without a hard reload. `router.refresh()` re-runs server
@@ -280,7 +275,7 @@ export function BlogComposer({
         void handleSubmit(e);
       }}
       className="flex flex-col gap-5"
-      aria-label="Compose a blog post"
+      aria-label="Compose an article"
     >
       {handoffNotice !== null && (
         <div className="flex items-start justify-between gap-3 rounded-bcc-lg border border-dashed border-bcc-border px-3 py-2">
@@ -309,7 +304,7 @@ export function BlogComposer({
         <textarea
           value={excerpt}
           onChange={(e) => setExcerpt(e.target.value)}
-          placeholder="One sentence that pulls people into the full post."
+          placeholder="One sentence that pulls people into the full article."
           rows={2}
           maxLength={BLOG_EXCERPT_MAX_LENGTH + 100}
           disabled={submitting}
@@ -339,10 +334,10 @@ export function BlogComposer({
       <BodyEditor
         value={body}
         onChange={setBody}
-        // Omitted entirely, not passed as undefined: BodyEditor treats a
-        // missing key as "do not autosave", which is what an unresolved
-        // viewer means.
-        {...(autosaveKey !== null ? { autosaveKey } : {})}
+        // Omitted entirely, not passed as undefined, when nothing is
+        // auto-saved: an edit, or a viewer who isn't known yet.
+        {...(autosaveKey !== null ? { savedAt: draft.savedAt } : {})}
+        onPicturePendingChange={setPicturePending}
         disabled={submitting}
       />
 
@@ -369,10 +364,16 @@ export function BlogComposer({
             : status === "draft"
               ? "SAVE DRAFT"
               : editingPostId !== undefined
-                ? "UPDATE BLOG POST"
-                : "PUBLISH BLOG POST"}
+                ? "UPDATE ARTICLE"
+                : "PUBLISH ARTICLE"}
         </button>
       </div>
+
+      {picturePending && !submitting && (
+        <p className="text-[12px] text-bcc-text-secondary">
+          A picture is waiting above the text. Add it to the article or cancel it first.
+        </p>
+      )}
 
       {error !== null && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">

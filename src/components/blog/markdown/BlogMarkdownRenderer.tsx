@@ -3,11 +3,12 @@
 /**
  * BlogMarkdownRenderer — shared §D6 markdown rendering pipeline.
  *
- * Mounted in two places:
+ * Mounted in three places:
  *   1. Composer preview (`<BodyEditor>`) — renders the author's
  *      in-progress draft as they type.
  *   2. Post-view (`<UserBlogList>`) — renders the final body on the
- *      blog tab.
+ *      Articles tab.
+ *   3. A validator page's announcement (`<AnnouncementDetailView>`).
  *
  * Single source of truth so the preview cannot drift from the
  * published render. Wraps `react-markdown` with:
@@ -29,6 +30,13 @@
  * external links open in a new tab with `rel="noopener noreferrer"`
  * + a subtle external-link chip styling.
  *
+ * It overrides pictures (`img`) too: only a picture uploaded to BCC loads.
+ * Any other address becomes a link, so reading never sends a browser to a
+ * site the author picked ({@link MarkdownPicture}).
+ *
+ * In a member's article (`memberArticle`) external links also carry
+ * {@link MEMBER_LINK_REL}, and the text gets {@link ARTICLE_TEXT}.
+ *
  * §3.3.12 invariant: mentions[] offsets reference RAW stored content.
  * The remarkBccMentions plugin renders `@handle` as a plain
  * `/u/{handle}` Link without cross-checking the mentions array — that
@@ -39,7 +47,9 @@
 import Link from "next/link";
 import type { Route } from "next";
 import {
+  createContext,
   isValidElement,
+  useContext,
   useEffect,
   useState,
   type ReactElement,
@@ -49,10 +59,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import type { Mention } from "@/lib/api/types";
+import { wpUploadHref } from "@/lib/media";
 import { getShiki, highlightCode, shikiReady } from "@/lib/shiki";
 
 import { bccRemarkPlugins } from "./plugins";
-import { internalPathOf, safeUrlTransform } from "./url-allowlist";
+import { internalPathOf, pictureLinkOf, safeUrlTransform } from "./url-allowlist";
 
 // Syntax highlighting — path (b) from the old V1 note, now shipped:
 // Shiki's grammar loader is async and react-markdown 10.x calls the
@@ -77,6 +88,8 @@ function isFencedCode(
 
 interface BlogMarkdownRendererProps {
   body: string;
+  /** The text is a member's article: pass it wherever one is shown. */
+  memberArticle?: boolean;
   /**
    * §3.3.12 overlay. Reserved for V1.5 mention-resolution polish;
    * V1 renderer accepts the prop but doesn't yet use it.
@@ -92,9 +105,83 @@ const DISALLOWED_ELEMENTS = [
   "style",
 ] as const;
 
+/**
+ * What a link a member wrote tells the browser and search engines: `ugc`
+ * and `nofollow` say the site doesn't vouch for it, `noopener noreferrer`
+ * keep the new tab apart from this one.
+ */
+const MEMBER_LINK_REL = "ugc nofollow noopener noreferrer";
+const PLAIN_LINK_REL = "noopener noreferrer";
+
+const LINK_CLASS = "text-bcc-text-safety underline-offset-2 hover:underline";
+
+/**
+ * An article's text. The CSS reset takes the space between paragraphs, the
+ * size of headings and the bullets of lists away, so they are given back
+ * here. Wide things (code, tables) scroll in their own box, never the page.
+ */
+const ARTICLE_TEXT = [
+  "break-words leading-relaxed [&>:first-child]:mt-0 [&>:last-child]:mb-0",
+  "[&_p]:my-4",
+  "[&_h2]:mb-3 [&_h2]:mt-8 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:leading-tight",
+  "[&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:leading-tight",
+  "[&_h4]:mb-2 [&_h4]:mt-6 [&_h4]:font-bold",
+  "[&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1",
+  "[&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-bcc-border-strong [&_blockquote]:pl-4 [&_blockquote]:text-bcc-text-secondary",
+  "[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-bcc-md [&_pre]:border [&_pre]:border-bcc-border [&_pre]:p-3 [&_code]:font-mono [&_code]:text-sm",
+  "[&_table]:my-4 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-bcc-border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-bcc-border [&_th]:px-3 [&_th]:py-2 [&_th]:text-left",
+  "[&_hr]:my-6 [&_hr]:border-bcc-border",
+].join(" ");
+
+/** True inside a link's own content, where another link can't be drawn. */
+const InsideLink = createContext(false);
+
+/**
+ * A picture in the text. A BCC upload loads. Any other address is a link
+ * with the picture's description as its words, or the site's name when it
+ * has none. Inside a link (`[![alt](src)](href)`) it is the words alone:
+ * a link can't hold another link.
+ */
+function MarkdownPicture({
+  src,
+  alt,
+  title,
+  linkRel,
+}: {
+  src?: unknown;
+  alt?: string | undefined;
+  title?: string | undefined;
+  linkRel: string;
+}) {
+  const insideLink = useContext(InsideLink);
+  const address = typeof src === "string" ? src : "";
+  const titleProp = title !== undefined ? { title } : {};
+
+  const upload = wpUploadHref(address);
+  if (upload !== null) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a member's upload: its size isn't known here, which next/image needs
+      <img src={upload} alt={alt ?? ""} loading="lazy" decoding="async" className="my-4 h-auto max-w-full" {...titleProp} />
+    );
+  }
+
+  const link = pictureLinkOf(address);
+  const description = (alt ?? "").trim();
+  const words = description !== "" ? description : link !== null && link.host !== "" ? link.host : "Picture";
+  if (link === null || insideLink) return <>{words}</>;
+  return (
+    <a href={link.href} target="_blank" rel={linkRel} className={LINK_CLASS} {...titleProp}>
+      {words}
+    </a>
+  );
+}
+
 export function BlogMarkdownRenderer({
   body,
+  memberArticle = false,
 }: BlogMarkdownRendererProps) {
+  const linkRel = memberArticle ? MEMBER_LINK_REL : PLAIN_LINK_REL;
+
   // Shiki warm-up tracker — seeds from the singleton (already-warm on
   // every render after the first post), otherwise re-renders once the
   // module-level warm-up promise lands. `shikiReady` resolves null on
@@ -112,7 +199,7 @@ export function BlogMarkdownRenderer({
   }, [shiki]);
 
   return (
-    <div className="bcc-blog-prose">
+    <div className={memberArticle ? `bcc-blog-prose ${ARTICLE_TEXT}` : "bcc-blog-prose"}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, ...bccRemarkPlugins]}
         disallowedElements={[...DISALLOWED_ELEMENTS]}
@@ -154,10 +241,10 @@ export function BlogMarkdownRenderer({
               return (
                 <Link
                   href={internalPath as Route}
-                  className="text-bcc-text-safety underline-offset-2 hover:underline"
+                  className={LINK_CLASS}
                   {...(title !== undefined ? { title } : {})}
                 >
-                  {children}
+                  <InsideLink.Provider value>{children}</InsideLink.Provider>
                 </Link>
               );
             }
@@ -166,14 +253,17 @@ export function BlogMarkdownRenderer({
               <a
                 href={url}
                 target="_blank"
-                rel="noopener noreferrer"
-                className="text-bcc-text-safety underline-offset-2 hover:underline"
+                rel={linkRel}
+                className={LINK_CLASS}
                 {...(title !== undefined ? { title } : {})}
               >
-                {children}
+                <InsideLink.Provider value>{children}</InsideLink.Provider>
               </a>
             );
           },
+          img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} linkRel={linkRel} />,
+          // The page's one <h1> is the article's title.
+          ...(memberArticle ? { h1: ({ children }) => <h2>{children}</h2> } : {}),
         }}
       >
         {body}

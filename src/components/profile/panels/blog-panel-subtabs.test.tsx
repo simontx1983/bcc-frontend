@@ -138,7 +138,7 @@ describe("BlogPanel sub-tabs move with the History API", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "CREATE" }));
     expect(window.location.search).toBe("?tab=blog&blogsub=create");
-    expect(screen.getByText("Sign in to write long-form posts on your own blog page.")).toBeTruthy();
+    expect(screen.getByText("Sign in to write articles on your own profile.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "VIEW" }));
     expect(window.location.search).toBe("?tab=blog");
@@ -181,7 +181,7 @@ describe("BlogPanel sub-tabs move with the History API", () => {
   it("moves to a blank form when CREATE is pressed while editing a post", () => {
     window.history.replaceState(null, "", "/u/alice?tab=blog&blogsub=create&edit=7");
     renderPanel({ isOwner: true });
-    expect(screen.getByText("LOADING POST…")).toBeTruthy();
+    expect(screen.getByText("LOADING ARTICLE…")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "CREATE" }));
     expect(window.location.search).toBe("?tab=blog&blogsub=create");
@@ -195,7 +195,7 @@ describe("BlogPanel sub-tabs move with the History API", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Edit post 7" }));
     expect(window.location.search).toBe("?tab=blog&blogsub=create&edit=7");
-    expect(screen.getByText("LOADING POST…")).toBeTruthy();
+    expect(screen.getByText("LOADING ARTICLE…")).toBeTruthy();
     expect(pushSpy).toHaveBeenCalledTimes(1);
     expectNoRouterNavigation();
   });

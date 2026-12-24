@@ -278,9 +278,9 @@ describe("2c. phase 2's surfaces use the roles", () => {
     expect(src).not.toMatch(/\bbg-ink text-cardstock\b/); // the slab (the backdrop's bg-ink/70 tint stays)
   });
 
-  it("the feed: both Load more buttons are quiet, dimmed while a page loads", () => {
+  it("the feed: both Load more buttons are quiet, dimmed while a page loads or waits", () => {
     const src = read("src/components/feed/FeedView.tsx");
-    expect(src).toContain('className={buttonRoleClass("quiet", isFetchingNextPage)}');
+    expect(src).toContain('className={buttonRoleClass("quiet", isLoadingMore)}');
     expect(src).toContain("className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}");
     expect(src).not.toMatch(/rounded-lg border border-\[var\(--bcc-border\)\] px-6/);
   });
@@ -523,7 +523,9 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
   // Not an action: a conversation's list row (its unread fill marks the row).
   "src/components/messages/ConversationList.tsx": 1,
-  "src/components/notifications/NotificationsPanel.tsx": 1,
+  // Not an action: a notification's row, a link or, when its post is gone, a
+  // button (its unread fill marks the row).
+  "src/components/notifications/NotificationsPanel.tsx": 2,
   "src/components/onchain/NftPickerModal.tsx": 2,
   "src/components/onchain/NftShowcaseSettings.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,

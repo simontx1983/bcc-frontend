@@ -9,8 +9,8 @@
  *   - the list query (useNotifications — only fetches while `open`),
  *   - mark-read on row click + the "Mark all read" bulk action,
  *   - loading / error / empty / load-more states,
- *   - navigation to the server-built `link` (calls `onNavigate` first
- *     so the host surface can close itself).
+ *   - the row's link to the server-built `link` (calls `onNavigate` on a
+ *     plain click so the host surface can close itself).
  *
  * Hosts:
  *   - NotificationBell wraps it in its dropdown chrome (mobile sheet).
@@ -24,11 +24,10 @@
  * surfaces drift apart again.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { Avatar } from "@/components/identity/Avatar";
 import {
@@ -56,7 +55,13 @@ interface NotificationsPanelProps {
    * carries the title.
    */
   showTitle?: boolean;
-  /** Called before navigating so the host can close its surface. */
+  /**
+   * True on the full page: the list takes the height it needs and the page
+   * scrolls, so Back returns to the same row (AppShell remembers the page's
+   * scroll, not an inner box's). False in the bell: a window of its own size.
+   */
+  scrollsWithPage?: boolean;
+  /** Called when a row opens in this tab, so the host can close its surface. */
   onNavigate: () => void;
 }
 
@@ -64,10 +69,9 @@ export function NotificationsPanel({
   enabled,
   open,
   showTitle = true,
+  scrollsWithPage = false,
   onNavigate,
 }: NotificationsPanelProps) {
-  const router = useRouter();
-
   const unread = useUnreadCount({ enabled });
   const list = useNotifications({ enabled: enabled && open });
   const markRead = useMarkReadMutation();
@@ -118,16 +122,8 @@ export function NotificationsPanel({
     endRef.current?.focus();
   }, [list.hasNextPage]);
 
-  const handleItemClick = (item: NotificationItem) => {
-    if (!item.read) {
-      markRead.mutate(item.id);
-    }
-    // F-245: the post is gone or hidden. Opening it would land on a 404 (or
-    // the Floor) with no explanation — the row already says why, so a click
-    // only marks it read and the panel stays put.
-    if (item.target_available === false) return;
-    onNavigate();
-    router.push(item.link as Route);
+  const markItemRead = (item: NotificationItem) => {
+    if (!item.read) markRead.mutate(item.id);
   };
 
   // H8 (UX scan): a failed mark-read rolled the dots back with no word of
@@ -148,12 +144,28 @@ export function NotificationsPanel({
   // bulk call (no id) is "marking all".
   const markingAll = markRead.isPending && markRead.variables === undefined;
 
+  const showMarkAll = unreadCount >= 3;
+
+  const markAllRef = useRef<HTMLButtonElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  /** Did Mark all read hold focus when it was pressed? */
+  const markAllHeldFocus = useRef(false);
+
   const handleMarkAll = () => {
-    if (unreadCount === 0) return;
+    if (markRead.isPending || unreadCount === 0) return;
+    markAllHeldFocus.current = document.activeElement === markAllRef.current;
     markRead.mutate(undefined);
   };
 
-  const showMarkAll = unreadCount >= 3;
+  // The button leaves once nothing is unread, and took the keyboard's place
+  // with it. The list is next. Only when the focus was really lost: whoever
+  // has moved on meanwhile stays there.
+  useEffect(() => {
+    if (showMarkAll || !markAllHeldFocus.current) return;
+    markAllHeldFocus.current = false;
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    listRef.current?.focus({ preventScroll: true });
+  }, [showMarkAll]);
 
   return (
     // Renders directly on the host surface (SiteHeader's
@@ -178,17 +190,19 @@ export function NotificationsPanel({
           }
         >
           {showTitle && (
-            <span className="bcc-mono text-[10px] tracking-[0.2em] text-[var(--bcc-text-secondary)]">
+            <span className="bcc-mono text-[12px] tracking-[0.2em] text-[var(--bcc-text-secondary)]">
               NOTIFICATIONS
             </span>
           )}
           {showMarkAll && (
             <button
               type="button"
+              ref={markAllRef}
               onClick={handleMarkAll}
-              disabled={markRead.isPending}
+              // Not `disabled`: that would drop the focus (see LOAD MORE).
+              aria-disabled={markRead.isPending || undefined}
               // M-no6: a 44px target (it was ~15px of underlined text).
-              className="bcc-mono -my-2.5 inline-flex min-h-[44px] items-center px-2 text-[10px] tracking-[0.16em] normal-case text-[var(--bcc-text)] underline underline-offset-2 disabled:cursor-not-allowed disabled:text-[var(--bcc-text-muted)]"
+              className="bcc-mono -my-2.5 inline-flex min-h-[44px] items-center px-2 text-[12px] tracking-[0.16em] normal-case text-[var(--bcc-text)] underline underline-offset-2 focus-visible:outline-offset-[-2px] aria-disabled:cursor-wait aria-disabled:text-[var(--bcc-text-muted)]"
             >
               {markingAll ? "Marking…" : "Mark all read"}
             </button>
@@ -197,7 +211,7 @@ export function NotificationsPanel({
       )}
 
       {markReadFailure !== null && (
-        <p role="alert" className="bcc-mono px-4 pb-1 text-[11px] text-bcc-text-error">
+        <p role="alert" className="bcc-mono px-4 pb-1 text-[12px] text-bcc-text-error">
           {markReadFailure}
         </p>
       )}
@@ -221,7 +235,7 @@ export function NotificationsPanel({
         </div>
       ) : items.length === 0 && !list.isError ? (
         // M-no5: not a dead end. Where to choose what arrives here.
-        <div className="bcc-mono flex flex-col items-center gap-2 px-4 py-6 text-center text-[11px] text-[var(--bcc-text-secondary)]">
+        <div className="bcc-mono flex flex-col items-center gap-2 px-4 py-6 text-center text-[12px] text-[var(--bcc-text-secondary)]">
           <span>No notifications yet.</span>
           <Link
             href={NOTIFICATION_SETTINGS_HREF}
@@ -232,13 +246,23 @@ export function NotificationsPanel({
           </Link>
         </div>
       ) : (
-        <div className="flex max-h-[60vh] flex-col gap-px overflow-y-auto">
-          <ul aria-label="Notifications" className="flex flex-col gap-px">
+        <div
+          className={
+            "flex flex-col gap-px" + (scrollsWithPage ? "" : " max-h-[60vh] overflow-y-auto")
+          }
+        >
+          <ul
+            ref={listRef}
+            tabIndex={-1}
+            aria-label="Notifications"
+            className="flex flex-col gap-px focus-visible:outline-offset-[-2px]"
+          >
             {items.map((item) => (
               <NotificationRow
                 key={item.id}
                 item={item}
-                onActivate={() => handleItemClick(item)}
+                onRead={() => markItemRead(item)}
+                onNavigate={onNavigate}
               />
             ))}
           </ul>
@@ -300,7 +324,7 @@ export function NotificationsPanel({
                   aria-disabled={list.isFetchingNextPage || undefined}
                   aria-busy={list.isFetchingNextPage || undefined}
                   className={
-                    "bcc-mono w-full px-4 py-2.5 text-center text-[10px] tracking-[0.18em] text-[var(--bcc-text)] hover:bg-[var(--bcc-surface-hover)]" +
+                    "bcc-mono min-h-[44px] w-full px-4 py-2.5 text-center text-[12px] tracking-[0.18em] text-[var(--bcc-text)] hover:bg-[var(--bcc-surface-hover)] focus-visible:outline-offset-[-2px]" +
                     (list.isFetchingNextPage ? " cursor-wait" : "")
                   }
                 >
@@ -325,7 +349,7 @@ export function NotificationsPanel({
                 ref={endRef}
                 tabIndex={-1}
                 data-testid="notifications-end-of-list"
-                className="bcc-mono px-4 py-2.5 text-center text-[10px] tracking-[0.18em] text-[var(--bcc-text-secondary)]"
+                className="bcc-mono px-4 py-2.5 text-center text-[12px] tracking-[0.18em] text-[var(--bcc-text-secondary)]"
               >
                 End of the list.
               </p>
@@ -339,73 +363,102 @@ export function NotificationsPanel({
 
 interface NotificationRowProps {
   item: NotificationItem;
-  onActivate: () => void;
+  onRead: () => void;
+  onNavigate: () => void;
 }
 
-function NotificationRow({ item, onActivate }: NotificationRowProps) {
+function NotificationRow({ item, onRead, onNavigate }: NotificationRowProps) {
   const gone = item.target_available === false;
   const goneId = `notification-gone-${item.id}`;
+  const rowClass =
+    "flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-[var(--bcc-surface-hover)] focus-visible:outline-offset-[-2px] " +
+    (item.read ? "" : "bg-[var(--bcc-accent-subtle)]");
+
+  // Opened in another tab (Ctrl, Cmd, Shift or the middle button), a row is
+  // read too, but this tab stays where it is, so the host stays open.
+  const handleClick = (event: MouseEvent) => {
+    onRead();
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    onNavigate();
+  };
+  const handleAuxClick = (event: MouseEvent) => {
+    if (event.button === 1) onRead();
+  };
+
+  const content = (
+    <>
+      {/* H9 (UX scan): the unread dot is aria-hidden, so read and unread
+          rows sounded identical to a screen reader. */}
+      {!item.read && (
+        <>
+          <span className="sr-only">Unread:</span>{" "}
+        </>
+      )}
+      {!item.read && (
+        <span
+          aria-hidden
+          className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ background: "var(--bcc-accent)" }}
+        />
+      )}
+      {item.read && <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0" />}
+
+      {/*
+        Sprint 1 Identity Grammar — actor Avatar gives the bell social
+        presence. NotificationActor ships handle / display_name /
+        avatar_url (types.ts:848-854); rank+tier are NOT on the actor
+        view-model so we render the plain Avatar (no tier ring,
+        gracefully degrades to initials when avatar_url is empty).
+      */}
+      <span aria-hidden className={"mt-0.5 shrink-0" + (gone ? " opacity-60" : "")}>
+        <Avatar
+          avatarUrl={item.actor.avatar_url === "" ? null : item.actor.avatar_url}
+          handle={item.actor.handle}
+          displayName={item.actor.display_name}
+          size="sm"
+          variant="rounded"
+        />
+      </span>
+
+      <span className="flex flex-1 flex-col gap-1 overflow-hidden">
+        <span className={"text-sm " + (gone ? "text-[var(--bcc-text-secondary)]" : "text-[var(--bcc-text)]")}>
+          {item.message}
+        </span>
+        {item.created_at !== "" && (
+          <span className="bcc-mono text-[12px] tracking-[0.12em] text-[var(--bcc-text-secondary)]">
+            {formatRelativeTime(item.created_at)}
+          </span>
+        )}
+        {gone && (
+          <span id={goneId} className="bcc-mono text-[12px] tracking-[0.06em] text-[var(--bcc-text-secondary)]">
+            This post is no longer available.
+          </span>
+        )}
+      </span>
+    </>
+  );
+
   return (
     <li>
-      <button
-        type="button"
-        onClick={onActivate}
-        aria-describedby={gone ? goneId : undefined}
-        className={
-          "flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-[var(--bcc-surface-hover)] " +
-          (item.read ? "" : "bg-[var(--bcc-accent-subtle)] ") +
-          (gone ? "opacity-60" : "")
-        }
-      >
-        {/* H9 (UX scan): the unread dot is aria-hidden, so read and unread
-            rows sounded identical to a screen reader. */}
-        {!item.read && (
-          <>
-            <span className="sr-only">Unread:</span>{" "}
-          </>
-        )}
-        {!item.read && (
-          <span
-            aria-hidden
-            className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: "var(--bcc-accent)" }}
-          />
-        )}
-        {item.read && <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0" />}
-
-        {/*
-          Sprint 1 Identity Grammar — actor Avatar gives the bell social
-          presence. NotificationActor ships handle / display_name /
-          avatar_url (types.ts:848-854); rank+tier are NOT on the actor
-          view-model so we render the plain Avatar (no tier ring,
-          gracefully degrades to initials when avatar_url is empty).
-        */}
-        <span aria-hidden className="mt-0.5 shrink-0">
-          <Avatar
-            avatarUrl={item.actor.avatar_url === "" ? null : item.actor.avatar_url}
-            handle={item.actor.handle}
-            displayName={item.actor.display_name}
-            size="sm"
-            variant="rounded"
-          />
-        </span>
-
-        <span className="flex flex-1 flex-col gap-1 overflow-hidden">
-          <span className="text-sm text-[var(--bcc-text)]">
-            {item.message}
-          </span>
-          {item.created_at !== "" && (
-            <span className="bcc-mono text-[10px] tracking-[0.12em] text-[var(--bcc-text-secondary)]">
-              {formatRelativeTime(item.created_at)}
-            </span>
-          )}
-          {gone && (
-            <span id={goneId} className="bcc-mono text-[10px] tracking-[0.06em] text-[var(--bcc-text-secondary)]">
-              This post is no longer available.
-            </span>
-          )}
-        </span>
-      </button>
+      {gone ? (
+        // F-245: the post is gone or hidden. A link would land on a 404 (or
+        // the Floor) with no explanation; the row says why, so a click only
+        // marks it read and the panel stays put.
+        <button type="button" onClick={onRead} aria-describedby={goneId} className={rowClass}>
+          {content}
+        </button>
+      ) : (
+        // No prefetch: twenty rows would each ask the server for their page.
+        <Link
+          href={item.link as Route}
+          prefetch={false}
+          onClick={handleClick}
+          onAuxClick={handleAuxClick}
+          className={rowClass}
+        >
+          {content}
+        </Link>
+      )}
     </li>
   );
 }

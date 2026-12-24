@@ -22,6 +22,13 @@
  * `bcc_forbidden` with `data.reason` "downvote_after_dispute": staff decided
  * that this member's earlier downvote on the page was unfair. Another
  * refusal, or a backend that sends no reason, keeps the general line.
+ *
+ * bcc-trust #1080: `bcc_not_found` is a MEMBER this viewer may not review,
+ * or one who does not exist; the server answers both alike on purpose, and
+ * so does the copy. It is the hint the locked button shows for the same
+ * member, and it doesn't say "try again", which never helps here. No other
+ * target answers with this code: a page that can't be reviewed is
+ * `bcc_forbidden`.
  */
 
 import { humanizeCode, isCode, retryAfterSeconds } from "@/lib/api/errors";
@@ -42,7 +49,7 @@ function forbiddenCopy(err: unknown): string {
   if (isCode(err, "bcc_forbidden") && (err as BccApiError).data?.["reason"] === "downvote_after_dispute") {
     return "You can't downvote this page again. BCC staff decided your earlier downvote was unfair.";
   }
-  return "This review was blocked by a trust-safety gate. Caution reviews require trusted or elite standing and a verified identity (linked wallet or GitHub).";
+  return "This review can't be posted right now. New accounts have extra checks. Caution reviews also need Trusted or Elite standing and a linked wallet or GitHub.";
 }
 
 export function humanizeReviewError(err: unknown): string {
@@ -52,6 +59,7 @@ export function humanizeReviewError(err: unknown): string {
       bcc_unauthorized: "Sign in to post a review.",
       bcc_invalid_request: "That review can't be sent — check the grade and body.",
       bcc_forbidden: forbiddenCopy(err),
+      bcc_not_found: "You can't review this member.",
       bcc_rate_limited: reviewLimitCopy(err),
       bcc_unavailable: "Reviews are temporarily unavailable. Try again shortly.",
     },

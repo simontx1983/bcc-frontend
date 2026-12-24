@@ -1441,7 +1441,7 @@ export interface HelpfulMarkResponse {
  *
  * Known body shapes (informational; not enforced at this layer):
  *   - status      → { text: string, attached_card?: Card }
- *   - watch_batch → { card_count, more_count, top_cards: [...] }
+ *   - watch_batch → { card_count, more_count }
  *   - page_claim  → { entity_type, role, page_id }
  *   - review      → { grade, text, page_id }
  *   - dispute     → { reason, page_id, status }
@@ -4977,15 +4977,10 @@ export interface MemberPermissions {
   can_report?: MemberPermission;
 }
 
-/** Server-built relative URLs for profile sub-pages. */
+/** Server-built relative URLs of the member's own pages (contract §3.1). */
 export interface MemberLinks {
   self: string;
-  watching: string;
   reviews: string;
-  activity: string;
-  disputes: string;
-  network: string;
-  blog: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -6720,7 +6715,8 @@ export interface MemberProfile {
     profile_complete?: boolean;
   };
   counts: MemberCounts;
-  privacy: MemberPrivacy;
+  /** OWN VIEW ONLY — the member's own switches. Absent for everybody else. */
+  privacy?: MemberPrivacy;
   permissions: MemberPermissions;
   /**
    * §K1 Phase A — true when the viewer is currently blocking this

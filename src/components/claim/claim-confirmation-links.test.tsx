@@ -76,16 +76,15 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-function renderFlow() {
+function renderFlow(viewer: { viewerHandle?: string | null } = { viewerHandle: "mara" }) {
   return render(
     <QueryClientProvider client={client}>
-      <ClaimFlow pageId={7} pageName="Atlas Validator" viewerHandle="mara" target={TARGET} onClose={onClose} />
+      <ClaimFlow pageId={7} pageName="Atlas Validator" {...viewer} target={TARGET} onClose={onClose} />
     </QueryClientProvider>,
   );
 }
 
 async function toSignStep() {
-  renderFlow();
   fireEvent.click(screen.getByRole("button", { name: /I AM THE OPERATOR/ }));
   return screen.findByRole("button", { name: "SIGN MESSAGE" });
 }
@@ -93,6 +92,7 @@ async function toSignStep() {
 
 describe("claim confirmation — what's next", () => {
   it("links to your profile and says where to post the first announcement", async () => {
+    renderFlow();
     fireEvent.click(await toSignStep());
     // The confirmation's own marker (other steps also say "yours").
     expect(await screen.findByText("✓ VERIFIED")).toBeInTheDocument();
@@ -107,4 +107,17 @@ describe("claim confirmation — what's next", () => {
     fireEvent.click(screen.getByRole("button", { name: "BACK TO THE PAGE" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it.each([["none passed", {}], ["null", { viewerHandle: null }]])(
+    "without a handle (%s) the sentences still read whole",
+    async (_name, viewer) => {
+      renderFlow(viewer);
+      expect(screen.getByRole("dialog").textContent).toContain("After that, your member account runs the page.");
+      fireEvent.click(await toSignStep());
+      expect(await screen.findByText("✓ VERIFIED")).toBeInTheDocument();
+      const text = screen.getByRole("status").textContent?.replace(/\s+/g, " ") ?? "";
+      expect(text).toContain("Your member account runs this page now.");
+      expect(text).not.toMatch(/@|null|undefined/);
+    },
+  );
 });

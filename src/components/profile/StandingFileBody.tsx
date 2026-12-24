@@ -445,9 +445,9 @@ function OnTheFloorBlock({ profile }: { profile: MemberProfile }) {
     link?: { href: Route; label: string };
   }> = [
     {
-      label: "Blog posts",
+      label: "Articles",
       value: counts.blog_posts_written,
-      link: { href: blogRoute, label: "Open your blog →" },
+      link: { href: blogRoute, label: "Open your articles →" },
     },
     {
       label: "Reviews written",

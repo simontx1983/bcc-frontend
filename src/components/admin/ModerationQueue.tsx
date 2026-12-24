@@ -88,7 +88,7 @@ const REASON_OPTIONS: Array<{ value: ContentReportReason | null; label: string }
 const POST_KIND_OPTIONS: Array<{ value: ModerationTargetPostKind | null; label: string }> = [
   { value: null,     label: "Any" },
   { value: "status", label: "Status" },
-  { value: "blog",   label: "Blog" },
+  { value: "blog",   label: "Article" },
   { value: "review", label: "Review" },
   { value: "photo",  label: "Photo" },
   { value: "gif",    label: "GIF" },
