@@ -89,7 +89,7 @@ export function mayHaveMore(kind: keyof typeof VERTICAL_LIMIT, rows: number): bo
 export function MayHaveMoreLine() {
   return (
     <p className="mt-4 font-serif text-sm text-bcc-text-secondary">
-      There may be more. Add another word to narrow the list.
+      There may be more. Try a more exact name.
     </p>
   );
 }

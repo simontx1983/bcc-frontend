@@ -129,6 +129,29 @@ describe("the kind buttons on Explore", () => {
     expect(screen.getByRole("list", { name: "Loading search results" })).toBeInTheDocument();
   });
 
+  it("a kind that can't be read says so, and Retry asks for that kind again", async () => {
+    const one = "search?q=cosmos&kind=validator";
+    wire.get.mockImplementation((path: string) =>
+      path === one ? Promise.reject(new Error("down")) : Promise.resolve(answer(path)),
+    );
+    show("q=cosmos&tab=projects&type=validator");
+    const retry = await screen.findByRole("button", { name: /retry/i });
+    expect(screen.getByText("Couldn't load pages. Try again in a moment.")).toBeInTheDocument();
+
+    wire.get.mockImplementation((path: string) => Promise.resolve(answer(path)));
+    wire.calls.length = 0;
+    fireEvent.click(retry);
+    expect(await screen.findByText("Cosmos Node")).toBeInTheDocument();
+    expect(wire.calls).toEqual([one]);
+  });
+
+  it("the other tabs don't ask for a kind", async () => {
+    members = 1;
+    show("q=cosmos&tab=users&type=validator");
+    expect(await screen.findByText("Member 0")).toBeInTheDocument();
+    expect(pageCalls()).toEqual(["search?q=cosmos"]);
+  });
+
   it.each([
     ["vaildators", "validator", "VALIDATORS"],
     ["validators", "validator", "VALIDATORS"],
@@ -190,7 +213,7 @@ describe("the kind buttons on Explore", () => {
 });
 
 describe("a list the server cut off", () => {
-  const LINE = "There may be more. Add another word to narrow the list.";
+  const LINE = "There may be more. Try a more exact name.";
 
   it("a full list says there may be more, and its number has a plus", async () => {
     pages = Array.from({ length: 15 }, (_, i) => ({ name: `Node ${i}`, kind: "validator" as const }));

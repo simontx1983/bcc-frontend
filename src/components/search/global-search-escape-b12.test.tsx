@@ -110,7 +110,7 @@ describe("B-12 — Escape in the header search", () => {
     // Handled: the search input's own clear would reopen the list.
     expect(second).toBe(false);
     // An empty, open box shows the pre-search panel (always headed
-    // TRENDING); it stays closed.
+    // PAGES BY TRUST SCORE); it stays closed.
     expect(screen.queryByText("PAGES BY TRUST SCORE")).toBeNull();
     expect(listbox()).toBeNull();
   });
