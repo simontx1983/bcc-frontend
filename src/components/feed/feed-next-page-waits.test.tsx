@@ -13,7 +13,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FeedResponse, FeedScope } from "@/lib/api/types";
+import type { BccApiError, FeedResponse, FeedScope } from "@/lib/api/types";
 
 const getFeed = vi.hoisted(() => vi.fn());
 
@@ -54,7 +54,7 @@ const reachTheEnd = () => act(() => [...watching].forEach((seen) => seen()));
 
 let queryClient: QueryClient;
 let Home: () => React.ReactElement;
-let ApiError: typeof import("@/lib/api/types").BccApiError;
+let ApiError: typeof BccApiError;
 
 const rows = () => screen.queryAllByTestId("row").map((row) => row.textContent);
 /** Some milliseconds: a refresh and the page after it are two answers in a row. */
