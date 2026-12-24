@@ -99,6 +99,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
+import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { formatRelativeTime } from "@/lib/format";
 import { renderTextWithMentions } from "@/lib/format/mentions";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
@@ -133,33 +134,6 @@ interface ReplyTarget {
   parentId: string;
   handle: string;
   displayName: string;
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// Drill-down scroll bookkeeping — same "stop before body" scroller
-// detection as PostBackButton (see its doc comment): body has
-// `overflow: auto` set for CSS-propagation reasons on the mobile bare
-// shells, but body.scrollTop never actually reflects viewport scroll,
-// so it has to be excluded explicitly rather than trusted as a hit.
-// ─────────────────────────────────────────────────────────────────────
-
-function findScrollAncestor(el: HTMLElement | null): HTMLElement | Window {
-  let parent = el?.parentElement ?? null;
-  while (parent !== null && parent !== document.body) {
-    const overflowY = getComputedStyle(parent).overflowY;
-    if (overflowY === "auto" || overflowY === "scroll") return parent;
-    parent = parent.parentElement;
-  }
-  return window;
-}
-
-function readScrollTop(scroller: HTMLElement | Window): number {
-  return scroller === window ? window.scrollY : (scroller as HTMLElement).scrollTop;
-}
-
-function setScrollTop(scroller: HTMLElement | Window, top: number): void {
-  if (scroller === window) window.scrollTo({ top, behavior: "auto" });
-  else (scroller as HTMLElement).scrollTop = top;
 }
 
 interface CommentDrawerProps {

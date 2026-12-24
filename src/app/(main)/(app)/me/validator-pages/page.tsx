@@ -30,16 +30,19 @@ import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
 import { ScrollToHashOnArrival } from "@/components/profile/about/ScrollToHashOnArrival";
+import { OwnedPagesFailure } from "@/components/operator/OwnedPagesFailure";
 import { reportedStatusWords } from "@/components/operator/fleet-summary";
 import { ownerRows } from "@/components/operator/owner-rows";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 import { authOptions } from "@/lib/auth";
-import { humanizeCode } from "@/lib/api/errors";
+import { humanizeCode, isNonRetryableFixedReadFailure } from "@/lib/api/errors";
 import {
   getMeValidatorPages,
   type MeValidatorPageRow,
@@ -55,6 +58,7 @@ export default async function ValidatorPagesDashboard() {
 
   let rows: MeValidatorPageRow[] = [];
   let errorMessage: string | null = null;
+  let canRetry = true;
 
   try {
     const payload = await getMeValidatorPages(session.bccToken);
@@ -70,6 +74,7 @@ export default async function ValidatorPagesDashboard() {
       },
       "Couldn't load your validator pages. Try again in a moment.",
     );
+    canRetry = !isNonRetryableFixedReadFailure(err);
   }
 
   const groups = groupByChain(rows);
@@ -82,10 +87,14 @@ export default async function ValidatorPagesDashboard() {
             <span className="bcc-rail-dot" aria-hidden />
             <span>OPERATOR &nbsp;//&nbsp; VALIDATOR PAGES</span>
           </span>
-          <span className="bcc-mono text-bcc-text-secondary">
-            {rows.length} CLAIMED &nbsp;//&nbsp; {groups.length}{" "}
-            {groups.length === 1 ? "CHAIN" : "CHAINS"}
-          </span>
+          {/* Both counts come from the one read. If it failed there is no
+              count to show: "0 CLAIMED" would say the claims are gone. */}
+          {errorMessage === null && (
+            <span className="bcc-mono text-bcc-text-secondary">
+              {rows.length} CLAIMED &nbsp;//&nbsp; {groups.length}{" "}
+              {groups.length === 1 ? "CHAIN" : "CHAINS"}
+            </span>
+          )}
         </div>
       </div>
 
@@ -117,13 +126,12 @@ export default async function ValidatorPagesDashboard() {
           <Link href={"/me/team-invites" as Route} className={BUTTON_ROLE.secondary}>Team invites</Link>
         </div>
         {errorMessage !== null ? (
-          <p
-            role="status"
-            className="border border-dashed border-bcc-border px-5 py-6 font-serif text-bcc-text-secondary"
-          >
-            {errorMessage} Your claims are unaffected — this is a read
-            problem, not a change to what you operate.
-          </p>
+          <OwnedPagesFailure
+            failure={{
+              message: `${errorMessage} Your claims are unaffected — this is a read problem, not a change to what you operate.`,
+              canRetry,
+            }}
+          />
         ) : rows.length === 0 ? (
           <EmptyState />
         ) : (
@@ -212,14 +220,14 @@ function ValidatorRow({ row }: { row: MeValidatorPageRow }) {
         {row.page_slug !== null ? (
           <Link
             href={`/v/${row.page_slug}` as Route}
-            className="bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+            className={`${HIT_AREA_44} bcc-mono inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety`}
           >
             VIEW PUBLIC PAGE
           </Link>
         ) : (
           <p className="bcc-mono max-w-xs text-xs text-bcc-text-secondary">
-            YOUR CLAIM IS VERIFIED BUT THIS VALIDATOR HAS NO PUBLIC PAGE YET.
-            NOTHING IS LOST — THE PAGE IS CREATED BY THE INDEXER.
+            YOUR CLAIM IS VERIFIED, BUT THIS VALIDATOR HAS NO PUBLIC PAGE YET.
+            NOTHING IS LOST. THE PAGE IS MADE AUTOMATICALLY.
           </p>
         )}
         {/* The team hangs off the page, so a row with no page has no team. */}
@@ -244,13 +252,16 @@ function EmptyState() {
         You have not claimed a validator page yet.
       </p>
       <p className="mt-3 max-w-2xl font-serif text-bcc-text-secondary">
-        Find your validator in the directory and claim its page by signing a
-        challenge with the operator wallet. Claiming one chain does not stop
-        you claiming others — each validator is proved separately.
+        Your account and a validator&apos;s page are two separate things. Find
+        your validator, open its page and claim it there. One account can run
+        several pages; each is claimed on its own.
+      </p>
+      <p className="mt-3">
+        <LearnMoreAboutClaiming />
       </p>
       <Link
         href={"/explore/validators" as Route}
-        className="bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety"
+        className={`${HIT_AREA_44} bcc-mono mt-5 inline-block rounded-bcc-md border border-bcc-border px-4 py-2 text-sm text-bcc-text hover:border-safety`}
       >
         BROWSE VALIDATORS
       </Link>

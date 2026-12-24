@@ -20,13 +20,17 @@
  * portal, role/aria-modal, canonical z-band, focus trap, focus entry and
  * return, scroll lock, Escape and backdrop dismissal, while this module
  * keeps its own panel surface, padding and CLOSE control unchanged.
- * Auto-closes ~1.4s after the thank-you state. Reduced-motion safe (no
+ * The thank-you stays until the reader closes it. Reduced-motion safe (no
  * animation here; transitions are motion-gated globally).
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { ReportThanks } from "@/components/feed/ReportThanks";
+import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Dialog } from "@/components/ui/Dialog";
+import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 import { useReportUser } from "@/hooks/useReportUser";
 import { humanizeCode } from "@/lib/api/errors";
 import {
@@ -81,13 +85,6 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     },
   });
 
-  // Auto-close after the thank-you state.
-  useEffect(() => {
-    if (submittedState === null) return;
-    const t = window.setTimeout(onClose, 1_400);
-    return () => window.clearTimeout(t);
-  }, [submittedState, onClose]);
-
   const reasonSpec = reason !== null ? REASONS.find((r) => r.code === reason) : null;
   const detailRequired = reasonSpec?.requiresDetail === true;
   const trimmedDetail = detail.trim();
@@ -98,6 +95,14 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     !mutation.isPending &&
     submittedState === null &&
     (!detailRequired || trimmedDetail.length >= USER_REPORT_DETAIL_MIN_LENGTH);
+
+  const { requestClose, question } = useDiscardGuard({
+    title: "Discard this report?",
+    // Once it is sent there is nothing left to lose.
+    hasText: submittedState === null && trimmedDetail !== "",
+    sending: mutation.isPending,
+    onClose,
+  });
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -117,19 +122,14 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     // Dialog's default adds backdrop-blur-sm, which this surface never had.
     <Dialog
       title="Report this member"
-      onClose={onClose}
+      onClose={requestClose}
       center
       bare
       backdropClassName="bg-ink/70"
       panelClassName="bcc-panel flex max-h-[90vh] max-w-md flex-col overflow-y-auto p-4 sm:p-6"
     >
       {submittedState !== null ? (
-        <div className="flex flex-col items-center gap-2 py-4 text-center">
-          <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
-          <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
-            {submittedState === "existing" ? "ALREADY REPORTED" : "REPORT SUBMITTED"}
-          </p>
-        </div>
+        <ReportThanks status={submittedState} onClose={onClose} />
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <header className="flex items-baseline justify-between gap-3">
@@ -138,8 +138,9 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
             </h2>
             <button
               type="button"
-              onClick={onClose}
-              className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text"
+              onClick={requestClose}
+              disabled={mutation.isPending}
+              className={`bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50 ${HIT_AREA_44}`}
             >
               CLOSE
             </button>
@@ -217,8 +218,9 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
           <div className="flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
-              onClick={onClose}
-              className="bcc-mono border-2 rounded-bcc-md border-bcc-border px-4 py-2 text-[11px] tracking-[0.18em] text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text"
+              onClick={requestClose}
+              disabled={mutation.isPending}
+              className={BUTTON_ROLE.quiet}
             >
               CANCEL
             </button>
@@ -226,18 +228,14 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
               type="submit"
               disabled={!canSubmit}
               aria-disabled={!canSubmit}
-              className={
-                "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
-                (canSubmit
-                  ? "bg-bcc-accent text-bcc-on-accent hover:bg-bcc-accent-light"
-                  : "cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted")
-              }
+              className={buttonRoleClass("primary", !canSubmit)}
             >
               {mutation.isPending ? "Sending…" : "SUBMIT REPORT"}
             </button>
           </div>
       </form>
     )}
+      {question}
     </Dialog>
   );
 }

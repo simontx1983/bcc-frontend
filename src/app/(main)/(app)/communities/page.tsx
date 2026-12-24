@@ -3,7 +3,7 @@
  *
  * The owner, 2026-12-18: "the explore page has every group BCC creates and
  * Community is every group users make". Halls, NFT holder groups and
- * delegator groups moved to Explore (Chain Halls, NFT Collections ▸ Groups,
+ * delegator groups moved to Explore (Chain Halls, NFT Collections,
  * Validators Communities), so the Type chips went: All communities lists
  * one kind. Their old links redirect to their new homes (below).
  *
@@ -94,7 +94,7 @@ export const metadata: Metadata = staticPageMetadata({
  */
 const MOVED_TYPES: Readonly<Record<string, GroupListPath>> = {
   halls: "/explore",
-  gated: "/explore/creators/groups",
+  gated: "/explore/creators",
   delegators: "/explore/validator-communities",
   member: "/communities",
 };
@@ -107,13 +107,13 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 
   // An old type link lands on its list's new home, keeping its chain,
   // search and page (and, for member-made groups, the scope). The Verified
-  // chip became NFT holder groups, so an old ?verified=1 link without a
+  // chip became NFT Collections, so an old ?verified=1 link without a
   // type goes there too. Not a route move (route-moves.ts): those are cached
   // permanent redirects of retired paths, /communities is not retired, and
   // Next would carry `tab` into the destination.
   const movedTo =
     (params.tab !== undefined && Object.hasOwn(MOVED_TYPES, params.tab) ? MOVED_TYPES[params.tab] : undefined) ??
-    (params.verified === "1" ? "/explore/creators/groups" : undefined);
+    (params.verified === "1" ? "/explore/creators" : undefined);
   if (movedTo !== undefined) {
     redirect(
       groupListHref(movedTo, {
@@ -183,7 +183,9 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
 function CommunitiesHeader({ isAnon }: { isAnon: boolean }) {
   return (
     <>
-      <RouteRail kicker={"FLOOR  //  COMMUNITIES"} label={"FILE INDEX  //  ALL COMMUNITIES"} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR  //  COMMUNITIES"} label={"FILE INDEX  //  ALL COMMUNITIES"} />
+      </div>
       <SectionHeader
         eyebrow={COMMUNITIES_SECTION.eyebrow}
         title={COMMUNITIES_SECTION.title}

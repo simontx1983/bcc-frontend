@@ -42,12 +42,12 @@ describe("groupSearchText", () => {
   });
 
   it.each([
-    [1, "Own 1 NFT from the collection, prove it with your wallet and ask to join."],
-    [3, "Own 3 NFTs from the collection, prove it with your wallet and ask to join."],
-    [null, "Prove with your wallet that you own one, then ask to join."],
-  ])("a holder group that needs %s", (min_balance, how) => {
+    [1, "Own 1 NFT from the collection, prove it with your wallet and join."],
+    [3, "Own 3 NFTs from the collection, prove it with your wallet and join."],
+    [null, "Prove with your wallet that you own one, then join."],
+  ])("an NFT collection that needs %s", (min_balance, how) => {
     expect(groupSearchText(group({ name: "Holders: MIAMIGOS", type: "nft", privacy: "closed", description: "On-chain verified holders of MIAMIGOS. Auto-managed.", collection_stats: { min_balance } }))).toEqual({
-      title: "Holders: MIAMIGOS NFT community",
+      title: "MIAMIGOS NFT community",
       description: `A community for people who hold MIAMIGOS. ${how}`,
     });
   });

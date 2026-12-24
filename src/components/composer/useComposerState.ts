@@ -11,19 +11,28 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
   type SyntheticEvent,
 } from "react";
 
+import {
+  draftToProse,
+  draftToWire,
+  editDraft,
+  EMPTY_DRAFT,
+  insertMention,
+  type DraftMention,
+  type MentionDraft,
+} from "@/components/composer/mention-draft";
 import { usePostedEvent } from "@/components/composer/PostedNotice";
 import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
+import { readTouchOnly } from "@/hooks/useTouchOnly";
 import {
-  buildMentionToken,
   MENTIONS_PER_POST_MAX,
   STATUS_POST_MAX_LENGTH,
   type GiphySearchResult,
@@ -80,6 +89,8 @@ interface UseComposerStateArgs {
   pageId?: number | undefined;
   /** Mount already expanded — used when the composer opens as an explicit action (e.g. inside a modal) rather than sitting idle in a feed. */
   initialExpanded?: boolean | undefined;
+  /** See ComposerProps.hosted. */
+  hosted?: boolean | undefined;
   /** Called after a discard or a successful submit. Modal call sites use this to close their wrapping Dialog; the homepage inline composer leaves it unset and just collapses back to the idle row. */
   onClose?: (() => void) | undefined;
   /**
@@ -91,7 +102,7 @@ interface UseComposerStateArgs {
   onPosted?: ((actId: number | null) => void) | undefined;
 }
 
-export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, onClose, onPosted }: UseComposerStateArgs) {
+export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, hosted, onClose, onPosted }: UseComposerStateArgs) {
   const [expanded, setExpanded] = useState(initialExpanded ?? false);
   // Sprint 2 — civic prompt rotation in the collapsed composer.
   // 18s cadence; halts on hover/focus (promptPaused). Group composer
@@ -105,7 +116,8 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     }, 3_500);
     return () => window.clearInterval(id);
   }, [expanded, promptPaused, groupId, pageId]);
-  const [content, setContent] = useState("");
+  const [draft, setDraft] = useState<MentionDraft>(EMPTY_DRAFT);
+  const content = draft.text;
   const [error, setError] = useState<string | null>(null);
   // §4.7.6 group-post visibility. Only surfaced (and only sent) when the
   // composer is group-scoped; defaults to members_only, matching the
@@ -142,10 +154,9 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   // as `aria-activedescendant` on the textarea so screen-reader users
   // hear the focused row announced as they arrow through suggestions.
   const [mentionActiveOptionId, setMentionActiveOptionId] = useState<string | null>(null);
-  // user_id → handle for every mention picked in this composer. The wire
-  // token carries only the display name, so this is how the long-form
-  // handoff writes a mention as plain `@handle` text.
-  const mentionHandlesRef = useRef(new Map<number, string>());
+  // Where the caret belongs once a changed draft is on screen. Set only when
+  // the box shows something else than the browser left there.
+  const caretAfterRender = useRef<number | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
@@ -194,7 +205,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   // say it worked, and send focus back to the trigger once it is
   // focusable again (it is inert while the form is open).
   const finishPost = (actId: number | null) => {
-    setContent("");
+    setDraft(EMPTY_DRAFT);
     setVisibility("members_only");
     setError(null);
     setExpanded(false);
@@ -237,29 +248,26 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     if (expanded) clearPosted();
   }, [expanded, clearPosted]);
 
-  const trimmed = content.trim();
-  const length  = content.length;
+  // Measured as it is sent: the server's limit counts the mention tokens.
+  const wire    = useMemo(() => draftToWire(draft), [draft]);
+  const trimmed = wire.trim();
+  const length  = wire.length;
   const overCap = length > STATUS_POST_MAX_LENGTH;
 
   // §3.3.12 — derived mention state.
   //
-  // `mentionRanges` are the [start, end) offsets of every wire-format
-  // token already inserted into the textarea. Recomputed from `content`
-  // every render (via useMemo) so we never have to manually shift them
-  // on edits. Used for atomic-token Backspace/Delete and for the
-  // pre-submit count cap.
+  // `mentionCount` counts the tokens that will be sent, for the cap. That
+  // includes one somebody pasted in as text.
   //
   // `mentionTrigger` is "are we currently typing an @-prefix that
   // should open the picker?" — derived from (content, caretPos,
-  // mentionRanges). Active when the caret is just after `@<word-chars>`
+  // mentions). Active when the caret is just after `@<word-chars>`
   // and `@` is at start-of-string OR preceded by whitespace/punctuation.
-  // Skipping the trigger when caret is INSIDE an existing token range
-  // prevents the picker from re-opening on the literal "@" inside
-  // `@peepso_user_42(name)`.
-  const mentionRanges  = useMemo(() => findMentionRanges(content), [content]);
+  // The "@" of a mention that is already there never opens it again.
+  const mentionCount   = useMemo(() => wire.match(MENTION_TOKEN_RE)?.length ?? 0, [wire]);
   const mentionTrigger = useMemo(
-    () => detectMentionTrigger(content, caretPos, mentionRanges),
-    [content, caretPos, mentionRanges]
+    () => detectMentionTrigger(draft, caretPos),
+    [draft, caretPos]
   );
   // H3: Esc dismisses the picker for THIS `@` (keyed by its position).
   // Typing on keeps it dismissed; a different `@` — or the same spot once
@@ -274,7 +282,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     mentionTrigger.active &&
     mentionTrigger.anchor !== dismissedMentionAnchor &&
     !isPending;
-  const overMentionCap    = mentionRanges.length > MENTIONS_PER_POST_MAX;
+  const overMentionCap    = mentionCount > MENTIONS_PER_POST_MAX;
   // v1.5: photo-only / GIF-only posts are valid. `canSubmit` requires
   // SOMETHING — text OR photo OR GIF. Keeps casual posting frictionless
   // ("post this meme" doesn't need a caption).
@@ -318,11 +326,13 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
 
   // Autofocus textarea on expand. The state-driven render means the
   // textarea remounts each time, so the ref is fresh when this fires.
+  // Not in a window that opens with it on a phone: the keyboard would come
+  // up over the photo, GIF and POST buttons before a word is written.
+  const opensInWindow = hosted === true && initialExpanded === true;
   useEffect(() => {
-    if (expanded) {
-      textareaRef.current?.focus();
-    }
-  }, [expanded]);
+    if (!expanded || (opensInWindow && readTouchOnly())) return;
+    textareaRef.current?.focus();
+  }, [expanded, opensInWindow]);
 
   // Cleanup any pending blob URL on unmount so the browser doesn't
   // leak object URLs for a composer that disappeared mid-flight.
@@ -393,14 +403,12 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
 
   // §3.3.12 — handle a candidate selection from the mention popover.
   //
-  // Splices the wire-format token at `mentionTrigger.anchor`,
-  // replacing the partial `@<prefix>` the user had typed. Appends a
-  // single space after the token so the caret lands ready for the
-  // next word. Caret position is restored via setSelectionRange in a
-  // microtask so React's controlled-textarea re-render lands first.
+  // Puts "@" and the member's name in place of the partial `@<prefix>` the
+  // user had typed, with a single space after it so the caret lands ready
+  // for the next word.
   const handleMentionSelect = (c: MentionSearchCandidate) => {
     if (!mentionTrigger.active) return;
-    if (mentionRanges.length >= MENTIONS_PER_POST_MAX) {
+    if (mentionCount >= MENTIONS_PER_POST_MAX) {
       // Pre-flight cap. Server enforces too, but blocking client-side
       // saves the round-trip + gives a clearer error.
       setError(
@@ -408,33 +416,40 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
       );
       return;
     }
-    const before = content.substring(0, mentionTrigger.anchor);
-    const after  = content.substring(caretPos);
-    const token  = buildMentionToken(c.user_id, c.display_name);
-    mentionHandlesRef.current.set(c.user_id, c.handle);
-    const insert = `${token} `;
-    const next   = before + insert + after;
-    const nextCaret = before.length + insert.length;
-
     setError(null);
-    setContent(next);
-
-    // Defer caret restore to after React commits the new value;
-    // setSelectionRange against the textarea pre-commit would land
-    // inside the OLD value. The rAF tick is enough to win the race
-    // without touching React internals.
-    requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (el === null) return;
-      el.focus();
-      el.setSelectionRange(nextCaret, nextCaret);
-      setCaretPos(nextCaret);
-    });
+    applyDraft(insertMention(draft, mentionTrigger.anchor, caretPos, c));
   };
+
+  // Every change of the text goes through here, so the mentions move with it.
+  const handleTextChange = (e: ChangeEvent<HTMLTextAreaElement>): void => {
+    const { value, selectionEnd } = e.target;
+    const edited = editDraft(draft, value, selectionEnd);
+    if (edited.draft.text === value) {
+      setDraft(edited.draft);
+      setCaretPos(selectionEnd);
+    } else {
+      applyDraft(edited);
+    }
+    if (error !== null) setError(null);
+  };
+
+  // A draft the browser didn't make itself: put the caret where it belongs.
+  const applyDraft = (next: { draft: MentionDraft; caret: number }): void => {
+    caretAfterRender.current = next.caret;
+    setDraft(next.draft);
+    setCaretPos(next.caret);
+  };
+  useLayoutEffect(() => {
+    const caret = caretAfterRender.current;
+    if (caret === null) return;
+    caretAfterRender.current = null;
+    textareaRef.current?.focus();
+    textareaRef.current?.setSelectionRange(caret, caret);
+  }, [draft]);
 
   // Keep `caretPos` in sync with the textarea so mention-trigger
   // detection stays accurate. Three event paths cover the cases:
-  //   - typing → onChange (handled inline below)
+  //   - typing → handleTextChange
   //   - arrow keys / mouse drag-to-position → onSelect
   //   - blur/refocus → next onSelect on focus
   const syncCaretFromEvent = (
@@ -442,42 +457,6 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
   ): void => {
     const el = e.currentTarget;
     setCaretPos(el.selectionEnd);
-  };
-
-  // Atomic-token Backspace / Delete — when the caret sits inside a
-  // tracked mention range, both Backspace and Delete remove the
-  // ENTIRE token in one stroke (Twitter/X-style). This avoids the
-  // "halfway through (name) → wire token broken → notification
-  // doesn't fire" footgun on token-in-textarea designs.
-  const handleTextareaKeyDown = (
-    e: ReactKeyboardEvent<HTMLTextAreaElement>
-  ): void => {
-    if (e.key !== "Backspace" && e.key !== "Delete") return;
-    const el = e.currentTarget;
-    // Selection delete (drag-select then Backspace) — let the
-    // browser do its native thing.
-    if (el.selectionStart !== el.selectionEnd) return;
-
-    const pos = el.selectionStart;
-    for (const [start, end] of mentionRanges) {
-      const insideForBackspace =
-        e.key === "Backspace" && pos > start && pos <= end;
-      const insideForDelete =
-        e.key === "Delete" && pos >= start && pos < end;
-      if (!insideForBackspace && !insideForDelete) continue;
-
-      e.preventDefault();
-      const next = content.substring(0, start) + content.substring(end);
-      setContent(next);
-      requestAnimationFrame(() => {
-        const t = textareaRef.current;
-        if (t === null) return;
-        t.focus();
-        t.setSelectionRange(start, start);
-        setCaretPos(start);
-      });
-      return;
-    }
   };
 
   const closeMentionPicker = (): void => {
@@ -493,17 +472,11 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     submit({ trimmed, attachedFile, selectedGif });
   };
 
-  // The post as plain prose for the long-form handoff: each mention token
-  // becomes `@handle` (falling back to its display name for a token that
-  // was not picked here, e.g. one pasted in).
-  const contentAsPlainText = (): string =>
-    content.replace(MENTION_TOKEN_RE, (_token, id: string, name: string) => {
-      const handle = mentionHandlesRef.current.get(Number(id));
-      return `@${handle ?? name}`;
-    });
+  // The post as plain prose for the long-form handoff.
+  const contentAsPlainText = (): string => draftToProse(draft);
 
   const dismiss = () => {
-    setContent("");
+    setDraft(EMPTY_DRAFT);
     clearAllAttachments();
     setVisibility("members_only");
     setError(null);
@@ -536,10 +509,9 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     triggerRef,
     // body + validation
     content,
-    setContent,
+    handleTextChange,
     contentAsPlainText,
     error,
-    setError,
     trimmed,
     length,
     overCap,
@@ -565,8 +537,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     giphyConfig,
     giphyEnabled,
     // §3.3.12 mentions
-    setCaretPos,
-    mentionRanges,
+    mentionCount,
     mentionTrigger,
     mentionPickerOpen,
     overMentionCap,
@@ -574,7 +545,6 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
     setMentionActiveOptionId,
     handleMentionSelect,
     syncCaretFromEvent,
-    handleTextareaKeyDown,
     closeMentionPicker,
     // refs
     containerRef,
@@ -596,35 +566,13 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, o
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Walk the textarea value and emit `[start, end)` offsets of every
- * wire-format token. Derived state — recomputed on every change so we
- * never have to manually shift ranges through edits.
- */
-function findMentionRanges(text: string): Array<[number, number]> {
-  const out: Array<[number, number]> = [];
-  if (text === "") return out;
-  // Reset lastIndex on the global flag so re-runs start clean.
-  MENTION_TOKEN_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = MENTION_TOKEN_RE.exec(text)) !== null) {
-    out.push([match.index, match.index + match[0].length]);
-    if (match[0].length === 0) {
-      // Defensive — exec on a zero-width match would loop forever.
-      MENTION_TOKEN_RE.lastIndex += 1;
-    }
-  }
-  return out;
-}
-
-/**
  * Detect whether the caret is currently positioned at an active
  * mention trigger — i.e. "@<prefix>" where:
  *   - `@` is at start-of-text OR preceded by whitespace / punctuation
  *     (rejects email-like patterns: `foo@bar` should NOT trigger)
  *   - the prefix between `@` and caret contains no whitespace
- *   - the caret is NOT inside an already-tracked wire token range
- *     (prevents the picker from re-opening on the literal `@` inside
- *     `@peepso_user_42(name)`)
+ *   - that `@` is not a mention's own: at the end of "@Mara", or typing on
+ *     after it, the picker stays closed
  *
  * Returns the prefix + its anchor offset on hit; otherwise inactive.
  */
@@ -635,23 +583,19 @@ type MentionTrigger =
 const TRIGGER_BREAK_RE = /[\s.,;:!?(){}\[\]<>'"]/;
 
 function detectMentionTrigger(
-  text: string,
-  caretPos: number,
-  ranges: ReadonlyArray<readonly [number, number]>
+  { text, mentions }: MentionDraft,
+  caretPos: number
 ): MentionTrigger {
   if (caretPos < 1 || caretPos > text.length) return { active: false };
 
-  // Caret inside a tracked token? Atomic-delete owns this case;
-  // the picker stays closed.
-  for (const [start, end] of ranges) {
-    if (caretPos > start && caretPos < end) return { active: false };
-  }
+  const inMention = (at: number) => mentions.some((m: DraftMention) => at >= m.start && at < m.end);
 
   // Walk back from caret looking for the `@`. Bail on whitespace
   // (mention prefix can't contain whitespace).
   let i = caretPos - 1;
   while (i >= 0) {
     const ch = text.charAt(i);
+    if (inMention(i)) return { active: false };
     if (ch === "@") {
       // `@` must be at start-of-text or preceded by a break char.
       if (i === 0) {

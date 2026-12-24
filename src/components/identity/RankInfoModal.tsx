@@ -240,7 +240,7 @@ export function RankInfoModal({
                       : "var(--bcc-surface)",
                   }}
                 >
-                  {/* Top row — dot + label + YOU together. */}
+                  {/* Top row — dot + label, and YOU on your own profile only. */}
                   <div className="flex items-center gap-1.5">
                     <span
                       className="relative inline-block shrink-0"
@@ -271,7 +271,7 @@ export function RankInfoModal({
                     <span className="bcc-mono text-[11px] tracking-[0.1em] text-[var(--bcc-text)]">
                       {row.label.toUpperCase()}
                     </span>
-                    {active && (
+                    {active && isSelf && (
                       <span className="bcc-mono ml-auto text-[9px] tracking-[0.2em] text-[var(--bcc-accent-text)]">
                         YOU
                       </span>

@@ -1,8 +1,8 @@
 /**
  * Explore's group tabs: Chain Halls (/explore), Validators Communities
- * (/explore/validator-communities) and NFT Collections ▸ Groups
- * (/explore/creators/groups). The groups BCC creates, which were types on
- * /communities until the owner moved them here (2026-12-18).
+ * (/explore/validator-communities) and NFT Collections (/explore/creators).
+ * The groups BCC creates, which were types on /communities until the owner
+ * moved them here (2026-12-18).
  *
  * Explore's header and tabs over the same filters and results as
  * /communities (CommunityFilters, GroupListResults): a name search and the
@@ -23,11 +23,11 @@ import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { chainOptions, communityChainLabel } from "@/lib/communities/chain-catalog";
 import { CommunityFilters } from "@/components/communities/CommunityFilters";
 import { EXPLORE_GROUP_LISTS, type ExploreGroupList, type ExploreGroupListKey } from "@/components/communities/explore-group-lists";
 import {
@@ -43,6 +43,7 @@ import {
   listedNothing,
   loadGroupList,
 } from "@/components/communities/GroupListResults";
+import { loadHallChains } from "@/components/communities/HallsTabPanel";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -60,12 +61,9 @@ export type ExploreSearchParams = Record<string, string | string[] | undefined>;
 export async function exploreGroupListPage({
   list,
   params,
-  views,
 }: {
   list: ExploreGroupListKey;
   params: ExploreSearchParams;
-  /** A row under the tabs (NFT Collections' views); none on the others. */
-  views?: ReactNode;
 }): Promise<ReactElement> {
   const spec: ExploreGroupList = EXPLORE_GROUP_LISTS[list];
   const keys = groupListKeys(spec.path);
@@ -76,7 +74,10 @@ export async function exploreGroupListPage({
 
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
-  const load = await loadGroupList({ kind: spec.kind, mine: false, chain, page, q, token });
+  const [load, hallChains] = await Promise.all([
+    loadGroupList({ kind: spec.kind, mine: false, chain, page, q, token }),
+    spec.kind === "hall" ? loadHallChains() : [],
+  ]);
 
   if (page > 1 && listedNothing(load)) notFound();
 
@@ -92,16 +93,17 @@ export async function exploreGroupListPage({
     // reading-width cap (see globals.css escape hatch) — the trading-
     // card grid needs the full viewport to go multi-column.
     <div className="bcc-page-wide min-h-screen pb-24">
-      <RouteRail kicker={"FLOOR  //  EXPLORE"} label={spec.railLabel} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR  //  EXPLORE"} label={spec.railLabel} />
+      </div>
 
       <SectionHeader eyebrow={EXPLORE_SECTION.eyebrow} title={EXPLORE_SECTION.title} lede={EXPLORE_SECTION.lede} />
 
       <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} current={spec.tab} phoneMenu />
 
-      {views}
-
       <section key="community-filters" className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-        <CommunityFilters path={spec.path} chain={chain} q={q} />
+        <CommunityFilters path={spec.path} chain={chain} q={q}
+          {...(hallChains.length > 0 ? { chains: chainOptions(hallChains) } : {})} />
       </section>
 
       <GroupListResults
@@ -114,6 +116,7 @@ export async function exploreGroupListPage({
         load={load}
         lede={lede}
         empty={<ExploreGroupEmptyState spec={spec} chain={chain} q={q} />}
+        counted={spec.counted}
       />
     </div>
   );
@@ -121,7 +124,13 @@ export async function exploreGroupListPage({
 
 function ExploreGroupEmptyState({ spec, chain, q }: { spec: ExploreGroupList; chain: string | null; q: string }) {
   if (q !== "") {
-    return <GroupListEmptyState label="NO MATCHES" title="No communities match your search." body="Try a different name or clear the filters." />;
+    return (
+      <GroupListEmptyState
+        label="NO MATCHES"
+        title={spec.empty?.searchTitle ?? "No communities match your search."}
+        body="Try a different name or clear the filters."
+      />
+    );
   }
   // A Hall list draws its own empty state (HallsTabPanel); this is never shown for one.
   const copy = spec.empty;

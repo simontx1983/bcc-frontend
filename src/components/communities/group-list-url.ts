@@ -10,8 +10,8 @@
  *   - /explore                         Explore ▸ Chain Halls (GET /halls);
  *   - /explore/validator-communities   Explore ▸ Validators Communities,
  *                                      delegator groups (`kind=validator`);
- *   - /explore/creators/groups         Explore ▸ NFT Collections ▸ Groups,
- *                                      holder groups (`kind=nft`).
+ *   - /explore/creators                Explore ▸ NFT Collections, one
+ *                                      community per collection (`kind=nft`).
  *
  * Each list's URL holds its chain, name search, scope (Communities only)
  * and page. Page 1 is left off, so each list has one address.
@@ -31,7 +31,7 @@ export type GroupListPath =
   | "/communities"
   | "/explore"
   | "/explore/validator-communities"
-  | "/explore/creators/groups";
+  | "/explore/creators";
 
 /** A list's own query keys for its chain, name search and page. */
 export interface GroupListKeys {

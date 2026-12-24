@@ -50,14 +50,11 @@ describe("buildSiteGraph", () => {
       name: "Blue Collar Crypto",
       url: `${ORIGIN}/`,
       logo: `${ORIGIN}${SITE_LOGO_PATH}`,
+      sameAs: ["https://www.facebook.com/BlueCollarCrypto.io", "https://x.com/BCCrypto_io"],
     });
     expect(site?.["@type"]).toBe("WebSite");
     expect(site?.["@id"]).toBe(`${ORIGIN}/#website`);
     expect(site?.["publisher"]).toEqual({ "@id": `${ORIGIN}/#organization` });
-  });
-
-  it("has no sameAs: no official profiles are listed yet", () => {
-    expect(org).not.toHaveProperty("sameAs");
   });
 
   it("points the SearchAction at the real search page and its query parameter", () => {
@@ -260,5 +257,18 @@ describe("no empty values, and user text stays inert in the script", () => {
       expect(JSON.parse(out)).toBeTruthy();
     }
     expect(JSON.parse(posting)["headline"]).toBe(hostile);
+  });
+
+  it("an article's title and excerpt with <, > and & can't end the script block", () => {
+    const title = `Fees < 5% & uptime > 99% ${CLOSING_SCRIPT}<b>`;
+    const excerpt = `R&D <notes> ${CLOSING_SCRIPT}<img src=x onerror=alert(1)>`;
+    const out = serializeJsonLd(blogPostingForFeedItem(ORIGIN, item({}, { title, excerpt }), "/post/1") ?? {});
+
+    // Read as the browser reads the page: one script, and nothing after it.
+    const page = new DOMParser().parseFromString(`<body><script type="application/ld+json">${out}${CLOSING_SCRIPT}</body>`, "text/html");
+    expect(page.body.children).toHaveLength(1);
+    const read = JSON.parse(page.body.children[0]?.textContent ?? "") as Record<string, unknown>;
+    expect(read["headline"]).toBe(title);
+    expect(read["description"]).toBe(excerpt);
   });
 });

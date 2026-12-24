@@ -18,15 +18,17 @@
  * unblocking only needs the `user_id`. No row here links to a profile.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useMyBlocks, useUnblockUser } from "@/hooks/useBlocks";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
-import type { MyBlockEntry } from "@/lib/api/types";
+import type { MyBlockEntry, MyBlocksResponse } from "@/lib/api/types";
 import { buttonRoleClass } from "@/components/ui/button-roles";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 
 /** A blocked id with no member behind it (see the module docblock). */
 export const UNKNOWN_ACCOUNT_COPY = "Unknown account";
@@ -77,11 +79,42 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
     }
   }, [emptyOverflow, page, totalPages]);
 
+  // Held so a page that fails keeps its buttons, and PREV with them.
+  const [lastPagination, setLastPagination] = useState<MyBlocksResponse["pagination"]>();
+  const loaded = query.data?.pagination;
+  useEffect(() => {
+    if (loaded !== undefined) setLastPagination(loaded);
+    // The numbers, not the object: a refresh brings a new object each time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded?.total, loaded?.total_pages]);
+
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(
+    page,
+    !query.isPending && !emptyOverflow,
+  );
+  const turnTo = (next: number) => {
+    pageTurned();
+    setPage(next);
+  };
+
+  // One frame for every state: each page replaces the whole list, buttons
+  // included, and the frame is what is left to take the focus.
+  const frame = (body: ReactNode) => (
+    <div
+      ref={topRef}
+      tabIndex={-1}
+      {...(headingId !== undefined ? { role: "group", "aria-labelledby": headingId } : {})}
+      className={`${LIST_TOP} flex flex-col gap-4`}
+    >
+      {body}
+    </div>
+  );
+
   if (query.isPending || emptyOverflow) {
-    return (
+    return frame(
       <div aria-label="Loading blocks" className="flex flex-col gap-2">
         <Skeleton className="h-[68px]" count={3} />
-      </div>
+      </div>,
     );
   }
 
@@ -108,7 +141,14 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
   // `isError` meant one failed refetch erased the whole list. A refused
   // refresh keeps the old whole-panel state rather than the stale rows.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
-    return loadFailure;
+    return frame(
+      <>
+        {loadFailure}
+        {lastPagination !== undefined && !isPermissionDenial(query.error) && (
+          <BlocksPager page={page} pagination={lastPagination} onPageChange={turnTo} />
+        )}
+      </>,
+    );
   }
 
   const { items, pagination } = query.data;
@@ -116,17 +156,17 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
   // The empty state is a claim about the server; a failed refresh does not
   // support it, so only the failure renders.
   if (items.length === 0 && query.isRefetchError) {
-    return loadFailure;
+    return frame(loadFailure);
   }
 
   if (items.length === 0) {
-    return (
+    return frame(
       <div className="bcc-panel p-6">
         <p className="font-serif italic text-bcc-text-secondary">
           You haven&apos;t blocked anyone. The Block button lives on a
           member&apos;s profile page when you need it.
         </p>
-      </div>
+      </div>,
     );
   }
 
@@ -167,8 +207,8 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
     });
   };
 
-  return (
-    <div className="flex flex-col gap-4">
+  return frame(
+    <>
       {/* A failed REFRESH keeps the rows and offers the recovery above them. */}
       {loadFailure}
       <ul className="bcc-panel divide-y divide-bcc-border">
@@ -247,33 +287,54 @@ export function BlocksList({ headingId }: BlocksListProps = {}) {
         ))}
       </ul>
 
-      {pagination.total_pages > 1 && (
-        <nav
-          className="bcc-mono flex items-center justify-between gap-3 text-[11px] tracking-[0.16em] text-bcc-text-secondary"
-          aria-label="Pagination"
-        >
-          <button
-            type="button"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1}
-            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
-          >
-            ← PREV
-          </button>
-          <span>
-            PAGE {pagination.page} / {pagination.total_pages} · {pagination.total} TOTAL
-          </span>
-          <button
-            type="button"
-            onClick={() => setPage((p) => p + 1)}
-            disabled={page >= pagination.total_pages}
-            className="border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text disabled:opacity-50"
-          >
-            NEXT →
-          </button>
-        </nav>
-      )}
-    </div>
+      <BlocksPager page={page} pagination={pagination} onPageChange={turnTo} />
+    </>,
+  );
+}
+
+const PAGE_BUTTON =
+  "border-2 rounded-bcc-md border-bcc-border px-3 py-1 transition hover:border-bcc-border-strong hover:text-bcc-text aria-disabled:opacity-50";
+
+/**
+ * The buttons are `aria-disabled`, not `disabled`, at the first and last page:
+ * the browser takes the focus from a button that turns disabled (see PagerNav).
+ */
+function BlocksPager({
+  page,
+  pagination,
+  onPageChange,
+}: {
+  page: number;
+  pagination: MyBlocksResponse["pagination"];
+  onPageChange: (next: number) => void;
+}) {
+  const last = pagination.total_pages;
+  if (last <= 1) return null;
+  return (
+    <nav
+      className="bcc-mono flex items-center justify-between gap-3 text-[11px] tracking-[0.16em] text-bcc-text-secondary"
+      aria-label="Pagination"
+    >
+      <button
+        type="button"
+        onClick={() => page > 1 && onPageChange(page - 1)}
+        aria-disabled={page <= 1 || undefined}
+        className={`${HIT_AREA_44} ${PAGE_BUTTON}`}
+      >
+        ← PREV
+      </button>
+      <span>
+        PAGE {page} / {last} · {pagination.total} TOTAL
+      </span>
+      <button
+        type="button"
+        onClick={() => page < last && onPageChange(page + 1)}
+        aria-disabled={page >= last || undefined}
+        className={`${HIT_AREA_44} ${PAGE_BUTTON}`}
+      >
+        NEXT →
+      </button>
+    </nav>
   );
 }
 

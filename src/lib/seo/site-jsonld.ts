@@ -7,13 +7,16 @@
  * Serialized with that file's `serializeJsonLd`, so every block goes through
  * the one script-safe encoder.
  *
- * Not here, on purpose: `sameAs` on the Organization (no official profiles
- * are listed yet), and any rating or interaction count (see person-jsonld).
+ * The Organization's `sameAs` lists its own profiles only (Facebook and X);
+ * see `social-accounts.ts` for why the other accounts are left out.
+ *
+ * Not here, on purpose: any rating or interaction count (see person-jsonld).
  */
 
 import { postIsIndexable } from "@/lib/seo/indexing";
 import { metaDescription } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
+import { SOCIAL_ACCOUNTS } from "@/lib/social-accounts";
 import type { FeedItem } from "@/lib/api/types";
 
 /** The site logo the headers and auth card already show (700×700 PNG). */
@@ -43,6 +46,7 @@ export function buildSiteGraph(origin: string): Record<string, unknown> {
         name: SITE_NAME,
         url: home,
         logo: absolute(origin, SITE_LOGO_PATH),
+        sameAs: SOCIAL_ACCOUNTS.filter((account) => account.profile).map((account) => account.href),
       },
       {
         "@type": "WebSite",

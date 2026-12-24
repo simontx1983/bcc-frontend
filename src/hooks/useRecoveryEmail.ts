@@ -15,8 +15,9 @@
  *     the linked-wallets query (so the recovery banner clears) and the
  *     user view-model (so any profile recovery/verified badge refreshes).
  *
- * Errors propagate raw (provider/user-cancel OR server BccApiError) so the
- * call site can humanize via `humanizeLinkError` + a recovery copy map.
+ * Errors propagate raw (provider/user-cancel OR server BccApiError); the
+ * form words them (`humanizeRecoveryError`, `humanizeRecoveryVerifyError`).
+ * One exception: {@link sayIfOwnEmailExists}.
  */
 
 import {
@@ -31,13 +32,39 @@ import {
   requestRecoveryEmail,
   verifyRecoveryEmail,
 } from "@/lib/api/account-endpoints";
-import type {
+import { isCode } from "@/lib/api/errors";
+import {
   BccApiError,
-  RecoveryEmailRequestResponse,
-  VerifyRecoveryEmailResponse,
+  type RecoveryEmailRequestResponse,
+  type VerifyRecoveryEmailResponse,
 } from "@/lib/api/types";
+import { getMyWallets } from "@/lib/api/wallets-endpoints";
 import type { WalletChainType } from "@/lib/wallet/chain-catalog";
 import { runLinkFlow } from "@/lib/wallet/linkFlow";
+
+/**
+ * Rethrow a refusal, saying so when the member's OWN account has an email.
+ *
+ * The server answers `bcc_conflict` both for that and for an address
+ * another account has; only the message differs, and it may not be read.
+ * So the account itself is asked again, straight from the server (this
+ * tab's copy is what is out of date). Same way as `linkOrConfirmOwnWallet`.
+ * If that read fails, the refusal stays as it was.
+ */
+async function sayIfOwnEmailExists(err: unknown): Promise<never> {
+  if (isCode(err, "bcc_conflict")) {
+    const mine = await getMyWallets().catch(() => null);
+    if (mine?.recovery?.has_recovery_email === true) {
+      throw new BccApiError(
+        "bcc_recovery_email_exists",
+        "This account already has an email address.",
+        409,
+        null,
+      );
+    }
+  }
+  throw err;
+}
 
 /** Args for {@link useRequestRecoveryEmail}. */
 export interface RequestRecoveryEmailVars {
@@ -76,7 +103,7 @@ export function useRequestRecoveryEmail(
         signature:      signed.signature,
         email,
         extra:          signed.extra,
-      });
+      }).catch(sayIfOwnEmailExists);
     },
     ...options,
   });
@@ -110,7 +137,7 @@ export function useVerifyRecoveryEmail(
 
   return useMutation<VerifyRecoveryEmailOutcome, BccApiError, string>({
     mutationFn: async (code) => {
-      const data = await verifyRecoveryEmail({ code });
+      const data = await verifyRecoveryEmail({ code }).catch(sayIfOwnEmailExists);
       // The confirm revokes the old bearer and returns a replacement.
       // Store it BEFORE anything refetches (same order as the email-change
       // confirm); the pending-bearer seam covers in-flight requests.

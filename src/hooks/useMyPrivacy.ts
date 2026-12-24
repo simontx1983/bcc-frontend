@@ -9,16 +9,15 @@
  *   On success, seeds the query cache with the server's post-write
  *   state so the form re-renders without a refetch.
  *
- * The mutation does an optimistic update (per-toggle UX is a tap, not
- * a form submit) so the switch flips instantly. On error we roll back
- * by re-seeding the cache from the previous snapshot.
+ * The cache only ever holds what the server answered. The form shows a
+ * switch's new position itself while its own write runs, so one failed
+ * write can't touch the other switches.
  */
 
 import {
   useMutation,
   useQuery,
   useQueryClient,
-  type UseMutationOptions,
 } from "@tanstack/react-query";
 
 import { getMyPrivacy, updateMyPrivacy } from "@/lib/api/privacy-endpoints";
@@ -48,37 +47,23 @@ export function useMyPrivacy() {
   });
 }
 
-export function useUpdateMyPrivacy(
-  options: Omit<
-    UseMutationOptions<MyPrivacySettings, BccApiError, MyPrivacyPatch, { previous: MyPrivacySettings | undefined }>,
-    "mutationFn" | "onMutate" | "onError" | "onSuccess"
-  > = {}
-) {
+export function useUpdateMyPrivacy() {
   const queryClient = useQueryClient();
 
-  return useMutation<MyPrivacySettings, BccApiError, MyPrivacyPatch, { previous: MyPrivacySettings | undefined }>({
+  return useMutation<MyPrivacySettings, BccApiError, MyPrivacyPatch>({
     mutationFn: (patch) => updateMyPrivacy(patch),
-    onMutate: async (patch) => {
-      // Cancel inflight reads so they don't clobber the optimistic state.
+    // One write at a time, in the order they were made. Each answer lists
+    // ALL flags, so two answers that cross could put an old value back.
+    scope: { id: "me-privacy" },
+    onSuccess: async (data) => {
+      // A read that started before this write may still be on its way.
       await queryClient.cancelQueries({ queryKey: QUERY_KEY });
-      const previous = queryClient.getQueryData<MyPrivacySettings>(QUERY_KEY);
-      if (previous !== undefined) {
-        queryClient.setQueryData<MyPrivacySettings>(QUERY_KEY, {
-          ...previous,
-          ...patch,
-        });
-      }
-      return { previous };
-    },
-    onError: (_err, _patch, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData<MyPrivacySettings>(QUERY_KEY, context.previous);
-      }
-    },
-    onSuccess: (data) => {
-      // Server's post-write state is canonical — re-seed.
       queryClient.setQueryData<MyPrivacySettings>(QUERY_KEY, data);
     },
-    ...options,
+    // A failed answer doesn't say whether the write landed (it may have
+    // been lost on the way back), so ask the server.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    },
   });
 }

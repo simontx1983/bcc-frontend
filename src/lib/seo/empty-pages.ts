@@ -26,11 +26,9 @@ const LIST_TOTALS = {
   "/explore/projects": async () =>
     (await getCardsListAnon({ kind: "project", per_page: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
   "/explore/creators": async () =>
-    (await getCardsListAnon({ kind: "creator", per_page: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
+    (await getGroupsDiscoveryAnon({ kind: "nft", page_size: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
   "/explore/validator-communities": async () =>
     (await getGroupsDiscoveryAnon({ kind: "validator", page_size: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
-  "/explore/creators/groups": async () =>
-    (await getGroupsDiscoveryAnon({ kind: "nft", page_size: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
   "/members/mentors": async () =>
     (await getMembersAnon({ mentors: true, perPage: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
 } as const satisfies Record<string, () => Promise<number>>;

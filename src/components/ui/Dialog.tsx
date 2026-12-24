@@ -139,6 +139,8 @@ export function Dialog({
   glass = false,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Did the current press start or end on the panel? See the backdrop below.
+  const pressTouchedPanel = useRef(false);
   const seqRef = useRef(0);
   if (seqRef.current === 0) seqRef.current = ++dialogSeq;
   const reducedMotion = usePrefersReducedMotion();
@@ -208,11 +210,16 @@ export function Dialog({
   // went to that unmounted element and fell to <body> (F-494).
   const [returnFocusTo] = useState(() => document.activeElement as HTMLElement | null);
 
-  // Focus the panel on open; restore focus to the trigger on close.
+  // Move the focus into the window on open; restore it to the trigger on
+  // close. Leave it alone when it is already inside: a field that focuses
+  // itself has run before this, and in a window that opens without a press
+  // (or loads its code first) this runs a moment after the window is on the
+  // page, when the member may already be on one of its buttons.
   useEffect(() => {
     const panel = panelRef.current;
-    const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
-    (firstFocusable ?? panel)?.focus();
+    if (panel !== null && !panel.contains(document.activeElement)) {
+      (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
+    }
     return () => {
       returnFocusTo?.focus?.();
     };
@@ -255,8 +262,18 @@ export function Dialog({
         (mobileSheet ? "p-0 md:p-4 " : "p-4 ") +
         (fade ? "transition-opacity duration-200 " + (shown ? "opacity-100" : "opacity-0") : "")
       }
+      // A click beside the panel closes. Selecting text and letting go
+      // outside is not that: the browser still sends a click, to the element
+      // that holds both ends of the press, which is this backdrop. Capture,
+      // so a child that stops the event can't hide it.
+      onMouseDownCapture={(e) => {
+        pressTouchedPanel.current = e.target !== e.currentTarget;
+      }}
+      onMouseUpCapture={(e) => {
+        if (e.target !== e.currentTarget) pressTouchedPanel.current = true;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !pressTouchedPanel.current) onClose();
       }}
     >
       <div

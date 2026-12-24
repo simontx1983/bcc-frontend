@@ -54,6 +54,19 @@ describe("review limit copy", () => {
   });
 });
 
+describe("a member who can't be reviewed (bcc-trust #1080)", () => {
+  it("says so, in the locked button's words, without the server's text", () => {
+    const refused = new BccApiError("bcc_not_found", "RAW SERVER TEXT", 404, null);
+    expect(humanizeReviewError(refused)).toBe("You can't review this member.");
+  });
+
+  it("control: a code with no sentence of its own keeps the general line", () => {
+    expect(humanizeReviewError(new BccApiError("bcc_internal_error", "x", 500, null))).toBe(
+      "Couldn't post your review. Try again.",
+    );
+  });
+});
+
 describe("formatWaitDuration", () => {
   it("rounds UP, so the named wait is never shorter than the real one", () => {
     expect(formatWaitDuration(61)).toBe("2 minutes");

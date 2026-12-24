@@ -23,14 +23,16 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
 import { PagerNav } from "@/components/ui/PagerNav";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { WatchingHeader } from "@/components/watching/WatchingHeader";
-import { useUnwatchMutation } from "@/hooks/useWatch";
+import { useRowFocus } from "@/hooks/useRowFocus";
+import { useUnwatchMutation, watchErrorCopy } from "@/hooks/useWatch";
 import { useWatching, useWatchingSummary } from "@/hooks/useWatching";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { Card, WatchingItem, WatchingPagination } from "@/lib/api/types";
@@ -90,11 +92,38 @@ export function WatchingCardsPanel({
   // at `page - 1`, max floors at 1 which is below any page that passes
   // the guard), so it strictly decreases and terminates at 1.
   const serverTotalPages = watching.data?.pagination.total_pages;
+  const overflow = watching.isSuccess && items.length === 0 && page > 1;
   useEffect(() => {
-    if (watching.isSuccess && items.length === 0 && page > 1) {
+    if (overflow) {
       onPageChange(Math.max(1, Math.min(page - 1, serverTotalPages ?? 1)));
     }
-  }, [watching.isSuccess, serverTotalPages, items.length, page, onPageChange]);
+  }, [overflow, serverTotalPages, page, onPageChange]);
+
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(page, !watching.isPending && !overflow);
+
+  // IMPORTANT: `item.card` is the ONLY availability discriminator. Do
+  // not branch on `is_resolved` — that flag means "page-backed"
+  // (validator/project/creator), which says nothing about whether a
+  // renderable view-model exists. Member watches are unresolved and
+  // hydrate perfectly fine.
+  const cards: Card[] = items
+    .map((item) => item.card)
+    .filter((card): card is Card => card !== null && card !== undefined);
+
+  const unhydrated = items.filter(
+    (item) => item.card === null || item.card === undefined,
+  );
+
+  // An unwatched row leaves with the focus on its button. It goes to the next
+  // row or, after the last one, to the list above (or its empty message).
+  const { listRef, headingRef: afterLastRow, pressed } = useRowFocus<HTMLElement>(unhydrated.map(rowId));
+  const setListTop = useCallback(
+    (el: HTMLDivElement | null) => {
+      topRef.current = el;
+      afterLastRow.current = el;
+    },
+    [topRef, afterLastRow],
+  );
 
   const pagination = watching.data?.pagination ?? lastPagination;
 
@@ -167,12 +196,13 @@ export function WatchingCardsPanel({
 
   // Terminal empty state only once the query has settled — during a page
   // transition `items` is empty simply because the next page is in
-  // flight.
+  // flight. The same goes for an emptied last page (`overflow`): the page
+  // before it is on its way.
   // A failed page is NOT an empty watchlist — it is handled beside the
   // pager below. Mirrors WatchersPanel's `!query.isError` guard.
-  if (!watching.isPending && !watching.isError && items.length === 0) {
+  if (!watching.isPending && !watching.isError && !overflow && items.length === 0) {
     return (
-      <section className="mt-12">
+      <section ref={afterLastRow} tabIndex={-1} className="mt-12">
         <div className="bcc-panel mx-auto max-w-xl p-8 text-center">
           <p className="bcc-mono text-bcc-text-safety">WATCHING NOTHING</p>
           <h2 className="bcc-stencil mt-2 text-3xl text-bcc-text">
@@ -193,18 +223,7 @@ export function WatchingCardsPanel({
     );
   }
 
-  // IMPORTANT: `item.card` is the ONLY availability discriminator. Do
-  // not branch on `is_resolved` — that flag means "page-backed"
-  // (validator/project/creator), which says nothing about whether a
-  // renderable view-model exists. Member watches are unresolved and
-  // hydrate perfectly fine.
-  const cards: Card[] = items
-    .map((item) => item.card)
-    .filter((card): card is Card => card !== null && card !== undefined);
-
-  const unhydrated = items.filter(
-    (item) => item.card === null || item.card === undefined,
-  );
+  const loadingPage = watching.isPending || overflow;
 
   return (
     <>
@@ -224,24 +243,38 @@ export function WatchingCardsPanel({
         {...(!isPermissionDenial(summary.error) ? { onRetrySummary: () => void summary.refetch() } : {})}
       />
 
-      <div className="mt-10">
+      {/* What a page turn says to a screen reader: loading, then which page
+          it is. Always there: a live region inserted with its text already in
+          it is often not read. A failure speaks for itself (an alert). */}
+      <p role="status" className="sr-only">
+        {loadingPage
+          ? "Loading your watchlist"
+          : !watching.isError && pagination.total_pages > 1
+            ? `Page ${page} / ${pagination.total_pages}`
+            : ""}
+      </p>
+
+      <div ref={setListTop} tabIndex={-1} className={`${LIST_TOP} mt-6 sm:mt-10`}>
         {watching.isError ? (
           // Only the grid swaps — the pager below stays mounted, so PREV is
           // still there to get back to a page that works.
           <LoadFailure message={failureCopy} {...retryProps} />
-        ) : watching.isPending ? (
+        ) : loadingPage ? (
           <CardGridSkeleton ariaLabel="Loading your watchlist" />
         ) : (
           <CardGrid cards={cards} />
         )}
       </div>
 
-      <UnresolvedStrip items={unhydrated} />
+      <UnresolvedStrip items={unhydrated} listRef={listRef} onPressed={pressed} />
 
       <PagerNav
         page={page}
         totalPages={pagination.total_pages}
-        onPageChange={onPageChange}
+        onPageChange={(next) => {
+          pageTurned();
+          onPageChange(next);
+        }}
         isBusy={watching.isFetching}
       />
     </>
@@ -254,58 +287,78 @@ export function WatchingCardsPanel({
 // and the viewer would have no way to clear them off the watchlist.
 // ─────────────────────────────────────────────────────────────────────
 
-function UnresolvedStrip({ items }: { items: WatchingItem[] }) {
+/**
+ * follow_id ranges overlap across the two watch sources (peepso follows and
+ * bcc_page_follows), so a page follow gets the negative number.
+ */
+function rowId(item: WatchingItem): number {
+  return item.follow_source === "page" ? -item.follow_id : item.follow_id;
+}
+
+function UnresolvedStrip({
+  items,
+  listRef,
+  onPressed,
+}: {
+  items: WatchingItem[];
+  listRef: RefObject<HTMLUListElement | null>;
+  onPressed: (id: number) => void;
+}) {
   if (items.length === 0) return null;
 
   return (
     <section className="mt-10">
-      <h2 className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
+      <h2 className="bcc-mono text-xs tracking-[0.24em] text-bcc-text-secondary">
         Not available as cards
       </h2>
-      <ul className="mt-3 divide-y divide-bcc-border-light border-y border-bcc-border-light">
+      <ul ref={listRef} className="mt-3 divide-y divide-bcc-border-light border-y border-bcc-border-light">
         {items.map((item) => (
-          // follow_id auto-increment ranges overlap across the two watch
-          // sources (peepso follows vs bcc_page_follows), so the key must
-          // include follow_source to stay unique on a mixed page.
-          <UnresolvedRow
-            key={`${item.follow_source ?? "peepso"}-${item.follow_id}`}
-            item={item}
-          />
+          <UnresolvedRow key={rowId(item)} item={item} onPressed={onPressed} />
         ))}
       </ul>
     </section>
   );
 }
 
-function UnresolvedRow({ item }: { item: WatchingItem }) {
+function UnresolvedRow({ item, onPressed }: { item: WatchingItem; onPressed: (id: number) => void }) {
   const unwatch = useUnwatchMutation();
 
   return (
-    <li className="flex items-center gap-3 py-2">
+    <li tabIndex={-1} className="flex flex-wrap items-center gap-x-3">
       <Link
         href={item.links.card as Route}
-        className="bcc-mono min-w-0 flex-1 truncate text-bcc-text-secondary hover:text-bcc-text"
+        className="bcc-mono flex min-h-11 min-w-0 flex-1 items-center text-bcc-text-secondary hover:text-bcc-text"
       >
-        @{item.card_handle}
+        <span className="truncate">@{item.card_handle}</span>
       </Link>
 
-      <span className="bcc-mono shrink-0 truncate text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+      <span className="bcc-mono shrink-0 truncate text-xs tracking-[0.18em] text-bcc-text-secondary">
         {item.card_kind.toUpperCase()}
       </span>
 
       <button
         type="button"
         onClick={() => {
+          if (unwatch.isPending) return;
+          onPressed(rowId(item));
           unwatch.mutate({
             follow_id: item.follow_id,
             source: item.follow_source ?? "peepso",
           });
         }}
-        disabled={unwatch.isPending}
-        className="bcc-mono inline-flex min-h-6 shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline disabled:opacity-50"
+        // Not `disabled`: that drops the focus.
+        aria-disabled={unwatch.isPending || undefined}
+        aria-label={`Unwatch @${item.card_handle}`}
+        className="bcc-mono inline-flex min-h-11 shrink-0 items-center text-xs tracking-[0.18em] text-bcc-text-secondary underline aria-disabled:opacity-50"
       >
         {unwatch.isPending ? "…" : "UNWATCH"}
       </button>
+
+      {unwatch.isError && (
+        <p role="alert" className="bcc-mono basis-full pb-3 text-xs text-bcc-text-secondary">
+          {watchErrorCopy(unwatch.error, "unwatch")}
+        </p>
+      )}
     </li>
   );
 }

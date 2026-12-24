@@ -119,8 +119,9 @@ export default function PrivacyPage() {
           legal, security, fraud-prevention, and dispute-resolution needs, after
           which we delete or anonymize it. Security records such as fingerprint
           data are retained only for the period necessary for fraud prevention.
-          Note that public on-chain data cannot be deleted from the blockchain by
-          us.
+          After you delete your account, we keep a coded record of your handles
+          so that nobody else can use them. Note that public on-chain data
+          cannot be deleted from the blockchain by us.
         </LegalP>
       </LegalSection>
 
