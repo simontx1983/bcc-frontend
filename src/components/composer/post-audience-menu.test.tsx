@@ -9,8 +9,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ createPost: vi.fn() }));
-vi.mock("@/lib/api/posts-endpoints", async (original) => ({
-  ...(await original<typeof import("@/lib/api/posts-endpoints")>()),
+vi.mock("@/lib/api/posts-endpoints", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   createPost: api.createPost,
 }));
 vi.mock("next-auth/react", () => ({

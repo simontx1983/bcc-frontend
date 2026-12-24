@@ -500,9 +500,11 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/claim/ClaimFlow.tsx": 1,
   // Not actions: the Update / Review / Blog tabs (role="tab"), and the
   // visibility and grade choice cards (aria-pressed, a label and a line each).
-  "src/components/composer/Composer.tsx": 3,
+  "src/components/composer/Composer.tsx": 2,
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
+  // Not actions: the line that shows the current choice, and the menu's choices.
+  "src/components/composer/PostAudienceMenu.tsx": 2,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
