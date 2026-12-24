@@ -52,8 +52,8 @@ export function PostAudienceMenu<K extends string>({
   }, [open, menuRef]);
 
   return (
-    <div className="relative">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+    <div>
+      <div className="relative flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span id={`${id}-label`} className="bcc-mono whitespace-nowrap text-[11px] text-bcc-text-secondary">
           Who can see this
         </span>
@@ -87,6 +87,60 @@ export function PostAudienceMenu<K extends string>({
             <path d="M6 9l6 6 6-6" />
           </svg>
         </button>
+
+        {open && (
+          <div
+            id={menu.menuId}
+            ref={menuRef}
+            role="menu"
+            aria-labelledby={`${id}-label`}
+            onKeyDown={menu.onMenuKeyDown}
+            // The bottom margin keeps it clear of the phone's bottom bar.
+            className="absolute left-0 top-full z-30 mt-1 w-full max-w-[360px] scroll-mb-24 rounded-bcc-md border border-bcc-border-strong bg-bcc-surface-raised p-1 shadow-lg"
+          >
+            {options.map((option, i) => {
+              const picked = option.key === value;
+              const locked = option.lockedReason !== null;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={picked}
+                  aria-disabled={locked}
+                  aria-describedby={`${id}-${option.key}`}
+                  aria-label={option.label}
+                  ref={menu.itemRef(i)}
+                  tabIndex={i === menu.activeIndex ? 0 : -1}
+                  onClick={() => {
+                    if (!locked) menu.closeThen(() => onChange(option.key), { returnFocus: true });
+                  }}
+                  onMouseEnter={() => menu.hover(i)}
+                  className={`flex w-full gap-2.5 rounded-bcc-md p-2.5 text-left transition motion-reduce:transition-none focus-visible:outline-offset-[-2px] ${
+                    picked ? "bg-bcc-accent-subtle" : "hover:bg-bcc-surface-hover focus:bg-bcc-surface-hover"
+                  } ${locked ? "cursor-not-allowed" : ""}`}
+                >
+                  <span aria-hidden className="w-4 shrink-0 font-bold text-bcc-accent-text">
+                    {picked ? "✓" : ""}
+                  </span>
+                  <span>
+                    <span
+                      className={`bcc-mono block text-[13px] font-semibold ${locked ? "text-bcc-text opacity-50" : "text-bcc-text"}`}
+                    >
+                      {option.label}
+                    </span>
+                    <span
+                      id={`${id}-${option.key}`}
+                      className="mt-0.5 block font-serif text-[13px] text-bcc-text-secondary"
+                    >
+                      {option.lockedReason ?? option.description}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
       <div id={`${id}-who`} className="mt-1.5 flex flex-col gap-1 font-serif text-[13px] text-bcc-text-secondary">
         <p>{current?.description}</p>
@@ -94,60 +148,6 @@ export function PostAudienceMenu<K extends string>({
           <p key={reason}>{reason}</p>
         ))}
       </div>
-
-      {open && (
-        <div
-          id={menu.menuId}
-          ref={menuRef}
-          role="menu"
-          aria-labelledby={`${id}-label`}
-          onKeyDown={menu.onMenuKeyDown}
-          // The bottom margin keeps it clear of the phone's bottom bar.
-          className="absolute left-0 top-full z-30 mt-1 w-full max-w-[360px] scroll-mb-24 rounded-bcc-md border border-bcc-border-strong bg-bcc-surface-raised p-1 shadow-lg"
-        >
-          {options.map((option, i) => {
-            const picked = option.key === value;
-            const locked = option.lockedReason !== null;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                role="menuitemradio"
-                aria-checked={picked}
-                aria-disabled={locked}
-                aria-describedby={`${id}-${option.key}`}
-                aria-label={option.label}
-                ref={menu.itemRef(i)}
-                tabIndex={i === menu.activeIndex ? 0 : -1}
-                onClick={() => {
-                  if (!locked) menu.closeThen(() => onChange(option.key), { returnFocus: true });
-                }}
-                onMouseEnter={() => menu.hover(i)}
-                className={`flex w-full gap-2.5 rounded-bcc-md p-2.5 text-left transition motion-reduce:transition-none focus-visible:outline-offset-[-2px] ${
-                  picked ? "bg-bcc-accent-subtle" : "hover:bg-bcc-surface-hover focus:bg-bcc-surface-hover"
-                } ${locked ? "cursor-not-allowed" : ""}`}
-              >
-                <span aria-hidden className="w-4 shrink-0 font-bold text-bcc-accent-text">
-                  {picked ? "✓" : ""}
-                </span>
-                <span>
-                  <span
-                    className={`bcc-mono block text-[13px] font-semibold ${locked ? "text-bcc-text opacity-50" : "text-bcc-text"}`}
-                  >
-                    {option.label}
-                  </span>
-                  <span
-                    id={`${id}-${option.key}`}
-                    className="mt-0.5 block font-serif text-[13px] text-bcc-text-secondary"
-                  >
-                    {option.lockedReason ?? option.description}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

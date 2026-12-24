@@ -780,7 +780,7 @@ function InlineStatusComposer({
           >
             {/* The clipping is for the opening movement; an open menu
                 (PostAudienceMenu) reaches past the card. */}
-            <div className="flex min-h-0 flex-col gap-3 overflow-hidden has-[[role=menu]]:overflow-visible">
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden has-[[role=menu]]:overflow-visible">
             <label htmlFor="composer-status-content" className="sr-only">
               {placeholder}
             </label>
