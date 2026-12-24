@@ -160,6 +160,24 @@ describe("1–2. which card the Halls tab draws", () => {
   });
 });
 
+describe("a Hall card's chain on the front", () => {
+  it.each([
+    ["cryptoorgchain", "Cronos POS"],
+    ["bsc", "BNB Smart Chain"],
+    ["made-up", "made-up"],
+  ])("%s reads %s, as on the back", (slug, name) => {
+    const c = hallCard("A Hall", [], "hall");
+    const card = { ...c, community_dossier: { ...c.community_dossier!, chain_tag: slug } } as Card;
+    render(<CardFrontFace card={card} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} />);
+    expect(screen.getByText(name)).toBeInTheDocument();
+  });
+
+  it("any other community's card keeps the slug", () => {
+    render(<CardFrontFace card={hallCard("Night Shift", [], "user")} kindColor="var(--kind-community)" flipped={false} onFlip={() => {}} isPulled={false} />);
+    expect(screen.getByText("akash")).toBeInTheDocument();
+  });
+});
+
 describe("3. a Hall card's counts", () => {
   const face = (card: Card) =>
     render(
