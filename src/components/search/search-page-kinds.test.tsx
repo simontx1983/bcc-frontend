@@ -158,6 +158,14 @@ describe("the kind buttons on Explore", () => {
     expect(chip("ALL")).toBeInTheDocument();
   });
 
+  it("a link to one kind keeps the way back to All, also when the search finds nothing", async () => {
+    pages = [];
+    show("q=cosmos&tab=projects&type=validator");
+    expect(await screen.findByRole("heading", { name: "No validators found for “cosmos”." })).toBeInTheDocument();
+    expect(chip("ALL")).toBeInTheDocument();
+    expect(screen.getByText("Check the spelling or try another word.")).toBeInTheDocument();
+  });
+
   it("no buttons when the search found no page at all", async () => {
     pages = [];
     members = 1;
@@ -212,6 +220,10 @@ describe("a list the server cut off", () => {
 describe("nothing found", () => {
   it("nothing anywhere: no word about other tabs", async () => {
     pages = [];
+    show("q=cosmos&tab=users");
+    expect(await screen.findByRole("heading", { name: "No members found for “cosmos”." })).toBeInTheDocument();
+    expect(screen.getByText("Check the spelling or try another word.")).toBeInTheDocument();
+    cleanup();
     show("q=cosmos");
     expect(await screen.findByRole("heading", { name: "Nothing found for “cosmos”." })).toBeInTheDocument();
     expect(screen.getByText("Check the spelling or try another word.")).toBeInTheDocument();

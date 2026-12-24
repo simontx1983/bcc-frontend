@@ -150,10 +150,9 @@ function ResultsView({ query }: { query: string }) {
   // Fire all three verticals in parallel. The currently-inactive tabs'
   // queries warm the React Query cache so tab-switch is instant.
   // One kind is a query of its own, so the All tab and every tab's count
-  // stay about the whole search.
+  // stay about the whole search. Without a kind both are the same query.
   const projects = useSearchProjects(query);
-  const ofKind = useSearchProjects(query, kind !== null ? { kind } : { enabled: false });
-  const explore = kind !== null ? ofKind : projects;
+  const explore = useSearchProjects(query, kind !== null ? { kind } : {});
   const users = useSearchUsers(query);
   const groups = useSearchGroups(query);
 

@@ -24,8 +24,6 @@ import type { DirectoryKind, ProjectSearchResponse } from "@/lib/api/types";
 interface UseSearchProjectsOptions {
   /** Keep one kind of page. Omit for every kind. */
   kind?: DirectoryKind;
-  /** False keeps the query from firing. Default true. */
-  enabled?: boolean;
 }
 
 export function useSearchProjects(
@@ -44,7 +42,7 @@ export function useSearchProjects(
         },
         signal
       ),
-    enabled: term !== "" && options.enabled !== false,
+    enabled: term !== "",
     staleTime: 15_000,
     placeholderData: keepPreviousData,
   });
