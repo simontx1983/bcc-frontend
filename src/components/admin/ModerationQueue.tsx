@@ -511,6 +511,9 @@ export function ModerationQueue() {
 // Filter panel — four drop-downs + reporter search
 // ─────────────────────────────────────────────────────────────────────
 
+/** Without the mono spacing, so "Pending" fits a drop-down on a 320px phone. */
+const FIELD_CLASS = `${FILTER_SELECT_CLASS} tracking-normal`;
+
 interface FilterPanelProps {
   filters: AdminReportsFilters;
   onStatusChange: (next: ModerationStatusFilter) => void;
@@ -592,7 +595,7 @@ function FilterPanel({
           value={handleDraft}
           onChange={(e) => onHandleDraftChange(e.target.value)}
           placeholder="Handle fragment…"
-          className={`${FILTER_SELECT_CLASS} placeholder:text-bcc-text-placeholder`}
+          className={`${FIELD_CLASS} placeholder:text-bcc-text-placeholder`}
         />
       </div>
     </section>
@@ -642,7 +645,7 @@ function FilterSelect<T extends string | null>({
           onChange(picked.value);
           if (byPointer.current) e.currentTarget.blur();
         }}
-        className={FILTER_SELECT_CLASS}
+        className={FIELD_CLASS}
       >
         {options.map((opt) => (
           <option key={opt.value ?? ""} value={opt.value ?? ""}>
@@ -681,13 +684,13 @@ function DateFilter({ since, onSinceChange, until, onUntilChange }: DateFilterPr
         aria-controls={open ? DATE_PANEL_ID : undefined}
         aria-labelledby="bcc-mod-date-label bcc-mod-date-value"
         onClick={() => setOpen((prev) => !prev)}
-        className={`${FILTER_SELECT_CLASS} flex items-center justify-between gap-2 text-left`}
+        className={`${FIELD_CLASS} flex items-center justify-between gap-2 text-left`}
       >
         {/* Chosen days are written smaller and may take two lines, so a narrow phone shows both. */}
         <span
           id="bcc-mod-date-value"
           className={
-            since === "" && until === "" ? "min-w-0" : "min-w-0 text-[13px] leading-tight tracking-normal"
+            since === "" && until === "" ? "min-w-0" : "min-w-0 text-[13px] leading-tight"
           }
         >
           {dateRangeLabel(since, until)}
@@ -769,7 +772,7 @@ function DateField({
         type="date"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={FILTER_SELECT_CLASS}
+        className={FIELD_CLASS}
       />
     </div>
   );
@@ -778,18 +781,21 @@ function DateField({
 /**
  * What the DATE button says. The inputs hold `YYYY-MM-DD` and the server
  * reads them as UTC days (see `dateToIso`), so the day is written in UTC.
- * The year is left out while every chosen day is in the current one.
+ * The year is left out while every chosen day is in the current one; then a
+ * line never breaks inside a day ("Dec" / "20").
  */
 function dateRangeLabel(since: string, until: string): string {
   const thisYear = String(new Date().getUTCFullYear());
   const withYear = [since, until].some((value) => value !== "" && !value.startsWith(`${thisYear}-`));
-  const day = (value: string) =>
-    new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
+  const day = (value: string) => {
+    const text = new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
       timeZone: "UTC",
       ...(withYear ? { year: "numeric" as const } : {}),
       month: "short",
       day: "numeric",
     });
+    return withYear ? text : text.replace(/ /g, "\u00a0");
+  };
   if (since !== "" && until !== "") return `${day(since)} – ${day(until)}`;
   if (since !== "") return `Since ${day(since)}`;
   if (until !== "") return `Until ${day(until)}`;

@@ -188,13 +188,16 @@ describe("the date pop-up", () => {
     });
     afterEach(() => vi.useRealTimers());
 
-    const day = (iso: string, year?: "numeric") =>
-      new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+    /** Without a year, the month and the day hold together so they stay on one line. */
+    const day = (iso: string, year?: "numeric") => {
+      const text = new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
         timeZone: "UTC",
         month: "short",
         day: "numeric",
         ...(year === undefined ? {} : { year }),
       });
+      return year === undefined ? text.replace(/ /g, "\u00a0") : text;
+    };
 
     it("without the year while they are in this one", () => {
       open();
@@ -223,7 +226,7 @@ describe("the date pop-up", () => {
       const value = () => within(dateButton()).getByText(/Any|Since/);
       expect(value()).not.toHaveClass("text-[13px]");
       fireEvent.change(screen.getByLabelText("SINCE"), { target: { value: "2026-12-01" } });
-      expect(value()).toHaveClass("text-[13px]", "tracking-normal");
+      expect(value()).toHaveClass("text-[13px]");
       expect(value()).not.toHaveClass("truncate");
     });
   });
