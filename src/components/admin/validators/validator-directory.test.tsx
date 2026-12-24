@@ -295,6 +295,18 @@ describe("Validator Directory — the filters stay in the address", () => {
     await waitFor(() => expect(lastParams()).toEqual({ limit: 25 }));
   });
 
+  it("CLEAR FILTERS also drops a word typed just before it", async () => {
+    getDir.mockResolvedValue(page([]));
+    arriveAt(`${PATH}?chain=osmosis`);
+    renderDirectory();
+    const clear = await screen.findByRole("button", { name: "CLEAR FILTERS" });
+    fireEvent.change(box(), { target: { value: "ada" } });
+    fireEvent.click(clear);
+    expect(box()).toHaveValue("");
+    await act(() => new Promise((done) => setTimeout(done, 250)));
+    expect(address()).toBe(PATH);
+  });
+
   it("the menu link to the plain directory empties the search box, and the word stays gone", async () => {
     getDir.mockResolvedValue(page([item(1)]));
     renderDirectory();

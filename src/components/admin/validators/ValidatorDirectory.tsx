@@ -168,6 +168,9 @@ export function ValidatorDirectory() {
   }, []);
   const clearFilters = useCallback(() => {
     writeFilters({ chain: null, state: null, q: "" });
+    // Also a word still too fresh to be in the address: its timer would
+    // bring it back.
+    setQDraft("");
   }, []);
 
   const tabs = useMemo(
