@@ -1,7 +1,8 @@
 /**
- * Back from a post, Home opens on the tab the viewer left. The scroll
- * position means nothing without it (useScrollRestoration puts it back):
- * another tab holds other posts.
+ * Back from a post, Home opens on the tab the viewer left, with the posts
+ * they had already loaded. Both are needed for the scroll position to mean
+ * anything (useScrollRestoration puts it back): another tab holds other
+ * posts, and a list cut back to its first page is too short to scroll to it.
  *
  * Opening a post unmounts the feed, so each case unmounts and renders again
  * against the same QueryClient, as the app does.
@@ -25,6 +26,8 @@ vi.mock("@/components/feed/FeedItemCard", () => ({
   FeedItemCard: ({ item }: { item: { id: string } }) => <p data-testid="row">{item.id}</p>,
 }));
 
+const MINUTE = 60_000;
+
 /** Two pages of two posts per tab, named after the tab. */
 function page(scope: FeedScope, cursor: string | null | undefined): FeedResponse {
   const from = typeof cursor === "string" ? 2 : 0;
@@ -38,7 +41,7 @@ let queryClient: QueryClient;
 let Home: () => React.ReactElement;
 
 const rows = () => screen.queryAllByTestId("row").map((row) => row.textContent);
-const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -88,5 +91,31 @@ describe("Home after opening a post", () => {
     // At once: the scroll is put back one frame after the page appears.
     expect(screen.getByRole("tab", { name: "Watching" })).toHaveAttribute("aria-selected", "true");
     expect(rows()).toEqual(loaded);
+  });
+
+  it("still has the loaded posts after some minutes on the post", async () => {
+    const home = render(<Home />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    await settle();
+
+    home.unmount();
+    await settle(8 * MINUTE);
+    render(<Home />);
+
+    expect(rows()).toEqual(["for_you-0", "for_you-1", "for_you-2", "for_you-3"]);
+    // And none of the pages is read again: two reads, both from before.
+    await settle();
+    expect(getFeed).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the list again once it is more than ten minutes old", async () => {
+    const home = render(<Home />);
+    await settle(6 * MINUTE);
+    home.unmount();
+    await settle(5 * MINUTE);
+    render(<Home />);
+    await settle();
+    expect(getFeed).toHaveBeenCalledTimes(2);
   });
 });

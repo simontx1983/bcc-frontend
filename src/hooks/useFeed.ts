@@ -16,7 +16,8 @@
  *
  * Stale time aligns to the server's `Cache-Control: max-age=15 / 60`:
  * the hot feed (ranked, time-sensitive, max-age=15) stays at 30s, while
- * the standard chronological + tag feeds (max-age=60) use 60s. Feeds
+ * the tag feeds (max-age=60) use 60s; the home tabs keep theirs longer, see
+ * useFeed. Feeds
  * carry no `refetchInterval`, so staleTime only governs refetch on
  * remount/navigation — a longer window cuts redundant back-nav fetches
  * without making anything feel stale.
@@ -182,7 +183,13 @@ export function useFeed(scope: FeedScope) {
       getFeed(scope, buildParams(pageParam), signal),
     getNextPageParam: (lastPage) =>
       lastPage.pagination.has_more ? lastPage.pagination.next_cursor : undefined,
-    staleTime: 60_000,
+    // Coming back from a post shows the list as it was left: every loaded
+    // page is kept, and none is read again, for ten minutes. The two go
+    // together: a kept list that counts as stale is read again page by page.
+    // A reload shows the newest posts; a new post, a block and the other
+    // changes that invalidate this key refresh it at once.
+    staleTime: 10 * 60_000,
+    gcTime: 10 * 60_000,
   });
 }
 

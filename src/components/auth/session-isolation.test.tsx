@@ -224,6 +224,8 @@ describe("a viewer change arriving from another tab", () => {
     await waitFor(() => {
       expect(qc.getQueryData(A_PROFILE)).toBeUndefined();
     });
+    // Home keeps its lists for ten minutes; a switch ends that at once.
+    expect(qc.getQueryData(A_FEED)).toBeUndefined();
     expect(signOut).not.toHaveBeenCalled();
   });
 

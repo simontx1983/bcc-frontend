@@ -432,7 +432,8 @@ describe("a viewer who lost the role", () => {
     expect(document.body.textContent).not.toMatch(/Jo Rigger|Kim Welder|out of date/);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(client.getQueryCache().findAll({ queryKey: ["me", "groups"] })).toEqual([]);
+    // The page's memory is emptied right after the sentence is on the screen.
+    await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ["me", "groups"] })).toEqual([]));
   };
   const expectStill = () => {
     expect(screen.queryByText(LOST)).toBeNull();
