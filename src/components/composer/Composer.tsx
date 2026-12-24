@@ -40,7 +40,7 @@
  *   - REQUIRES reviewTargetId (numeric page id) + reviewTargetName
  *   - Renders a "Reviewing @handle" header + locks the target (no
  *     mid-composer target switching in V1)
- *   - Adds a grade picker (trust / neutral / caution per §D2)
+ *   - Adds a grade picker (trust / caution; neutral waits for the server)
  *
  * Cache: each submit path invalidates the feed + highlights query
  * roots so a refetch surfaces the new post via the canonical
@@ -1358,6 +1358,9 @@ function StatusForm({
 // reviewer can never mis-target their post.
 // ─────────────────────────────────────────────────────────────────────
 
+/** "neutral" comes back here, and to the options below, when the server accepts it. */
+type OfferedGrade = Exclude<ReviewGrade, "neutral">;
+
 /*
  * Each grade's hue colours its MARK (the dot and the selected bar), never
  * its label: the label stays in the theme text colour (doctrine §5.4,
@@ -1367,13 +1370,12 @@ function StatusForm({
  * mode (UI audit B-03).
  */
 export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
-  key: ReviewGrade;
+  key: OfferedGrade;
   label: string;
   description: string;
   mark: string;
 }> = [
   { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", mark: "var(--verified)" },
-  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", mark: "var(--bcc-text-secondary)" },
   { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  mark: "var(--bcc-text-safety)" },
 ];
 
@@ -1398,7 +1400,7 @@ function ReviewForm({
   onDraftChange: (hasDraft: boolean) => void;
 }) {
   const queryClient = useQueryClient();
-  const [grade, setGrade] = useState<ReviewGrade | null>(null);
+  const [grade, setGrade] = useState<OfferedGrade | null>(null);
   const [content, setContent] = useState("");
   // A chosen grade counts: picking one is part of the review.
   useReportDraft(grade !== null || content.trim() !== "", onDraftChange);
@@ -1474,7 +1476,7 @@ function ReviewForm({
         <legend className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           YOUR READ
         </legend>
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-2">
           {REVIEW_GRADE_OPTIONS.map((opt) => {
             const active = grade === opt.key;
             return (

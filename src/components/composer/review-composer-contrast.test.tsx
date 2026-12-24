@@ -10,10 +10,12 @@
  * Now: labels in the theme text colour, each grade's hue on its MARK (dot +
  * selected bar; doctrine §5.4), the selected border on
  * `--bcc-accent-indicator`, and the field focus on `--bcc-focus-ring`.
+ *
+ * Also: the picker offers only what the server accepts, TRUST and CAUTION.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { tokenContrast, type Theme } from "@/test-support/token-contrast";
 
@@ -22,6 +24,9 @@ vi.mock("next-auth/react", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+
+const createReview = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/posts-endpoints", async (orig) => ({ ...(await orig<Record<string, unknown>>()), createReview }));
 
 const { Composer, REVIEW_GRADE_OPTIONS } = await import("@/components/composer/Composer");
 
@@ -37,6 +42,7 @@ beforeAll(() => {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 });
+beforeEach(() => createReview.mockReset().mockResolvedValue({ id: 1 }));
 afterEach(cleanup);
 
 function renderReview() {
@@ -51,6 +57,48 @@ function renderReview() {
 const THEMES: Theme[] = ["light", "dark"];
 const CARD = "var(--bcc-surface-hover)";
 const PANEL = "var(--bcc-surface)";
+
+const choices = () => within(screen.getByRole("group", { name: "YOUR READ" })).getAllByRole("button");
+const send = () => screen.getByRole("button", { name: "POST REVIEW" });
+const write = () => fireEvent.change(screen.getByRole("textbox", { name: "YOUR REASONING" }), { target: { value: "Always up." } });
+
+describe("the choices", () => {
+  it("are exactly two, side by side on a wide screen", () => {
+    renderReview();
+    expect(choices().map((b) => b.firstElementChild?.textContent)).toEqual(["TRUST", "CAUTION"]);
+    expect(choices()[0]?.parentElement).toHaveClass("md:grid-cols-2");
+  });
+
+  it("each one is sent as chosen", async () => {
+    for (const [label, grade] of [["TRUST", "trust"], ["CAUTION", "caution"]] as const) {
+      createReview.mockClear();
+      renderReview();
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
+      write();
+      fireEvent.click(send());
+      await waitFor(() => expect(createReview).toHaveBeenCalledTimes(1));
+      expect(createReview).toHaveBeenCalledWith({ target_page_id: 35, grade, content: "Always up." });
+      cleanup();
+    }
+  });
+
+  // The form keeps no grade between openings, and "neutral" isn't a value it
+  // can hold: `tsc` fails if either type lets it back in.
+  it("a reopened form has nothing chosen and sends nothing; it can't hold a neutral", () => {
+    expectTypeOf<(typeof REVIEW_GRADE_OPTIONS)[number]["key"]>().toEqualTypeOf<"trust" | "caution">();
+    renderReview();
+    fireEvent.click(screen.getByRole("button", { name: /CAUTION/ }));
+    write();
+    cleanup();
+
+    renderReview();
+    for (const choice of choices()) expect(choice).toHaveAttribute("aria-pressed", "false");
+    write();
+    expect(send()).toBeDisabled();
+    fireEvent.submit(screen.getByRole("form", { name: "Review of Fixture Validator" }));
+    expect(createReview).not.toHaveBeenCalled();
+  });
+});
 
 describe("the grade picker", () => {
   it("labels are in the theme text colour; the hue is only on the dot", () => {
