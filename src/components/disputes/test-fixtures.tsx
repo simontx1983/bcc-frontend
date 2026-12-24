@@ -27,7 +27,7 @@ export const gate = (over: Partial<PointsPermissionEntry> = {}): PointsPermissio
   allowed: false, unlock_hint: RAW, reason_code: null, points: null, minimum: null, ...over,
 });
 export const MAY_VOTE = gate({ allowed: true, unlock_hint: null, points: 4.5, minimum: 4 });
-export const TOO_FEW = gate({ reason_code: "points_required", points: 1.2, minimum: 4 });
+export const TOO_FEW = gate({ reason_code: "points_required", points: 1.2, minimum: 4, vouch_min_days: 7 });
 
 export const PAGE: DisputePage = { kind: "validator", title: "Harbor Node", url: "/v/harbor-node" };
 export const MEMBER: DisputePage = { kind: "member", title: "A member's profile", url: "/u/sample-cole" };

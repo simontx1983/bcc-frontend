@@ -297,12 +297,15 @@ export interface CardPermissionEntry {
 
 /**
  * A permission that also needs points earned on BCC. `points` are the
- * viewer's own, rounded down, and `minimum` is how many are needed; both are
- * set for `points_required` and when allowed, otherwise null.
+ * viewer's own, rounded down, and `minimum` is how many are needed. A vouch
+ * or backing counts once its giver has been a member for `vouch_min_days`.
+ * All are set for `points_required` and when allowed, otherwise null.
  */
 export interface PointsPermissionEntry extends CardPermissionEntry {
   points: number | null;
   minimum: number | null;
+  /** Missing on a backend without the rule. */
+  vouch_min_days?: number | null;
 }
 
 export interface CardPermissions {

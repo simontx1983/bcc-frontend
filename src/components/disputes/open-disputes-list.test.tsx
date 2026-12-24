@@ -62,7 +62,7 @@ describe("the open disputes", () => {
   });
 
   it.each([
-    [TOO_FEW, "You need 4 points earned on BCC to vote on disputes. You have 1.2. Reviews and vouches from other members count. Wallet points don't.", true],
+    [TOO_FEW, "You need 4 points earned on BCC to vote on disputes. You have 1.2. Reviews, vouches and backing from other members count. Wallet points don't. A vouch or backing counts once the member who gives it has been here for 7 days.", true],
     [gate({ reason_code: "suspended" }), "Suspended accounts can't vote on disputes.", false],
     [gate({ reason_code: "a_reason_from_later" }), "You're not eligible to vote on disputes.", false],
   ])("a member who may not vote reads why (%j), and keeps the ended ones", async (can_vote, reason, standing) => {

@@ -18,7 +18,9 @@ vi.mock("@/lib/api/disputes-endpoints", () => ({
 }));
 const { DisputeDetail } = await import("./DisputeDetail");
 
-const WHAT_COUNTS = "Reviews and vouches from other members count. Wallet points don't.";
+const WHAT_COUNTS =
+  "Reviews, vouches and backing from other members count. Wallet points don't. " +
+  "A vouch or backing counts once the member who gives it has been here for 7 days.";
 const VOTED = { my_choice: "uphold", my_effective_weight: 1, can_change: true, can_withdraw: true } as const;
 
 async function open(can_vote: PointsPermissionEntry, voted: Partial<DisputeVoteViewer> = {}, text: DisputeCase | null = theCase()) {
@@ -97,9 +99,10 @@ describe("after voting", () => {
 
 describe("refused after the click", () => {
   it.each([
-    ["bcc_dispute_vote_forbidden", { reason: "points_required", points: 2.9, minimum: 5 }, `You need 5 points earned on BCC to vote on disputes. You have 2.9. ${WHAT_COUNTS}`],
+    ["bcc_dispute_vote_forbidden", { reason: "points_required", points: 2.9, minimum: 5, vouch_min_days: 7 }, `You need 5 points earned on BCC to vote on disputes. You have 2.9. ${WHAT_COUNTS}`],
     ["bcc_dispute_vote_forbidden", { reason: "party_to_dispute" }, "You're part of this dispute, so you can't vote on it. Other members vote, and BCC staff confirm the result."],
     ["bcc_dispute_vote_forbidden", { reason: "a_reason_from_later" }, "You're not eligible to vote on this dispute."],
+    ["bcc_dispute_vote_forbidden", {}, "You're not eligible to vote on this dispute."],
     ["bcc_dispute_vote_forbidden", null, "You're not eligible to vote on this dispute."],
     ["bcc_dispute_vote_closed", null, "Voting ended before your vote was saved."],
     ["bcc_dispute_vote_not_found", null, "This dispute doesn't exist, or you can't open it."],
@@ -116,7 +119,7 @@ describe("refused after the click", () => {
 
   it("the same reason isn't said twice once the dispute has been read again", async () => {
     await open(openVote().viewer.can_vote);
-    api.cast.mockRejectedValue(refusal("bcc_dispute_vote_forbidden", 403, { reason: "points_required", points: 1.2, minimum: 4 }));
+    api.cast.mockRejectedValue(refusal("bcc_dispute_vote_forbidden", 403, { reason: "points_required", points: 1.2, minimum: 4, vouch_min_days: 7 }));
     api.read.mockResolvedValue(openVote({ can_vote: TOO_FEW }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, remove it" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Yes, remove it" })).toBeNull());
