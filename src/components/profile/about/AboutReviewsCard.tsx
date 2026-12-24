@@ -6,7 +6,7 @@
  * the profile Reviews tab and the /reviews page use, so they share one
  * cache entry. N is the server's `counts.reviews_received`.
  *
- * The grade is the server's A/B/C, shown in the shared `.bcc-grade` box
+ * The grade is the server's A/C, shown in the shared `.bcc-grade` box
  * the review panels use — it is not converted into stars.
  */
 

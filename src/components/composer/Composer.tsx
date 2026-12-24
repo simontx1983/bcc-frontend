@@ -40,7 +40,7 @@
  *   - REQUIRES reviewTargetId (numeric page id) + reviewTargetName
  *   - Renders a "Reviewing @handle" header + locks the target (no
  *     mid-composer target switching in V1)
- *   - Adds a grade picker (trust / caution; neutral waits for the server)
+ *   - Adds a grade picker (trust / caution)
  *
  * Cache: each submit path invalidates the feed + highlights query
  * roots so a refetch surfaces the new post via the canonical
@@ -1358,19 +1358,14 @@ function StatusForm({
 // reviewer can never mis-target their post.
 // ─────────────────────────────────────────────────────────────────────
 
-/** "neutral" comes back here, and to the options below, when the server accepts it. */
-type OfferedGrade = Exclude<ReviewGrade, "neutral">;
-
 /*
  * Each grade's hue colours its MARK (the dot and the selected bar), never
  * its label: the label stays in the theme text colour (doctrine §5.4,
  * "colour the mark, not the word"). Every mark clears 3:1 on the card in
- * both themes. NEUTRAL was `--blueprint`, a theme-blind dark blue at
- * 1.09:1 on the dark card, so its label and bar all but vanished in dark
- * mode (UI audit B-03).
+ * both themes (UI audit B-03).
  */
 export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
-  key: OfferedGrade;
+  key: ReviewGrade;
   label: string;
   description: string;
   mark: string;
@@ -1400,7 +1395,7 @@ function ReviewForm({
   onDraftChange: (hasDraft: boolean) => void;
 }) {
   const queryClient = useQueryClient();
-  const [grade, setGrade] = useState<OfferedGrade | null>(null);
+  const [grade, setGrade] = useState<ReviewGrade | null>(null);
   const [content, setContent] = useState("");
   // A chosen grade counts: picking one is part of the review.
   useReportDraft(grade !== null || content.trim() !== "", onDraftChange);
