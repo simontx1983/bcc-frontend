@@ -267,9 +267,7 @@ export function ForValidators() {
           </div>
         </section>
 
-        {/* ── Linked by staff instead. Don't promise a wallet proof later:
-            the server refuses one from the account that already owns the
-            page. ── */}
+        {/* ── Linked by our team instead. Don't promise a wallet proof later. ── */}
         <section className={PANEL_CLASS}>
           <h2 id="by-hand" className={HEADING_CLASS}>Rather not sign?</h2>
           <p className={lead}>
