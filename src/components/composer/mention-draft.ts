@@ -119,7 +119,11 @@ export function editDraft(draft: MentionDraft, next: string, caret: number): { d
 
   if (insert !== "" || from === to) {
     const edited = replaceRange(draft, from, to, insert);
-    const parted = WORD.test(text.charAt(from)) && draft.lost?.mentions.some((m) => m.end === from);
+    // The whole text, not only the place: another text can be as long up to here.
+    const parted =
+      edited.text === draft.lost?.text &&
+      WORD.test(text.charAt(from)) &&
+      draft.lost.mentions.some((m) => m.end === from);
     return {
       draft: insert.length > 1 || parted ? relink(edited, draft.lost, from, from + insert.length) : edited,
       caret,

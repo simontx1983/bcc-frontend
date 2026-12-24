@@ -201,6 +201,12 @@ describe("a name that comes back whole", () => {
     expect(change(typed, 0, 0, "@").draft).toMatchObject({ text: "@Bo ok", mentions: [] });
   });
 
+  it("nor where a mention of the same length used to end", () => {
+    // "Me " is as long as "@Bo", so the "@" goes in where "@Bo" used to end.
+    const cleared = change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft;
+    expect(change(typeAll(cleared, "Me Bo"), 3, 3, "@").draft).toMatchObject({ text: "Me @Bo", mentions: [] });
+  });
+
   it.each(["@Bob", "@Bo_1", "me@Bo.example", "Bo"])("%s pasted in is not Bo", (text) => {
     const cleared = change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft;
     expect(change(cleared, 0, 0, text).draft.mentions).toEqual([]);

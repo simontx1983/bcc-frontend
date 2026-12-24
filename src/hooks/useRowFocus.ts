@@ -18,13 +18,13 @@ import { useCallback, useEffect, useRef } from "react";
 export function useRowFocus<H extends HTMLElement>(ids: readonly number[]) {
   const listRef = useRef<HTMLUListElement>(null);
   const headingRef = useRef<H>(null);
-  const acted = useRef<{ id: number; index: number } | null>(null);
+  const acted = useRef<{ id: number; before: readonly number[] } | null>(null);
 
   const latest = useRef(ids);
   latest.current = ids;
 
   const pressed = useCallback((id: number) => {
-    acted.current = { id, index: latest.current.indexOf(id) };
+    acted.current = { id, before: latest.current.slice(0, latest.current.indexOf(id)) };
   }, []);
 
   const key = ids.join(",");
@@ -34,7 +34,9 @@ export function useRowFocus<H extends HTMLElement>(ids: readonly number[]) {
     acted.current = null;
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const rows = listRef.current?.children;
-    const target = rows?.[Math.min(row.index, rows.length - 1)] ?? headingRef.current;
+    // Counted now: a row above it may have left since the press.
+    const index = row.before.filter((id) => latest.current.includes(id)).length;
+    const target = rows?.[Math.min(index, rows.length - 1)] ?? headingRef.current;
     if (target instanceof HTMLElement) target.focus({ preventScroll: true });
   }, [key]);
 
