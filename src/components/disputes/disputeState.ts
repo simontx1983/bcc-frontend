@@ -19,13 +19,14 @@ export type DisputeState = DisputeStatus | "awaiting_staff" | "closed";
 
 export function disputeState(dispute: Dispute, vote?: DisputeVoteViewerState): DisputeState {
   // Two reads, up to half a minute apart, and each can fail on its own:
-  // either may be the only one to know.
+  // either may be the only one to know. `downvote_gone` comes with the
+  // decision, so it also outranks a list that still says "reviewing".
+  if (dispute.downvote_gone === true || vote?.downvote_gone === true) return "closed";
   if (dispute.status === "reviewing") {
     const waiting = dispute.awaiting_staff === true || vote?.awaiting_staff === true;
     return waiting ? "awaiting_staff" : "reviewing";
   }
-  const gone = dispute.downvote_gone === true || vote?.downvote_gone === true;
-  return gone ? "closed" : dispute.status;
+  return dispute.status;
 }
 
 /** Still undecided: voting, or waiting for staff. */

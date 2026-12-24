@@ -191,13 +191,18 @@ describe("staff have decided", () => {
     },
   );
 
-  it("only the vote knows that the downvote was gone: the whole case says closed", () => {
+  it.each([
+    ["is decided", decided("accepted", { awaiting_staff: false, downvote_gone: false })],
+    ["still says that members vote", dispute({ awaiting_staff: false, downvote_gone: false })],
+    ["still says that staff decide", dispute({ awaiting_staff: true, downvote_gone: false })],
+  ])("only the vote knows that the downvote was gone, the list %s: the whole case says closed", (_name, row) => {
     const text = showCase(
-      decided("accepted", { awaiting_staff: false, downvote_gone: false }),
+      row,
       closedVote({ awaiting_staff: false, outcome: "upheld", tally: TALLY, downvote_gone: true }),
     );
     expect(screen.getAllByText("CLOSED")).toHaveLength(4);
-    expect(text).not.toMatch(/ACCEPTED|STRUCK/);
+    expect(text).not.toMatch(/ACCEPTED|STRUCK|VOTE OPEN|WAITING FOR STAFF/);
+    expect([waiting(), ballot()]).toEqual([null, null]);
   });
 
   it("dismissed: no result and no count", () => {
