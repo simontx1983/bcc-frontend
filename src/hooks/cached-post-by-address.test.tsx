@@ -128,6 +128,7 @@ describe("what is remembered but isn't a post", () => {
     ["a page whose items aren't a list", inPages({ items: { 0: post("/other") } })],
     ["an empty page", inPages(null)],
     ["a page that is only text", inPages("items")],
+    ["a good page followed by one without items", inPages(page(post("/other")), { pagination: {} })],
     ["pages that aren't a list", { pages: { 0: page(post("/other")) } }],
     ["empty rows", inPages(page(null, undefined, "", 0))],
     ["rows without an address", inPages(page({ id: 1 }, { id: 2, links: null }, { id: 3, links: {} }, { id: 4, links: "self" }))],
@@ -161,7 +162,7 @@ describe("what is remembered but isn't a post", () => {
   });
 
   // The feed's own readers and writers share the check for a list in pages.
-  it.each(lists.slice(0, 5))("%s under the feed doesn't stop a Stoke or a delete", (_name, data) => {
+  it.each(lists.slice(0, 6))("%s under the feed doesn't stop a Stoke or a delete", (_name, data) => {
     qc.setQueryData([...FEED_QUERY_KEY_ROOT, "odd"], data);
     qc.setQueryData([...FEED_QUERY_KEY_ROOT, "all"], inPages(page(post())));
     expect(() => snapshotFeed(qc, "feed_9")).not.toThrow();
