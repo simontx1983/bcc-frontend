@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -378,5 +378,173 @@ describe("inviting", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing changed — try again.");
     expect(screen.getByRole("button", { name: "Invited Kim Welder" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Invite Kim Welder" })).toBeNull();
+  });
+});
+
+describe("a list that can't be read again", () => {
+  const STALE = "Couldn't refresh this list. It may be out of date.";
+  const lists = () => {
+    api.getGroupJoinRequests.mockResolvedValue(page([REQUEST]));
+    api.getGroupInvites.mockResolvedValue(page([INVITE]));
+  };
+  /** Both blocks are on the page; the other one keeps working. */
+  const CASES = [
+    { name: "requests", read: api.getGroupJoinRequests, row: "Approve Jo Rigger", good: [REQUEST] },
+    { name: "invitations", read: api.getGroupInvites, row: "Revoke the invitation to Kim Welder", good: [INVITE] },
+  ];
+
+  it.each(CASES)("$name: keeps the rows, says so, and Retry reads it again", async ({ read, row, good }) => {
+    lists();
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: row });
+    read.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
+    await act(() => client.invalidateQueries());
+
+    expect(await screen.findByText(STALE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: row })).toBeEnabled();
+    read.mockResolvedValue(page(good));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(STALE)).toBeNull());
+    expect(screen.getByRole("button", { name: row })).toBeEnabled();
+  });
+});
+
+describe("a viewer who lost the role", () => {
+  const LOST = "You can't manage who joins this community.";
+  const refusal = (code: string, status: number) => new BccApiError(code, "raw", status, null);
+  const FORBIDDEN = refusal("bcc_permission_denied", 403);
+  const HIDDEN = refusal("bcc_invalid_request", 404);
+  const SUSPENDED = refusal("bcc_forbidden", 403);
+  const DOWN = refusal("bcc_unavailable", 503);
+  const REVOKE = "Revoke the invitation to Kim Welder";
+  const reads = { requests: api.getGroupJoinRequests, invitations: api.getGroupInvites };
+
+  const show = async (more = false) => {
+    api.getGroupJoinRequests.mockResolvedValue(page([REQUEST], more));
+    api.getGroupInvites.mockResolvedValue(page([INVITE], more));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    await screen.findByRole("button", { name: "Approve Jo Rigger" });
+    await screen.findByRole("button", { name: REVOKE });
+  };
+  /** Both lists, the search, the hidden lines and the cached answers. */
+  const expectGone = async () => {
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Jo Rigger|Kim Welder|out of date/);
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    // The page's memory is emptied right after the sentence is on the screen.
+    await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ["me", "groups"] })).toEqual([]));
+  };
+  const expectStill = () => {
+    expect(screen.queryByText(LOST)).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve Jo Rigger" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: REVOKE })).toBeInTheDocument();
+  };
+
+  it.each([
+    ["requests", "403", FORBIDDEN],
+    ["requests", "404", HIDDEN],
+    ["requests", "a suspended account", SUSPENDED],
+    ["invitations", "403", FORBIDDEN],
+    ["invitations", "404", HIDDEN],
+    ["invitations", "a suspended account", SUSPENDED],
+  ] as const)("%s, refresh answered with %s: every name goes, for good", async (list, _answer, error) => {
+    await show();
+    reads[list].mockRejectedValue(error);
+    await act(() => client.invalidateQueries());
+    await expectGone();
+
+    // A later failure says nothing about the role, and nothing is asked again.
+    const before = [api.getGroupJoinRequests.mock.calls.length, api.getGroupInvites.mock.calls.length];
+    for (const read of Object.values(reads)) read.mockRejectedValue(DOWN);
+    await act(() => client.invalidateQueries());
+    expect([api.getGroupJoinRequests.mock.calls.length, api.getGroupInvites.mock.calls.length]).toEqual(before);
+    await expectGone();
+  });
+
+  it.each(["requests", "invitations"] as const)("%s: a refused further page counts too", async (list) => {
+    await show(true);
+    reads[list].mockRejectedValue(FORBIDDEN);
+    fireEvent.click(screen.getAllByRole("button", { name: "SHOW MORE" })[list === "requests" ? 0 : 1]!);
+    await expectGone();
+  });
+
+  it.each([
+    ["DENY, 403", api.denyJoinRequest, FORBIDDEN],
+    ["DENY, 404", api.denyJoinRequest, HIDDEN],
+    ["APPROVE, 404", api.approveJoinRequest, HIDDEN],
+    ["APPROVE, suspended", api.approveJoinRequest, SUSPENDED],
+    ["REVOKE, 403", api.revokeGroupInvite, FORBIDDEN],
+    ["REVOKE, 404", api.revokeGroupInvite, HIDDEN],
+  ])("a refused press takes them away: %s", async (press, call, error) => {
+    await show();
+    call.mockRejectedValue(error);
+    if (press.startsWith("DENY")) {
+      fireEvent.click(screen.getByRole("button", { name: "Deny Jo Rigger" }));
+      fireEvent.click(within(denyDialog()).getByRole("button", { name: "DENY" }));
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: press.startsWith("APPROVE") ? "Approve Jo Rigger" : REVOKE }));
+    }
+    await expectGone();
+  });
+
+  it("the spoken line goes with them", async () => {
+    await show();
+    api.approveJoinRequest.mockResolvedValue(decided("member", 140));
+    fireEvent.click(screen.getByRole("button", { name: "Approve Jo Rigger" }));
+    expect(await screen.findByText("Jo Rigger is now a member.")).toHaveAttribute("role", "status");
+    api.getGroupInvites.mockRejectedValue(HIDDEN);
+    await act(() => client.invalidateQueries());
+    await expectGone();
+  });
+
+  // These two answers can be about the other person, so the lists decide.
+  const invite = async (error: BccApiError) => {
+    api.useMembers.mockReturnValue(searchResults([{ id: 160, handle: "boltann", name: "Ann Bolt" }]));
+    api.inviteToGroup.mockRejectedValue(error);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bolt" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Invite Ann Bolt" }));
+  };
+
+  it.each([
+    ["a suspended requester", FORBIDDEN, "This member can't be approved."],
+    ["a request that is already gone", refusal("bcc_conflict", 409), "This changed a moment ago. Showing the latest."],
+    ["a server problem", DOWN, "Something went wrong on our side. Nothing changed — try again."],
+  ])("APPROVE refused for %s: the lists stay", async (_name, error, line) => {
+    await show();
+    api.approveJoinRequest.mockRejectedValue(error);
+    fireEvent.click(screen.getByRole("button", { name: "Approve Jo Rigger" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    expectStill();
+  });
+
+  it.each([
+    ["403", FORBIDDEN, "This member can't be invited."],
+    ["404", HIDDEN, "We couldn't find that member."],
+  ])("INVITE refused with %s: the lists stay", async (_status, error, line) => {
+    await show();
+    await invite(error);
+    expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    expectStill();
+  });
+
+  it.each([
+    ["APPROVE", api.getGroupJoinRequests],
+    ["INVITE", api.getGroupInvites],
+  ])("%s refused, and its list as well: it was the role", async (press, read) => {
+    await show();
+    read.mockRejectedValue(FORBIDDEN);
+    if (press === "INVITE") await invite(FORBIDDEN);
+    else {
+      api.approveJoinRequest.mockRejectedValue(FORBIDDEN);
+      fireEvent.click(screen.getByRole("button", { name: "Approve Jo Rigger" }));
+    }
+    await expectGone();
+  });
+
+  it("INVITE by a suspended viewer: the names go", async () => {
+    await show();
+    await invite(SUSPENDED);
+    await expectGone();
   });
 });
