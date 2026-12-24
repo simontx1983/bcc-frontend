@@ -1565,7 +1565,7 @@ function ReviewForm({
         </p>
       )}
 
-      <div className="flex flex-col items-end">
+      <div className="flex flex-col items-end text-right">
         <button
           type="submit"
           disabled={!canSubmit}

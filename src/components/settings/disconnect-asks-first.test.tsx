@@ -68,7 +68,7 @@ describe.each([
 
   it("says what it does, and sends nothing on Keep it or Esc", async () => {
     const button = await press();
-    expect(question()).toHaveTextContent(BODY);
+    expect(question()).toHaveTextContent(`${title} ${BODY}`);
     answer("Keep it");
     expect(question()).toBeNull();
     fireEvent.click(button);

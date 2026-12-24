@@ -678,6 +678,7 @@ describe("a message that hasn't been sent", () => {
     // Only where it belongs.
     state.conversationId = "6";
     await reopen();
+    fireEvent.change(replyBox(), { target: { value: "a whole reply" } });
     expect(notSent()).toBeNull();
     state.conversationId = "5";
     await reopen();

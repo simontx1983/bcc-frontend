@@ -359,7 +359,8 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
       {askingDisconnect && (
         <ConfirmDialog
           title={`Disconnect ${name}?`}
-          body="It leaves your profile, and your trust score can go down. You can connect it again later."
+          // The title isn't on the screen, so the question is here too.
+          body={`Disconnect ${name}? It leaves your profile, and your trust score can go down. You can connect it again later.`}
           confirmLabel="Disconnect"
           cancelLabel="Keep it"
           errorMessage={errorText}
