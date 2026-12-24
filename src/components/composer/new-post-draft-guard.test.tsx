@@ -34,12 +34,14 @@ vi.mock("@/hooks/useMentionSearch", () => ({
 }));
 
 const { NewPostTrigger } = await import("@/components/composer/NewPostTrigger");
+const { Composer } = await import("@/components/composer/Composer");
 
 let qc: QueryClient;
+let touchOnly = false;
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
-    matches: false,
+    matches: touchOnly && q === "(any-pointer: coarse)",
     media: q,
     onchange: null,
     addEventListener: () => {},
@@ -51,6 +53,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  touchOnly = false;
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
@@ -80,6 +83,31 @@ function type(textarea: HTMLTextAreaElement, value: string) {
 
 const composeDialog = () => screen.queryByRole("dialog", { name: "Compose a post" });
 const discardDialog = () => screen.queryByRole("dialog", { name: "Discard this post?" });
+
+describe("New Post dialog — the first focus", () => {
+  it("is the text field, so that one can type at once", () => {
+    const { textarea } = openComposer();
+    expect(textarea).toHaveFocus();
+  });
+
+  it("isn't the text field on a phone, where the keyboard would cover the buttons", () => {
+    touchOnly = true;
+    const { dialog, textarea } = openComposer();
+    expect(textarea).not.toHaveFocus();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("control: a tap on a page's own post box still goes to the text field on a phone", () => {
+    touchOnly = true;
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <Composer variant="inline" hosted pageId={7} groupScopeLabel="POST ON SAMPLE" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(container.querySelector("button[aria-expanded], button") as HTMLButtonElement);
+    expect(container.querySelector("textarea")).toHaveFocus();
+  });
+});
 
 describe("New Post dialog — draft guard", () => {
   it("Esc with an empty composer closes straight away", () => {

@@ -210,11 +210,16 @@ export function Dialog({
   // went to that unmounted element and fell to <body> (F-494).
   const [returnFocusTo] = useState(() => document.activeElement as HTMLElement | null);
 
-  // Focus the panel on open; restore focus to the trigger on close.
+  // Move the focus into the window on open; restore it to the trigger on
+  // close. Leave it alone when it is already inside: a field that focuses
+  // itself has run before this, and in a window that opens without a press
+  // (or loads its code first) this runs a moment after the window is on the
+  // page, when the member may already be on one of its buttons.
   useEffect(() => {
     const panel = panelRef.current;
-    const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
-    (firstFocusable ?? panel)?.focus();
+    if (panel !== null && !panel.contains(document.activeElement)) {
+      (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
+    }
     return () => {
       returnFocusTo?.focus?.();
     };
