@@ -295,6 +295,7 @@ function BallotCard({
           <ChoiceButton
             label="UPHOLD THE DISPUTE"
             active={my_choice === "uphold"}
+            locked={locked}
             disabled={busy || locked || my_choice === "uphold"}
             describedBy={gateNote !== null ? gateNoteId : undefined}
             onClick={() => handleCast("uphold")}
@@ -302,6 +303,7 @@ function BallotCard({
           <ChoiceButton
             label="REJECT THE DISPUTE"
             active={my_choice === "reject"}
+            locked={locked}
             disabled={busy || locked || my_choice === "reject"}
             describedBy={gateNote !== null ? gateNoteId : undefined}
             onClick={() => handleCast("reject")}
@@ -386,12 +388,15 @@ const CHOICE_LABEL: Record<DisputeVoteChoice, string> = {
 function ChoiceButton({
   label,
   active,
+  locked,
   disabled,
   describedBy,
   onClick,
 }: {
   label: string;
   active: boolean;
+  /** May not vote: readable for as long as that lasts, not dimmed like a busy button. */
+  locked: boolean;
   disabled: boolean;
   describedBy: string | undefined;
   onClick: () => void;
@@ -407,9 +412,11 @@ function ChoiceButton({
         "bcc-stencil border px-4 py-2.5 text-left text-[12px] tracking-[0.2em] transition motion-reduce:transition-none " +
         (active
           ? "border-safety text-bcc-text-safety"
-          : disabled
+          : locked
             ? "cursor-not-allowed border-dashed border-bcc-border-strong text-bcc-text-secondary"
-            : "border-bcc-border text-bcc-text hover:border-safety hover:text-bcc-text-safety")
+            : disabled
+              ? "cursor-not-allowed border-bcc-border text-bcc-text-muted"
+              : "border-bcc-border text-bcc-text hover:border-safety hover:text-bcc-text-safety")
       }
     >
       {label}
