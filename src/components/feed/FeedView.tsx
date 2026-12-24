@@ -38,8 +38,8 @@
  * waits for the refresh (useNextPageAfterRefresh).
  */
 
-import { useQueryClient } from "@tanstack/react-query";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient, type QueryState } from "@tanstack/react-query";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DiscoverPanel } from "@/components/feed/DiscoverPanel";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
@@ -130,6 +130,11 @@ function AuthedFeed({ scope }: { scope: FeedScope }) {
   return <AuthedFeedData scope={scope} onDenied={gate.withdraw} />;
 }
 
+/** Whether the list's last read was a further page, not the whole list. */
+function lastReadAPage(state: QueryState | undefined): boolean {
+  return state?.fetchMeta?.fetchMore !== undefined;
+}
+
 function AuthedFeedData({
   scope,
   onDenied,
@@ -145,12 +150,23 @@ function AuthedFeedData({
   // freshly read after it. When a refresh was due and never arrived, the
   // list is marked again, so coming back to Home reads it. Age 0 is the
   // same mark after a cancelled read (writeFeedListKeepingAge).
+  //
+  // React Query also marks a list whose further page failed. That one says
+  // nothing about a refresh, so the list is remembered here and its mark
+  // not kept once the page has loaded.
+  const markedByFailedPage = useRef<FeedScope | null>(null);
   const fetchNextPage = useCallback(
     async (options?: NextPageOptions) => {
       const queryKey = [...FEED_QUERY_KEY_ROOT, scope];
       const before = queryClient.getQueryState(queryKey);
-      const refreshDue = before?.isInvalidated === true || before?.dataUpdatedAt === 0;
+      const marked = before?.isInvalidated === true || before?.dataUpdatedAt === 0;
+      const refreshDue = marked && !(markedByFailedPage.current === scope && lastReadAPage(before));
       await fetchPage(options);
+      const after = queryClient.getQueryState(queryKey);
+      // The call can join a refresh instead (offline, it was on hold): then
+      // the list is fresh.
+      if (!lastReadAPage(after)) return;
+      markedByFailedPage.current = after?.status === "error" && !refreshDue ? scope : null;
       // Sets the mark only; it starts no read.
       if (refreshDue) queryClient.getQueryCache().find({ queryKey, exact: true })?.invalidate();
     },

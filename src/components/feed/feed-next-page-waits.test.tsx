@@ -9,7 +9,7 @@
  * The real FeedView on the app's own QueryClient; only the request is fake.
  */
 
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +38,8 @@ let server: string[];
 let hidden: Set<string>;
 /** Set by a test to answer the first page itself: the refresh's read. */
 let refreshAnswer: ((page: FeedResponse) => Promise<FeedResponse>) | null;
+/** Set by a test: the server refuses every further page. */
+let refusePages: boolean;
 
 function pageFrom(cursor: string | null | undefined): FeedResponse {
   const from = typeof cursor === "string" ? server.indexOf(cursor) + 1 : 0;
@@ -91,6 +93,7 @@ beforeEach(async () => {
   server = ["a", "b", "c", "d", "e", "f"];
   hidden = new Set();
   refreshAnswer = null;
+  refusePages = false;
   watching = new Set();
   vi.stubGlobal(
     "IntersectionObserver",
@@ -110,6 +113,9 @@ beforeEach(async () => {
   getFeed.mockReset();
   getFeed.mockImplementation((_scope: FeedScope, params: { cursor?: string | null }) => {
     const page = pageFrom(params.cursor);
+    if (refusePages && typeof params.cursor === "string") {
+      return Promise.reject(new ApiError("bcc_invalid_request", "no", 400, null));
+    }
     return typeof params.cursor !== "string" && refreshAnswer ? refreshAnswer(page) : Promise.resolve(page);
   });
   // The chosen tab lives as long as the page load, so each case gets its own.
@@ -372,6 +378,75 @@ it("a page that waits on one tab is not loaded on another", async () => {
   await settle();
   expect(furtherReads()).toBe(0);
   expect(rows()).toEqual(["mine", "a"]);
+});
+
+describe("a further page that fails, and then loads on Retry", () => {
+  const failThenRetry = async () => {
+    refusePages = true;
+    fireEvent.click(loadMore()!);
+    await settle();
+    refusePages = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await settle();
+  };
+
+  it("does not make the list due for a refresh", async () => {
+    const home = await openHome();
+    await failThenRetry();
+    expect(rows()).toEqual(["a", "b", "c", "d"]);
+    getFeed.mockClear();
+    await leaveAndComeBack(home);
+    expect(getFeed).not.toHaveBeenCalled();
+  });
+
+  it("does not hide that a refresh was due before it", async () => {
+    const home = await openHome();
+    const refresh = holdTheRefresh();
+    await publishOwnPost();
+    await refresh.refuse();
+    await settle();
+    await failThenRetry();
+    expect(rows()).toEqual(["a", "b", "c", "d"]);
+    await leaveAndComeBack(home);
+    expect(rows()[0]).toBe("mine");
+  });
+
+  it("nor that one became due after it", async () => {
+    const home = await openHome();
+    await failThenRetry();
+    refusePages = true;
+    fireEvent.click(loadMore()!);
+    await settle();
+    refusePages = false;
+    const refresh = holdTheRefresh();
+    await publishOwnPost();
+    await refresh.refuse();
+    await settle();
+    fireEvent.click(loadMore()!);
+    await settle();
+    expect(rows()).toEqual(["a", "b", "c", "d", "e", "f"]);
+    await leaveAndComeBack(home);
+    expect(rows()[0]).toBe("mine");
+  });
+});
+
+it("Load more pressed offline: the held refresh arrives, and the list is not read once more on return", async () => {
+  const home = await openHome();
+  try {
+    onlineManager.setOnline(false);
+    await publishOwnPost();
+    fireEvent.click(loadMore()!);
+    await settle();
+    expect(getFeed).not.toHaveBeenCalled();
+    act(() => onlineManager.setOnline(true));
+    await settle();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+  expect(rows()[0]).toBe("mine");
+  getFeed.mockClear();
+  await leaveAndComeBack(home);
+  expect(getFeed).not.toHaveBeenCalled();
 });
 
 it("a list that isn't due for a refresh is not read again on return", async () => {
