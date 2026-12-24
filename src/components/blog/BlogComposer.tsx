@@ -16,12 +16,12 @@
  *     or `GET /posts/{id}` (cold load / draft) and passes the result
  *     down. Drafts are reachable only via the GET path.
  *
- * Auto-save: BodyEditor writes the body string to the viewer-scoped
- * `bcc.blog.draft::{viewer id}` every 5s. BlogComposer restores that
- * draft once the viewer is known, if one exists AND no initialValues
- * were supplied (a draft restore should never clobber an explicit edit
- * hydration) AND nothing has been typed yet. On successful submit, the
- * key is cleared.
+ * Auto-save: `useBodyDraft` writes the body of a NEW article to the
+ * viewer-scoped `bcc.blog.draft::{viewer id}`. BlogComposer restores that
+ * draft once the viewer is known, if one exists AND nothing has been typed
+ * yet. Publishing clears it. Editing an existing article never reads,
+ * writes or clears it: that key holds the article the member hasn't
+ * published yet.
  *
  * Long-form handoff: a status post moved here from the status composer
  * arrives as that same draft (the body) plus a one-shot handoff record
@@ -70,6 +70,7 @@ import { SourcesField } from "./SourcesField";
 import { StatusToggle, type BlogStatus } from "./StatusToggle";
 import { TagsInput } from "./TagsInput";
 import { TitleInput } from "./TitleInput";
+import { useBodyDraft } from "./useBodyDraft";
 
 export interface BlogComposerInitialValues {
   title?: string;
@@ -122,7 +123,8 @@ export function BlogComposer({
   // not durably name an owner. A null key means "we do not know who this
   // is yet" — nothing is read and nothing is written until we do.
   const scope = useViewerScope();
-  const autosaveKey = scopedKey(BLOG_DRAFT_KEY_BASE, scope);
+  const viewerDraftKey = scopedKey(BLOG_DRAFT_KEY_BASE, scope);
+  const autosaveKey = editingPostId === undefined ? viewerDraftKey : null;
 
   const [title,     setTitle]     = useState(initialValues?.title ?? "");
   const [excerpt,   setExcerpt]   = useState(initialValues?.excerpt ?? "");
@@ -140,6 +142,7 @@ export function BlogComposer({
   const [picturePending, setPicturePending] = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
+  const draft = useBodyDraft(autosaveKey, body);
 
   /**
    * Restore the auto-saved draft once, when no initialValues were supplied.
@@ -157,14 +160,8 @@ export function BlogComposer({
     if (initialValues !== undefined || autosaveKey === null) return;
     restoredRef.current = true;
     if (body !== "") return;
-    try {
-      const saved = window.localStorage.getItem(autosaveKey);
-      if (saved !== null && saved !== "") {
-        setBody(saved);
-      }
-    } catch {
-      // localStorage unavailable — silent.
-    }
+    const saved = draft.restore();
+    if (saved !== null) setBody(saved);
     // `initialValues` and `body` are read, not tracked: this is deliberately
     // one restore, decided by the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -254,12 +251,7 @@ export function BlogComposer({
         });
       }
 
-      // Clear the auto-saved draft on success.
-      try {
-        if (autosaveKey !== null) window.localStorage.removeItem(autosaveKey);
-      } catch {
-        /* silent */
-      }
+      draft.clear();
 
       // Invalidate the blog-tab list so VIEW reflects the create/edit
       // without a hard reload. `router.refresh()` re-runs server
@@ -349,10 +341,9 @@ export function BlogComposer({
       <BodyEditor
         value={body}
         onChange={setBody}
-        // Omitted entirely, not passed as undefined: BodyEditor treats a
-        // missing key as "do not autosave", which is what an unresolved
-        // viewer means.
-        {...(autosaveKey !== null ? { autosaveKey } : {})}
+        // Omitted entirely, not passed as undefined, when nothing is
+        // auto-saved: an edit, or a viewer who isn't known yet.
+        {...(autosaveKey !== null ? { savedAt: draft.savedAt } : {})}
         onPicturePendingChange={setPicturePending}
         disabled={submitting}
       />
