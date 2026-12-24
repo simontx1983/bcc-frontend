@@ -221,7 +221,11 @@ function HowClaimingWorks() {
           posted page by page.
         </li>
         <li>
-          Not every chain is ready. The validator&rsquo;s page says whether it can be claimed. The{" "}
+          Proving it with a wallet doesn&rsquo;t work on every chain yet. On the others, our team can{" "}
+          <Link className={TEXT_LINK_CLASS} href="/for-validators#by-hand">
+            link the page by hand
+          </Link>
+          . The{" "}
           <Link className={TEXT_LINK_CLASS} href="/for-validators">
             validator guide
           </Link>{" "}
