@@ -92,6 +92,14 @@ import {
 } from "@/hooks/useUserActivity";
 
 /**
+ * A text field that grows with its text and scrolls once it is at its
+ * `max-h`. `rows` no longer counts then, so each field also names its
+ * smallest height (`min-h-[…lh…]`: the same rows, plus padding and edge).
+ * A browser without `field-sizing` keeps the fixed field of `rows` lines.
+ */
+const GROWS = "[field-sizing:content]";
+
+/**
  * The 44×44 tap area of the photo and GIF buttons. It starts at the button's
  * left edge: the form cuts off what goes past its own, and the next button's
  * area begins where this one ends.
@@ -791,7 +799,10 @@ function InlineStatusComposer({
               // overflowing content), which left a permanent sliver at
               // the card's bottom edge when collapsed. A child's margin
               // is ordinary overflowing content and collapses cleanly.
-              className="bcc-field-frame-input mt-2 w-full resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60"
+              //
+              // Six lines at most on a phone, as in the comment field: the
+              // window is centred, so a taller one puts Post under the keyboard.
+              className={`${GROWS} bcc-field-frame-input mt-2 max-h-[6lh] min-h-[3lh] w-full sm:max-h-[40dvh] resize-none bg-transparent font-serif text-base text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:outline-none disabled:opacity-60`}
             />
 
             {/*
@@ -1296,7 +1307,7 @@ function StatusForm({
         rows={3}
         maxLength={STATUS_POST_MAX_LENGTH + 100}
         disabled={mutation.isPending}
-        className="bcc-mono min-h-[72px] w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60"
+        className={`${GROWS} bcc-mono max-h-[40dvh] min-h-[calc(3lh+18px)] w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent disabled:opacity-60`}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1514,7 +1525,7 @@ function ReviewForm({
           rows={6}
           maxLength={REVIEW_BODY_MAX_LENGTH + 200}
           disabled={pending}
-          className="bcc-mono mt-1.5 min-h-[100px] w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60 sm:min-h-[140px]"
+          className={`${GROWS} bcc-mono mt-1.5 max-h-[40dvh] min-h-[calc(6lh+18px)] w-full resize-y sm:min-h-[140px] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-[var(--bcc-focus-ring)] focus:outline-none focus:ring-1 focus:ring-[var(--bcc-focus-ring)] disabled:opacity-60`}
         />
         <p className={`bcc-mono mt-1 text-[11px] ${counterTone}`}>
           {length} / {REVIEW_BODY_MAX_LENGTH}
