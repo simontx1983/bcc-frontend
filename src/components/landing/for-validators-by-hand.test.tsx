@@ -65,6 +65,17 @@ describe("linking a page by hand", () => {
     expect(headings[headings.indexOf("How to claim your page") + 1]).toBe("Rather not sign?");
   });
 
+  it("is where a chain that isn't ready is sent, on the same page", () => {
+    render(<ForValidators />);
+    const section = screen.getByRole("heading", { level: 2, name: "Can my page be claimed?" }).closest("section")!;
+    expect(section.querySelector("p")?.textContent).toBe(
+      "Your validator’s page shows whether it can be claimed today, and why not if it can’t. If your chain isn’t ready, your page stays visible, and our team can link it by hand.",
+    );
+    const link = within(section).getByRole("link", { name: "link it by hand" });
+    expect(link).toHaveAttribute("href", "#by-hand");
+    expect(document.getElementById("by-hand")).toHaveTextContent("Rather not sign?");
+  });
+
   it("is where the sentence on /who-we-are leads", () => {
     render(<WhoWeArePage />);
     const link = screen.getByRole("link", { name: "our team can link the page by hand" });

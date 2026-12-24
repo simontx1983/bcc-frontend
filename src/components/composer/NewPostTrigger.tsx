@@ -7,8 +7,8 @@
  * Authenticated: opens the same v1.5 inline Composer card (already
  * expanded) inside the shared Dialog, in `bare` + `center` mode so the
  * Dialog doesn't double-wrap the composer's own bcc-panel and the card
- * is centered on every breakpoint (not the bottom-sheet idiom other
- * Dialogs use). Glassy scrim, opaque composer panel — see Dialog's
+ * is centered from `sm` up and at the top on a phone (not the bottom-sheet
+ * idiom other Dialogs use). Glassy scrim, opaque composer panel — see Dialog's
  * existing bg-ink/70 + backdrop-blur-sm backdrop.
  *
  * Anonymous: redirects to /login with a callbackUrl back to the home
@@ -124,7 +124,15 @@ export function NewPostTrigger({ className, style, ariaLabel, title, children }:
       </button>
       <PostedNotice posted={posted} variant="floating" onDismiss={dismissPosted} triggerRef={triggerRef} />
       {open && (
-        <Dialog title="Compose a post" onClose={requestClose} bare center panelClassName="max-w-2xl">
+        // At the top on a phone: the keyboard takes the lower part of the
+        // screen, and the box grows down towards it. Below the status bar.
+        <Dialog
+          title="Compose a post"
+          onClose={requestClose}
+          bare
+          center
+          panelClassName="max-w-2xl max-sm:mt-[env(safe-area-inset-top)]"
+        >
           <Composer
             variant="inline"
             startExpanded
