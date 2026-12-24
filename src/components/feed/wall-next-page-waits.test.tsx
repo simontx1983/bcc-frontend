@@ -15,8 +15,15 @@ import { createQueryClient } from "@/app/providers";
 import { BccApiError } from "@/lib/api/types";
 
 const request = vi.hoisted(() => vi.fn());
+const viewer = vi.hoisted(() => ({ handle: null as string | null }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://x" } }));
+vi.mock("next-auth/react", () => ({
+  useSession: () =>
+    viewer.handle === null
+      ? { data: null, status: "unauthenticated" }
+      : { data: { user: { handle: viewer.handle } }, status: "authenticated" },
+}));
 vi.mock("@/lib/api/client", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   bccFetchAsClient: request,
@@ -67,6 +74,7 @@ async function publishOwnPost() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  viewer.handle = "member-1";
   server = ["a", "b", "c", "d", "e", "f"];
   held = null;
   queryClient = createQueryClient();
@@ -178,5 +186,25 @@ describe.each([
     await settle();
     expect(request).toHaveBeenCalledTimes(1);
     expect(rows()).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("a member's posts and the copy the browser may keep for 15 seconds", () => {
+  it.each([
+    ["the viewer's own", "member-1", { cache: "no-store" }],
+    ["somebody else's", "member-2", {}],
+    ["read by a signed-out visitor", null, {}],
+  ])("%s", async (_name, signedInAs, expected) => {
+    // The profile on screen is member-1's.
+    viewer.handle = signedInAs;
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ActivityPanel handle="member-1" />
+      </QueryClientProvider>,
+    );
+    await settle();
+    expect(request.mock.calls).toEqual([
+      [expect.any(String), { method: "GET", signal: expect.anything(), ...expected }],
+    ]);
   });
 });

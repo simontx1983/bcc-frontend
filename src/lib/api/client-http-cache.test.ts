@@ -1,6 +1,6 @@
 /**
  * The optional `cache` setting of the API client. Home's three tabs and a
- * member's posts ask the server every time (`no-store`); every other call
+ * member's own posts ask the server every time (`no-store`); every other call
  * sends exactly what it sent before the setting existed.
  */
 
@@ -59,6 +59,7 @@ describe("a call without the setting", () => {
   it.each([
     ["the Hot feed", () => getHotFeed()],
     ["a tag feed", () => getTagFeed("welding")],
+    ["somebody else's profile", () => getUserActivity("bo")],
   ])("%s does not set it", async (_name, read) => {
     await read();
     expect(init()).not.toHaveProperty("cache");
@@ -70,7 +71,7 @@ describe("the lists that show the viewer's own new post", () => {
     ["Home, For You,", () => getFeed("for_you")],
     ["Home, Following,", () => getFeed("following")],
     ["Home, Signals,", () => getFeed("signals")],
-    ["a member's profile", () => getUserActivity("ada")],
+    ["the viewer's own profile", () => getUserActivity("ada", {}, undefined, true)],
   ])("%s asks the server, not the browser's own copy", async (_name, read) => {
     await read();
     expect(init()).toStrictEqual({
