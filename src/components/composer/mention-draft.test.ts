@@ -193,6 +193,14 @@ describe("a name that comes back whole", () => {
     expect(change(longer, 3, 4).draft).toMatchObject({ text: "@Bo", mentions: [] });
   });
 
+  it("nor does the space behind it, or an @ put in front of it later", () => {
+    const picked = pickInto(EMPTY_DRAFT, BO);
+    expect(typeAll(change(change(picked, 0, 3).draft, 0, 1).draft, "@Bo ")).toMatchObject({ text: "@Bo ", mentions: [] });
+    const gone = change(typeAll(picked, "ok"), 0, 3).draft;
+    const typed = change(change(gone, 0, 0, "B").draft, 1, 1, "o").draft;
+    expect(change(typed, 0, 0, "@").draft).toMatchObject({ text: "@Bo ok", mentions: [] });
+  });
+
   it.each(["@Bob", "@Bo_1", "me@Bo.example", "Bo"])("%s pasted in is not Bo", (text) => {
     const cleared = change(pickInto(EMPTY_DRAFT, BO), 0, 4).draft;
     expect(change(cleared, 0, 0, text).draft.mentions).toEqual([]);

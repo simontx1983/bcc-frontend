@@ -560,6 +560,7 @@ describe("the keyboard after a row leaves", () => {
     withClient(<GroupMembershipAdmin group={group()} />);
     await screen.findByRole("button", { name: "Approve Jo Rigger" });
   }
+  const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
   function press(name: string) {
     const button = screen.getByRole("button", { name });
     button.focus();
@@ -624,8 +625,31 @@ describe("the keyboard after a row leaves", () => {
     expect(button).toHaveFocus();
     fireEvent.click(button);
     fireEvent.click(screen.getByRole("button", { name: "Deny Jo Rigger" }));
+    await settle();
     expect(api.approveJoinRequest).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each([
+    ["INVITE", "Invite Kim Welder", api.inviteToGroup],
+    ["REVOKE", "Revoke the invitation to Pat Pipe", api.revokeGroupInvite],
+  ])("%s pressed twice sends one", async (_what, name, sent) => {
+    api.useMembers.mockReturnValue({
+      ...IDLE_SEARCH,
+      isPending: false,
+      data: { items: [{ id: 150, handle: "welderkim", name: "Kim Welder", crest: { image_url: null } }] },
+    });
+    api.getGroupJoinRequests.mockResolvedValue(page([]));
+    api.getGroupInvites.mockResolvedValue(page([person(151, "patpipe", "Pat Pipe", { invited_at: "2026-11-16T09:00:00Z" })]));
+    sent.mockReturnValue(new Promise(() => {}));
+    withClient(<GroupMembershipAdmin group={group()} />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kim" } });
+    const button = await screen.findByRole("button", { name });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(button);
+    await settle();
+    expect(sent).toHaveBeenCalledTimes(1);
   });
 
   it("REVOKE: the next invitation, and the withdrawal is spoken", async () => {
