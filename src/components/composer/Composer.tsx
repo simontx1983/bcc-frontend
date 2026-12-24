@@ -845,7 +845,8 @@ function InlineStatusComposer({
                   type="button"
                   onClick={clearGif}
                   aria-label="Remove GIF"
-                  className={REMOVE_AREA + " bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[10px] leading-none text-[var(--bcc-text)] hover:bg-safety"}
+                  // In quotes, whole: solid-safety-foreground.test.ts reads it.
+                  className={[REMOVE_AREA, "bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bcc-border)] bg-[var(--bcc-surface-active)] text-[10px] leading-none text-[var(--bcc-text)] hover:bg-safety"].join(" ")}
                   title="Remove GIF"
                 >
                   ×

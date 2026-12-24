@@ -50,7 +50,8 @@ export function PhotoPicker({
           type="button"
           onClick={onRemove}
           aria-label="Remove photo"
-          className={REMOVE_AREA + " bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-cardstock-edge/60 bg-ink text-[10px] leading-none text-cardstock hover:bg-safety hover:text-cardstock"}
+          // In quotes, whole: solid-safety-foreground.test.ts reads it.
+          className={[REMOVE_AREA, "bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-cardstock-edge/60 bg-ink text-[10px] leading-none text-cardstock hover:bg-safety hover:text-cardstock"].join(" ")}
           title="Remove photo"
         >
           ×
