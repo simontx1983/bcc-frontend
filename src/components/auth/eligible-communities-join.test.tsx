@@ -87,6 +87,19 @@ describe("after JOIN", () => {
     expect(rowOf("Ledger Club").getByRole("status")).toBeEmptyDOMElement();
   });
 
+  it("leaves the focus where the member has gone in the meantime", async () => {
+    let finish: (value: unknown) => void = () => {};
+    api.join.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    await show();
+    fireEvent.click(rowOf("Rivet Yard").getByRole("button", { name: "JOIN" }));
+    const other = rowOf("Crane Crew").getByRole("button", { name: "JOIN" });
+    other.focus();
+    await waitFor(() => expect(api.join).toHaveBeenCalled());
+    await act(async () => finish({ joined: true, group_id: 2, code: "ok" }));
+    expect(await screen.findByRole("link", { name: "Open Rivet Yard" })).not.toHaveFocus();
+    expect(other).toHaveFocus();
+  });
+
   it("the window stays after the last one, until the member closes it", async () => {
     await show();
     expect(screen.getByRole("button", { name: "MAYBE LATER" })).toBeInTheDocument();

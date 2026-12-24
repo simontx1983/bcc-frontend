@@ -183,7 +183,9 @@ export function DopamineStep({
   // the server has confirmed completion. Errors abort the redirect so
   // the user can see + retry.
   useEffect(() => {
-    if (!holdElapsed) return;
+    // Someone who pressed "Continue to the Floor" goes there, also when the
+    // save finishes before the page has changed.
+    if (!holdElapsed || leftRef.current) return;
     if (save.status === "saved") {
       // A deep link the visitor signed up from (F-332), else the Floor.
       // Read under the viewer's own scope: another member's stored target

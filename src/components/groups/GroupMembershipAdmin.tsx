@@ -29,7 +29,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   MEMBERSHIP_REQUESTS_ANCHOR,
@@ -42,6 +42,8 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { useMembers } from "@/hooks/useMembers";
 import {
+  GROUP_INVITES_QUERY_KEY_ROOT,
+  GROUP_JOIN_REQUESTS_QUERY_KEY_ROOT,
   useApproveJoinRequestMutation,
   useDenyJoinRequestMutation,
   useGroupInvites,
@@ -57,11 +59,29 @@ import {
   type GroupJoinRequestItem,
   type GroupOutstandingInviteItem,
 } from "@/lib/api/types";
+import { useDenialGate, useReportDenial } from "@/lib/api/resource-denial";
 import { formatRelativeTime } from "@/lib/format";
 
 const CANNOT_MANAGE = "You can't manage who joins this community.";
 
 type DecisionAction = "approve" | "deny" | "invite" | "revoke";
+
+/**
+ * Does this answer say that the viewer may no longer manage the community?
+ *
+ * `bcc_forbidden` is always about the viewer (a suspended account). Besides
+ * it, a list, a deny and a revoke answer 403 only to someone without the
+ * role, and 404 only when the community is gone or hidden from them; a
+ * request or invitation that is already gone answers 409. Two presses can be
+ * refused because of the OTHER person: an approval with 403 (suspended), an
+ * invitation with 403 or 404. Those re-read their list, which decides.
+ */
+function isRoleLost(err: unknown, from: "list" | DecisionAction): boolean {
+  if (!(err instanceof BccApiError)) return false;
+  if (err.code === "bcc_forbidden") return true;
+  if (from === "invite") return false;
+  return err.status === 404 || (from !== "approve" && isPermissionDenial(err));
+}
 
 /** §γ — keyed on err.code (contract §4.7.3 F-272), never err.message. */
 export function humanizeMembershipDecisionError(err: unknown, action: DecisionAction): string {
@@ -106,6 +126,15 @@ export function humanizeMembershipDecisionError(err: unknown, action: DecisionAc
 }
 
 export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) {
+  // One refusal withdraws both lists, on screen and from the cache: the role
+  // is the same. The gates own no query, see lib/api/resource-denial.
+  const { withdrawn, withdraw: withdrawRequests } = useDenialGate([...GROUP_JOIN_REQUESTS_QUERY_KEY_ROOT, group.id]);
+  const { withdraw: withdrawInvites } = useDenialGate([...GROUP_INVITES_QUERY_KEY_ROOT, group.id]);
+  const onRoleLost = useCallback(() => {
+    withdrawRequests();
+    withdrawInvites();
+  }, [withdrawRequests, withdrawInvites]);
+
   if (!canManageMembership(group)) return null;
   // Requests exist only on closed groups; the server sends the count
   // (non-null) exactly when there is a queue this viewer decides on.
@@ -124,8 +153,14 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
           Requests &amp; invitations
         </h2>
       </header>
-      {takesRequests && <JoinRequestsBlock groupId={group.id} />}
-      <InvitesBlock groupId={group.id} />
+      {withdrawn ? (
+        <LoadFailure message={CANNOT_MANAGE} />
+      ) : (
+        <>
+          {takesRequests && <JoinRequestsBlock groupId={group.id} onRoleLost={onRoleLost} />}
+          <InvitesBlock groupId={group.id} onRoleLost={onRoleLost} />
+        </>
+      )}
     </section>
   );
 }
@@ -134,10 +169,16 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
 // Pending requests
 // ──────────────────────────────────────────────────────────────────────
 
-function JoinRequestsBlock({ groupId }: { groupId: number }) {
+interface BlockProps {
+  groupId: number;
+  /** The viewer may no longer manage the community: take the names away. */
+  onRoleLost: () => void;
+}
+
+function JoinRequestsBlock({ groupId, onRoleLost }: BlockProps) {
   const query = useGroupJoinRequests(groupId, true);
-  // No longer an owner or manager: the names go, and Retry can't help.
-  const denied = isPermissionDenial(query.error);
+  // A refused further page counts too: it is the role that is gone.
+  useReportDenial(isRoleLost(query.error, "list"), onRoleLost);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const [done, setDone] = useState("");
   const { listRef, headingRef, pressed } = useRowFocus<HTMLHeadingElement>(items.map((item) => item.id));
@@ -150,8 +191,6 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       </p>
       {query.isPending ? (
         <RowsSkeleton />
-      ) : denied ? (
-        <LoadFailure message={CANNOT_MANAGE} />
       ) : query.isError && query.data === undefined ? (
         <LoadFailure message="Couldn't load join requests." onRetry={() => void query.refetch()} />
       ) : items.length === 0 ? (
@@ -159,20 +198,27 @@ function JoinRequestsBlock({ groupId }: { groupId: number }) {
       ) : (
         <ul ref={listRef} className="flex flex-col divide-y divide-bcc-border overflow-hidden rounded-bcc-lg border border-bcc-border">
           {items.map((item) => (
-            <JoinRequestRow key={item.id} groupId={groupId} item={item} onPressed={pressed} onDone={setDone} />
+            <JoinRequestRow
+              key={item.id}
+              groupId={groupId}
+              item={item}
+              onPressed={pressed}
+              onDone={setDone}
+              onRoleLost={onRoleLost}
+            />
           ))}
         </ul>
       )}
-      {query.isRefetchError && !denied && (
+      {query.isRefetchError && (
         <LoadFailure
           message="Couldn't refresh this list. It may be out of date."
           onRetry={() => void query.refetch()}
         />
       )}
       <MoreButton
-        hasNextPage={query.hasNextPage && !denied}
+        hasNextPage={query.hasNextPage}
         isFetchingNextPage={query.isFetchingNextPage}
-        failed={query.isFetchNextPageError && !denied}
+        failed={query.isFetchNextPageError}
         onMore={() => void query.fetchNextPage()}
         failure="Couldn't load more requests."
       />
@@ -185,8 +231,8 @@ function JoinRequestRow({
   item,
   onPressed,
   onDone,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   item: GroupJoinRequestItem;
   /** Approve, or a confirmed Deny: this row may leave on the re-read. */
   onPressed: (userId: number) => void;
@@ -204,12 +250,18 @@ function JoinRequestRow({
       // The page's request count and roster are server-rendered.
       router.refresh();
     },
+    onError: (err) => {
+      if (isRoleLost(err, "approve")) onRoleLost();
+    },
   });
   const deny = useDenyJoinRequestMutation({
     onSuccess: () => {
       setConfirmingDeny(false);
       onDone(`Request from ${name} denied.`);
       router.refresh();
+    },
+    onError: (err) => {
+      if (isRoleLost(err, "deny")) onRoleLost();
     },
   });
   const busy = approve.isPending || deny.isPending;
@@ -283,9 +335,9 @@ function JoinRequestRow({
 // Invitations
 // ──────────────────────────────────────────────────────────────────────
 
-function InvitesBlock({ groupId }: { groupId: number }) {
+function InvitesBlock({ groupId, onRoleLost }: BlockProps) {
   const query = useGroupInvites(groupId, true);
-  const denied = isPermissionDenial(query.error); // see JoinRequestsBlock
+  useReportDenial(isRoleLost(query.error, "list"), onRoleLost); // see JoinRequestsBlock
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   // Held here, above the search and the list: withdrawing an invitation in
   // the list has to give the person's INVITE button back in the search.
@@ -300,6 +352,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
         groupId={groupId}
         invited={invited}
         done={done}
+        onRoleLost={onRoleLost}
         onInvited={(userId, name) => {
           setInvited((prev) => new Set(prev).add(userId));
           setDone(`Invitation sent to ${name}.`);
@@ -309,8 +362,6 @@ function InvitesBlock({ groupId }: { groupId: number }) {
       <h3 ref={headingRef} tabIndex={-1} className="bcc-mono mt-3 text-[11px] tracking-[0.2em] text-bcc-text">OUTSTANDING INVITATIONS</h3>
       {query.isPending ? (
         <RowsSkeleton />
-      ) : denied ? (
-        <LoadFailure message={CANNOT_MANAGE} />
       ) : query.isError && query.data === undefined ? (
         <LoadFailure message="Couldn't load invitations." onRetry={() => void query.refetch()} />
       ) : items.length === 0 ? (
@@ -323,6 +374,7 @@ function InvitesBlock({ groupId }: { groupId: number }) {
               groupId={groupId}
               item={item}
               onPressed={pressed}
+              onRoleLost={onRoleLost}
               onRevoked={(name) => {
                 setInvited((prev) => new Set([...prev].filter((id) => id !== item.id)));
                 setDone(`Invitation to ${name} withdrawn.`);
@@ -331,16 +383,16 @@ function InvitesBlock({ groupId }: { groupId: number }) {
           ))}
         </ul>
       )}
-      {query.isRefetchError && !denied && (
+      {query.isRefetchError && (
         <LoadFailure
           message="Couldn't refresh this list. It may be out of date."
           onRetry={() => void query.refetch()}
         />
       )}
       <MoreButton
-        hasNextPage={query.hasNextPage && !denied}
+        hasNextPage={query.hasNextPage}
         isFetchingNextPage={query.isFetchingNextPage}
-        failed={query.isFetchNextPageError && !denied}
+        failed={query.isFetchNextPageError}
         onMore={() => void query.fetchNextPage()}
         failure="Couldn't load more invitations."
       />
@@ -356,8 +408,8 @@ function InvitePicker({
   invited,
   done,
   onInvited,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   /** Who was invited from here and not withdrawn since, by user id. */
   invited: ReadonlySet<number>;
   /** The last invitation sent or withdrawn, spoken to screen readers. */
@@ -417,6 +469,7 @@ function InvitePicker({
                 name={displayName(m.name, m.handle)}
                 avatarUrl={m.crest.image_url}
                 invited={invited.has(m.id)}
+                onRoleLost={onRoleLost}
                 onInvited={(name) => onInvited(m.id, name)}
               />
             ))}
@@ -434,8 +487,8 @@ function InviteCandidateRow({
   avatarUrl,
   invited,
   onInvited,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   userId: number;
   handle: string;
   name: string;
@@ -444,7 +497,12 @@ function InviteCandidateRow({
   onInvited: (name: string) => void;
 }) {
   // On the hook, not on mutate() (see JoinRequestRow).
-  const invite = useInviteToGroupMutation({ onSuccess: () => onInvited(name) });
+  const invite = useInviteToGroupMutation({
+    onSuccess: () => onInvited(name),
+    onError: (err) => {
+      if (isRoleLost(err, "invite")) onRoleLost();
+    },
+  });
   return (
     <li className={ROW}>
       <PersonCell handle={handle} name={name} avatarUrl={avatarUrl} meta={`@${handle}`} />
@@ -475,15 +533,20 @@ function OutstandingInviteRow({
   item,
   onPressed,
   onRevoked,
-}: {
-  groupId: number;
+  onRoleLost,
+}: BlockProps & {
   item: GroupOutstandingInviteItem;
   onPressed: (userId: number) => void;
   onRevoked: (name: string) => void;
 }) {
   const name = displayName(item.display_name, item.handle);
   // On the hook, not on mutate() (see JoinRequestRow).
-  const revoke = useRevokeGroupInviteMutation({ onSuccess: () => onRevoked(name) });
+  const revoke = useRevokeGroupInviteMutation({
+    onSuccess: () => onRevoked(name),
+    onError: (err) => {
+      if (isRoleLost(err, "revoke")) onRoleLost();
+    },
+  });
   return (
     <li tabIndex={-1} className={ROW}>
       <PersonCell handle={item.handle} name={name} avatarUrl={item.avatar_url} meta={`Invited ${formatRelativeTime(item.invited_at)}`} />
