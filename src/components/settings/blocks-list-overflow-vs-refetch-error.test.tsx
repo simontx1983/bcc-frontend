@@ -15,6 +15,9 @@ vi.mock("@/lib/env", () => ({
 
 const { BccApiError } = await import("@/lib/api/types");
 
+/** Page 2 fails to load at all, with this error. */
+const firstLoad: { error: InstanceType<typeof BccApiError> | null } = { error: null };
+
 const row = { user_id: 1, handle: "user1", display_name: "User 1", avatar_url: "" };
 
 vi.mock("@/hooks/useBlocks", () => ({
@@ -26,6 +29,13 @@ vi.mock("@/hooks/useBlocks", () => ({
         isLoadingError: false, isRefetchError: false,
         error: null, refetch: vi.fn(),
         data: { items: [row], pagination },
+      };
+    }
+    if (firstLoad.error !== null) {
+      return {
+        isPending: false, isError: true, isSuccess: false,
+        isLoadingError: true, isRefetchError: false,
+        error: firstLoad.error, refetch: vi.fn(), data: undefined,
       };
     }
     // Page 2: data on hand is empty and the latest refresh failed.
@@ -45,7 +55,32 @@ import { BlocksList } from "@/components/settings/BlocksList";
 // jsdom has no scrolling.
 Element.prototype.scrollIntoView = vi.fn();
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  firstLoad.error = null;
+});
+
+describe("BlocksList — page 2 doesn't load", () => {
+  const openPage2 = (code: string, status: number) => {
+    firstLoad.error = new BccApiError(code, "raw", status, null);
+    render(<BlocksList />);
+    fireEvent.click(screen.getByRole("button", { name: /NEXT/ }));
+  };
+  const pager = () => screen.queryByRole("navigation", { name: "Pagination" });
+
+  it("keeps the page buttons when it may be asked again", () => {
+    openPage2("bcc_unavailable", 503);
+    expect(pager()).toHaveTextContent("PAGE 2 / 2");
+  });
+
+  it("a refusal shows no page buttons and no total", () => {
+    openPage2("bcc_permission_denied", 403);
+    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+    expect(pager()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/TOTAL|PAGE \d/);
+    expect(screen.queryByText("User 1")).toBeNull();
+  });
+});
 
 describe("BlocksList — overflow guard vs a failed page-N refresh", () => {
   it("shows the failure on an empty page whose refresh failed, not the skeleton or the empty state", () => {

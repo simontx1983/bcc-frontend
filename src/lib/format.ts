@@ -22,15 +22,18 @@ export function formatWaitDuration(seconds: number): string {
 }
 
 /**
- * A server timestamp in epoch milliseconds, NaN when unreadable. The
- * server sends ISO 8601 ("2026-05-15T12:34:56Z") or a MySQL datetime
+ * A server timestamp as ISO 8601, for a `<time dateTime>`. The server sends
+ * ISO 8601 ("2026-05-15T12:34:56Z") or a MySQL datetime
  * ("2026-05-15 12:34:56"); both are UTC, but the second doesn't say so,
  * and `Date.parse` alone takes it for the reader's own time zone.
  */
+export function serverTimeToIso(input: string): string {
+  return /^\d{4}-\d\d-\d\d \d\d:/.test(input) && !input.endsWith("Z") ? input.replace(" ", "T") + "Z" : input;
+}
+
+/** A server timestamp in epoch milliseconds, NaN when unreadable. */
 export function parseServerTime(input: string): number {
-  return Date.parse(
-    input.includes("T") || input.includes("Z") ? input : input.replace(" ", "T") + "Z",
-  );
+  return Date.parse(serverTimeToIso(input));
 }
 
 /**
@@ -79,10 +82,13 @@ export function formatAbsoluteDateTime(input: string): string {
   });
 }
 
-/** Format an ISO timestamp as "Mmm d, yyyy" in the viewer's locale. */
-export function formatShortDate(iso: string): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return iso;
+/**
+ * Format a server timestamp as "Mmm d, yyyy" in the viewer's locale. Reads
+ * both shapes `parseServerTime` does; unparseable input comes back as it is.
+ */
+export function formatShortDate(input: string): string {
+  const t = parseServerTime(input);
+  if (Number.isNaN(t)) return input;
   return new Date(t).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
