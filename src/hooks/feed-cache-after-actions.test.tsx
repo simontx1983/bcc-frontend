@@ -116,6 +116,7 @@ import {
 } from "@/hooks/useCreatePost";
 import { useDeletePostMutation } from "@/hooks/useDeletePost";
 import {
+  FEED_ITEM_QUERY_KEY,
   FEED_QUERY_KEY_ROOT,
   HOT_FEED_PEEK_QUERY_KEY,
   HOT_FEED_QUERY_KEY,
@@ -345,6 +346,21 @@ describe.each([
     await act(async () => answer({ pages: [{ ...feedPage(["f1"]), items: [{ ...makeItem("f1"), comment_count: 99 }] }], pageParams: [null] }));
     expect(itemIn(qc, key, "f1")).toEqual(shown);
   });
+});
+
+it("a Stoke on the post's own page isn't undone by an older read that answers later", async () => {
+  const qc = newClient();
+  const key = FEED_ITEM_QUERY_KEY("f1");
+  qc.setQueryData(key, makeItem("f1"));
+  let answer!: (item: FeedItem) => void;
+  void qc.prefetchQuery({
+    queryKey: key,
+    queryFn: () => new Promise<FeedItem>((resolve) => (answer = resolve)),
+  });
+  await waitFor(() => expect(answer).toBeTypeOf("function"));
+  await runMutation(qc, () => useStokeMutation(), "f1");
+  await act(async () => answer(makeItem("f1")));
+  expect(qc.getQueryData<FeedItem>(key)?.reactions).toEqual(reactions(true));
 });
 
 // ─────────────────────────────────────────────────────────────────────

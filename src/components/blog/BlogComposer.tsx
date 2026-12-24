@@ -201,7 +201,8 @@ export function BlogComposer({
     body.trim() === "" && "the text",
   ].filter((part) => part !== false);
 
-  const canSubmit = !submitting && !picturePending && missing.length === 0;
+  const locked = picturePending || missing.length > 0;
+  const canSubmit = !submitting && !locked;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -366,7 +367,7 @@ export function BlogComposer({
         <button
           type="submit"
           aria-disabled={!canSubmit}
-          aria-describedby={canSubmit ? undefined : lockReasonId}
+          aria-describedby={locked ? lockReasonId : undefined}
           className={
             "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
             (canSubmit
@@ -384,7 +385,7 @@ export function BlogComposer({
         </button>
       </div>
 
-      {!canSubmit && !submitting && (
+      {locked && (
         <div id={lockReasonId} className="-mt-2 flex flex-col gap-1 text-[12px] text-bcc-text-secondary sm:text-right">
           {missing.length > 0 && <p>Still missing: {missing.join(", ")}.</p>}
           {picturePending && (
