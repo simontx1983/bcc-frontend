@@ -2,6 +2,8 @@
  * Typed wrappers for the §D6 blog surfaces.
  *
  * Read paths:
+ *   - GET /articles — published articles from every member, newest first.
+ *     Read on the server (/articles), so it takes the token explicitly
  *   - GET /users/:handle/blog — paginated blog tab feed (FeedItem rows
  *     with full_text hydrated, unlike the Floor)
  *   - GET /blog/chain-options — picker source for the composer's
@@ -13,13 +15,37 @@
  *     UpdateBlogRequest)
  */
 
-import { bccFetchAsClient } from "@/lib/api/client";
+import type { ArticlesQuery, ArticlesResponse } from "@/lib/api/article-types";
+import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import type {
   BlogChainOptionsResponse,
   BlogCoverImageUploadResponse,
   BlogEditViewModel,
   FeedResponse,
 } from "@/lib/api/types";
+
+/**
+ * GET /articles — one page of every member's articles. Server-safe.
+ *
+ * A signed-out read (no token) is shared for `revalidate` seconds. A
+ * signed-in read leaves out the members this viewer blocked, so it is
+ * theirs alone: it carries the token and is never given to the shared copy.
+ *
+ * 400 when the cursor isn't one the server issued.
+ */
+export function getArticles(
+  { cursor, limit }: ArticlesQuery,
+  token: string | null,
+  revalidate: number,
+): Promise<ArticlesResponse> {
+  const search = new URLSearchParams();
+  if (cursor !== null) search.set("cursor", cursor);
+  search.set("limit", String(limit));
+  return bccFetch<ArticlesResponse>(
+    `articles?${search.toString()}`,
+    token === null ? { method: "GET", token, revalidate } : { method: "GET", token },
+  );
+}
 
 interface GetUserBlogParams {
   handle: string;

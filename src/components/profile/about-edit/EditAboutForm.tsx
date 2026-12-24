@@ -4,7 +4,7 @@
  * EditAboutForm — the Edit About cards (Figma "Handoff v1", dev notes
  * 39–41), in the About page's order: YOUR BIO, VERIFICATIONS, HALLS,
  * OPERATOR / PROJECTS (the groups; GROUPS on an untyped backend), PAGES YOU
- * RUN, BLOGS, REVIEWS. Each card but HALLS carries a SHOW ON PROFILE pill
+ * RUN, ARTICLES, REVIEWS. Each card but HALLS carries a SHOW ON PROFILE pill
  * bound to one `/me/profile-prefs` field (absent on the wire = shown). A
  * card that gates an About card has that card's title, so a switch is
  * always next to the name of what it hides.
@@ -365,18 +365,24 @@ export function EditAboutForm({
         </EditSectionCard>
 
         <EditSectionCard
-          label="Blogs"
+          label="Articles"
           count={blogTotal}
           testId="edit-card-blogs"
           toggle={toggleFor("show_blogs_on_profile")}
         >
-          <p className={NOTE_CLASS}>Your latest 2 blogs show on your About page.</p>
+          <p className={NOTE_CLASS}>Your latest 2 articles show on your About page.</p>
+          {/* Beside the switch, because it reaches past the profile (project
+              owner, 2026-12-22). */}
+          <p className={`${NOTE_CLASS} mt-2`}>
+            When this is off, your articles don&apos;t appear on your profile, on the Articles page
+            or in Google. Someone with a link sees only the title and the summary.
+          </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-6">
             <Link href={BLOG_HREF} className={ACTION_LINK_CLASS}>
-              + Write a blog
+              + Write an article
             </Link>
             <Link href={BLOG_HREF} className={ACTION_LINK_CLASS}>
-              Manage blogs <span aria-hidden className="ml-1">→</span>
+              Manage articles <span aria-hidden className="ml-1">→</span>
             </Link>
           </div>
         </EditSectionCard>

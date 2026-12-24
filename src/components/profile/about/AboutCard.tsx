@@ -45,7 +45,7 @@ export function AboutCard({
   );
 }
 
-/** "SEE ALL N BLOGS →" — a ≥44px mono link at the foot of a card. */
+/** "SEE ALL N ARTICLES →" — a ≥44px mono link at the foot of a card. */
 export function AboutSeeAll({ href, children }: { href: Route; children: ReactNode }) {
   return (
     <Link

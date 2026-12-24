@@ -17,10 +17,12 @@ import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
+import { ArticleLabels } from "@/components/blog/ArticleLabels";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { isWpMediaUrl } from "@/lib/media";
 import { readString } from "@/components/feed/postBody";
 import { reviewGradeTone } from "@/components/feed/review-grade-tones";
+import { readBlogChainTags } from "@/lib/blog/article-body";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
 import type { FeedItem } from "@/lib/api/types";
 
@@ -92,7 +94,7 @@ export function ReviewBody({ body }: { body: Record<string, unknown> }) {
 // ─────────────────────────────────────────────────────────────────────
 // Blog excerpt variant — Floor context. Server hydrates body.excerpt
 // only (full_text is null on Floor). The "Read full post" affordance
-// links to the author's blog tab; deep-linking to the individual post
+// links to the author's Articles tab; deep-linking to the individual post
 // is V1.5 work.
 // ─────────────────────────────────────────────────────────────────────
 
@@ -100,15 +102,6 @@ interface BlogExcerptBodyProps {
   body: Record<string, unknown>;
   authorHandle: string;
 }
-
-const FEED_CATEGORY_LABELS: Record<string, string> = {
-  news:     "News",
-  analysis: "Analysis",
-  guide:    "Guide",
-  opinion:  "Opinion",
-  tools:    "Tools",
-  events:   "Events",
-};
 
 export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
   const title    = readString(body, "title") ?? "";
@@ -123,28 +116,7 @@ export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-2 break-words">
-      {(category !== null || chainTags.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {category !== null && (
-            <span className="bcc-mono rounded-full border border-safety/40 bg-safety/10 px-2 py-1 text-[10px] tracking-[0.18em] text-bcc-text-safety">
-              {(FEED_CATEGORY_LABELS[category] ?? category).toUpperCase()}
-            </span>
-          )}
-          {chainTags.map((c) => (
-            <span
-              key={c.slug}
-              className="bcc-mono inline-flex items-center gap-1 border bg-[var(--bcc-surface-active)] px-2 py-1 text-[10px] tracking-[0.18em]"
-              style={
-                c.color !== null
-                  ? { borderColor: c.color, color: c.color }
-                  : { borderColor: "var(--bcc-border)", color: "var(--bcc-text-secondary)" }
-              }
-            >
-              {c.name.toUpperCase()}
-            </span>
-          ))}
-        </div>
-      )}
+      <ArticleLabels category={category} chainTags={chainTags} />
       {title !== "" && (
         <h3 className="bcc-stencil text-lg text-[var(--bcc-text)] leading-tight sm:text-xl">
           {title}
@@ -163,24 +135,6 @@ export function BlogExcerptBody({ body, authorHandle }: BlogExcerptBodyProps) {
       )}
     </div>
   );
-}
-
-function readBlogChainTags(
-  body: Record<string, unknown>
-): Array<{ slug: string; name: string; color: string | null }> {
-  const raw = body["chain_tags"];
-  if (!Array.isArray(raw)) return [];
-  const out: Array<{ slug: string; name: string; color: string | null }> = [];
-  for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue;
-    const obj = item as Record<string, unknown>;
-    const slug = typeof obj["slug"] === "string" ? obj["slug"] : "";
-    if (slug === "") continue;
-    const name = typeof obj["name"] === "string" ? obj["name"] : slug;
-    const color = typeof obj["color"] === "string" && obj["color"] !== "" ? obj["color"] : null;
-    out.push({ slug, name, color });
-  }
-  return out;
 }
 
 // ─────────────────────────────────────────────────────────────────────

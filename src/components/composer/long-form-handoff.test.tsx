@@ -89,7 +89,7 @@ const COVER = {
   height: 900,
 };
 
-const OFFER_NAME = /turn it into a blog post/i;
+const OFFER_NAME = /turn it into an article/i;
 const over = "x".repeat(STATUS_POST_MAX_LENGTH + 1);
 const atCap = "x".repeat(STATUS_POST_MAX_LENGTH);
 
@@ -232,7 +232,7 @@ describe("moving the post", () => {
     const offer = screen.getByRole("button", { name: OFFER_NAME });
     fireEvent.click(offer);
     fireEvent.click(offer);
-    const busy = await screen.findByRole("button", { name: /moving to a blog post/i });
+    const busy = await screen.findByRole("button", { name: /moving to an article/i });
     expect(busy).toBeDisabled();
     expect(busy).toHaveAttribute("aria-busy", "true");
     expect(uploadBlogCoverImage).toHaveBeenCalledTimes(1);
