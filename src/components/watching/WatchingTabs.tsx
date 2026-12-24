@@ -160,7 +160,7 @@ export function WatchingTabs({ handle }: WatchingTabsProps) {
           <h1 className="bcc-stencil mt-2 text-bcc-text text-5xl md:text-6xl">
             {FOLLOW_COPY.state}
           </h1>
-          <p className="mt-4 max-w-2xl font-serif text-xl text-bcc-text-secondary">
+          <p className="mt-3 max-w-2xl font-serif text-base text-bcc-text-secondary sm:mt-4 sm:text-xl">
             Who you watch, and who watches you.
           </p>
         </header>
