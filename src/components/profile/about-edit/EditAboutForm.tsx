@@ -67,7 +67,7 @@ import { useUpdateBio } from "@/hooks/useUpdateProfile";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { humanizeCode } from "@/lib/api/errors";
 import { pluralize } from "@/lib/format";
-import type { PatchProfilePrefsBody } from "@/lib/api/profile-prefs-endpoints";
+import type { PatchProfilePrefsBody, ProfilePrefs } from "@/lib/api/profile-prefs-endpoints";
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
 import {
   hasAboutEdits,
@@ -135,8 +135,8 @@ export function EditAboutForm({
   const { overrides, bioDraft } = staged;
   const [cameBack, setCameBack] = useState(false);
   const restoredFor = useRef<string | null>(null);
-  /** Edits that came back and are not compared with the server's settings yet. */
-  const [toCompare, setToCompare] = useState(false);
+  /** The settings the edits were last compared with (see below). */
+  const [comparedWith, setComparedWith] = useState<ProfilePrefs | undefined>(undefined);
   useEffect(() => {
     const before = restoredFor.current;
     if (scope === null || before === scope) return;
@@ -146,7 +146,7 @@ export function EditAboutForm({
     // Another account's edits never stay on the page.
     setStaged(kept ?? NO_ABOUT_EDITS);
     setCameBack(kept !== null);
-    setToCompare(kept !== null);
+    setComparedWith(undefined);
   }, [scope]);
   const [savedBio, setSavedBio] = useState<string | null>(null);
 
@@ -189,11 +189,13 @@ export function EditAboutForm({
     if (!hasAboutEdits(changes)) setCameBack(false);
   };
 
-  // The same for edits that came back: one that was made elsewhere in the
-  // meantime is no longer an edit. Once, when the settings have been read.
+  // The same whenever the settings have been read: an edit that was made
+  // elsewhere in the meantime, or that only differed from an old copy, is no
+  // longer an edit.
   useEffect(() => {
-    if (!toCompare || prefs === undefined || prefsQuery.isFetching || saving) return;
-    setToCompare(false);
+    if (!hasAboutEdits(staged) || prefs === undefined || prefsQuery.isFetching || saving) return;
+    if (comparedWith === prefs) return;
+    setComparedWith(prefs);
     stage(staged);
   });
 

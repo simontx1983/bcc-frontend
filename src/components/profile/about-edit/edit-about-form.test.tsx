@@ -102,7 +102,7 @@ afterEach(() => {
   client.clear();
 });
 
-function renderForm(prefs: Record<string, unknown> = BASE_PREFS, groupsTyped = true, bio = "Original bio") {
+function renderForm(prefs: object = BASE_PREFS, groupsTyped = true, bio = "Original bio") {
   api.getProfilePrefs.mockResolvedValue(prefs);
   return render(
     <QueryClientProvider client={client}>
@@ -454,6 +454,46 @@ describe("leaving with unsaved edits", () => {
       ),
     );
     again.unmount();
+  });
+
+  it("a switch turned on an old copy, while the settings are read again, is no edit afterwards", async () => {
+    const hidden = { ...BASE_PREFS, show_reviews_on_profile: false };
+    client.setQueryData(["bcc", "me", "profile-prefs"], hidden);
+    await client.invalidateQueries({ refetchType: "none" });
+    let answer: (v: object) => void = () => {};
+    const first = renderForm(new Promise<object>((resolve) => (answer = resolve)));
+    expect(pill(first.container, "reviews you wrote")).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(pill(first.container, "reviews you wrote"));
+    expect(window.sessionStorage).toHaveLength(1);
+    answer({ ...BASE_PREFS, show_reviews_on_profile: true });
+    await waitFor(() => expect(window.sessionStorage).toHaveLength(0));
+    expect(pill(first.container, "reviews you wrote")).toHaveAttribute("aria-checked", "true");
+    first.unmount();
+
+    // Hidden under Privacy, and then something else is saved here.
+    const { container } = await comeBackTo(hidden);
+    expect(pill(container, "reviews you wrote")).toHaveAttribute("aria-checked", "false");
+    type(container, "A new bio");
+    expect(container).not.toHaveTextContent(BACK);
+    fireEvent.click(saveButton(container));
+    await waitFor(() => expect(api.patchProfile).toHaveBeenCalledWith({ bio: "A new bio" }));
+    expect(api.patchProfilePrefs).not.toHaveBeenCalled();
+  });
+
+  it("a switch that still differs after such a read stays an edit", async () => {
+    client.setQueryData(["bcc", "me", "profile-prefs"], BASE_PREFS);
+    await client.invalidateQueries({ refetchType: "none" });
+    let answer: (v: object) => void = () => {};
+    const { container } = renderForm(new Promise<object>((resolve) => (answer = resolve)));
+    fireEvent.click(pill(container, "reviews you wrote"));
+    fireEvent.click(pill(container, "Articles"));
+    answer({ ...BASE_PREFS, show_blogs_on_profile: false });
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem("bcc.about.edits::7")).toBe(
+        JSON.stringify({ overrides: { show_reviews_on_profile: false }, bioDraft: null }),
+      ),
+    );
+    expect(saveButton(container)).toBeEnabled();
   });
 
   it("text typed before the settings have loaded doesn't drop a switch that came back", async () => {
