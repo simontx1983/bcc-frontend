@@ -41,6 +41,10 @@ const PAST_THE_LIMIT = 11_000;
 
 /** The server's list, newest first; a page is two posts from the cursor on. */
 let server: string[];
+/** Posts the server leaves out for this viewer after it has cut the page. */
+let hidden: Set<string>;
+/** Set by a test: a further page's answer never comes. */
+let pagesHang: boolean;
 /** Set by a test: the first page's answer waits for this. */
 let held: Promise<void> | null;
 let queryClient: QueryClient;
@@ -64,22 +68,27 @@ const furtherReads = () => request.mock.calls.filter(([path]) => String(path).in
 /** As useCreatePost does after a post in a group. */
 async function publishOwnPost() {
   let release!: () => void;
-  let refuse!: () => void;
+  let refuse!: (code: string, status: number) => void;
   held = new Promise((resolve, reject) => {
     release = resolve;
-    refuse = () => reject(new BccApiError("bcc_invalid_request", "no", 400, null));
+    refuse = (code, status) => reject(new BccApiError(code, "no", status, null));
   });
   server = ["mine", ...server];
   request.mockClear();
   act(() => void queryClient.invalidateQueries({ queryKey: ["groups", "feed", 7] }));
   await settle();
-  return { release: () => act(async () => release()), refuse: () => act(async () => refuse()) };
+  return {
+    release: () => act(async () => release()),
+    refuse: (code = "bcc_invalid_request", status = 400) => act(async () => refuse(code, status)),
+  };
 }
 
 beforeEach(async () => {
   vi.useFakeTimers();
   nav.ranked = false;
   server = ["a", "b", "c", "d", "e", "f"];
+  hidden = new Set();
+  pagesHang = false;
   held = null;
   queryClient = createQueryClient();
   request.mockReset();
@@ -89,8 +98,9 @@ beforeEach(async () => {
     const items = server.slice(from, from + 2);
     const more = from + 2 < server.length;
     if (cursor === null && held !== null) await held;
+    if (cursor !== null && pagesHang) await new Promise(() => {});
     return {
-      items: items.map((id) => ({ id })),
+      items: items.filter((id) => !hidden.has(id)).map((id) => ({ id })),
       pagination: { next_cursor: more ? items[1] : null, has_more: more },
     };
   });
@@ -169,6 +179,32 @@ describe("Load more on a group's wall while the wall is being refreshed", () => 
     expect(request).toHaveBeenCalledTimes(1);
     expect(rows()).toEqual(["a", "b", "c", "d"]);
   });
+});
+
+it("a refresh the server refuses for good: no further page is asked for", async () => {
+  render(wall());
+  await settle();
+  const refresh = await publishOwnPost();
+  fireEvent.click(loadMore());
+  await settle();
+  await refresh.refuse("bcc_permission_denied", 403);
+  await settle();
+  expect(furtherReads()).toBe(0);
+  expect(screen.getByText("You can’t read this group’s feed.")).toBeInTheDocument();
+});
+
+it("a wall whose posts are all left out: the page it asks for by itself waits, so the first own post arrives", async () => {
+  server = Array.from({ length: 20 }, (_, n) => `hidden-${n}`);
+  hidden = new Set(server);
+  pagesHang = true;
+  render(wall());
+  await settle();
+  expect(furtherReads()).toBe(1);
+  const refresh = await publishOwnPost();
+  expect(furtherReads()).toBe(0);
+  await refresh.release();
+  await settle();
+  expect(rows()).toEqual(["mine"]);
 });
 
 it("a page that waits on MAIN is not loaded on RANKED", async () => {
