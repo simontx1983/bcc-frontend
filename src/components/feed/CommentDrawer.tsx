@@ -1614,6 +1614,9 @@ function CommentComposer({
   const [draft, setDraft] = useState("");
   const [expanded, setExpanded] = useState(false);
   const createMut = useCreateCommentMutation();
+  // Not made from the post's id: the photo view can be open over the post's
+  // own page, and then there are two fields for one post.
+  const fieldId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1852,7 +1855,7 @@ function CommentComposer({
     >
       {/* F-264: the field's name follows the reply target, as its
           placeholder does; a placeholder alone isn't a reliable name. */}
-      <label className="sr-only" htmlFor={`comment-${feedId}`}>
+      <label className="sr-only" htmlFor={fieldId}>
         {replyTarget !== null ? `Reply to @${replyTarget.handle}` : "Write a comment"}
       </label>
       <p aria-live="assertive" aria-atomic="true" className="sr-only">
@@ -1911,7 +1914,7 @@ function CommentComposer({
               text, and read when it names a media-only draft. */}
           <div className="relative w-full flex-1">
             <textarea
-              id={`comment-${feedId}`}
+              id={fieldId}
               ref={textareaRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
