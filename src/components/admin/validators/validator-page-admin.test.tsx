@@ -321,6 +321,16 @@ it("says how revoking and cancelling differ: only in what the history shows", as
   expect(within(section).getByText(/by mistake.*removes the owner too.*“cancelled”/i)).toBeInTheDocument();
 });
 
+it("without a chain name, the last window leaves the brackets out", async () => {
+  const known = rel({ state: "staff_verified", owner: staffOwner() });
+  api.getPage.mockResolvedValue({ ...known, page: { ...known.page, chain: { slug: "", name: "" } } });
+  renderPage();
+  await openRevoke();
+  expect(
+    await screen.findByRole("dialog", { name: "Revoke @ada as the owner of Figment" }),
+  ).toBeInTheDocument();
+});
+
 describe("Owner panel — the four states", () => {
   it("no owner: the link form", async () => {
     api.getPage.mockResolvedValue(rel());
@@ -421,9 +431,9 @@ describe("Link an owner — the full flow", () => {
     press(screen.getByRole("button", { name: "Link owner" }));
     // The last window names the member and the page: a wrong pick shows there.
     expect(
-      await screen.findByRole("dialog", { name: "Link @lin as the owner of Figment" }),
+      await screen.findByRole("dialog", { name: "Link @lin as the owner of Figment (Cosmos Hub)" }),
     ).toBeInTheDocument();
-    expect(within(dialog()).getByText("Link @lin as the owner of Figment")).toHaveClass("pr-12");
+    expect(within(dialog()).getByText("Link @lin as the owner of Figment (Cosmos Hub)")).toHaveClass("pr-12");
     expect(screen.getByLabelText("CURRENT PASSWORD")).toHaveFocus();
 
     await passPassword();
@@ -581,7 +591,7 @@ async function openStaffRevokeDialog() {
   api.getPage.mockResolvedValue(rel({ state: "staff_verified", owner: staffOwner() }));
   const view = renderPage();
   await openRevoke();
-  await screen.findByRole("dialog", { name: "Revoke @ada as the owner of Figment" });
+  await screen.findByRole("dialog", { name: "Revoke @ada as the owner of Figment (Cosmos Hub)" });
   return view;
 }
 
@@ -799,7 +809,7 @@ describe("Cancel this link", () => {
     api.start.mockResolvedValue(stepUpStarted());
     press(within(section).getByRole("button", { name: "Cancel this link" }));
     expect(
-      await screen.findByRole("dialog", { name: "Cancel the link of @ada to Figment" }),
+      await screen.findByRole("dialog", { name: "Cancel the link of @ada to Figment (Cosmos Hub)" }),
     ).toBeInTheDocument();
     await passPassword();
     expect(api.start).toHaveBeenCalledWith(PAGE_ID, {

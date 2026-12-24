@@ -73,11 +73,11 @@ function isEvidenceUrl(value: string): boolean {
 
 export interface LinkOwnerFormProps {
   pageId: number;
-  pageTitle: string;
+  pageName: string;
   onNotice: (notice: OwnerPanelNotice | null) => void;
 }
 
-export function LinkOwnerForm({ pageId, pageTitle, onNotice }: LinkOwnerFormProps) {
+export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps) {
   const [user, setUser] = useState<AdminUserRef | null>(null);
   const [evidenceType, setEvidenceType] = useState<ValidatorEvidenceType | "">("");
   const [note, setNote] = useState("");
@@ -290,7 +290,7 @@ export function LinkOwnerForm({ pageId, pageTitle, onNotice }: LinkOwnerFormProp
           pageId={pageId}
           action="link_owner"
           targetUserId={user.user_id}
-          title={`Link @${user.handle} as the owner of ${pageTitle}`}
+          title={`Link @${user.handle} as the owner of ${pageName}`}
           write={{
             isPending: link.isPending,
             reset: link.reset,

@@ -326,6 +326,14 @@ describe("Validator Directory — the filters stay in the address", () => {
     await screen.findByRole("heading", { name: "Validator 1" });
     expect(paramsOf(0)).toEqual({ limit: 25 });
 
+    // The longest word the server takes is sent, one letter more is not.
+    act(() => arriveAt(`${PATH}?q=${"a".repeat(200)}`));
+    await waitFor(() => expect(lastParams()).toEqual({ limit: 25, q: "a".repeat(200) }));
+    act(() => arriveAt(`${PATH}?q=${"b".repeat(201)}`));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(getDir.mock.calls.some(([p]) => String(p.q ?? "").startsWith("b"))).toBe(false);
+    expect(box()).toHaveAttribute("maxlength", "200");
+
     act(() => arriveAt(`${PATH}?chain=old-chain`));
     await waitFor(() => expect(lastParams()).toEqual({ limit: 25, chain: "old-chain" }));
     expect(screen.getAllByRole("tab").map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);

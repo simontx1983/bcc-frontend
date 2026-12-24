@@ -80,14 +80,18 @@ const SUBJECT = "The validator directory";
 /** Tab key for "no chain filter". `*` is never a chain slug. */
 const ALL_CHAINS = "*";
 
+/** The longest search word the server takes. */
+const MAX_Q = 200;
+
 /** The filters in the address. A value the server would refuse is no filter. */
 function filtersFrom(params: Pick<URLSearchParams, "get">): AdminValidatorDirectoryFilters {
   const chain = params.get("chain") ?? "";
   const state = params.get("state");
+  const q = (params.get("q") ?? "").trim();
   return {
     chain: /^[a-z0-9-]{1,100}$/.test(chain) ? chain : null,
     state: STATE_ORDER.find((known) => known === state) ?? null,
-    q: (params.get("q") ?? "").trim(),
+    q: q.length <= MAX_Q ? q : "",
   };
 }
 
@@ -344,6 +348,7 @@ export function ValidatorDirectory() {
               id={searchId}
               type="search"
               value={qDraft}
+              maxLength={MAX_Q}
               onChange={(e) => setQDraft(e.target.value)}
               placeholder="Search validator pages…"
               className="bcc-mono min-h-[44px] w-full bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none ring-1 ring-bcc-input-border focus:ring-2 focus:ring-bcc-accent"
