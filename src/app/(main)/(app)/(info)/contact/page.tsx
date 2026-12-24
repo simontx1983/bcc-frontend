@@ -67,8 +67,8 @@ const TOPICS: ReadonlyArray<{ title: string; body: React.ReactNode }> = [
     title: "A post or a member",
     body: (
       <>
-        Use Report on the post or on the member&rsquo;s profile, so our team sees exactly what you
-        mean.
+        Sign in, then use Report on the post or on the member&rsquo;s profile, so our team sees
+        exactly what you mean. Can&rsquo;t use Report? Write to us with a link.
       </>
     ),
   },

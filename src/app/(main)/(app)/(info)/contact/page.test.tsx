@@ -8,6 +8,7 @@ vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.
 vi.mock("@/components/seo/StructuredData", () => ({ StructuredData: () => null }));
 
 import MarketingLayout from "@/app/(main)/(marketing)/layout";
+import { ForValidators } from "@/components/landing/ForValidators";
 import { MENU_FOOT_LINKS } from "@/components/layout/nav-items";
 import { LEGAL } from "@/lib/legal/config";
 import WhoWeArePage from "../who-we-are/page";
@@ -49,7 +50,7 @@ describe("/contact", () => {
       "h3: Trouble signing in",
       "p: Forgot your password? Reset it here. Still stuck? Write to us from the email address on your account. Never send us your password.",
       "h3: A post or a member",
-      "p: Use Report on the post or on the member’s profile, so our team sees exactly what you mean.",
+      "p: Sign in, then use Report on the post or on the member’s profile, so our team sees exactly what you mean. Can’t use Report? Write to us with a link.",
       "h3: Your data or your account",
       "p: You can delete your account in Settings → Account. For any other privacy question, write to us.",
       "h3: A security problem",
@@ -72,6 +73,8 @@ describe("/contact", () => {
       ["See how it works", "/for-validators#by-hand"],
       ["Reset it here", "/forgot-password"],
     ]);
+    // The by-hand link has its target.
+    expect(renderToStaticMarkup(<ForValidators />)).toContain('id="by-hand"');
     expect(section.querySelector("a[target], button, details, form, [hidden], [aria-expanded]")).toBeNull();
   });
 
