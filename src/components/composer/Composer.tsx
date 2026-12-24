@@ -59,6 +59,7 @@ import { GifPicker } from "@/components/composer/GifPicker";
 import { LongFormOffer } from "@/components/composer/LongFormOffer";
 import { MentionPopover } from "@/components/composer/MentionPopover";
 import { PhotoPicker, REMOVE_AREA } from "@/components/composer/PhotoPicker";
+import { PostAudienceMenu, type PostAudienceOption } from "@/components/composer/PostAudienceMenu";
 import {
   COMPOSER_PROMPTS,
   MENTION_LISTBOX_ID,
@@ -212,9 +213,8 @@ export interface ComposerProps {
   groupScopeLabel?: string;
   /**
    * CL-FN06 — the group detail's `can_use_public_all`: may THIS viewer
-   * pick `visibility=public_all` here? `false` renders the PUBLIC
-   * option disabled with an explanatory tooltip (§N7 — gated actions
-   * stay visible). Absent/undefined = pre-CL-FN06 backend (no server
+   * pick `visibility=public_all` here? `false` locks the "Everyone"
+   * choice and says why (§N7 — gated actions stay visible). Absent/undefined = pre-CL-FN06 backend (no server
    * gate) → option stays enabled, matching that backend's behavior.
    * The server enforces authoritatively either way (403 reject).
    */
@@ -441,8 +441,8 @@ function capitalizeFirst(value: string): string {
   return value === "" ? value : value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-// §4.7.6 — group-post visibility options. Static copy only; the wire
-// value (`key`) is forwarded verbatim and the server owns enforcement.
+// §4.7.6 — who can see a group post. Static copy only; the wire value (`key`)
+// is forwarded verbatim and the server owns enforcement.
 const VISIBILITY_OPTIONS: ReadonlyArray<{
   key: GroupPostVisibility;
   label: string;
@@ -450,23 +450,38 @@ const VISIBILITY_OPTIONS: ReadonlyArray<{
 }> = [
   {
     key: "members_only",
-    label: "MEMBERS ONLY",
-    description: "Only group members can see this.",
+    label: "Members only",
+    description: "Only members of this community can see this.",
   },
   {
     key: "public_group",
-    label: "PUBLIC GROUP",
+    label: "Community page",
     // F-317 M-gr5: true in every group. Non-members read open and closed
     // groups' pages, but a secret group's page is members-only (§4.7.6),
     // so "anyone can see it" was false there.
-    description: "Anyone who can open the group page can see it.",
+    description: "Anyone who can open the community page can see it.",
   },
   {
     key: "public_all",
-    label: "PUBLIC",
-    description: "Shows in the group and the main feed.",
+    label: "Everyone",
+    description: "Shows in the community and in the main feed.",
   },
 ];
+
+/**
+ * CL-FN06 — `public_all` is server-gated per viewer. Only an explicit `false`
+ * locks it (§N7: visible but inert, with the reason); absent means a
+ * pre-CL-FN06 backend with no gate, so the choice stays open there.
+ */
+function audienceOptions(canUsePublicAll: boolean | undefined): PostAudienceOption<GroupPostVisibility>[] {
+  return VISIBILITY_OPTIONS.map((option) => ({
+    ...option,
+    lockedReason:
+      option.key === "public_all" && canUsePublicAll === false
+        ? "Only community leaders can post to the main feed from here."
+        : null,
+  }));
+}
 
 function InlineStatusComposer({
   viewerAvatarUrl,
@@ -763,7 +778,9 @@ function InlineStatusComposer({
               (expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")
             }
           >
-            <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+            {/* The clipping is for the opening movement; an open menu
+                (PostAudienceMenu) reaches past the card. */}
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden has-[[role=menu]]:overflow-visible">
             <label htmlFor="composer-status-content" className="sr-only">
               {placeholder}
             </label>
@@ -880,61 +897,15 @@ function InlineStatusComposer({
               </p>
             )}
 
-            {/*
-              §4.7.6 — group-post visibility selector. Only rendered for
-              group-scoped composers; the global composer has no group to
-              scope visibility against, so the field never surfaces (and is
-              never sent). Mirrors the ReviewForm grade-picker pattern.
-            */}
+            {/* §4.7.6 — only a group-scoped composer has this choice; the
+                global one has no group, so the field is never sent there. */}
             {groupId !== undefined && (
-              <fieldset className="flex flex-col gap-2">
-                <legend className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-text-secondary)]">
-                  VISIBILITY
-                </legend>
-                <div className="grid gap-2 md:grid-cols-3">
-                  {VISIBILITY_OPTIONS.map((opt) => {
-                    const active = visibility === opt.key;
-                    // CL-FN06 — `public_all` is server-gated per viewer.
-                    // Only an explicit `false` disables (§N7: visible but
-                    // inert + tooltip); absent means a pre-CL-FN06 backend
-                    // with no gate, so the option stays live there.
-                    const gated =
-                      opt.key === "public_all" && canUsePublicAll === false;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => setVisibility(opt.key)}
-                        disabled={gated}
-                        aria-pressed={active}
-                        title={
-                          gated
-                            ? "Only group leaders can post to the main feed from this group."
-                            : undefined
-                        }
-                        className={
-                          "rounded-bcc-md border px-3 py-3 text-left transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 " +
-                          (active
-                            ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)]"
-                            : "border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] " +
-                              (gated
-                                ? ""
-                                : "hover:border-[var(--bcc-border-strong)]"))
-                        }
-                      >
-                        <span className="bcc-stencil block text-[12px] tracking-[0.2em] text-[var(--bcc-text)]">
-                          {opt.label}
-                        </span>
-                        <span className="mt-1 block font-serif text-[13px] text-[var(--bcc-text-secondary)]">
-                          {gated
-                            ? "Only group leaders can post to the main feed from this group."
-                            : opt.description}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <PostAudienceMenu
+                options={audienceOptions(canUsePublicAll)}
+                value={visibility}
+                onChange={setVisibility}
+                disabled={isPending}
+              />
             )}
 
             <footer className="flex items-center justify-between gap-2 sm:gap-3">
