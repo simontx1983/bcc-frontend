@@ -81,7 +81,8 @@ export function AnalyticsConsentBanner() {
   const asking = isAnalyticsConfigured && consent === null;
   const scrolled = useScrolledOnThisPage(asking && isPhone && !onAuthPage, isSideways);
 
-  if (!asking || (isPhone && (onAuthPage || !scrolled))) return null;
+  // Not watched on the sign-in pages, so it never counts as scrolled there.
+  if (!asking || (isPhone && !scrolled)) return null;
 
   return (
     <BottomSlot>
