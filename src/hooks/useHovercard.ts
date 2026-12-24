@@ -19,14 +19,15 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 const OPEN_DELAY_MS = 300;
 const CLOSE_DELAY_MS = 150;
 const CARD_WIDTH = 288; // w-72
-const CARD_EST_HEIGHT = 320; // used to flip above near the viewport bottom
+// Room to keep free for a card with a bio, counts and both buttons. Only used
+// to pick a side: the card's real height changes when its profile arrives, so
+// no position may depend on it.
+const CARD_ROOM = 350;
 const GAP = 8;
 const MARGIN = 12;
 
-export interface HovercardCoords {
-  top: number;
-  left: number;
-}
+/** Fixed to the edge that touches the trigger, so the card grows away from it. */
+export type HovercardCoords = { left: number } & ({ top: number } | { bottom: number });
 
 export interface Hovercard {
   open: boolean;
@@ -47,12 +48,22 @@ function computePosition(rect: DOMRect): HovercardCoords {
   }
   if (left < MARGIN) left = MARGIN;
 
-  // Vertical: below the trigger; flip above if it would overflow the bottom.
-  let top = rect.bottom + GAP;
-  if (top + CARD_EST_HEIGHT > window.innerHeight - MARGIN) {
-    top = Math.max(MARGIN, rect.top - GAP - CARD_EST_HEIGHT);
-  }
-  return { top, left };
+  // Vertical: below the trigger, or above it when only there is room.
+  const below = { top: rect.bottom + GAP, left };
+  const above = { bottom: window.innerHeight - rect.top + GAP, left };
+  const roomBelow = window.innerHeight - MARGIN - below.top;
+  const roomAbove = rect.top - GAP - MARGIN;
+  if (roomBelow >= CARD_ROOM) return below;
+  if (roomAbove >= CARD_ROOM) return above;
+
+  // A low window has room for neither: stand beside the trigger. On top of it,
+  // the card would close by itself as soon as it moved from under the pointer.
+  const top = Math.max(MARGIN, Math.min(rect.top, window.innerHeight - MARGIN - CARD_ROOM));
+  const toTheLeft = rect.left - GAP - CARD_WIDTH;
+  if (toTheLeft >= MARGIN) return { top, left: toTheLeft };
+  const toTheRight = rect.right + GAP;
+  if (toTheRight + CARD_WIDTH <= window.innerWidth - MARGIN) return { top, left: toTheRight };
+  return roomAbove > roomBelow ? above : below;
 }
 
 export function useHovercard(): Hovercard {

@@ -442,6 +442,47 @@ describe("4. any other community", () => {
     expect(screen.getByRole("button", { name: "Join" }).closest("[data-header-actions]")).toBeNull();
   });
 
+  describe("the access chip says how to get in, so only to someone who isn't in", () => {
+    const chips = () => {
+      const row = screen.getByRole("heading", { level: 1 }).parentElement?.lastElementChild;
+      return row?.tagName === "DIV" ? Array.from(row.children, (chip) => chip.textContent) : null;
+    };
+    const show = (viewer_membership: GroupDetailResponse["viewer_membership"], over: Partial<GroupDetailResponse> = {}) =>
+      render(<GroupDetailShell group={group(communityCard([members], "user"), { privacy: "closed", viewer_membership, ...over })} />);
+    const joined = { is_member: true, joined_at: "2026-12-01T00:00:00Z", status: "member" } as const;
+
+    it.each([
+      ["signed out", null],
+      ["not a member", { is_member: false, joined_at: null, status: "none" }],
+      ["waiting for an answer", { is_member: false, joined_at: null, status: "requested" }],
+      ["invited", { is_member: false, joined_at: null, status: "invited" }],
+    ] as const)("%s: shown", (_who, membership) => {
+      show(membership);
+      expect(chips()).toEqual(["Request to join", "Akash"]);
+    });
+
+    it("a member: left out, the other chips and the Facts block stay", () => {
+      show(joined);
+      expect(chips()).toEqual(["Akash"]);
+      expect(within(screen.getByRole("region", { name: "Facts" })).getByText("Request to join")).toBeInTheDocument();
+    });
+
+    it("not a member of a community without a chain: shown on its own", () => {
+      show(null, { chain_tag: null });
+      expect(chips()).toEqual(["Request to join"]);
+    });
+
+    it("a member of a verified community without a chain: the verified chip stays", () => {
+      show(joined, { chain_tag: null, verification: { kind: "on_chain", label: "On-chain verified holders" } });
+      expect(chips()).toEqual(["On-chain verified holders"]);
+    });
+
+    it("a member, and nothing else to say: no empty row", () => {
+      show(joined, { chain_tag: null });
+      expect(chips()).toBeNull();
+    });
+  });
+
   it("a trust-gated group reads its gate, as the card back does", () => {
     render(<GroupDetailShell group={group(communityCard([members], "user"), { trust_min: 50 })} />);
     expect(screen.getAllByText("Trust 50+")).toHaveLength(2);

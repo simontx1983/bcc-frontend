@@ -37,9 +37,11 @@ export interface HistoryListProps {
   subject: string;
   /** Shown when the server answers with no entries. */
   empty: AdminEmptyStateProps;
+  /** Link each row's title to its page. Off on a page's own history. */
+  linkPages?: boolean;
 }
 
-export function HistoryList({ query, subject, empty }: HistoryListProps) {
+export function HistoryList({ query, subject, empty, linkPages = false }: HistoryListProps) {
   const { outcome, copyRef } = useEvidenceRefCopy<number>();
 
   let results: React.ReactNode;
@@ -68,7 +70,12 @@ export function HistoryList({ query, subject, empty }: HistoryListProps) {
         ) : (
           <ul className="flex flex-col gap-3">
             {items.map((item) => (
-              <HistoryRow key={item.id} item={item} onCopyRef={(ref) => copyRef(item.id, ref)} />
+              <HistoryRow
+                key={item.id}
+                item={item}
+                linkPage={linkPages}
+                onCopyRef={(ref) => copyRef(item.id, ref)}
+              />
             ))}
           </ul>
         )}

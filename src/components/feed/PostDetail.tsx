@@ -17,15 +17,16 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ArticleHeading, ArticleReading } from "@/components/blog/ArticleReading";
 import {
-  BlogExcerptBody,
   GifBody,
   PhotoBody,
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
 import { PageContextLine } from "@/components/feed/PageContextLine";
-import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
+import { POST_KIND_LABELS, deriveBodySummary, readString } from "@/components/feed/postBody";
 import { useFeedItem } from "@/hooks/useFeed";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
@@ -82,7 +83,24 @@ export function PostDetail({
   const isGif     = item.post_kind === "gif";
   const summary   = isReview || isBlog || isPhoto || isGif ? "" : deriveBodySummary(item);
 
+  // An article's own title is the page's heading; without one (an old
+  // article), the author's line stays it, as on every other post.
+  const titleIsHeading = isBlog && readString(item.body, "title") !== null;
+
   const groupVerification = item.group?.verification ?? null;
+
+  // The comments are always open below. The button goes to the first one, or
+  // to the field when there is none yet; signed out there is no field.
+  const reducedMotion = usePrefersReducedMotion();
+  const commentsRef = useRef<HTMLDivElement>(null);
+  const hasComments = (item.comment_count ?? 0) > 0;
+  const goToComments = () => {
+    const behavior = reducedMotion ? "auto" : "smooth";
+    const field = hasComments ? null : commentsRef.current?.querySelector("textarea");
+    const target = field ?? commentsRef.current;
+    target?.scrollIntoView({ block: field ? "center" : "start", behavior });
+    target?.focus({ preventScroll: true });
+  };
 
   if (deleted) {
     return (
@@ -112,7 +130,8 @@ export function PostDetail({
 
   return (
     <article className={className}>
-      <header>
+      <header className={isBlog ? "flex min-w-0 flex-col gap-3" : undefined}>
+        {isBlog && <ArticleHeading body={item.body} />}
         <AuthorBadge
           author={item.author}
           size="md"
@@ -125,14 +144,15 @@ export function PostDetail({
           // The page's one <h1> (F-674): the permalink had none. The author
           // line is it, as the tab title says "<name> on Blue Collar Crypto";
           // only the element changes, the classes keep the byline's size.
-          nameAs="h1"
+          nameAs={titleIsHeading ? undefined : "h1"}
           // The full author card already lives in the detail right rail —
           // no hover popover on the byline here (B7).
           hovercard={false}
           trailing={
             <div className="flex shrink-0 items-baseline gap-2">
-              {/* "POSTED" adds nothing; keep action kinds only. */}
-              {kindLabel !== "POSTED" && (
+              {/* "POSTED" adds nothing, nor does "PUBLISHED" beside an
+                  article's title; keep action kinds only. */}
+              {kindLabel !== "POSTED" && !isBlog && (
                 <span
                   className="bcc-mono shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[var(--bcc-text-secondary)]"
                   style={{ background: "var(--bcc-surface-active)" }}
@@ -160,7 +180,7 @@ export function PostDetail({
 
       {isReview && <ReviewBody body={item.body} />}
 
-      {isBlog && <BlogExcerptBody body={item.body} authorHandle={item.author.handle} />}
+      {isBlog && <ArticleReading item={item} />}
 
       {isPhoto && <PhotoBody item={item} />}
 
@@ -178,25 +198,24 @@ export function PostDetail({
         item={item}
         canInteract={canInteract}
         commentCount={item.comment_count}
-        onComment={() => {
-          // Comments are always open below on the detail page — jump the
-          // viewer to the composer rather than navigating anywhere.
-          const el = document.getElementById(`comment-${item.id}`);
-          el?.scrollIntoView({ block: "center", behavior: "smooth" });
-          (el as HTMLTextAreaElement | null)?.focus();
-        }}
-        commentTitle="Jump to the composer"
+        onComment={goToComments}
+        commentTitle="Jump to comments"
         shareTitle={`${item.author.display_name ?? item.author.handle} on Blue Collar Crypto`}
         timestamp={item.posted_at}
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}
       />
 
-      <CommentDrawer
-        feedId={item.id}
-        isOpen
-        canInteract={canInteract}
-        focusComposer={focusComposer}
-      />
+      {/* A box of its own: the comment field sticks to the bottom of the
+          screen, and only as far as the box it is in. Without it the field
+          lay over the post while somebody was reading. */}
+      <div ref={commentsRef} tabIndex={-1} role="region" aria-label="Comments" className="scroll-mt-20">
+        <CommentDrawer
+          feedId={item.id}
+          isOpen
+          canInteract={canInteract}
+          focusComposer={focusComposer}
+        />
+      </div>
     </article>
   );
 }
