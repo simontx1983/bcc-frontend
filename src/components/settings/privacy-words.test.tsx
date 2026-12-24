@@ -68,6 +68,8 @@ describe("Edit About shows the same switches", () => {
     client.setQueryData(PREFS_KEY, PREFS);
     render(
       <QueryClientProvider client={client}>
+        {/* The two share a page, and this one reads the same settings. */}
+        <ProfilePrefsSection />
         <PrivacySettingsForm />
       </QueryClientProvider>,
     );
