@@ -871,14 +871,16 @@ function OptionRow({ id, active, onActivate, onHover, inName = false, describedB
       // highlight from the keys.
       onMouseMove={active ? undefined : onHover}
       className={
-        "flex w-full shrink-0 cursor-pointer items-center justify-between gap-3 py-2.5 text-left motion-safe:transition motion-safe:duration-bcc-fast " +
-        (inName ? "pl-4 pr-4 " : "px-4 ") +
+        "flex shrink-0 cursor-pointer items-center justify-between gap-3 py-2.5 pr-4 text-left motion-safe:transition motion-safe:duration-bcc-fast " +
+        // An open name's rows stand in behind a bar, which is also their mark.
+        (inName ? "ml-4 border-l-[3px] pl-[21px] " : "pl-4 ") +
         // The keyboard-active option: the fill alone was 1.15:1 against the
         // other rows, so a 3px --bcc-accent-indicator bar marks it (>= 3:1 on
         // the fill in both themes and accents, as the nav's active bar).
         (active
-          ? "bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"
-          : "bg-bcc-surface-raised hover:bg-bcc-surface-hover")
+          ? "bg-bcc-surface-active " +
+            (inName ? "border-[var(--bcc-accent-indicator)]" : "shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]")
+          : "bg-bcc-surface-raised hover:bg-bcc-surface-hover" + (inName ? " border-bcc-border" : ""))
       }
     >
       {children}
