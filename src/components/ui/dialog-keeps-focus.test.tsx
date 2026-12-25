@@ -70,6 +70,24 @@ describe("the focus after something was sent", () => {
     expect(button("Send")).toHaveFocus();
   });
 
+  it("goes back once: not again when the member has clicked beside it since", async () => {
+    const show = await send();
+    await show({});
+    focusLeaves();
+    await show({ other: true });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("isn't taken from a control that got it while the browser was in the background, which tells nobody", async () => {
+    const show = await send();
+    const untold = (e: Event) => e.stopImmediatePropagation();
+    window.addEventListener("focusin", untold, true);
+    screen.getByRole("textbox", { name: "Note" }).focus();
+    window.removeEventListener("focusin", untold, true);
+    await show({});
+    expect(screen.getByRole("textbox", { name: "Note" })).toHaveFocus();
+  });
+
   it("also when a whole group was disabled", async () => {
     const show = await send({ group: true });
     await show({});
