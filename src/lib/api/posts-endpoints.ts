@@ -8,6 +8,7 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
+import { sendOnce } from "@/lib/api/send-once";
 import type {
   CreateBlogRequest,
   CreateGifPostRequest,
@@ -56,11 +57,7 @@ export function createPost(
       ? request
       : { kind: "status" as const, ...request };
 
-  return bccFetchAsClient<CreatePostResponse>("posts", {
-    method: "POST",
-    body,
-    onlyAsShownMember: true,
-  });
+  return sendOnce<CreatePostResponse>("posts", body);
 }
 
 /**
@@ -214,11 +211,7 @@ export function createPhotoPost(
   if (request.hall_feed === "ranked") {
     fd.append("hall_feed", request.hall_feed);
   }
-  return bccFetchAsClient<CreatePhotoPostResponse>("posts/photo", {
-    method: "POST",
-    body: fd,
-    onlyAsShownMember: true,
-  });
+  return sendOnce<CreatePhotoPostResponse>("posts/photo", fd);
 }
 
 /**
@@ -264,11 +257,7 @@ export function createGifPost(
   if (request.hall_feed === "ranked") {
     body.hall_feed = request.hall_feed;
   }
-  return bccFetchAsClient<CreateGifPostResponse>("posts/gif", {
-    method: "POST",
-    body,
-    onlyAsShownMember: true,
-  });
+  return sendOnce<CreateGifPostResponse>("posts/gif", body);
 }
 
 /**
