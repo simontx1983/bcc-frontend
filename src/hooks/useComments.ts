@@ -45,20 +45,22 @@ import { useSession } from "next-auth/react";
 import {
   createComment,
   deleteComment,
+  endCommentSend,
   listComments,
   type DeleteCommentParams,
 } from "@/lib/api/comment-endpoints";
 import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import { FEED_PAGE_ROOTS, updateFeedItemInLists } from "@/hooks/useFeedCache";
 import { StaleViewerError } from "@/lib/api/client";
-import {
+import { isRefusal } from "@/lib/api/send-once";
+import type {
   BccApiError,
-  type Comment,
-  type CommentSort,
-  type CommentsResponse,
-  type CreateCommentRequest,
-  type CreateCommentResponse,
-  type DeleteCommentResponse,
+  Comment,
+  CommentSort,
+  CommentsResponse,
+  CreateCommentRequest,
+  CreateCommentResponse,
+  DeleteCommentResponse,
 } from "@/lib/api/types";
 import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
 
@@ -166,29 +168,21 @@ export class UnclearSendError extends Error {
   }
 }
 
-/**
- * A refusal is an answer. A server error can come after the comment was
- * stored. The API client's own refusal concerns another member: nothing to ask.
- */
-const isAnswer = (err: unknown): boolean =>
-  err instanceof StaleViewerError ||
-  (err instanceof BccApiError && err.status >= 400 && err.status < 500);
-
 /** The clocks of the device and the server can differ. */
 const SENT_AROUND_MS = 60 * 60 * 1000;
 /** The server escapes or drops some of these characters. */
 const comparable = (text: string) => text.replace(/&(amp|lt|gt|quot|#0?39);|[&<>"'\s]/g, "");
 
-/** The comment of that try, if the server has it after all. */
+/** The comment of that try, if the server has it after all. Then that send has ended. */
 export async function findSentComment(
   viewerId: string | undefined,
-  sent: Pick<CreateCommentRequest, "feed_id" | "body" | "parent_id" | "media">,
+  sent: CreateCommentRequest,
   attempt: SendAttempt,
 ): Promise<Comment | undefined> {
   const { items } = await listComments({ feedId: sent.feed_id, limit: PAGE_SIZE, sort: "new" });
   // `attempt` stays the first one; a later try of the same text counts too.
   const inTime = (postedAt: number) => postedAt > attempt.at - SENT_AROUND_MS && postedAt < Date.now() + SENT_AROUND_MS;
-  return items.find(
+  const arrived = items.find(
     (item) =>
       String(item.author.id) === viewerId &&
       !attempt.known.includes(item.id) &&
@@ -197,6 +191,8 @@ export async function findSentComment(
       (item.parent_id ?? null) === (sent.parent_id ?? null) &&
       item.media?.kind === sent.media?.kind,
   );
+  if (arrived !== undefined) endCommentSend(sent);
+  return arrived;
 }
 
 /** `earlier`: the same comment was tried before, and that got no answer. */
@@ -234,7 +230,7 @@ export function useCreateCommentMutation(
       try {
         return await createComment(req);
       } catch (err) {
-        if (isAnswer(err)) throw err;
+        if (isRefusal(err)) throw err;
         const arrived = await find();
         if (arrived !== undefined) return { comment: arrived };
         throw new UnclearSendError(attempt, err);

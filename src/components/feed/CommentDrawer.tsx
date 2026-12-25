@@ -121,6 +121,7 @@ import type {
   Comment,
   CommentMedia,
   CommentSort,
+  CreateCommentRequest,
   GiphySearchResult,
 } from "@/lib/api/types";
 import { isAllowed } from "@/lib/permissions";
@@ -1780,12 +1781,7 @@ function CommentComposer({
     // Nobody knew whether it arrived. By now the list can say.
     let gone = false;
     const { draft: body, reply, photo: hadPhoto, gif: hadGif, unclear } = waiting;
-    const media = commentMedia(hadPhoto, hadGif);
-    void findSentComment(
-      viewerId,
-      { feed_id: feedId, body: body.trim(), ...(reply !== null ? { parent_id: reply.parentId } : {}), ...(media !== undefined ? { media } : {}) },
-      unclear,
-    ).catch(() => undefined).then((arrived) => {
+    void findSentComment(viewerId, commentRequest(feedId, body, hadPhoto, hadGif, reply), unclear).catch(() => undefined).then((arrived) => {
       if (gone) return;
       if (arrived !== undefined) drop(waiting.id);
       else takeBack();
@@ -1952,11 +1948,6 @@ function CommentComposer({
     event.preventDefault();
     if (!canSubmit) return;
 
-    // §3.5 one attachment per comment — photo wins if both are somehow set.
-    // `media` is the client-only optimistic-render hint (see CreateCommentRequest);
-    // the wire fields are attachment_id / gif_url.
-    const media = commentMedia(photo, gif);
-
     // The composer clears immediately (optimistic) rather than waiting for
     // the real network round-trip, which visibly lagged behind the comment
     // already appearing in the thread (useCreateCommentMutation's own onMutate
@@ -1968,22 +1959,13 @@ function CommentComposer({
     const replyIfFailed = onDetachReply();
     const epoch = currentViewerEpoch();
     void createMut.mutateAsync({
-        feed_id: feedId,
-        body: trimmed,
-        ...(photo !== null
-          ? { attachment_id: photo.attachment_id }
-          : gif !== null
-            ? { gif_url: gif.url }
-            : {}),
-        ...(media !== undefined ? { media } : {}),
-        // Slice 2 — reply target threads the new comment under its parent.
-        ...(replyTarget !== null ? { parent_id: replyTarget.parentId } : {}),
+        ...commentRequest(feedId, draft, photo, gif, replyTarget),
         ...(earlier !== null ? { earlier } : {}),
       }).then(
       () => {
         captureAnalyticsEvent("comment_published", {
           is_reply: replyTarget !== null,
-          attachment_type: media?.kind ?? "none",
+          attachment_type: commentMedia(photo, gif)?.kind ?? "none",
         });
       },
       (err: unknown) => {
@@ -2284,6 +2266,32 @@ function CommentComposer({
 function commentMedia(photo: UploadedPhoto | null, gif: GiphySearchResult | null): CommentMedia | undefined {
   if (photo !== null) return { kind: "photo", url: photo.url, width: photo.width, height: photo.height };
   return gif !== null ? { kind: "gif", url: gif.url } : undefined;
+}
+
+/** What is sent for a comment, the same for a first try and for a look whether it arrived. */
+function commentRequest(
+  feedId: string,
+  draft: string,
+  photo: UploadedPhoto | null,
+  gif: GiphySearchResult | null,
+  reply: ReplyTarget | null,
+): CreateCommentRequest {
+  // `media` is the client-only optimistic-render hint (see CreateCommentRequest);
+  // the wire fields are attachment_id / gif_url.
+  const media = commentMedia(photo, gif);
+  return {
+    feed_id: feedId,
+    body: draft.trim(),
+    // §3.5 one attachment per comment — photo wins if both are somehow set.
+    ...(photo !== null
+      ? { attachment_id: photo.attachment_id }
+      : gif !== null
+        ? { gif_url: gif.url }
+        : {}),
+    ...(media !== undefined ? { media } : {}),
+    // Slice 2 — reply target threads the new comment under its parent.
+    ...(reply !== null ? { parent_id: reply.parentId } : {}),
+  };
 }
 
 /** A failed comment, in the footer's red row and in the announcement (M4). */
