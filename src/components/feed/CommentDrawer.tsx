@@ -441,7 +441,6 @@ function CommentThread({
     const asked = askedRef.current;
     const root = drawerRootRef.current;
     if (deletingId !== null || asked === null || root === null) return;
-    askedRef.current = null;
     const own = commentMenu(root, asked.id);
     focusWhatIsLeft(
       own === null ? asked.around : [own, ...asked.around],

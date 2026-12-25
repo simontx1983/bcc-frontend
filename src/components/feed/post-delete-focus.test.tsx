@@ -97,6 +97,27 @@ describe("after deleting a post from a list, the focus goes to", () => {
     expect(field).toHaveFocus();
   });
 
+  // The post's own page puts it on "Post deleted" and stays open.
+  it("nothing here when the page says itself that the post is gone", async () => {
+    const onDeleted = vi.fn();
+    const page = (
+      <QueryClientProvider client={client}>
+        <PostOverflowMenu selfHref="/post/1" item={post(1)} onDeleted={onDeleted} />
+      </QueryClientProvider>
+    );
+    const main = document.body.appendChild(document.createElement("main"));
+    main.id = "main";
+    main.tabIndex = -1;
+    const view = render(page);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "DELETE" }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    view.unmount();
+    expect(main).not.toHaveFocus();
+    main.remove();
+  });
+
   it("nothing when the delete was refused, or the list closes by itself", async () => {
     deleteFeedItem.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
     const view = ask(1, 2);

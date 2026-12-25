@@ -163,8 +163,10 @@ describe("the focus after the question", () => {
     within(screen.getByText(`words ${n}`).closest("article")!).getByRole("button", { name: "More actions" });
 
   /** Asks to delete comment `n` of `count`, inside the box the post page has around them. */
-  async function ask(n: number, count: number) {
-    api.listComments.mockResolvedValue({ items: Array.from({ length: count }, (_, i) => comment(i + 1)), next_cursor: null });
+  async function ask(n: number, count?: number) {
+    if (count !== undefined) {
+      api.listComments.mockResolvedValue({ items: Array.from({ length: count }, (_, i) => comment(i + 1)), next_cursor: null });
+    }
     render(
       <QueryClientProvider client={client}>
         <div tabIndex={-1} role="region" aria-label="Comments"><CommentDrawer feedId="feed_1" isOpen /></div>
@@ -204,6 +206,21 @@ describe("the focus after the question", () => {
     await closed();
     expect(screen.queryByText(`words ${n}`)).toBeNull();
     expect(more(left)).toHaveFocus();
+  });
+
+  // Its reply is drawn anew without it, so that button is gone as well.
+  it("deleted, with a reply below it: it stays in the list", async () => {
+    api.deleteComment.mockResolvedValue({ comment_id: "comment_1" });
+    api.listComments.mockResolvedValue({
+      items: [comment(1), { ...comment(2), parent_id: "comment_1" }, comment(3)],
+      next_cursor: null,
+    });
+    const dialog = await ask(1);
+    const reply = more(2);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await closed();
+    expect(reply.isConnected).toBe(false);
+    expect(more(3)).toHaveFocus();
   });
 
   it("deleted, and it was the only one: it goes to the comments' box", async () => {
