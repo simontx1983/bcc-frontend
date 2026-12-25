@@ -272,7 +272,7 @@ describe("a failed 'Send code' says what happened", () => {
     ["an address in use", refusal("bcc_conflict", 409), /^That email is already in use/],
     ["a signature that didn't verify", refusal("bcc_signature_invalid", 401), /^Wallet signature didn't verify\./],
     ["too many tries", refusal("bcc_rate_limited", 429), /^Too many attempts\./],
-    ["an expired sign-in", refusal("bcc_token_expired", 401), /^Sign in required\.$/],
+    ["an expired sign-in", refusal("bcc_token_expired", 401), /^Sign in first\.$/],
   ])("%s keeps its sentence", (_label, err, copy) => {
     expect(alertAfterSendCode(err)).toMatch(copy);
   });
