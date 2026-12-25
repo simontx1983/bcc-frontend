@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         <LegalP>We collect the following categories of information:</LegalP>
         <LegalUL>
           <li><strong>Account information</strong> — email address, chosen handle, display name, and a securely hashed password (we never store passwords in plain text).</li>
-          <li><strong>Wallet and on-chain information</strong> — blockchain wallet addresses you link (verified by a signature), and the public on-chain holdings, tokens, NFT, and validator activity associated with them. This data is public on the blockchain; we index and display it.</li>
+          <li><strong>Wallet and on-chain information</strong> — blockchain wallet addresses you link (verified by a signature), and the public on-chain holdings, tokens, NFT, and validator activity associated with them. We use it for features such as holder communities and trust signals. Section 5 explains what others can see.</li>
           <li><strong>Profile and activity</strong> — content you create (posts, comments, media), reactions, attestations, reviews, disputes, group memberships, and trust/reputation signals derived from your activity.</li>
           <li><strong>Device and technical information</strong> — IP address (stored only in hashed form for security), browser and device characteristics, and a device fingerprint used for fraud and multiple-account detection (see section 4).</li>
           <li><strong>Usage information</strong> — pages viewed, actions taken, timestamps, and request metadata, used to operate and secure the Service.</li>
@@ -75,7 +75,25 @@ export default function PrivacyPage() {
           our control. Wallet addresses you link and their associated on-chain
           activity are publicly visible on the relevant network regardless of our
           Service. When you link a wallet, you acknowledge that this information
-          is public and may be displayed and associated with your profile.
+          is public there.
+        </LegalP>
+        <LegalP>
+          We do not show other members the wallet addresses you link, or their
+          balances or holdings. Claiming a validator page publicly ties your
+          account to that validator. Validator pages show the validator&rsquo;s
+          public chain data, including its own stake, whether or not somebody
+          has claimed the page.
+        </LegalP>
+        <LegalP>
+          Being in a community for NFT holders, or for people who stake with a
+          validator, shows that you hold or stake at least the minimum it asks
+          for. Other members can see that you are in it, and everyone can if
+          you make a public post there.
+        </LegalP>
+        <LegalP>
+          Anyone who can open your profile can see that you have verified
+          wallets, and how many. You can turn this off with the
+          &ldquo;Verifications&rdquo; switch under Edit About.
         </LegalP>
       </LegalSection>
 
@@ -182,7 +200,7 @@ export default function PrivacyPage() {
         <LegalUL>
           <li><strong>Pages you open</strong> — the page address only, without its query string or fragment. Addresses that name a person, a post or a dispute are recorded as their page type (for example a member profile is recorded as &ldquo;/u/[handle]&rdquo;), never the handle or id itself.</li>
           <li><strong>Link tags</strong> — if you arrived through a tagged link, only its source, medium and campaign tags (utm_source, utm_medium, utm_campaign), shortened to 100 characters. Other link tags and advertising click identifiers are discarded.</li>
-          <li><strong>A small set of actions</strong> — publishing a post, publishing a comment, joining a community, following or unfollowing a member, sending a message, completing onboarding, and linking or unlinking a wallet. These carry only basic details such as the kind of post, the community type, or the chain; never the text you write, message contents, or wallet addresses.</li>
+          <li><strong>A small set of actions</strong> — publishing a post, publishing a comment, joining a community, following or unfollowing a member, completing onboarding, and linking or unlinking a wallet. These carry only basic details such as the kind of post, the community type, or the chain; never the text you write, message contents, or wallet addresses.</li>
           <li><strong>Sign-up and setup steps</strong> — starting and finishing sign-up, viewing and finishing each onboarding step, and starting and finishing a validator claim. These carry only the sign-up method (password, Google, X, GitHub or wallet), the onboarding step name, or the chain. Every event also carries whether you are signed in (member or anonymous).</li>
           <li><strong>Errors</strong> the site runs into, with any page addresses stripped of query strings.</li>
           <li><strong>Standard technical details</strong> PostHog attaches to each event, such as browser type and version (including your browser&rsquo;s user-agent string), screen size, and your country, derived from your IP address. Location is recorded at country level only.</li>
@@ -216,6 +234,17 @@ export default function PrivacyPage() {
           and device type from the request. Visitors are counted with an
           identifier that resets every day; Vercel does not store your IP
           address.
+        </LegalP>
+        <LegalP>
+          <strong>Vercel Speed Insights.</strong> Vercel also measures how fast
+          our pages load and respond. It uses no cookies, stores nothing on your
+          device, and runs whether or not you allow product analytics. Page
+          addresses are treated as in Web Analytics, and nothing is sent from
+          the pages named there. Vercel receives the timings, the part of the
+          page they belong to, and your connection speed, device type, browser,
+          operating system and country. Devices are told apart by an identifier
+          that resets every day. Vercel states that these measurements are not
+          tied to your identity or IP address.
         </LegalP>
         <div id="analytics-choice" className={`mt-4 ${ANCHOR_CLASS}`}>
           <AnalyticsConsentControl />

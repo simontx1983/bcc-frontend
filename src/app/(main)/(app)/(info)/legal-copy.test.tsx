@@ -18,6 +18,7 @@ import { LEGAL } from "@/lib/legal/config";
 import CookiesPage from "./cookies/page";
 import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
+import WhoWeArePage from "./who-we-are/page";
 
 vi.mock("@/lib/app-origin", () => ({ appOrigin: () => "https://bluecollarcrypto.io" }));
 vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: () => true }));
@@ -134,6 +135,46 @@ describe("the sign-in providers named on the Privacy and Cookies pages (approved
     expect(t).toContain("single sign-on providers (Google, X or GitHub) when you");
     expect(t).toContain("(password, Google, X, GitHub or wallet)");
     expect(t).not.toContain("Google or X");
+  });
+});
+
+describe("what the site shows about a linked wallet (Privacy, Terms, Who We Are)", () => {
+  const text = (ui: React.ReactElement, selector: string) => {
+    const { container } = render(ui);
+    const read = (container.querySelector(selector)?.textContent ?? "").replace(/\s+/g, " ");
+    cleanup();
+    return read;
+  };
+  const PROMISE = "We do not show other members the wallet addresses you link, or their balances or holdings.";
+
+  it("all three pages make the same promise, with what a claim or a community shows right after it", () => {
+    expect(text(<PrivacyPage />, "section#s5")).toContain(`${PROMISE} Claiming a validator page publicly ties your account to that validator.`);
+    expect(text(<TermsPage />, "section#s5")).toContain(`${PROMISE} Claiming a validator page publicly ties your account to that validator, and`);
+    expect(text(<WhoWeArePage />, "div")).toContain(`${PROMISE} Claiming a validator page publicly ties your account to that validator`);
+  });
+
+  it("no page says that linked addresses are displayed", () => {
+    const all = [<PrivacyPage key="p" />, <TermsPage key="t" />, <WhoWeArePage key="w" />].map((p) => text(p, "div")).join(" ");
+    expect(all).not.toMatch(/index(ed)? and display|displayed and associated|associate that public data/);
+  });
+});
+
+describe("the measurements named on the Privacy page", () => {
+  const section14 = () => {
+    const { container } = render(<PrivacyPage />);
+    return (container.querySelector("section#s14")?.textContent ?? "").replace(/\s+/g, " ");
+  };
+
+  it("does not list sending a message, which is not recorded", () => {
+    const read = section14();
+    expect(read).toContain("following or unfollowing a member, completing onboarding");
+    expect(read).not.toMatch(/sending a message/i);
+  });
+
+  it("names both Vercel tools the site loads", () => {
+    const read = section14();
+    expect(read).toContain("Vercel Web Analytics.");
+    expect(read).toContain("Vercel Speed Insights.");
   });
 });
 
