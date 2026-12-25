@@ -27,7 +27,6 @@ import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore }
 import { NoticePanel, VIEW_POST_COPY } from "@/components/composer/PostedNotice";
 import type { SendAttempt } from "@/hooks/useComments";
 import type { GiphySearchResult } from "@/lib/api/types";
-import { focusWhatIsLeft } from "@/lib/dom/focus-after-removal";
 
 /** A reply-in-progress target: the composer sends `parent_id` + shows a chip. */
 export interface ReplyTarget {
@@ -146,9 +145,9 @@ export function UnsentCommentNotice() {
         <NoticePanel
           key={shown.id}
           onDismiss={() => {
+            // Its button goes with it. The next Tab starts at the content.
+            document.getElementById("main")?.focus({ preventScroll: true });
             dismiss(shown.id);
-            // Its button is gone with it. The next Tab starts at the content.
-            requestAnimationFrame(() => focusWhatIsLeft([], document.getElementById("main")));
           }}
         >
           {shown.reason}

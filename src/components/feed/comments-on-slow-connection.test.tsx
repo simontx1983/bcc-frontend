@@ -129,9 +129,11 @@ afterEach(() => {
 function open(...posts: string[]) {
   const ui = (ids: string[]) => (
     <QueryClientProvider client={client}>
-      {ids.map((id, i) => (
-        <section key={`${id}-${i}`} aria-label={`${id}-${i}`}><CommentDrawer feedId={id} isOpen /></section>
-      ))}
+      <main id="main" tabIndex={-1}>
+        {ids.map((id, i) => (
+          <section key={`${id}-${i}`} aria-label={`${id}-${i}`}><CommentDrawer feedId={id} isOpen /></section>
+        ))}
+      </main>
       <UnsentCommentNotice />
     </QueryClientProvider>
   );
@@ -348,8 +350,10 @@ describe("a comment that fails after its box was closed", () => {
     expect(within(notice()!).getByRole("link")).toHaveAttribute("href", "/post/1");
     fireEvent.click(within(notice()!).getByRole("button", { name: "Dismiss" }));
     await waitFor(() => expect(within(notice()!).getByRole("link")).toHaveAttribute("href", "/post/2"));
+    within(notice()!).getByRole("button", { name: "Dismiss" }).focus();
     fireEvent.click(within(notice()!).getByRole("button", { name: "Dismiss" }));
     await waitFor(() => expect(notice()).toBeNull());
+    expect(screen.getByRole("main")).toHaveFocus();
 
     app.go("feed_1");
     await waitFor(() => expect(box()).toHaveValue("for one"));
