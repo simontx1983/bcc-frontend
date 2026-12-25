@@ -37,13 +37,15 @@ import { isAllowed } from "@/lib/permissions";
  *  - messages: the send gate refuses a mutual block either way
  *    (MessagesService, PeepSoBlockRepository::isMutuallyBlocked);
  *  - watching: a new block removes follows in BOTH directions, and
- *    unblocking restores none (F-29; MyBlocksEndpoint → severFollowsBetween).
+ *    unblocking restores none (F-29; MyBlocksEndpoint → severFollowsBetween);
+ *  - profile: a block doesn't close it, only "Who can see my profile" does.
  */
 export const BLOCK_COPY = {
   title: (handle: string) => `Block @${handle}?`,
   body:
     "You won't see each other's posts in your feeds, and neither of you can message the other. " +
-    "Any watching between you stops, and unblocking won't bring it back.",
+    "Any watching between you stops, and unblocking won't bring it back. " +
+    "They can still open your profile if its setting allows it.",
   confirm: "Block",
   cancel: "Cancel",
   retry: "Try again",

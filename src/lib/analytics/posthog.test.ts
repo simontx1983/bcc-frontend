@@ -41,7 +41,7 @@ describe("analytics consent", () => {
   it("does not start the SDK or capture anything before opt-in", async () => {
     const a = await load();
     await a.initAnalytics();
-    a.captureAnalyticsEvent("message_sent");
+    a.captureAnalyticsEvent("post_published");
     a.captureAnalyticsPageview("/feed");
     a.captureAnalyticsException(new Error("x"));
     await a.setAnalyticsViewer("17");
@@ -55,7 +55,7 @@ describe("analytics consent", () => {
   it("does not capture after a decline", async () => {
     const a = await load();
     await a.setAnalyticsConsent("denied");
-    a.captureAnalyticsEvent("message_sent");
+    a.captureAnalyticsEvent("post_published");
 
     expect(window.localStorage.getItem(a.CONSENT_STORAGE_KEY)).toBe("denied");
     expect(sdk.init).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe("analytics consent", () => {
     const a = await load();
     await a.setAnalyticsConsent("granted");
     await a.setAnalyticsConsent("denied");
-    a.captureAnalyticsEvent("message_sent");
+    a.captureAnalyticsEvent("post_published");
 
     expect(sdk.reset).toHaveBeenCalled();
     expect(sdk.opt_out_capturing).toHaveBeenCalled();
@@ -95,7 +95,7 @@ describe("analytics consent", () => {
     const a = await load(false);
     expect(a.isAnalyticsConfigured).toBe(false);
     await a.setAnalyticsConsent("granted");
-    a.captureAnalyticsEvent("message_sent");
+    a.captureAnalyticsEvent("post_published");
     expect(sdk.init).not.toHaveBeenCalled();
     expect(sdk.capture).not.toHaveBeenCalled();
   });
@@ -216,7 +216,7 @@ describe("analytics identity", () => {
 
     expect(sdk.reset).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(a.CONSENT_STORAGE_KEY)).toBe("granted");
-    a.captureAnalyticsEvent("message_sent");
-    expect(sdk.capture).toHaveBeenCalledWith("message_sent", undefined);
+    a.captureAnalyticsEvent("post_published");
+    expect(sdk.capture).toHaveBeenCalledWith("post_published", undefined);
   });
 });

@@ -102,8 +102,8 @@ describe("AnalyticsConsentBanner", () => {
     const region = screen.getByRole("region", { name: "Analytics" });
     expect(region.querySelector("p")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
       "May we record which pages you open and a few actions, such as publishing a post, to see how the " +
-        "site is used? This uses PostHog. Page addresses are sent without query strings, and nothing is " +
-        "recorded unless you allow it. You can change this later on the Privacy page.",
+        "site is used? This uses PostHog. Page addresses are sent without query strings, and PostHog " +
+        "records nothing unless you allow it. You can change this later on the Privacy page.",
     );
     expect(screen.getByRole("link", { name: "Privacy page" })).toHaveAttribute("href", "/privacy");
     const allow = screen.getByRole("button", { name: "Allow" });
