@@ -308,7 +308,7 @@ export function EntityProfile({
         </div>
       )}
 
-      {provable !== null && card.claim_target != null && (
+      {provable !== null && card.claim_target != null && card.permissions["can_claim"]?.allowed === true && (
         <div className={`${DETAIL_CONTAINER} mt-6`}>
           <ProveWalletCallout
             pageId={card.id}

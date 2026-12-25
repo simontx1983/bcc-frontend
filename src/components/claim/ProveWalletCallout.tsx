@@ -6,7 +6,8 @@
  * validator's own wallet, and the badge then reads "Wallet Verified".
  *
  * The server decides who sees it: on a claimed page only that owner gets a
- * `claim_target` (contract §3.2). `kind` only picks the sentence. Same place,
+ * `claim_target` (contract §3.2), and `can_claim` says whether they may use it
+ * now. `kind` only picks the sentence. Same place,
  * same panel and same steps as the claim box (`ClaimCallout`, `ClaimFlow`).
  */
 
@@ -24,7 +25,6 @@ const WORDS = {
   node_key:
     "You proved this page with the validator's node key. Prove it with the validator's own wallet as well, and the badge changes to \"Wallet Verified\".",
 } as const;
-
 
 export function ProveWalletCallout({
   pageId,

@@ -229,7 +229,8 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, purpo
     // The attempt starts when the operator commits to it. The chain slug
     // is the only property: no page, entity or wallet identifiers.
     const run = ++runRef.current;
-    captureAnalyticsEvent("claim_started", { chain: target.chain_slug });
+    // An owner's extra proof isn't a claim, so it isn't counted as one.
+    if (purpose === "claim") captureAnalyticsEvent("claim_started", { chain: target.chain_slug });
     if (!claimable) {
       setStep({
         kind: "connect",
@@ -322,7 +323,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, purpo
         return;
       }
 
-      captureAnalyticsEvent("claim_completed", { chain: target.chain_slug });
+      if (purpose === "claim") captureAnalyticsEvent("claim_completed", { chain: target.chain_slug });
       setStep({ kind: "confirmation" });
     } catch (err) {
       if (run !== runRef.current) return;
