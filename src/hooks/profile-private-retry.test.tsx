@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   getUserBlog: vi.fn(),
 }));
 
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
 vi.mock("@/lib/api/user-activity-endpoints", () => ({
   ACTIVITY_PAGE_SIZE: 20,
   getUserReviews: api.getUserReviews,

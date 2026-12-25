@@ -34,13 +34,14 @@ import {
 
 import { markHelpful, unmarkHelpful } from "@/lib/api/helpful-endpoints";
 import {
+  cancelFeedReads,
+  FEED_PAGE_ROOTS,
   restoreFeed,
   snapshotFeed,
   updateFeedItemInLists,
   type SetMutationContext,
 } from "@/hooks/useFeedCache";
-import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
-import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
+import { FEED_ITEM_QUERY_KEY } from "@/hooks/useFeed";
 import {
   commentsQueryKey,
   restoreCommentsSnapshot,
@@ -88,25 +89,20 @@ interface PostHelpfulVars {
 }
 
 /**
- * Patch the post's mark pair everywhere it's cached: the main feed
- * pages, the group/Hall stream pages (`["groups","feed"]` — same
- * FeedResponse envelope, see useGroupFeed) and the single-post detail.
- * Skipping the group namespace was the bug that left a helpful mark
- * cast inside a community stream visually inert until a refetch. The
- * list pages go through the shared guarded walker, which steps over any
- * cache entry under these roots that is not a page list.
+ * Patch the post's mark pair everywhere it's cached: every list a post can
+ * be in (`FEED_PAGE_ROOTS`) and the single-post detail. The list pages go
+ * through the shared guarded walker, which steps over any cache entry under
+ * these roots that is not a page list.
  */
 function patchFeedHelpful(
   queryClient: QueryClient,
   feedId: string,
   update: (item: FeedItem) => HelpfulFields,
 ): void {
-  updateFeedItemInLists(
-    queryClient,
-    [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT],
-    feedId,
-    (item) => ({ ...item, ...update(item) }),
-  );
+  updateFeedItemInLists(queryClient, FEED_PAGE_ROOTS, feedId, (item) => ({
+    ...item,
+    ...update(item),
+  }));
 
   queryClient.setQueryData<FeedItem>(FEED_ITEM_QUERY_KEY(feedId), (old) =>
     old === undefined ? old : { ...old, ...update(old) },
@@ -121,9 +117,7 @@ export function useMarkHelpful() {
       hasMarked ? unmarkHelpful("feed", feedId) : markHelpful("feed", feedId),
 
     onMutate: async ({ feedId, hasMarked }) => {
-      await queryClient.cancelQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: GROUP_FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
+      await cancelFeedReads(queryClient, feedId);
       const context = snapshotFeed(queryClient, feedId);
       patchFeedHelpful(queryClient, feedId, (item) =>
         nextHelpful(item.viewer_has_marked, item.helpful_count, hasMarked),

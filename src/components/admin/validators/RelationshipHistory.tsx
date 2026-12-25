@@ -152,6 +152,7 @@ export function RelationshipHistory() {
       <HistoryList
         query={query}
         subject={SUBJECT}
+        linkPages
         empty={
           filtersActive
             ? {

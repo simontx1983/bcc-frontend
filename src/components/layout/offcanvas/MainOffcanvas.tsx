@@ -2,11 +2,11 @@
 
 import { Compass, Moon, Palette, Sun, User } from "lucide-react";
 import type { Route } from "next";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 
-import { endSession } from "@/lib/auth/session-boundary";
 import { requestTour, SHOW_ME_AROUND_HREF, SHOW_ME_AROUND_TOUR } from "@/lib/tour/replay";
 import { Fragment, useState, useEffect, useRef, type RefObject } from "react";
 
@@ -41,6 +41,12 @@ interface MainOffcanvasProps {
   modal?: boolean;
 }
 
+// Loaded when Sign Out is pressed, as in SiteHeader.
+const SignOutModal = dynamic(
+  () => import("@/components/auth/SignOutModal").then((m) => m.SignOutModal),
+  { ssr: false },
+);
+
 /** The theme drawer inside the menu, for the palette button's `aria-controls`. */
 const THEME_DRAWER_ID = "bcc-offcanvas-theme-drawer";
 
@@ -52,12 +58,16 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
   // The session/JWT never carries an avatar_url — fetch the viewer's own
   // profile for it, same seam AuthorCard's hover-card uses.
   const { data: viewerProfile } = useUser(handle ?? "", { enabled: handle !== null });
+  // The same read carries the name. Until it is there, or for a member
+  // without one, the @handle stands alone.
+  const displayName = viewerProfile?.display_name?.trim() || session?.user?.name?.trim() || null;
   // "N open" on Disputes: the same /me/badges poll as the header's dot.
   const openCases = useOpenCaseCount();
   // The panel is always mounted, so ask only while it is open and signed in.
   const showValidatorTeams = useValidatorTeamsEntry(open && handle !== null);
 
   const [themeOpen, setThemeOpen] = useState(false);
+  const [askingSignOut, setAskingSignOut] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
   const [currentAccent, setCurrentAccent] = useState<Accent>("primary");
   const cardRef = useRef<HTMLDivElement>(null);
@@ -138,7 +148,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
               <Avatar
                 avatarUrl={viewerProfile?.avatar_url}
                 handle={handle}
-                displayName={session?.user?.name}
+                displayName={displayName}
                 size="md"
                 ringColor="var(--bcc-accent)"
               />
@@ -158,13 +168,13 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
             {/* Name + handle + badge */}
             <div className="bcc-offcanvas-identity-info">
               <div className="bcc-offcanvas-identity-name" style={{ maxWidth: "14ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {handle
-                  ? (session?.user?.name ?? "Display Name")
-                  : "Join the Floor"}
+                {handle ? (displayName ?? `@${handle}`) : "Join the Floor"}
               </div>
-              <div className="bcc-offcanvas-identity-handle" style={{ maxWidth: "16ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {handle ? `@${handle}` : "@pickahandle"}
-              </div>
+              {(handle === null || displayName !== null) && (
+                <div className="bcc-offcanvas-identity-handle" style={{ maxWidth: "16ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {handle ? `@${handle}` : "@pickahandle"}
+                </div>
+              )}
             </div>
 
             {/* Palette button */}
@@ -386,7 +396,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
                 Show me around
               </Link>
               <button
-                onClick={() => { onClose(); void endSession("user"); }}
+                onClick={() => { onClose(); setAskingSignOut(true); }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -412,6 +422,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
       {open && modal && (
         <ModalDismiss panelRef={panelRef} anchorRef={anchorRef ?? noAnchor} onClose={onClose} />
       )}
+      {askingSignOut && <SignOutModal onClose={() => setAskingSignOut(false)} />}
     </>
   );
 }

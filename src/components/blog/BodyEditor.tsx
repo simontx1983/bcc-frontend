@@ -23,11 +23,11 @@
  * markdown surface.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_FULL_TEXT_MAX_LENGTH } from "@/lib/api/types";
-import { insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
+import { codeBlockEnd, insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
 
 import { BodyPictureUpload } from "./BodyPictureUpload";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
@@ -54,6 +54,7 @@ export function BodyEditor({
   onPicturePendingChange,
   disabled = false,
 }: BodyEditorProps) {
+  const labelId = useId();
   const [mode, setMode] = useState<EditorMode>("both");
   const [previewSrc, setPreviewSrc] = useState(value);
 
@@ -99,7 +100,8 @@ export function BodyEditor({
       return;
     }
 
-    const next = insertBlock(text, lastCursorRef.current ?? text.length, picture);
+    const left = lastCursorRef.current ?? text.length;
+    const next = insertBlock(text, codeBlockEnd(text, left) ?? left, picture);
     lastCursorRef.current = next.cursor;
     // Go on in the text, unless the writer is already in another field.
     if (focused === null || focused === document.body || pictureAreaRef.current?.contains(focused) === true) {
@@ -115,7 +117,7 @@ export function BodyEditor({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+        <span id={labelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           BODY · MARKDOWN <span className="text-bcc-text-safety">*</span>
         </span>
         <div role="tablist" aria-label="Editor mode" className="flex items-center gap-1">
@@ -160,23 +162,9 @@ export function BodyEditor({
             onBlur={(e) => {
               lastCursorRef.current = e.currentTarget.selectionEnd;
             }}
-            onKeyDown={(e) => {
-              // Tab inserts two spaces instead of changing focus —
-              // markdown lists / code blocks need it. Shift-Tab still
-              // defocuses for keyboard nav.
-              if (e.key === "Tab" && !e.shiftKey) {
-                e.preventDefault();
-                const t = e.currentTarget;
-                const start = t.selectionStart;
-                const end = t.selectionEnd;
-                const next = value.slice(0, start) + "  " + value.slice(end);
-                onChange(next);
-                // Restore cursor after the inserted spaces on next tick.
-                requestAnimationFrame(() => {
-                  t.selectionStart = t.selectionEnd = start + 2;
-                });
-              }
-            }}
+            // No Tab handling on purpose: Tab moves on to the next field, as
+            // everywhere else. Indenting is done with the space bar.
+            aria-labelledby={labelId}
             placeholder="Write your article in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
             rows={20}
             maxLength={BLOG_FULL_TEXT_MAX_LENGTH + 1000}

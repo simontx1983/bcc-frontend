@@ -140,7 +140,7 @@ export function NotificationsStep({
               bcc_invalid_request:
                 "Couldn't save these preferences. Check your selections.",
             },
-            "Couldn't save preferences.",
+            "Couldn't save preferences. Try again.",
           ),
         ),
     });

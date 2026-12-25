@@ -237,7 +237,7 @@ describe("a failed 'Send code' says what happened", () => {
   }
 
   const USABLE_AT = "2026-12-25T10:00:00Z";
-  const NOT_NOW = "Confirming with a wallet isn't available right now. Try again later.";
+  const NOT_NOW = "We couldn't confirm this right now. Try again in a moment.";
   const SIGN_IN_AGAIN =
     "Adding a recovery email needs a recently signed-in wallet. Sign out and back in with your wallet, then add it here.";
   const SUSPENDED = "Your account is suspended, so you can't make this change.";

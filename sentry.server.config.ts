@@ -4,15 +4,15 @@
 
 import * as Sentry from "@sentry/nextjs";
 
+import { sentryEnvironment } from "@/lib/sentry/environment";
 import { filterErrorEvent, filterTransaction, scrubServerTraceHeader } from "@/lib/sentry/scrub";
 
 const client = Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
 
-  // Tag every event with the runtime environment so dev/prod/test can
-  // be filtered separately. next build/start sets NODE_ENV=production,
-  // next dev sets development, vitest/jest set test.
-  environment: process.env['NODE_ENV'],
+  // Live, staging, preview and local errors are filed apart. Not NODE_ENV,
+  // which is "production" in every build. See lib/sentry/environment.
+  environment: sentryEnvironment(),
 
   // Stitch traces across the Next.js → bcc-trust WP boundary. Outbound
   // requests matching these patterns get sentry-trace + baggage headers

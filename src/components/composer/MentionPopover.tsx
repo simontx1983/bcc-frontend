@@ -70,6 +70,15 @@ export interface MentionPopoverProps {
   onActiveOptionChange?: (optionId: string | null) => void;
 }
 
+/**
+ * False when the name is only the handle: the server sends "@handle" for a
+ * member who hides the name. The row then shows the handle once.
+ */
+function hasOwnName({ display_name, handle }: MentionSearchCandidate): boolean {
+  const name = display_name.trim().replace(/^@/, "");
+  return name !== "" && name !== handle;
+}
+
 export function MentionPopover({
   query,
   open,
@@ -213,7 +222,7 @@ export function MentionPopover({
                   // inset (UI audit B-15): the rows are stacked edge to
                   // edge, so the global ring's 2px offset would draw over
                   // the neighbouring rows.
-                  className={`flex items-center gap-2 px-3 py-2 text-left focus-visible:outline-offset-[-2px] ${
+                  className={`flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left focus-visible:outline-offset-[-2px] ${
                     isActive ? "bg-blueprint/10" : "hover:bg-blueprint/5"
                   }`}
                 >
@@ -225,18 +234,29 @@ export function MentionPopover({
                     a faces-first feel; previously only candidates with
                     avatars rendered a chip, which silently hid identity.
                   */}
-                  <Avatar
-                    avatarUrl={c.avatar_url === "" ? null : c.avatar_url}
-                    handle={c.handle}
-                    displayName={c.display_name}
-                    size="xs"
-                    variant="rounded"
-                  />
+                  {/* Hidden from screen readers: the picture's description is the name, which the row says already. */}
+                  <span aria-hidden className="inline-flex shrink-0">
+                    <Avatar
+                      avatarUrl={c.avatar_url === "" ? null : c.avatar_url}
+                      handle={c.handle}
+                      displayName={c.display_name}
+                      size="xs"
+                      variant="rounded"
+                    />
+                  </span>
                   <span className="flex flex-col">
-                    <span className="text-[12px] text-bcc-text">
-                      {c.display_name}
-                    </span>
-                    <span className="bcc-mono text-[10px] tracking-[0.06em] text-bcc-text-secondary">
+                    {hasOwnName(c) && (
+                      <span className="text-[12px] text-bcc-text">
+                        {c.display_name}
+                      </span>
+                    )}
+                    <span
+                      className={
+                        hasOwnName(c)
+                          ? "bcc-mono text-[10px] tracking-[0.06em] text-bcc-text-secondary"
+                          : "text-[12px] text-bcc-text"
+                      }
+                    >
                       @{c.handle}
                     </span>
                   </span>

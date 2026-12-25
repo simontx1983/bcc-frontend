@@ -16,17 +16,19 @@ import { PushReadBridge } from "@/components/notifications/PushReadBridge";
 import { FingerprintReporter } from "@/components/system/FingerprintReporter";
 import { BadgesProvider } from "@/hooks/useBadges";
 import { retryTransientRead, transientRetryDelay } from "@/lib/api/errors";
+import { ArrivalWindowPending } from "@/lib/arrival-window";
 
 // Code-split — the modal renders null for most sessions (only fires on
 // the post-auth eligible-communities activation moment), so its chunk
 // stays out of the shared first-load bundle and streams in after
-// hydration instead.
+// hydration instead. Until then an explainer waits, because this window
+// goes first.
 const EligibleCommunitiesModal = dynamic(
   () =>
     import("@/components/auth/EligibleCommunitiesModal").then(
       (m) => m.EligibleCommunitiesModal
     ),
-  { ssr: false }
+  { ssr: false, loading: ArrivalWindowPending }
 );
 
 /**

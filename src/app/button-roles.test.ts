@@ -295,7 +295,7 @@ describe("2c. phase 2's surfaces use the roles", () => {
     quiet("creator/CreatorGallery.tsx", /className=\{BUTTON_ROLE\.quiet\}/g);
     quiet("entity/panels/PageStreamPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
     // Busy is aria-disabled (it keeps keyboard focus), so BUTTON_LOCKED dims it.
-    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", query\.isFetchingNextPage\)\}/g, 2);
+    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", isLoadingMore\)\}/g, 2);
     quiet("groups/GroupMembershipAdmin.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} self-start`\}/g);
     quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{expanded \? buttonRoleClass\("quiet", query\.isFetchingNextPage\) : "[^"]*"\} mx-auto`\}/g);
     quiet("profile/panels/ActivityPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
@@ -383,7 +383,7 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
     expect(warns("ConnectionsSection.tsx")).toBe(1);
     expect(warns("WalletsSection.tsx")).toBe(1);
     expect(read("src/components/settings/ConnectionsSection.tsx")).toMatch(
-      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
+      /onClick=\{\(\) => askDisconnect\(true\)\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
     );
     expect(read("src/components/settings/WalletsSection.tsx")).toMatch(
       /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*Unlink/,
@@ -499,10 +499,12 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/blog/StatusToggle.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
   // Not actions: the Update / Review / Blog tabs (role="tab"), and the
-  // visibility and grade choice cards (aria-pressed, a label and a line each).
-  "src/components/composer/Composer.tsx": 3,
+  // grade choice cards (aria-pressed, a label and a line each).
+  "src/components/composer/Composer.tsx": 2,
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
+  // Not actions: the line that shows the current choice, and the menu's choices.
+  "src/components/composer/PostAudienceMenu.tsx": 2,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
