@@ -654,7 +654,7 @@ function ConfirmationStep({
         <p className="bcc-mono text-[10px] tracking-[0.24em]" style={{ color: "var(--verified)" }}>
           ✓ VERIFIED
         </p>
-        <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-3xl text-bcc-text outline-none">
+        <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-2xl text-bcc-text outline-none sm:text-3xl">
           {pageName} is proven with your wallet.
         </h3>
         <p className="mt-3 font-serif text-bcc-text-secondary">
@@ -675,7 +675,7 @@ function ConfirmationStep({
       >
         ✓ VERIFIED
       </p>
-      <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-3xl text-bcc-text outline-none">
+      <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-2xl text-bcc-text outline-none sm:text-3xl">
         {pageName} is claimed.
       </h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
