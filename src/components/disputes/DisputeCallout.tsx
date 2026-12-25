@@ -19,11 +19,12 @@
 
 import type { Route } from "next";
 import dynamic from "next/dynamic";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { NoticeLine } from "@/components/composer/PostedNotice";
 import type { DisputeEntry } from "@/components/disputes/dispute-entry";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { focusWhatIsLeft } from "@/lib/dom/focus-after-removal";
 import { formatAbsoluteDateTime } from "@/lib/format";
 
 // Code-split — the modal only mounts after the owner clicks the CTA,
@@ -62,8 +63,16 @@ export function DisputeCallout({
   const nextAt = entry.state === "blocked" ? entry.nextAt : null;
   const next = useSyncExternalStore(never, () => (nextAt === null ? "" : formatAbsoluteDateTime(nextAt)), () => "");
 
+  // After a dispute about the last open downvote the button is gone, and the
+  // focus with it. The link to that dispute is what is left.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const buttonGone = opened !== null && entry.state === "blocked";
+  useEffect(() => {
+    if (buttonGone) focusWhatIsLeft(Array.from(boxRef.current?.querySelectorAll("a") ?? []), null);
+  }, [buttonGone]);
+
   return (
-    <div className="flex flex-col">
+    <div ref={boxRef} className="flex flex-col">
       {entry.state === "blocked" ? (
         <p className="font-serif text-bcc-text-secondary">
           {entry.reason}

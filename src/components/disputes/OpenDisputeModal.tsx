@@ -31,7 +31,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
-import { Dialog } from "@/components/ui/Dialog";
+import { Dialog, FOCUSABLE } from "@/components/ui/Dialog";
 import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 
 import {
@@ -82,18 +82,29 @@ export function OpenDisputeModal({
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError } = votesQuery;
   const failed = votesQuery.isError && !isFetchNextPageError && downvotes.length === 0;
 
-  // "Show older downvotes" can go away when it has worked, so the focus goes
-  // to the first row it brought, or to the last row when there was none.
+  // "Show older downvotes" and "Retry" go away when they are pressed or have
+  // worked. The focus goes to the first row they brought (to the last row
+  // when there was none), to the new "Retry", or to the note that there is
+  // nothing. Not when the member has moved to another control meanwhile.
+  const failedRef = useRef<HTMLDivElement>(null);
+  const noneRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const shownBefore = useRef<number | null>(null);
-  const pageCount = votesQuery.data?.pages.length ?? 0;
+  const asked = useRef<{ button: Element | null; shown: number } | null>(null);
+  const ask = (load: () => Promise<unknown>) => {
+    asked.current = { button: document.activeElement, shown: downvotes.length };
+    void load();
+  };
+  const { dataUpdatedAt, errorUpdateCount } = votesQuery;
   useEffect(() => {
-    if (shownBefore.current === null) return;
+    if (asked.current === null) return;
+    const { button, shown } = asked.current;
+    asked.current = null;
+    const active = document.activeElement;
+    if (active !== button && active?.matches(FOCUSABLE)) return;
     const rows = listRef.current?.children;
-    const row = rows?.[Math.min(shownBefore.current, rows.length - 1)];
-    shownBefore.current = null;
-    if (row instanceof HTMLElement) row.focus();
-  }, [pageCount]);
+    const row = rows?.[Math.min(shown, rows.length - 1)] as HTMLElement | undefined;
+    (failedRef.current?.querySelector("button") ?? row ?? noneRef.current)?.focus();
+  }, [dataUpdatedAt, errorUpdateCount]);
   const disputableDownvotes = downvotes.filter((v) => !v.already_disputed);
 
   const reasonTrimmed = reason.trim();
@@ -170,13 +181,13 @@ export function OpenDisputeModal({
       )}
 
       {failed && (
-        <div className="bcc-panel p-6">
-          <LoadFailure message={votesErrorCopy(votesQuery.error)} onRetry={() => void votesQuery.refetch()} />
+        <div ref={failedRef} className="bcc-panel p-6">
+          <LoadFailure message={votesErrorCopy(votesQuery.error)} onRetry={() => ask(votesQuery.refetch)} />
         </div>
       )}
 
       {votesQuery.isSuccess && downvotes.length === 0 && !hasNextPage && (
-        <div className="bcc-panel p-6 text-center">
+        <div ref={noneRef} tabIndex={-1} className="bcc-panel p-6 text-center">
           <p className="bcc-mono mb-2 text-bcc-text-secondary">CLEAN SLATE</p>
           <h4 className="bcc-stencil text-2xl text-bcc-text">
             No downvotes to dispute.
@@ -220,19 +231,15 @@ export function OpenDisputeModal({
               ))}
             </ul>
             {isFetchNextPageError && (
-              <LoadFailure
-                message={votesErrorCopy(votesQuery.error)}
-                onRetry={() => void votesQuery.fetchNextPage()}
-              />
+              <div ref={failedRef}>
+                <LoadFailure message={votesErrorCopy(votesQuery.error)} onRetry={() => ask(votesQuery.fetchNextPage)} />
+              </div>
             )}
             {hasNextPage && !isFetchNextPageError && (
               <button
                 type="button"
                 disabled={isFetchingNextPage}
-                onClick={() => {
-                  shownBefore.current = downvotes.length;
-                  void votesQuery.fetchNextPage();
-                }}
+                onClick={() => ask(votesQuery.fetchNextPage)}
                 className={`${BUTTON_ROLE.quiet} mt-1 self-center`}
               >
                 {isFetchingNextPage ? "Loading…" : "Show older downvotes"}

@@ -92,6 +92,23 @@ describe("above the reviews of you", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(line).toBeInTheDocument();
     expect(line).toHaveTextContent("Dispute opened");
+    // The focus was on the button. It goes on to the link, not to the page.
+    expect(within(line).getByRole("link", { name: "View dispute" })).toHaveFocus();
+  });
+
+  it("leaves the focus alone when the button goes and the member is somewhere else", async () => {
+    const ui = (theCard: Card) => <><MemberDisputeNote card={theCard} /><input aria-label="Elsewhere" /></>;
+    const { rerender, client: queries } = show(ui(card(true)));
+    fireEvent.click(screen.getByRole("button", { name: "OPEN A DISPUTE" }));
+    fireEvent.click(await screen.findByRole("radio"));
+    fireEvent.change(screen.getByLabelText(/YOUR REASON/), { target: { value: WHY } });
+    fireEvent.click(screen.getByRole("button", { name: "OPEN DISPUTE" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    screen.getByLabelText("Elsewhere").focus();
+    const permissions = { can_open_dispute: { allowed: false, unlock_hint: "All disputed.", reason_code: "already_disputed", next_action_at: null } };
+    rerender(<QueryClientProvider client={queries}>{ui(card(false, { permissions }))}</QueryClientProvider>);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByLabelText("Elsewhere")).toHaveFocus();
   });
 
   it.each([
@@ -211,6 +228,78 @@ describe("the window's words", () => {
     fireEvent.click(screen.getByRole("button", { name: "OPEN DISPUTE" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(words);
     expect(screen.getByLabelText(/YOUR REASON/)).toHaveValue(WHY);
+  });
+});
+
+describe("the focus after Retry", () => {
+  const down = () => new BccApiError("bcc_db_down", "x", 503, null);
+  const retry = () => screen.getByRole("button", { name: /try again|retry/i });
+  const press = (el: HTMLElement) => { el.focus(); fireEvent.click(el); };
+  /** The first list couldn't be read, and Retry was pressed by keyboard. */
+  const pressRetry = async () => {
+    api.votes.mockRejectedValue(down());
+    open();
+    await screen.findByText("Couldn't load the votes. Try again in a moment.");
+    return (answer: () => Promise<DisputableVote[]>) => {
+      api.votes.mockImplementation(answer);
+      press(retry());
+    };
+  };
+
+  it("goes to the first downvote", async () => {
+    (await pressRetry())(async () => [vote(3), vote(2)]);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(document.activeElement).toHaveTextContent("Member 3");
+  });
+
+  it("goes to the note when there is none", async () => {
+    (await pressRetry())(async () => []);
+    await screen.findByText("No downvotes to dispute.");
+    expect(document.activeElement).toHaveTextContent("No downvotes to dispute.");
+  });
+
+  it("goes to Retry again when it fails again", async () => {
+    const before = await pressRetry();
+    const first = retry();
+    before(() => new Promise((_ok, no) => setTimeout(() => no(down()), 20)));
+    await screen.findByText("Loading downvotes…");
+    await waitFor(() => expect(retry()).toHaveFocus());
+    expect(retry()).not.toBe(first);
+  });
+
+  it("the older ones: to Retry each time they fail, then to the first new one", async () => {
+    let fail = true;
+    api.votes.mockImplementation(async (_id, page) => {
+      if (page === 1) return votes(100, 50);
+      if (fail) throw down();
+      return votes(50, 2);
+    });
+    open();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    press(older()!);
+    await waitFor(() => expect(retry()).toHaveFocus());
+    press(retry());
+    await waitFor(() => expect(api.votes).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(retry()).toHaveFocus());
+    fail = false;
+    press(retry());
+    await waitFor(() => expect(rows()).toHaveLength(52));
+    expect(document.activeElement).toHaveTextContent("Member 50");
+  });
+
+  it("stays in the reason when the member has gone on writing", async () => {
+    let answer: (rows: DisputableVote[]) => void = () => {};
+    api.votes.mockImplementation((_id, page) =>
+      page === 1 ? Promise.resolve(votes(100, 50)) : new Promise((ok) => { answer = ok; }),
+    );
+    open();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    press(older()!);
+    await screen.findByText("Loading…");
+    screen.getByLabelText(/YOUR REASON/).focus();
+    answer(votes(50, 2));
+    await waitFor(() => expect(rows()).toHaveLength(52));
+    expect(screen.getByLabelText(/YOUR REASON/)).toHaveFocus();
   });
 });
 
