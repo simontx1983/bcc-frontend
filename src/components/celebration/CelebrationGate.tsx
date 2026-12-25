@@ -55,7 +55,7 @@ function SignedInCelebrationGate({ scope }: { scope: ViewerScope }) {
 
   // Not shown yet, and waiting for its moment.
   const [next, setNext] = useState<Celebration | null>(null);
-  const quiet = useQuietMoment(next !== null && active === null && visible);
+  const quiet = useQuietMoment(next !== null && visible);
 
   // The answer for which the server has been told, so one answer sends one
   // request and only a newer answer sends another.

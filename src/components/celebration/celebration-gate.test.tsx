@@ -216,12 +216,12 @@ describe("a celebration", () => {
       expect(told().map((options) => options.body.id)).toEqual(["c-1"]);
     });
 
-    it("the next one waits too", async () => {
+    it("the next one waits too, for a window opened after the first", async () => {
       dialog.remove();
       await load();
+      await pass(ANIMATION + 1000);
       waiting = FOREMAN;
       document.body.append(dialog);
-      await pass(ANIMATION);
       await poll();
       await pass(2000);
       expect(screen.queryByRole("status")).toBeNull();
@@ -239,6 +239,17 @@ describe("a celebration", () => {
       expect(screen.getByRole("heading").textContent).toBe(FOREMAN.label);
       await pass(ANIMATION + 1000);
       expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("doesn't come while the tab isn't on screen either", async () => {
+      await load();
+      await act(async () => onScreen("hidden"));
+      dialog.remove();
+      await pass(2000);
+      expect(screen.queryByRole("status")).toBeNull();
+      await act(async () => onScreen("visible"));
+      await pass(500);
+      expect(screen.getByRole("status")).toBeInTheDocument();
     });
 
     it("doesn't come any more when the server has none left, because another device showed it", async () => {
@@ -266,6 +277,15 @@ describe("a celebration", () => {
     expect(window.localStorage.getItem(KEY)).toBeNull();
     await act(async () => onScreen("visible"));
     expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("a tab that isn't on screen leaves telling the server to the one that is", async () => {
+    window.localStorage.setItem(KEY, '["c-1"]');
+    onScreen("hidden");
+    await load();
+    expect(told()).toEqual([]);
+    await act(async () => onScreen("visible"));
+    expect(told()).toHaveLength(1);
   });
 
   it("is still shown once where the browser keeps nothing", async () => {
