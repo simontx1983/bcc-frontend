@@ -25,6 +25,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import { BADGES_QUERY_KEY_ROOT, useBadges } from "@/hooks/useBadges";
 import {
   getNotifications,
@@ -93,11 +94,6 @@ export function useUnreadCount(
   };
 }
 
-interface MarkReadMutationContext {
-  /** Snapshot of the list before the optimistic patch — restored on error. */
-  previous: InfiniteData<NotificationsListResponse> | undefined;
-}
-
 export function useMarkReadMutation() {
   const queryClient = useQueryClient();
 
@@ -105,7 +101,7 @@ export function useMarkReadMutation() {
     NotificationsMarkReadResponse,
     BccApiError,
     number | undefined,
-    MarkReadMutationContext
+    UndoContext
   >({
     mutationFn: (id) => markNotificationsRead(id),
 
@@ -132,14 +128,16 @@ export function useMarkReadMutation() {
           }
         );
       }
-      return { previous };
+      return {
+        // Server refused the mark-read: put the unread dots back.
+        undo: undoForThisViewer(() => {
+          if (previous !== undefined) queryClient.setQueryData(NOTIFICATIONS_QUERY_KEY, previous);
+        }),
+      };
     },
 
     onError: (_err, _id, context) => {
-      // Server refused the mark-read: put the unread dots back.
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(NOTIFICATIONS_QUERY_KEY, context.previous);
-      }
+      context?.undo();
     },
 
     onSettled: () => {

@@ -43,6 +43,7 @@ import {
   updateHolderGroupPreferences,
 } from "@/lib/api/holder-groups-endpoints";
 import { invalidateGroupContent } from "@/hooks/groupContentCache";
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import type {
   BccApiError,
   HolderGroupPreferences,
@@ -171,7 +172,7 @@ export function useUpdateHolderGroupPreferences(
       HolderGroupPreferencesUpdateResponse,
       BccApiError,
       HolderGroupPreferencesPatch,
-      { previous: HolderGroupPreferences | undefined }
+      UndoContext
     >,
     "mutationFn" | "onMutate" | "onError" | "onSuccess"
   > = {}
@@ -182,7 +183,7 @@ export function useUpdateHolderGroupPreferences(
     HolderGroupPreferencesUpdateResponse,
     BccApiError,
     HolderGroupPreferencesPatch,
-    { previous: HolderGroupPreferences | undefined }
+    UndoContext
   >({
     mutationFn: (patch) => updateHolderGroupPreferences(patch),
     onMutate: async (patch) => {
@@ -196,24 +197,22 @@ export function useUpdateHolderGroupPreferences(
         HOLDER_GROUPS_PREFS_QUERY_KEY,
         { auto_join: patch.auto_join }
       );
-      return { previous };
+      return {
+        undo: undoForThisViewer(() => {
+          if (previous !== undefined) {
+            queryClient.setQueryData<HolderGroupPreferences>(HOLDER_GROUPS_PREFS_QUERY_KEY, previous);
+            return;
+          }
+          // Cold cache: there was no value to restore, so the optimistic
+          // write is the only thing in the cache. setQueryData(undefined) is
+          // a no-op, and removeQueries leaves a mounted observer rendering the
+          // stale value — reset clears it and refetches the server's truth.
+          void queryClient.resetQueries({ queryKey: HOLDER_GROUPS_PREFS_QUERY_KEY, exact: true });
+        }),
+      };
     },
     onError: (_err, _patch, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData<HolderGroupPreferences>(
-          HOLDER_GROUPS_PREFS_QUERY_KEY,
-          context.previous
-        );
-        return;
-      }
-      // Cold cache: there was no value to restore, so the optimistic
-      // write is the only thing in the cache. setQueryData(undefined) is
-      // a no-op, and removeQueries leaves a mounted observer rendering the
-      // stale value — reset clears it and refetches the server's truth.
-      void queryClient.resetQueries({
-        queryKey: HOLDER_GROUPS_PREFS_QUERY_KEY,
-        exact: true,
-      });
+      context?.undo();
     },
     onSuccess: (data) => {
       // Server's post-write state is canonical.

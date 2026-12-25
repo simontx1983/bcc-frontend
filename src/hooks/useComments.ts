@@ -48,6 +48,7 @@ import {
   listComments,
   type DeleteCommentParams,
 } from "@/lib/api/comment-endpoints";
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import { FEED_PAGE_ROOTS, updateFeedItemInLists } from "@/hooks/useFeedCache";
 import { StaleViewerError } from "@/lib/api/client";
 import {
@@ -125,9 +126,8 @@ export type CommentsSnapshot = Array<[QueryKey, InfiniteData<CommentsResponse> |
 
 export function restoreCommentsSnapshot(
   queryClient: QueryClient,
-  snapshot: CommentsSnapshot | undefined,
+  snapshot: CommentsSnapshot,
 ): void {
-  if (snapshot === undefined) return;
   for (const [key, data] of snapshot) {
     queryClient.setQueryData(key, data);
   }
@@ -198,11 +198,9 @@ export async function findSentComment(
 /** `earlier`: the same comment was tried before, and that got no answer. */
 export type SendCommentRequest = CreateCommentRequest & { earlier?: SendAttempt };
 
-interface CreateMutationContext {
+interface CreateMutationContext extends UndoContext {
   /** Lists that had nothing to show when the comment was sent. */
   emptyLists: Query[];
-  /** Snapshot of every cached sort variant, for rollback on error. */
-  prevData: CommentsSnapshot;
   /** Optimistic comment id we inserted; used to replace on success. */
   optimisticId: string;
 }
@@ -310,14 +308,16 @@ export function useCreateCommentMutation(
       });
 
       bumpFeedCommentCount(queryClient, req.feed_id, +1);
+      const undo = undoForThisViewer(() => {
+        restoreCommentsSnapshot(queryClient, prevData);
+        bumpFeedCommentCount(queryClient, req.feed_id, -1);
+      });
       const userContext = (await options.onMutate?.(req, mutationContext)) ?? {};
-      return { emptyLists, prevData, optimisticId, ...userContext };
+      return { emptyLists, undo, optimisticId, ...userContext };
     },
 
     onError: (...args) => {
-      const [, req, context] = args;
-      restoreCommentsSnapshot(queryClient, context?.prevData);
-      bumpFeedCommentCount(queryClient, req.feed_id, -1);
+      args[2]?.undo();
       return options.onError?.(...args);
     },
 
@@ -359,10 +359,9 @@ export function useCreateCommentMutation(
   });
 }
 
-interface DeleteMutationContext {
+interface DeleteMutationContext extends UndoContext {
   /** Lists that had nothing to show when the delete was sent. */
   emptyLists: Query[];
-  prevData: CommentsSnapshot;
 }
 
 export function useDeleteCommentMutation(
@@ -395,8 +394,12 @@ export function useDeleteCommentMutation(
       });
 
       bumpFeedCommentCount(queryClient, params.feedId, -1);
+      const undo = undoForThisViewer(() => {
+        restoreCommentsSnapshot(queryClient, prevData);
+        bumpFeedCommentCount(queryClient, params.feedId, +1);
+      });
       const userContext = (await options.onMutate?.(params, mutationContext)) ?? {};
-      return { emptyLists, prevData, ...userContext };
+      return { emptyLists, undo, ...userContext };
     },
 
     onSuccess: (...args) => {
@@ -405,9 +408,7 @@ export function useDeleteCommentMutation(
     },
 
     onError: (...args) => {
-      const [, params, context] = args;
-      restoreCommentsSnapshot(queryClient, context?.prevData);
-      bumpFeedCommentCount(queryClient, params.feedId, +1);
+      args[2]?.undo();
       return options.onError?.(...args);
     },
   });

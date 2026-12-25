@@ -25,21 +25,21 @@ import {
   patchFeedItem,
   restoreFeed,
   snapshotFeed,
-  type SetMutationContext,
 } from "@/hooks/useFeedCache";
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import type { BccApiError, FeedReactions, FeedItem } from "@/lib/api/types";
 
 export function useStokeMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<FeedReactions, BccApiError, string, SetMutationContext>({
+  return useMutation<FeedReactions, BccApiError, string, UndoContext>({
     mutationFn: (feedId) => setStoke(feedId),
 
     onMutate: async (feedId) => {
       await cancelFeedReads(queryClient, feedId);
-      const context = snapshotFeed(queryClient, feedId);
+      const before = snapshotFeed(queryClient, feedId);
       patchFeedItem(queryClient, feedId, (item) => applyOptimisticStoke(item));
-      return context;
+      return { undo: undoForThisViewer(() => restoreFeed(queryClient, before)) };
     },
 
     onSuccess: (serverState, feedId) => {
@@ -47,7 +47,7 @@ export function useStokeMutation() {
     },
 
     onError: (_err, _feedId, context) => {
-      restoreFeed(queryClient, context);
+      context?.undo();
     },
   });
 }
@@ -55,14 +55,14 @@ export function useStokeMutation() {
 export function useUnstokeMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<FeedReactions, BccApiError, string, SetMutationContext>({
+  return useMutation<FeedReactions, BccApiError, string, UndoContext>({
     mutationFn: (feedId) => removeStoke(feedId),
 
     onMutate: async (feedId) => {
       await cancelFeedReads(queryClient, feedId);
-      const context = snapshotFeed(queryClient, feedId);
+      const before = snapshotFeed(queryClient, feedId);
       patchFeedItem(queryClient, feedId, (item) => applyOptimisticUnstoke(item));
-      return context;
+      return { undo: undoForThisViewer(() => restoreFeed(queryClient, before)) };
     },
 
     onSuccess: (serverState, feedId) => {
@@ -70,7 +70,7 @@ export function useUnstokeMutation() {
     },
 
     onError: (_err, _feedId, context) => {
-      restoreFeed(queryClient, context);
+      context?.undo();
     },
   });
 }
