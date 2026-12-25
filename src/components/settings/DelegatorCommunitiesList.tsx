@@ -176,7 +176,7 @@ function DelegatorCommunityRow({
         </p>
       </div>
 
-      {action}
+      {action !== null && <div>{action}</div>}
     </li>
   );
 }

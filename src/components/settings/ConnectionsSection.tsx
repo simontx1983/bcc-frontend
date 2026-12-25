@@ -24,7 +24,7 @@
  * in flight → button shows "Opening…". Disconnect → "Disconnecting…".
  */
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import {
   useDisconnectGitHub,
@@ -35,6 +35,7 @@ import {
   useStartXConnect,
 } from "@/hooks/useOAuthConnections";
 import { useXStatus } from "@/hooks/useOAuthConnections";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { humanizeCode } from "@/lib/api/errors";
 import { formatShortDate, pluralize } from "@/lib/format";
 import type {
@@ -265,6 +266,10 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
 }: ProviderCardProps<S>) {
   const connected = status !== undefined && status.connected;
   const [askingDisconnect, setAskingDisconnect] = useState(false);
+  // The Disconnect button goes away with the connection, and the keyboard
+  // would be back at the top of the page. The heading stays.
+  const headingId = useId();
+  const focusAfterRender = useFocusRequest();
   const askDisconnect = (asking: boolean) => {
     onClearError();
     setAskingDisconnect(asking);
@@ -274,7 +279,9 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
     <div className="flex flex-col gap-3 border border-bcc-border bg-bcc-surface-hover p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h3 className="bcc-stencil text-lg text-bcc-text">{label}</h3>
+          <h3 id={headingId} tabIndex={-1} className="bcc-stencil text-lg text-bcc-text">
+            {label}
+          </h3>
           <p className="font-serif text-[13px] text-bcc-text-secondary">{blurb}</p>
         </div>
 
@@ -365,7 +372,12 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
           cancelLabel="Keep it"
           errorMessage={errorText}
           pending={isDisconnecting}
-          onConfirm={() => onDisconnect(() => setAskingDisconnect(false))}
+          onConfirm={() =>
+            onDisconnect(() => {
+              setAskingDisconnect(false);
+              focusAfterRender(headingId);
+            })
+          }
           onCancel={() => askDisconnect(false)}
         />
       )}

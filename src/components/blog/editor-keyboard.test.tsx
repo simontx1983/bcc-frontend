@@ -61,7 +61,8 @@ describe("the cover picture", () => {
     render(<Cover />);
     pick();
     expect(await screen.findByRole("alert")).toHaveTextContent("Upload failed");
-    expect(input()).toHaveFocus();
+    // The focus follows the message, in an effect of its own.
+    await waitFor(() => expect(input()).toHaveFocus());
   });
 
   it("a writer who went on to another field meanwhile stays there", async () => {

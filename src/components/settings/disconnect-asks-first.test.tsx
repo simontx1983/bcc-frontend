@@ -88,6 +88,31 @@ describe.each([
     expect(await screen.findByRole("button", { name: `Connect ${name}` })).toBeInTheDocument();
   });
 
+  it("leaves the keyboard on this account's heading once it is disconnected", async () => {
+    const button = await press();
+    button.focus();
+    disconnect.mockResolvedValue({ disconnected: true });
+    status.mockResolvedValue({ connected: false });
+    answer("Disconnect");
+    await screen.findByRole("button", { name: `Connect ${name}` });
+    expect(screen.getByRole("heading", { name: name === "X" ? "X (Twitter)" : "GitHub" })).toHaveFocus();
+  });
+
+  it("Keep it goes back to the Disconnect button", async () => {
+    cleanup();
+    status.mockResolvedValue({ connected: true, username: "octo", verified_at: null, last_synced: null, followers: 0, repos: 0, orgs: 0 });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConnectionsSection />
+      </QueryClientProvider>,
+    );
+    const button = await screen.findByRole("button", { name: "Disconnect" });
+    button.focus();
+    fireEvent.click(button);
+    answer("Keep it");
+    expect(button).toHaveFocus();
+  });
+
   it("a failure stays in the question, is said once, can be tried again, and goes with Keep it", async () => {
     await press();
     disconnect.mockRejectedValue(new BccApiError("bcc_unavailable", "raw server words", 503, null));
