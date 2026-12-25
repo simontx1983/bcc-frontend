@@ -39,6 +39,7 @@ vi.mock("next-auth/react", () => ({
 
 const notificationsPanel = vi.fn();
 vi.mock("@/components/notifications/NotificationsPanel", () => ({
+  NOTIFICATION_SETTINGS_HREF: "/u/me?tab=notifications",
   NotificationsPanel: (props: unknown) => {
     notificationsPanel(props);
     return <div data-testid="notifications-panel">private list</div>;

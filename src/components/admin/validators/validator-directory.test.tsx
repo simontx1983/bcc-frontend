@@ -20,7 +20,8 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BccApiError } from "@/lib/api/types";
@@ -32,6 +33,20 @@ import type {
 
 // Avatar's media-host check reads the API origin.
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+
+// Like Next's hook, this follows history.replaceState and re-renders.
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => {
+    const search = useSyncExternalStore(
+      (changed) => {
+        window.addEventListener("address", changed);
+        return () => window.removeEventListener("address", changed);
+      },
+      () => window.location.search,
+    );
+    return new URLSearchParams(search);
+  },
+}));
 
 const getDir = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/admin-validator-endpoints", () => ({
@@ -57,11 +72,25 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
+const PATH = "/admin/validators";
+const realReplace = window.history.replaceState.bind(window.history);
+/** Change the address from outside the component: a link, Back, a reload. */
+const arriveAt = (path: string) => window.history.replaceState(null, "", path);
+const address = () => window.location.pathname + window.location.search;
+
 beforeEach(() => {
   getDir.mockReset();
+  window.history.replaceState = (...args: Parameters<History["replaceState"]>) => {
+    realReplace(...args);
+    window.dispatchEvent(new Event("address"));
+  };
+  arriveAt(PATH);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState = realReplace;
+});
 
 const RAW = "raw server text that must never render";
 
@@ -216,6 +245,110 @@ describe("Validator Directory — facet tabs and filters", () => {
 
     fireEvent.change(screen.getByLabelText("SEARCH"), { target: { value: "  ada  " } });
     await waitFor(() => expect(lastParams()).toEqual({ limit: 25, q: "ada" }));
+  });
+});
+
+describe("Validator Directory — the filters stay in the address", () => {
+  const box = () => screen.getByLabelText("SEARCH");
+
+  it("coming back to a filtered address: the same chain, state and search word", async () => {
+    getDir.mockResolvedValue(page([item(2)]));
+    arriveAt(`${PATH}?chain=osmosis&state=conflict&q=ada`);
+    renderDirectory();
+    await screen.findByRole("heading", { name: "Validator 2" });
+
+    expect(getDir).toHaveBeenCalledTimes(1);
+    expect(paramsOf(0)).toEqual({ limit: 25, chain: "osmosis", state: "conflict", q: "ada" });
+    expect(screen.getByRole("tab", { name: /osmosis/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "CONFLICT · 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(box()).toHaveValue("ada");
+  });
+
+  it("each filter is written, keeps the others, and leaves the address when it is off", async () => {
+    getDir.mockResolvedValue(page([item(1)]));
+    renderDirectory();
+    await screen.findByRole("heading", { name: "Validator 1" });
+    const steps = window.history.length;
+
+    fireEvent.click(screen.getByRole("tab", { name: /osmosis/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "CONFLICT · 1" }));
+    fireEvent.change(box(), { target: { value: " ada  l " } });
+    await waitFor(() => expect(address()).toBe(`${PATH}?chain=osmosis&state=conflict&q=ada++l`));
+    // What the admin is typing is not rewritten under their fingers.
+    expect(box()).toHaveValue(" ada  l ");
+
+    fireEvent.click(screen.getByRole("tab", { name: /all chains/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "ALL · 13" }));
+    fireEvent.change(box(), { target: { value: "" } });
+    await waitFor(() => expect(address()).toBe(PATH));
+    // One Back still leaves the directory.
+    expect(window.history.length).toBe(steps);
+  });
+
+  it("CLEAR FILTERS empties the address and the search box", async () => {
+    getDir.mockResolvedValue(page([]));
+    arriveAt(`${PATH}?chain=osmosis&q=ada`);
+    renderDirectory();
+    fireEvent.click(await screen.findByRole("button", { name: "CLEAR FILTERS" }));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(address()).toBe(PATH);
+    await waitFor(() => expect(lastParams()).toEqual({ limit: 25 }));
+  });
+
+  it("CLEAR FILTERS also drops a word typed just before it", async () => {
+    getDir.mockResolvedValue(page([]));
+    arriveAt(`${PATH}?chain=osmosis`);
+    renderDirectory();
+    const clear = await screen.findByRole("button", { name: "CLEAR FILTERS" });
+    fireEvent.change(box(), { target: { value: "ada" } });
+    fireEvent.click(clear);
+    expect(box()).toHaveValue("");
+    await act(() => new Promise((done) => setTimeout(done, 250)));
+    expect(address()).toBe(PATH);
+  });
+
+  it("the menu link to the plain directory empties the search box, and the word stays gone", async () => {
+    getDir.mockResolvedValue(page([item(1)]));
+    renderDirectory();
+    await screen.findByRole("heading", { name: "Validator 1" });
+    fireEvent.change(box(), { target: { value: "ada" } });
+    await waitFor(() => expect(address()).toBe(`${PATH}?q=ada`));
+
+    act(() => arriveAt(PATH));
+    expect(box()).toHaveValue("");
+    await act(() => new Promise((done) => setTimeout(done, 250)));
+    expect(address()).toBe(PATH);
+  });
+
+  it("the same word typed again right after that link still searches", async () => {
+    getDir.mockResolvedValue(page([item(1)]));
+    arriveAt(`${PATH}?q=ada`);
+    renderDirectory();
+    await screen.findByRole("heading", { name: "Validator 1" });
+
+    act(() => arriveAt(PATH));
+    fireEvent.change(box(), { target: { value: "ada" } });
+    await waitFor(() => expect(address()).toBe(`${PATH}?q=ada`));
+  });
+
+  it("a value the server would refuse is no filter; a chain without a tab can still be left by keyboard", async () => {
+    getDir.mockResolvedValue(page([item(1)]));
+    arriveAt(`${PATH}?chain=No%20Chain&state=owned`);
+    renderDirectory();
+    await screen.findByRole("heading", { name: "Validator 1" });
+    expect(paramsOf(0)).toEqual({ limit: 25 });
+
+    // The longest word the server takes is sent, one letter more is not.
+    act(() => arriveAt(`${PATH}?q=${"a".repeat(200)}`));
+    await waitFor(() => expect(lastParams()).toEqual({ limit: 25, q: "a".repeat(200) }));
+    act(() => arriveAt(`${PATH}?q=${"b".repeat(201)}`));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(getDir.mock.calls.some(([p]) => String(p.q ?? "").startsWith("b"))).toBe(false);
+    expect(box()).toHaveAttribute("maxlength", "200");
+
+    act(() => arriveAt(`${PATH}?chain=old-chain`));
+    await waitFor(() => expect(lastParams()).toEqual({ limit: 25, chain: "old-chain" }));
+    expect(screen.getAllByRole("tab").map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
   });
 });
 

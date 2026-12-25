@@ -11,9 +11,11 @@
 import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { AdminNav } from "@/components/admin/AdminNav";
 import { ValidatorDirectory } from "@/components/admin/validators/ValidatorDirectory";
+import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { authOptions } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Admin: Validator Directory" };
@@ -42,7 +44,9 @@ export default async function AdminValidatorsPage() {
       </section>
 
       <section className="mx-auto mt-6 max-w-4xl px-6 sm:px-8">
-        <ValidatorDirectory />
+        <Suspense fallback={<div aria-hidden className={SKELETON_CLASS + " h-52"} />}>
+          <ValidatorDirectory />
+        </Suspense>
       </section>
     </div>
   );
