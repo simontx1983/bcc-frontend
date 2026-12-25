@@ -24,7 +24,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type {
   GroupSearchResponse,
-  ProjectSearchResponse,
+  TrendingResponse,
   UserSearchResponse,
 } from "@/lib/api/types";
 import { BccApiError } from "@/lib/api/types";
@@ -49,7 +49,7 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-jso
 import { SearchResultsPage } from "@/components/search/SearchResultsPage";
 import { ProjectRow } from "@/components/search/SearchResultsTab";
 
-const projects = (names: string[]): ProjectSearchResponse => ({
+const projects = (names: string[]): TrendingResponse => ({
   results: names.map((name, i) => ({
     page_id: i + 1,
     page_name: name,

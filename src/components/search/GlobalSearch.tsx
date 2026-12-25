@@ -18,7 +18,12 @@
  *   - Scope <select> (v1.70): All · Validators · Projects · NFT Collections ·
  *     Members · Communities — maps to the endpoint's `kind` param. A
  *     scoped keystroke queries exactly one vertical server-side.
- *   - Keyboard: ↓/↑ moves focus, Enter activates, Esc closes,
+ *   - A name that several pages share is one row. A click or Enter opens it,
+ *     and its pages become rows beneath it; only one name is open at a time.
+ *     It stays a plain list for assistive tech: a tree would promise that
+ *     ←/→ open and close, and those keep moving the text cursor.
+ *   - Keyboard: ↓/↑ moves through every row on screen, Enter activates, Esc
+ *     closes an open name when the highlight is on or in it, else the list;
  *     outside-click closes (mirrors the SiteHeader avatar menu).
  *   - The footer link shuttles the user to `/search?q=…` (the
  *     multi-vertical results page) when they want more than the
@@ -38,8 +43,10 @@
  *   that the user always touches before it does anything.
  */
 
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Fragment,
   Suspense,
   useCallback,
   useEffect,
@@ -59,11 +66,20 @@ import { useRecentSearches } from "@/hooks/useRecentSearches";
 import { useSearchTerm } from "@/hooks/useSearchTerm";
 import { useTrendingSearches } from "@/hooks/useTrendingSearches";
 import type {
+  DirectoryKind,
   ProjectSearchResult,
+  SearchNameGroup,
   SearchSuggestion,
   SuggestionKind,
 } from "@/lib/api/types";
 import { toInternalHref } from "@/lib/internal-route";
+import {
+  isNameGroup,
+  PAGE_KIND_WORDS,
+  pagesWithThisName,
+  restOfName,
+  SAME_NAME_NOTE,
+} from "@/lib/search/name-groups";
 
 const MAX_TRENDING_IN_DROPDOWN = 5;
 
@@ -104,10 +120,25 @@ const SCOPE_OPTIONS: ReadonlyArray<{
  * the React key, the highlight-reset signature — must use this, never
  * the bare id. The colon separator is the documented contract choice
  * for this surface (deliberate divergence from the `${kind}-${id}`
- * dash idiom single-kind grids use).
+ * dash idiom single-kind grids use). A name group has no id; its name is
+ * unique within one answer.
  */
-const suggestionKey = (suggestion: SearchSuggestion): string =>
-  `${suggestion.card_kind}:${suggestion.id}`;
+const suggestionKey = (suggestion: SearchSuggestion | SearchNameGroup): string =>
+  isNameGroup(suggestion) ? `name_group:${suggestion.name}` : `${suggestion.card_kind}:${suggestion.id}`;
+
+/** A row the highlight can be on. `name` is set on an open name's own rows. */
+interface VisibleRow {
+  key: string;
+  /** Ends the option's DOM id. By place in the answer, so opening a name renames nothing. */
+  place: string;
+  act: () => void;
+  name?: string;
+}
+
+/** The kind of page the counts of a name are about; null for every kind. */
+function pageKindIn(scope: SuggestionKind | undefined): DirectoryKind | null {
+  return scope === "validator" || scope === "project" || scope === "creator" ? scope : null;
+}
 
 interface GlobalSearchProps {
   /** Extra classes appended to the positioning container (`relative`). */
@@ -139,7 +170,11 @@ export function GlobalSearch({
 
   const [query, setQuery] = useState<string>("");
   const [open, setOpen] = useState<boolean>(false);
-  const [activeIndex, setActiveIndex] = useState<number>(-1);
+  // By row, not by position: opening a name moves the rows below it.
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [openName, setOpenName] = useState<string | null>(null);
+  // Read out when a name opens or closes, until something newer is.
+  const [nameNews, setNameNews] = useState<string>("");
   const [scope, setScope] = useState<SuggestionKind | undefined>(undefined);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -147,6 +182,8 @@ export function GlobalSearch({
   // Set while Escape hands focus back to the box from inside the panel,
   // so that focus doesn't reopen the list it just closed.
   const refocusingRef = useRef<boolean>(false);
+  // The highlight was moved with a key, so its row must be in view.
+  const movedByKeyRef = useRef<boolean>(false);
 
   // The settled (debounced, floored) term the query keys on. GlobalSearch
   // owns it so it knows which term the rows on screen answer (F-264).
@@ -155,7 +192,7 @@ export function GlobalSearch({
   // while closed (synced from /search?q=, below), and on mobile it is
   // mounted but hidden.
   const search = useGlobalSearch(term, scope, { enabled: open });
-  const items: SearchSuggestion[] = search.data?.items ?? [];
+  const items: Array<SearchSuggestion | SearchNameGroup> = search.data?.items ?? [];
   // F-421: a vertical could not be read, so the list may be missing
   // matches. A missing flag (older servers) means complete.
   const incomplete = search.data?.incomplete === true;
@@ -190,7 +227,6 @@ export function GlobalSearch({
   // not rendered at all (the placeholder outlives the disabled key).
   const rowsCurrent =
     showResults && search.data !== undefined && !search.isPlaceholderData && term === trimmed;
-  const actionable = rowsCurrent ? items : [];
 
   // What the results area says when it has no rows. "No matches" only for
   // the term typed now: during the debounce the query still holds the
@@ -214,7 +250,7 @@ export function GlobalSearch({
       : !showResults
         ? ""
         : rowsCurrent
-          ? suggestionCountCopy(items.length, incomplete)
+          ? nameNews || suggestionCountCopy(items.length, incomplete)
           : SEARCHING_COPY;
   const listboxId = `${inputId}-listbox`;
   const listboxShown = showResults && !search.isError && items.length > 0;
@@ -247,8 +283,14 @@ export function GlobalSearch({
         // clears the text on Escape, which fires onChange → setOpen(true)
         // and would re-open the dropdown this handler just closed.
         event.preventDefault();
+        // The innermost thing closes first.
+        const inName = rowsRef.current.find((row) => row.key === activeKeyRef.current)?.name;
+        if (inName !== undefined) {
+          closeNameRef.current(inName);
+          return;
+        }
         setOpen(false);
-        setActiveIndex(-1);
+        setActiveKey(null);
         const input = inputRef.current;
         const active = document.activeElement;
         if (
@@ -280,8 +322,74 @@ export function GlobalSearch({
   // and type-qualified, so any content change resets the highlight.
   const itemsSignature = items.map(suggestionKey).join("|");
   useEffect(() => {
-    setActiveIndex(-1);
+    setActiveKey(null);
+    setNameNews("");
   }, [itemsSignature, query]);
+  // Another search starts closed; a re-rank of the same one keeps the name open.
+  useEffect(() => {
+    setOpenName(null);
+  }, [query, scope]);
+
+  const pageKind = pageKindIn(scope);
+  const goTo = (href: string) => {
+    if (trimmed.length >= 2) recents.push(trimmed);
+    navigateAndClose(href);
+  };
+  const toggleName = (group: SearchNameGroup) => {
+    const opens = openName !== group.name;
+    setOpenName(opens ? group.name : null);
+    setNameNews(opens ? `${group.name} is open, ${group.pages.length} pages` : `${group.name} is closed`);
+  };
+  const rowsOf = (item: SearchSuggestion | SearchNameGroup, index: number): VisibleRow[] => {
+    const key = suggestionKey(item);
+    const place = String(index);
+    if (!isNameGroup(item)) return [{ key, place, act: () => goTo(item.href) }];
+    const own: VisibleRow = { key, place, act: () => toggleName(item) };
+    if (item.name !== openName) return [own];
+    const rest = restOfName(item, item.name, trimmed, pageKind);
+    return [
+      { ...own, name: item.name },
+      ...item.pages.map((page) => ({
+        key: `${key}/${page.id}`,
+        place: `${place}-${page.id}`,
+        name: item.name,
+        act: () => goTo(page.href),
+      })),
+      ...(rest !== null ? [{ key: `${key}/rest`, place: `${place}-rest`, name: item.name, act: () => goTo(rest.href) }] : []),
+    ];
+  };
+  const actionable = rowsCurrent ? items.flatMap(rowsOf) : [];
+  const activeRow = actionable.find((row) => row.key === activeKey);
+
+  // For the window's Escape listener, which outlives a render.
+  const rowsRef = useRef(actionable);
+  const activeKeyRef = useRef(activeKey);
+  const closeNameRef = useRef<(name: string) => void>(() => {});
+  useEffect(() => {
+    rowsRef.current = actionable;
+    activeKeyRef.current = activeKey;
+    closeNameRef.current = (name) => {
+      setOpenName(null);
+      setNameNews(`${name} is closed`);
+      setActiveKey(`name_group:${name}`);
+    };
+  });
+
+  const optionId = (place: string) => `${inputId}-opt-${place}`;
+  const activeId = activeRow !== undefined ? optionId(activeRow.place) : undefined;
+  useEffect(() => {
+    if (activeId === undefined || !movedByKeyRef.current) return;
+    movedByKeyRef.current = false;
+    document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
+  const moveHighlight = (step: 1 | -1) => {
+    if (actionable.length === 0) return;
+    const at = actionable.findIndex((row) => row.key === activeKey);
+    const next = at < 0 ? (step === 1 ? 0 : actionable.length - 1) : (at + step + actionable.length) % actionable.length;
+    movedByKeyRef.current = true;
+    setActiveKey(actionable[next]?.key ?? null);
+  };
 
   // "/" (plus ⌘K/Ctrl+K, preserving the SiteHeader's historical
   // binding) focuses the input from anywhere on the page. Opt-in via
@@ -348,8 +456,7 @@ export function GlobalSearch({
         setOpen(true);
         return;
       }
-      if (actionable.length === 0) return;
-      setActiveIndex((prev) => (prev + 1) % actionable.length);
+      moveHighlight(1);
       return;
     }
     if (event.key === "ArrowUp") {
@@ -358,20 +465,16 @@ export function GlobalSearch({
         setOpen(true);
         return;
       }
-      if (actionable.length === 0) return;
-      setActiveIndex((prev) => (prev <= 0 ? actionable.length - 1 : prev - 1));
+      moveHighlight(-1);
       return;
     }
     if (event.key === "Enter") {
-      // Active CURRENT suggestion → navigate to that entity AND record
-      // the query in recents (the user just used it productively).
-      if (activeIndex >= 0 && activeIndex < actionable.length) {
+      // Active CURRENT row → open or close that name, or navigate to that
+      // entity AND record the query in recents (the user just used it
+      // productively). A held key does it once.
+      if (activeRow !== undefined) {
         event.preventDefault();
-        const target = actionable[activeIndex];
-        if (target !== undefined) {
-          if (trimmed.length >= 2) recents.push(trimmed);
-          navigateAndClose(target.href);
-        }
+        if (!event.repeat) activeRow.act();
         return;
       }
       // No active suggestion + non-empty query → fall through to the
@@ -389,7 +492,8 @@ export function GlobalSearch({
   ) => {
     setOpen(false);
     if (!keepQuery) setQuery("");
-    setActiveIndex(-1);
+    setActiveKey(null);
+    setOpenName(null);
     inputRef.current?.blur();
     router.push(toInternalHref(href));
   };
@@ -455,11 +559,7 @@ export function GlobalSearch({
         aria-expanded={listboxShown}
         aria-controls={listboxShown ? listboxId : undefined}
         aria-autocomplete="list"
-        aria-activedescendant={
-          activeIndex >= 0 && activeIndex < actionable.length
-            ? `${inputId}-opt-${activeIndex}`
-            : undefined
-        }
+        aria-activedescendant={activeId}
         placeholder={placeholder}
         className={
           inputClassName ??
@@ -521,21 +621,68 @@ export function GlobalSearch({
               id={listboxId}
               role="listbox"
               aria-label="Suggestions"
-              className="flex flex-col gap-px"
+              // Not a Tab stop, which a scrolling box otherwise is.
+              tabIndex={-1}
+              // A press on a row leaves the focus in the box, so the keys go on.
+              onMouseDown={(e) => {
+                if (e.target !== e.currentTarget) e.preventDefault();
+              }}
+              // An open name can make the list long. It scrolls by itself, and
+              // VIEW ALL RESULTS below it stays in view.
+              className="flex max-h-[calc(100dvh-12rem)] flex-col gap-px overflow-y-auto overscroll-contain outline-none"
             >
-              {items.map((item, idx) => (
-                <SuggestionRow
-                  key={suggestionKey(item)}
-                  item={item}
-                  id={`${inputId}-opt-${idx}`}
-                  active={idx === activeIndex}
-                  onActivate={() => {
-                    if (trimmed.length >= 2) recents.push(trimmed);
-                    navigateAndClose(item.href);
-                  }}
-                  onHover={() => setActiveIndex(idx)}
-                />
-              ))}
+              {items.map((item, index) => {
+                const row = (key: string, place: string, act: () => void) => ({
+                  id: optionId(place),
+                  active: activeRow?.key === key,
+                  onActivate: act,
+                  onHover: () => setActiveKey(key),
+                });
+                const [own, ...inside] = rowsOf(item, index);
+                if (own === undefined) return null;
+                if (!isNameGroup(item)) {
+                  return <SuggestionRow key={own.key} item={item} {...row(own.key, own.place, own.act)} />;
+                }
+                const noteId = optionId(`${index}-note`);
+                const isOpen = item.name === openName;
+                const rest = inside[item.pages.length];
+                return (
+                  <Fragment key={own.key}>
+                    <NameGroupOption
+                      group={item}
+                      kind={pageKind}
+                      open={isOpen}
+                      noteId={noteId}
+                      {...row(own.key, own.place, own.act)}
+                    />
+                    {isOpen &&
+                      item.pages.map((page, i) => {
+                        const at = inside[i];
+                        return at === undefined ? null : (
+                          <SuggestionRow key={at.key} item={page} inName {...row(at.key, at.place, at.act)} />
+                        );
+                      })}
+                    {isOpen && (
+                      // Not a choice: read out as the name's description.
+                      <li
+                        id={noteId}
+                        role="presentation"
+                        aria-hidden
+                        className="shrink-0 bg-bcc-surface-raised px-4 py-2 pl-10 font-serif text-[13px] text-bcc-text-secondary"
+                      >
+                        {SAME_NAME_NOTE}
+                      </li>
+                    )}
+                    {rest !== undefined && (
+                      <OptionRow {...row(rest.key, rest.place, rest.act)} inName>
+                        <span className="bcc-mono text-[11px] text-bcc-accent-text">
+                          {restOfName(item, item.name, trimmed, pageKind)?.label}
+                        </span>
+                      </OptionRow>
+                    )}
+                  </Fragment>
+                );
+              })}
             </ul>
           )}
 
@@ -697,15 +844,18 @@ function SectionHeader({
   );
 }
 
-interface SuggestionRowProps {
-  item: SearchSuggestion;
+interface OptionRowProps {
   id: string;
   active: boolean;
   onActivate: () => void;
   onHover: () => void;
+  /** One of the rows of an open name. */
+  inName?: boolean;
+  describedBy?: string | undefined;
+  children?: React.ReactNode;
 }
 
-function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowProps) {
+function OptionRow({ id, active, onActivate, onHover, inName = false, describedBy, children }: OptionRowProps) {
   return (
     // F-264: the option holds no control of its own. A nested <button>
     // made every row a Tab stop and put an interactive child inside an
@@ -715,10 +865,14 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
       role="option"
       id={id}
       aria-selected={active}
+      aria-describedby={describedBy}
       onClick={onActivate}
-      onMouseEnter={onHover}
+      // Not on enter: rows that scroll past a resting pointer would take the
+      // highlight from the keys.
+      onMouseMove={active ? undefined : onHover}
       className={
-        "flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left motion-safe:transition motion-safe:duration-bcc-fast " +
+        "flex w-full shrink-0 cursor-pointer items-center justify-between gap-3 py-2.5 text-left motion-safe:transition motion-safe:duration-bcc-fast " +
+        (inName ? "pl-4 pr-4 " : "px-4 ") +
         // The keyboard-active option: the fill alone was 1.15:1 against the
         // other rows, so a 3px --bcc-accent-indicator bar marks it (>= 3:1 on
         // the fill in both themes and accents, as the nav's active bar).
@@ -727,13 +881,50 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
           : "bg-bcc-surface-raised hover:bg-bcc-surface-hover")
       }
     >
+      {children}
+    </li>
+  );
+}
+
+/** A name that several pages share. Nothing on it belongs to one of them. */
+function NameGroupOption({
+  group,
+  kind,
+  open,
+  noteId,
+  ...row
+}: Omit<OptionRowProps, "children" | "describedBy" | "inName"> & {
+  group: SearchNameGroup;
+  kind: DirectoryKind | null;
+  open: boolean;
+  noteId: string;
+}) {
+  const Arrow = open ? ChevronUp : ChevronDown;
+  return (
+    <OptionRow {...row} describedBy={open ? noteId : undefined}>
       <span className="flex flex-col gap-0.5 overflow-hidden">
-        <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">{item.name}</span>
+        <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">{group.name}</span>
+        <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">{pagesWithThisName(group, kind)}</span>
+      </span>
+      <Arrow aria-hidden className="h-4 w-4 shrink-0 text-bcc-text-secondary" />
+    </OptionRow>
+  );
+}
+
+function SuggestionRow({ item, inName = false, ...row }: Omit<OptionRowProps, "children" | "describedBy"> & { item: SearchSuggestion }) {
+  // Under its name, a page is told apart by its chain or kind.
+  const kindWord = item.card_kind === "member" || item.card_kind === "community" ? "" : PAGE_KIND_WORDS[item.card_kind].one;
+  return (
+    <OptionRow {...row} inName={inName}>
+      <span className="flex flex-col gap-0.5 overflow-hidden">
+        <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">
+          {inName ? item.chain_name || kindWord : item.name}
+        </span>
         <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
           {/* Communities use the /slug idiom (a group has no
               @-handle); members + pages keep @handle. */}
-          {item.card_kind.toUpperCase()} ·{" "}
-          {item.chain_name ? `${item.chain_name} · ` : ""}
+          {inName ? "" : `${item.card_kind.toUpperCase()} · `}
+          {!inName && item.chain_name ? `${item.chain_name} · ` : ""}
           {item.card_kind === "community" ? `/${item.handle}` : `@${item.handle}`}
         </span>
       </span>
@@ -756,6 +947,6 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
           </span>
         )}
       </span>
-    </li>
+    </OptionRow>
   );
 }

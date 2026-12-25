@@ -119,6 +119,7 @@ async function typeAndWaitForRows(value: string, expectedRows: number) {
 
 describe("GlobalSearch cross-kind identity", () => {
   beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
     hoisted.pushMock.mockReset();
     hoisted.getSearchSuggestions.mockReset();
     hoisted.getSearchSuggestions.mockResolvedValue({ items: MIXED });

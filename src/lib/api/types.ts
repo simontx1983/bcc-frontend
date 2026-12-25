@@ -1931,8 +1931,25 @@ export interface SearchSuggestion {
   href: string;
 }
 
+/**
+ * A name that several pages share (`group=name`), in the place of its best
+ * page. It carries no trust, check mark, chain or link: those belong to each
+ * page, and the pages may have different owners. At least two pages, in the
+ * order to show them.
+ */
+export interface SearchNameGroup {
+  card_kind: "name_group";
+  name: string;
+  /** How many pages the search found, which can be more than `pages` holds. */
+  page_count: number;
+  /** There may be more than `page_count`. */
+  page_count_is_minimum: boolean;
+  pages: SearchSuggestion[];
+}
+
 export interface SearchSuggestionsResponse {
-  items: SearchSuggestion[];
+  /** A server without `group` never sends a name group. */
+  items: Array<SearchSuggestion | SearchNameGroup>;
   /**
    * F-421: true when at least one vertical (pages, communities, members)
    * could not be read, so `items` may be missing matches; an empty
@@ -1991,8 +2008,16 @@ export interface ProjectSearchResult {
   chain_name?: string | null;
 }
 
+/** As `SearchNameGroup`, on `/search`. Recognised by `pages`. */
+export interface ProjectNameGroup {
+  page_name: string;
+  page_count: number;
+  page_count_is_minimum: boolean;
+  pages: ProjectSearchResult[];
+}
+
 export interface ProjectSearchResponse {
-  results: ProjectSearchResult[];
+  results: Array<ProjectSearchResult | ProjectNameGroup>;
   categories: Array<{ slug: string; name: string }>;
 }
 
@@ -2040,7 +2065,10 @@ export interface GroupSearchResponse {
 // Trending mode of /bcc/v1/search — same response shape as a project
 // search but `query` is ignored. 5-minute server cache with LKG.
 export type TrendingResult = ProjectSearchResult;
-export type TrendingResponse = ProjectSearchResponse;
+export interface TrendingResponse extends Omit<ProjectSearchResponse, "results"> {
+  /** Never grouped. */
+  results: ProjectSearchResult[];
+}
 
 // ─────────────────────────────────────────────────────────────────────
 // Notifications (§I1)
