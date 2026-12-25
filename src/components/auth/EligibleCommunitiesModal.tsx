@@ -37,7 +37,7 @@
  *     /leave on never-joined groups would record a 90-day opt-out the
  *     user never asked for. Skip is "show me later" only.
  *
- * An explainer that starts by itself waits for this window: its state is
+ * No explainer starts by itself over this window: that it is open is
  * reported to lib/arrival-window.
  *
  * Per-row Join uses the existing useJoinHolderGroupMutation — same
@@ -64,15 +64,12 @@ import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { Dialog } from "@/components/ui/Dialog";
 import { useQuietMoment } from "@/hooks/useQuietMoment";
 import { useViewerScope } from "@/hooks/useViewerScope";
-import { ArrivalWindowPending, useReportArrivalWindow } from "@/lib/arrival-window";
+import { useReportArrivalWindow } from "@/lib/arrival-window";
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
 import type { HolderGroupItem } from "@/lib/api/types";
 
-/**
- * How long after the page the server is asked. Under the time an explainer
- * waits for this window (useAutoStartTour), so the window still goes first.
- */
+/** How long after the page the server is asked. */
 export const ASK_AFTER_MS = 3000;
 
 const SESSION_DISMISS_KEY = "bcc.communities.dismissed";
@@ -173,7 +170,7 @@ export function EligibleCommunitiesModal() {
   // list's query key isn't split by viewer). It mounts again, fresh, once
   // the new viewer's own record has been read.
   if (status === "loading" || scope === null || stored === null || stored.scope !== scope) {
-    return <ArrivalWindowPending />;
+    return null;
   }
   if (stored.suppressed) return null;
 
@@ -196,7 +193,7 @@ function AfterThePage({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => setDue(true), ASK_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  return due ? children : <ArrivalWindowPending />;
+  return due ? children : null;
 }
 
 /**
@@ -260,8 +257,7 @@ function EligibleCommunitiesModalInner({
   };
 
   // By the rows and not by `open`, which follows a moment after them.
-  const held = items.length > 0 && !quiet;
-  useReportArrivalWindow(items.length > 0 && quiet ? "open" : listQuery.isPending || held ? "asking" : "clear");
+  useReportArrivalWindow(items.length > 0 && quiet);
 
   // ESC dismissal is handled by <Dialog> (onClose → handleDismiss), which
   // matches the click-outside / Skip path.

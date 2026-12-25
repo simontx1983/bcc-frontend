@@ -18,7 +18,7 @@ vi.mock("@/hooks/useHolderGroups", () => ({
 }));
 
 import { ASK_AFTER_MS, EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
-import { useArrivalWindow } from "@/lib/arrival-window";
+import { useArrivalWindowOpen } from "@/lib/arrival-window";
 
 const COMMUNITY = {
   group_id: 7, slug: "blacksmith-holders", name: "Blacksmith Holders", member_count: 12,
@@ -27,7 +27,7 @@ const COMMUNITY = {
   activity: { posts_last_7d: 9, last_activity_at: null, heat: "hot", heat_label: "Hot" },
 };
 
-const Report = () => <p data-testid="report">{useArrivalWindow()}</p>;
+const Report = () => <p data-testid="report">{useArrivalWindowOpen() ? "open" : "not open"}</p>;
 const page = (inUse: React.ReactNode) => (
   <>
     {inUse}
@@ -56,7 +56,7 @@ it("isn't asked for with the page, but a few seconds later", () => {
   render(page(null));
   pass(ASK_AFTER_MS - 1);
   expect(list.read).not.toHaveBeenCalled();
-  expect(report()).toBe("asking");
+  expect(report()).toBe("not open");
   pass(1);
   expect(list.read).toHaveBeenCalled();
   expect(qualifyWindow()).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("while the member is busy", () => {
     expect(qualifyWindow()).toBeNull();
     expect(box).toHaveFocus();
     // Not open, so an explainer that starts in between isn't told it is.
-    expect(report()).toBe("asking");
+    expect(report()).toBe("not open");
 
     box.blur();
     pass(500);
