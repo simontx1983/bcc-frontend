@@ -53,14 +53,14 @@ import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import { FEED_PAGE_ROOTS, updateFeedItemInLists } from "@/hooks/useFeedCache";
 import { StaleViewerError } from "@/lib/api/client";
 import { isRefusal } from "@/lib/api/send-once";
-import {
+import type {
   BccApiError,
-  type Comment,
-  type CommentSort,
-  type CommentsResponse,
-  type CreateCommentRequest,
-  type CreateCommentResponse,
-  type DeleteCommentResponse,
+  Comment,
+  CommentSort,
+  CommentsResponse,
+  CreateCommentRequest,
+  CreateCommentResponse,
+  DeleteCommentResponse,
 } from "@/lib/api/types";
 import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
 

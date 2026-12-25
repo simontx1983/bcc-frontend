@@ -285,6 +285,7 @@ describe("the page composer", () => {
         kind: "status",
         content: "Maintenance window at 14:00 UTC",
         target_page_id: PAGE_ID,
+        send_id: expect.any(String),
       });
     });
     // Arrived through the invalidation, with no reload.

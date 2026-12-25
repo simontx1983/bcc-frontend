@@ -41,7 +41,7 @@ type Reply = "ok" | "lost" | "not json" | number;
 let reply: Reply;
 /** What each request carried: the mark, and the other fields. */
 let sent: { sendId: unknown; fields: Record<string, unknown> }[];
-let whileSending: () => void;
+let whileSending: () => void | Promise<void>;
 
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -60,7 +60,7 @@ beforeEach(() => {
       init.body instanceof FormData ? Object.fromEntries(init.body.entries()) : JSON.parse(String(init.body))
     ) as Record<string, unknown>;
     sent.push({ sendId, fields });
-    whileSending();
+    await whileSending();
     if (reply === "lost") throw new TypeError("Failed to fetch");
     if (reply === "not json") return new Response("<html>", { status: 200 });
     if (reply === "ok") return json({ data: { ok: true }, _meta: {} }, 200);
@@ -187,11 +187,19 @@ describe("another member", () => {
   });
 
   it("nor one whose answer was lost after the change", async () => {
-    whileSending = () => purgeViewerState();
-    const first = await press(post, "lost");
-    whileSending = () => {};
+    let lose = () => {};
+    whileSending = () => new Promise<void>((resolve) => { lose = resolve; });
+    reply = "lost";
+    const before = post().catch(() => undefined);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    purgeViewerState();
     browser.id = "8";
-    expect(await press(post, "ok")).not.toBe(first);
+    whileSending = () => {};
+    await press(() => createPost({ content: "Something else" }), "ok");
+    reply = "lost";
+    lose();
+    await before;
+    expect(await press(post, "ok")).not.toBe(sent[0]?.sendId);
   });
 
   it("signed in without this tab knowing: nothing goes out, and the writer's mark stays", async () => {
