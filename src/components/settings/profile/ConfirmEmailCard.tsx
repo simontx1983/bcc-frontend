@@ -29,7 +29,7 @@ import {
 } from "@/components/settings/profile/account-card-parts";
 import { useConfirmOwnEmail, useSendEmailConfirmCode } from "@/hooks/useAccount";
 import { useMyWallets } from "@/hooks/useWallets";
-import { BccApiError } from "@/lib/api/types";
+import { humanizeCode, isCode } from "@/lib/api/errors";
 import { endSession } from "@/lib/auth/session-boundary";
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -81,11 +81,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
     },
     onError: (err) => {
       setNotice(null);
-      setError(
-        err instanceof BccApiError && err.code === "bcc_rate_limited"
-          ? SEND_RATE_LIMITED
-          : SEND_FAILED,
-      );
+      setError(humanizeCode(err, { bcc_rate_limited: SEND_RATE_LIMITED }, SEND_FAILED));
     },
   });
 
@@ -98,14 +94,12 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
     },
     onError: (err) => {
       setNotice(null);
-      if (err instanceof BccApiError && err.code === ALREADY_CONFIRMED_CODE) {
+      if (isCode(err, ALREADY_CONFIRMED_CODE)) {
         setDone("already");
         void wallets.refetch();
         return;
       }
-      setError(
-        err instanceof BccApiError ? (VERIFY_COPY[err.code] ?? VERIFY_FAILED) : VERIFY_FAILED,
-      );
+      setError(humanizeCode(err, VERIFY_COPY, VERIFY_FAILED));
     },
     onSettled: () => {
       inFlight.current = false;

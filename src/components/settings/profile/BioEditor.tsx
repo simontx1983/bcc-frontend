@@ -38,7 +38,8 @@ import {
 } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
-import { BccApiError, type MemberProfile } from "@/lib/api/types";
+import { humanizeCode } from "@/lib/api/errors";
+import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { CARD_BIO_HINT } from "@/lib/copy/card";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
@@ -60,10 +61,7 @@ export function humanizeBioError(err: BccApiError | Error): string {
 }
 
 function humanizeError(err: BccApiError | Error): string {
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Couldn't save your bio. Try again.";
-  }
-  return "Couldn't save your bio. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Couldn't save your bio. Try again.");
 }
 
 export interface BioEditorProps {

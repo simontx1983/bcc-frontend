@@ -31,7 +31,8 @@ import {
   useUploadAvatar,
   useUploadCover,
 } from "@/hooks/useUpdateProfile";
-import { BccApiError, type MemberProfile } from "@/lib/api/types";
+import { humanizeCode } from "@/lib/api/errors";
+import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { deriveInitials } from "@/lib/format/initials";
 import { isWpMediaUrl } from "@/lib/media";
 import { CARD_BIO_HINT } from "@/lib/copy/card";
@@ -48,8 +49,7 @@ const ERROR_COPY: Record<string, string> = {
 };
 
 function humanize(err: BccApiError | Error): string {
-  if (err instanceof BccApiError) return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 /** A photo this browser couldn't get ready; anything else went to the server. */

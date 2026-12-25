@@ -32,8 +32,8 @@ import {
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SettingsSaveStatus } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
-import { isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
-import { BccApiError } from "@/lib/api/types";
+import { humanizeCode, isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
+import type { BccApiError } from "@/lib/api/types";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const VISIBILITY_OPTIONS: ReadonlyArray<{
@@ -57,10 +57,7 @@ const ERROR_COPY: Record<string, string> = {
 function humanizeError(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 // `ERROR_COPY` above is shared with the two field mutations, so it also

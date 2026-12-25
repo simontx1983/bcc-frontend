@@ -181,7 +181,7 @@ describe("JOIN on a collection's card", () => {
   it.each([
     ["a moderator's removal", refusal("opt_out_active"), "A moderator removed you from this community."],
     ["a failed check", new BccApiError("bcc_upstream_unavailable", "raw", 503, null), "We couldn’t check your wallets just now. Try again."],
-    ["a suspension", new BccApiError("bcc_forbidden", "raw", 403, null), "Your account is suspended, so you can't join communities right now."],
+    ["a suspension", new BccApiError("bcc_forbidden", "raw", 403, null), "Your account is suspended, so you can't do this."],
   ])("%s: its own sentence and no wallet offer", async (_what, err, words) => {
     h.join.mockRejectedValue(err);
     mount(<CommunityJoinCard card={nftCard()} />);

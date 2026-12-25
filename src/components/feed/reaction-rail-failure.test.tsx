@@ -168,7 +168,7 @@ describe("a failed toggle says so under the action row", () => {
     rail();
     fireEvent.click(screen.getByRole("button", { name: "Stoke, 3" }));
     act(() => state.stoke[0]!.cb.onError?.(apiErr("bcc_forbidden", 403)));
-    expect(regions()[0]!.textContent).toBe("Your account is suspended, so you can't react right now.");
+    expect(regions()[0]!.textContent).toBe("Your account is suspended, so you can't do this.");
     expect(regions()[0]!.textContent).not.toMatch(/try again/i);
   });
 
@@ -229,9 +229,9 @@ describe("reactionFailureCopy", () => {
     ["bcc_unauthorized", "stoke", false, "Sign in to stoke."],
     ["bcc_token_expired", "helpful", false, "Sign in to mark this helpful."],
     ["bcc_permission_denied", "stoke", false, "You can't react here."],
-    ["bcc_forbidden", "stoke", false, "Your account is suspended, so you can't react right now."],
-    ["bcc_forbidden", "stoke", true, "Your account is suspended, so you can't react right now."],
-    ["bcc_forbidden", "helpful", false, "Your account is suspended, so you can't react right now."],
+    ["bcc_forbidden", "stoke", false, "Your account is suspended, so you can't do this."],
+    ["bcc_forbidden", "stoke", true, "Your account is suspended, so you can't do this."],
+    ["bcc_forbidden", "helpful", false, "Your account is suspended, so you can't do this."],
     ["bcc_not_found", "helpful", true, "This is no longer available."],
     ["bcc_rate_limited", "helpful", true, "Too many taps. Wait a moment, then try again."],
     ["bcc_internal_error", "helpful", false, "Couldn't mark this helpful. Try again."],
@@ -255,7 +255,7 @@ describe("reactionFailureCopy", () => {
       error: { code: "bcc_forbidden", message: "x", data: { reason_code: "something_else" } },
     } as never);
     expect(reactionFailureCopy(other, "stoke", false)).toBe(
-      "Your account is suspended, so you can't react right now.",
+      "Your account is suspended, so you can't do this.",
     );
   });
 

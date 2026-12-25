@@ -37,6 +37,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 export interface ConfirmDialogProps {
   title: string;
@@ -44,7 +45,10 @@ export interface ConfirmDialogProps {
   body: string;
   confirmLabel: string;
   cancelLabel: string;
-  /** Shown in place of `confirmLabel` once a previous attempt failed. */
+  /**
+   * Shown in place of `confirmLabel` once a previous attempt failed, except
+   * for a suspended account: no press can help, so nothing says "try again".
+   */
   retryLabel?: string;
   /** Human, code-mapped copy. Never a raw server message. */
   errorMessage?: string | null | undefined;
@@ -65,6 +69,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const failed = errorMessage !== null && errorMessage !== undefined && errorMessage !== "";
+  const offersRetry = failed && errorMessage !== ACCOUNT_SUSPENDED_COPY;
 
   /**
    * One-shot latch.
@@ -140,7 +145,7 @@ export function ConfirmDialog({
           disabled={pending}
           className="bcc-btn bcc-btn-sm border-2 border-safety/70 text-bcc-danger transition hover:bg-safety/10 disabled:cursor-wait disabled:opacity-50"
         >
-          {pending ? "Working…" : failed ? (retryLabel ?? confirmLabel) : confirmLabel}
+          {pending ? "Working…" : offersRetry ? (retryLabel ?? confirmLabel) : confirmLabel}
         </button>
       </div>
     </Dialog>

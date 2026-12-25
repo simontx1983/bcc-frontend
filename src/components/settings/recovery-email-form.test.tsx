@@ -240,7 +240,7 @@ describe("a failed 'Send code' says what happened", () => {
   const NOT_NOW = "We couldn't confirm this right now. Try again in a moment.";
   const SIGN_IN_AGAIN =
     "Adding a recovery email needs a recently signed-in wallet. Sign out and back in with your wallet, then add it here.";
-  const SUSPENDED = "Your account is suspended, so you can't make this change.";
+  const SUSPENDED = "Your account is suspended, so you can't do this.";
   const SEND_FAILED = "Couldn't send a code just now. Check your connection and try again.";
 
   function refusal(code: string, status: number, data: Record<string, unknown> | null = null) {
