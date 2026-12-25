@@ -146,11 +146,14 @@ describe("what the site shows about a linked wallet (Privacy, Terms, Who We Are)
     return read;
   };
   const PROMISE = "We do not show other members the wallet addresses you link, or their balances or holdings.";
+  const EXCEPTION =
+    "The exception is claiming a validator page: it publicly ties your account to that validator, and so to the validator’s public address and its own stake.";
 
-  it("all three pages make the same promise, with what a claim or a community shows right after it", () => {
-    expect(text(<PrivacyPage />, "section#s5")).toContain(`${PROMISE} Claiming a validator page publicly ties your account to that validator.`);
-    expect(text(<TermsPage />, "section#s5")).toContain(`${PROMISE} Claiming a validator page publicly ties your account to that validator, and`);
-    expect(text(<WhoWeArePage />, "div")).toContain(`${PROMISE} Claiming a validator page publicly ties your account to that validator`);
+  it("all three pages make the same promise, with its exception right after it, and say what a community shows", () => {
+    for (const read of [text(<PrivacyPage />, "section#s5"), text(<TermsPage />, "section#s5"), text(<WhoWeArePage />, "div")]) {
+      expect(read).toContain(`${PROMISE} ${EXCEPTION}`);
+      expect(read).toMatch(/shows that you hold or stake at least/);
+    }
   });
 
   it("no page says that linked addresses are displayed", () => {

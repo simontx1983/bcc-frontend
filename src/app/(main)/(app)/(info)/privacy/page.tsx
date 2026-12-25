@@ -79,9 +79,10 @@ export default function PrivacyPage() {
         </LegalP>
         <LegalP>
           We do not show other members the wallet addresses you link, or their
-          balances or holdings. Claiming a validator page publicly ties your
-          account to that validator. Validator pages show the validator&rsquo;s
-          public chain data, including its own stake, whether or not somebody
+          balances or holdings. The exception is claiming a validator page: it
+          publicly ties your account to that validator, and so to the
+          validator&rsquo;s public address and its own stake. Validator pages
+          show the validator&rsquo;s public chain data whether or not somebody
           has claimed the page.
         </LegalP>
         <LegalP>
