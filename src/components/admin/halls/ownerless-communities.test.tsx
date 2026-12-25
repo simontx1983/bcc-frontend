@@ -206,6 +206,16 @@ describe("the list", () => {
     expect(screen.queryByText(OWNER_COPY.none)).toBeNull();
     expect(document.body.textContent).not.toContain(RAW);
   });
+
+  it("an empty list whose reload fails stops saying that every community has an owner", async () => {
+    api.list.mockResolvedValue(page([]));
+    const qc = renderSection();
+    expect(await screen.findByText(OWNER_COPY.none)).toBeTruthy();
+    api.list.mockRejectedValue(apiError("bcc_invalid_request", 400));
+    await act(() => qc.invalidateQueries());
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(screen.queryByText(OWNER_COPY.none)).toBeNull();
+  });
 });
 
 describe("who can be appointed", () => {
