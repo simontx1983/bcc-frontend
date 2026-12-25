@@ -5872,11 +5872,12 @@ export const DISPUTE_REASON_MAX_LENGTH = 1000;
 //
 // Two flows:
 //   1. OPEN — page owner files a dispute against a downvote on their page
-//      (POST /bcc/v1/disputes). A community vote opens on the case.
+//      (POST /bcc/v1/disputes). A community vote opens on the case, and
+//      BCC staff confirm its result or decide differently.
 //   2. COMMUNITY VOTE — eligible members cast uphold / reject ballots
 //      (POST /disputes/{id}/vote), can change or withdraw them, and read
 //      their own C10-safe viewer state (GET /disputes/{id}/vote). Tallies
-//      stay sealed until the vote closes.
+//      stay sealed until staff have decided.
 //
 // Read flow (already wired): the user's profile "Disputes" tab reads from
 // /users/:handle/disputes, which reflects the dispute rows the user has
@@ -5933,14 +5934,15 @@ export interface OpenDisputeResponse {
  * Status enum for a dispute row, mirrored from the backend's
  * BCC\Trust\Disputes\Domain\DisputeStatus class.
  *
- *   - reviewing          → community vote open
- *   - accepted           → the vote upheld the dispute; the disputed
- *                          downvote was struck
- *   - rejected           → the vote rejected the dispute; the downvote
- *                          stands
- *   - dismissed          → admin force-resolved against the reporter
- *   - timeout_no_quorum  → the vote expired inconclusive (quorum/majority
- *                          never met); downvote stands but no reporter
+ *   - reviewing          → community vote open, or closed and waiting for
+ *                          staff (`awaiting_staff`)
+ *   - accepted           → staff decided the downvote was unfair; it was
+ *                          struck
+ *   - rejected           → staff decided to keep the downvote
+ *   - dismissed          → the dispute ended without a decision about the
+ *                          downvote
+ *   - timeout_no_quorum  → no decision: the vote had no clear result and
+ *                          staff made none; downvote stands but no reporter
  *                          penalty (distinguished from rejected on purpose)
  */
 export type DisputeStatus =
@@ -5954,10 +5956,9 @@ export type DisputeStatus =
  * One row in the /disputes/mine list (reporter view) — the controller's
  * formatDispute() shape.
  *
- * C10: NO tallies here at any status. While the community vote is open
- * nothing may expose running totals, and the closed tally is served
- * exclusively by GET /disputes/{id}/vote (the outcome is carried by
- * `status`).
+ * C10: NO tallies here at any status. Until staff have decided nothing may
+ * expose totals, and the closed tally is served exclusively by
+ * GET /disputes/{id}/vote (the outcome is carried by `status`).
  */
 export interface Dispute {
   /** Dispute id — passed to /disputes/{id}/vote. */
@@ -5972,9 +5973,21 @@ export interface Dispute {
   /** Empty string when no evidence link was attached. */
   evidence_url: string;
   status: DisputeStatus;
+  /**
+   * Voting has ended and staff haven't decided. `status` still reads
+   * `reviewing`. Optional: an older backend doesn't send it.
+   */
+  awaiting_staff?: boolean;
+  /**
+   * The downvote was already gone when the decision was carried out, so
+   * nothing was removed or kept: show the dispute as closed, whatever
+   * `status` says. Also `false` when it couldn't be read. Optional: an older
+   * backend doesn't send it.
+   */
+  downvote_gone?: boolean;
   /** ISO 8601 UTC. */
   created_at: string;
-  /** ISO 8601 UTC. Null while the community vote is open. */
+  /** ISO 8601 UTC. Null until the decision is carried out. */
   resolved_at: string | null;
 }
 
@@ -5991,9 +6004,9 @@ export interface CastDisputeVoteRequest {
 }
 
 /**
- * Closed-vote outcome vocabulary (DisputeVoteService::OUTCOME_TO_VIEW):
- * `upheld` → dispute accepted / downvote struck, `rejected` → downvote
- * stands, `inconclusive` → quorum/majority never met (pairs with the
+ * What staff decided (DisputeVoteService::DECISION_TO_VIEW), which can differ
+ * from the members' vote: `upheld` → dispute accepted / downvote struck,
+ * `rejected` → downvote stands, `inconclusive` → no decision (pairs with the
  * `timeout_no_quorum` dispute status; no reporter penalty).
  */
 export type DisputeVoteOutcome = "upheld" | "rejected" | "inconclusive";
@@ -6027,8 +6040,10 @@ export interface DisputeVoteTally {
  * refreshed state). Served `Cache-Control: private, no-store`.
  *
  * While `status === "open"`: status + windows + the viewer's own ballot
- * facts ONLY. `outcome`, `closed_at`, and `tally` appear exclusively
- * after close.
+ * facts ONLY. After close: `closed_at` and `awaiting_staff`. `outcome`,
+ * `tally` and `downvote_gone` come once staff have decided. A closed state
+ * with none of the three and `awaiting_staff: false` couldn't be read: show
+ * no result.
  */
 export interface DisputeVoteViewerState {
   dispute_id: number;
@@ -6041,12 +6056,16 @@ export interface DisputeVoteViewerState {
   /** ISO 8601 UTC — the vote resolves inconclusive at this deadline. */
   expires_at: string;
   viewer: DisputeVoteViewer;
-  /** Closed-only. Null when the closure recorded no outcome. */
+  /** Closed-only. Optional: an older backend doesn't send it. */
+  awaiting_staff?: boolean;
+  /** Staff's decision. Absent until they have decided; null when dismissed. */
   outcome?: DisputeVoteOutcome | null;
   /** Closed-only. ISO 8601 UTC. */
   closed_at?: string | null;
-  /** Closed-only. */
+  /** The members' votes. Absent until staff have decided, and when dismissed. */
   tally?: DisputeVoteTally;
+  /** See `Dispute.downvote_gone`. Comes with `outcome` and `tally`. */
+  downvote_gone?: boolean;
 }
 
 /** Live-shift feed row — recent on-chain activity attributed to the member. */

@@ -1,14 +1,16 @@
 /**
- * VoteResultBreakdown — closed-only result panel for a community
- * dispute vote (Rank Phase 6). Renders the outcome, the number of
- * counted voters, and the weighted uphold-vs-reject bar from the §17.3
- * closed tally on GET /disputes/{id}/vote.
+ * VoteResultBreakdown — the result of a decided dispute. Renders what
+ * staff decided and, apart from it, the members' vote: the number of
+ * counted voters and the weighted uphold-vs-reject bar from the §17.3
+ * closed tally on GET /disputes/{id}/vote. The two can differ, so the
+ * decision never stands under the vote's heading.
  *
  * C10 discipline: this component renders server-provided CLOSED state
  * only — it returns null unless the vote is closed and the tally is
- * present, so it can never leak (or fabricate) a running total. The
- * only client-side math is bar proportion (presentation, not business
- * logic). Weighted ballots have no fixed denominator.
+ * present (so not while staff decide, nor for a dismissed dispute), so it
+ * can never leak (or fabricate) a running total. The only client-side math
+ * is bar proportion (presentation, not business logic). Weighted ballots
+ * have no fixed denominator.
  *
  * Static presentation — no animation, so no reduced-motion branch.
  */
@@ -22,8 +24,11 @@ import { formatAbsoluteUTC } from "./caseFileFormat";
 
 export function VoteResultBreakdown({
   state,
+  gone,
 }: {
   state: DisputeVoteViewerState;
+  /** The case is closed because the downvote was already gone. */
+  gone: boolean;
 }) {
   // Defensive: closed-only surface. An open state has no tally by
   // contract; render nothing rather than a fabricated zero-bar.
@@ -38,14 +43,14 @@ export function VoteResultBreakdown({
 
   const outcome = state.outcome ?? null;
   const outcomeConfig =
-    outcome !== null ? OUTCOME_CONFIG[outcome] : FALLBACK_OUTCOME;
+    gone ? GONE_OUTCOME : outcome !== null ? OUTCOME_CONFIG[outcome] : FALLBACK_OUTCOME;
 
   return (
     <section
-      aria-label="Community vote result"
+      aria-label="Result of the dispute"
       className="border-2 border-bcc-border p-6"
     >
-      <p className="bcc-mono text-bcc-text-secondary">THE VOTE //</p>
+      <p className="bcc-mono text-bcc-text-secondary">RESULT //</p>
 
       <p
         className="bcc-stencil mt-2 text-2xl"
@@ -54,6 +59,23 @@ export function VoteResultBreakdown({
         {outcomeConfig.label}
       </p>
 
+      {gone ? (
+        <p className="mt-3 font-serif text-sm leading-relaxed text-bcc-text-secondary">
+          The downvote was already gone, so there was nothing left to decide.
+        </p>
+      ) : (
+        // An older backend, where the vote decides by itself, doesn't send
+        // the field.
+        state.awaiting_staff !== undefined && (
+          <p className="mt-3 font-serif text-sm leading-relaxed text-bcc-text-secondary">
+            Members vote, then BCC staff make the final decision.
+          </p>
+        )
+      )}
+
+      <p className="bcc-mono mt-6 border-t border-dashed border-bcc-border pt-5 text-bcc-text-secondary">
+        THE VOTE //
+      </p>
       <p className="bcc-mono mt-3 text-bcc-text-secondary">
         {counted_voters} {counted_voters === 1 ? "VOTER" : "VOTERS"} COUNTED
         {state.closed_at !== null && state.closed_at !== undefined && (
@@ -106,10 +128,10 @@ export function VoteResultBreakdown({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Outcome vocabulary — mirrors DisputeVoteService::OUTCOME_TO_VIEW.
+// Outcome vocabulary — mirrors DisputeVoteService::DECISION_TO_VIEW.
 // `upheld` is the reporter's win (downvote struck); `rejected` means
-// the downvote stands; `inconclusive` means quorum/majority never met
-// (no reporter penalty).
+// the downvote stands; `inconclusive` means no decision (no reporter
+// penalty).
 // ─────────────────────────────────────────────────────────────────────
 
 const OUTCOME_CONFIG: Record<
@@ -119,10 +141,15 @@ const OUTCOME_CONFIG: Record<
   upheld: { label: "UPHELD · DOWNVOTE STRUCK", color: "var(--verified)" },
   rejected: { label: "REJECTED · DOWNVOTE STANDS", color: "var(--bcc-text-safety)" },
   inconclusive: {
-    label: "INCONCLUSIVE · NO QUORUM",
+    label: "NO DECISION · DOWNVOTE STAYS",
     color: "var(--bcc-text-secondary)",
   },
 };
+
+const GONE_OUTCOME = {
+  label: "CLOSED",
+  color: "var(--bcc-text-secondary)",
+} as const;
 
 const FALLBACK_OUTCOME = {
   label: "VOTE CLOSED",

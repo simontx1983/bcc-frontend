@@ -98,7 +98,7 @@ const READABLE: ReadonlyArray<readonly [string, string, string]> = [
   ["CaseBody disputing line", `${D}/CaseBody.tsx`, "S DOWNVOTE"],
   ["CaseBody no exhibit", `${D}/CaseBody.tsx`, "NO EXHIBIT FILED"],
   ["CaseHeader reporter line", `${D}/CaseHeader.tsx`, "dispute.reporter_name"],
-  ["DisputeDetail sealed tallies", `${D}/DisputeDetail.tsx`, "TALLIES STAY SEALED"],
+  ["DisputeDetail hidden count", `${D}/DisputeDetail.tsx`, "The count stays hidden"],
   ["VoteResultBreakdown voters counted", `${D}/VoteResultBreakdown.tsx`, '"VOTERS"} COUNTED'],
   ["VoteResultBreakdown weighted ballots", `${D}/VoteResultBreakdown.tsx`, "WEIGHTED BALLOTS"],
   ["VoteResultBreakdown none counted", `${D}/VoteResultBreakdown.tsx`, "NO WEIGHTED BALLOTS WERE COUNTED."],

@@ -69,6 +69,30 @@ describe("a member who can't be reviewed (bcc-trust #1080)", () => {
   });
 });
 
+describe("a downvote after staff decided the earlier one was unfair", () => {
+  const forbidden = (data: unknown) =>
+    new BccApiError("bcc_forbidden", "RAW SERVER TEXT", 403, {
+      error: { code: "bcc_forbidden", message: "x", status: 403, data },
+    } as never);
+
+  it("says so", () => {
+    expect(humanizeReviewError(forbidden({ reason: "downvote_after_dispute" }))).toBe(
+      "You can't downvote this page again. BCC staff decided your earlier downvote was unfair.",
+    );
+  });
+
+  it.each([[{ reason: "tier_required" }], [{}], [null], [undefined]])("%j keeps the general line", (data) => {
+    expect(humanizeReviewError(forbidden(data))).toContain("This review can't be posted right now.");
+  });
+
+  it("the reason counts only with its own code", () => {
+    const other = new BccApiError("bcc_unavailable", "x", 503, {
+      error: { code: "bcc_unavailable", message: "x", status: 503, data: { reason: "downvote_after_dispute" } },
+    } as never);
+    expect(humanizeReviewError(other)).toBe("Reviews are temporarily unavailable. Try again shortly.");
+  });
+});
+
 describe("formatWaitDuration", () => {
   it("rounds UP, so the named wait is never shorter than the real one", () => {
     expect(formatWaitDuration(61)).toBe("2 minutes");

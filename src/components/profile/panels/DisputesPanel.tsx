@@ -10,7 +10,7 @@
  * attestations" — that was loose language. BCC reads chain data but
  * doesn't write to chain; disputes are pure reputation-engine records.
  * Copy here reflects the real mental model: a page owner opens a
- * dispute against a downvote → the community votes → verdict.
+ * dispute against a downvote → members vote → staff confirm the result.
  *
  * Lazy-fetches via useUserDisputes on mount, twenty at a time.
  */
@@ -122,7 +122,7 @@ function DisputesPanelStatic({
         notice === null ? (
           <PanelEmpty
             heading="No disputes opened"
-            hint="When a downvote on a page you own looks invalid, you open a dispute — the community votes on the case and decides. Filed disputes land here, open or resolved."
+            hint="When a downvote on a page you own looks unfair, you can open a dispute. Members vote on it, and BCC staff confirm the result. Your disputes show up here."
           />
         ) : null
       ) : (

@@ -156,7 +156,8 @@ export function withdrawDisputeVote(
 /**
  * GET /bcc/v1/disputes/:id/vote — the viewer's C10-safe vote state.
  * Open: status + windows + own-ballot facts ONLY (no tallies). Closed:
- * adds outcome + closed_at + the counted tally.
+ * adds closed_at + awaiting_staff, and once staff have decided the outcome,
+ * the counted tally and downvote_gone.
  *
  * OLD-BACKEND TOLERANCE: production may still run the panel-era backend
  * where this route 404s. Callers (useDisputeVote) must treat any error

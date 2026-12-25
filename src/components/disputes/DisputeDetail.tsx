@@ -14,8 +14,10 @@
  *   - while the vote is OPEN, the aside shows the viewer's own ballot
  *     (cast / change / withdraw) and nothing else — C10: tallies stay
  *     sealed until the vote closes;
- *   - once CLOSED, the aside shows <VoteResultBreakdown> (outcome +
- *     counted voters + the weighted uphold/reject bar).
+ *   - once CLOSED but not decided by staff, the aside says so and shows
+ *     no result;
+ *   - once DECIDED, the aside shows <VoteResultBreakdown> (staff's
+ *     decision + counted voters + the weighted uphold/reject bar).
  *
  * OLD-BACKEND TOLERANCE: production may still run the panel-era backend
  * where the vote route 404s. useDisputeVote surfaces that as undefined
@@ -53,6 +55,7 @@ import {
 } from "./CaseFileChrome";
 import { formatAbsoluteUTC } from "./caseFileFormat";
 import { CaseHeader } from "./CaseHeader";
+import { disputeState } from "./disputeState";
 import { VoteResultBreakdown } from "./VoteResultBreakdown";
 
 interface DisputeDetailProps {
@@ -126,8 +129,8 @@ export function DisputeDetail({ id }: DisputeDetailProps) {
 //   • Two-column body (md+):
 //       LEFT  — the reason, evidence, chain-of-custody timeline.
 //       RIGHT — the community-vote aside: the viewer's own ballot while
-//               the vote is open, the closed result breakdown after.
-//               Empty when no viewer state exists (old backend).
+//               the vote is open, a note while staff decide, the result
+//               after. Empty when no viewer state exists (old backend).
 // ─────────────────────────────────────────────────────────────────────
 
 function CaseFile({
@@ -137,27 +140,39 @@ function CaseFile({
   dispute: Dispute;
   voteState: DisputeVoteViewerState | undefined;
 }) {
-  const resolved = dispute.status !== "reviewing";
+  const state = disputeState(dispute, voteState);
 
   return (
     <article className="mt-10">
-      <CaseHeader dispute={dispute} resolved={resolved} />
+      <CaseHeader dispute={dispute} state={state} />
 
       <div className="mt-12 grid gap-10 md:grid-cols-[1fr_minmax(320px,400px)] md:gap-12">
-        <CaseBody dispute={dispute} />
+        <CaseBody dispute={dispute} state={state} />
 
         <aside className="flex flex-col gap-8 md:sticky md:top-24 md:self-start">
-          {voteState !== undefined &&
-            voteState.status === "open" &&
-            dispute.status === "reviewing" && (
-              <BallotCard disputeId={dispute.id} state={voteState} />
-            )}
-          {voteState !== undefined && voteState.status === "closed" && (
-            <VoteResultBreakdown state={voteState} />
+          {state === "awaiting_staff" && <WaitingForStaff />}
+          {state === "reviewing" && voteState?.status === "open" && (
+            <BallotCard disputeId={dispute.id} state={voteState} />
+          )}
+          {state !== "awaiting_staff" && voteState?.status === "closed" && (
+            <VoteResultBreakdown state={voteState} gone={state === "closed"} />
           )}
         </aside>
       </div>
     </article>
+  );
+}
+
+/** Voting has ended. No result and no count until staff have decided. */
+function WaitingForStaff() {
+  return (
+    <section aria-label="Waiting for staff" className="border-2 border-bcc-border p-6">
+      <p className="bcc-mono text-bcc-text-secondary">THE VOTE //</p>
+      <p className="mt-3 font-serif leading-relaxed text-bcc-text">
+        Voting has ended. BCC staff confirm the result. You&rsquo;ll see it here when they have
+        decided.
+      </p>
+    </section>
   );
 }
 
@@ -169,8 +184,7 @@ function CaseFile({
 // server — a deny comes back as bcc_dispute_vote_forbidden with a
 // machine reason we map to copy.
 //
-// C10: no running totals anywhere on this card; the sealed-tally line
-// says so explicitly.
+// C10: no running totals anywhere on this card; its last line says so.
 // ─────────────────────────────────────────────────────────────────────
 
 function BallotCard({
@@ -294,9 +308,9 @@ function BallotCard({
         </p>
       )}
 
-      <p className="bcc-mono mt-5 border-t border-dashed border-bcc-border pt-4 text-bcc-text-secondary">
-        TALLIES STAY SEALED UNTIL THE VOTE CLOSES &middot; RESOLVES BY{" "}
-        {formatAbsoluteUTC(state.expires_at)}
+      <p className="mt-5 border-t border-dashed border-bcc-border pt-4 font-serif text-sm leading-relaxed text-bcc-text-secondary">
+        The count stays hidden until BCC staff have decided. Voting ends by{" "}
+        {formatAbsoluteUTC(state.expires_at)} at the latest.
       </p>
 
       {confirming !== null && (
@@ -391,8 +405,9 @@ const FORBIDDEN_REASON_COPY: Record<string, string> = {
   suspended: "Suspended accounts can't vote on disputes.",
   rank_required: "Reach Apprentice rank to vote on disputes.",
   tier_required: "Reach Neutral standing to vote on disputes.",
+  // Only the member who filed a dispute can open its page.
   party_to_dispute:
-    "You're a party to this dispute — parties can't vote on their own case.",
+    "This is your dispute, so you can't vote on it. Other members vote, and BCC staff confirm the result.",
   party_check_unavailable: "This dispute isn't accepting votes right now.",
   fraud_blocked: "Voting is temporarily unavailable for this account.",
 };
@@ -417,7 +432,7 @@ function humanizeBallotError(err: unknown): string {
       bcc_dispute_vote_not_found:
         "No active ballot to act on. Refresh and try again.",
       bcc_dispute_vote_closed:
-        "This vote closed before your ballot landed. Refresh to see the result.",
+        "Voting ended before your vote was saved.",
       rate_limited: "Too fast — wait a few seconds and try again.",
       bcc_rate_limited: "Too fast — wait a few seconds and try again.",
     },

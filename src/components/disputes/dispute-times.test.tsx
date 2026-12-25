@@ -51,7 +51,7 @@ describe("the times on a dispute", () => {
   });
 
   it("the case file shows both in UTC, and the hour after midnight as 00", () => {
-    render(<CaseBody dispute={dispute} />);
+    render(<CaseBody dispute={dispute} state="accepted" />);
     expect(screen.getByText("DEC 22, 23:00 UTC")).toBeInTheDocument();
     expect(screen.getByText("DEC 23, 00:05 UTC")).toBeInTheDocument();
   });
