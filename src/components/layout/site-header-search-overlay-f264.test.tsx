@@ -158,15 +158,15 @@ describe("F-264 — the phone search overlay is a modal dialog", () => {
     expect(dialog()).not.toBeNull();
   });
 
-  it("an Enter that confirms a composed word doesn't search yet", () => {
+  // A phone keyboard may still mark the word as being typed when its search
+  // key is pressed, and Enter is the only way to search here.
+  it("searches while the word is still marked as being typed", () => {
     render(<SiteHeader />);
     fireEvent.click(trigger());
-    fireEvent.change(box(), { target: { value: "コスモス" } });
+    fireEvent.change(box(), { target: { value: "cosmos" } });
     enter({ isComposing: true });
-    expect(state.push).not.toHaveBeenCalled();
-    expect(dialog()).not.toBeNull();
-    enter();
-    expect(state.push).toHaveBeenCalledTimes(1);
+    expect(state.push).toHaveBeenCalledWith("/search?q=cosmos");
+    expect(dialog()).toBeNull();
   });
 
   it("the Enter that opened it, still held down, doesn't search for what it opens with", () => {

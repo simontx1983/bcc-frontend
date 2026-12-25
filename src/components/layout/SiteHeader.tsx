@@ -582,8 +582,7 @@ function SearchOverlay({ prefill, onClose, onSubmit, anchorRef }: SearchOverlayP
           style={{ width: "100%" }}
           aria-label="Search BCC"
           onKeyDown={(e) => {
-            // While a word is being composed, Enter only confirms the word.
-            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            if (e.key !== "Enter") return;
             // Searching closes this panel and puts the focus on the search
             // button. The rest of the same key press would then press that
             // button, and the panel would be back, empty, over the results.
