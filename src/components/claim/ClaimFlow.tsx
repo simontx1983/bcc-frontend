@@ -654,7 +654,7 @@ function ConfirmationStep({
         <p className="bcc-mono text-[10px] tracking-[0.24em]" style={{ color: "var(--verified)" }}>
           ✓ VERIFIED
         </p>
-        <h3 tabIndex={-1} className="bcc-stencil mt-2 text-3xl text-bcc-text outline-none">
+        <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-3xl text-bcc-text outline-none">
           {pageName} is proven with your wallet.
         </h3>
         <p className="mt-3 font-serif text-bcc-text-secondary">
@@ -675,7 +675,7 @@ function ConfirmationStep({
       >
         ✓ VERIFIED
       </p>
-      <h3 tabIndex={-1} className="bcc-stencil mt-2 text-3xl text-bcc-text outline-none">
+      <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-3xl text-bcc-text outline-none">
         {pageName} is claimed.
       </h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
@@ -947,7 +947,7 @@ const FORBIDDEN_REASON_COPY: Record<Exclude<ForbiddenReason, "not_operator" | "n
 
 /** The owner's wallet proof, when no wallet on the account matches. */
 const NOT_THE_OWNER_WALLET =
-  "This wallet doesn't match the validator's operator address, so the badge stays as it is. Switch to the operator account in your wallet, then connect again.";
+  "This wallet doesn't match the validator's operator address, so the badge stays as it is. Switch to the validator's own wallet, then connect again.";
 
 /** Claim: the wallet is verified; this is about the page itself. */
 function humanizeClaimStepError(err: unknown, unclaimableHint: string | null): string {

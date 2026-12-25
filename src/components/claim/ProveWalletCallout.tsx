@@ -22,7 +22,7 @@ const WORDS = {
   staff:
     "BCC linked this page to your account. Prove it with the validator's own wallet, and the badge changes to \"Wallet Verified\".",
   node_key:
-    "You proved this page with the validator's node key. Prove it with the owner key as well, and the badge changes to \"Wallet Verified\".",
+    "You proved this page with the validator's node key. Prove it with the validator's own wallet as well, and the badge changes to \"Wallet Verified\".",
 } as const;
 
 
