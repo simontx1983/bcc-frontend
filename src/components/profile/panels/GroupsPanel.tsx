@@ -190,7 +190,9 @@ function GroupRow({ item }: { item: UserGroupItem }) {
           )}
         </div>
       </div>
-      <div className="shrink-0">
+      {/* Not `shrink-0`: the message of a failed join has to wrap, or it leaves
+          no room for the name. A button keeps its width without it. */}
+      <div>
         <GroupRowActions item={item} />
       </div>
     </div>

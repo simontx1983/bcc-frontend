@@ -25,11 +25,7 @@
  * (`CommunitiesSection`); this file supplies the delegator row and actions.
  */
 
-import {
-  COMMUNITY_ROW_ACTION_CLASS,
-  COMMUNITY_ROW_CLASS,
-  CommunitiesSection,
-} from "@/components/settings/CommunitiesList";
+import { COMMUNITY_ROW_CLASS, CommunitiesSection } from "@/components/settings/CommunitiesList";
 import { GroupActionButton } from "@/components/groups/GroupActionButton";
 import { ValidatorLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
 import { hasHeat, sortByHeat } from "@/components/groups/group-activity";
@@ -180,7 +176,7 @@ function DelegatorCommunityRow({
         </p>
       </div>
 
-      {action !== null && <div className={COMMUNITY_ROW_ACTION_CLASS}>{action}</div>}
+      {action !== null && <div>{action}</div>}
     </li>
   );
 }

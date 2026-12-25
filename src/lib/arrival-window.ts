@@ -7,7 +7,9 @@
  * (EligibleCommunitiesModal) reports here; the explainers listen. The two
  * sit in different provider trees, hence a module store and not a context.
  *
- * "clear" is the start value: no window has reported, so none is coming.
+ * "clear" is the start value: nothing has reported, so no window is coming.
+ * The window's code loads a moment after the page (app/providers.tsx), and
+ * the place it is loaded for already reports "asking".
  */
 
 import { useEffect, useSyncExternalStore } from "react";
@@ -32,10 +34,16 @@ export function useArrivalWindow(): ArrivalWindow {
   return useSyncExternalStore(subscribe, () => current, () => "clear");
 }
 
-/** For the window itself: report its state while mounted. */
+/** For the window, and for the place it is loaded for: report while mounted. */
 export function useReportArrivalWindow(state: ArrivalWindow): void {
   useEffect(() => {
     set(state);
     return () => set("clear");
   }, [state]);
+}
+
+/** Draws nothing. Says that the window may still come. */
+export function ArrivalWindowPending(): null {
+  useReportArrivalWindow("asking");
+  return null;
 }

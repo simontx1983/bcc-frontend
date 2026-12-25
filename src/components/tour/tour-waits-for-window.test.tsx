@@ -29,6 +29,7 @@ vi.mock("@/lib/api/holder-groups-endpoints", async (original) => ({
 const { EligibleCommunitiesModal } = await import("@/components/auth/EligibleCommunitiesModal");
 const { TourProvider } = await import("@/components/tour/TourProvider");
 const { TourAutoStart } = await import("@/components/tour/TourAutoStart");
+const { ArrivalWindowPending } = await import("@/lib/arrival-window");
 const { requestTour, SHOW_ME_AROUND_TOUR } = await import("@/lib/tour/replay");
 const { tourRegistry } = await import("@/lib/tour/registry");
 const { __resetSessionIdentityForTests } = await import("@/lib/auth/session-identity");
@@ -47,10 +48,11 @@ const NOTHING = { joined: [], eligible_to_join: [] };
 const floor = <TourAutoStart tourId="home-feed" />;
 const plain = <p>Another page</p>;
 let qc: QueryClient;
-const site = (page: React.ReactNode) => (
+/** `loaded`: the window's own code has arrived. Until then providers.tsx draws the stand-in. */
+const site = (page: React.ReactNode, loaded = true) => (
   <QueryClientProvider client={qc}>
     <TourProvider>{page}</TourProvider>
-    <EligibleCommunitiesModal />
+    {loaded ? <EligibleCommunitiesModal /> : <ArrivalWindowPending />}
   </QueryClientProvider>
 );
 const pass = (ms = 300) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -113,6 +115,19 @@ describe("a member who qualifies for a community", () => {
     expect(explainer()).toBeInTheDocument();
   });
 
+  it("sees the window first too when its code loads late", async () => {
+    const view = render(site(floor, false));
+    await pass(1500);
+    expect(explainer()).toBeNull();
+    view.rerender(site(floor));
+    await pass(1000);
+    expect(explainer()).toBeNull();
+    await act(async () => answer(QUALIFIES));
+    await pass();
+    expect(qualifyWindow()).toBeInTheDocument();
+    expect(Object.keys(window.sessionStorage).filter((key) => key.includes("tour"))).toEqual([]);
+  });
+
   it("sees the explainer step aside when a slow answer opens the window over it, and finds it at the same step", async () => {
     const view = render(site(floor));
     await pass(4300);
@@ -161,6 +176,14 @@ describe("a member without that window", () => {
     await pass();
     expect(explainer()).toBeInTheDocument();
     expect(qualifyWindow()).toBeNull();
+  });
+
+  it("gets it after a few seconds when the window's code never loads", async () => {
+    render(site(floor, false));
+    await pass(3500);
+    expect(explainer()).toBeNull();
+    await pass(1000);
+    expect(explainer()).toBeInTheDocument();
   });
 
   it("gets it without a wait when the window was closed earlier in this session", async () => {
