@@ -15,6 +15,8 @@
  *      composer's restore can't run ahead of them;
  *   3. clears the short-post draft and pushes the author's blog tab in
  *      create mode. An existing blog draft is replaced without a prompt.
+ *
+ * In a community there is no such offer, so it says how much to remove.
  */
 
 import { useId, useRef, useState } from "react";
@@ -29,6 +31,7 @@ import {
 } from "@/lib/api/types";
 import { ANON_SCOPE } from "@/lib/auth/viewer-scope";
 import { blogUrl } from "@/lib/blog/blog-url";
+import { pluralize } from "@/lib/format";
 import {
   writeLongFormHandoff,
   type LongFormHandoffNotice,
@@ -82,8 +85,14 @@ export function LongFormOffer({
   const movingRef = useRef(false);
   const labelId = useId();
 
-  if (length <= STATUS_POST_MAX_LENGTH || !isLongFormHandoffAvailable(groupId)) {
-    return null;
+  if (length <= STATUS_POST_MAX_LENGTH) return null;
+  if (!isLongFormHandoffAvailable(groupId)) {
+    const over = length - STATUS_POST_MAX_LENGTH;
+    return (
+      <p className="bcc-mono text-[11px] text-bcc-text-secondary">
+        Too long for a post. Remove {over} {pluralize(over, "character", "characters")}.
+      </p>
+    );
   }
 
   const handle =

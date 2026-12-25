@@ -1,0 +1,105 @@
+/**
+ * X and GitHub in Settings: Disconnect asks first. One tap used to take the
+ * account off the profile.
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  getXStatus: vi.fn(),
+  getGitHubStatus: vi.fn(),
+  disconnectX: vi.fn(),
+  disconnectGitHub: vi.fn(),
+}));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("@/lib/api/oauth-endpoints", () => ({
+  ...api,
+  getXAuthUrl: vi.fn(),
+  getGitHubAuthUrl: vi.fn(),
+  refreshGitHub: vi.fn(),
+  verifyXShare: vi.fn(),
+}));
+
+import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
+import { BccApiError } from "@/lib/api/types";
+
+const BODY = "It leaves your profile, and your trust score can go down. You can connect it again later.";
+
+beforeAll(() => {
+  window.matchMedia = ((q: string) => ({
+    matches: false,
+    media: q,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+});
+beforeEach(() => {
+  Object.values(api).forEach((fn) => fn.mockReset());
+  api.getXStatus.mockResolvedValue({ connected: false });
+  api.getGitHubStatus.mockResolvedValue({ connected: false });
+});
+afterEach(cleanup);
+
+describe.each([
+  ["X", api.getXStatus, api.disconnectX, api.disconnectGitHub],
+  ["GitHub", api.getGitHubStatus, api.disconnectGitHub, api.disconnectX],
+] as const)("Disconnect %s", (name, status, disconnect, other) => {
+  const title = `Disconnect ${name}?`;
+  const question = () => screen.queryByRole("dialog", { name: title });
+  const answer = (label: string) =>
+    fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: label }));
+  async function press() {
+    status.mockResolvedValue({ connected: true, username: "octo", verified_at: null, last_synced: null, followers: 0, repos: 0, orgs: 0 });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+        <ConnectionsSection />
+      </QueryClientProvider>,
+    );
+    const button = await screen.findByRole("button", { name: "Disconnect" });
+    fireEvent.click(button);
+    return button;
+  }
+
+  it("says what it does, and sends nothing on Keep it or Esc", async () => {
+    const button = await press();
+    expect(question()).toHaveTextContent(`${title} ${BODY}`);
+    answer("Keep it");
+    expect(question()).toBeNull();
+    fireEvent.click(button);
+    fireEvent.keyDown(question() as HTMLElement, { key: "Escape" });
+    expect(question()).toBeNull();
+    expect(disconnect).not.toHaveBeenCalled();
+  });
+
+  it("sends it once the member says yes, for this account only, and closes", async () => {
+    await press();
+    disconnect.mockResolvedValue({ disconnected: true });
+    status.mockResolvedValue({ connected: false });
+    answer("Disconnect");
+    await waitFor(() => expect(question()).toBeNull());
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(other).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: `Connect ${name}` })).toBeInTheDocument();
+  });
+
+  it("a failure stays in the question, is said once, can be tried again, and goes with Keep it", async () => {
+    await press();
+    disconnect.mockRejectedValue(new BccApiError("bcc_unavailable", "raw server words", 503, null));
+    answer("Disconnect");
+    const alert = await within(question() as HTMLElement).findByRole("alert");
+    expect(alert).not.toHaveTextContent("raw server words");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    answer("Disconnect");
+    await waitFor(() => expect(disconnect).toHaveBeenCalledTimes(2));
+    await within(question() as HTMLElement).findByRole("button", { name: "Disconnect" });
+    answer("Keep it");
+    expect(question()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

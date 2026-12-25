@@ -9,6 +9,9 @@
  * box and nothing is kept. When another recipient is chosen, the text in the
  * box goes along, and the first one no longer has it.
  *
+ * It also remembers a text whose sending failed (`notSent`): somebody who
+ * left the page didn't see the error, and finds only the text.
+ *
  * In memory only, in the query cache: a private message is never stored on
  * the device, and signing out clears the cache, this text included. Kept
  * per viewer; while the viewer isn't known, nothing is kept.
@@ -18,20 +21,22 @@ import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const MESSAGE_DRAFT_KEY_ROOT = "message-draft";
+/** The third part of the key: the text itself, or the one that failed. */
+type Kept = "text" | "failed";
 
 /** `recipient` names the conversation or person, or is null while there is none. */
 export function useMessageDraft(viewerId: number | null, recipient: string | null) {
   const queryClient = useQueryClient();
-  const keyOf = (to: string) => [MESSAGE_DRAFT_KEY_ROOT, viewerId, to] as const;
+  const keyOf = (to: string, kept: Kept) => [MESSAGE_DRAFT_KEY_ROOT, viewerId, to, kept] as const;
 
-  const read = (to: string | null) =>
-    viewerId === null || to === null ? undefined : queryClient.getQueryData<string>(keyOf(to));
-  const keep = (to: string | null, next: string) => {
+  const read = (to: string | null, kept: Kept = "text") =>
+    viewerId === null || to === null ? undefined : queryClient.getQueryData<string>(keyOf(to, kept));
+  const keep = (to: string | null, next: string, kept: Kept = "text") => {
     if (viewerId === null || to === null) return;
     // Kept until sign-out or a reload; unused entries normally go after
     // two minutes.
     queryClient.setQueryDefaults([MESSAGE_DRAFT_KEY_ROOT], { gcTime: Infinity });
-    queryClient.setQueryData(keyOf(to), next);
+    queryClient.setQueryData(keyOf(to, kept), next);
   };
 
   const subscribe = useCallback(
@@ -39,6 +44,7 @@ export function useMessageDraft(viewerId: number | null, recipient: string | nul
     [queryClient],
   );
   const kept = useSyncExternalStore(subscribe, () => read(recipient) ?? "", () => "");
+  const failed = useSyncExternalStore(subscribe, () => read(recipient, "failed") ?? "", () => "");
   const [text, setBox] = useState(kept);
   // An empty box takes what is kept for this recipient: on opening, after
   // choosing one, and when a send from an earlier visit failed.
@@ -57,6 +63,8 @@ export function useMessageDraft(viewerId: number | null, recipient: string | nul
 
   return {
     text,
+    /** The text in the box is the one that couldn't be sent, unchanged. */
+    notSent: text !== "" && text === failed,
     setText: (next: string) => {
       keep(recipient, next);
       setBox(next);
@@ -69,8 +77,11 @@ export function useMessageDraft(viewerId: number | null, recipient: string | nul
      */
     take: () => {
       keep(recipient, "");
+      keep(recipient, "", "failed");
       return () => {
-        if (read(recipient) === "") keep(recipient, text);
+        if (read(recipient) !== "") return;
+        keep(recipient, text, "failed");
+        keep(recipient, text);
       };
     },
     /** After a send that worked. Only this box: a newer text may be kept by now. */
