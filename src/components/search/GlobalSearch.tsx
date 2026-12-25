@@ -329,12 +329,19 @@ export function GlobalSearch({
   // Another search starts closed; a re-rank of the same one keeps the name open.
   useEffect(() => {
     setOpenName(null);
+    setNameNews("");
   }, [query, scope]);
 
   const pageKind = pageKindIn(scope);
   const goTo = (href: string) => {
     if (trimmed.length >= 2) recents.push(trimmed);
     navigateAndClose(href);
+  };
+  // Its results are the name's own, so the box keeps the name, as after a submit.
+  const goToRest = (name: string, href: string) => {
+    recents.push(trimmed);
+    setQuery(name);
+    navigateAndClose(href, { keepQuery: true });
   };
   const toggleName = (group: SearchNameGroup) => {
     const opens = openName !== group.name;
@@ -356,7 +363,7 @@ export function GlobalSearch({
         name: item.name,
         act: () => goTo(page.href),
       })),
-      ...(rest !== null ? [{ key: `${key}/rest`, place: `${place}-rest`, name: item.name, act: () => goTo(rest.href) }] : []),
+      ...(rest !== null ? [{ key: `${key}/rest`, place: `${place}-rest`, name: item.name, act: () => goToRest(item.name, rest.href) }] : []),
     ];
   };
   const actionable = rowsCurrent ? items.flatMap(rowsOf) : [];
@@ -495,6 +502,7 @@ export function GlobalSearch({
     if (!keepQuery) setQuery("");
     setActiveKey(null);
     setOpenName(null);
+    setNameNews("");
     inputRef.current?.blur();
     router.push(toInternalHref(href));
   };

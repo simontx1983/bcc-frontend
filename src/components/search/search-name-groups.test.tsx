@@ -254,6 +254,31 @@ describe("a shared name in the search box", () => {
     await waitFor(() => expect(said()).toBe("2 suggestions."));
   });
 
+  it("VIEW ALL RESULTS closes the name, and the status line doesn't say that it is open", async () => {
+    // Still that search afterwards, so nothing else clears the line.
+    await type([ACME, TOOLS]);
+    fireEvent.click(option(/Acme Validator/));
+    expect(said()).toBe("Acme Validator is open, 4 pages");
+    fireEvent.click(screen.getByRole("button", { name: /VIEW ALL RESULTS/ }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    act(() => box().focus());
+    expect(names()).toEqual(["Acme Validator", "Acme Tools"]);
+    expect(said()).toBe("2 suggestions.");
+  });
+
+  it("another kind with the same rows, read before, starts closed and says so", async () => {
+    await type([ACME, TOOLS]);
+    const scope = (value: string) => fireEvent.change(screen.getByRole("combobox", { name: "Search scope" }), { target: { value } });
+    scope("project");
+    await waitFor(() => expect(wire.calls).toHaveLength(2));
+    await waitFor(() => expect(said()).toBe("2 suggestions."));
+    fireEvent.click(option(/Acme Validator/));
+    expect(said()).toMatch(/is open/);
+    scope("all");
+    expect(names()).toEqual(["Acme Validator", "Acme Tools"]);
+    expect(said()).toBe("2 suggestions.");
+  });
+
   it("the same search ranked again keeps the name open and drops the highlight", async () => {
     await type([ACME, TOOLS]);
     fireEvent.click(option(/Acme Validator/));
@@ -289,6 +314,14 @@ describe("a shared name in the search box", () => {
     expect(highlighted()).toBe("See all 18");
     key("Enter");
     expect(nav.push).toHaveBeenCalledExactlyOnceWith("/search?q=Acme+Validator&open=Acme+Validator");
+    // The address may hold that name already, and then nothing else fills the box.
+    expect(box().value).toBe("Acme Validator");
+  });
+
+  it("has a way to the rest when the server may not have counted them all", async () => {
+    await type([{ ...ACME, page_count_is_minimum: true }]);
+    fireEvent.click(option(/Acme Validator/));
+    expect(option(/^See all 4\+$/)).toBeTruthy();
   });
 });
 
@@ -360,6 +393,14 @@ describe("a shared name on the results page", () => {
     expect(nav.push).not.toHaveBeenCalled();
     expect(nav.replace).not.toHaveBeenCalled();
     expect(wire.calls).toHaveLength(asked);
+  });
+
+  it("two presses before the page is drawn again leave it as it was", async () => {
+    results([GROUP]);
+    const button = await nameButton(/Acme Validator/);
+    act(() => { button.click(); button.click(); });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(window.location.search).toBe("?q=acme");
   });
 
   it("coming back finds the same name open", async () => {

@@ -47,7 +47,7 @@ const sameName = (a: string, b: string): boolean => {
 
 /**
  * Where the rest of a long list is: the results for the name itself. Null
- * when every page is here, or when `query` is that name already.
+ * when every page is here for certain, or when `query` is that name already.
  */
 export function restOfName(
   group: NameGroup,
@@ -55,7 +55,8 @@ export function restOfName(
   query: string,
   kind: DirectoryKind | null,
 ): { label: string; href: Route } | null {
-  if (group.page_count <= group.pages.length || sameName(name, query)) return null;
+  const allHere = group.page_count <= group.pages.length && !group.page_count_is_minimum;
+  if (allHere || sameName(name, query)) return null;
   const params = new URLSearchParams({ q: name });
   if (kind !== null) {
     params.set("tab", "projects");
