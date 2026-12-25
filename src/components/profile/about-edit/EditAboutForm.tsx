@@ -61,6 +61,7 @@ import { SettingsSaveStatus, saveStatusFrom } from "@/components/settings/Settin
 import { humanizeBioError } from "@/components/settings/profile/BioEditor";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { isPrivateRenderBlocked } from "@/lib/auth/session-boundary";
 import { MY_PRIVACY_QUERY_KEY } from "@/hooks/useMyPrivacy";
 import { useProfilePrefs, useUpdateProfilePrefs } from "@/hooks/useProfilePrefs";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
@@ -204,6 +205,9 @@ export function EditAboutForm({
   useEffect(() => {
     if (!dirty && !saving) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      // The session ended, perhaps in another tab: the kept edits are cleared
+      // and this page reloads before the form is taken away. Nothing to ask.
+      if (isPrivateRenderBlocked()) return;
       e.preventDefault();
       e.returnValue = "";
     };

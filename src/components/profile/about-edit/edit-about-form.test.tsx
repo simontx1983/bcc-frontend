@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
+import { __resetSessionBoundaryForTests, purgeViewerState, setSessionUnknown } from "@/lib/auth/session-boundary";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
@@ -631,6 +632,21 @@ describe("leaving with unsaved edits", () => {
     viewer.scope = "9";
     fireEvent.click(pill(other.container, "Articles"));
     await waitFor(() => expect(bio(other.container)).toHaveValue("Original bio"));
+  });
+
+  it("closing the tab asks first, but not when the session has ended", async () => {
+    const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    const { container } = await comeBack();
+    expect(closingAsks()).toBe(false);
+    type(container, "Half a sentence");
+    expect(closingAsks()).toBe(true);
+    // Only in doubt, the page is hidden but still holds the text.
+    setSessionUnknown(true);
+    expect(closingAsks()).toBe(true);
+    // What a sign-out in another tab does just before it reloads this one.
+    purgeViewerState();
+    expect(closingAsks()).toBe(false);
+    __resetSessionBoundaryForTests();
   });
 
   it.each([["while the viewer isn't known", null], ["for a visitor who is signed out", "anon"]])(
