@@ -19,8 +19,8 @@
  * neutral line with no number. With #763 live the daily cap is a 429, not
  * a 403, so the forbidden copy no longer mentions it.
  *
- * `bcc_forbidden` with `data.reason` "downvote_after_dispute": staff decided
- * that this member's earlier downvote on the page was unfair. Another
+ * `bcc_forbidden` with a `data.reason` that only a downvote can have says that
+ * reason, in the words the locked Caution choice shows for it. Another
  * refusal, or a backend that sends no reason, keeps the general line.
  *
  * bcc-trust #1080: `bcc_not_found` is a MEMBER this viewer may not review,
@@ -32,8 +32,9 @@
  */
 
 import { humanizeCode, isCode, retryAfterSeconds } from "@/lib/api/errors";
-import type { BccApiError } from "@/lib/api/types";
+import type { BccApiError, PointsPermissionEntry } from "@/lib/api/types";
 import { formatWaitDuration } from "@/lib/format";
+import { pointsNeeded, readGate, type PointsSource } from "@/lib/points-gate";
 
 export const REVIEW_LIMIT_FALLBACK_COPY = "You've hit a review limit. Try again later.";
 
@@ -45,10 +46,36 @@ export function reviewLimitCopy(err: unknown): string {
     : `You've hit a review limit. Try again in ${formatWaitDuration(seconds)}.`;
 }
 
-function forbiddenCopy(err: unknown): string {
-  if (isCode(err, "bcc_forbidden") && (err as BccApiError).data?.["reason"] === "downvote_after_dispute") {
-    return "You can't downvote this page again. BCC staff decided your earlier downvote was unfair.";
+/** Why this member can't give a Caution review, or null for a reason without words. */
+function cautionReasonCopy(reason: unknown, source: PointsSource | null | undefined): string | null {
+  switch (reason) {
+    case "tier_required":
+      return "Caution needs Trusted or Elite standing.";
+    case "verification_required":
+      return "Caution needs a linked wallet or GitHub.";
+    case "downvote_after_dispute":
+      return "You can't downvote this page again. BCC staff decided your earlier downvote was unfair.";
+    case "points_required":
+      return pointsNeeded((points) => `Caution needs ${points} earned on BCC.`, source);
+    default:
+      return null;
   }
+}
+
+/** The Caution choice before a click: is it locked, and the line that goes with it. */
+export function cautionChoice(entry: PointsPermissionEntry | null | undefined): { locked: boolean; note: string | null } {
+  const { state, reason } = readGate(entry);
+  if (state === "open") return { locked: false, note: null };
+  if (state === "unchecked") {
+    return { locked: false, note: "We couldn't check whether you can choose Caution. You can still try." };
+  }
+  return { locked: true, note: cautionReasonCopy(reason, entry) ?? "You can't choose Caution here." };
+}
+
+function forbiddenCopy(err: unknown): string {
+  const data = isCode(err, "bcc_forbidden") ? (err as BccApiError).data : null;
+  const known = cautionReasonCopy(data?.["reason"], data);
+  if (known !== null) return known;
   return "This review can't be posted right now. New accounts have extra checks. Caution reviews also need Trusted or Elite standing and a linked wallet or GitHub.";
 }
 
@@ -61,7 +88,7 @@ export function humanizeReviewError(err: unknown): string {
       bcc_forbidden: forbiddenCopy(err),
       bcc_not_found: "You can't review this member.",
       bcc_rate_limited: reviewLimitCopy(err),
-      bcc_unavailable: "Reviews are temporarily unavailable. Try again shortly.",
+      bcc_unavailable: "We couldn't post this review right now. Try again shortly.",
     },
     "Couldn't post your review. Try again.",
   );

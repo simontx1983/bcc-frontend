@@ -69,19 +69,29 @@ describe("a member who can't be reviewed (bcc-trust #1080)", () => {
   });
 });
 
-describe("a downvote after staff decided the earlier one was unfair", () => {
+describe("a downvote refused with a reason of its own", () => {
   const forbidden = (data: unknown) =>
     new BccApiError("bcc_forbidden", "RAW SERVER TEXT", 403, {
       error: { code: "bcc_forbidden", message: "x", status: 403, data },
     } as never);
 
-  it("says so", () => {
-    expect(humanizeReviewError(forbidden({ reason: "downvote_after_dispute" }))).toBe(
-      "You can't downvote this page again. BCC staff decided your earlier downvote was unfair.",
-    );
+  it.each([
+    [{ reason: "downvote_after_dispute" }, "You can't downvote this page again. BCC staff decided your earlier downvote was unfair."],
+    [{ reason: "tier_required" }, "Caution needs Trusted or Elite standing."],
+    [{ reason: "verification_required" }, "Caution needs a linked wallet or GitHub."],
+    [
+      { reason: "points_required", points: 2.9, minimum: 5 },
+      "Caution needs 5 points earned on BCC. You have 2.9. Reviews, vouches and backing from other members count. Wallet points don't.",
+    ],
+    [
+      { reason: "points_required", points: 2.9, minimum: 5, vouch_min_days: 7 },
+      "Caution needs 5 points earned on BCC. You have 2.9. Reviews, vouches and backing from other members count. Wallet points don't. A vouch or backing counts once the member who gives it has been here for 7 days.",
+    ],
+  ])("%j says that reason", (data, words) => {
+    expect(humanizeReviewError(forbidden(data))).toBe(words);
   });
 
-  it.each([[{ reason: "tier_required" }], [{}], [null], [undefined]])("%j keeps the general line", (data) => {
+  it.each([[{ reason: "a_reason_from_later" }], [{}], [null], [undefined]])("%j keeps the general line", (data) => {
     expect(humanizeReviewError(forbidden(data))).toContain("This review can't be posted right now.");
   });
 
@@ -89,7 +99,7 @@ describe("a downvote after staff decided the earlier one was unfair", () => {
     const other = new BccApiError("bcc_unavailable", "x", 503, {
       error: { code: "bcc_unavailable", message: "x", status: 503, data: { reason: "downvote_after_dispute" } },
     } as never);
-    expect(humanizeReviewError(other)).toBe("Reviews are temporarily unavailable. Try again shortly.");
+    expect(humanizeReviewError(other)).toBe("We couldn't post this review right now. Try again shortly.");
   });
 });
 
