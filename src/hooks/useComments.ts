@@ -49,6 +49,7 @@ import {
   type DeleteCommentParams,
 } from "@/lib/api/comment-endpoints";
 import { FEED_PAGE_ROOTS, updateFeedItemInLists } from "@/hooks/useFeedCache";
+import { StaleViewerError } from "@/lib/api/client";
 import {
   BccApiError,
   type Comment,
@@ -58,6 +59,7 @@ import {
   type CreateCommentResponse,
   type DeleteCommentResponse,
 } from "@/lib/api/types";
+import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
 
 const PAGE_SIZE = 20;
 
@@ -216,6 +218,7 @@ export function useCreateCommentMutation(
 
   return useMutation<CreateCommentResponse, Error, SendCommentRequest, CreateMutationContext>({
     mutationFn: async ({ earlier, ...req }) => {
+      const epoch = currentViewerEpoch();
       const lists = queryClient.getQueriesData<InfiniteData<CommentsResponse>>({ queryKey: commentsQueryKey(req.feed_id) });
       const attempt = earlier ?? {
         at: Date.now(),
@@ -224,6 +227,8 @@ export function useCreateCommentMutation(
       const find = () => findSentComment(viewerId, req, attempt).catch(() => undefined);
       const before = earlier === undefined ? undefined : await find();
       if (before !== undefined) return { comment: before };
+      // A comment is sent only for the member who wrote it.
+      if (isStaleEpoch(epoch)) throw new StaleViewerError(`feed/${req.feed_id}/comments`);
       try {
         return await createComment(req);
       } catch (err) {
