@@ -23,6 +23,8 @@ const server = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ bccFetchAsClient: server.fetch }));
 
 import type { Celebration } from "@/lib/api/types";
+import { VIEWER_SCOPED_STORAGE_KEYS } from "@/lib/auth/viewer-storage";
+import { CELEBRATIONS_SHOWN_KEY } from "@/lib/celebrations/shown";
 
 const KEY = "bcc.celebrations.shown::9001";
 const rankUp = (id: string, label: string): Celebration => ({ id, kind: "rank_up", label, icon: "rank" });
@@ -164,6 +166,20 @@ describe("a celebration", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("leaving the tab and coming back tells the server nothing new", async () => {
+    consumeWorks = false;
+    await load();
+    await pass(ANIMATION);
+    await poll();
+    expect(told()).toHaveLength(2);
+    for (const state of ["hidden", "visible", "hidden", "visible"] as const) {
+      await act(async () => onScreen(state));
+      await pass();
+    }
+    expect(reads).toBe(2);
+    expect(told()).toHaveLength(2);
+  });
+
   it("is followed by a different one that arrived during the animation", async () => {
     await load();
     waiting = FOREMAN;
@@ -229,6 +245,10 @@ describe("when the member changes without a page load", () => {
     await pass();
     expect(screen.queryByRole("status")).toBeNull();
   });
+});
+
+it("what was shown is forgotten when the member signs out", () => {
+  expect(VIEWER_SCOPED_STORAGE_KEYS).toContain(CELEBRATIONS_SHOWN_KEY);
 });
 
 it("remembers the last few only", async () => {
