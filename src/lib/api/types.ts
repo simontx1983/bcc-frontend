@@ -364,6 +364,7 @@ export interface CardPermissions {
    * `no_contestable_downvote` (no hint), `already_disputed`,
    * `dispute_limit_reached` (then `next_action_at`, ISO UTC, says when the
    * next one is possible), `reporter_limit_reached` or `unavailable`.
+   * In a list of cards `allowed` only means the viewer owns the page.
    * This is the SOLE dispute gate (the dead can_dispute "attestation
    * cast" gate was retired). Optional during rollout; isAllowed()
    * treats absent as denied.
