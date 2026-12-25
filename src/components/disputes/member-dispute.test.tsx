@@ -3,6 +3,7 @@
  * profile, in the window a page's owner uses. Downvotes come fifty at a time.
  */
 
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -64,6 +65,42 @@ describe("above the reviews of you", () => {
     await waitFor(() => expect(api.open).toHaveBeenCalledWith({ vote_id: 3, reason: WHY }));
   });
 
+  it("then says that it worked, with a link, and keeps saying it when the button goes", async () => {
+    api.open.mockResolvedValue({ dispute_id: 71, message: "ok" });
+    const { rerender, client: queries } = show(<MemberDisputeNote card={card(true)} />);
+    // There from the start, so that filling it is announced.
+    const line = screen.getByRole("status");
+    expect(line).toBeEmptyDOMElement();
+    const button = screen.getByRole("button", { name: "OPEN A DISPUTE" });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("radio"));
+    fireEvent.change(screen.getByLabelText(/YOUR REASON/), { target: { value: WHY } });
+    expect(line).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: "OPEN DISPUTE" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(line).toHaveTextContent(/^Dispute opened — View dispute$/);
+    expect(within(line).getByRole("link", { name: "View dispute" })).toHaveAttribute("href", "/disputes/71");
+    expect(button).toHaveFocus();
+
+    const permissions = { can_open_dispute: { allowed: false, unlock_hint: "All disputed.", reason_code: "already_disputed", next_action_at: null } };
+    rerender(<QueryClientProvider client={queries}><MemberDisputeNote card={card(false, { permissions })} /></QueryClientProvider>);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveTextContent("Dispute opened");
+  });
+
+  it("says nothing after a refusal", async () => {
+    api.open.mockRejectedValue(new BccApiError("dispute_limit_reached", "x", 429, null));
+    show(<MemberDisputeNote card={card(true)} />);
+    fireEvent.click(screen.getByRole("button", { name: "OPEN A DISPUTE" }));
+    fireEvent.click(await screen.findByRole("radio"));
+    fireEvent.change(screen.getByLabelText(/YOUR REASON/), { target: { value: WHY } });
+    fireEvent.click(screen.getByRole("button", { name: "OPEN DISPUTE" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/Dispute opened/)).toBeNull();
+  });
+
   it.each([
     ["there is no downvote to dispute", card(false)],
     ["the server doesn't say which number the reviews have", card(true, { review_target_id: undefined })],
@@ -106,7 +143,7 @@ describe("when a dispute can't be opened right now", () => {
   });
 });
 
-const open = (pageName: string | null = null) => show(<OpenDisputeModal pageId={9042} pageName={pageName} onClose={() => {}} />);
+const open = (pageName: string | null = null) => show(<OpenDisputeModal pageId={9042} pageName={pageName} onOpened={() => {}} onClose={() => {}} />);
 
 describe("the window's words", () => {
   it.each([

@@ -13,8 +13,8 @@
  *
  * On success: invalidate the disputable-votes query (the row drops off
  * the picker because already_disputed flips to true server-side) and
- * the user's profile dispute tab so the new entry surfaces. Toast the
- * server's confirmation message verbatim.
+ * the user's profile dispute tab so the new entry surfaces. The callout
+ * behind the window says that it worked (`onOpened`).
  *
  * Constraints we enforce client-side AHEAD of the server (better UX,
  * not a security gate):
@@ -54,12 +54,15 @@ interface OpenDisputeModalProps {
   pageId: number;
   /** Null: about a review of the member themself. */
   pageName: string | null;
+  /** The dispute is open; the window closes by itself. */
+  onOpened: (disputeId: number) => void;
   onClose: () => void;
 }
 
 export function OpenDisputeModal({
   pageId,
   pageName,
+  onOpened,
   onClose,
 }: OpenDisputeModalProps) {
   const router = useRouter();
@@ -117,7 +120,7 @@ export function OpenDisputeModal({
     if (!canSubmit || selectedVote === null) return;
     setError(null);
     try {
-      await submit.mutateAsync({
+      const opened = await submit.mutateAsync({
         vote_id: selectedVote.id,
         reason: reasonTrimmed,
         ...(evidenceTrimmed !== "" ? { evidence_url: evidenceTrimmed } : {}),
@@ -133,6 +136,7 @@ export function OpenDisputeModal({
         queryKey: USER_DISPUTES_QUERY_KEY_ROOT,
       });
       router.refresh();
+      onOpened(opened.dispute_id);
       onClose();
     } catch (err) {
       setError(humanizeError(err));

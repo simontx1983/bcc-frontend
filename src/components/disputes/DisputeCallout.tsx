@@ -13,11 +13,15 @@
  *
  * Click → opens <OpenDisputeModal>. Modal handles the full file flow
  * (pick a downvote → reason → submit) and drives its own invalidation.
+ * Afterwards a line under the button, or under the reason that took its
+ * place, says that it worked.
  */
 
+import type { Route } from "next";
 import dynamic from "next/dynamic";
 import { useState, useSyncExternalStore } from "react";
 
+import { NoticeLine } from "@/components/composer/PostedNotice";
 import type { DisputeEntry } from "@/components/disputes/dispute-entry";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { formatAbsoluteDateTime } from "@/lib/format";
@@ -40,6 +44,9 @@ interface DisputeCalloutProps {
   entry: DisputeEntry;
 }
 
+export const DISPUTE_OPENED_COPY = "Dispute opened";
+export const VIEW_DISPUTE_COPY = "View dispute";
+
 const never = () => () => {};
 
 export function DisputeCallout({
@@ -48,39 +55,47 @@ export function DisputeCallout({
   entry,
 }: DisputeCalloutProps) {
   const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState<number | null>(null);
 
   // In the member's own time zone, which the server doesn't know: added once
   // the page runs in their browser.
   const nextAt = entry.state === "blocked" ? entry.nextAt : null;
   const next = useSyncExternalStore(never, () => (nextAt === null ? "" : formatAbsoluteDateTime(nextAt)), () => "");
 
-  if (entry.state === "blocked") {
-    return (
-      <p className="font-serif text-bcc-text-secondary">
-        {entry.reason}
-        {next !== "" && ` You can open the next one on ${next}.`}
-      </p>
-    );
-  }
-
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title={`Open a dispute against a downvote on ${pageName ?? "a review of you"}.`}
-        className={BUTTON_ROLE.secondary}
-      >
-        OPEN A DISPUTE
-      </button>
+    <div className="flex flex-col">
+      {entry.state === "blocked" ? (
+        <p className="font-serif text-bcc-text-secondary">
+          {entry.reason}
+          {next !== "" && ` You can open the next one on ${next}.`}
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          title={`Open a dispute against a downvote on ${pageName ?? "a review of you"}.`}
+          className={BUTTON_ROLE.secondary}
+        >
+          OPEN A DISPUTE
+        </button>
+      )}
 
-      {open && (
+      <NoticeLine
+        notice={
+          opened === null
+            ? null
+            : { key: opened, text: DISPUTE_OPENED_COPY, link: { href: `/disputes/${opened}` as Route, label: VIEW_DISPUTE_COPY } }
+        }
+      />
+
+      {open && entry.state === "open" && (
         <OpenDisputeModal
           pageId={pageId}
           pageName={pageName}
+          onOpened={setOpened}
           onClose={() => setOpen(false)}
         />
       )}
-    </>
+    </div>
   );
 }

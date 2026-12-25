@@ -54,7 +54,7 @@ const WINDOWS = [
     title: "Open a dispute on Example",
     question: "Discard this dispute?",
     fields: ["dispute-reason", "dispute-evidence"],
-    show: (onClose: () => void) => <OpenDisputeModal pageId={7} pageName="Example" onClose={onClose} />,
+    show: (onClose: () => void) => <OpenDisputeModal onOpened={() => {}} pageId={7} pageName="Example" onClose={onClose} />,
   },
   {
     name: "report",

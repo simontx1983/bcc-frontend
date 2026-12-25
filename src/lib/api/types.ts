@@ -5943,8 +5943,8 @@ export interface OpenDisputeRequest {
 
 /**
  * Response body for POST /bcc/v1/disputes. The server returns the
- * created dispute id and a human-readable confirmation message. We
- * surface the message verbatim in the success toast.
+ * created dispute id and a human-readable confirmation message. The site
+ * uses its own words, with a link to the dispute.
  */
 export interface OpenDisputeResponse {
   dispute_id: number;

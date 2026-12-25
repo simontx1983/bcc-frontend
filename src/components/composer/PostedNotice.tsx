@@ -88,6 +88,18 @@ export function PostedNotice(props: PostedNoticeProps) {
 }
 
 function InlinePostedNotice({ posted, className }: PostedNoticeProps) {
+  const link = posted === null || posted.actId === null ? null : { href: `/post/${posted.actId}` as Route, label: VIEW_POST_COPY };
+  return <NoticeLine notice={posted === null ? null : { key: posted.seq, text: POSTED_COPY, link }} className={className} />;
+}
+
+interface NoticeLineProps {
+  /** Null: the empty live region. A new `key` is announced again. */
+  notice: { key: number; text: string; link: { href: Route; label: string } | null } | null;
+  className?: string | undefined;
+}
+
+/** A line that says something has worked, with a link to it. Also after a dispute is opened. */
+export function NoticeLine({ notice, className }: NoticeLineProps) {
   return (
     <p
       role="status"
@@ -95,17 +107,14 @@ function InlinePostedNotice({ posted, className }: PostedNoticeProps) {
         "bcc-mono text-[11px] text-[var(--bcc-text-secondary)]" + (className !== undefined ? ` ${className}` : "")
       }
     >
-      {posted !== null && (
-        <span key={posted.seq} className="block pt-2">
-          {POSTED_COPY}
-          {posted.actId !== null && (
+      {notice !== null && (
+        <span key={notice.key} className="block pt-2">
+          {notice.text}
+          {notice.link !== null && (
             <>
               {" — "}
-              <Link
-                href={`/post/${posted.actId}` as Route}
-                className="text-bcc-accent-text underline-offset-2 hover:underline"
-              >
-                {VIEW_POST_COPY}
+              <Link href={notice.link.href} className="text-bcc-accent-text underline-offset-2 hover:underline">
+                {notice.link.label}
               </Link>
             </>
           )}
@@ -113,7 +122,6 @@ function InlinePostedNotice({ posted, className }: PostedNoticeProps) {
       )}
     </p>
   );
-
 }
 
 /** The tabbable controls in `root`, in order. */
