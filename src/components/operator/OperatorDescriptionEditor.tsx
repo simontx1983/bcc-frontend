@@ -19,6 +19,7 @@ import { useOperatorProfile, useSaveOperatorBio } from "@/hooks/useOperatorProfi
 import { useViewerScope } from "@/hooks/useViewerScope";
 import type { MeOperatorProfileResponse } from "@/lib/api/me-operator-profile-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
+import { isPrivateRenderBlocked } from "@/lib/auth/session-boundary";
 import { counterToneClass } from "@/lib/counter-tone";
 import { formatShortDate } from "@/lib/format";
 import { isAllowed, unlockHint } from "@/lib/permissions";
@@ -170,6 +171,9 @@ function DescriptionForm({
   useEffect(() => {
     if (!dirty) return;
     const ask = (event: BeforeUnloadEvent) => {
+      // The session ended, perhaps in another tab: the kept text is cleared
+      // and this page reloads before the form is taken away. Nothing to ask.
+      if (isPrivateRenderBlocked()) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -247,9 +251,11 @@ function DescriptionForm({
           type="button"
           className={BUTTON_ROLE.secondary}
           disabled={!dirty || save.isPending}
-          onClick={() => {
+          onClick={(event) => {
             change(null);
             save.reset();
+            // Cancel disables itself too (see Save).
+            if (event.detail === 0) boxRef.current?.focus();
           }}
         >
           {EDITOR_COPY.cancel}

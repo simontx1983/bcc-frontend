@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { BccApiError } from "@/lib/api/types";
+import { __resetSessionBoundaryForTests, purgeViewerState, setSessionUnknown } from "@/lib/auth/session-boundary";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ bccFetchAsClient: (...a: unknown[]) => api(...a) }));
@@ -130,6 +131,20 @@ it("Cancel puts back the saved text", async () => {
   expect(api).toHaveBeenCalledTimes(1);
 });
 
+it.each([
+  ["by keyboard puts the focus back in the box", 0, true],
+  ["by pointer leaves it alone", 1, false],
+])("Cancel %s", async (_name, detail, focused) => {
+  api.mockResolvedValue(answer("Saved words"));
+  show();
+  await type("Half-written");
+  cancel().focus();
+  fireEvent.click(cancel(), { detail });
+  const field = await box();
+  if (focused) expect(field).toHaveFocus();
+  else expect(field).not.toHaveFocus();
+});
+
 it("will not save more than 1,000 characters", async () => {
   api.mockResolvedValue(answer(""));
   show();
@@ -248,6 +263,10 @@ it("Cancel drops the kept text for good", async () => {
   fireEvent.click(cancel());
   expect(await box()).toHaveValue("Old words");
   expect(screen.queryByText(BACK)).toBeNull();
+  // What is typed next is new, and didn't come back from anywhere.
+  await type("Something else");
+  expect(screen.queryByText(BACK)).toBeNull();
+  fireEvent.click(cancel());
   second.leave();
   show();
   expect(await box()).toHaveValue("Old words");
@@ -370,6 +389,20 @@ it("closing the tab asks first while there is something to lose", async () => {
   await type("Hello again");
   leave();
   expect(closingAsks()).toBe(false);
+});
+
+it("a page that reloads because the session ended doesn't ask", async () => {
+  api.mockResolvedValue(answer("Old words"));
+  show();
+  await type("Half a description");
+  expect(closingAsks()).toBe(true);
+  // Only in doubt, the page is hidden but still holds the text.
+  setSessionUnknown(true);
+  expect(closingAsks()).toBe(true);
+  // What a sign-out in another tab does just before it reloads this one.
+  purgeViewerState();
+  expect(closingAsks()).toBe(false);
+  __resetSessionBoundaryForTests();
 });
 
 it("still works when the browser refuses storage", async () => {
