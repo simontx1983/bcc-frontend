@@ -167,6 +167,9 @@ export function Dialog({
     };
   }, []);
 
+  // The control that lost the focus because it was disabled (see below).
+  const lostRef = useRef<Element | null>(null);
+
   // ESC to close + Tab focus trap, scoped to this dialog's lifetime, and
   // only while this dialog is the topmost one.
   useEffect(() => {
@@ -192,6 +195,13 @@ export function Dialog({
       const last = focusable[focusable.length - 1];
       if (!first || !last) return;
       const active = document.activeElement;
+      // The control that had the focus is still disabled. From here the
+      // browser would go to the page behind the window.
+      if (lostRef.current !== null && !panel.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
       if (e.shiftKey && (active === first || active === panel)) {
         e.preventDefault();
         last.focus();
@@ -235,18 +245,20 @@ export function Dialog({
   useEffect(() => {
     const panel = panelRef.current;
     if (panel === null) return;
-    let lost: Element | null = null;
     const observer = new MutationObserver(() => {
       const active = document.activeElement;
       // Runs before the browser takes the focus away.
-      if (active !== null && panel.contains(active) && active.matches(":disabled")) lost = active;
-      if (lost === null || lost.matches(":disabled")) return;
-      const target = panel.contains(lost) ? lost : panel;
-      lost = null;
+      if (active !== null && panel.contains(active) && active.matches(":disabled")) lostRef.current = active;
+      const lost = lostRef.current;
+      if (lost === null) return;
+      const gone = !panel.contains(lost);
+      if (!gone && lost.matches(":disabled")) return;
+      lostRef.current = null;
+      const target = gone ? panel : lost;
       if (active !== target && active?.contains(target)) (target as HTMLElement).focus({ preventScroll: true });
     });
     const movedOn = (e: FocusEvent) => {
-      if (lost !== null && !(e.target as Node).contains(lost)) lost = null;
+      if (lostRef.current !== null && !(e.target as Node).contains(lostRef.current)) lostRef.current = null;
     };
     observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
     document.addEventListener("focusin", movedOn);

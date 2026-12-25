@@ -225,8 +225,9 @@ describe("retrying after the same failure twice", () => {
 });
 
 /**
- * A browser takes the focus off a button that gets disabled. jsdom doesn't,
- * and can't afterwards, so `focusLeaves` does it just before.
+ * The shared `Dialog` gives the focus back; here, that it fits this window:
+ * both buttons are disabled at once, and the label changes. A browser takes
+ * the focus off a disabled button. jsdom doesn't, so `focusLeaves` does it.
  */
 describe("the keyboard's place after a refusal", () => {
   const at = (pending: boolean, errorMessage: string | null = null) => (
@@ -234,92 +235,51 @@ describe("the keyboard's place after a refusal", () => {
       errorMessage={errorMessage} pending={pending} onConfirm={() => {}} onCancel={() => {}} />
   );
   const button = (name: string) => screen.getByRole("button", { name });
-  const focusLeaves = () => act(() => (document.activeElement as HTMLElement).blur());
+  const focusLeaves = () => document.body.focus();
 
-  function send() {
+  beforeEach(() => { document.body.tabIndex = -1; });
+  afterEach(() => { document.body.removeAttribute("tabindex"); });
+
+  async function send() {
     const { rerender } = render(at(false));
+    const show = (next: React.ReactElement) => act(async () => { rerender(next); await Promise.resolve(); });
     button("Remove photo").focus();
+    await show(at(true));
     focusLeaves();
-    rerender(at(true));
     expect(document.body).toHaveFocus();
-    return rerender;
+    return show;
   }
 
-  it("goes to the button that tries again, every time it is refused", () => {
-    const rerender = send();
-    rerender(at(false, "Refused."));
+  it("goes to the button that tries again, every time it is refused", async () => {
+    const show = await send();
+    await show(at(false, "Refused."));
     expect(button("Try again")).toHaveFocus();
+    await show(at(true, "Refused."));
     focusLeaves();
-    rerender(at(true, "Refused."));
-    rerender(at(false, "Refused."));
+    await show(at(false, "Refused."));
     expect(button("Try again")).toHaveFocus();
   });
 
-  // jsdom makes no click from Enter; a browser makes none when this is prevented.
-  it("a held Enter doesn't press again, a new press does", () => {
-    const rerender = send();
-    rerender(at(false, "Refused."));
-    // false: the event was prevented.
-    expect(fireEvent.keyDown(button("Try again"), { key: "Enter", repeat: true })).toBe(false);
-    expect(fireEvent.keyDown(button("Try again"), { key: "Enter" })).toBe(true);
-    expect(fireEvent.keyDown(button("Try again"), { key: " ", repeat: true })).toBe(true);
-  });
-
-  it("waits for the end of the request when the words come first", () => {
-    const rerender = send();
-    rerender(at(true, "Refused."));
+  it("whether the words come before or after the end of the request", async () => {
+    const show = await send();
+    await show(at(true, "Refused."));
     expect(document.body).toHaveFocus();
-    rerender(at(false, "Refused."));
+    await show(at(false, "Refused."));
     expect(button("Try again")).toHaveFocus();
-  });
 
-  it("also when the words come after the end of the request", () => {
-    const rerender = send();
-    rerender(at(false));
-    expect(document.body).toHaveFocus();
-    rerender(at(false, "Refused."));
-    expect(button("Try again")).toHaveFocus();
-  });
-
-  it("is moved once: a later change of the words leaves the member alone", () => {
-    const rerender = send();
-    rerender(at(false, "Refused."));
+    await show(at(true));
     focusLeaves();
-    rerender(at(false));
-    rerender(at(false, "Refused, other words."));
-    expect(document.body).toHaveFocus();
-  });
-
-  it("also from the window itself, where Tab lands while everything is disabled", () => {
-    const rerender = send();
-    fireEvent.keyDown(window, { key: "Tab" });
-    expect(document.activeElement).toContainElement(button("Working…"));
-    expect(document.body).not.toHaveFocus();
-    rerender(at(false, "Refused."));
+    await show(at(false));
+    await show(at(false, "Refused."));
     expect(button("Try again")).toHaveFocus();
   });
 
-  it("stays where the member put it", () => {
-    const rerender = send();
-    const elsewhere = document.body.appendChild(document.createElement("button"));
-    elsewhere.focus();
-    rerender(at(false, "Refused."));
-    expect(elsewhere).toHaveFocus();
-    elsewhere.remove();
-  });
-
-  it("isn't moved when nothing was refused", () => {
-    const rerender = send();
-    rerender(at(false));
-    expect(document.body).toHaveFocus();
-  });
-
-  it("goes back to where it came from after a refusal that is cancelled", () => {
+  it("goes back to where it came from after a refusal that is cancelled", async () => {
     const trigger = document.body.appendChild(document.createElement("button"));
     trigger.focus();
-    const rerender = send();
-    rerender(at(false, "Refused."));
-    rerender(<></>);
+    const show = await send();
+    await show(at(false, "Refused."));
+    await show(<></>);
     expect(trigger).toHaveFocus();
     trigger.remove();
   });

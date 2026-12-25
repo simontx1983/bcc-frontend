@@ -1,0 +1,195 @@
+/**
+ * While something is sent, a window disables the button that was pressed. A
+ * browser takes the focus off a disabled control and doesn't give it back, and
+ * the next Tab went to the page behind the window.
+ *
+ * jsdom leaves the focus on it, so `focusLeaves` does here what a browser does.
+ */
+
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
+
+import { Dialog } from "@/components/ui/Dialog";
+
+// The window skips controls that aren't drawn; jsdom draws nothing.
+const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent")!;
+
+beforeEach(() => {
+  document.body.tabIndex = -1;
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get(this: HTMLElement) { return this.parentElement; } });
+});
+afterEach(() => {
+  cleanup();
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", offsetParent);
+  document.body.removeAttribute("tabindex");
+});
+
+/** Lets the window notice what changed on the page. */
+const settle = () => act(async () => { await Promise.resolve(); });
+const focusLeaves = () => { document.body.focus(); };
+const button = (name: string) => screen.getByRole("button", { name });
+const panel = () => screen.getByRole("dialog").firstElementChild as HTMLElement;
+
+function Form({ sending = false, done = false, other = false, group = false }: { sending?: boolean; done?: boolean; other?: boolean; group?: boolean }) {
+  return (
+    <Dialog title="Report" onClose={() => {}}>
+      <input aria-label="Note" />
+      <button type="button" disabled={other}>Other</button>
+      {done ? <p>Thank you</p> : (
+        <fieldset disabled={group && sending}>
+          <button type="button" disabled={!group && sending}>Send</button>
+        </fieldset>
+      )}
+    </Dialog>
+  );
+}
+
+async function send(props: { group?: boolean } = {}) {
+  const { rerender } = render(<Form {...props} />);
+  button("Send").focus();
+  rerender(<Form {...props} sending />);
+  await settle();
+  focusLeaves();
+  expect(document.body).toHaveFocus();
+  return async (next: Parameters<typeof Form>[0]) => {
+    rerender(<Form {...props} {...next} />);
+    await settle();
+  };
+}
+
+describe("the focus after something was sent", () => {
+  it("goes back to the button when it can be pressed again, every time", async () => {
+    const show = await send();
+    await show({});
+    expect(button("Send")).toHaveFocus();
+    await show({ sending: true });
+    focusLeaves();
+    await show({});
+    expect(button("Send")).toHaveFocus();
+  });
+
+  it("also when a whole group was disabled", async () => {
+    const show = await send({ group: true });
+    await show({});
+    expect(button("Send")).toHaveFocus();
+  });
+
+  it("waits while the button is still disabled", async () => {
+    const show = await send();
+    await show({ sending: true, other: true });
+    expect(document.body).toHaveFocus();
+    await show({});
+    expect(button("Send")).toHaveFocus();
+  });
+
+  it("goes to the window when the button is gone", async () => {
+    const show = await send();
+    await show({ done: true });
+    expect(panel()).toHaveFocus();
+  });
+
+  it("goes back from the window itself, where Tab lands while everything is disabled", async () => {
+    const show = await send();
+    panel().focus();
+    await show({});
+    expect(button("Send")).toHaveFocus();
+  });
+
+  it("stays where the member put it, also when they leave that place again", async () => {
+    const show = await send();
+    screen.getByRole("textbox", { name: "Note" }).focus();
+    await show({});
+    expect(screen.getByRole("textbox", { name: "Note" })).toHaveFocus();
+
+    await show({ sending: true });
+    focusLeaves();
+    await show({});
+    expect(document.body).toHaveFocus();
+  });
+
+  it("a button that stays disabled gets nothing, and Tab stays in the window", async () => {
+    const show = await send();
+    await show({ sending: true, other: true });
+    await show({ sending: true });
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(button("Close")).toHaveFocus();
+    focusLeaves();
+    await show({ sending: true, other: true });
+    await show({});
+    expect(document.body).toHaveFocus();
+  });
+
+  it("backwards too: Shift+Tab goes to the last control that can be used", async () => {
+    await send();
+    fireEvent.keyDown(document.body, { key: "Tab", shiftKey: true });
+    expect(button("Other")).toHaveFocus();
+  });
+
+  it("is where it came from when the window closes while it is still sending", async () => {
+    const trigger = document.body.appendChild(document.createElement("button"));
+    trigger.focus();
+    const { rerender } = render(<Form />);
+    button("Send").focus();
+    rerender(<Form sending />);
+    await settle();
+    focusLeaves();
+    rerender(<></>);
+    await settle();
+    expect(trigger).toHaveFocus();
+    // The answer comes later; somebody is somewhere else by then.
+    focusLeaves();
+    rerender(<p>Sent</p>);
+    await settle();
+    expect(document.body).toHaveFocus();
+    trigger.remove();
+  });
+
+  it("stays in a window opened from inside this one", async () => {
+    const both = (sending: boolean) => (
+      <Dialog title="Outer" onClose={() => {}}>
+        <button type="button" disabled={sending}>Send</button>
+        {sending && <Dialog title="Inner" onClose={() => {}}><button type="button">Yes</button></Dialog>}
+      </Dialog>
+    );
+    const { rerender } = render(both(false));
+    button("Send").focus();
+    rerender(both(true));
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Inner" })).toContainElement(document.activeElement as HTMLElement);
+    screen.getByRole("button", { name: "Yes" }).focus();
+    await settle();
+    expect(button("Yes")).toHaveFocus();
+  });
+
+  it("isn't moved when a control that didn't have it is disabled", async () => {
+    const { rerender } = render(<Form />);
+    focusLeaves();
+    rerender(<Form sending />);
+    await settle();
+    rerender(<Form />);
+    await settle();
+    expect(document.body).toHaveFocus();
+  });
+});
+
+describe("a held Enter", () => {
+  // jsdom makes no click from Enter; a browser makes none when this is
+  // prevented. fireEvent answers false for a prevented event.
+  const enter = (target: Element, repeat: boolean) => fireEvent.keyDown(target, { key: "Enter", repeat });
+
+  it("doesn't press a button again, a new press does", () => {
+    render(<Form />);
+    expect(enter(button("Send"), true)).toBe(false);
+    expect(enter(button("Send"), false)).toBe(true);
+    expect(fireEvent.keyDown(button("Send"), { key: " ", repeat: true })).toBe(true);
+  });
+
+  it("doesn't send a form again from a field of one line, but makes new lines in a larger one", () => {
+    render(<Dialog title="Report" onClose={() => {}}><input aria-label="Amount" /><textarea aria-label="Reason" /></Dialog>);
+    expect(enter(screen.getByLabelText("Amount"), true)).toBe(false);
+    expect(enter(screen.getByLabelText("Reason"), true)).toBe(true);
+  });
+});
