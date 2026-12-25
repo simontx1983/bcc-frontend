@@ -18,12 +18,20 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 interface DiscardGuardOptions {
   /** The question's accessible name, e.g. "Discard this report?". */
   title: string;
+  /** What is lost, where that is more than the text. */
+  body?: string;
   hasText: boolean;
   sending: boolean;
   onClose: () => void;
 }
 
-export function useDiscardGuard({ title, hasText, sending, onClose }: DiscardGuardOptions): {
+export function useDiscardGuard({
+  title,
+  body = "What you've written will be lost.",
+  hasText,
+  sending,
+  onClose,
+}: DiscardGuardOptions): {
   requestClose: () => void;
   question: ReactNode;
 } {
@@ -40,7 +48,7 @@ export function useDiscardGuard({ title, hasText, sending, onClose }: DiscardGua
     question: asking ? (
       <ConfirmDialog
         title={title}
-        body="What you've written will be lost."
+        body={body}
         confirmLabel="DISCARD"
         cancelLabel="KEEP EDITING"
         pending={false}
