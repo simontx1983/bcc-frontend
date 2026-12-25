@@ -126,6 +126,9 @@ describe("the focus after something was sent", () => {
   it("is left to what replaced the button, when that wants it", async () => {
     const show = await send();
     await show({ done: true });
+    // A little later, as an effect does, and only when nothing has the focus.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(document.body).toHaveFocus();
     button("Other").focus();
     await later();
     expect(button("Other")).toHaveFocus();
