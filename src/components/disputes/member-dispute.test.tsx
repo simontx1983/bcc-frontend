@@ -259,6 +259,11 @@ describe("the focus after Retry", () => {
     await screen.findByText("No downvotes to dispute.");
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).toHaveTextContent(/^CLEAN SLATE/);
+    // jsdom lays nothing out, so nothing would count as visible.
+    const laidOut = vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+    fireEvent.keyDown(document.activeElement as Element, { key: "Tab" });
+    laidOut.mockRestore();
+    expect(screen.getByRole("button", { name: /close/i })).toHaveFocus();
   });
 
   it("goes to Retry again when it fails again", async () => {

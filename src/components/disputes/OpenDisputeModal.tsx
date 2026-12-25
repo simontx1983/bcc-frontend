@@ -187,7 +187,9 @@ export function OpenDisputeModal({
       )}
 
       {votesQuery.isSuccess && downvotes.length === 0 && !hasNextPage && (
-        <div ref={noneRef} tabIndex={-1} className="bcc-panel p-6 text-center">
+        // The last stop for Tab: from here it goes round in the window. With
+        // -1 the browser would go on to the page behind it.
+        <div ref={noneRef} tabIndex={0} className="bcc-panel p-6 text-center">
           <p className="bcc-mono mb-2 text-bcc-text-secondary">CLEAN SLATE</p>
           <h4 className="bcc-stencil text-2xl text-bcc-text">
             No downvotes to dispute.
