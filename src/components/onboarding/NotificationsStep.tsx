@@ -28,7 +28,7 @@
  * brand-new visitor isn't pulled off the path to the Floor.
  */
 
-import { useEffect, useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 
 import { StepFooter } from "@/components/onboarding/StepFooter";
 import {
@@ -40,10 +40,29 @@ import { humanizeCode } from "@/lib/api/errors";
 import type { NotificationPrefsPatch } from "@/lib/api/types";
 import { PushPermissionDeniedError, PushUnsupportedError } from "@/lib/push/register";
 
+/**
+ * What the visitor changed on this step; null = left as the server has it.
+ * Held by the WIZARD, like `IdentityDraft`, so going Back and returning
+ * doesn't lose it. Nothing here is saved before Continue.
+ */
+export interface NotificationsDraft {
+  emailDigest: boolean | null;
+  bellEnabled: boolean | null;
+}
+
+export const EMPTY_NOTIFICATIONS_DRAFT: NotificationsDraft = {
+  emailDigest: null,
+  bellEnabled: null,
+};
+
 export function NotificationsStep({
+  draft,
+  onDraftChange,
   onBack,
   onDone,
 }: {
+  draft: NotificationsDraft;
+  onDraftChange: Dispatch<SetStateAction<NotificationsDraft>>;
   onBack: () => void;
   onDone: () => void;
 }) {
@@ -51,23 +70,18 @@ export function NotificationsStep({
   const updatePrefs = useUpdateNotificationPrefs();
   const push = usePushSubscription();
 
-  // Local draft seeded from the server response. We commit on Continue
-  // (single PATCH); Skip leaves the server state untouched.
-  const [emailDigest, setEmailDigest] = useState<boolean | null>(null);
-  const [bellEnabled, setBellEnabled] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Seed once when prefs land. The bell toggle here is a single rollup
-  // — turning it OFF flips every bell event off in one click; turning
-  // it ON flips them all on. Per-event control lives on the settings
-  // page (under the More options link below).
-  useEffect(() => {
-    if (prefsQuery.data === undefined || emailDigest !== null) return;
-    setEmailDigest(prefsQuery.data.email_digest);
-    setBellEnabled(
-      Object.values(prefsQuery.data.bell).some((on) => on === true),
-    );
-  }, [prefsQuery.data, emailDigest]);
+  // The visitor's change if there is one, else the server's value. We commit
+  // on Continue (single PATCH); Skip leaves the server state untouched. The
+  // bell toggle here is a single rollup — turning it OFF flips every bell
+  // event off in one click; turning it ON flips them all on. Per-event
+  // control lives on the settings page.
+  const prefs = prefsQuery.data;
+  const serverBellOn =
+    prefs !== undefined && Object.values(prefs.bell).some((on) => on === true);
+  const emailDigest = prefs !== undefined && (draft.emailDigest ?? prefs.email_digest);
+  const bellEnabled = prefs !== undefined && (draft.bellEnabled ?? serverBellOn);
 
   const pushBusy = push.enable.isPending || push.disable.isPending;
   const pushMasterError = push.enable.isError
@@ -91,25 +105,20 @@ export function NotificationsStep({
   };
 
   const handleContinue = () => {
-    if (prefsQuery.data === undefined || emailDigest === null || bellEnabled === null) {
+    if (prefs === undefined) {
       onDone();
       return;
     }
     const patch: NotificationPrefsPatch = {};
-    if (emailDigest !== prefsQuery.data.email_digest) {
+    if (emailDigest !== prefs.email_digest) {
       patch.email_digest = emailDigest;
     }
     // Bell rollup: only PATCH the bell sub-tree if the user actively
     // changed the rollup state. The "all on" default is already on the
     // server; no need to PATCH if the user didn't touch it.
-    const serverBellOn = Object.values(prefsQuery.data.bell).some(
-      (on) => on === true,
-    );
     if (bellEnabled !== serverBellOn) {
-      const target: Partial<Record<keyof typeof prefsQuery.data.bell, boolean>> = {};
-      for (const key of Object.keys(prefsQuery.data.bell) as Array<
-        keyof typeof prefsQuery.data.bell
-      >) {
+      const target: Partial<Record<keyof typeof prefs.bell, boolean>> = {};
+      for (const key of Object.keys(prefs.bell) as Array<keyof typeof prefs.bell>) {
         target[key] = bellEnabled;
       }
       patch.bell = target;
@@ -135,6 +144,12 @@ export function NotificationsStep({
           ),
         ),
     });
+  };
+
+  // As on the identity step: Skip drops what wasn't saved.
+  const handleSkip = () => {
+    onDraftChange(EMPTY_NOTIFICATIONS_DRAFT);
+    onDone();
   };
 
   const saving = updatePrefs.isPending;
@@ -182,18 +197,18 @@ export function NotificationsStep({
         <WizardOptCard
           title="In-app bell"
           subtitle="Reactions, reviews, vouches, new watchers on your cards, rank-ups."
-          checked={bellEnabled === true}
-          disabled={prefsQuery.data === undefined || saving}
-          onChange={setBellEnabled}
+          checked={bellEnabled}
+          disabled={prefs === undefined || saving}
+          onChange={(on) => onDraftChange((d) => ({ ...d, bellEnabled: on }))}
         />
 
         {/* Email digest */}
         <WizardOptCard
           title="Weekly email digest"
           subtitle="A plain-text summary of unread bell notifications, sent Sunday. One-click unsubscribe in every email."
-          checked={emailDigest === true}
-          disabled={prefsQuery.data === undefined || saving}
-          onChange={setEmailDigest}
+          checked={emailDigest}
+          disabled={prefs === undefined || saving}
+          onChange={(on) => onDraftChange((d) => ({ ...d, emailDigest: on }))}
         />
 
         {/* Push (separate gesture-bound flow) */}
@@ -240,7 +255,7 @@ export function NotificationsStep({
           </button>
         }
         skip={
-          <button type="button" className="bcc-onb-link" onClick={onDone} disabled={saving}>
+          <button type="button" className="bcc-onb-link" onClick={handleSkip} disabled={saving}>
             Skip
           </button>
         }

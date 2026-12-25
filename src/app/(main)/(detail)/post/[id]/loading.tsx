@@ -17,6 +17,7 @@ import { PostDetail } from "@/components/feed/PostDetail";
 import { PostDetailSkeleton } from "@/components/feed/PostDetailSkeleton";
 import { PostRailRegistrar } from "@/components/feed/PostRailRegistrar";
 import { useCachedFeedItemByPath } from "@/hooks/useCachedFeedItemByPath";
+import { isArticleSummary } from "@/lib/blog/article-body";
 
 export default function PostLoading() {
   const cachedItem = useCachedFeedItemByPath();
@@ -27,7 +28,9 @@ export default function PostLoading() {
       {cachedItem !== null ? (
         <>
           <PostRailRegistrar author={cachedItem.author} feedId={cachedItem.id} />
-          <PostDetail item={cachedItem} />
+          {/* A feed holds an article's summary only. Show that it is
+              loading, not a summary that looks like the whole article. */}
+          {isArticleSummary(cachedItem) ? <PostDetailSkeleton /> : <PostDetail item={cachedItem} />}
         </>
       ) : (
         <PostDetailSkeleton />

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { TourProvider } from "@/components/tour/TourProvider";
 import { clearLocalSeen, clearProgress, setProgress } from "@/lib/tour/storage";
 
@@ -67,6 +68,8 @@ function renderTourAtStep(step: number) {
   return render(
     <QueryClientProvider client={client}>
       <TourProvider>
+        {/* The Floor: a tour is shown only where it belongs. */}
+        <TourAutoStart tourId={TOUR_ID} />
         <button data-testid="outside-page-control">outside</button>
       </TourProvider>
     </QueryClientProvider>,

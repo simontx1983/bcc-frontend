@@ -11,6 +11,7 @@ import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentB
 import { AnalyticsPageview } from "@/components/analytics/AnalyticsPageview";
 import { PrivateRenderGate } from "@/components/auth/PrivateRenderGate";
 import { SessionBoundaryBridge } from "@/components/auth/SessionBoundaryBridge";
+import { FeedListsBridge } from "@/components/feed/FeedListsBridge";
 import { PushReadBridge } from "@/components/notifications/PushReadBridge";
 import { FingerprintReporter } from "@/components/system/FingerprintReporter";
 import { BadgesProvider } from "@/hooks/useBadges";
@@ -97,6 +98,7 @@ export function Providers({
             {children}
             <FingerprintReporter />
             <PushReadBridge />
+            <FeedListsBridge />
             <EligibleCommunitiesModal />
             <ReactQueryDevtools initialIsOpen={false} />
           </BadgesProvider>

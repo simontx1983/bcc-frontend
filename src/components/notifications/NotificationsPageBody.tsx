@@ -7,9 +7,9 @@
  *
  * The panel head carries the page title, so the panel gets
  * `showTitle={false}` and its strip collapses to the Mark-all action —
- * identical to how SiteHeader's modal hosts it. `onNavigate` is a
- * no-op: a full page has no host surface to close before the panel's
- * own router.push fires.
+ * identical to how SiteHeader's modal hosts it. `scrollsWithPage`: the
+ * list is as long as it is and the page scrolls. `onNavigate` is a no-op:
+ * a full page has no host surface to close when a row opens.
  *
  * Surface family (§5.3): this shell is `.bcc-panel`, NOT `.bcc-paper`.
  * NotificationsPanel deliberately paints no background of its own and
@@ -31,8 +31,9 @@
  */
 
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 
-import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
+import { NOTIFICATION_SETTINGS_HREF, NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
 const NOOP = () => {
@@ -47,13 +48,22 @@ export function NotificationsPageBody() {
   return (
     <section className="mx-auto mt-10 max-w-[720px] px-4 sm:px-7">
       <article className="bcc-panel overflow-hidden p-0">
-        <header className="border-b border-bcc-border-light px-4 py-3.5">
+        <header className="flex min-h-[52px] items-center justify-between gap-4 border-b border-bcc-border-light px-4">
           <h1
             className="bcc-stencil"
             style={{ fontSize: "16px", letterSpacing: "0.18em" }}
           >
             Notifications
           </h1>
+          {isAuthed && (
+            <Link
+              href={NOTIFICATION_SETTINGS_HREF}
+              aria-label="Notification settings"
+              className="bcc-mono inline-flex min-h-[44px] items-center text-[12px] tracking-[0.16em] text-bcc-text underline underline-offset-2"
+            >
+              Settings
+            </Link>
+          )}
         </header>
         <div className="px-3 py-3">
           {isAuthed ? (
@@ -61,6 +71,7 @@ export function NotificationsPageBody() {
               enabled
               open
               showTitle={false}
+              scrollsWithPage
               onNavigate={NOOP}
             />
           ) : status === "loading" ? null : (

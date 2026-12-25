@@ -102,7 +102,6 @@ describe("1. the primitive", () => {
  * list when its fields move onto `components/ui/field-classes.ts`.
  */
 const HAND_ROLLED: Record<string, number> = {
-  "src/app/(main)/(app)/messages/new/page.tsx": 2,
   "src/components/admin/ModerationQueue.tsx": 3,
   "src/components/admin/halls/AppointOwnerDialog.tsx": 1,
   "src/components/admin/halls/HallAdmin.tsx": 1,
@@ -135,7 +134,6 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/groups/GroupTransferOwnership.tsx": 1,
   "src/components/landing/ForValidators.tsx": 1,
   "src/components/layout/SiteHeader.tsx": 1,
-  "src/components/messages/MessageComposer.tsx": 1,
   "src/components/onboarding/SecureAccountStep.tsx": 1,
   "src/components/profile/ReportMemberModal.tsx": 1,
   "src/components/profile/about-edit/EditAboutForm.tsx": 1,

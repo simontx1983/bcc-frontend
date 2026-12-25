@@ -23,6 +23,7 @@ import {
   type InfiniteData,
   type QueryKey,
 } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 
 import { anonSeedQueryOptions, mapAnonSeed, type AnonSeed } from "@/lib/api/anon-seed";
 import {
@@ -63,11 +64,21 @@ export const USER_FOLLOWERS_QUERY_KEY_ROOT = ["users", "followers"] as const;
 export const USER_FOLLOWING_QUERY_KEY_ROOT = ["users", "following"] as const;
 export const USER_ENDORSEMENTS_QUERY_KEY_ROOT = ["users", "endorsements"] as const;
 
+/**
+ * While another page of the same member's list loads, the one on screen
+ * stays. Never another member's: that may be a list this viewer may not see.
+ */
+function previousPageOf(handle: string) {
+  return <T>(previous: T | undefined, previousQuery: { queryKey: QueryKey } | undefined): T | undefined =>
+    previousQuery?.queryKey[2] === handle ? previous : undefined;
+}
+
 export function useUserReviews(handle: string, page: number = 1) {
   return useQuery<UserReviewsResponse, BccApiError>({
     queryKey: [...USER_REVIEWS_QUERY_KEY_ROOT, handle, page],
     queryFn: ({ signal }) =>
       getUserReviews({ handle, page, perPage: DEFAULT_PER_PAGE }, signal),
+    placeholderData: previousPageOf(handle),
     retry: retryUnlessProfilePrivate,
     enabled: handle !== "",
     staleTime: 30_000,
@@ -79,6 +90,7 @@ export function useUserDisputes(handle: string, page: number = 1) {
     queryKey: [...USER_DISPUTES_QUERY_KEY_ROOT, handle, page],
     queryFn: ({ signal }) =>
       getUserDisputes({ handle, page, perPage: DEFAULT_PER_PAGE }, signal),
+    placeholderData: previousPageOf(handle),
     retry: retryUnlessProfilePrivate,
     enabled: handle !== "",
     staleTime: 30_000,
@@ -94,6 +106,9 @@ export function useUserDisputes(handle: string, page: number = 1) {
 export type UserActivitySeed = AnonSeed<FeedResponse>;
 
 export function useUserActivity(handle: string, seed?: UserActivitySeed) {
+  // Known here and not passed in: the profile, its Photos tab and "More from"
+  // on a post share one list in memory.
+  const own = useSession().data?.user.handle === handle;
   return useInfiniteQuery<
     FeedResponse,
     BccApiError,
@@ -104,7 +119,7 @@ export function useUserActivity(handle: string, seed?: UserActivitySeed) {
     queryKey: [...USER_ACTIVITY_QUERY_KEY_ROOT, handle],
     initialPageParam: null,
     queryFn: ({ pageParam, signal }) =>
-      getUserActivity(handle, buildActivityParams(pageParam), signal),
+      getUserActivity(handle, buildActivityParams(pageParam), signal, own),
     getNextPageParam: (lastPage) =>
       lastPage.pagination.has_more ? lastPage.pagination.next_cursor : undefined,
     retry: retryUnlessProfilePrivate,

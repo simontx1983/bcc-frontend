@@ -273,14 +273,14 @@ describe("2c. phase 2's surfaces use the roles", () => {
 
   it("the report dialog: CANCEL is quiet, SUBMIT REPORT primary", () => {
     const src = read("src/components/feed/ReportButton.tsx");
-    expect(src).toMatch(/onClick=\{onClose\}\s+className=\{BUTTON_ROLE\.quiet\}/);
+    expect(src).toMatch(/onClick=\{requestClose\}\s+disabled=\{mutation\.isPending\}\s+className=\{BUTTON_ROLE\.quiet\}/);
     expect(src).toContain('className={buttonRoleClass("primary", !canSubmit)}');
     expect(src).not.toMatch(/\bbg-ink text-cardstock\b/); // the slab (the backdrop's bg-ink/70 tint stays)
   });
 
-  it("the feed: both Load more buttons are quiet, dimmed while a page loads", () => {
+  it("the feed: both Load more buttons are quiet, dimmed while a page loads or waits", () => {
     const src = read("src/components/feed/FeedView.tsx");
-    expect(src).toContain('className={buttonRoleClass("quiet", isFetchingNextPage)}');
+    expect(src).toContain('className={buttonRoleClass("quiet", isLoadingMore)}');
     expect(src).toContain("className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}");
     expect(src).not.toMatch(/rounded-lg border border-\[var\(--bcc-border\)\] px-6/);
   });
@@ -295,9 +295,9 @@ describe("2c. phase 2's surfaces use the roles", () => {
     quiet("creator/CreatorGallery.tsx", /className=\{BUTTON_ROLE\.quiet\}/g);
     quiet("entity/panels/PageStreamPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
     // Busy is aria-disabled (it keeps keyboard focus), so BUTTON_LOCKED dims it.
-    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", query\.isFetchingNextPage\)\}/g, 2);
+    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", isLoadingMore\)\}/g, 2);
     quiet("groups/GroupMembershipAdmin.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} self-start`\}/g);
-    quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto`\}/g);
+    quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{expanded \? buttonRoleClass\("quiet", query\.isFetchingNextPage\) : "[^"]*"\} mx-auto`\}/g);
     quiet("profile/panels/ActivityPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
   });
 
@@ -499,10 +499,12 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/blog/StatusToggle.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
   // Not actions: the Update / Review / Blog tabs (role="tab"), and the
-  // visibility and grade choice cards (aria-pressed, a label and a line each).
-  "src/components/composer/Composer.tsx": 3,
+  // grade choice cards (aria-pressed, a label and a line each).
+  "src/components/composer/Composer.tsx": 2,
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
+  // Not actions: the line that shows the current choice, and the menu's choices.
+  "src/components/composer/PostAudienceMenu.tsx": 2,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
@@ -523,10 +525,11 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
   // Not an action: a conversation's list row (its unread fill marks the row).
   "src/components/messages/ConversationList.tsx": 1,
-  "src/components/notifications/NotificationsPanel.tsx": 1,
+  // Not an action: a notification's row, a link or, when its post is gone, a
+  // button (its unread fill marks the row).
+  "src/components/notifications/NotificationsPanel.tsx": 2,
   "src/components/onchain/NftPickerModal.tsx": 2,
   "src/components/onchain/NftShowcaseSettings.tsx": 2,
-  "src/components/profile/ReportMemberModal.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 1,
   // Chips: the activity list's pager (NEWER / OLDER, and NEWER in the error state).

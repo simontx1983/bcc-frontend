@@ -192,7 +192,6 @@ describe("every scrolling tab strip also wraps", () => {
 const MODE_SWITCHERS = new Set([
   "src/components/composer/Composer.tsx",
   "src/components/blog/BodyEditor.tsx",
-  "src/components/admin/ModerationQueue.tsx",
 ]);
 
 describe("every destination tablist has a strategy", () => {

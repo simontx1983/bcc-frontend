@@ -5,6 +5,7 @@ import {
   GraduationCap,
   Home,
   MessageSquare,
+  Newspaper,
   Scale,
   Settings,
   TrendingUp,
@@ -25,7 +26,8 @@ import { LEGAL_ROUTES } from "@/lib/legal/config";
  * a destination HERE, once.
  *
  * Site Structure A: Explore = pages, Members = people, Communities =
- * groups, then the viewer's own Messages and Watching. Moved, not removed:
+ * groups, Articles = what members write, then the viewer's own Messages
+ * and Watching. Moved, not removed:
  * Halls → Communities ▸ Halls, Directory + Validators → Explore, Mentors →
  * Members ▸ Mentors, Disputes → "My cases" in the You items.
  *
@@ -42,12 +44,13 @@ const HOME = { label: "Home", href: "/", Icon: Home } as const;
 const EXPLORE = { label: "Explore", href: "/explore", Icon: Compass } as const;
 const MEMBERS = { label: "Members", href: "/members", Icon: Users } as const;
 const COMMUNITIES = { label: "Communities", href: "/communities", Icon: Globe } as const;
+const ARTICLES = { label: "Articles", href: "/articles", Icon: Newspaper } as const;
 const EDUCATION = { label: "Education", href: EDUCATION_PATH, Icon: GraduationCap } as const;
 const MESSAGES = { label: "Messages", href: "/messages", Icon: MessageSquare } as const;
 const WATCHING = { label: "Watching", href: "/watching", Icon: WatchIcon } as const;
 
 /** The public sections, shown to everyone. */
-export const PRIMARY_NAV = [HOME, EXPLORE, MEMBERS, COMMUNITIES, EDUCATION] as const;
+export const PRIMARY_NAV = [HOME, EXPLORE, MEMBERS, COMMUNITIES, ARTICLES, EDUCATION] as const;
 
 /** The viewer's own pages. Signed in only: they send a guest to /login. */
 export const MEMBER_NAV = [MESSAGES, WATCHING] as const;
@@ -183,5 +186,6 @@ export const LEGAL_LINKS = [
  */
 export const MENU_FOOT_LINKS = [
   ...LEGAL_LINKS,
+  { label: "Contact", href: "/contact" },
   { label: "Who We Are", href: "/who-we-are" },
 ] as const;

@@ -38,6 +38,7 @@ import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { PanelEmpty } from "@/components/ui/PanelParts";
 import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { useNextPageAfterRefresh } from "@/hooks/useNextPageAfterRefresh";
 import {
   USER_ACTIVITY_QUERY_KEY_ROOT,
   useUserActivity,
@@ -148,13 +149,20 @@ function ActivityPanelData({
   //
   // Both shapes are needed because the three branches recover differently:
   // a first-load and a failed refresh call `refetch()`, a failed next page
-  // calls `fetchNextPage()` to re-request the SAME cursor. The denial check
+  // calls `loadMore()` to re-request the SAME cursor. The denial check
   // is the only thing they share.
   const denied = isPermissionDenial(query.error);
   const refetchProps = denied ? {} : { onRetry: () => void query.refetch() };
-  const nextPageProps = denied
-    ? {}
-    : { onRetry: () => void query.fetchNextPage() };
+  // Home's rule: a further page waits for a running refresh, so the
+  // viewer's own new post isn't dropped with it.
+  const { loadMore, isLoadingMore } = useNextPageAfterRefresh({
+    listKey: handle,
+    isRefreshing: query.isRefetching,
+    isFetchingNextPage: query.isFetchingNextPage,
+    canLoadMore: query.hasNextPage && !denied,
+    fetchNextPage: query.fetchNextPage,
+  });
+  const nextPageProps = denied ? {} : { onRetry: loadMore };
 
   // Which failure this is decides both what survives on screen and what
   // the recovery control must call. A blanket `isError` is true for all
@@ -166,7 +174,7 @@ function ActivityPanelData({
   //                          keep, and the fix is refetch().
   //   isFetchNextPageError — a LOAD MORE failed; `data.pages` still holds
   //                          every page already fetched, and the fix is
-  //                          fetchNextPage() to resume that same cursor.
+  //                          loadMore() to resume that same cursor.
   //   isRefetchError       — a REFRESH of the loaded pages failed. Highly
   //                          reachable here: five call sites invalidate
   //                          USER_ACTIVITY_QUERY_KEY_ROOT (Composer,
@@ -174,7 +182,7 @@ function ActivityPanelData({
   //                          and the app-wide `retry: 1` means two
   //                          consecutive failures surface it. Pages are
   //                          retained, so the fix is refetch() — NOT
-  //                          fetchNextPage(), which would append instead
+  //                          loadMore(), which would append instead
   //                          of refreshing.
   //
   // Mirrors PhotosPanel and UserBlogList, which already discriminate.
@@ -243,7 +251,7 @@ function ActivityPanelData({
 
       {/* Cursor safety: while the NEXT cursor is failed, LOAD MORE is
           withdrawn so it cannot advance past — and skip — the page that
-          failed. Retry resumes that same cursor via fetchNextPage();
+          failed. Retry resumes that same cursor via loadMore();
           ordinary paging returns once the query is progressing again. */}
       {query.isFetchNextPageError ? (
         <ProfileReadFailure error={query.error} message={failureCopy} {...nextPageProps} />
@@ -252,11 +260,11 @@ function ActivityPanelData({
         !denied && (
           <button
             type="button"
-            onClick={() => { void query.fetchNextPage(); }}
-            disabled={query.isFetchingNextPage}
+            onClick={loadMore}
+            disabled={isLoadingMore}
             className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
           >
-            {query.isFetchingNextPage ? "Loading…" : "Load more"}
+            {isLoadingMore ? "Loading…" : "Load more"}
           </button>
         )
       )}
@@ -293,7 +301,7 @@ function ActivityEmpty() {
       <PanelEmpty
         headingAs="h2"
         heading="Nothing here yet."
-        hint="Reviews, blog posts, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
+        hint="Reviews, articles, claimed pages, and pulled batches all show up here. Once this member posts on the floor, it lands on this wall."
       />
     </div>
   );

@@ -29,6 +29,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGroupMembers } from "@/hooks/useGroupMembers";
 import { useTransferGroupOwnershipMutation } from "@/hooks/useMyGroups";
 import { humanizeCode } from "@/lib/api/errors";
@@ -187,9 +188,11 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
       )}
 
       {roster.isError && (
-        <p role="alert" className="bcc-mono mt-3 text-[10px] tracking-[0.16em] text-bcc-text-error">
-          Couldn&apos;t load the member list. Refresh and try again.
-        </p>
+        <LoadFailure
+          message="Couldn't load the member list."
+          // The same names again, or the next ones: whichever read failed.
+          onRetry={() => void (roster.isFetchNextPageError ? roster.fetchNextPage() : roster.refetch())}
+        />
       )}
 
       {roster.isSuccess && candidates.length === 0 && (
@@ -223,6 +226,10 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
             ))}
           </select>
           {roster.hasNextPage && (
+            <>
+            <span className="font-serif text-[13px] text-bcc-text-secondary">
+              Don&apos;t see them? Load more members.
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -235,6 +242,7 @@ export function GroupTransferOwnership({ group }: GroupTransferOwnershipProps) {
             >
               {roster.isFetchingNextPage ? "LOADING…" : "MORE MEMBERS"}
             </button>
+            </>
           )}
           <button
             type="button"

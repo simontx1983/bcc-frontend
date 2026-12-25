@@ -540,8 +540,7 @@ function EmptyState() {
         Pick a chain above and sign a challenge with the matching wallet
         &mdash; MetaMask for EVM chains, Phantom for Solana, Keplr for
         Cosmos. Once verified, the wallet shows up here. You can also
-        link a wallet through the claim flow on any validator or creator
-        profile.
+        link a wallet through the claim flow on a validator&apos;s page.
       </p>
     </div>
   );

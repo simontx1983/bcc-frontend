@@ -34,10 +34,12 @@
  * observed with rootMargin 400px so the next page begins fetching
  * before the user reaches the bottom. The button stays as a
  * keyboard-accessible fallback (observers don't fire from tab+Enter
- * navigation alone).
+ * navigation alone). A page asked for while the list is being refreshed
+ * waits for the refresh (useNextPageAfterRefresh).
  */
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient, type QueryState } from "@tanstack/react-query";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DiscoverPanel } from "@/components/feed/DiscoverPanel";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
@@ -54,6 +56,7 @@ import {
   useHotFeed,
 } from "@/hooks/useFeed";
 import { useEmptyPageAutoFetch } from "@/hooks/useEmptyPageAutoFetch";
+import { useNextPageAfterRefresh, type NextPageOptions } from "@/hooks/useNextPageAfterRefresh";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
@@ -66,14 +69,29 @@ export interface FeedViewProps {
   isAuthenticated: boolean;
 }
 
+/**
+ * The tab the viewer last chose. Opening a post unmounts this view, so its
+ * own state can't carry the tab back. Module-level for the same reason as
+ * the `positions` map in useScrollRestoration, which puts the scroll back:
+ * a place in one tab's list means nothing in another's. Both end with a
+ * page load, and signing out is one. Written only by a tap, never on the
+ * server.
+ */
+let chosenScope: FeedScope = "for_you";
+
 export function FeedView({ isAuthenticated }: FeedViewProps) {
-  const [scope, setScope] = useState<FeedScope>("for_you");
+  const [scope, setScope] = useState<FeedScope>(chosenScope);
+
+  const chooseScope = useCallback((next: FeedScope) => {
+    chosenScope = next;
+    setScope(next);
+  }, []);
 
   return (
     <section className="mx-auto w-full max-w-3xl px-2 sm:px-3">
       {isAuthenticated ? (
         <>
-          <FeedTabs active={scope} onChange={setScope} />
+          <FeedTabs active={scope} onChange={chooseScope} />
           <AuthedFeed scope={scope} />
         </>
       ) : (
@@ -112,6 +130,11 @@ function AuthedFeed({ scope }: { scope: FeedScope }) {
   return <AuthedFeedData scope={scope} onDenied={gate.withdraw} />;
 }
 
+/** Whether the list's last read was a further page, not the whole list. */
+function lastReadAPage(state: QueryState | undefined): boolean {
+  return state?.fetchMeta?.fetchMore !== undefined;
+}
+
 function AuthedFeedData({
   scope,
   onDenied,
@@ -119,7 +142,42 @@ function AuthedFeedData({
   scope: FeedScope;
   onDenied: () => void;
 }) {
+  const queryClient = useQueryClient();
   const query = useFeed(scope);
+  const { fetchNextPage: fetchPage } = query;
+
+  // A further page is a read, and React Query takes the whole list for
+  // freshly read after it. When a refresh was due and never arrived, the
+  // list is marked again, so coming back to Home reads it. Age 0 is the
+  // same mark after a cancelled read (writeFeedListKeepingAge).
+  //
+  // React Query also marks a list whose further page failed. That one says
+  // nothing about a refresh, so the list is remembered here and its mark
+  // not kept once the page has loaded.
+  const markedByFailedPage = useRef<FeedScope | null>(null);
+  // A refresh that begins ends that: if it is cancelled, the list goes back
+  // to the failed page's state, but the refresh is still due.
+  useEffect(() => {
+    if (query.isRefetching) markedByFailedPage.current = null;
+  }, [query.isRefetching]);
+  const fetchNextPage = useCallback(
+    async (options?: NextPageOptions) => {
+      const queryKey = [...FEED_QUERY_KEY_ROOT, scope];
+      const before = queryClient.getQueryState(queryKey);
+      const marked = before?.isInvalidated === true || before?.dataUpdatedAt === 0;
+      const refreshDue = marked && !(markedByFailedPage.current === scope && lastReadAPage(before));
+      await fetchPage(options);
+      const after = queryClient.getQueryState(queryKey);
+      // The call can join a refresh instead (offline, it was on hold): then
+      // the list is fresh.
+      if (!lastReadAPage(after)) return;
+      markedByFailedPage.current = after?.status === "error" && !refreshDue ? scope : null;
+      // Sets the mark only; it starts no read.
+      if (refreshDue) queryClient.getQueryCache().find({ queryKey, exact: true })?.invalidate();
+    },
+    [queryClient, scope, fetchPage],
+  );
+
   useReportDenial(
     shouldWithdrawOnDenial(query.error, query.isRefetchError, query.data !== undefined),
     onDenied,
@@ -134,7 +192,7 @@ function AuthedFeedData({
           nothing when empty), so it never reserves space without content.
           Auth is satisfied by this being the authed branch. */}
       {scope === "signals" && <HighlightStrip />}
-      <FeedBody {...query} />
+      <FeedBody {...query} fetchNextPage={fetchNextPage} listKey={scope} />
     </>
   );
 }
@@ -195,8 +253,12 @@ export interface FeedBodyProps {
   isFetchNextPageError?: boolean;
   error: Error | null;
   isFetchingNextPage: boolean;
+  /** The loaded pages are being read again. Optional as the flags above. */
+  isRefetching?: boolean;
   hasNextPage: boolean;
-  fetchNextPage: () => void;
+  fetchNextPage: (options?: NextPageOptions) => unknown;
+  /** Names the list when one mounted FeedBody shows several, one per tab. */
+  listKey?: string;
   refetch: () => void;
   /**
    * Override the empty-result surface. Defaults to <DiscoverPanel /> —
@@ -227,17 +289,20 @@ export function FeedBody(props: FeedBodyProps) {
   // other deps. A plain ref would leave that late-mounted node unobserved.
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
 
-  // Stable load-more callback. Guard against duplicate dispatches when
-  // the observer fires repeatedly while a fetch is already in flight.
-  // Mirrors the GroupFeedSection pattern.
-  const handleLoadMore = useCallback(() => {
-    if (!isFetchingNextPage && hasNextPage) {
-      fetchNextPage();
-    }
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  const denied = isPermissionDenial(error);
+
+  // Every way to a further page goes through this one: the sentinel, the
+  // button, the Retry after a failed page and the empty-page run.
+  const { loadMore: handleLoadMore, isLoadingMore } = useNextPageAfterRefresh({
+    listKey: props.listKey ?? "",
+    isRefreshing: props.isRefetching ?? false,
+    isFetchingNextPage,
+    canLoadMore: hasNextPage && !denied,
+    fetchNextPage,
+  });
 
   // Auto-load: when the sentinel intersects (rootMargin 400px), kick
-  // the next page request. The internal !isFetchingNextPage guard
+  // the next page request. handleLoadMore ignores repeats, which
   // prevents duplicate fetches even if the sentinel stays in view
   // (e.g. very short feeds where the sentinel is permanently visible).
   // Defensive: skip the observer entirely on platforms without
@@ -280,8 +345,8 @@ export function FeedBody(props: FeedBodyProps) {
     pageCount: data?.pages.length ?? 1,
     hasNextPage,
     isError,
-    isFetchingNextPage,
-    fetchNextPage,
+    isFetchingNextPage: isLoadingMore,
+    fetchNextPage: handleLoadMore,
   });
 
   // Past the bound, a manual Load more does NOT fall back to the skeleton:
@@ -307,9 +372,8 @@ export function FeedBody(props: FeedBodyProps) {
     "Couldn't load the feed. Try again in a moment.",
   );
 
-  const denied = isPermissionDenial(error);
   const refetchProps = denied ? {} : { onRetry: refetch };
-  const nextPageProps = denied ? {} : { onRetry: () => fetchNextPage() };
+  const nextPageProps = denied ? {} : { onRetry: handleLoadMore };
 
   // ONLY a first-load failure may replace the feed. A blanket `isError` was
   // true for all three failures and returned here BEFORE reading
@@ -342,13 +406,13 @@ export function FeedBody(props: FeedBodyProps) {
           <button
             type="button"
             onClick={handleLoadMore}
-            aria-disabled={isFetchingNextPage}
-            aria-busy={isFetchingNextPage}
-            className={buttonRoleClass("quiet", isFetchingNextPage)}
+            aria-disabled={isLoadingMore}
+            aria-busy={isLoadingMore}
+            className={buttonRoleClass("quiet", isLoadingMore)}
           >
             Load more
           </button>
-          {isFetchingNextPage && (
+          {isLoadingMore && (
             <span className="text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </span>
@@ -408,7 +472,7 @@ export function FeedBody(props: FeedBodyProps) {
               above it: on an empty list it would sit in view and page
               forever past the empty-run bound. */}
           {items.length > 0 && <div ref={setSentinel} aria-hidden className="h-px" />}
-          {isFetchingNextPage ? (
+          {isLoadingMore ? (
             <div className="mt-4 flex justify-center py-2.5 text-[var(--bcc-accent-text)]">
               <Spinner size={22} />
             </div>

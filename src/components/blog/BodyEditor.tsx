@@ -11,23 +11,25 @@
  * Preview rendering is debounced at 150ms so the compose pane stays
  * responsive at native typing speed on long posts.
  *
- * Auto-save: the body string is persisted to localStorage every 5
- * seconds under the viewer-scoped `bcc.blog.draft::{viewer id}`. The
- * composer is the canonical reader of that key; this component just
- * writes it. On a successful submit the composer clears the key. No key
- * means the viewer is not known yet, and nothing is written — an
- * unpublished body must never land somewhere another viewer reads.
+ * Auto-save belongs to the composer (`useBodyDraft`). This component only
+ * says when the text was last saved, and says nothing where it isn't saved.
+ *
+ * Pictures: "Add picture" uploads one and puts it in at the cursor, as a
+ * paragraph of its own (`BodyPictureUpload`). A writer who went on writing
+ * meanwhile, here or in another field, isn't moved.
  *
  * Excerpt is a separate field on the composer, NOT in this editor.
  * The excerpt textarea is small + bounded; the body is the unbounded
  * markdown surface.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_FULL_TEXT_MAX_LENGTH } from "@/lib/api/types";
+import { codeBlockEnd, insertBlock, pictureMarkup, placeWhileTyping, withoutPictures } from "@/lib/blog/body-pictures";
 
+import { BodyPictureUpload } from "./BodyPictureUpload";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
 
 type EditorMode = "compose" | "preview" | "both";
@@ -36,23 +38,25 @@ export interface BodyEditorProps {
   value: string;
   onChange: (next: string) => void;
   /**
-   * localStorage key for auto-save. The composer derives this from the
-   * signed-in viewer's scope; the editor doesn't compute it. Omitted when
-   * the viewer is unknown, which means "do not autosave".
+   * When the text was last auto-saved, or null before the first time.
+   * Omitted where it isn't auto-saved, and then no line about it shows.
    */
-  autosaveKey?: string;
+  savedAt?: number | null;
+  /** True while a picked picture is neither added nor cancelled. */
+  onPicturePendingChange?: (pending: boolean) => void;
   disabled?: boolean;
 }
 
 export function BodyEditor({
   value,
   onChange,
-  autosaveKey,
+  savedAt,
+  onPicturePendingChange,
   disabled = false,
 }: BodyEditorProps) {
+  const labelId = useId();
   const [mode, setMode] = useState<EditorMode>("both");
   const [previewSrc, setPreviewSrc] = useState(value);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
 
   // Debounce preview update.
   useEffect(() => {
@@ -60,20 +64,51 @@ export function BodyEditor({
     return () => window.clearTimeout(id);
   }, [value]);
 
-  // Auto-save body to localStorage every 5s when the key is provided.
-  useEffect(() => {
-    if (autosaveKey === undefined || autosaveKey === "") return;
-    const id = window.setInterval(() => {
-      try {
-        window.localStorage.setItem(autosaveKey, value);
-        setSavedAt(Date.now());
-      } catch {
-        // Quota / disabled storage — silent failure; the writer can
-        // still publish, just no offline recovery.
-      }
-    }, 5000);
-    return () => window.clearInterval(id);
-  }, [autosaveKey, value]);
+  // Where a picture goes: the cursor, or where it was when the writer left
+  // the text (the textarea is gone in preview mode). Before the first visit
+  // to the text that is null, and the picture goes at the end.
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lastCursorRef = useRef<number | null>(null);
+  // The text as it is NOW: a picture lands seconds after it was sent, and
+  // the writer may have typed since.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const pictureAreaRef = useRef<HTMLDivElement>(null);
+  // New text sends the field's cursor to its end; this is where it belongs.
+  const selectionRef = useRef<{ start: number; end: number } | null>(null);
+  useLayoutEffect(() => {
+    const selection = selectionRef.current;
+    selectionRef.current = null;
+    if (selection === null || textareaRef.current === null) return;
+    textareaRef.current.focus();
+    textareaRef.current.setSelectionRange(selection.start, selection.end);
+  }, [value]);
+
+  const insertPicture = ({ url, description }: { url: string; description: string }) => {
+    const text = valueRef.current;
+    const field = textareaRef.current;
+    const focused = document.activeElement;
+    const picture = pictureMarkup(url, description);
+
+    if (field !== null && field === focused) {
+      const { selectionStart: start, selectionEnd: end } = field;
+      const place = placeWhileTyping(text, end);
+      const next = insertBlock(text, place.at, picture);
+      selectionRef.current = place.onEmptyLine ? { start: next.cursor, end: next.cursor } : { start, end };
+      onChange(next.text);
+      return;
+    }
+
+    const left = lastCursorRef.current ?? text.length;
+    const next = insertBlock(text, codeBlockEnd(text, left) ?? left, picture);
+    lastCursorRef.current = next.cursor;
+    // Go on in the text, unless the writer is already in another field.
+    if (focused === null || focused === document.body || pictureAreaRef.current?.contains(focused) === true) {
+      selectionRef.current = { start: next.cursor, end: next.cursor };
+    }
+    onChange(next.text);
+  };
 
   const len = value.length;
   const overCap = len > BLOG_FULL_TEXT_MAX_LENGTH;
@@ -82,7 +117,7 @@ export function BodyEditor({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
+        <span id={labelId} className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           BODY · MARKDOWN <span className="text-bcc-text-safety">*</span>
         </span>
         <div role="tablist" aria-label="Editor mode" className="flex items-center gap-1">
@@ -109,6 +144,10 @@ export function BodyEditor({
         </div>
       </div>
 
+      <div ref={pictureAreaRef}>
+        <BodyPictureUpload onInsert={insertPicture} onPendingChange={onPicturePendingChange} disabled={disabled} />
+      </div>
+
       <div
         className={
           "flex gap-3 " +
@@ -117,26 +156,16 @@ export function BodyEditor({
       >
         {(mode === "compose" || mode === "both") && (
           <textarea
+            ref={textareaRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            onKeyDown={(e) => {
-              // Tab inserts two spaces instead of changing focus —
-              // markdown lists / code blocks need it. Shift-Tab still
-              // defocuses for keyboard nav.
-              if (e.key === "Tab" && !e.shiftKey) {
-                e.preventDefault();
-                const t = e.currentTarget;
-                const start = t.selectionStart;
-                const end = t.selectionEnd;
-                const next = value.slice(0, start) + "  " + value.slice(end);
-                onChange(next);
-                // Restore cursor after the inserted spaces on next tick.
-                requestAnimationFrame(() => {
-                  t.selectionStart = t.selectionEnd = start + 2;
-                });
-              }
+            onBlur={(e) => {
+              lastCursorRef.current = e.currentTarget.selectionEnd;
             }}
-            placeholder="Write your post in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
+            // No Tab handling on purpose: Tab moves on to the next field, as
+            // everywhere else. Indenting is done with the space bar.
+            aria-labelledby={labelId}
+            placeholder="Write your article in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
             rows={20}
             maxLength={BLOG_FULL_TEXT_MAX_LENGTH + 1000}
             disabled={disabled}
@@ -155,7 +184,7 @@ export function BodyEditor({
                 Live preview renders here.
               </p>
             ) : (
-              <BlogMarkdownRenderer body={previewSrc} />
+              <BlogMarkdownRenderer body={previewSrc} memberArticle />
             )}
           </div>
         )}
@@ -163,7 +192,11 @@ export function BodyEditor({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="bcc-mono text-[10px] text-bcc-text-secondary">
-          {savedAt !== null ? `Auto-saved ${formatAgo(savedAt)}` : "Auto-save runs every 5s"}
+          {savedAt === undefined
+            ? null
+            : savedAt !== null
+              ? `Auto-saved ${formatAgo(savedAt)}`
+              : "Auto-save runs every 5s"}
         </span>
         <span className="bcc-mono text-[10px] text-bcc-text-secondary">
           {/*
@@ -191,7 +224,7 @@ export function BodyEditor({
 const READ_WORDS_PER_MINUTE = 200;
 
 function countWords(text: string): number {
-  const trimmed = text.trim();
+  const trimmed = withoutPictures(text).trim();
   if (trimmed === "") return 0;
   // Split on any run of whitespace. Markdown noise (asterisks,
   // brackets, backticks) doesn't get stripped — a "word" here is a

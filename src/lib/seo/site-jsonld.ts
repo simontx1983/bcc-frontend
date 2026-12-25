@@ -7,13 +7,16 @@
  * Serialized with that file's `serializeJsonLd`, so every block goes through
  * the one script-safe encoder.
  *
- * Not here, on purpose: `sameAs` on the Organization (no official profiles
- * are listed yet), and any rating or interaction count (see person-jsonld).
+ * The Organization's `sameAs` lists its own profiles only (Facebook and X);
+ * see `social-accounts.ts` for why the other accounts are left out.
+ *
+ * Not here, on purpose: any rating or interaction count (see person-jsonld).
  */
 
 import { postIsIndexable } from "@/lib/seo/indexing";
 import { metaDescription } from "@/lib/seo/meta-description";
 import { SITE_NAME } from "@/lib/seo/page-metadata";
+import { SOCIAL_ACCOUNTS } from "@/lib/social-accounts";
 import type { FeedItem } from "@/lib/api/types";
 
 /** The site logo the headers and auth card already show (700×700 PNG). */
@@ -43,6 +46,7 @@ export function buildSiteGraph(origin: string): Record<string, unknown> {
         name: SITE_NAME,
         url: home,
         logo: absolute(origin, SITE_LOGO_PATH),
+        sameAs: SOCIAL_ACCOUNTS.filter((account) => account.profile).map((account) => account.href),
       },
       {
         "@type": "WebSite",
@@ -98,6 +102,8 @@ export interface BlogPostingInput {
   headline: string;
   /** ISO 8601. An unparseable value means no posting. */
   datePublished: string;
+  /** ISO 8601. Left out unless it is after `datePublished`. */
+  dateModified?: string | undefined;
   authorName: string;
   /** App path or absolute URL of the author's profile. */
   authorPath: string;
@@ -130,6 +136,9 @@ export function buildBlogPosting(
     author,
     mainEntityOfPage: canonical,
   };
+  if (input.dateModified !== undefined && Date.parse(input.dateModified) > Date.parse(input.datePublished)) {
+    posting["dateModified"] = input.dateModified;
+  }
   // One line, cut where the page's own meta description is (F-673).
   const description = metaDescription(input.description ?? "");
   if (description !== "") posting["description"] = description;
@@ -161,10 +170,27 @@ export function blogPostingForFeedItem(
   return buildBlogPosting(origin, {
     headline,
     datePublished: item.posted_at,
+    dateModified: readString(item.body, "updated_at"),
     authorName: item.author.display_name ?? item.author.handle,
     authorPath: `/u/${encodeURIComponent(item.author.handle)}`,
     canonicalPath: item.links.self !== "" ? item.links.self : routePath,
     description: readString(item.body, "excerpt"),
     imageUrl: readString(item.body, "cover_image_url"),
   });
+}
+
+/** Home, Articles, this article: under the same conditions as its BlogPosting. */
+export function articleBreadcrumbs(
+  origin: string,
+  item: Pick<FeedItem, "post_kind" | "body" | "links" | "indexable">,
+  routePath: string,
+): Record<string, unknown> | null {
+  if (item.post_kind !== "blog_excerpt" || !postIsIndexable(item)) return null;
+  const title = readString(item.body, "title");
+  if (title === undefined) return null;
+  return buildBreadcrumbList(origin, [
+    { name: "Home", path: "/" },
+    { name: "Articles", path: "/articles" },
+    { name: title, path: item.links.self !== "" ? item.links.self : routePath },
+  ]);
 }

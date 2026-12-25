@@ -72,9 +72,11 @@ function SectionFrame({
   return (
     <section className="mx-auto mt-12 max-w-[1560px]">
       <div className="mb-6 flex items-baseline justify-between border-b border-dashed border-safety/40 pb-2">
-        <span className="bcc-mono text-bcc-text-safety">
-          FILE {fileNumber} &nbsp;//&nbsp; {label}
-        </span>
+        {/* A heading, so a screen reader can jump between the sections. The file number is decoration. */}
+        <h2 className="bcc-mono font-normal leading-[1.6] text-bcc-text-safety">
+          <span aria-hidden>FILE {fileNumber} &nbsp;//&nbsp; </span>
+          {label}
+        </h2>
       </div>
       {children}
     </section>
@@ -230,7 +232,7 @@ function TeachingBlock() {
         {ABSENCE_NOT_NEGATIVE.body}
       </p>
       <p className="font-serif text-bcc-text-secondary">
-        This page updates weekly. There is no real-time ticker because
+        This page updates once a day. There is no real-time ticker because
         trust isn&rsquo;t useful at minute-by-minute resolution.
         Reputation can change quickly; reliability should not.
         Reliability is earned over months of observed behavior, not

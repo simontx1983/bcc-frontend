@@ -12,7 +12,7 @@
  * anything else → this segment's error.tsx.
  *
  * Sections, in order, each hidden when it has nothing to show: ABOUT,
- * VERIFICATIONS, HALLS, OPERATOR / PROJECTS (groups only), BLOGS, REVIEWS.
+ * VERIFICATIONS, HALLS, OPERATOR / PROJECTS (groups only), ARTICLES, REVIEWS.
  *
  * SHOW ON PROFILE (Edit About, umbrella #290): a visitor does not get a
  * card whose `profile.sections` flag is false (absent `sections` → all

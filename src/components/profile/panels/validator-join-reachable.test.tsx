@@ -18,6 +18,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GroupPermissionEntry, UserGroupItem } from "@/lib/api/types";
 
 const joinValidator = vi.fn();
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const state = vi.hoisted(() => ({ items: [] as unknown[] }));
 
 vi.mock("@tanstack/react-query", () => ({
@@ -125,8 +127,8 @@ describe("delegator community on the profile Groups tab", () => {
     expect(screen.getByRole("button", { name: /JOIN/i })).toBeTruthy();
   });
 
-  it("does NOT reach for the control on a non-validator kind", () => {
-    mount([row("nft", NOT_ELIGIBLE)]);
+  it("does NOT reach for the control on a kind whose join checks nothing", () => {
+    mount([row("user", NOT_ELIGIBLE)]);
 
     expect(screen.queryByRole("button", { name: /JOIN/i })).toBeNull();
     expect(screen.getByText(NOT_ELIGIBLE.unlock_hint)).toBeTruthy();

@@ -58,7 +58,7 @@ vi.mock("@/components/communities/HallsTabPanel", () => ({
   HallsTabPanel: () => <section data-testid="hall-results">Hall results</section>,
   loadHalls: (...args: unknown[]) => halls.fn(...args),
 }));
-vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
+vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => <p data-testid="rail" /> }));
 // A name search is read in the browser (community-search-results.test.tsx
 // covers it); here, only what the page hands it.
 vi.mock("@/components/communities/CommunitySearchResults", () => ({
@@ -136,6 +136,12 @@ it.each([{}, { mine: "1" }, { chain: "cosmos" }])("%j is headed Communities, and
   expect(screen.getByText("Communities started by members around shared interests.")).toBeInTheDocument();
 });
 
+it("hides the rail's two path lines on a phone, and only those", async () => {
+  await show({});
+  expect(screen.getByTestId("rail").parentElement).toHaveClass("max-sm:hidden");
+  expect(screen.getByRole("heading", { level: 1 }).closest(".max-sm\\:hidden")).toBeNull();
+});
+
 describe("the list URL helper (group-list-url.ts)", () => {
   it("spells each list's URL, with optional chain, query, membership and page (page 1 left off)", () => {
     expect(groupListHref("/communities")).toBe("/communities");
@@ -149,7 +155,7 @@ describe("the list URL helper (group-list-url.ts)", () => {
     for (const key of Object.values(groupListKeys("/explore"))) {
       expect(VALIDATOR_LIST_KEYS as readonly string[]).not.toContain(key);
     }
-    expect(groupListHref("/explore/creators/groups", { q: "punks" })).toBe("/explore/creators/groups?q=punks");
+    expect(groupListHref("/explore/creators", { q: "punks" })).toBe("/explore/creators?q=punks");
     expect(groupListHref("/explore/validator-communities", { chain: "", q: "" })).toBe("/explore/validator-communities");
   });
 });
@@ -372,9 +378,9 @@ describe("old type links land on their new homes, keeping chain, search and page
     // scope. Chain Halls' own keys: a plain `chain` on /explore is an old
     // validator link's. An old /halls?chain= link arrives this way too.
     [{ tab: "halls", chain: "akash", q: "hub", page: "2", mine: "1" }, "/explore?hall_chain=akash&hall_q=hub&hall_page=2"],
-    [{ tab: "gated" }, "/explore/creators/groups"],
-    [{ tab: "gated", chain: "cosmos", page: "3" }, "/explore/creators/groups?chain=cosmos&page=3"],
-    [{ tab: "gated", chain: "not-a-chain" }, "/explore/creators/groups"],
+    [{ tab: "gated" }, "/explore/creators"],
+    [{ tab: "gated", chain: "cosmos", page: "3" }, "/explore/creators?chain=cosmos&page=3"],
+    [{ tab: "gated", chain: "not-a-chain" }, "/explore/creators"],
     [{ tab: "delegators" }, "/explore/validator-communities"],
     [{ tab: "delegators", mine: "1", q: "lion", chain: "osmosis" }, "/explore/validator-communities?chain=osmosis&q=lion"],
     // Member-made groups are all this page holds: the plain list, scope kept.
@@ -394,15 +400,15 @@ describe("old type links land on their new homes, keeping chain, search and page
   });
 
   describe("old ?verified=1 links", () => {
-    it("redirect to NFT holder groups, keeping name, chain and page", async () => {
+    it("redirect to NFT Collections, keeping name, chain and page", async () => {
       await expect(show({ verified: "1", mine: "1", q: "forge", chain: "cosmos", page: "2" })).rejects.toThrow("NEXT_REDIRECT");
-      expect(nav.redirect).toHaveBeenCalledWith("/explore/creators/groups?chain=cosmos&q=forge&page=2");
+      expect(nav.redirect).toHaveBeenCalledWith("/explore/creators?chain=cosmos&q=forge&page=2");
       expect(discovery.fn).not.toHaveBeenCalled();
     });
 
     it("drop a chain the picker doesn't know, as the page does", async () => {
       await expect(show({ verified: "1", chain: "not-a-chain" })).rejects.toThrow("NEXT_REDIRECT");
-      expect(nav.redirect).toHaveBeenCalledWith("/explore/creators/groups");
+      expect(nav.redirect).toHaveBeenCalledWith("/explore/creators");
     });
 
     it("with a type, follow the type", async () => {

@@ -22,30 +22,35 @@ export function formatWaitDuration(seconds: number): string {
 }
 
 /**
+ * A server timestamp as ISO 8601, for a `<time dateTime>`. The server sends
+ * ISO 8601 ("2026-05-15T12:34:56Z") or a MySQL datetime
+ * ("2026-05-15 12:34:56"); both are UTC, but the second doesn't say so,
+ * and `Date.parse` alone takes it for the reader's own time zone.
+ */
+export function serverTimeToIso(input: string): string {
+  return /^\d{4}-\d\d-\d\d \d\d:/.test(input) && !input.endsWith("Z") ? input.replace(" ", "T") + "Z" : input;
+}
+
+/** A server timestamp in epoch milliseconds, NaN when unreadable. */
+export function parseServerTime(input: string): number {
+  return Date.parse(serverTimeToIso(input));
+}
+
+/**
  * Format an ISO 8601 UTC timestamp as a relative phrase like "2d" /
  * "3h" / "just now". Bounded resolution — no calendar math beyond
  * 7 days; older shows "Mmm dd".
  *
- * Accepts two input shapes:
- *   - ISO 8601 with `T` and/or `Z`  (e.g. "2026-05-15T12:34:56Z")
- *   - MySQL UTC datetime            (e.g. "2026-05-15 12:34:56")
- *
- * MySQL datetime is what WordPress' `current_time('mysql', true)`
- * emits. Chrome and Firefox parse the bare space-separated form as
- * NaN, so we normalize it to ISO at the boundary (one regex, no new
- * helper sprawl). Returns "" for unparseable input so callers can
- * omit the slot rather than rendering a confusing dash.
+ * Reads both shapes `parseServerTime` does. Returns "" for unparseable
+ * input so callers can omit the slot rather than rendering a confusing
+ * dash.
  */
 export function formatRelativeTime(input: string | null | undefined): string {
   // Defensive: a missing/null timestamp (absent field, not-yet-loaded
   // value) returns "" so the caller omits the slot rather than throwing
   // on `.includes` — same contract as the unparseable-input case below.
   if (typeof input !== "string" || input === "") return "";
-  const normalized =
-    input.includes("T") || input.includes("Z")
-      ? input
-      : input.replace(" ", "T") + "Z";
-  const epoch = Date.parse(normalized);
+  const epoch = parseServerTime(input);
   if (Number.isNaN(epoch)) return "";
   const seconds = Math.max(0, Math.floor((Date.now() - epoch) / 1000));
   if (seconds < 60) return "just now";
@@ -66,11 +71,7 @@ export function formatRelativeTime(input: string | null | undefined): string {
  * "" for unparseable input so callers can omit the attribute.
  */
 export function formatAbsoluteDateTime(input: string): string {
-  const normalized =
-    input.includes("T") || input.includes("Z")
-      ? input
-      : input.replace(" ", "T") + "Z";
-  const epoch = Date.parse(normalized);
+  const epoch = parseServerTime(input);
   if (Number.isNaN(epoch)) return "";
   return new Date(epoch).toLocaleString(undefined, {
     year: "numeric",
@@ -81,10 +82,13 @@ export function formatAbsoluteDateTime(input: string): string {
   });
 }
 
-/** Format an ISO timestamp as "Mmm d, yyyy" in the viewer's locale. */
-export function formatShortDate(iso: string): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return iso;
+/**
+ * Format a server timestamp as "Mmm d, yyyy" in the viewer's locale. Reads
+ * both shapes `parseServerTime` does; unparseable input comes back as it is.
+ */
+export function formatShortDate(input: string): string {
+  const t = parseServerTime(input);
+  if (Number.isNaN(t)) return input;
   return new Date(t).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",

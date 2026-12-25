@@ -54,7 +54,7 @@ export default async function ReliabilityPage() {
         </p>
       </header>
 
-      <div className="px-7">
+      <div className="px-4 sm:px-7">
         <ReliabilityMirrorBody reliability={reliability} />
       </div>
     </div>

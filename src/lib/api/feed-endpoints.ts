@@ -69,6 +69,11 @@ export function getHotFeedPeekAnonSeed(count: number, revalidate: number): Promi
  * GET /feed — auth-required personalized feed across the three §N6
  * scopes (for_you / following / signals). Server applies the §F1
  * ranking based on the viewer's follow graph + reputation.
+ *
+ * `no-store`: the server lets the browser keep an answer for 15 seconds, so
+ * a read made to show a change (your own new post, a block, a reload) could
+ * get the list from before it. useFeed decides when to read, so every read
+ * it asks for goes to the server.
  */
 export function getFeed(
   scope: FeedScope,
@@ -78,7 +83,7 @@ export function getFeed(
   const search = paramSearch(params);
   search.set("scope", scope);
   const path = `feed?${search.toString()}`;
-  return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal });
+  return bccFetchAsClient<FeedResponse>(path, { method: "GET", signal, cache: "no-store" });
 }
 
 function tagFeedPath(tag: string, params: FeedQueryParams): string {

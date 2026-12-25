@@ -11,23 +11,26 @@
  * imports it back.
  */
 
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import {
   RECOVERY_EMAIL_SESSION_LOST,
   SessionWriteFailedNotice,
 } from "@/components/auth/SessionWriteFailedNotice";
 import {
+  ACCOUNT_SUSPENDED_COPY,
+  humanizeConfirmError,
+} from "@/components/settings/profile/AccountConfirm";
+import {
   useRequestRecoveryEmail,
   useVerifyRecoveryEmail,
 } from "@/hooks/useRecoveryEmail";
-import { humanizeCode } from "@/lib/api/errors";
-import type { LinkedWallet } from "@/lib/api/types";
+import { humanizeCode, isAccountSuspended, isCode } from "@/lib/api/errors";
+import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
-import { humanizeLinkError } from "@/lib/wallet/linkFlow";
-import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import { humanizeWalletProviderError, walletInstallUrl } from "@/lib/wallet/dispatch";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
@@ -52,6 +55,14 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 // already opened stays open: availability can change under them, and
 // pulling the form away mid-entry loses what they typed.
 // ─────────────────────────────────────────────────────────────────────
+
+/** The wallet was verified after this sign-in: the panel's and the form's line. */
+const SIGN_IN_AGAIN =
+  "Adding a recovery email needs a recently signed-in wallet. Sign out and back in with your wallet, then add it here.";
+
+/** Added elsewhere, in another tab for example (`useRecoveryEmail`). */
+const ALREADY_HAS_EMAIL =
+  "Your account already has an email address. You can change it in Settings → Account.";
 
 interface RecoveryEmailPanelProps {
   verifiedWalletCount: number;
@@ -97,10 +108,7 @@ export function RecoveryEmailPanel({
             </p>
           )}
           {availability.kind === "relogin" && (
-            <p className="font-serif text-sm text-bcc-text">
-              Adding a recovery email needs a recently signed-in wallet. Sign out and
-              back in with your wallet, then add it here.
-            </p>
+            <p className="font-serif text-sm text-bcc-text">{SIGN_IN_AGAIN}</p>
           )}
           <div className="flex flex-wrap items-center gap-3">
             {availability.kind === "open" && (
@@ -161,6 +169,7 @@ export function recoveryChainOptions(
 export function RecoveryEmailForm({
   verifiedWallets,
   onClose,
+  onAlreadyHasEmail,
 }: {
   verifiedWallets: LinkedWallet[];
   /**
@@ -168,6 +177,8 @@ export function RecoveryEmailForm({
    * there is nothing to go back to (onboarding): no Cancel is shown.
    */
   onClose?: () => void;
+  /** The account turned out to have an email already; the form says so too. */
+  onAlreadyHasEmail?: () => void;
 }) {
   const options = recoveryChainOptions(verifiedWallets);
 
@@ -181,29 +192,44 @@ export function RecoveryEmailForm({
   const [done, setDone] = useState<string | null>(null);
   const [sessionLost, setSessionLost] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A second press can land before the button switches off, so sending is
+  // held here until the first is answered (as in StepUpDialog).
+  const latch = useRef(false);
+
+  function refused(err: unknown, sentence: string) {
+    latch.current = false;
+    setError(sentence);
+    if (isCode(err, "bcc_recovery_email_exists")) onAlreadyHasEmail?.();
+  }
 
   const request = useRequestRecoveryEmail({
     onSuccess: (data) => {
+      latch.current = false;
       setError(null);
       setMaskedEmail(data.email_masked);
     },
-    onError: (err) => setError(humanizeRecoveryError(err)),
+    onError: (err) => refused(err, humanizeRecoveryError(err)),
   });
 
   const verify = useVerifyRecoveryEmail({
     onSuccess: (data) => {
+      latch.current = false;
       setError(null);
       // The query invalidation in the hook clears the banner; show a
       // brief confirmation in case the unmount is delayed by a refetch.
       setDone(data.email);
       setSessionLost(data.sessionRestored === false);
     },
-    onError: (err) => setError(humanizeRecoveryVerifyError(err)),
+    onError: (err) => refused(err, humanizeRecoveryVerifyError(err)),
   });
 
   const selected = options.find((o) => o.key === walletKey);
 
-  function sendCode() {
+  // Both steps are forms, so Enter and a phone keyboard's Go send them.
+  // `noValidate`: the messages are ours, not the browser's.
+  function sendCode(e: FormEvent) {
+    e.preventDefault();
+    if (latch.current) return;
     setError(null);
     if (selected === undefined) {
       setError("Pick a verified wallet to sign with.");
@@ -213,6 +239,7 @@ export function RecoveryEmailForm({
       setError("Enter the email you want to use for recovery.");
       return;
     }
+    latch.current = true;
     request.mutate({
       chainSlug: selected.slug,
       chainType: selected.chainType,
@@ -220,12 +247,15 @@ export function RecoveryEmailForm({
     });
   }
 
-  function confirmCode() {
+  function confirmCode(e: FormEvent) {
+    e.preventDefault();
+    if (latch.current) return;
     setError(null);
     if (code.trim().length !== 6) {
       setError("Enter the 6-digit code from the email.");
       return;
     }
+    latch.current = true;
     verify.mutate(code.trim());
   }
 
@@ -260,7 +290,7 @@ export function RecoveryEmailForm({
           The code expires shortly — use <em>start over</em> if it lapses.
         </p>
 
-        <div className="flex flex-wrap items-end gap-2">
+        <form noValidate onSubmit={confirmCode} className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1.5">
             <span className="bcc-mono text-[11px] text-bcc-text-secondary">
               Verification code
@@ -279,8 +309,7 @@ export function RecoveryEmailForm({
           </label>
 
           <button
-            type="button"
-            onClick={confirmCode}
+            type="submit"
             disabled={verify.isPending}
             className={BUTTON_ROLE.primary}
           >
@@ -295,7 +324,7 @@ export function RecoveryEmailForm({
           >
             Start over
           </button>
-        </div>
+        </form>
 
         {error !== null && (
           <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
@@ -316,7 +345,7 @@ export function RecoveryEmailForm({
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap items-end gap-2">
+          <form noValidate onSubmit={sendCode} className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[220px] flex-1 flex-col gap-1.5">
               <span className="bcc-mono text-[11px] text-bcc-text-secondary">
                 Recovery email
@@ -352,14 +381,13 @@ export function RecoveryEmailForm({
             </label>
 
             <button
-              type="button"
-              onClick={sendCode}
+              type="submit"
               disabled={request.isPending}
               className={BUTTON_ROLE.primary}
             >
               {request.isPending ? "Waiting for wallet…" : "Send code"}
             </button>
-          </div>
+          </form>
 
           {onClose !== undefined && (
             <div className="flex flex-wrap items-center gap-3">
@@ -409,6 +437,7 @@ export function humanizeRecoveryVerifyError(err: unknown): string {
       bcc_otp_exhausted: "Too many attempts. Start over to get a new code.",
       bcc_rate_limited: "Too many attempts. Wait a moment and try again.",
       bcc_unauthorized: "Sign in required.",
+      bcc_recovery_email_exists: ALREADY_HAS_EMAIL,
       bcc_conflict:
         "That email is already in use by another account. Try a different address.",
     },
@@ -416,21 +445,37 @@ export function humanizeRecoveryVerifyError(err: unknown): string {
   );
 }
 
+/** `data.usable_at` on the 403 for a wallet verified too recently. */
+function hasUsableAt(err: unknown): boolean {
+  const at = err instanceof BccApiError ? err.data?.["usable_at"] : undefined;
+  return typeof at === "string" && at !== "";
+}
+
 /**
- * Recovery-email copy. The request step signs with a wallet, so route
- * provider/user-cancel errors through the shared link humanizer first;
- * that returns the provider copy when it owns the error and falls through
- * (via humanizeCode internally) to server BccApiError mapping otherwise.
- * We layer a recovery-specific copy map on top by re-mapping the codes
- * this surface cares about. Both steps branch on `.code`, never `.message`.
+ * Recovery-email copy (E-208). The request step signs with a wallet, so the
+ * wallet app's own messages come first. The server's refusals of the wallet
+ * itself read as they do on the account forms (humanizeConfirmError). The
+ * exception is a 403 with no date: here it has one meaning, because this
+ * route takes no password. Branches on `.code` and `data`, never `.message`.
  */
 export function humanizeRecoveryError(err: unknown): string {
+  const provider = humanizeWalletProviderError(err);
+  if (provider !== null) return provider;
+
+  if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
+  if (isCode(err, "bcc_forbidden") && !hasUsableAt(err)) return SIGN_IN_AGAIN;
+  if (isCode(err, "bcc_forbidden") || isCode(err, "bcc_unavailable")) {
+    const refused = humanizeConfirmError(err, "wallet");
+    if (refused !== null) return refused;
+  }
+
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in required.",
       bcc_signature_invalid:
         "Wallet signature didn't verify. Try again.",
+      bcc_recovery_email_exists: ALREADY_HAS_EMAIL,
       bcc_conflict:
         "That email is already in use by another account. Try a different address.",
       bcc_invalid_request:
@@ -438,8 +483,6 @@ export function humanizeRecoveryError(err: unknown): string {
       bcc_rate_limited:
         "Too many attempts. Wait a moment and try again.",
     },
-    // Fall through to provider-aware copy (wallet unavailable / user
-    // cancelled) when this isn't one of the mapped server codes.
-    humanizeLinkError(err),
+    "Couldn't send a code just now. Check your connection and try again.",
   );
 }

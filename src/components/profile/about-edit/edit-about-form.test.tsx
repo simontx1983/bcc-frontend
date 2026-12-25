@@ -133,7 +133,18 @@ describe("EditAboutForm", () => {
     for (const section of ["Your bio", "Verifications", "Operator / Projects", "Pages you run", "reviews you wrote"]) {
       expect(pill(container, section)).toHaveAttribute("aria-checked", "true");
     }
-    expect(pill(container, "Blogs")).toHaveAttribute("aria-checked", "false");
+    expect(pill(container, "Articles")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("the Articles switch says where the articles stop showing, and what a link still opens", async () => {
+    const { container } = renderForm();
+    await loaded(container);
+    const card = within(container).getByTestId("edit-card-blogs");
+    expect(card).toHaveTextContent(
+      "When this is off, your articles don't appear on your profile, on the Articles page or in Google. Someone with a link sees only the title and the summary.",
+    );
+    expect(card).toHaveTextContent("Write an article");
+    expect(card.textContent).not.toMatch(/blog/i);
   });
 
   it("Save stays disabled until something changes, and again once it is changed back", async () => {

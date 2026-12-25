@@ -26,7 +26,7 @@ vi.mock("@/hooks/useCardTabs", () => ({
 vi.mock("@/hooks/useUserActivity", () => ({
   useUserReviews: () => ({
     ...empty,
-    data: { items: [], hidden: false, pagination: { total: 0, offset: 0, limit: 20 } },
+    data: { items: [], hidden: false, pagination: { page: 1, per_page: 20, total: 0, total_pages: 0 } },
   }),
 }));
 

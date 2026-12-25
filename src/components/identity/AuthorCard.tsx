@@ -218,7 +218,10 @@ export function AuthorCard({
           profile !== undefined && (
             <div className="flex items-center gap-4 text-[13px]">
               <Count value={profile.counts.following} label="Watching" />
-              <Count value={profile.counts.followers} label="Watchers" />
+              <Count
+                value={profile.counts.followers}
+                label={profile.counts.followers === 1 ? "Watcher" : "Watchers"}
+              />
             </div>
           )
         )}
