@@ -34,6 +34,12 @@ export function pagesWithThisName(group: NameGroup, kind: DirectoryKind | null):
   return `${amount(group)} ${kind === null ? "pages" : PAGE_KIND_WORDS[kind].many} with this name`;
 }
 
+/** What an open name shows: "4 pages", or "4 of 18 pages" when not all came. */
+export function pagesShown(group: NameGroup): string {
+  const here = group.pages.length;
+  return `${here < group.page_count ? `${here} of ` : ""}${amount(group)} pages`;
+}
+
 const sameName = (a: string, b: string): boolean => {
   const plain = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
   return plain(a) === plain(b);

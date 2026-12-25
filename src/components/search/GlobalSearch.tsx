@@ -76,6 +76,7 @@ import { toInternalHref } from "@/lib/internal-route";
 import {
   isNameGroup,
   PAGE_KIND_WORDS,
+  pagesShown,
   pagesWithThisName,
   restOfName,
   SAME_NAME_NOTE,
@@ -338,7 +339,7 @@ export function GlobalSearch({
   const toggleName = (group: SearchNameGroup) => {
     const opens = openName !== group.name;
     setOpenName(opens ? group.name : null);
-    setNameNews(opens ? `${group.name} is open, ${group.pages.length} pages` : `${group.name} is closed`);
+    setNameNews(opens ? `${group.name} is open, ${pagesShown(group)}` : `${group.name} is closed`);
   };
   const rowsOf = (item: SearchSuggestion | SearchNameGroup, index: number): VisibleRow[] => {
     const key = suggestionKey(item);

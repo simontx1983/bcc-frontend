@@ -269,6 +269,16 @@ describe("a shared name in the search box", () => {
     expect(await screen.findByText("3 validators with this name")).toBeTruthy();
   });
 
+  it.each([
+    ["every page came", { page_count: 4 }, "4 pages"],
+    ["more were counted", { page_count: 18 }, "4 of 18 pages"],
+    ["more were counted than the server could", { page_count: 40, page_count_is_minimum: true }, "4 of 40+ pages"],
+  ])("says how many pages it shows when %s", async (_case, over, words) => {
+    await type([{ ...ACME, ...over }]);
+    fireEvent.click(option(/Acme Validator/));
+    expect(said()).toBe(`Acme Validator is open, ${words}`);
+  });
+
   it("a longer list ends with the way to the rest", async () => {
     await type([{ ...ACME, page_count: 18 }]);
     fireEvent.click(option(/Acme Validator/));
