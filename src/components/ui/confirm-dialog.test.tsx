@@ -225,6 +225,67 @@ describe("retrying after the same failure twice", () => {
 });
 
 /**
+ * The shared `Dialog` gives the focus back; here, that it fits this window:
+ * both buttons are disabled at once, and the label changes. A browser takes
+ * the focus off a disabled button. jsdom doesn't, so `focusLeaves` does it.
+ */
+describe("the keyboard's place after a refusal", () => {
+  const at = (pending: boolean, errorMessage: string | null = null) => (
+    <ConfirmDialog title="T" body="B" confirmLabel="Remove photo" cancelLabel="Keep photo" retryLabel="Try again"
+      errorMessage={errorMessage} pending={pending} onConfirm={() => {}} onCancel={() => {}} />
+  );
+  const button = (name: string) => screen.getByRole("button", { name });
+  const focusLeaves = () => document.body.focus();
+
+  beforeEach(() => { document.body.tabIndex = -1; });
+  afterEach(() => { document.body.removeAttribute("tabindex"); });
+
+  async function send() {
+    const { rerender } = render(at(false));
+    const show = (next: React.ReactElement) => act(async () => { rerender(next); await Promise.resolve(); });
+    button("Remove photo").focus();
+    await show(at(true));
+    focusLeaves();
+    expect(document.body).toHaveFocus();
+    return show;
+  }
+
+  it("goes to the button that tries again, every time it is refused", async () => {
+    const show = await send();
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+    await show(at(true, "Refused."));
+    focusLeaves();
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("whether the words come before or after the end of the request", async () => {
+    const show = await send();
+    await show(at(true, "Refused."));
+    expect(document.body).toHaveFocus();
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+
+    await show(at(true));
+    focusLeaves();
+    await show(at(false));
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("goes back to where it came from after a refusal that is cancelled", async () => {
+    const trigger = document.body.appendChild(document.createElement("button"));
+    trigger.focus();
+    const show = await send();
+    await show(at(false, "Refused."));
+    await show(<></>);
+    expect(trigger).toHaveFocus();
+    trigger.remove();
+  });
+});
+
+/**
  * E-283. `pending` turns true only some time after the press, as with a real
  * mutation. The failure's words arrive with the end of the request, or
  * (`wordsFirst`) some time before it. No act(): it would run React's late
