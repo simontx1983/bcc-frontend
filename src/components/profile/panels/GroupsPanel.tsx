@@ -159,7 +159,7 @@ function GroupRow({ item }: { item: UserGroupItem }) {
           {item.type_label}
         </div>
         <div
-          className="bcc-stencil text-bcc-text"
+          className="bcc-stencil break-words text-bcc-text"
           style={{ fontSize: "17px", letterSpacing: "0.02em", lineHeight: 1.1 }}
         >
           {/* Every kind has its page there, Halls included. */}

@@ -142,4 +142,13 @@ describe("delegator community on the profile Groups tab", () => {
     expect(screen.queryByRole("button", { name: /JOIN/i })).toBeNull();
     expect(screen.getByText("Sign in to join.")).toBeTruthy();
   });
+
+  // No layout here: the look at a real width was done in a browser.
+  it("a name that is one long word may break, so it can't run under the button", () => {
+    mount([{ ...row("validator", NOT_ELIGIBLE), name: "W".repeat(60) }]);
+
+    const name = screen.getByRole("link", { name: "W".repeat(60) }).parentElement;
+    expect(name).toHaveClass("break-words");
+    expect(name?.parentElement).toHaveClass("min-w-0");
+  });
 });
