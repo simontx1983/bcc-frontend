@@ -66,10 +66,10 @@ export function DisputeCallout({
   // After a dispute about the last open downvote the button is gone, and the
   // focus with it. The link to that dispute is what is left.
   const boxRef = useRef<HTMLDivElement>(null);
-  const buttonGone = opened !== null && entry.state === "blocked";
+  const blocked = entry.state === "blocked";
   useEffect(() => {
-    if (buttonGone) focusWhatIsLeft(Array.from(boxRef.current?.querySelectorAll("a") ?? []), null);
-  }, [buttonGone]);
+    if (blocked) focusWhatIsLeft(Array.from(boxRef.current?.querySelectorAll("a") ?? []), null);
+  }, [blocked]);
 
   return (
     <div ref={boxRef} className="flex flex-col">

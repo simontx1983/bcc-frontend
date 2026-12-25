@@ -41,6 +41,8 @@ const vote = (id: number, over: Partial<DisputableVote> = {}): DisputableVote =>
 });
 const votes = (from: number, count: number) => Array.from({ length: count }, (_, i) => vote(from - i));
 const rows = () => screen.queryAllByRole("radio");
+/** The row with the focus: not the page, which holds every row. */
+const focusedRow = () => (document.activeElement?.tagName === "LI" ? document.activeElement : null);
 const older = () => screen.queryByRole("button", { name: "Show older downvotes" });
 const WHY = "They never worked with me, and the review is about someone else.";
 
@@ -249,13 +251,14 @@ describe("the focus after Retry", () => {
   it("goes to the first downvote", async () => {
     (await pressRetry())(async () => [vote(3), vote(2)]);
     await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(document.activeElement).toHaveTextContent("Member 3");
+    expect(focusedRow()).toHaveTextContent("Member 3");
   });
 
   it("goes to the note when there is none", async () => {
     (await pressRetry())(async () => []);
     await screen.findByText("No downvotes to dispute.");
-    expect(document.activeElement).toHaveTextContent("No downvotes to dispute.");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toHaveTextContent(/^CLEAN SLATE/);
   });
 
   it("goes to Retry again when it fails again", async () => {
@@ -284,7 +287,7 @@ describe("the focus after Retry", () => {
     fail = false;
     press(retry());
     await waitFor(() => expect(rows()).toHaveLength(52));
-    expect(document.activeElement).toHaveTextContent("Member 50");
+    expect(focusedRow()).toHaveTextContent("Member 50");
   });
 
   it("stays in the reason when the member has gone on writing", async () => {
@@ -314,7 +317,7 @@ describe("more than fifty downvotes", () => {
     await waitFor(() => expect(rows()).toHaveLength(53));
     expect(api.votes.mock.calls.map((call) => call[1])).toEqual([1, 2]);
     expect(older()).toBeNull();
-    expect(document.activeElement).toHaveTextContent("Member 50");
+    expect(focusedRow()).toHaveTextContent("Member 50");
     expect(rows()[4]).toHaveAttribute("aria-checked", "true");
   });
 
@@ -325,7 +328,7 @@ describe("more than fifty downvotes", () => {
     fireEvent.click(older()!);
     await waitFor(() => expect(older()).toBeNull());
     expect(rows()).toHaveLength(50);
-    expect(document.activeElement).toHaveTextContent("Member 51");
+    expect(focusedRow()).toHaveTextContent("Member 51");
   });
 
   it("a page that fails keeps the rows and can be tried again", async () => {
