@@ -7,7 +7,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, type RenderResult } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -34,6 +34,7 @@ let waiting: Celebration | null | undefined;
 let consumeWorks: boolean;
 let reads: number;
 let qc: QueryClient;
+let view: RenderResult;
 let CelebrationGate: () => React.ReactNode;
 let BadgesProvider: (props: { children: React.ReactNode }) => React.ReactNode;
 
@@ -53,7 +54,7 @@ async function load(): Promise<void> {
   ({ CelebrationGate } = await import("@/components/celebration/CelebrationGate"));
   ({ BadgesProvider } = await import("@/hooks/useBadges"));
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(site());
+  view = render(site());
   await pass();
 }
 const site = () => (
@@ -205,6 +206,35 @@ describe("a celebration", () => {
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(window.localStorage.getItem("bcc.celebrations.shown::9002")).toBe('["c-1"]');
   });
+});
+
+describe("when the member changes without a page load", () => {
+  it.each([
+    ["somebody else signs in", "9002"],
+    ["the member signs out", null],
+  ])("%s: the celebration goes with the member it was for", async (_case, next) => {
+    await load();
+    waiting = null;
+    await poll();
+    session.id = next;
+    view.rerender(site());
+    await pass();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("a visitor doesn't get one that is still in memory", async () => {
+    await load();
+    session.id = null;
+    view.rerender(site());
+    await pass();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+it("remembers the last few only", async () => {
+  const { markCelebrationShown } = await import("@/lib/celebrations/shown");
+  for (const id of ["1", "2", "3", "4", "5", "6"]) markCelebrationShown("9001", id);
+  expect(window.localStorage.getItem(KEY)).toBe('["2","3","4","5","6"]');
 });
 
 describe("no celebration", () => {
