@@ -1699,7 +1699,7 @@ function CommentComposer({
           bcc_rate_limited: "Uploading too fast — wait a moment.",
           bcc_unauthorized: "Sign in to attach an image.",
         },
-        "Couldn't attach that image.",
+        "Couldn't attach that image. Try again.",
       );
       setMediaError(text);
       announce(text);
@@ -2152,7 +2152,7 @@ function commentPostErrorCopy(err: unknown): string {
       bcc_too_many_mentions: "Too many @-mentions in one comment.",
       bcc_invalid_mention_target: "One of your @-mentions can't receive notifications.",
     },
-    "Couldn't post the comment.",
+    "Couldn't post the comment. Try again.",
   );
 }
 
