@@ -464,9 +464,9 @@ describe("definite-ness, not a list of codes", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Couldn't save — Your password wasn't changed. Try again in a moment.",
     );
-    for (const box of document.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
-      expect(box.value).not.toBe("");
-    }
+    const card = screen.getByRole("heading", { name: /change password/i }).closest("section");
+    const typed = [...(card?.querySelectorAll<HTMLInputElement>('input[type="password"]') ?? [])];
+    expect(typed.map((box) => box.value)).toEqual(["old-password", "a-new-password-10", "a-new-password-10"]);
   });
 
   it("a 503 without our code stays indeterminate", async () => {
