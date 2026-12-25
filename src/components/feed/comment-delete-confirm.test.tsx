@@ -156,3 +156,61 @@ describe("CommentDrawer delete", () => {
     expect(within(dialog).getByRole("button", { name: "TRY AGAIN" })).toBeEnabled();
   });
 });
+
+describe("the focus after the question", () => {
+  const comment = (n: number): Comment => ({ ...COMMENT, id: `comment_${n}`, comment_id: `comment_${n}`, body: `words ${n}` }) as Comment;
+  const more = (n: number) =>
+    within(screen.getByText(`words ${n}`).closest("article")!).getByRole("button", { name: "More actions" });
+
+  /** Asks to delete comment `n` of `count`, inside the box the post page has around them. */
+  async function ask(n: number, count: number) {
+    api.listComments.mockResolvedValue({ items: Array.from({ length: count }, (_, i) => comment(i + 1)), next_cursor: null });
+    render(
+      <QueryClientProvider client={client}>
+        <div tabIndex={-1} role="region" aria-label="Comments"><CommentDrawer feedId="feed_1" isOpen /></div>
+        <input aria-label="Elsewhere" />
+      </QueryClientProvider>,
+    );
+    await screen.findByText(`words ${n}`);
+    fireEvent.click(more(n));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    return screen.getByRole("dialog", { name: "Delete this comment?" });
+  }
+  const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  it("refused, then cancelled: the comment's new button has it", async () => {
+    let refuse: (err: unknown) => void = () => {};
+    api.deleteComment.mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
+    const dialog = await ask(2, 3);
+    const before = more(2);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    // Taken away while it is sent, and put back with a new button.
+    await waitFor(() => expect(screen.queryByText("words 2")).toBeNull());
+    refuse(new BccApiError("bcc_unavailable", "raw", 503, null));
+    await within(dialog).findByRole("alert");
+    fireEvent.click(within(dialog).getByRole("button", { name: "CANCEL" }));
+    await closed();
+    expect(before.isConnected).toBe(false);
+    expect(more(2)).toHaveFocus();
+  });
+
+  it.each([
+    ["the next comment", 2, 3],
+    ["the one before it, after the last", 3, 2],
+  ])("deleted: it goes to %s", async (_name, n, left) => {
+    api.deleteComment.mockResolvedValue({ comment_id: `comment_${n}` });
+    const dialog = await ask(n, 3);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await closed();
+    expect(screen.queryByText(`words ${n}`)).toBeNull();
+    expect(more(left)).toHaveFocus();
+  });
+
+  it("deleted, and it was the only one: it goes to the comments' box", async () => {
+    api.deleteComment.mockResolvedValue({ comment_id: "comment_1" });
+    const dialog = await ask(1, 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await closed();
+    expect(screen.getByRole("region", { name: "Comments" })).toHaveFocus();
+  });
+});
