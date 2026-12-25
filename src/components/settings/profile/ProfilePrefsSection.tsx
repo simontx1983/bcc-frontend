@@ -3,10 +3,14 @@
 /**
  * ProfilePrefsSection — the Preferences sub-tab on /settings/profile.
  *
- * Three controls:
- *   - profile_visibility  — who can see your profile at all
- *   - post_visibility     — default audience for posts on your wall
- *   - hide_birthday_year  — toggle to hide year-of-birth
+ * Four controls:
+ *   - profile_visibility     — who can see your profile at all
+ *   - post_visibility        — who can post on it (has no effect yet)
+ *   - default_post_audience  — default audience for your own posts
+ *   - hide_from_search       — search, the directory and Google
+ *
+ * `hide_online` and `hide_birthday_year` have no control: no page shows an
+ * online dot or a birthday. The server still sends both.
  *
  * Local draft + single Save button. Mirrors the messages-prefs pattern
  * — no per-control auto-save; the Save button mutates whatever's dirty.
@@ -61,7 +65,7 @@ const PROFILE_VISIBILITY_OPTIONS: ReadonlyArray<{
   {
     value: "members",
     label: "Members only",
-    blurb: "Only signed-in community members can see your profile.",
+    blurb: "Only signed-in members can open your profile.",
   },
   // "friends" (level 30) is deliberately NOT offered: BCC has no friends
   // screen, so nobody can have PeepSo friends and the option would mean
@@ -70,7 +74,7 @@ const PROFILE_VISIBILITY_OPTIONS: ReadonlyArray<{
   {
     value: "private",
     label: "Only me",
-    blurb: "Only you. Site admins can still see it for moderation.",
+    blurb: "Only you. BCC staff can still see it for moderation.",
   },
 ];
 
@@ -104,19 +108,19 @@ const POST_VISIBILITY_OPTIONS: ReadonlyArray<{
   {
     value: "members",
     label: "Members",
-    blurb: "Any signed-in member can post on your wall.",
+    blurb: "Any signed-in member who can open your profile.",
   },
   {
     value: "private",
     label: "Only me",
-    blurb: "Lock your wall so only you can post on it.",
+    blurb: "Only you.",
   },
 ];
 
 /**
- * Audience options for the user's OWN wall posts (default-audience picker).
- * Different copy from PROFILE_VISIBILITY_OPTIONS because here we're
- * scoping audience for a specific post, not "who can see my profile".
+ * Audience options for the member's OWN posts on their profile. Who sees a
+ * post is the stricter of this and "who can see my profile", so the two
+ * wider options say so.
  */
 const DEFAULT_POST_AUDIENCE_OPTIONS: ReadonlyArray<{
   value: PostAudience;
@@ -126,17 +130,17 @@ const DEFAULT_POST_AUDIENCE_OPTIONS: ReadonlyArray<{
   {
     value: "public",
     label: "Public",
-    blurb: "Anyone can see your post — including signed-out visitors.",
+    blurb: "Anyone, including signed-out visitors, if your profile is public too.",
   },
   {
     value: "members",
     label: "Members only",
-    blurb: "Only signed-in community members see your post.",
+    blurb: "Only signed-in members, if your profile is open to them too.",
   },
   {
     value: "private",
     label: "Only me",
-    blurb: "Drafts and private notes — nobody else sees them.",
+    blurb: "Only you. BCC staff can still see it for moderation.",
   },
 ];
 
@@ -220,8 +224,6 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
     return (
       draft.profile_visibility !== initial.profile_visibility ||
       draft.post_visibility !== initial.post_visibility ||
-      draft.hide_birthday_year !== initial.hide_birthday_year ||
-      draft.hide_online !== initial.hide_online ||
       draft.hide_from_search !== initial.hide_from_search ||
       draft.default_post_audience !== initial.default_post_audience
     );
@@ -237,12 +239,6 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
     }
     if (draft.post_visibility !== initial.post_visibility) {
       patch.post_visibility = draft.post_visibility;
-    }
-    if (draft.hide_birthday_year !== initial.hide_birthday_year) {
-      patch.hide_birthday_year = draft.hide_birthday_year;
-    }
-    if (draft.hide_online !== initial.hide_online) {
-      patch.hide_online = draft.hide_online;
     }
     if (draft.hide_from_search !== initial.hide_from_search) {
       patch.hide_from_search = draft.hide_from_search;
@@ -273,7 +269,9 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
           WHO CAN SEE MY PROFILE
         </h3>
         <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-          Using anything other than Public may reduce the visibility and reach of your posts.
+          This also covers the posts on your profile, old ones too. Posts in a community follow that
+          community&apos;s rules. Your name, picture and standing still show elsewhere, like on your
+          comments and reviews. Link previews can take an hour or more to change.
         </p>
         <RadioGroup
           name="profile_visibility"
@@ -289,6 +287,9 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
         <h3 id="prefs-post-visibility-label" className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text">
           WHO CAN POST ON MY PROFILE
         </h3>
+        <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
+          This starts to work when members can post on each other&apos;s profiles.
+        </p>
         <RadioGroup
           name="post_visibility"
           labelledBy="prefs-post-visibility-label"
@@ -304,8 +305,10 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
           DEFAULT AUDIENCE FOR MY POSTS
         </h3>
         <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-          The audience picker on new wall posts starts on this. Posting with a different audience
-          updates the default to match — this is a sticky preference, not a hard lock.
+          Who sees new posts on your profile. Until you choose, it follows your profile. Older posts
+          don&apos;t change. Posts in a community follow that community&apos;s rules. Articles and
+          automatic posts follow the profile setting above. Reviews are always public on the page
+          you reviewed.
         </p>
         <RadioGroup
           name="default_post_audience"
@@ -320,30 +323,9 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
       <section className="bcc-panel p-5">
         <h3 className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text">DISCOVERY</h3>
         <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-          Stay readable but lower-profile. These don&apos;t affect who can see your content — just
-          where you appear.
+          This doesn&apos;t change who can open your profile, only where you show up.
         </p>
         <div className="mt-3 flex flex-col gap-3">
-          <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              checked={draft.hide_online}
-              onChange={(e) =>
-                setDraft({ ...draft, hide_online: e.target.checked })
-              }
-              disabled={busy}
-              className="mt-1 accent-bcc-accent"
-            />
-            <span>
-              <span className="bcc-mono block text-[11px] tracking-[0.14em] text-bcc-text">
-                Hide my online status
-              </span>
-              <span className="bcc-mono mt-1 block text-[10px] text-bcc-text-secondary">
-                Suppress the green dot on your profile and member widgets.
-              </span>
-            </span>
-          </label>
-
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
@@ -366,29 +348,6 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
             </span>
           </label>
         </div>
-      </section>
-
-      <section className="bcc-panel p-5">
-        <h3 className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text">BIRTHDAY</h3>
-        <label className="mt-2 flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={draft.hide_birthday_year}
-            onChange={(e) =>
-              setDraft({ ...draft, hide_birthday_year: e.target.checked })
-            }
-            disabled={busy}
-            className="mt-1 accent-bcc-accent"
-          />
-          <span>
-            <span className="bcc-mono block text-[11px] tracking-[0.14em] text-bcc-text">
-              Hide my birthday year
-            </span>
-            <span className="bcc-mono mt-1 block text-[10px] text-bcc-text-secondary">
-              Show only the day and month on your profile.
-            </span>
-          </span>
-        </label>
       </section>
 
       <div className="flex items-center justify-between gap-3">

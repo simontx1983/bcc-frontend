@@ -116,7 +116,7 @@ describe.each(WINDOWS)("the $name window", ({ title, question, fields, show }) =
     fireEvent.change(field(), { target: { value: "My words" } });
     field().focus();
     leave();
-    expect(ask()).toHaveTextContent("What you've written will be lost.");
+    expect(within(ask()!).getByText("What you've written will be lost.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "KEEP EDITING" }));
     expect(ask()).toBeNull();
     expect(field()).toHaveValue("My words");

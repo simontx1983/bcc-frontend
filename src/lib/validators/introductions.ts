@@ -1,7 +1,9 @@
 /**
- * Introductions for twenty validator pages, written by Blue Collar Crypto
- * from public records and approved by the project owner (2026-12-16; Cosmos
- * Spaces corrected 2026-12-25, after Osmosis raised its lowest commission).
+ * Introductions for forty validator pages, written by Blue Collar Crypto
+ * from public records and approved by the project owner. The first twenty
+ * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
+ * 2026-12-25, after Osmosis raised its lowest commission); the second
+ * twenty are in `introductions-2.ts` (2026-12-25).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -18,13 +20,15 @@
  */
 
 import { cardChainLabel } from "@/components/cards/card-face-stats";
+import type { IntroductionLinkRow } from "@/components/common/PageIntroduction";
 import { decodeSafely } from "@/lib/format";
 import type { LongQuestion } from "@/lib/long-page";
+import { VALIDATOR_INTRODUCTIONS_2 } from "@/lib/validators/introductions-2";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
-export const INTRODUCTION_BYLINE =
-  "Written by Blue Collar Crypto from public records, 16 December 2026. The operator didn't write or check it.";
+const byline = (written: string) =>
+  `Written by Blue Collar Crypto from public records, ${written}. The operator didn't write or check it.`;
 
 /**
  * Turn on when the "Lockouts and stake cuts" block is on the validator page.
@@ -32,17 +36,6 @@ export const INTRODUCTION_BYLINE =
  * sentences stop showing (they can then be deleted).
  */
 export const LOCKOUTS_BLOCK_IS_LIVE: boolean = false;
-
-export interface IntroductionLink {
-  readonly href: string;
-  readonly text: string;
-}
-
-export interface IntroductionLinkRow {
-  /** Words before the links. */
-  readonly lead?: string;
-  readonly links: readonly IntroductionLink[];
-}
 
 export interface IntroductionQuestion extends LongQuestion {
   /** Words only: `{commission}` is filled into the string. */
@@ -60,6 +53,8 @@ export interface ValidatorIntroductionEntry {
   readonly name: string;
   /** The name as the texts write it. */
   readonly shortName: string;
+  /** The day its facts were read, as the byline shows it. It moves only when every fact was read again. */
+  readonly written: string;
   readonly title: string;
   /**
    * Set only where every figure in the approved description is one the
@@ -82,7 +77,8 @@ export interface ValidatorIntroductionEntry {
   readonly noGroupOffer?: true;
 }
 
-export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
+/** The first twenty, all read on one day. */
+const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
   {
     path: "/v/polkachu-com-cosmos-qeemx8",
     operatorAddress: "cosmosvaloper1gp957czryfgyvxwn3tfnyy2f0t9g2p4pqeemx8",
@@ -116,7 +112,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     shortName: "polkachu.com",
     title: "polkachu.com: Osmosis validator commission and rank",
     paragraphs: [
-      { text: "This validator's commission is capped at 10%. If polkachu.com puts its rate up, the rise can't be more than one point in a day. You may know the operator as Polkachu. Its public address file lists this validator, the one ending in hpkatp." },
+      { text: "This validator's commission is capped at 10%. On 25 December 2026, that was also the lowest rate Osmosis allowed, so it couldn't go up or down. You may know the operator as Polkachu. Its public address file lists this validator, the one ending in hpkatp." },
     ],
     questions: [
       {
@@ -606,6 +602,11 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   },
 ];
 
+export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
+  ...FIRST.map((entry) => ({ ...entry, written: "16 December 2026" })),
+  ...VALIDATOR_INTRODUCTIONS_2,
+];
+
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
 
 /**
@@ -626,6 +627,7 @@ export interface IntroductionView {
   readonly paragraphs: readonly string[];
   readonly questions: readonly { readonly question: string; readonly answer: string }[];
   readonly links: readonly IntroductionLinkRow[];
+  readonly byline: string;
 }
 
 /** What this card's page shows, or null for no introduction at all. */
@@ -669,6 +671,7 @@ function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView
       return answer === null ? [] : [{ question: item.question, answer }];
     }),
     links: entry.links,
+    byline: byline(entry.written),
   };
 }
 
@@ -688,5 +691,6 @@ function inactive(entry: ValidatorIntroductionEntry, card: Card): IntroductionVi
     questions: [],
     // Its own text keeps the pointer to the validator its record names.
     links: own === undefined ? [] : entry.links,
+    byline: byline(entry.written),
   };
 }
