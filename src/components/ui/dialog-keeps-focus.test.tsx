@@ -72,6 +72,25 @@ describe("the focus after something was sent", () => {
     expect(button("Send")).toHaveFocus();
   });
 
+  it("also in a browser that takes the focus away before the window can see it there", async () => {
+    const { rerender } = render(<Form />);
+    button("Send").focus();
+    rerender(<Form sending />);
+    focusLeaves();
+    await settle();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(button("Close")).toHaveFocus();
+
+    rerender(<Form />);
+    button("Send").focus();
+    rerender(<Form sending />);
+    focusLeaves();
+    await settle();
+    rerender(<Form />);
+    await settle();
+    expect(button("Send")).toHaveFocus();
+  });
+
   it("goes back once: not again when the member has clicked beside it since", async () => {
     const show = await send();
     await show({});
@@ -109,7 +128,8 @@ describe("the focus after something was sent", () => {
     await show({ done: true });
     // Until then Tab stays in the window.
     expect(document.body).toHaveFocus();
-    fireEvent.keyDown(document.body, { key: "Tab" });
+    // Prevented, or the browser would go one further.
+    expect(fireEvent.keyDown(document.body, { key: "Tab" })).toBe(false);
     expect(button("Close")).toHaveFocus();
     focusLeaves();
     await later();
@@ -182,7 +202,7 @@ describe("the focus after something was sent", () => {
 
   it("backwards too: Shift+Tab goes to the last control that can be used", async () => {
     await send();
-    fireEvent.keyDown(document.body, { key: "Tab", shiftKey: true });
+    expect(fireEvent.keyDown(document.body, { key: "Tab", shiftKey: true })).toBe(false);
     expect(button("Other")).toHaveFocus();
   });
 
@@ -222,6 +242,23 @@ describe("the focus after something was sent", () => {
     expect(button("Yes")).toHaveFocus();
   });
 
+  it("a button that is disabled in the inner window is no business of the outer one", async () => {
+    const both = (sending: boolean, outer: boolean) => (
+      <Dialog title="Outer" onClose={() => {}}>
+        <button type="button" disabled={outer}>Outside</button>
+        <Dialog title="Inner" onClose={() => {}}><button type="button" disabled={sending}>Yes</button></Dialog>
+      </Dialog>
+    );
+    const { rerender } = render(both(false, false));
+    button("Yes").focus();
+    rerender(both(true, false));
+    await settle();
+    focusLeaves();
+    rerender(both(true, true));
+    await later();
+    expect(document.body).toHaveFocus();
+  });
+
   it("isn't moved when a control that didn't have it is disabled", async () => {
     const { rerender } = render(<Form />);
     focusLeaves();
@@ -233,7 +270,7 @@ describe("the focus after something was sent", () => {
   });
 });
 
-describe("a held Enter", () => {
+describe("a held key", () => {
   // jsdom makes no click from Enter; a browser makes none when this is
   // prevented. fireEvent answers false for a prevented event.
   const enter = (target: Element, repeat: boolean) => fireEvent.keyDown(target, { key: "Enter", repeat });
@@ -242,7 +279,15 @@ describe("a held Enter", () => {
     render(<Form />);
     expect(enter(button("Send"), true)).toBe(false);
     expect(enter(button("Send"), false)).toBe(true);
-    expect(fireEvent.keyDown(button("Send"), { key: " ", repeat: true })).toBe(true);
+  });
+
+  it("nor does a Space that was already held when the button got the focus back; a new press does", () => {
+    render(<Form />);
+    const space = (target: Element, repeat: boolean) => fireEvent.keyDown(target, { key: " ", repeat });
+    expect(space(button("Send"), true)).toBe(false);
+    expect(space(button("Send"), false)).toBe(true);
+    // In a field it is a space.
+    expect(space(screen.getByLabelText("Note"), true)).toBe(true);
   });
 
   it("doesn't send a form again from a field of one line, but makes new lines in a larger one", () => {
