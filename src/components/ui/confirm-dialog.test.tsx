@@ -262,7 +262,7 @@ describe("the keyboard's place after a refusal", () => {
     // false: the event was prevented.
     expect(fireEvent.keyDown(button("Try again"), { key: "Enter", repeat: true })).toBe(false);
     expect(fireEvent.keyDown(button("Try again"), { key: "Enter" })).toBe(true);
-    expect(fireEvent.keyDown(button("Try again"), { key: "Tab", repeat: true })).toBe(true);
+    expect(fireEvent.keyDown(button("Try again"), { key: " ", repeat: true })).toBe(true);
   });
 
   it("waits for the end of the request when the words come first", () => {
