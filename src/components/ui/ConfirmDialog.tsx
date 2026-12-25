@@ -12,8 +12,8 @@
  * shared one. `UnsavedChangesDialog` deliberately stays separate — it is
  * a two-mode navigation guard, not a destructive confirm.
  *
- * `Dialog` already supplies the portal, focus trap, focus return, scroll
- * lock, Escape handling and reduced-motion awareness. Nothing here
+ * `Dialog` already supplies the portal, focus trap, focus return, the
+ * focus after a refusal, scroll lock, Escape handling and reduced-motion awareness. Nothing here
  * duplicates any of that.
  *
  * ## Why the dialog stays open on failure
@@ -86,24 +86,6 @@ export function ConfirmDialog({
     if (failed && !pending) firedRef.current = false;
   }, [failed, pending]);
 
-  /**
-   * Both buttons are disabled while the request runs, and a browser takes
-   * the focus off a disabled button. After a refusal it was on the page, and
-   * the next Tab went behind the window. So it goes to the button that tries
-   * again, unless the member is already on another control: then what has the
-   * focus isn't an ancestor of this button. The words of the refusal may come
-   * before or after the end of the request.
-   */
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const wasSentRef = useRef(false);
-  useLayoutEffect(() => {
-    if (pending) wasSentRef.current = true;
-    if (pending || !failed || !wasSentRef.current) return;
-    wasSentRef.current = false;
-    const button = confirmRef.current;
-    if (button !== null && document.activeElement?.contains(button)) button.focus();
-  }, [failed, pending]);
-
   function handleConfirm() {
     if (pending || firedRef.current) return;
     firedRef.current = true;
@@ -153,14 +135,8 @@ export function ConfirmDialog({
           {cancelLabel}
         </button>
         <button
-          ref={confirmRef}
           type="button"
           onClick={handleConfirm}
-          // A held Enter presses the button again and again. With the focus
-          // back here after a refusal, each of those would send once more.
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && e.repeat) e.preventDefault();
-          }}
           disabled={pending}
           className="bcc-btn bcc-btn-sm border-2 border-safety/70 text-bcc-danger transition hover:bg-safety/10 disabled:cursor-wait disabled:opacity-50"
         >

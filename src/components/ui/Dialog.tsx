@@ -14,6 +14,8 @@
 //   • ESC closes (only Composer's copy had this)
 //   • focus trap — Tab/Shift+Tab cycle within the panel
 //   • focus return — restore focus to the trigger on close
+//   • focus kept — a control that is disabled while something is sent gets
+//     the focus back afterwards, and a held Enter doesn't press it again
 //   • body scroll lock while open
 //
 // Presentational only: no data, no fetch, no business logic.
@@ -225,6 +227,35 @@ export function Dialog({
     };
   }, [returnFocusTo]);
 
+  // A browser takes the focus off a control that gets disabled, for example
+  // "Send" while it sends, and doesn't give it back: the next Tab went to the
+  // page behind the window. So the control gets it back when it is enabled
+  // again, or the window does when the control is gone. Only if the focus was
+  // on it, and not once the member has moved to another control.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (panel === null) return;
+    let lost: Element | null = null;
+    const observer = new MutationObserver(() => {
+      const active = document.activeElement;
+      // Runs before the browser takes the focus away.
+      if (active !== null && panel.contains(active) && active.matches(":disabled")) lost = active;
+      if (lost === null || lost.matches(":disabled")) return;
+      const target = panel.contains(lost) ? lost : panel;
+      lost = null;
+      if (active !== target && active?.contains(target)) (target as HTMLElement).focus({ preventScroll: true });
+    });
+    const movedOn = (e: FocusEvent) => {
+      if (lost !== null && !(e.target as Node).contains(lost)) lost = null;
+    };
+    observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
+    document.addEventListener("focusin", movedOn);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("focusin", movedOn);
+    };
+  }, []);
+
   // Lock body scroll while the dialog is open.
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -279,6 +310,12 @@ export function Dialog({
       <div
         ref={panelRef}
         tabIndex={-1}
+        // A held Enter presses a button again and again. With the focus back
+        // on it after a refusal, each press would send once more. In a text
+        // field of several lines it is a new line.
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.repeat && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+        }}
         className={
           (bare
             ? "relative w-full outline-none "
