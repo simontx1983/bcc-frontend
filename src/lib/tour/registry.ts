@@ -97,7 +97,7 @@ const DISPUTES: TourDefinition = {
     {
       target: '[data-bcc-tour="disputes.room"]',
       title: "Disputes get a fair hearing.",
-      body: "When a page owner disputes a downvote, members vote on whether it was fair, and BCC staff confirm the result. The count stays hidden until staff have decided.",
+      body: "When a downvote is disputed, members vote on whether it was fair, and BCC staff confirm the result. The count stays hidden until staff have decided.",
       placement: "auto",
     },
   ],

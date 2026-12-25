@@ -4,11 +4,10 @@
  * Six read surfaces branched on the blanket `isError`, which TanStack also
  * sets when a refetch fails while the last success is still in `data`.
  * Each can refetch with rows on screen: GroupsPanel's join/leave, the
- * stance panel's join/stance writes and DisputeDetail's ballot cast/
- * withdraw all invalidate the very query the surface reads, and every read
+ * stance panel's join/stance writes and DisputeDetail's refused
+ * votes all invalidate the very query the surface reads, and every read
  * has a finite `staleTime`, so a tab revisit refetches on mount. One failure
- * replaced the rows — on DisputeDetail, the case file and its ballot
- * mid-vote — with an error.
+ * replaced the rows — on DisputeDetail, the dispute and its vote box — with an error.
  *
  * The rule (the #183 split, see ActivityPanel):
  *   isLoadingError                     → full failure state
@@ -25,6 +24,7 @@ import { BccApiError } from "@/lib/api/types";
 
 const refetch = {
   myDisputes: vi.fn(),
+  disputeVote: vi.fn(),
   userDisputes: vi.fn(),
   userGroups: vi.fn(),
   userReviews: vi.fn(),
@@ -57,8 +57,8 @@ const idleMutation = { mutate: vi.fn(), isPending: false, isError: false, error:
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useDisputes", () => ({
-  useMyDisputes: () => state.results.myDisputes,
-  useDisputeVote: () => ({ data: undefined, isPending: false, isError: false }),
+  useMyDisputes: () => state.results.myDisputes ?? { isPending: true },
+  useDisputeVote: () => state.results.disputeVote,
   useCastDisputeVote: () => idleMutation,
   useWithdrawDisputeVote: () => idleMutation,
 }));
@@ -92,6 +92,7 @@ vi.mock("next/navigation", () => ({
 
 import { DisputeDetail } from "@/components/disputes/DisputeDetail";
 import { MyDisputesList } from "@/components/disputes/MyDisputesList";
+import { openVote } from "@/components/disputes/test-fixtures";
 import { CollectionStancePanel } from "@/components/onchain/CollectionStancePanel";
 import { DisputesPanel } from "@/components/profile/panels/DisputesPanel";
 import { GroupsPanel } from "@/components/profile/panels/GroupsPanel";
@@ -204,10 +205,10 @@ const CASES: Case[] = [
   },
   {
     name: "DisputeDetail",
-    key: "myDisputes",
-    data: [DISPUTE],
+    key: "disputeVote",
+    data: openVote(),
     ui: () => <DisputeDetail id={41} />,
-    content: () => screen.queryByText(/slash that never happened/),
+    content: () => screen.queryByText(/happened on another validator/),
     retries: true,
   },
   {

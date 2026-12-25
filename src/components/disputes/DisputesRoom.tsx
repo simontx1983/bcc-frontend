@@ -3,17 +3,18 @@
 /**
  * DisputesRoom — /disputes top-level surface.
  *
- * Single queue since the Rank Phase 6 panel retirement: the viewer's
- * filed cases (<MyDisputesList>, the page-owner outbox). Each case
- * goes to an open community vote on the case detail surface, and staff
- * confirm its result — there is no assignment queue and no participation strip.
+ * Three lists, each loading and failing on its own request: the disputes the
+ * viewer may vote on and the ended votes they took part in
+ * (<OpenDisputesList>), and the disputes they filed (<MyDisputesList>). They
+ * read and vote on the dispute's page, and staff confirm the result.
  */
 
 import { MyDisputesList } from "@/components/disputes/MyDisputesList";
+import { OpenDisputesList, RoomSection } from "@/components/disputes/OpenDisputesList";
 
 export function DisputesRoom() {
   return (
-    <div className="mx-auto max-w-[1200px] px-7 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-5 pb-24 pt-12 sm:px-7">
       <div className="border-b border-dashed border-bcc-border pb-3">
         <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
           <span className="bcc-rail-dot" aria-hidden />
@@ -36,8 +37,11 @@ export function DisputesRoom() {
         </p>
       </header>
 
-      <div className="mt-10">
-        <MyDisputesList />
+      <div className="mt-10 flex flex-col gap-12">
+        <OpenDisputesList />
+        <RoomSection title="Cases you filed">
+          <MyDisputesList />
+        </RoomSection>
       </div>
     </div>
   );

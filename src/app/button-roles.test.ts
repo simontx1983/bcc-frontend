@@ -506,7 +506,6 @@ const HAND_ROLLED: Record<string, number> = {
   // Not actions: the line that shows the current choice, and the menu's choices.
   "src/components/composer/PostAudienceMenu.tsx": 2,
   "src/components/creator/NftPieceDetail.tsx": 1,
-  "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).

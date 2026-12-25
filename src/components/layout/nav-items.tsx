@@ -29,7 +29,7 @@ import { LEGAL_ROUTES } from "@/lib/legal/config";
  * groups, Articles = what members write, then the viewer's own Messages
  * and Watching. Moved, not removed:
  * Halls → Communities ▸ Halls, Directory + Validators → Explore, Mentors →
- * Members ▸ Mentors, Disputes → "My cases" in the You items.
+ * Members ▸ Mentors, Disputes → the You items.
  *
  * History: these lists were once duplicated in LeftSidebar and
  * MainOffcanvas, plus a dead `nav-config` copy whose consumers were never
@@ -136,7 +136,7 @@ export const YOU_ITEMS = [
   { id: "progression", label: "Standing",       href: "/me/progression",   Icon: TrendingUp },
   { id: "reliability", label: "My Reliability", href: "/me/reliability",   Icon: Activity },
   { id: "validator-teams", label: "Validator teams", href: "/me/validator-pages", Icon: Users },
-  { id: "cases",       label: "My cases",       href: "/disputes",         Icon: Scale },
+  { id: "cases",       label: "Disputes",       href: "/disputes",         Icon: Scale },
   { id: "settings",    label: "Settings",       href: "/u/me?tab=profile", Icon: Settings },
 ] as const;
 
@@ -156,9 +156,9 @@ export function youItemHref(item: YouItem, handle: string): Route {
 }
 
 /**
- * "N open" beside My cases. `count` comes from useOpenCaseCount, which is
- * already null unless the server sent a whole number above zero. Status,
- * not a call to act: the copy stays a bare count.
+ * "N open" beside Disputes: the ones the member filed. `count` comes from
+ * useOpenCaseCount, which is already null unless the server sent a whole
+ * number above zero. Status, not a call to act: the copy stays a bare count.
  */
 export function OpenCasesPill({ count }: { count: number | null }) {
   if (count === null) return null;

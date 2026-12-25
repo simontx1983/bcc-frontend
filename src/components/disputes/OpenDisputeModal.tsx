@@ -229,8 +229,12 @@ export function OpenDisputeModal({
               rows={5}
               maxLength={DISPUTE_REASON_MAX_LENGTH}
               placeholder="What's wrong with this downvote? Be specific — voters need facts, not feelings."
+              aria-describedby="dispute-reason-note"
               className="bcc-panel w-full resize-y border-bcc-input-border bg-bcc-input-bg p-3 font-serif text-bcc-text outline-none placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
             />
+            <p id="dispute-reason-note" className="mt-2 font-serif text-sm text-bcc-text-secondary">
+              Members who vote can read this and open your link. Don&apos;t name the person who gave the downvote.
+            </p>
             <div className="bcc-mono mt-1 flex items-center justify-between text-[10px] tracking-[0.18em]">
               <span
                 className={

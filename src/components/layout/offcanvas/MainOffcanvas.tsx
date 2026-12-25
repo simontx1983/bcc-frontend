@@ -61,7 +61,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
   // The same read carries the name. Until it is there, or for a member
   // without one, the @handle stands alone.
   const displayName = viewerProfile?.display_name?.trim() || session?.user?.name?.trim() || null;
-  // "N open" on My cases: the same /me/badges poll as the header's dot.
+  // "N open" on Disputes: the same /me/badges poll as the header's dot.
   const openCases = useOpenCaseCount();
   // The panel is always mounted, so ask only while it is open and signed in.
   const showValidatorTeams = useValidatorTeamsEntry(open && handle !== null);

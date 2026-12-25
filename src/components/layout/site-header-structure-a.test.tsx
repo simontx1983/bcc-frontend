@@ -4,10 +4,10 @@
  *   1. A guest sees BOTH Sign In and Sign Up, on phones as on desktop
  *      (Sign In used to be hidden on phones).
  *   2. Avatar menu order: My profile · Standing · My Reliability ·
- *      My cases · Settings · Show me around · (Admin group) · rule ·
+ *      Disputes · Settings · Show me around · (Admin group) · rule ·
  *      Theme · Sign Out. Theme opens the Theme panel.
  *   3. Open cases (GET /me/badges `disputes_open`): the avatar's dot, its
- *      accessible count, and the "N open" pill on My cases appear ONLY for
+ *      accessible count, and the "N open" pill on Disputes appear ONLY for
  *      a finite integer above zero. 0, null, absent, negative, fractional
  *      or a string shows nothing.
  *
@@ -184,7 +184,7 @@ describe("2. avatar menu", () => {
     render(<SiteHeader />);
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
-      "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Validator teams", "Disputes", "Settings",
       "Show me around", "Theme", "Sign Out",
     ]);
     const href = (name: string) => screen.getByRole("menuitem", { name }).getAttribute("href");
@@ -192,7 +192,7 @@ describe("2. avatar menu", () => {
     expect(href("Standing")).toBe("/me/progression");
     expect(href("My Reliability")).toBe("/me/reliability");
     expect(href("Validator teams")).toBe("/me/validator-pages");
-    expect(href("My cases")).toBe("/disputes");
+    expect(href("Disputes")).toBe("/disputes");
     expect(href("Settings")).toBe("/u/me?tab=profile");
 
     // The rule sits between Show me around and Theme.
@@ -211,7 +211,7 @@ describe("2. avatar menu", () => {
     render(<SiteHeader />);
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
-      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Disputes", "Settings",
       "Show me around", "Theme", "Sign Out",
     ]);
     expect(screen.queryByRole("menuitem", { name: "Validator teams" })).toBeNull();
@@ -229,7 +229,7 @@ describe("2. avatar menu", () => {
     render(<SiteHeader />);
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
-      "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Validator teams", "Disputes", "Settings",
       "Show me around", "Moderation", "Validators", "Halls", "Theme", "Sign Out",
     ]);
   });
@@ -248,7 +248,7 @@ describe("3. open cases: dot, count and pill", () => {
   it.each([
     [1, "User menu — 1 open case"],
     [3, "User menu — 3 open cases"],
-  ])("%s: a dot on the avatar, the count in its name, the pill on My cases", (count, name) => {
+  ])("%s: a dot on the avatar, the count in its name, the pill on Disputes", (count, name) => {
     state.badges = { messages_unread: 0, notifications_unread: 0, disputes_open: count };
     render(<SiteHeader />);
 
@@ -258,7 +258,7 @@ describe("3. open cases: dot, count and pill", () => {
     expect(dot.className).toContain("bg-safety");
 
     fireEvent.click(button);
-    const cases = screen.getByRole("menuitem", { name: `My cases ${count} open` });
+    const cases = screen.getByRole("menuitem", { name: `Disputes ${count} open` });
     expect(within(cases).getByTestId("open-cases-pill")).toHaveTextContent(`${count} open`);
   });
 
@@ -292,7 +292,7 @@ describe("3. open cases: dot, count and pill", () => {
     const button = screen.getByRole("button", { name: "User menu" });
     expect(screen.queryByTestId("avatar-open-cases-dot")).toBeNull();
     fireEvent.click(button);
-    expect(screen.getByRole("menuitem", { name: "My cases" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Disputes" })).toBeInTheDocument();
     expect(screen.queryByTestId("open-cases-pill")).toBeNull();
   }
 });

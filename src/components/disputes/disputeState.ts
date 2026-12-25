@@ -1,42 +1,54 @@
 /**
- * disputeState: what a dispute looks like to its owner. The one place that
- * reads `awaiting_staff` and `downvote_gone`, so that the list and the case
- * can't disagree.
- *
- * A backend that doesn't send them yet leaves the plain status: a missing
- * field is never read as "waiting" or "closed".
+ * What a dispute looks like to its reader. The one place that reads
+ * `awaiting_staff`, `downvote_gone` and `outcome`, so that the lists and the
+ * dispute's page can't disagree.
  */
 
-import type { Dispute, DisputeStatus, DisputeVoteViewerState } from "@/lib/api/types";
+import { parseServerTime } from "@/lib/format";
+import type { Dispute, DisputeStatus, DisputeVoteOutcome, DisputeVoteViewerState, EndedDisputeItem } from "@/lib/api/types";
 
 /**
  * - `awaiting_staff`: voting has ended, BCC staff haven't decided yet. The
  *   status still reads `reviewing`.
  * - `closed`: the downvote was already gone when the decision was carried
  *   out. Nothing was removed or kept, whatever the status says.
+ * - `ended`: voting has ended, and this reader gets no result, or it couldn't
+ *   be read.
  */
-export type DisputeState = DisputeStatus | "awaiting_staff" | "closed";
+export type DisputeState = DisputeStatus | "awaiting_staff" | "closed" | "ended";
 
-/** The outcome on the vote read, as the status the list will have. */
-const DECIDED = {
+const DECIDED: Record<DisputeVoteOutcome, DisputeStatus> = {
   upheld: "accepted",
   rejected: "rejected",
   inconclusive: "timeout_no_quorum",
-} as const;
+};
 
-export function disputeState(dispute: Dispute, vote?: DisputeVoteViewerState): DisputeState {
-  // Two reads, up to half a minute apart, and each can fail on its own:
-  // either may be the only one to know. `downvote_gone` comes with the
-  // decision, so it also outranks a list that still says "reviewing".
-  if (dispute.downvote_gone === true || vote?.downvote_gone === true) return "closed";
-  if (dispute.status === "reviewing") {
-    const waiting = dispute.awaiting_staff === true || vote?.awaiting_staff === true;
-    if (waiting) return "awaiting_staff";
-    // An outcome is only sent once it is final: the list was read before
-    // the decision, the vote after it.
-    return vote?.outcome != null ? DECIDED[vote.outcome] : "reviewing";
+/** A dispute in the list its owner filed. */
+export function disputeState(dispute: Dispute): DisputeState {
+  if (dispute.downvote_gone === true) return "closed";
+  return dispute.status === "reviewing" && dispute.awaiting_staff === true ? "awaiting_staff" : dispute.status;
+}
+
+/** An ended vote the reader took part in. */
+export function endedState(item: EndedDisputeItem): DisputeState {
+  if (item.downvote_gone) return "closed";
+  if (item.awaiting_staff) return "awaiting_staff";
+  return item.outcome === null ? "dismissed" : DECIDED[item.outcome];
+}
+
+const OVER: ReadonlySet<string | null> = new Set(["dispute_resolved", "poll_closed"]);
+
+/** One dispute, read with its vote. */
+export function voteState(vote: DisputeVoteViewerState): DisputeState {
+  if (vote.status === "open") {
+    // The vote closes a little after its last moment, but takes no votes then.
+    const over = OVER.has(vote.viewer.can_vote.reason_code) || parseServerTime(vote.expires_at) <= Date.now();
+    return over ? "ended" : "reviewing";
   }
-  return dispute.status;
+  if (vote.awaiting_staff === true) return "awaiting_staff";
+  if (vote.downvote_gone === true) return "closed";
+  if (vote.outcome === undefined) return "ended";
+  return vote.outcome === null ? "dismissed" : DECIDED[vote.outcome];
 }
 
 /** Still undecided: voting, or waiting for staff. */

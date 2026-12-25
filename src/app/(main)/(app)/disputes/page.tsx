@@ -3,9 +3,9 @@
  *
  * Server-component shell wrapping the client <DisputesRoom>.
  * Unauthenticated viewers get redirected to /login with /disputes as
- * the callback. The case list lives in the client component because
- * it runs live queries against /disputes/mine; ballots are cast on the
- * per-case detail surface (/disputes/[id]).
+ * the callback. The lists live in the client component because they run
+ * live queries against /disputes/open and /disputes/mine; votes are cast on
+ * the dispute's own page (/disputes/[id]).
  */
 
 import type { Metadata } from "next";

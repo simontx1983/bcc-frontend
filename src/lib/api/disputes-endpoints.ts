@@ -12,9 +12,10 @@
  *
  *   COMMUNITY VOTE flow (eligible members)
  *   ──────────────────────────────────────
+ *   - GET    /bcc/v1/disputes/open          → the dispute room's two lists
  *   - POST   /bcc/v1/disputes/:id/vote      → cast (or change) a ballot
  *   - DELETE /bcc/v1/disputes/:id/vote      → withdraw the active ballot
- *   - GET    /bcc/v1/disputes/:id/vote      → the viewer's C10-safe state
+ *   - GET    /bcc/v1/disputes/:id/vote      → the dispute and the viewer's own vote
  *
  * The historical /users/:handle/disputes read endpoint is wrapped in
  * user-activity-endpoints.ts as `getUserDisputes` — it powers the
@@ -49,8 +50,9 @@
  *     tier_required | party_to_dispute | party_check_unavailable |
  *     fraud_blocked
  *   - bcc_dispute_vote_recast_exhausted → 409; change/withdraw budget spent
- *   - bcc_dispute_vote_cooldown         → 429; 24h post-withdraw cooldown
- *   - bcc_dispute_vote_not_found        → 404; dispute or ballot missing
+ *   - bcc_dispute_vote_cooldown         → 429; 24h since the last action on this vote
+ *   - bcc_dispute_vote_not_found        → 404; no such dispute, not for this
+ *                                          viewer, or no ballot to take back
  *   - bcc_dispute_vote_closed           → 410; dispute resolved / poll closed
  *   - rate_limited                      → 10s mutation throttle
  */
@@ -60,6 +62,7 @@ import type {
   CastDisputeVoteRequest,
   DisputableVote,
   Dispute,
+  DisputeRoomResponse,
   DisputeVoteViewerState,
   OpenDisputeRequest,
   OpenDisputeResponse,
@@ -118,6 +121,22 @@ export function getMyDisputes(signal?: AbortSignal): Promise<Dispute[]> {
 }
 
 /**
+ * GET /bcc/v1/disputes/open — the open disputes the viewer may vote on, the
+ * ones that end first on top, and (without a cursor) the last ended votes they
+ * took part in.
+ */
+export function getDisputeRoom(
+  cursor: string | null,
+  signal?: AbortSignal,
+): Promise<DisputeRoomResponse> {
+  const query = cursor !== null ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return bccFetchAsClient<DisputeRoomResponse>(`disputes/open${query}`, {
+    method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
+/**
  * POST /bcc/v1/disputes/:id/vote — cast a ballot, or change it when the
  * viewer already has an active one (same-choice re-submit is an
  * idempotent no-op). Returns the refreshed viewer state; while the vote
@@ -138,9 +157,9 @@ export function castDisputeVote(
 }
 
 /**
- * DELETE /bcc/v1/disputes/:id/vote — withdraw the active ballot. The
- * engine enforces a 24h cooldown before re-entry, and re-entry consumes
- * recast budget. Returns the refreshed viewer state.
+ * DELETE /bcc/v1/disputes/:id/vote — withdraw the active ballot, from 24h
+ * after the last action on it. Voting again is possible at once and uses one
+ * of the two changes. Returns the refreshed viewer state.
  */
 export function withdrawDisputeVote(
   disputeId: number,
@@ -154,15 +173,9 @@ export function withdrawDisputeVote(
 }
 
 /**
- * GET /bcc/v1/disputes/:id/vote — the viewer's C10-safe vote state.
- * Open: status + windows + own-ballot facts ONLY (no tallies). Closed:
- * adds closed_at + awaiting_staff, and once staff have decided the outcome,
- * the counted tally and downvote_gone.
- *
- * OLD-BACKEND TOLERANCE: production may still run the panel-era backend
- * where this route 404s. Callers (useDisputeVote) must treat any error
- * as "no viewer state" and render nothing — never fabricate ballot or
- * tally data client-side.
+ * GET /bcc/v1/disputes/:id/vote — one dispute as this viewer may see it:
+ * its text (`case`), their own vote and, once staff have decided, the result.
+ * No tallies while the vote is open.
  */
 export function getDisputeVote(
   disputeId: number,

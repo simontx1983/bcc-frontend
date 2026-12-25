@@ -14,42 +14,56 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CaseBody } from "@/components/disputes/CaseBody";
-import type { Dispute } from "@/lib/api/types";
+import type { DisputeCase } from "@/lib/api/types";
 
-const dispute = (evidence_url: string): Dispute => ({
-  id: 1,
-  vote_id: 2,
-  page_id: 3,
-  page_title: "Atlas",
-  voter_name: "voter",
-  reporter_name: "reporter",
+const text = (evidence_url: string | null): DisputeCase => ({
+  page: { kind: "validator", title: "Atlas", url: "/v/atlas" },
   reason: "The downvote cites the wrong epoch.",
   evidence_url,
-  status: "reviewing",
-  created_at: "2026-11-10T12:00:00Z",
-  resolved_at: null,
+  filed_at: "2026-11-10T12:00:00Z",
+  downvote: { text: "Missed an epoch." },
 });
 
 afterEach(cleanup);
 
 describe("CaseBody — evidence link scheme allowlist", () => {
   it("an https evidence URL is a link", () => {
-    render(<CaseBody dispute={dispute("https://example.com/proof")} state="reviewing" />);
+    render(<CaseBody text={text("https://example.com/proof")} />);
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "https://example.com/proof");
   });
 
   for (const bad of ["javascript:alert(1)", "data:text/html,<b>x</b>", "vbscript:msgbox(1)"]) {
     it(`"${bad.split(":")[0]}:" is shown as text, never as a link`, () => {
-      render(<CaseBody dispute={dispute(bad)} state="reviewing" />);
+      render(<CaseBody text={text(bad)} />);
       expect(screen.queryByRole("link")).toBeNull();
       expect(screen.getByText((t) => t.includes(bad))).toBeInTheDocument();
     });
   }
 
-  it("no evidence still says NO EXHIBIT FILED", () => {
-    render(<CaseBody dispute={dispute("")} state="reviewing" />);
-    expect(screen.getByText("NO EXHIBIT FILED")).toBeInTheDocument();
+  it.each([
+    ["https://example.com/proof", "example.com"],
+    ["http://sub.example.com:8080/a?u=https://bluecollarcrypto.io", "sub.example.com"],
+    ["https://bluecollarcrypto.io@example.com/", "example.com"],
+    ["//example.com/proof", "example.com"],
+    ["https://bücher.example/", "xn--bcher-kva.example"],
+  ])("%s: names the website it opens", (url, site) => {
+    render(<CaseBody text={text(url)} />);
+    expect(screen.getByRole("link").nextElementSibling).toHaveTextContent(new RegExp(`^This opens ${site}\\.$`));
+  });
+
+  it.each(["/v/atlas", "proof", "mailto:proof@example.com", `${window.location.origin}/v/atlas`])(
+    "%s: no other website, so no line about one",
+    (url) => {
+      render(<CaseBody text={text(url)} />);
+      expect(screen.getByRole("link")).toHaveAttribute("href", url);
+      expect(screen.queryByText(/This opens/)).toBeNull();
+    },
+  );
+
+  it("no evidence says that no link was added", () => {
+    render(<CaseBody text={text(null)} />);
+    expect(screen.getByText("No link was added.")).toBeInTheDocument();
   });
 });
 

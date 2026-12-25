@@ -10,8 +10,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Dispute } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatRelativeTime, formatShortDate, parseServerTime, serverTimeToIso } from "@/lib/format";
 
-import { CaseBody } from "./CaseBody";
-import { formatAbsoluteUTC, formatRelativeUTC } from "./caseFileFormat";
+import { CaseHeader } from "./CaseHeader";
+import { formatDayUTC, formatRelativeUTC } from "./caseFileFormat";
 import { MyDisputesList } from "./MyDisputesList";
 
 const dispute: Dispute = {
@@ -50,15 +50,15 @@ describe("the times on a dispute", () => {
     expect(screen.getByText(/FILED 3H AGO/)).toHaveTextContent("CLOSED 2H AGO");
   });
 
-  it("the case file shows both in UTC, and the hour after midnight as 00", () => {
-    render(<CaseBody dispute={dispute} state="accepted" />);
-    expect(screen.getByText("DEC 22, 23:00 UTC")).toBeInTheDocument();
-    expect(screen.getByText("DEC 23, 00:05 UTC")).toBeInTheDocument();
+  it("the dispute's page shows the days in UTC, with the year when it isn't this one", () => {
+    const page = { kind: null, title: "Atlas", url: null };
+    render(<CaseHeader id={1} page={page} state="accepted" dates={{ filed: "2025-12-31T23:00:00Z", ended: dispute.resolved_at }} />);
+    expect(screen.getByText("FILED DEC 31, 2025 · VOTING ENDED DEC 23")).toBeInTheDocument();
   });
 
   it.each(["2026-12-23 00:05:00", "2026-12-23T00:05:00Z"])("reads %s as the same moment everywhere", (at) => {
     expect(parseServerTime(at)).toBe(Date.UTC(2026, 11, 23, 0, 5));
-    expect(formatAbsoluteUTC(at)).toBe("DEC 23, 00:05 UTC");
+    expect(formatDayUTC(at)).toBe("DEC 23");
     expect(formatRelativeUTC(at)).toBe("2H AGO");
     expect(formatRelativeTime(at)).toBe("2h");
     expect(formatAbsoluteDateTime(at)).toBe(new Date(Date.UTC(2026, 11, 23, 0, 5)).toLocaleString(undefined, {
@@ -77,7 +77,7 @@ describe("the times on a dispute", () => {
   );
 
   it("an unreadable time is a dash on a dispute and nothing elsewhere", () => {
-    expect([formatRelativeUTC("soon"), formatAbsoluteUTC("")]).toEqual(["—", "—"]);
+    expect([formatRelativeUTC("soon"), formatDayUTC("")]).toEqual(["—", "—"]);
     expect([formatRelativeTime("soon"), formatAbsoluteDateTime("")]).toEqual(["", ""]);
   });
 });

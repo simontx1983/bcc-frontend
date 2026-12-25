@@ -289,8 +289,7 @@ describe("former phosphor consumers moved to owning semantics", () => {
 const VERIFIED_TEXT_CHIPS: readonly string[] = [
   "src/components/cards/CardFrontFace.tsx",
   "src/components/communities/HallsTabPanel.tsx",
-  "src/components/disputes/CaseHeader.tsx",
-  "src/components/disputes/MyDisputesList.tsx",
+  "src/components/disputes/StatusBadge.tsx",
   "src/components/groups/GroupMembershipStrip.tsx",
   "src/components/identity/AuthorBadge.tsx",
   "src/components/identity/AuthorVouchButton.tsx",
@@ -303,9 +302,9 @@ const VERIFIED_TEXT_CHIPS: readonly string[] = [
 ];
 
 describe("verified text is never composited over a verified tint", () => {
-  it("the enumeration covers all ten chips", () => {
-    expect(VERIFIED_TEXT_CHIPS).toHaveLength(10);
-    expect(new Set(VERIFIED_TEXT_CHIPS).size).toBe(10);
+  it("the enumeration covers all nine chips", () => {
+    expect(VERIFIED_TEXT_CHIPS).toHaveLength(9);
+    expect(new Set(VERIFIED_TEXT_CHIPS).size).toBe(9);
   });
 
   for (const file of VERIFIED_TEXT_CHIPS) {
@@ -458,11 +457,6 @@ describe("verified text is never composited over a verified tint", () => {
       why: "the ★ PRIMARY badge is verified text with no fill, inside a .bcc-panel card; surface-hover fills the other membership badge",
       verified: 1,
       ground: 1,
-    },
-    "components/disputes/CaseHeader.tsx": {
-      why: "the ACCEPTED pill and the ACCEPTED verdict stamp are verified text with no fill; surface-hover fills the VOTE OPEN, WAITING FOR STAFF, NO DECISION and CLOSED pills, whose text is --bcc-text / secondary",
-      verified: 2,
-      ground: 4,
     },
     "components/groups/GroupMembershipStrip.tsx": {
       why: "the MEMBER pill is verified text with no fill, on the .bcc-panel surface; surface-hover fills the GUEST and NOT A MEMBER pills",
