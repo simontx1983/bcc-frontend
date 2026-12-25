@@ -1,6 +1,7 @@
 /**
  * Introductions for twenty validator pages, written by Blue Collar Crypto
- * from public records and approved by the project owner (2026-12-16).
+ * from public records and approved by the project owner (2026-12-16; Cosmos
+ * Spaces corrected 2026-12-25, after Osmosis raised its lowest commission).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -312,13 +313,13 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
     shortName: "Cosmos Spaces",
     title: "Cosmos Spaces: Osmosis validator commission and rank",
     paragraphs: [
-      { text: "Cosmos Spaces charges 5% commission on Osmosis, and under today's rules that can't change. The chain doesn't allow less than 5%, and this validator's own ceiling is 5%. The team started out hosting audio chats on Twitter, and its website lists this validator, which ends in 2gvyaa." },
+      { text: "Cosmos Spaces charged 10% commission on Osmosis when we checked on 25 December 2026. It couldn't go lower or higher: 10% was the least the chain allowed, and also this validator's own ceiling. The team started out hosting audio chats on Twitter, and its website lists this validator, which ends in 2gvyaa." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 13 February 2025.",
     questions: [
       {
-        question: "Could Cosmos Spaces ever charge more than 5% on Osmosis?",
-        answer: "Not with this validator, unless the chain changes its rules. Its daily limit is five points, but a rate that's already at its ceiling has nowhere to go.",
+        question: "Could Cosmos Spaces ever charge more than 10% on Osmosis?",
+        answer: "Only if the chain changes its rules. That happened in December 2026: the lowest rate on Osmosis went from 5% to 10%, and this validator's ceiling went up with it.",
       },
     ],
     links: [
