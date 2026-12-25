@@ -32,9 +32,9 @@ export default function PrivacyPage() {
           <li><strong>Account information</strong> — email address, chosen handle, display name, and a securely hashed password (we never store passwords in plain text).</li>
           <li><strong>Wallet and on-chain information</strong> — blockchain wallet addresses you link (verified by a signature), and the public on-chain holdings, tokens, NFT, and validator activity associated with them. We use it for features such as holder communities and trust signals. Section 5 explains what others can see.</li>
           <li><strong>Profile and activity</strong> — content you create (posts, comments, media), reactions, attestations, reviews, disputes, group memberships, and trust/reputation signals derived from your activity.</li>
-          <li><strong>Device and technical information</strong> — IP address (stored only in hashed form for security), browser and device characteristics, and a device fingerprint used for fraud and multiple-account detection (see section 4).</li>
+          <li><strong>Device and technical information</strong> — IP address (section 9 says where we keep it), browser and device characteristics, and a device fingerprint used for fraud and multiple-account detection (see section 4).</li>
           <li><strong>Usage information</strong> — pages viewed, actions taken, timestamps, and request metadata, used to operate and secure the Service.</li>
-          <li><strong>Communications</strong> — messages you send us and, where applicable, notification and email preferences.</li>
+          <li><strong>Communications</strong> — private messages between you and other members, messages you send us and, where applicable, notification and email preferences.</li>
           <li><strong>Authentication data from single sign-on</strong> — if you sign in with Google, X or GitHub, we receive basic profile information (such as your email and identifier) from that provider.</li>
         </LegalUL>
       </LegalSection>
@@ -89,7 +89,9 @@ export default function PrivacyPage() {
           Being in a community for NFT holders, or for people who stake with a
           validator, shows that you hold or stake at least the minimum it asks
           for. Other members can see that you are in it, and everyone can if
-          you make a public post there.
+          you make a public post there. You can hide these communities on your
+          profile under Edit About. You still appear in each community&rsquo;s
+          own member list.
         </LegalP>
         <LegalP>
           Anyone who can open your profile can see that you have verified
@@ -116,7 +118,19 @@ export default function PrivacyPage() {
           We do not sell your personal information. We share it only with:
         </LegalP>
         <LegalUL>
-          <li><strong>Service providers / processors</strong> that help us run the Service, including cloud hosting and deployment, error and performance monitoring, blockchain RPC and data providers (used to read public on-chain data), single sign-on providers, media providers, email delivery, and product analytics (PostHog, only if you allow analytics — see section 14). These providers process data on our behalf under contractual safeguards.</li>
+          <li><strong>Service providers / processors</strong> that help us run the Service, including cloud hosting and deployment, error and performance monitoring, blockchain RPC and data providers (used to read public on-chain data, for which they receive the wallet addresses you link), single sign-on providers, media providers, email delivery, and product analytics (PostHog, only if you allow analytics — see section 14). These providers process data on our behalf under contractual safeguards.</li>
+          <li>
+            <strong>Other services the site uses.</strong>
+            <div className="mt-2">
+              <LegalUL>
+                <li><strong>GIPHY:</strong> when you open the GIF picker or see a GIF, your browser asks GIPHY directly, so GIPHY receives your IP address and what you search for in the picker.</li>
+                <li><strong>Cloudflare:</strong> if you are shown a bot check when you sign in, Cloudflare receives your IP address and the result of the check.</li>
+                <li><strong>Have I Been Pwned:</strong> when you choose a password, we look it up in a list of leaked passwords. We send only the first five characters of a scrambled form of it, never the password.</li>
+                <li>NFT and other pictures can also load straight from the servers that host them, which then receive your IP address.</li>
+                <li><strong>Push services:</strong> if you turn on push notifications, they reach you through your browser maker&rsquo;s service (such as Google, Apple, Mozilla or Microsoft).</li>
+              </LegalUL>
+            </div>
+          </li>
           <li><strong>Legal and safety</strong> — where required by law, legal process, or to protect the rights, safety, and integrity of the Service and its users.</li>
           <li><strong>Business transfers</strong> — in connection with a merger, acquisition, financing, or sale of assets, subject to this policy.</li>
         </LegalUL>
@@ -142,13 +156,25 @@ export default function PrivacyPage() {
           so that nobody else can use them. Note that public on-chain data
           cannot be deleted from the blockchain by us.
         </LegalP>
+        <LegalP>
+          <strong>IP addresses.</strong> We keep your full IP address in our
+          security log, with actions such as changing your password or linking a
+          wallet, to protect accounts and look into abuse. We keep it with each
+          review you give a page, to notice when many reviews come from one
+          place. It is also stored with each post, comment and private message
+          you write. Many emails about your account&rsquo;s security include the
+          address the request came from. The companies that host our site or
+          receive our error reports see it when your browser connects to them,
+          and may keep it in their own logs. The device check described in
+          section 4 keeps only a keyed hash of it.
+        </LegalP>
       </LegalSection>
 
       <LegalSection n={10} heading="Security">
         <LegalP>
           We use technical and organizational measures to protect information,
-          including password hashing, hashed IP storage, signed authentication
-          tokens, access controls, rate limiting, and audit logging. No method of
+          including password hashing, signed authentication tokens, access
+          controls, rate limiting, and audit logging. No method of
           transmission or storage is completely secure, and we cannot guarantee
           absolute security. You are responsible for safeguarding your
           credentials and wallet keys.
@@ -246,6 +272,15 @@ export default function PrivacyPage() {
           operating system and country. Devices are told apart by an identifier
           that resets every day. Vercel states that these measurements are not
           tied to your identity or IP address.
+        </LegalP>
+        <LegalP>
+          <strong>Error reports.</strong> Sentry tells us when something on the
+          site breaks, and measures the speed of a sample of page loads. It runs
+          whether or not you allow product analytics. In the reports our site
+          sends, we take your handle out of page addresses, leave out cookies
+          and what you send in forms, and do not record your screen. If a page
+          loads something we did not expect, your browser can also report that
+          to Sentry itself, with the address of the page.
         </LegalP>
         <div id="analytics-choice" className={`mt-4 ${ANCHOR_CLASS}`}>
           <AnalyticsConsentControl />

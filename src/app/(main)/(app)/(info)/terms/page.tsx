@@ -95,7 +95,7 @@ export default function TermsPage() {
         <LegalUL>
           <li>Blockchain networks are public and outside our control. Wallet addresses you link, and the on-chain holdings and activity associated with them, are publicly visible on their networks. We do not show other members the wallet addresses you link, or their balances or holdings. The exception is claiming a validator page: it publicly ties your account to that validator, and so to the validator&rsquo;s public address and its own stake. Being in a community for NFT holders or delegators shows that you hold or stake at least its minimum. Our Privacy Policy has the details.</li>
           <li>On-chain transactions are generally irreversible. We are not responsible for losses arising from your use of wallets, smart contracts, bridges, marketplaces, validators, or any blockchain network.</li>
-          <li>Displayed on-chain data (balances, holdings, validator information) is sourced from third-party providers and public networks and may be delayed, incomplete, or inaccurate.</li>
+          <li>On-chain data shown to you (such as your own balances and holdings, and validator information) is sourced from third-party providers and public networks and may be delayed, incomplete, or inaccurate.</li>
         </LegalUL>
       </LegalSection>
 

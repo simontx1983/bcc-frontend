@@ -99,9 +99,9 @@ describe("the trade name on the other legal surfaces", () => {
   it("every document's header line names the operator with its trade name", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
-      [TermsPage, "2 December 2026"],
-      [PrivacyPage, "24 December 2026"],
-      [CookiesPage, "17 December 2026"],
+      [TermsPage, "25 December 2026"],
+      [PrivacyPage, "25 December 2026"],
+      [CookiesPage, "25 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
       const header = [...container.querySelectorAll("header p")].map((p) => p.textContent);
@@ -178,6 +178,78 @@ describe("the measurements named on the Privacy page", () => {
     const read = section14();
     expect(read).toContain("Vercel Web Analytics.");
     expect(read).toContain("Vercel Speed Insights.");
+  });
+});
+
+describe("what the site keeps and passes on (approved 2026-12-25)", () => {
+  const text = (ui: React.ReactElement, selector: string) => {
+    const { container } = render(ui);
+    const read = (container.querySelector(selector)?.textContent ?? "").replace(/\s+/g, " ").trim();
+    cleanup();
+    return read;
+  };
+
+  it("section 9 says where the IP address is kept, and no section says it is only hashed", () => {
+    const { container } = render(<PrivacyPage />);
+    const paragraphs = [...container.querySelectorAll("section#s9 p")].map((p) => (p.textContent ?? "").replace(/\s+/g, " "));
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[1]).toBe(
+      "IP addresses. We keep your full IP address in our security log, with actions such as changing your password or linking a wallet, to protect accounts and look into abuse. " +
+        "We keep it with each review you give a page, to notice when many reviews come from one place. " +
+        "It is also stored with each post, comment and private message you write. " +
+        "Many emails about your account’s security include the address the request came from. " +
+        "The companies that host our site or receive our error reports see it when your browser connects to them, and may keep it in their own logs. " +
+        "The device check described in section 4 keeps only a keyed hash of it.",
+    );
+    cleanup();
+    expect(text(<PrivacyPage />, "section#s2")).toContain("IP address (section 9 says where we keep it), browser and device characteristics");
+    expect(text(<PrivacyPage />, "section#s10")).toContain("including password hashing, signed authentication tokens, access controls");
+    expect(text(<PrivacyPage />, "div")).not.toMatch(/only in hashed form|hashed IP storage/);
+  });
+
+  it("section 2 names private messages", () => {
+    expect(text(<PrivacyPage />, "section#s2")).toContain(
+      "Communications — private messages between you and other members, messages you send us and, where applicable, notification and email preferences.",
+    );
+  });
+
+  it("section 5 says how to hide a community, and what that leaves", () => {
+    expect(text(<PrivacyPage />, "section#s5")).toContain(
+      "everyone can if you make a public post there. You can hide these communities on your profile under Edit About. You still appear in each community’s own member list.",
+    );
+  });
+
+  it("section 7 names the other services and what each receives", () => {
+    const read = text(<PrivacyPage />, "section#s7");
+    for (const sentence of [
+      "blockchain RPC and data providers (used to read public on-chain data, for which they receive the wallet addresses you link)",
+      "Other services the site uses.",
+      "GIPHY: when you open the GIF picker or see a GIF, your browser asks GIPHY directly, so GIPHY receives your IP address and what you search for in the picker.",
+      "Cloudflare: if you are shown a bot check when you sign in, Cloudflare receives your IP address and the result of the check.",
+      "Have I Been Pwned: when you choose a password, we look it up in a list of leaked passwords. We send only the first five characters of a scrambled form of it, never the password.",
+      "NFT and other pictures can also load straight from the servers that host them, which then receive your IP address.",
+      "Push services: if you turn on push notifications, they reach you through your browser maker’s service (such as Google, Apple, Mozilla or Microsoft).",
+    ]) {
+      expect(read).toContain(sentence);
+    }
+  });
+
+  it("section 14 explains the error reports", () => {
+    expect(text(<PrivacyPage />, "section#s14")).toContain(
+      "Error reports. Sentry tells us when something on the site breaks, and measures the speed of a sample of page loads. It runs whether or not you allow product analytics. " +
+        "In the reports our site sends, we take your handle out of page addresses, leave out cookies and what you send in forms, and do not record your screen. " +
+        "If a page loads something we did not expect, your browser can also report that to Sentry itself, with the address of the page.",
+    );
+  });
+
+  it("the Terms say whose balances are shown, and the Cookie Policy names every draft", () => {
+    expect(text(<TermsPage />, "section#s5")).toContain(
+      "On-chain data shown to you (such as your own balances and holdings, and validator information) is sourced from third-party providers",
+    );
+    const cookies = text(<CookiesPage />, "div");
+    expect(cookies).toContain(
+      "Temporarily saves long-form drafts, and changes to your About page or a validator page's introduction, so you don't lose them.",
+    );
   });
 });
 
