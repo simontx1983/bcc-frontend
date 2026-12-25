@@ -39,6 +39,7 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  DISPUTABLE_VOTES_PER_PAGE,
   castDisputeVote,
   getDisputableVotes,
   getDisputeRoom,
@@ -72,16 +73,20 @@ const DISPUTE_VOTE_QUERY_KEY_ROOT = ["disputes", "vote"] as const;
  * as a noisy console message.
  *
  * Stable for 60s — votes don't change often, and the picker is a
- * short-lived modal surface.
+ * short-lived modal surface. By page number, so a vote can slip from one page
+ * to the next while the picker is open: show the rows through dedupeById.
  */
 export function useDisputableVotes(
   pageId: number,
   options: { enabled?: boolean } = {},
 ) {
   const enabled = (options.enabled ?? true) && pageId > 0;
-  return useQuery<DisputableVote[], BccApiError>({
+  return useInfiniteQuery<DisputableVote[], BccApiError, InfiniteData<DisputableVote[]>, QueryKey, number>({
     queryKey: [...DISPUTABLE_VOTES_QUERY_KEY_ROOT, pageId],
-    queryFn: ({ signal }) => getDisputableVotes(pageId, signal),
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) => getDisputableVotes(pageId, pageParam, signal),
+    getNextPageParam: (lastPage, _pages, page) =>
+      lastPage.length >= DISPUTABLE_VOTES_PER_PAGE ? page + 1 : undefined,
     enabled,
     staleTime: 60_000,
   });

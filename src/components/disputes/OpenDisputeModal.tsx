@@ -5,10 +5,10 @@
  *
  * Triggered from <DisputeCallout> on /v/[slug], /p/[slug], /c/[slug]
  * when the viewer is the page owner (server gate via card.permissions.
- * can_open_dispute). Two-step modal:
+ * can_open_dispute), and on a member's own profile for a review of them.
+ * Two-step modal:
  *
- *   1. Pick — list disputable downvotes on this page (server returns
- *             upvotes too for context; UI disables them with copy).
+ *   1. Pick — list the downvotes, newest first, older ones on request.
  *   2. Reason — textarea (20..1000 chars) + optional evidence URL.
  *
  * On success: invalidate the disputable-votes query (the row drops off
@@ -28,7 +28,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { Dialog } from "@/components/ui/Dialog";
@@ -43,6 +43,7 @@ import { USER_DISPUTES_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeCode } from "@/lib/api/errors";
+import { dedupeById } from "@/lib/pagination";
 import {
   DISPUTE_REASON_MAX_LENGTH,
   DISPUTE_REASON_MIN_LENGTH,
@@ -51,7 +52,8 @@ import {
 
 interface OpenDisputeModalProps {
   pageId: number;
-  pageName: string;
+  /** Null: about a review of the member themself. */
+  pageName: string | null;
   onClose: () => void;
 }
 
@@ -71,9 +73,24 @@ export function OpenDisputeModal({
   const [evidenceUrl, setEvidenceUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const downvotes = (votesQuery.data ?? []).filter(
+  const downvotes = dedupeById(votesQuery.data?.pages.flat() ?? []).filter(
     (v) => v.vote_type === "downvote",
   );
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError } = votesQuery;
+  const failed = votesQuery.isError && !isFetchNextPageError && downvotes.length === 0;
+
+  // "Show older downvotes" can go away when it has worked, so the focus goes
+  // to the first row it brought, or to the last row when there was none.
+  const listRef = useRef<HTMLUListElement>(null);
+  const shownBefore = useRef<number | null>(null);
+  const pageCount = votesQuery.data?.pages.length ?? 0;
+  useEffect(() => {
+    if (shownBefore.current === null) return;
+    const rows = listRef.current?.children;
+    const row = rows?.[Math.min(shownBefore.current, rows.length - 1)];
+    shownBefore.current = null;
+    if (row instanceof HTMLElement) row.focus();
+  }, [pageCount]);
   const disputableDownvotes = downvotes.filter((v) => !v.already_disputed);
 
   const reasonTrimmed = reason.trim();
@@ -124,14 +141,14 @@ export function OpenDisputeModal({
 
   return (
     <Dialog
-      title={`Open a dispute on ${pageName}`}
+      title={pageName === null ? "Open a dispute about a review of you" : `Open a dispute on ${pageName}`}
       onClose={requestClose}
       closeDisabled={submit.isPending}
     >
       <header className="mb-5">
         <p className="bcc-mono text-bcc-text-safety">OPEN A DISPUTE //</p>
         <h3 className="bcc-stencil mt-1 text-3xl text-bcc-text">
-          {pageName}
+          {pageName ?? "A review of you"}
         </h3>
         <p className="mt-2 max-w-prose font-serif text-bcc-text-secondary">
           Flag a downvote you believe is invalid. Members vote on whether it
@@ -146,37 +163,27 @@ export function OpenDisputeModal({
         </div>
       )}
 
-      {votesQuery.isError && (
+      {failed && (
         <div className="bcc-panel p-6">
-          <LoadFailure
-            /* §γ — copy is keyed on err.code; never render err.message. */
-            message={humanizeCode(
-              votesQuery.error,
-              {
-                bcc_unauthorized: "Sign in to see these votes.",
-                bcc_rate_limited: "Loading too fast — give it a moment and try again.",
-                bcc_unavailable: "Votes are temporarily unavailable. Try again shortly.",
-              },
-              "Couldn't load votes for this page. Try again in a moment.",
-            )}
-            onRetry={() => void votesQuery.refetch()}
-          />
+          <LoadFailure message={votesErrorCopy(votesQuery.error)} onRetry={() => void votesQuery.refetch()} />
         </div>
       )}
 
-      {votesQuery.isSuccess && downvotes.length === 0 && (
+      {votesQuery.isSuccess && downvotes.length === 0 && !hasNextPage && (
         <div className="bcc-panel p-6 text-center">
           <p className="bcc-mono mb-2 text-bcc-text-secondary">CLEAN SLATE</p>
           <h4 className="bcc-stencil text-2xl text-bcc-text">
             No downvotes to dispute.
           </h4>
           <p className="mt-2 font-serif italic text-bcc-text-secondary">
-            Only downvotes are disputable. Your page hasn&apos;t taken any.
+            {pageName === null
+              ? "Only downvotes can be disputed. You haven't had any."
+              : "Only downvotes are disputable. Your page hasn't taken any."}
           </p>
         </div>
       )}
 
-      {votesQuery.isSuccess && downvotes.length > 0 && (
+      {votesQuery.data !== undefined && (downvotes.length > 0 || hasNextPage) && (
         <form
           onSubmit={(e) => {
             void handleSubmit(e);
@@ -188,12 +195,13 @@ export function OpenDisputeModal({
               PICK THE DOWNVOTE //
             </legend>
             <ul
+              ref={listRef}
               className="flex flex-col gap-2"
               role="radiogroup"
               aria-label="Downvotes you can dispute"
             >
               {downvotes.map((vote) => (
-                <li key={vote.id}>
+                <li key={vote.id} tabIndex={-1}>
                   <VoteOption
                     vote={vote}
                     selected={selectedVote?.id === vote.id}
@@ -205,9 +213,30 @@ export function OpenDisputeModal({
                 </li>
               ))}
             </ul>
-            {disputableDownvotes.length === 0 && (
+            {isFetchNextPageError && (
+              <LoadFailure
+                message={votesErrorCopy(votesQuery.error)}
+                onRetry={() => void votesQuery.fetchNextPage()}
+              />
+            )}
+            {hasNextPage && !isFetchNextPageError && (
+              <button
+                type="button"
+                disabled={isFetchingNextPage}
+                onClick={() => {
+                  shownBefore.current = downvotes.length;
+                  void votesQuery.fetchNextPage();
+                }}
+                className={`${BUTTON_ROLE.quiet} mt-1 self-center`}
+              >
+                {isFetchingNextPage ? "Loading…" : "Show older downvotes"}
+              </button>
+            )}
+            {disputableDownvotes.length === 0 && !hasNextPage && (
               <p className="bcc-mono mt-1 text-bcc-text-secondary">
-                Every downvote on this page already has an active dispute.
+                {pageName === null
+                  ? "Every downvote on a review of you already has an open dispute."
+                  : "Every downvote on this page already has an active dispute."}
               </p>
             )}
           </fieldset>
@@ -373,16 +402,29 @@ function VoteOption({
 // translates the rest to action-oriented copy.
 // ─────────────────────────────────────────────────────────────────────
 
+function votesErrorCopy(err: unknown): string {
+  // §γ — copy is keyed on err.code; never render err.message.
+  return humanizeCode(
+    err,
+    {
+      bcc_unauthorized: "Sign in to see these votes.",
+      bcc_rate_limited: "Loading too fast — give it a moment and try again.",
+      bcc_unavailable: "Votes are temporarily unavailable. Try again shortly.",
+    },
+    "Couldn't load the votes. Try again in a moment.",
+  );
+}
+
 function humanizeError(err: unknown): string {
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in first.",
-      not_page_owner: "Only the page owner can open disputes.",
+      not_page_owner: "You can only dispute a downvote on your own page or your own profile.",
       upvote_not_disputable: "Only downvotes can be disputed.",
       already_disputed: "This vote already has an active dispute.",
       dispute_limit_reached:
-        "This page has hit its dispute limit. Wait for an existing dispute to resolve.",
+        "This page or profile has reached its dispute limit. Please try again later.",
       reporter_limit_reached:
         "You have too many open disputes. Wait for one to resolve before filing another.",
       vote_no_longer_active:

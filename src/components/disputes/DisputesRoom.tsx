@@ -31,9 +31,9 @@ export function DisputesRoom() {
           Cases on, cases out.
         </h1>
         <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
-          A page owner can dispute a downvote. Members then vote on whether
-          it was fair, and BCC staff confirm the result. The count stays
-          hidden until staff have decided.
+          You can dispute a downvote on your page or on a review of you.
+          Members then vote on whether it was fair, and BCC staff confirm the
+          result. The count stays hidden until staff have decided.
         </p>
       </header>
 

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * DisputeCallout — owner-only "Open a Dispute" CTA on entity profiles.
+ * DisputeCallout — owner-only "Open a Dispute" CTA on entity profiles, and
+ * on a member's own profile (MemberDisputeNote).
  *
  * Sibling to <ClaimCallout> + <ReviewCallout> in IdentityBlock. Only
  * mounts when `card.permissions.can_open_dispute === true`, which the
@@ -32,7 +33,8 @@ const OpenDisputeModal = dynamic(
 
 interface DisputeCalloutProps {
   pageId: number;
-  pageName: string;
+  /** Null: about a review of the member themself. */
+  pageName: string | null;
   /** Server-resolved gate. Render-only when true. */
   canDispute: boolean;
 }
@@ -53,7 +55,7 @@ export function DisputeCallout({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title={`Open a dispute against a downvote on ${pageName}.`}
+        title={`Open a dispute against a downvote on ${pageName ?? "a review of you"}.`}
         className={BUTTON_ROLE.secondary}
       >
         OPEN A DISPUTE

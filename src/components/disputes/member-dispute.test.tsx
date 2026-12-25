@@ -1,0 +1,161 @@
+/**
+ * A member disputes a downvote on a review of themself, from their own
+ * profile, in the window a page's owner uses. Downvotes come fifty at a time.
+ */
+
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BccApiError, type Card, type DisputableVote } from "@/lib/api/types";
+
+import { show } from "./test-fixtures";
+
+const api = vi.hoisted(() => ({ votes: vi.fn(), open: vi.fn() }));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
+vi.mock("@/lib/api/disputes-endpoints", async (original) => ({
+  ...(await original<Record<string, unknown>>()), getDisputableVotes: api.votes, openDispute: api.open,
+}));
+const { MemberDisputeNote } = await import("./MemberDisputeNote");
+const { OpenDisputeModal } = await import("./OpenDisputeModal");
+
+const card = (allowed: boolean, over: object = {}) =>
+  ({
+    id: 42, review_target_id: 9042,
+    permissions: { can_open_dispute: { allowed, unlock_hint: null, reason_code: allowed ? null : "no_contestable_downvote" } },
+    ...over,
+  }) as unknown as Card;
+const vote = (id: number, over: Partial<DisputableVote> = {}): DisputableVote => ({
+  id, voter_name: `Member ${id}`, vote_type: "downvote", weight: 1, reason: "", date: null, already_disputed: false, ...over,
+});
+const votes = (from: number, count: number) => Array.from({ length: count }, (_, i) => vote(from - i));
+const rows = () => screen.queryAllByRole("radio");
+const older = () => screen.queryByRole("button", { name: "Show older downvotes" });
+const WHY = "They never worked with me, and the review is about someone else.";
+
+beforeEach(() => {
+  api.votes.mockReset().mockResolvedValue([vote(3)]);
+  api.open.mockReset().mockResolvedValue({ dispute_id: 1, message: "ok" });
+});
+afterEach(cleanup);
+
+describe("above the reviews of you", () => {
+  it("opens the window for your reviews, and sends the dispute", async () => {
+    show(<MemberDisputeNote card={card(true)} />);
+    const note = screen.getByRole("region", { name: "Dispute a downvote" });
+    expect(note).toHaveTextContent("It counts as a downvote, and you can dispute it.");
+    const button = within(note).getByRole("button", { name: "OPEN A DISPUTE" });
+    expect(button).toHaveAttribute("title", "Open a dispute against a downvote on a review of you.");
+    fireEvent.click(button);
+
+    const dialog = await screen.findByRole("dialog", { name: "Open a dispute about a review of you" });
+    fireEvent.click(await within(dialog).findByRole("radio"));
+    // The number the reviews are kept under, not the card's own.
+    expect(api.votes.mock.calls[0]?.slice(0, 2)).toEqual([9042, 1]);
+    fireEvent.change(within(dialog).getByLabelText(/YOUR REASON/), { target: { value: WHY } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "OPEN DISPUTE" }));
+    await waitFor(() => expect(api.open).toHaveBeenCalledWith({ vote_id: 3, reason: WHY }));
+  });
+
+  it.each([
+    ["there is no downvote to dispute", card(false)],
+    ["the server doesn't say which number the reviews have", card(true, { review_target_id: undefined })],
+    ["the server says nothing about disputes", card(true, { permissions: {} })],
+  ])("shows nothing when %s", (_case, theCard) => {
+    show(<MemberDisputeNote card={theCard} />);
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+const open = (pageName: string | null = null) => show(<OpenDisputeModal pageId={9042} pageName={pageName} onClose={() => {}} />);
+
+describe("the window's words", () => {
+  it.each([
+    [null, "You haven't had any.", "Every downvote on a review of you already has an open dispute."],
+    ["Atlas", "Your page hasn't taken any.", "Every downvote on this page already has an active dispute."],
+  ])("for %s: nothing to dispute, and all disputed already", async (pageName, none, all) => {
+    api.votes.mockResolvedValue([]);
+    open(pageName);
+    expect(await screen.findByText(none, { exact: false })).toBeInTheDocument();
+    cleanup();
+    api.votes.mockResolvedValue([vote(3, { already_disputed: true })]);
+    open(pageName);
+    expect(await screen.findByText(all)).toBeInTheDocument();
+  });
+
+  it("a list that couldn't be read never says that there are none", async () => {
+    api.votes.mockRejectedValue(new BccApiError("bcc_db_down", "x", 503, null));
+    open();
+    expect(await screen.findByText("Couldn't load the votes. Try again in a moment.")).toBeInTheDocument();
+    expect(screen.queryByText(/haven't had any|No downvotes/)).toBeNull();
+    api.votes.mockResolvedValue([vote(3)]);
+    fireEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
+    expect(await screen.findByRole("radio")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["not_page_owner", 403, "You can only dispute a downvote on your own page or your own profile."],
+    ["dispute_limit_reached", 429, "This page or profile has reached its dispute limit. Please try again later."],
+  ])("a refusal (%s) is told in the window, and the text stays", async (code, status, words) => {
+    api.open.mockRejectedValue(new BccApiError(code, "x", status, null));
+    open();
+    fireEvent.click(await screen.findByRole("radio"));
+    fireEvent.change(screen.getByLabelText(/YOUR REASON/), { target: { value: WHY } });
+    fireEvent.click(screen.getByRole("button", { name: "OPEN DISPUTE" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    expect(screen.getByLabelText(/YOUR REASON/)).toHaveValue(WHY);
+  });
+});
+
+describe("more than fifty downvotes", () => {
+  it("brings the older ones on request, each once, and moves the focus to the first new one", async () => {
+    // One slipped from the first page to the second while the window was open.
+    api.votes.mockImplementation(async (_id, page) => (page === 1 ? votes(100, 50) : [vote(51), ...votes(50, 3)]));
+    open();
+    await waitFor(() => expect(rows()).toHaveLength(50));
+    fireEvent.click(rows()[4]!);
+    fireEvent.click(older()!);
+    await waitFor(() => expect(rows()).toHaveLength(53));
+    expect(api.votes.mock.calls.map((call) => call[1])).toEqual([1, 2]);
+    expect(older()).toBeNull();
+    expect(document.activeElement).toHaveTextContent("Member 50");
+    expect(rows()[4]).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("an empty last page only takes the button away", async () => {
+    api.votes.mockImplementation(async (_id, page) => (page === 1 ? votes(100, 50) : []));
+    open();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    fireEvent.click(older()!);
+    await waitFor(() => expect(older()).toBeNull());
+    expect(rows()).toHaveLength(50);
+    expect(document.activeElement).toHaveTextContent("Member 51");
+  });
+
+  it("a page that fails keeps the rows and can be tried again", async () => {
+    let fail = true;
+    api.votes.mockImplementation(async (_id, page) => {
+      if (page === 1) return votes(100, 50);
+      if (fail) throw new BccApiError("bcc_db_down", "x", 503, null);
+      return votes(50, 2);
+    });
+    open();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    fireEvent.click(older()!);
+    expect(await screen.findByText("Couldn't load the votes. Try again in a moment.")).toBeInTheDocument();
+    expect(rows()).toHaveLength(50);
+    expect(older()).toBeNull();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
+    await waitFor(() => expect(rows()).toHaveLength(52));
+  });
+
+  it("doesn't say that all are disputed while there are older ones", async () => {
+    api.votes.mockResolvedValue(votes(100, 50).map((row) => ({ ...row, already_disputed: true })));
+    open();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    expect(screen.queryByText(/^Every downvote/)).toBeNull();
+  });
+});
