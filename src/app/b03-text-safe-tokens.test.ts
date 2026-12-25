@@ -356,6 +356,8 @@ describe("search: a readable initial, and a marked keyboard-active option", () =
     for (const file of ["src/components/search/GlobalSearch.tsx", "src/components/admin/validators/AdminUserPicker.tsx"]) {
       expect(read(file), file).toContain('"bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"');
     }
+    // A page inside an open name: its own bar takes the color.
+    expect(read("src/components/search/GlobalSearch.tsx")).toContain('"border-[var(--bcc-accent-indicator)] bg-bcc-surface-active"');
   });
 
   it("the bar clears 3:1 on the active fill in both themes and both accents; the fill alone did not", () => {

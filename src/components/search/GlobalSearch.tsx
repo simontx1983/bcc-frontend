@@ -878,8 +878,9 @@ function OptionRow({ id, active, onActivate, onHover, inName = false, describedB
         // other rows, so a 3px --bcc-accent-indicator bar marks it (>= 3:1 on
         // the fill in both themes and accents, as the nav's active bar).
         (active
-          ? "bg-bcc-surface-active " +
-            (inName ? "border-[var(--bcc-accent-indicator)]" : "shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]")
+          ? inName
+            ? "border-[var(--bcc-accent-indicator)] bg-bcc-surface-active"
+            : "bg-bcc-surface-active shadow-[inset_3px_0_0_var(--bcc-accent-indicator)]"
           : "bg-bcc-surface-raised hover:bg-bcc-surface-hover" + (inName ? " border-bcc-border" : ""))
       }
     >
