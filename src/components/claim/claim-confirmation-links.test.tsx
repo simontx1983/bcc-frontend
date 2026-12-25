@@ -7,7 +7,8 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as KeplrModule from "@/lib/wallet/keplr";
@@ -106,6 +107,39 @@ describe("claim confirmation — what's next", () => {
     // It closes the window: you are still on the validator's page.
     fireEvent.click(screen.getByRole("button", { name: "BACK TO THE PAGE" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  /** The page around it, with the button that opens the window. */
+  function Page() {
+    const [open, setOpen] = useState(false);
+    return (
+      <main id="main" tabIndex={-1}>
+        <button type="button" onClick={() => setOpen(true)}>CLAIM THIS PAGE</button>
+        {open && <ClaimFlow pageId={7} pageName="Atlas Validator" target={TARGET} onClose={() => setOpen(false)} />}
+      </main>
+    );
+  }
+  function openPage(): HTMLElement {
+    render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
+    const claim = screen.getByRole("button", { name: "CLAIM THIS PAGE" });
+    claim.focus();
+    fireEvent.click(claim);
+    return claim;
+  }
+
+  it("closed after the claim, the focus is on the page: the claim button is about to go", async () => {
+    openPage();
+    fireEvent.click(await toSignStep());
+    fireEvent.click(await screen.findByRole("button", { name: "BACK TO THE PAGE" }));
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+  });
+
+  it("closed without a claim, it is back on the claim button", async () => {
+    const claim = openPage();
+    await toSignStep();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(claim).toHaveFocus();
   });
 
   it.each([["none passed", {}], ["null", { viewerHandle: null }]])(

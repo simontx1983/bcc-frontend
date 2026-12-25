@@ -329,10 +329,16 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
     // pending refreshes too.
     if (pending && !stuck) return;
     runRef.current += 1;
-    if (step.kind === "confirmation" || landedRef.current || pending) {
+    const claimed = step.kind === "confirmation" || landedRef.current;
+    if (claimed || pending) {
       router.refresh();
     }
     onClose();
+    if (claimed) {
+      // The window gives the focus back to the claim button, which the
+      // refresh takes off the page. After that, so in a new task.
+      setTimeout(() => document.getElementById("main")?.focus({ preventScroll: true }), 0);
+    }
   };
 
   return (

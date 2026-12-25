@@ -48,6 +48,7 @@ vi.mock("@/hooks/useGiphyIntegration", () => ({
 }));
 
 const { CommentDrawer } = await import("@/components/feed/CommentDrawer");
+const { Dialog } = await import("@/components/ui/Dialog");
 
 const COMMENT: Comment = {
   id: "comment_1",
@@ -163,13 +164,16 @@ describe("the focus after the question", () => {
     within(screen.getByText(`words ${n}`).closest("article")!).getByRole("button", { name: "More actions" });
 
   /** Asks to delete comment `n` of `count`, inside the box the post page has around them. */
-  async function ask(n: number, count?: number) {
+  async function ask(n: number, count?: number, inViewer = false) {
     if (count !== undefined) {
       api.listComments.mockResolvedValue({ items: Array.from({ length: count }, (_, i) => comment(i + 1)), next_cursor: null });
     }
+    const comments = <CommentDrawer feedId="feed_1" isOpen />;
     render(
       <QueryClientProvider client={client}>
-        <div tabIndex={-1} role="region" aria-label="Comments"><CommentDrawer feedId="feed_1" isOpen /></div>
+        {inViewer
+          ? <Dialog title="Photo" onClose={() => {}}>{comments}</Dialog>
+          : <div tabIndex={-1} role="region" aria-label="Comments">{comments}</div>}
         <input aria-label="Elsewhere" />
       </QueryClientProvider>,
     );
@@ -229,5 +233,18 @@ describe("the focus after the question", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
     await closed();
     expect(screen.getByRole("region", { name: "Comments" })).toHaveFocus();
+  });
+
+  // The photo viewer is a window itself and stays open.
+  it.each([
+    ["the next comment", 2],
+    ["the viewer, when it was the only one", 1],
+  ])("deleted inside the photo viewer: it goes to %s", async (_name, count) => {
+    api.deleteComment.mockResolvedValue({ comment_id: "comment_1" });
+    const dialog = await ask(1, count, true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete this comment?" })).toBeNull());
+    const viewer = screen.getByRole("dialog", { name: "Photo" });
+    expect(count === 2 ? more(2) : viewer.firstElementChild).toHaveFocus();
   });
 });
