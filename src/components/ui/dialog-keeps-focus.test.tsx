@@ -251,12 +251,16 @@ describe("the focus after something was sent", () => {
     );
     const { rerender } = render(both(false, false));
     button("Yes").focus();
-    rerender(both(true, false));
+    // Something changes in the outer window before the focus is gone, and after.
+    rerender(both(true, true));
     await settle();
     focusLeaves();
-    rerender(both(true, true));
+    rerender(both(true, false));
     await later();
     expect(document.body).toHaveFocus();
+    rerender(both(false, false));
+    await settle();
+    expect(button("Yes")).toHaveFocus();
   });
 
   it("isn't moved when a control that didn't have it is disabled", async () => {
