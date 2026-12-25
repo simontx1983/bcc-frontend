@@ -12,6 +12,8 @@
  * matches", anything else a real Retry.
  */
 
+import type { Route } from "next";
+import Link from "next/link";
 import { useId, useState } from "react";
 
 import { AdminField } from "@/components/admin/validators/AdminField";
@@ -88,6 +90,16 @@ function PageHeader({ data }: { data: AdminValidatorPageRelationships }) {
           <span className="bcc-mono">#{data.page.page_id}</span>
         </AdminField>
       </dl>
+      {/* A new tab: the link form below holds what staff already typed. */}
+      <Link
+        href={`/v/${data.page.slug}` as Route}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-[44px] items-center self-start font-serif text-bcc-text underline underline-offset-2"
+      >
+        See the public page
+        <span className="sr-only"> (opens in a new tab)</span>
+      </Link>
     </section>
   );
 }

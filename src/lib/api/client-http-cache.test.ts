@@ -1,7 +1,7 @@
 /**
- * The optional `cache` setting of the API client. Home's three tabs ask the
- * server every time (`no-store`); every other call sends exactly what it
- * sent before the setting existed.
+ * The optional `cache` setting of the API client. Home's three tabs and a
+ * member's own posts ask the server every time (`no-store`); every other call
+ * sends exactly what it sent before the setting existed.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ vi.mock("next-auth/react", () => ({ getSession: async () => session.value }));
 
 import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import { getFeed, getHotFeed, getTagFeed } from "@/lib/api/feed-endpoints";
+import { getUserActivity } from "@/lib/api/user-activity-endpoints";
 
 const fetchMock = vi.fn();
 const init = () => fetchMock.mock.calls[0]?.[1] as RequestInit;
@@ -58,15 +59,21 @@ describe("a call without the setting", () => {
   it.each([
     ["the Hot feed", () => getHotFeed()],
     ["a tag feed", () => getTagFeed("welding")],
+    ["somebody else's profile", () => getUserActivity("bo")],
   ])("%s does not set it", async (_name, read) => {
     await read();
     expect(init()).not.toHaveProperty("cache");
   });
 });
 
-describe("Home's tabs", () => {
-  it.each(["for_you", "following", "signals"] as const)("%s asks the server, not the browser's own copy", async (scope) => {
-    await getFeed(scope);
+describe("the lists that show the viewer's own new post", () => {
+  it.each([
+    ["Home, For You,", () => getFeed("for_you")],
+    ["Home, Following,", () => getFeed("following")],
+    ["Home, Signals,", () => getFeed("signals")],
+    ["the viewer's own profile", () => getUserActivity("ada", {}, undefined, true)],
+  ])("%s asks the server, not the browser's own copy", async (_name, read) => {
+    await read();
     expect(init()).toStrictEqual({
       method: "GET",
       headers: { Accept: "application/json" },

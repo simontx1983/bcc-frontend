@@ -58,7 +58,10 @@ export default async function ArticlesPage({ searchParams }: PageProps) {
 
   return (
     <div className="min-h-screen pb-24">
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 ARTICLES"} label={"FILE INDEX \u00a0//\u00a0 ALL ARTICLES"} />
+      {/* On a phone the rail's lines repeat the title, as on Explore and Members. */}
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR \u00a0//\u00a0 ARTICLES"} label={"FILE INDEX \u00a0//\u00a0 ALL ARTICLES"} />
+      </div>
       <SectionHeader
         eyebrow="ARTICLES · WRITING"
         title="Articles"

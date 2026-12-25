@@ -586,8 +586,8 @@ function SearchQuerySync({
 
 // ─────────────────────────────────────────────────────────────────────
 // PreSearchSurface — empty-input dropdown content.
-// Two sections: RECENT (localStorage, hidden if none) and TRENDING
-// (top 5 projects from /bcc/v1/search?trending=1).
+// Two sections: RECENT (localStorage, hidden if none) and PAGES BY
+// TRUST SCORE (the top 5 of /bcc/v1/search?trending=1, which sorts by score).
 // ─────────────────────────────────────────────────────────────────────
 
 interface PreSearchSurfaceProps {
@@ -632,7 +632,7 @@ function PreSearchSurface({
                 <button
                   type="button"
                   onClick={() => onSelectRecent(q)}
-                  className="bcc-stencil flex-1 truncate px-4 py-2 text-left text-sm text-bcc-text hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
+                  className="flex-1 truncate px-4 py-2 text-left font-serif text-[15px] font-semibold leading-snug text-bcc-text hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
                 >
                   {q}
                 </button>
@@ -651,14 +651,14 @@ function PreSearchSurface({
       )}
 
       <div className="bg-bcc-surface-raised">
-        <SectionHeader label="TRENDING" />
+        <SectionHeader label="PAGES BY TRUST SCORE" />
         {trendingLoading ? (
           <div className="bcc-mono px-4 py-2.5 text-[11px] text-bcc-text-secondary">
-            Loading trending…
+            Loading…
           </div>
         ) : trendingItems.length === 0 ? (
           <div className="bcc-mono px-4 py-2.5 text-[11px] text-bcc-text-secondary">
-            Nothing trending right now.
+            Nothing to show yet.
           </div>
         ) : (
           <ul role="presentation" className="flex flex-col gap-px">
@@ -667,7 +667,7 @@ function PreSearchSurface({
                 <button
                   type="button"
                   onClick={() => onSelectTrending(row.page_name)}
-                  className="bcc-stencil w-full truncate px-4 py-2 text-left text-sm text-bcc-text hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
+                  className="w-full truncate px-4 py-2 text-left font-serif text-[15px] font-semibold leading-snug text-bcc-text hover:bg-bcc-surface-hover motion-safe:transition-colors motion-safe:duration-bcc-fast"
                 >
                   {row.page_name}
                 </button>
@@ -728,7 +728,7 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
       }
     >
       <span className="flex flex-col gap-0.5 overflow-hidden">
-        <span className="bcc-stencil truncate text-sm text-bcc-text">{item.name}</span>
+        <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">{item.name}</span>
         <span className="bcc-mono truncate text-[10px] text-bcc-text-secondary">
           {/* Communities use the /slug idiom (a group has no
               @-handle); members + pages keep @handle. */}

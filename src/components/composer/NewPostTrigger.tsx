@@ -38,8 +38,8 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 
 import { Composer } from "@/components/composer/Composer";
+import { DiscardPostDialog } from "@/components/composer/DiscardPostDialog";
 import { PostedNotice, usePostedEvent } from "@/components/composer/PostedNotice";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 
 interface NewPostTriggerProps {
@@ -57,8 +57,8 @@ export function NewPostTrigger({ className, style, ariaLabel, title, children }:
   // H3: Esc and a backdrop tap close the Dialog without the composer's say,
   // which unmounted it and silently threw away a typed post or an attached
   // photo. The composer reports whether it holds a draft; with one, those
-  // two paths ask first. The composer's own "Discard draft" (X) and a
-  // successful post still close directly — both are explicit.
+  // two paths ask first. The composer's own "Discard draft" (X) asks
+  // the same question itself; a successful post closes directly.
   const [hasDraft, setHasDraft] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
@@ -145,15 +145,7 @@ export function NewPostTrigger({ className, style, ariaLabel, title, children }:
         </Dialog>
       )}
       {open && confirmingDiscard && (
-        <ConfirmDialog
-          title="Discard this post?"
-          body="What you've written and any photo or GIF you attached will be lost."
-          confirmLabel="DISCARD"
-          cancelLabel="KEEP EDITING"
-          pending={false}
-          onConfirm={close}
-          onCancel={() => setConfirmingDiscard(false)}
-        />
+        <DiscardPostDialog onDiscard={close} onKeep={() => setConfirmingDiscard(false)} />
       )}
     </>
   );

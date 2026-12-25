@@ -32,8 +32,9 @@ import { formatRelativeTime } from "@/lib/format";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
-import { readBlogChainTags } from "@/lib/blog/article-body";
+import { readArticleBody, readFullText } from "@/lib/blog/article-body";
 
+import { ArticleEndnotes } from "./ArticleEndnotes";
 import { ArticleLabels } from "./ArticleLabels";
 import { BlogMarkdownRenderer } from "./markdown/BlogMarkdownRenderer";
 
@@ -172,14 +173,8 @@ interface BlogPostBodyProps {
 }
 
 function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
-  const title    = readString(item.body, "title") ?? "";
-  const excerpt  = readString(item.body, "excerpt") ?? "";
-  const fullText = readString(item.body, "full_text") ?? "";
-  const category = readString(item.body, "category");
-  const coverUrl = readString(item.body, "cover_image_url");
-  const chainTags = readBlogChainTags(item.body);
-  const disclosure = readDisclosure(item.body);
-  const sources = readSources(item.body);
+  const { title, excerpt, category, chain_tags, cover_image_url } = readArticleBody(item.body);
+  const fullText = readFullText(item.body);
 
   return (
     // break-words is inherited: title, intro, body, sources and disclosure
@@ -188,18 +183,18 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
       {/* The picture is its own area, so one that can't be loaded leaves
           nothing behind. It bleeds to the panel's edges and takes its top
           corners (the radius less the 1px border). */}
-      {coverUrl !== null && (
+      {cover_image_url !== null && (
         <FallbackImg
-          src={coverUrl}
+          src={cover_image_url}
           loading="lazy"
           className="-mx-6 -mt-6 mb-2 aspect-[16/9] w-[calc(100%+3rem)] max-w-none rounded-t-[calc(var(--bcc-radius-lg)-1px)] bg-bcc-surface-hover object-cover"
         />
       )}
 
       <header className="flex flex-col gap-2 border-b border-bcc-border pb-3">
-        <ArticleLabels category={category} chainTags={chainTags} />
+        <ArticleLabels category={category} chainTags={chain_tags} />
 
-        {title !== "" && (
+        {title !== null && (
           <h2 className="bcc-stencil text-2xl text-bcc-text leading-tight sm:text-3xl">
             {title}
           </h2>
@@ -229,12 +224,12 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
           </div>
         </div>
 
-        {excerpt !== "" && (
+        {excerpt !== null && (
           <p className="font-serif italic text-bcc-text-secondary">{excerpt}</p>
         )}
       </header>
 
-      {fullText !== "" ? (
+      {fullText !== null ? (
         <BlogMarkdownRenderer body={fullText} memberArticle />
       ) : (
         <p className="bcc-mono text-bcc-text-secondary">
@@ -242,116 +237,7 @@ function BlogPostBody({ item, onEdit }: BlogPostBodyProps) {
         </p>
       )}
 
-      {sources.length > 0 && (
-        <section
-          aria-label="Sources"
-          className="border-t border-dashed border-bcc-border pt-3"
-        >
-          <p className="bcc-mono mb-2 text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-            SOURCES
-          </p>
-          <ol className="flex flex-col gap-1 text-[12px] text-bcc-text-secondary">
-            {sources.map((src, idx) => (
-              <li key={idx} className="flex gap-2">
-                <span className="bcc-mono shrink-0 tabular-nums text-bcc-text-secondary/70">
-                  {idx + 1}.
-                </span>
-                <SourceEntry value={src} />
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      <footer className="border-t border-dashed border-bcc-border pt-3">
-        <DisclosureFooter disclosure={disclosure} />
-      </footer>
+      <ArticleEndnotes body={item.body} />
     </article>
   );
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// DisclosureFooter — fixed footer aside per §D6 trust posture.
-// Empty disclosure renders "NO DISCLOSURES" — explicit silence is
-// itself information.
-// ─────────────────────────────────────────────────────────────────────
-
-function DisclosureFooter({ disclosure }: { disclosure: { tickers: string[]; note: string } | null }) {
-  if (
-    disclosure === null ||
-    (disclosure.tickers.length === 0 && disclosure.note.trim() === "")
-  ) {
-    return (
-      <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-        NO DISCLOSURES
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-        DISCLOSURE
-      </p>
-      {disclosure.tickers.length > 0 && (
-        <p className="bcc-mono text-[11px] text-bcc-text">
-          {disclosure.tickers.join(" · ")}
-        </p>
-      )}
-      {disclosure.note.trim() !== "" && (
-        <p className="font-serif text-sm text-bcc-text">{disclosure.note}</p>
-      )}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// Body-shape readers — defensive narrowing so a partial server payload
-// (or a pre-PR-A blog post that lacks the new fields) renders cleanly.
-// ─────────────────────────────────────────────────────────────────────
-
-function readString(body: Record<string, unknown>, key: string): string | null {
-  const value = body[key];
-  return typeof value === "string" && value !== "" ? value : null;
-}
-
-function readDisclosure(body: Record<string, unknown>): { tickers: string[]; note: string } | null {
-  const raw = body["disclosure"];
-  if (typeof raw !== "object" || raw === null) return null;
-  const obj = raw as Record<string, unknown>;
-  const tickersRaw = obj["tickers"];
-  const tickers = Array.isArray(tickersRaw)
-    ? tickersRaw.filter((t): t is string => typeof t === "string")
-    : [];
-  const note = typeof obj["note"] === "string" ? obj["note"] : "";
-  return { tickers, note };
-}
-
-function readSources(body: Record<string, unknown>): string[] {
-  const raw = body["sources"];
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((s): s is string => typeof s === "string" && s !== "");
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// SourceEntry — renders a single source string. URLs become external
-// links; everything else renders as plain text. We only auto-link
-// http(s) so an author can't smuggle javascript: or data: URIs
-// through the citation slot.
-// ─────────────────────────────────────────────────────────────────────
-
-function SourceEntry({ value }: { value: string }) {
-  const trimmed = value.trim();
-  if (/^https?:\/\//i.test(trimmed)) {
-    return (
-      <a
-        href={trimmed}
-        target="_blank"
-        rel="ugc nofollow noopener noreferrer"
-        className="min-w-0 break-all text-bcc-accent-text hover:underline underline-offset-2"
-      >
-        {trimmed}
-      </a>
-    );
-  }
-  return <span className="min-w-0 break-words">{trimmed}</span>;
 }

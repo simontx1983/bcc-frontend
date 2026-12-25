@@ -145,6 +145,6 @@ export function humanizeLinkError(err: unknown): string {
       bcc_conflict: "This wallet is already linked.",
       bcc_invalid_request: "Couldn't link the wallet. Check the chain selection.",
     },
-    "Couldn't link the wallet.",
+    "Couldn't link the wallet. Try again.",
   );
 }

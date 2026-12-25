@@ -82,7 +82,7 @@ export default async function ValidatorPagesDashboard() {
   return (
     <div className="pb-24">
       <div className="border-b border-dashed border-bcc-border">
-        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-7 py-3">
+        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-7">
           <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
             <span className="bcc-rail-dot" aria-hidden />
             <span>OPERATOR &nbsp;//&nbsp; VALIDATOR PAGES</span>

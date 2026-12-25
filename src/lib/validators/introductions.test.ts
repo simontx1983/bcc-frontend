@@ -9,7 +9,7 @@ const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_
 );
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
-const { STAKING_CHAIN_SLUGS } = await import("@/lib/staking/chain-pages");
+const { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS } = await import("@/lib/staking/chain-pages");
 const { META_DESCRIPTION_MAX } = await import("@/lib/seo/meta-description");
 
 const entry = (path: string) => {
@@ -24,6 +24,7 @@ const CROSNEST = "/v/crosnest-cosmos-ujp9wv";
 const ALLNODES = "/v/allnodes-cosmos-3vp77d";
 const KEPLR = "/v/keplr-osmosis-khr3rs";
 const FIGMENT = "/v/figment-cryptoorgchain-4sr32t";
+const COSMOS_SPACES = "/v/cosmos-spaces-☮️💜⚛️-osmosis-2gvyaa";
 
 interface Over {
   signals?: Record<string, unknown> | null;
@@ -168,6 +169,13 @@ describe("what depends on a figure", () => {
       const stopped = validatorIntroduction(card(e.path, { signals: { status: "inactive" } }));
       expect(stopped?.paragraphs.join(" ")).not.toContain("chain's record shows");
     }
+  });
+
+  it("gives the same lowest Osmosis commission as the staking page, with the day it was read", () => {
+    const [intro, guide] = [entry(COSMOS_SPACES), STAKING_CHAIN_PAGES.osmosis].map((words) => JSON.stringify(words));
+    expect(intro).toContain("charged 10% commission on Osmosis when we checked on 25 December 2026");
+    expect(guide).toContain("On 25 December 2026, the lowest Osmosis allowed was 10%");
+    expect(guide).not.toContain("at least 5%");
   });
 
   it("fills the served commission, and drops the answer without one", () => {

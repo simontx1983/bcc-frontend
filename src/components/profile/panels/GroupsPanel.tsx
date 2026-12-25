@@ -159,7 +159,7 @@ function GroupRow({ item }: { item: UserGroupItem }) {
           {item.type_label}
         </div>
         <div
-          className="bcc-stencil text-bcc-text"
+          className="bcc-stencil break-words text-bcc-text"
           style={{ fontSize: "17px", letterSpacing: "0.02em", lineHeight: 1.1 }}
         >
           {/* Every kind has its page there, Halls included. */}
@@ -190,7 +190,9 @@ function GroupRow({ item }: { item: UserGroupItem }) {
           )}
         </div>
       </div>
-      <div className="shrink-0">
+      {/* Not `shrink-0`: the message of a failed join has to wrap, or it leaves
+          no room for the name. A button keeps its width without it. */}
+      <div>
         <GroupRowActions item={item} />
       </div>
     </div>

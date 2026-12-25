@@ -55,6 +55,14 @@ describe("writing", () => {
     expect(insertMention(EMPTY_DRAFT, 0, 0, { ...MARA, display_name: "Mara\nQuinn" }).draft.text).toBe("@Mara Quinn ");
   });
 
+  it("a member whose shown name is the handle has one @, and is still a mention after cut and paste", () => {
+    const { draft } = insertMention(EMPTY_DRAFT, 0, 0, { ...MARA, display_name: "@mara" });
+    expect(draft.text).toBe("@mara ");
+    expect(labels(draft)).toEqual(["@mara"]);
+    const pasted = change(change(draft, 0, draft.text.length).draft, 0, 0, "hi @mara").draft;
+    expect(labels(pasted)).toEqual(["@mara"]);
+  });
+
   it("a token pasted in as text is sent as it is, and reads as its name in an article", () => {
     const { draft } = editDraft(EMPTY_DRAFT, "yo @peepso_user_7(Ada)", 22);
     expect(draftToWire(draft)).toBe("yo @peepso_user_7(Ada)");

@@ -33,6 +33,7 @@ import type * as UserActivityEndpoints from "@/lib/api/user-activity-endpoints";
 
 const api = vi.hoisted(() => ({ getUserActivity: vi.fn() }));
 
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("") }));
 vi.mock("next/dynamic", () => ({
   default: () => {

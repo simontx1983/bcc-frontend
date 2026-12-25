@@ -39,7 +39,7 @@ describe("the category words", () => {
   });
 
   it("the feed says HOW-TO", () => {
-    const { container } = render(<BlogExcerptBody body={{ title: "T", category: "guide" }} authorHandle="ada" />);
+    const { container } = render(<BlogExcerptBody item={{ body: { title: "T", category: "guide" }, links: { self: "/u/ada/post/abcdefgh", author: "/u/ada" } }} />);
     expect(container).toHaveTextContent("HOW-TO");
   });
 });
