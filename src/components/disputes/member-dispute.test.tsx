@@ -9,6 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as DisputesEndpoints from "@/lib/api/disputes-endpoints";
 import { BccApiError, type Card, type DisputableVote } from "@/lib/api/types";
 
+import { formatAbsoluteDateTime } from "@/lib/format";
+
+import { disputeEntry } from "./dispute-entry";
 import { show } from "./test-fixtures";
 
 const api = vi.hoisted(() => ({ votes: vi.fn(), open: vi.fn() }));
@@ -69,6 +72,37 @@ describe("above the reviews of you", () => {
     show(<MemberDisputeNote card={theCard} />);
     expect(screen.queryByRole("region")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("when a dispute can't be opened right now", () => {
+  const HINT = "The server's sentence.";
+  const refused = (reason_code: string, over: object = {}) =>
+    ({ can_open_dispute: { allowed: false, unlock_hint: HINT, reason_code, next_action_at: null, ...over } });
+
+  it.each(["already_disputed", "dispute_limit_reached", "reporter_limit_reached", "unavailable"])(
+    "%s: the server's reason stands where the button was",
+    (code) => {
+      show(<MemberDisputeNote card={card(false, { permissions: refused(code) })} />);
+      expect(screen.getByRole("region", { name: "Dispute a downvote" })).toHaveTextContent(HINT);
+      expect(screen.queryByText(/next one/)).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
+
+  it("says from when the next one is possible", () => {
+    const at = "2027-01-12T15:20:00Z";
+    show(<MemberDisputeNote card={card(false, { permissions: refused("dispute_limit_reached", { next_action_at: at }) })} />);
+    expect(screen.getByRole("region")).toHaveTextContent(`${HINT} You can open the next one on ${formatAbsoluteDateTime(at)}.`);
+  });
+
+  it.each([
+    ["a visitor who is signed out", refused("signin_required")],
+    ["a page whose owner could not be read", refused("unavailable", { unlock_hint: null })],
+    ["somebody else's page", refused("not_page_owner", { unlock_hint: null })],
+    ["no permissions at all", undefined],
+  ])("%s: nothing", (_case, permissions) => {
+    expect(disputeEntry(permissions)).toBeNull();
   });
 });
 

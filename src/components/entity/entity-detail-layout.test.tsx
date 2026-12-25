@@ -322,7 +322,7 @@ describe("3. the claim callout", () => {
 
 describe("4. the side column", () => {
   it("Standing, About, Facts, the page's own blocks, Act on this page", () => {
-    renderPage(card(), { side: <section aria-label="Team">team</section> });
+    renderPage(card({ permissions: { ...card().permissions, can_open_dispute: ALLOW } }), { side: <section aria-label="Team">team</section> });
     const aside = screen.getByRole("complementary");
     const blocks = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(blocks).toEqual(["Standing", "About", "Facts", "Team", "Act on this page"]);

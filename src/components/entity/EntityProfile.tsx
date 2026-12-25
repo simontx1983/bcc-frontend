@@ -46,6 +46,7 @@ import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
+import { disputeEntry } from "@/components/disputes/dispute-entry";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
 import { AnnouncementsSection } from "@/components/announcements/AnnouncementsSection";
 import {
@@ -185,7 +186,7 @@ export function EntityProfile({
   // The owner-only vote-dispute gate: the sole dispute entry point. A page
   // nobody owns never has it, so for a never-claimed validator the "Act on
   // this page" block below would hold nothing once Vouch is withheld.
-  const canDispute     = isAllowed(card.permissions, "can_open_dispute");
+  const dispute        = disputeEntry(card.permissions);
   const warning        = standingWarning(card);
   // PR C1: the owner's public verification label (server copy). Null when
   // the field is absent, null or blank, so no chips row appears for it.
@@ -463,7 +464,7 @@ export function EntityProfile({
                 offered anywhere on its page (the header cluster and the card
                 already say so). The block goes with it unless something is
                 left to act on: no empty titled box. */}
-            {(!ownerless || canDispute) && (
+            {(!ownerless || dispute !== null) && (
               <SideBlock title="Act on this page">
                 <div className="flex flex-col gap-3 pt-1">
                   {/* One item, so the note stays under its button. */}
@@ -479,13 +480,7 @@ export function EntityProfile({
                       />
                     </div>
                   )}
-                  <DisputeCallout
-                    pageId={card.id}
-                    pageName={card.name}
-                    // can_open_dispute is the owner-only vote-dispute gate —
-                    // the sole dispute entry point.
-                    canDispute={canDispute}
-                  />
+                  {dispute !== null && <DisputeCallout pageId={card.id} pageName={card.name} entry={dispute} />}
                 </div>
               </SideBlock>
             )}
