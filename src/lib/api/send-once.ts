@@ -22,7 +22,8 @@ import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
 const KEPT_MS = 10 * 60 * 1000;
 
 const kept = new Map<string, { sendId: string; firstPress: number }>();
-let keptEpoch = currentViewerEpoch();
+/** The member the marks belong to; unknown until the first send. */
+let keptEpoch: number | null = null;
 
 /**
  * The server's refusal, or the API client's own: this try stored nothing. A
@@ -53,7 +54,7 @@ function keyOf(path: string, body: object): string {
 }
 
 function keptSends() {
-  if (isStaleEpoch(keptEpoch)) kept.clear();
+  if (keptEpoch !== null && isStaleEpoch(keptEpoch)) kept.clear();
   keptEpoch = currentViewerEpoch();
   for (const [key, { firstPress }] of kept) {
     if (Date.now() - firstPress >= KEPT_MS) kept.delete(key);
