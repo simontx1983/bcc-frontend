@@ -56,7 +56,7 @@ const wrap = (ui: React.ReactElement) =>
   render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("a reply that fails", () => {
-  it("says try again and puts the text back", async () => {
+  it("says try again and keeps the text", async () => {
     replyInConversation.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
     wrap(<MessageComposer conversationId={5} />);
     const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
