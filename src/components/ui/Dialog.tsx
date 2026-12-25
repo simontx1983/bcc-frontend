@@ -134,6 +134,10 @@ const answeredPresses = new WeakSet<KeyboardEvent>();
 export const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
+/** `a` starts before `b` on the page. */
+const isBefore = (a: Node, b: Node): boolean =>
+  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
 /** How long what replaced a pressed button has to take the focus itself. */
 const GONE_WAIT_MS = 100;
 
@@ -179,6 +183,9 @@ export function Dialog({
 
   // The control that lost the focus because it was disabled (see below).
   const lostRef = useRef<Element | null>(null);
+  // The control that has or had the focus, then those before it, the nearest
+  // first: what is left of them says where it was once it is gone.
+  const trailRef = useRef<Element[]>([]);
 
   // ESC to close + Tab focus trap, scoped to this dialog's lifetime, and
   // only while this dialog is the topmost one.
@@ -206,12 +213,25 @@ export function Dialog({
       const last = focusable[focusable.length - 1];
       if (!first || !last) return;
       const active = document.activeElement;
-      // The control that had the focus is still disabled, or went away with
-      // the focus on it. From here the browser would go to the page behind
-      // the window.
-      if (active === document.body || (lostRef.current !== null && !panel.contains(active))) {
+      // The control that had the focus is still disabled. From here the
+      // browser would go to the page behind the window.
+      if (lostRef.current !== null && !panel.contains(active)) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
+        return;
+      }
+      // Or it went away with the focus on it. A browser goes on from where it
+      // was, and so does this, but never to the page behind the window.
+      if (active === document.body) {
+        e.preventDefault();
+        const near = trailRef.current.find((el) => panel.contains(el));
+        const next =
+          near === undefined
+            ? undefined
+            : e.shiftKey
+              ? focusable.filter((el) => el === near || isBefore(el, near)).pop()
+              : focusable.find((el) => isBefore(near, el));
+        (next ?? (e.shiftKey ? last : first)).focus();
         return;
       }
       if (e.shiftKey && (active === first || active === panel)) {
@@ -286,7 +306,14 @@ export function Dialog({
       const from = e.target as Element;
       if (panel.contains(from) && from.matches(":disabled")) lostRef.current = from;
     };
+    const remember = (el: Element | null) => {
+      if (el === null || !panel.contains(el)) return;
+      const before = Array.from(panel.querySelectorAll(FOCUSABLE)).filter((other) => isBefore(other, el));
+      trailRef.current = [el, ...before.reverse()];
+    };
+    remember(document.activeElement);
     const movedOn = (e: FocusEvent) => {
+      remember(e.target as Element);
       if (lostRef.current !== null && !(e.target as Node).contains(lostRef.current)) lostRef.current = null;
     };
     observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
