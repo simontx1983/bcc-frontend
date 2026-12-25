@@ -177,7 +177,7 @@ export function OpenDisputeModal({
           </h4>
           <p className="mt-2 font-serif italic text-bcc-text-secondary">
             {pageName === null
-              ? "Only downvotes can be disputed. You haven't had any."
+              ? "Only downvotes can be disputed. There are none."
               : "Only downvotes are disputable. Your page hasn't taken any."}
           </p>
         </div>
@@ -234,9 +234,7 @@ export function OpenDisputeModal({
             )}
             {disputableDownvotes.length === 0 && !hasNextPage && (
               <p className="bcc-mono mt-1 text-bcc-text-secondary">
-                {pageName === null
-                  ? "Every downvote on a review of you already has an open dispute."
-                  : "Every downvote on this page already has an active dispute."}
+                Every downvote here already has a dispute.
               </p>
             )}
           </fieldset>

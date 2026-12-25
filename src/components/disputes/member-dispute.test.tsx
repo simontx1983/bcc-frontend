@@ -110,8 +110,8 @@ const open = (pageName: string | null = null) => show(<OpenDisputeModal pageId={
 
 describe("the window's words", () => {
   it.each([
-    [null, "You haven't had any.", "Every downvote on a review of you already has an open dispute."],
-    ["Atlas", "Your page hasn't taken any.", "Every downvote on this page already has an active dispute."],
+    [null, "There are none.", "Every downvote here already has a dispute."],
+    ["Atlas", "Your page hasn't taken any.", "Every downvote here already has a dispute."],
   ])("for %s: nothing to dispute, and all disputed already", async (pageName, none, all) => {
     api.votes.mockResolvedValue([]);
     open(pageName);
@@ -126,7 +126,7 @@ describe("the window's words", () => {
     api.votes.mockRejectedValue(new BccApiError("bcc_db_down", "x", 503, null));
     open();
     expect(await screen.findByText("Couldn't load the votes. Try again in a moment.")).toBeInTheDocument();
-    expect(screen.queryByText(/haven't had any|No downvotes/)).toBeNull();
+    expect(screen.queryByText(/There are none|No downvotes/)).toBeNull();
     api.votes.mockResolvedValue([vote(3)]);
     fireEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
     expect(await screen.findByRole("radio")).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("more than fifty downvotes", () => {
     });
     open();
     await waitFor(() => expect(older()).toBeInTheDocument());
-    expect(screen.queryByText(/haven't had any/)).toBeNull();
+    expect(screen.queryByText(/There are none/)).toBeNull();
     fireEvent.click(older()!);
     // Told once.
     expect(await screen.findAllByText("Couldn't load the votes. Try again in a moment.")).toHaveLength(1);
