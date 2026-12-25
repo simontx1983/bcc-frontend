@@ -16,7 +16,7 @@
  * instead, as after an account switch without a page load.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { HolderGroupItem } from "@/lib/api/types";
@@ -94,7 +94,7 @@ vi.mock("@/hooks/useHolderGroups", async () => {
   };
 });
 
-import { EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
+import { ASK_AFTER_MS, EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
 
 const DISMISS_KEY = (scope: string) => `bcc.communities.dismissed::${scope}`;
 
@@ -104,9 +104,17 @@ function signedIn(id: string): void {
 }
 
 const prompt = () => screen.queryByText(/you already qualify/i);
+/** The server is asked a few seconds after the page. */
+const askTime = () => act(() => vi.advanceTimersByTime(ASK_AFTER_MS));
+const page = () => {
+  const view = render(<EligibleCommunitiesModal />);
+  askTime();
+  return view;
+};
 const skip = () => screen.getByRole("button", { name: /skip|maybe later/i });
 
 beforeEach(() => {
+  vi.useFakeTimers();
   window.localStorage.clear();
   window.sessionStorage.clear();
   sessionState.data = null;
@@ -125,7 +133,7 @@ afterEach(() => {
 describe("the activation prompt is dismissed per viewer", () => {
   it("asks the second viewer even though the first skipped", () => {
     signedIn("a");
-    const view = render(<EligibleCommunitiesModal />);
+    const view = page();
     expect(prompt()).not.toBeNull();
     fireEvent.click(skip());
     expect(prompt()).toBeNull();
@@ -133,22 +141,25 @@ describe("the activation prompt is dismissed per viewer", () => {
 
     signedIn("b");
     view.rerender(<EligibleCommunitiesModal />);
+    askTime();
     expect(prompt()).not.toBeNull();
   });
 
   it("keeps the first viewer's dismissal when they come back", () => {
     signedIn("a");
-    const view = render(<EligibleCommunitiesModal />);
+    const view = page();
     fireEvent.click(skip());
     signedIn("b");
     view.rerender(<EligibleCommunitiesModal />);
+    askTime();
     signedIn("a");
     view.rerender(<EligibleCommunitiesModal />);
+    askTime();
     expect(prompt()).toBeNull();
   });
 
   it("stays shut while the session is still loading", () => {
-    render(<EligibleCommunitiesModal />);
+    page();
     expect(prompt()).toBeNull();
   });
 
@@ -159,7 +170,7 @@ describe("the activation prompt is dismissed per viewer", () => {
     // status gate alone does not catch this.
     sessionState.data = { user: {} };
     sessionState.status = "authenticated";
-    render(<EligibleCommunitiesModal />);
+    page();
     expect(prompt()).toBeNull();
   });
 
@@ -168,7 +179,7 @@ describe("the activation prompt is dismissed per viewer", () => {
     // this viewer's activation moment on a choice they never made.
     window.sessionStorage.setItem("bcc.communities.dismissed", "1");
     signedIn("a");
-    render(<EligibleCommunitiesModal />);
+    page();
     expect(prompt()).not.toBeNull();
   });
 });
@@ -176,16 +187,17 @@ describe("the activation prompt is dismissed per viewer", () => {
 describe("an empty answer is remembered for 30 minutes, per viewer", () => {
   const MINUTE = 60_000;
   const T0 = Date.UTC(2026, 11, 18, 12, 0, 0);
+  /** When a page loaded at T0 has asked. */
+  const ASKED = T0 + ASK_AFTER_MS;
 
   function at(ms: number): void {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(ms);
   }
 
   /** A hard load: a fresh mount of the prompt. */
   function load(): void {
     cleanup();
-    render(<EligibleCommunitiesModal />);
+    page();
   }
 
   it("records it, and a later load in the window doesn't ask the server", () => {
@@ -194,7 +206,7 @@ describe("an empty answer is remembered for 30 minutes, per viewer", () => {
     signedIn("a");
     load();
     expect(holder.reads).toBe(1);
-    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe(`none:${T0}`);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe(`none:${ASKED}`);
 
     at(T0 + 29 * MINUTE);
     load();
@@ -222,12 +234,13 @@ describe("an empty answer is remembered for 30 minutes, per viewer", () => {
   it("an empty answer never replaces a dismissal: joining the last one closes it for the session", () => {
     at(T0);
     signedIn("a");
-    const view = render(<EligibleCommunitiesModal />);
+    const view = page();
     expect(prompt()).not.toBeNull();
     // The member joins the last one: the bucket drains while the prompt is
     // open, and the auto-close records a dismissal, not a 30-minute window.
     holder.eligible = [];
     view.rerender(<EligibleCommunitiesModal />);
+    askTime();
     expect(prompt()).toBeNull();
     expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe("1");
   });
@@ -249,30 +262,33 @@ describe("an empty answer is remembered for 30 minutes, per viewer", () => {
     signedIn("a");
     load();
     expect(holder.reads).toBe(1);
+    at(T0);
     signedIn("b");
     load();
     expect(holder.reads).toBe(2);
-    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${T0}`);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${ASKED}`);
   });
 
   it("an account switch without a page load doesn't file the first viewer's answer under the second", () => {
     at(T0);
     holder.eligible = [];
     signedIn("a");
-    const view = render(<EligibleCommunitiesModal />);
-    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe(`none:${T0}`);
+    const view = page();
+    expect(window.sessionStorage.getItem(DISMISS_KEY("a"))).toBe(`none:${ASKED}`);
 
     // In place: no page load, so the second viewer's reader is first served
     // the cached answer, which is the first viewer's.
     holder.cached = true;
     signedIn("b");
     view.rerender(<EligibleCommunitiesModal />);
+    askTime();
     expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBeNull();
 
     // Their own answer, on their next load, is recorded as usual.
     holder.cached = false;
+    at(T0);
     load();
-    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${T0}`);
+    expect(window.sessionStorage.getItem(DISMISS_KEY("b"))).toBe(`none:${ASKED}`);
   });
 
   it("records nothing when the read fails, so the next load asks again", () => {
@@ -289,10 +305,11 @@ describe("an empty answer is remembered for 30 minutes, per viewer", () => {
     at(T0);
     holder.eligible = [];
     signedIn("a");
-    const view = render(<EligibleCommunitiesModal />);
+    const view = page();
     expect(prompt()).toBeNull();
     holder.eligible = eligible;
     view.rerender(<EligibleCommunitiesModal />);
+    askTime();
     expect(prompt()).not.toBeNull();
   });
 });

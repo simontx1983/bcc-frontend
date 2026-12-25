@@ -13,27 +13,25 @@
  *   - waits until the first targeted element is actually in the DOM
  *     (so it doesn't fire on an empty/loading surface), with a short
  *     grace window before giving up;
- *   - lets the "You already qualify" window go first: while the server is
- *     asked about it, the tour waits (for a few seconds at most). Once that
- *     window has opened, the tour is for the next visit to this surface;
+ *   - doesn't start over the "You already qualify" window. Once that window
+ *     has opened, the tour is for the next visit to this surface;
  *   - fires at most once per mount.
  *
  * Marking-as-seen is owned by the engine (skip/finish), so a tour that
  * auto-starts and is completed or dismissed won't come back.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { useTour } from "@/components/tour/useTour";
 import { useViewerScope } from "@/hooks/useViewerScope";
-import { useArrivalWindow } from "@/lib/arrival-window";
+import { useArrivalWindowOpen } from "@/lib/arrival-window";
 import { firstVisibleMatch } from "@/lib/tour/dom";
 import { tourRegistry } from "@/lib/tour/registry";
 import { isSessionDismissed } from "@/lib/tour/storage";
 
 const READY_POLL_MS = 200;
 const READY_GIVE_UP_MS = 4000;
-const ARRIVAL_WAIT_MS = 4000;
 
 export function useAutoStartTour(tourId: string, enabled = true): void {
   const { start, hasSeen, seenReady, definition, activeTourId } = useTour();
@@ -42,22 +40,15 @@ export function useAutoStartTour(tourId: string, enabled = true): void {
 
   const tourRunning = definition !== null || activeTourId === tourId;
 
-  const arrival = useArrivalWindow();
-  const [waitedLongEnough, setWaitedLongEnough] = useState(false);
-  useEffect(() => {
-    if (arrival !== "asking") return undefined;
-    const timer = window.setTimeout(() => setWaitedLongEnough(true), ARRIVAL_WAIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [arrival]);
+  const windowOpen = useArrivalWindowOpen();
 
   useEffect(() => {
     if (!enabled || firedRef.current) return undefined;
-    if (arrival === "open") {
+    if (windowOpen) {
       firedRef.current = true;
       return undefined;
     }
     if (tourRunning) return undefined;
-    if (arrival === "asking" && !waitedLongEnough) return undefined;
     // Wait until we know whose dismissals to read. Starting a tour against
     // an unknown scope would read nobody's dismissal set and so replay a
     // tour this viewer already waved away.
@@ -98,5 +89,5 @@ export function useAutoStartTour(tourId: string, enabled = true): void {
     return () => {
       if (poll !== undefined) window.clearTimeout(poll);
     };
-  }, [tourId, enabled, arrival, waitedLongEnough, tourRunning, hasSeen, seenReady, start, scope]);
+  }, [tourId, enabled, windowOpen, tourRunning, hasSeen, seenReady, start, scope]);
 }

@@ -1762,8 +1762,8 @@ export interface DismissHighlightResponse {
 // ─────────────────────────────────────────────────────────────────────
 // Celebrations (§O1.2) — Heavy-intensity moments delivered out-of-band
 // from the originating action, since rank-up subscribers run async per
-// §A3. The frontend reads /me/celebrations/pending; renders the toast;
-// fires /me/celebrations/consume to clear the stash.
+// §A3. The frontend reads `celebration` on /me/badges; renders the toast;
+// fires /me/celebrations/consume with its id to clear the stash.
 //
 // Single-slot per user — a second celebration that lands before the
 // first is consumed overwrites. Stacking Heavy moments dilutes them.
@@ -1777,16 +1777,13 @@ export interface DismissHighlightResponse {
 export type CelebrationKind = "rank_up" | "tier_upgrade";
 
 export interface Celebration {
+  /** Names this one celebration: remembered once shown, and sent to consume. */
+  id: string;
   kind: CelebrationKind;
   /** Server-rendered headline. Frontend renders verbatim (§A2). */
   label: string;
   /** Asset key the frontend maps to a Lucide / SVG icon. */
   icon: string;
-}
-
-export interface PendingCelebrationResponse {
-  /** Null when nothing is stashed for the viewer. */
-  celebration: Celebration | null;
 }
 
 export interface ConsumeCelebrationResponse {
@@ -8032,6 +8029,11 @@ export interface BadgesResponse {
    * backend from before the field. Read it through useOpenCaseCount.
    */
   disputes_open?: number | null;
+  /**
+   * The celebration waiting for the viewer (§O1.2), null when there is none.
+   * Absent on a backend from before the field: treat as null.
+   */
+  celebration?: Celebration | null;
   /** Server timestamp (ISO 8601 UTC). Useful for staleness debugging. */
   polled_at: string;
 }

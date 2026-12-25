@@ -70,6 +70,9 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   "bcc-onboarding-resume-dismissed",
   // Suppresses the NFT-community activation prompt for this viewer.
   "bcc.communities.dismissed",
+  // Which rank-up moments this viewer has been shown
+  // (`lib/celebrations/shown`), so another tab doesn't repeat one.
+  "bcc.celebrations.shown",
   // The body of an unpublished blog post, autosaved every 5s by BodyEditor.
   // The scoped family; the legacy `bcc.blog.draft.<handle>` form is reached
   // by the prefix below.
