@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Text a member typed is sent only as that member. The browser can be signed
- * in as somebody else before this tab is told; then nothing goes out. Every
- * function that publishes typed text is in the table. The real API client;
- * only `fetch` and the session are stand-ins.
+ * in as somebody else before this tab is told; then nothing goes out. The
+ * functions that send typed text are in the table. The real API client; only
+ * `fetch` and the session are stand-ins.
  */
 
 const browser = vi.hoisted(() => ({
@@ -29,10 +29,17 @@ vi.mock("next-auth/react", () => ({
   },
 }));
 
-import { createAnnouncementComment } from "@/lib/api/announcement-endpoints";
+import {
+  createAnnouncement,
+  createAnnouncementComment,
+  updateAnnouncement,
+} from "@/lib/api/announcement-endpoints";
 import { StaleViewerError } from "@/lib/api/client";
 import { createComment, setCommentStoke } from "@/lib/api/comment-endpoints";
+import { updateMeOperatorBioAsClient } from "@/lib/api/me-operator-profile-endpoints";
 import { replyInConversation, startConversation } from "@/lib/api/messages-endpoints";
+import { createPlainGroup } from "@/lib/api/my-groups-endpoints";
+import { updateHandle } from "@/lib/api/onboarding-endpoints";
 import {
   createBlog,
   createGifPost,
@@ -40,9 +47,14 @@ import {
   createPost,
   createReview,
   createReviewReply,
+  setPhotoAlt,
   updateBlog,
   updateReviewReply,
 } from "@/lib/api/posts-endpoints";
+import { patchProfile } from "@/lib/api/profile-endpoints";
+import { patchProfileFieldValue } from "@/lib/api/profile-fields-endpoints";
+import { reportUser } from "@/lib/api/report-user-endpoints";
+import { createContentReport } from "@/lib/api/reports-endpoints";
 import { __resetSessionIdentityForTests, noteEstablishedViewer } from "@/lib/auth/session-identity";
 
 const sent: (string | null)[] = [];
@@ -73,6 +85,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const ANNOUNCEMENT = { title: "T", summary: "S", body: "Hello", mode: "publish", comments_enabled: true } as const;
 const photo = new File(["x"], "x.png", { type: "image/png" });
 
 describe.each<[string, () => Promise<unknown>]>([
@@ -88,6 +101,16 @@ describe.each<[string, () => Promise<unknown>]>([
   ["a changed answer to a review", () => updateReviewReply(3, { body: "Hello" })],
   ["an article", () => createBlog({ title: "T", excerpt: "E", content: "Hello" })],
   ["a changed article", () => updateBlog(3, { content: "Hello" })],
+  ["the description of a photo", () => setPhotoAlt("3", "Hello")],
+  ["a bio", () => patchProfile({ bio: "Hello" })],
+  ["an answer in About", () => patchProfileFieldValue("work", "Hello")],
+  ["a handle", () => updateHandle("hello")],
+  ["the description of a validator", () => updateMeOperatorBioAsClient("Hello")],
+  ["a new community", () => createPlainGroup({ name: "Hello", chain: "cosmos" })],
+  ["a report about a post", () => createContentReport({ target_kind: "feed_item", target_id: 3, reason_code: "other", comment: "Hello" })],
+  ["a report about a member", () => reportUser({ reported_user_id: 5, reason_key: "other", reason_detail: "Hello" })],
+  ["an announcement", () => createAnnouncement(3, ANNOUNCEMENT)],
+  ["a changed announcement", () => updateAnnouncement(3, "4", { body: "Hello" })],
 ])("%s", (_name, send) => {
   it("is sent as the member who wrote it", async () => {
     await send();

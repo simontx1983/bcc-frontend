@@ -317,6 +317,7 @@ export function setPhotoAlt(
     {
       method: "PATCH",
       body: { alt },
+      onlyAsShownMember: true,
     }
   );
 }
