@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as DisputesEndpoints from "@/lib/api/disputes-endpoints";
 import { BccApiError, type Card, type DisputableVote } from "@/lib/api/types";
 
 import { show } from "./test-fixtures";
@@ -17,6 +18,8 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () 
 vi.mock("@/lib/api/disputes-endpoints", async (original) => ({
   ...(await original<Record<string, unknown>>()), getDisputableVotes: api.votes, openDispute: api.open,
 }));
+const client = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock("@/lib/api/client", () => ({ bccFetchAsClient: client.fetch }));
 const { MemberDisputeNote } = await import("./MemberDisputeNote");
 const { OpenDisputeModal } = await import("./OpenDisputeModal");
 
@@ -150,6 +153,30 @@ describe("more than fifty downvotes", () => {
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
     await waitFor(() => expect(rows()).toHaveLength(52));
+  });
+
+  it("a full first page without a downvote doesn't say that there are none", async () => {
+    let fail = true;
+    api.votes.mockImplementation(async (_id, page) => {
+      if (page === 1) return votes(100, 50).map((row) => ({ ...row, vote_type: "upvote" }));
+      if (fail) throw new BccApiError("bcc_db_down", "x", 503, null);
+      return [vote(7)];
+    });
+    open();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    expect(screen.queryByText(/haven't had any/)).toBeNull();
+    fireEvent.click(older()!);
+    // Told once.
+    expect(await screen.findAllByText("Couldn't load the votes. Try again in a moment.")).toHaveLength(1);
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
+    await waitFor(() => expect(rows()).toHaveLength(1));
+  });
+
+  it("asks the server for one page of fifty", async () => {
+    const real = await vi.importActual<typeof DisputesEndpoints>("@/lib/api/disputes-endpoints");
+    void real.getDisputableVotes(9042, 2);
+    expect(client.fetch.mock.calls[0]?.[0]).toBe("disputes/votes/9042?page=2&per_page=50");
   });
 
   it("doesn't say that all are disputed while there are older ones", async () => {
