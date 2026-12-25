@@ -44,6 +44,7 @@ import { ValidatorSummaryBlock } from "@/components/entity/ValidatorSummaryBlock
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
+import { ProveWalletCallout } from "@/components/claim/ProveWalletCallout";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
@@ -193,6 +194,10 @@ export function EntityProfile({
   const bio            = card.bio.trim();
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
+  // On a claimed page only its owner gets a claim target (contract §3.2).
+  const ownerProof     = card.owner_verification?.kind;
+  const provable       =
+    card.is_claimed !== false && (ownerProof === "staff" || ownerProof === "node_key") ? ownerProof : null;
   const stopped        = card.chain_stopped != null;
   // No wallet can be linked on a stopped network, so an unclaimed page there
   // will never have an operator: no message, and no word of one to come.
@@ -299,6 +304,17 @@ export function EntityProfile({
             viewerAuthed={viewerAuthed}
             canClaim={card.permissions.can_claim}
             offersGroup={delegatorGroupsSupported(card.delegator_group) && !offersNoGroup(card)}
+          />
+        </div>
+      )}
+
+      {provable !== null && card.claim_target != null && (
+        <div className={`${DETAIL_CONTAINER} mt-6`}>
+          <ProveWalletCallout
+            pageId={card.id}
+            pageName={card.name}
+            target={card.claim_target}
+            kind={provable}
           />
         </div>
       )}
