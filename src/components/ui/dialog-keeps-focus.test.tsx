@@ -225,6 +225,26 @@ describe("the focus after something was sent", () => {
     trigger.remove();
   });
 
+  it("a control that goes away with the focus on it: Tab goes to the first control, Shift+Tab to the last", async () => {
+    const ui = (more: boolean) => (
+      <Dialog title="Report" onClose={() => {}}>
+        <input aria-label="Note" />
+        {more && <button type="button">More</button>}
+        <button type="button">Send</button>
+      </Dialog>
+    );
+    const { rerender } = render(ui(true));
+    for (const [shiftKey, name] of [[false, "Close"], [true, "Send"]] as const) {
+      rerender(ui(true));
+      button("More").focus();
+      rerender(ui(false));
+      await settle();
+      expect(document.body).toHaveFocus();
+      expect(fireEvent.keyDown(document.body, { key: "Tab", shiftKey })).toBe(false);
+      expect(button(name)).toHaveFocus();
+    }
+  });
+
   it("stays in a window opened from inside this one", async () => {
     const both = (sending: boolean) => (
       <Dialog title="Outer" onClose={() => {}}>

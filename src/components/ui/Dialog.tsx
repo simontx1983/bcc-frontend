@@ -206,9 +206,10 @@ export function Dialog({
       const last = focusable[focusable.length - 1];
       if (!first || !last) return;
       const active = document.activeElement;
-      // The control that had the focus is still disabled. From here the
-      // browser would go to the page behind the window.
-      if (lostRef.current !== null && !panel.contains(active)) {
+      // The control that had the focus is still disabled, or went away with
+      // the focus on it. From here the browser would go to the page behind
+      // the window.
+      if (active === document.body || (lostRef.current !== null && !panel.contains(active))) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
         return;
@@ -342,6 +343,9 @@ export function Dialog({
       // so a child that stops the event can't hide it.
       onMouseDownCapture={(e) => {
         pressTouchedPanel.current = e.target !== e.currentTarget;
+        // Pressing beside the panel would take the focus off the field in it.
+        // A window that asks first, and stays, then had nothing to go back to.
+        if (!pressTouchedPanel.current) e.preventDefault();
       }}
       onMouseUpCapture={(e) => {
         if (e.target !== e.currentTarget) pressTouchedPanel.current = true;

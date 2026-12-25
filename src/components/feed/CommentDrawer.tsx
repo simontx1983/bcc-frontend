@@ -1707,7 +1707,9 @@ function CommentComposer({
   const boxNowRef = useRef({ inUse: boxInUse, replyParentId: replyTarget?.parentId ?? null });
   boxNowRef.current = { inUse: boxInUse, replyParentId: replyTarget?.parentId ?? null };
 
-  useEffect(() => {
+  // A layout effect: the window has to know before the next key press. With a
+  // plain effect, Escape right after the first letter closed without asking.
+  useLayoutEffect(() => {
     onDraftChange?.(boxInUse);
     return () => onDraftChange?.(false);
   }, [boxInUse, onDraftChange]);

@@ -222,6 +222,31 @@ describe("leaving the photo view", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("Escape right after the first letter asks, right after the last one is gone it doesn't", async () => {
+    // `fireEvent` waits until React is done. Two quick keys don't.
+    const quick = (value: string) => {
+      const field = box();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    };
+    open();
+    quick("M");
+    await waitFor(() => expect(ask()).not.toBeNull());
+    escape();
+    quick("");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("a click beside it leaves the member in the words, also after KEEP EDITING", () => {
+    open();
+    write("My words");
+    expect(fireEvent.mouseDown(view()!)).toBe(false);
+    fireEvent.click(view()!);
+    fireEvent.click(screen.getByRole("button", { name: "KEEP EDITING" }));
+    expect(document.activeElement).toBe(box());
+  });
+
   it("the comment box is gone after a sign-out: nothing to ask about", () => {
     const page = open();
     write("My words");
