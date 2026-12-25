@@ -86,6 +86,23 @@ export function ConfirmDialog({
     if (failed && !pending) firedRef.current = false;
   }, [failed, pending]);
 
+  /**
+   * Both buttons are disabled while the request runs, and a browser takes
+   * the focus off a disabled button. After a refusal it was on the page, and
+   * the next Tab went behind the window. So it goes to the button that tries
+   * again, unless the member is already on another control: then what has the
+   * focus isn't an ancestor of this button.
+   */
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const wasPendingRef = useRef(false);
+  useLayoutEffect(() => {
+    const ended = wasPendingRef.current && !pending;
+    wasPendingRef.current = pending;
+    if (!ended || !failed) return;
+    const button = confirmRef.current;
+    if (button !== null && document.activeElement?.contains(button)) button.focus();
+  }, [failed, pending]);
+
   function handleConfirm() {
     if (pending || firedRef.current) return;
     firedRef.current = true;
@@ -135,6 +152,7 @@ export function ConfirmDialog({
           {cancelLabel}
         </button>
         <button
+          ref={confirmRef}
           type="button"
           onClick={handleConfirm}
           disabled={pending}

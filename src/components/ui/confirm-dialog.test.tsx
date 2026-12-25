@@ -225,6 +225,80 @@ describe("retrying after the same failure twice", () => {
 });
 
 /**
+ * A browser takes the focus off a button that gets disabled. jsdom doesn't,
+ * and can't afterwards, so `focusLeaves` does it just before.
+ */
+describe("the keyboard's place after a refusal", () => {
+  const at = (pending: boolean, errorMessage: string | null = null) => (
+    <ConfirmDialog title="T" body="B" confirmLabel="Remove photo" cancelLabel="Keep photo" retryLabel="Try again"
+      errorMessage={errorMessage} pending={pending} onConfirm={() => {}} onCancel={() => {}} />
+  );
+  const button = (name: string) => screen.getByRole("button", { name });
+  const focusLeaves = () => act(() => (document.activeElement as HTMLElement).blur());
+
+  function send() {
+    const { rerender } = render(at(false));
+    button("Remove photo").focus();
+    focusLeaves();
+    rerender(at(true));
+    expect(document.body).toHaveFocus();
+    return rerender;
+  }
+
+  it("goes to the button that tries again, every time it is refused", () => {
+    const rerender = send();
+    rerender(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+    focusLeaves();
+    rerender(at(true, "Refused."));
+    rerender(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("waits for the end of the request when the words come first", () => {
+    const rerender = send();
+    rerender(at(true, "Refused."));
+    expect(document.body).toHaveFocus();
+    rerender(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("also from the window itself, where Tab lands while everything is disabled", () => {
+    const rerender = send();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toContainElement(button("Working…"));
+    expect(document.body).not.toHaveFocus();
+    rerender(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("stays where the member put it", () => {
+    const rerender = send();
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    elsewhere.focus();
+    rerender(at(false, "Refused."));
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it("isn't moved when nothing was refused", () => {
+    const rerender = send();
+    rerender(at(false));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("goes back to where it came from after a refusal that is cancelled", () => {
+    const trigger = document.body.appendChild(document.createElement("button"));
+    trigger.focus();
+    const rerender = send();
+    rerender(at(false, "Refused."));
+    rerender(<></>);
+    expect(trigger).toHaveFocus();
+    trigger.remove();
+  });
+});
+
+/**
  * E-283. `pending` turns true only some time after the press, as with a real
  * mutation. The failure's words arrive with the end of the request, or
  * (`wordsFirst`) some time before it. No act(): it would run React's late
