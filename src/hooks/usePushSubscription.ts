@@ -32,7 +32,7 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
   getVapidPublicKey,
@@ -70,9 +70,14 @@ interface UsePushSubscriptionResult {
   removeThisDevice: UseMutationResult<void, BccApiError | Error, void>;
 }
 
+/** What the browser can do doesn't change while the page is open. */
+const noChanges = () => () => {};
+
 export function usePushSubscription(): UsePushSubscriptionResult {
   const queryClient = useQueryClient();
-  const [isSupported] = useState<boolean>(() => isPushSupported());
+  // The server can't know, so it draws "no". Hydration has to draw the same;
+  // React then switches to the browser's answer before the first paint.
+  const isSupported = useSyncExternalStore(noChanges, isPushSupported, () => false);
   const [isReady, setIsReady] = useState<boolean>(false);
   const [browserSubscribed, setBrowserSubscribed] = useState<boolean>(false);
 
@@ -80,7 +85,9 @@ export function usePushSubscription(): UsePushSubscriptionResult {
   // After that, enable/disable mutations update it directly so we don't
   // need the SW to push events to React.
   useEffect(() => {
-    if (!isSupported) {
+    // The browser itself, not `isSupported`: that is still the server's "no"
+    // while hydrating, and would report "ready" before the check has run.
+    if (!isPushSupported()) {
       setIsReady(true);
       return;
     }
@@ -98,7 +105,7 @@ export function usePushSubscription(): UsePushSubscriptionResult {
     return () => {
       cancelled = true;
     };
-  }, [isSupported]);
+  }, []);
 
   const enable = useMutation<
     RegisterPushSubscriptionResponse,
