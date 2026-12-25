@@ -2,8 +2,8 @@
 
 /**
  * For something that opens by itself: is this a moment where it takes nothing
- * away? Not while the member is in a text field, and not while another window
- * or menu is open.
+ * away? Not while the member is in a text field or elsewhere in a form (on
+ * its POST button, say), and not while another window or menu is open.
  *
  * Asks from the moment `waiting` is true, and stays true from the first quiet
  * moment on: what is open by then is the caller's own window.
@@ -19,7 +19,8 @@ const LOOK_AGAIN_MS = 500;
 const OPEN_WINDOW = '[role="dialog"]:not([aria-hidden="true"]), [role="menu"]';
 
 function isQuiet(): boolean {
-  return !isTypingTarget(document.activeElement) && document.querySelector(OPEN_WINDOW) === null;
+  const at = document.activeElement;
+  return !isTypingTarget(at) && at?.closest("form") == null && document.querySelector(OPEN_WINDOW) === null;
 }
 
 export function useQuietMoment(waiting: boolean): boolean {

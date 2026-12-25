@@ -105,6 +105,18 @@ describe("while the member is busy", () => {
     expect(qualifyWindow()).toBeInTheDocument();
   });
 
+  it("they have written something and are on its POST button: the window waits", () => {
+    const view = render(page(<form key="f"><button type="button">POST</button></form>));
+    const post = screen.getByRole("button", { name: "POST" });
+    post.focus();
+    pass(ASK_AFTER_MS + 20_000);
+    expect(qualifyWindow()).toBeNull();
+    expect(post).toHaveFocus();
+    view.rerender(page(null));
+    pass(500);
+    expect(qualifyWindow()).toBeInTheDocument();
+  });
+
   it("doesn't wait for the closed phone menu, which stays on the page", () => {
     render(page(<div role="dialog" aria-hidden="true" aria-label="Menu" />));
     pass(ASK_AFTER_MS);
