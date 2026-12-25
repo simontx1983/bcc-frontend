@@ -91,7 +91,8 @@ export function ConfirmDialog({
    * the focus off a disabled button. After a refusal it was on the page, and
    * the next Tab went behind the window. So it goes to the button that tries
    * again, unless the member is already on another control: then what has the
-   * focus isn't an ancestor of this button.
+   * focus isn't an ancestor of this button. The words of the refusal may come
+   * before or after the end of the request.
    */
   const confirmRef = useRef<HTMLButtonElement>(null);
   const wasSentRef = useRef(false);
