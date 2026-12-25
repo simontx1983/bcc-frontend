@@ -12,8 +12,8 @@
  * shared one. `UnsavedChangesDialog` deliberately stays separate — it is
  * a two-mode navigation guard, not a destructive confirm.
  *
- * `Dialog` already supplies the portal, focus trap, focus return, scroll
- * lock, Escape handling and reduced-motion awareness. Nothing here
+ * `Dialog` already supplies the portal, focus trap, focus return, the
+ * focus after a refusal, scroll lock, Escape handling and reduced-motion awareness. Nothing here
  * duplicates any of that.
  *
  * ## Why the dialog stays open on failure

@@ -501,7 +501,7 @@ function emptyBody(kind: GroupDetailResponse["type"]): string {
     case "hall":
       return "Nobody's posted in this Hall yet. The first post sets the tone — the rest of the chain sees it when they show up.";
     case "nft":
-      return "You hold the gating NFT and you're inside. So is anyone else who qualifies — but the room's quiet. First post sets the tone for the holders.";
+      return "You hold the NFT, like everyone else here. It's quiet so far. The first post sets the tone.";
     case "system":
     case "user":
     default:

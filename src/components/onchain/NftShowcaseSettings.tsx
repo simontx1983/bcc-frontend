@@ -161,7 +161,7 @@ function humanizeReorderError(err: unknown): string {
     {
       bcc_unauthorized: "Sign in to reorder your showcase.",
     },
-    "Couldn't save the new order. The tiles are back where they were.",
+    "Couldn't save the new order. The tiles are back where they were. Try again.",
   );
 }
 

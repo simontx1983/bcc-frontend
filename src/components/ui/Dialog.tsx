@@ -14,6 +14,8 @@
 //   • ESC closes (only Composer's copy had this)
 //   • focus trap — Tab/Shift+Tab cycle within the panel
 //   • focus return — restore focus to the trigger on close
+//   • focus kept — a control that is disabled while something is sent gets
+//     the focus back afterwards, and a held key doesn't press it again
 //   • body scroll lock while open
 //
 // Presentational only: no data, no fetch, no business logic.
@@ -121,9 +123,19 @@ const isTopmost = (seq: number): boolean => {
   return top === seq;
 };
 
+/**
+ * Key presses a dialog has answered. The topmost one may be off the page
+ * before the listener of the one below runs for the same press, and that one
+ * would then count as topmost.
+ */
+const answeredPresses = new WeakSet<KeyboardEvent>();
+
 /** What Tab can reach. Shared with PostedNotice's focus bridge (F-514). */
 export const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/** How long what replaced a pressed button has to take the focus itself. */
+const GONE_WAIT_MS = 100;
 
 export function Dialog({
   title,
@@ -165,12 +177,16 @@ export function Dialog({
     };
   }, []);
 
+  // The control that lost the focus because it was disabled (see below).
+  const lostRef = useRef<Element | null>(null);
+
   // ESC to close + Tab focus trap, scoped to this dialog's lifetime, and
   // only while this dialog is the topmost one.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!isTopmost(seqRef.current)) return;
+      if (answeredPresses.has(e) || !isTopmost(seqRef.current)) return;
       if (e.key === "Escape") {
+        answeredPresses.add(e);
         onClose();
         return;
       }
@@ -190,6 +206,13 @@ export function Dialog({
       const last = focusable[focusable.length - 1];
       if (!first || !last) return;
       const active = document.activeElement;
+      // The control that had the focus is still disabled. From here the
+      // browser would go to the page behind the window.
+      if (lostRef.current !== null && !panel.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
       if (e.shiftKey && (active === first || active === panel)) {
         e.preventDefault();
         last.focus();
@@ -224,6 +247,57 @@ export function Dialog({
       returnFocusTo?.focus?.();
     };
   }, [returnFocusTo]);
+
+  // A browser takes the focus off a control that gets disabled, for example
+  // "Send" while it sends, and doesn't give it back: the next Tab went to the
+  // page behind the window. So the control gets it back when it is enabled
+  // again, or the window does when the control is gone. Only if the focus was
+  // on it, and not once the member has moved to another control.
+  //
+  // When the control is gone, what replaced it may want the focus itself, in
+  // an effect that runs a little later. So the window waits a moment for that.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (panel === null) return;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const giveTo = (target: HTMLElement) => {
+      lostRef.current = null;
+      const active = document.activeElement;
+      if (active !== target && active?.contains(target)) target.focus({ preventScroll: true });
+    };
+    const observer = new MutationObserver(() => {
+      const active = document.activeElement;
+      // Here the browser hasn't taken the focus away yet. Where it has
+      // (Chrome 145, for one), `taken` saw it go.
+      if (active !== null && panel.contains(active) && active.matches(":disabled")) lostRef.current = active;
+      const lost = lostRef.current;
+      if (lost === null) return;
+      clearTimeout(waiting);
+      if (!panel.contains(lost)) {
+        waiting = setTimeout(() => {
+          if (lostRef.current === lost) giveTo(panel);
+        }, GONE_WAIT_MS);
+      } else if (!lost.matches(":disabled")) {
+        giveTo(lost as HTMLElement);
+      }
+    });
+    const taken = (e: FocusEvent) => {
+      const from = e.target as Element;
+      if (panel.contains(from) && from.matches(":disabled")) lostRef.current = from;
+    };
+    const movedOn = (e: FocusEvent) => {
+      if (lostRef.current !== null && !(e.target as Node).contains(lostRef.current)) lostRef.current = null;
+    };
+    observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
+    document.addEventListener("focusout", taken);
+    document.addEventListener("focusin", movedOn);
+    return () => {
+      observer.disconnect();
+      clearTimeout(waiting);
+      document.removeEventListener("focusout", taken);
+      document.removeEventListener("focusin", movedOn);
+    };
+  }, []);
 
   // Lock body scroll while the dialog is open.
   useEffect(() => {
@@ -279,6 +353,16 @@ export function Dialog({
       <div
         ref={panelRef}
         tabIndex={-1}
+        // A held Enter presses a button again and again. With the focus back
+        // on it after a refusal, each press would send once more. In a text
+        // field of several lines it is a new line. A held Space presses once,
+        // on letting go, but on a button that got the focus back meanwhile
+        // that is a press nobody aimed at it.
+        onKeyDown={(e) => {
+          if (!e.repeat) return;
+          const { key, target } = e;
+          if (key === "Enter" ? !(target instanceof HTMLTextAreaElement) : key === " " && target instanceof HTMLButtonElement) e.preventDefault();
+        }}
         className={
           (bare
             ? "relative w-full outline-none "

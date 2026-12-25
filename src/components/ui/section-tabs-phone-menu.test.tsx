@@ -38,6 +38,20 @@ function show(props: { phoneMenu?: boolean; current?: Route } = { phoneMenu: tru
 }
 
 describe("on a phone", () => {
+  it("Space held on the button opens the menu and presses nothing in it; a new press does", () => {
+    const { region, button } = show();
+    fireEvent.keyDown(button(), { key: " " });
+    const first = within(region).getAllByRole("menuitem")[0] as HTMLElement;
+    expect(first).toHaveFocus();
+    const pressed = vi.fn((e: Event) => e.preventDefault());
+    first.addEventListener("click", pressed);
+    fireEvent.keyDown(first, { key: " ", repeat: true });
+    expect(pressed).not.toHaveBeenCalled();
+    expect(within(region).getByRole("menu")).toBeTruthy();
+    fireEvent.keyDown(first, { key: " " });
+    expect(pressed).toHaveBeenCalledTimes(1);
+  });
+
   it("one full-width button names the current tab, and the strip is hidden below sm only", () => {
     const { region, button } = show();
     expect(button()).toHaveAccessibleName("Validators");

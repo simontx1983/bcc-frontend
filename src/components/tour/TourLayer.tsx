@@ -313,12 +313,14 @@ function TourLayerInner({ reduced }: { reduced: boolean }) {
       aria-label={stepDef?.title ?? "Guided tour"}
       style={reduced ? { transition: "none" } : undefined}
     >
-      {/* Backdrop + spotlight. Center steps get a plain dim. */}
+      {/* Backdrop + spotlight. Center steps get a plain dim. It covers the
+          page and does nothing itself: a stray tap beside the box ended the
+          tour for good, because "Don't show again" starts ticked. */}
       {isCenter || rect === null || spotlightRect === null ? (
-        <div className="bcc-tour-scrim" onClick={handleSkip} />
+        <div className="bcc-tour-scrim" />
       ) : (
         <>
-          <svg className="bcc-tour-scrim-svg" width="100%" height="100%" onClick={handleSkip} aria-hidden>
+          <svg className="bcc-tour-scrim-svg" width="100%" height="100%" aria-hidden>
             <defs>
               <mask id="bcc-tour-hole">
                 <rect x="0" y="0" width="100%" height="100%" fill="white" />

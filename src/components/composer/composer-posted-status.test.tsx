@@ -161,6 +161,25 @@ describe("Composer — after a successful post (F-258 M6)", () => {
     expect(fx.createPost).toHaveBeenCalledTimes(1);
   });
 
+  it("a post that goes up while the discard question is open closes the question, also for the next post", async () => {
+    let answer: (value: unknown) => void = () => {};
+    fx.createPost.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const question = () => screen.queryByRole("dialog", { name: "Discard this post?" });
+    render(wrap(<Composer variant="inline" viewerHandle="alice" startExpanded />));
+    fireEvent.change(textarea(), { target: { value: "first" } });
+    await submit();
+    fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+    expect(question()).toBeInTheDocument();
+
+    await act(async () => answer({ ok: true, kind: "status", feed_id: "feed_123", post_id: 9, act_id: 10 }));
+    await waitFor(() => expect(status()).toHaveTextContent(POSTED_COPY));
+    expect(question()).toBeNull();
+
+    await openAndType("s");
+    expect(textarea()).toHaveValue("s");
+    expect(question()).toBeNull();
+  });
+
   it("a second post is a fresh announcement (a new element in the same region)", async () => {
     renderInline();
     await openAndType("first");

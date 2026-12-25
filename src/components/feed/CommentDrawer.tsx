@@ -99,6 +99,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
+import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { formatRelativeTime } from "@/lib/format";
 import { renderTextWithMentions } from "@/lib/format/mentions";
@@ -421,13 +422,32 @@ function CommentThread({
   const deleteMut = useDeleteCommentMutation();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const resetDelete = deleteMut.reset;
+  // The dialog gives the focus back to the row's "⋯". That button is gone
+  // after a delete, and after a refused one the row has a new button.
+  const askedRef = useRef<{ id: string; around: HTMLElement[] } | null>(null);
   const requestDelete = useCallback(
     (comment: Comment) => {
       resetDelete();
+      const root = drawerRootRef.current;
+      askedRef.current = {
+        id: comment.id,
+        around: root === null ? [] : placesAround(commentMenu(root, comment.id), COMMENT_MENUS, root),
+      };
       setDeletingId(comment.id);
     },
     [resetDelete],
   );
+  useEffect(() => {
+    const asked = askedRef.current;
+    const root = drawerRootRef.current;
+    if (deletingId !== null || asked === null || root === null) return;
+    const own = commentMenu(root, asked.id);
+    focusWhatIsLeft(
+      own === null ? asked.around : [own, ...asked.around],
+      // The comments' own box, or the photo viewer.
+      root.closest<HTMLElement>('[tabindex="-1"]'),
+    );
+  }, [deletingId]);
 
   // The drawer stays mounted (returns null) when collapsed, so reset the
   // drill + reply state on close — reopening should land on the top of the
@@ -646,6 +666,11 @@ function CommentThread({
       )}
     </div>
   );
+}
+
+const COMMENT_MENUS = "[data-comment-menu]";
+function commentMenu(root: HTMLElement, id: string): HTMLElement | null {
+  return Array.from(root.querySelectorAll<HTMLElement>(COMMENT_MENUS)).find((el) => el.dataset["commentMenu"] === id) ?? null;
 }
 
 /** §γ — keyed on err.code (§4.13 DELETE), never err.message. */
@@ -1518,6 +1543,7 @@ function CommentOverflowMenu({
     <div className="relative shrink-0">
       <button
         ref={menu.triggerRef}
+        data-comment-menu={comment.id}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -1699,7 +1725,7 @@ function CommentComposer({
           bcc_rate_limited: "Uploading too fast — wait a moment.",
           bcc_unauthorized: "Sign in to attach an image.",
         },
-        "Couldn't attach that image.",
+        "Couldn't attach that image. Try again.",
       );
       setMediaError(text);
       announce(text);
@@ -2152,7 +2178,7 @@ function commentPostErrorCopy(err: unknown): string {
       bcc_too_many_mentions: "Too many @-mentions in one comment.",
       bcc_invalid_mention_target: "One of your @-mentions can't receive notifications.",
     },
-    "Couldn't post the comment.",
+    "Couldn't post the comment. Try again.",
   );
 }
 
