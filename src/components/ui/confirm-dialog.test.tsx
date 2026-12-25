@@ -263,6 +263,23 @@ describe("the keyboard's place after a refusal", () => {
     expect(button("Try again")).toHaveFocus();
   });
 
+  it("also when the words come after the end of the request", () => {
+    const rerender = send();
+    rerender(at(false));
+    expect(document.body).toHaveFocus();
+    rerender(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("is moved once: a later change of the words leaves the member alone", () => {
+    const rerender = send();
+    rerender(at(false, "Refused."));
+    focusLeaves();
+    rerender(at(false));
+    rerender(at(false, "Refused, other words."));
+    expect(document.body).toHaveFocus();
+  });
+
   it("also from the window itself, where Tab lands while everything is disabled", () => {
     const rerender = send();
     fireEvent.keyDown(window, { key: "Tab" });

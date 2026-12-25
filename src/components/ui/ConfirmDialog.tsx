@@ -94,11 +94,11 @@ export function ConfirmDialog({
    * focus isn't an ancestor of this button.
    */
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const wasPendingRef = useRef(false);
+  const wasSentRef = useRef(false);
   useLayoutEffect(() => {
-    const ended = wasPendingRef.current && !pending;
-    wasPendingRef.current = pending;
-    if (!ended || !failed) return;
+    if (pending) wasSentRef.current = true;
+    if (pending || !failed || !wasSentRef.current) return;
+    wasSentRef.current = false;
     const button = confirmRef.current;
     if (button !== null && document.activeElement?.contains(button)) button.focus();
   }, [failed, pending]);
