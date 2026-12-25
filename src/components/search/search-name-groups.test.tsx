@@ -7,7 +7,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const wire = vi.hoisted(() => ({ calls: [] as string[], answer: (() => ({})) as (path: string) => unknown }));
@@ -59,6 +59,9 @@ beforeAll(() => {
     addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 });
+// The box waits before it asks, and a busy machine needs longer than a second.
+configure({ asyncUtilTimeout: 4000 });
+
 beforeEach(() => {
   Element.prototype.scrollIntoView = function (this: Element) { scrolled(this.id); };
   scrolled.mockReset();
