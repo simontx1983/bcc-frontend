@@ -1,0 +1,37 @@
+"use client";
+
+/**
+ * For something that opens by itself: is this a moment where it takes nothing
+ * away? Not while the member is in a text field, and not while another window
+ * or menu is open.
+ *
+ * Asks from the moment `waiting` is true, and stays true from the first quiet
+ * moment on: what is open by then is the caller's own window.
+ */
+
+import { useLayoutEffect, useState } from "react";
+
+import { isTypingTarget } from "@/hooks/useKeyboardShortcuts";
+
+const LOOK_AGAIN_MS = 500;
+
+/** The phone menu stays on the page while it is closed, with `aria-hidden`. */
+const OPEN_WINDOW = '[role="dialog"]:not([aria-hidden="true"]), [role="menu"]';
+
+function isQuiet(): boolean {
+  return !isTypingTarget(document.activeElement) && document.querySelector(OPEN_WINDOW) === null;
+}
+
+export function useQuietMoment(waiting: boolean): boolean {
+  const [quiet, setQuiet] = useState(false);
+  useLayoutEffect(() => {
+    if (!waiting || quiet) return undefined;
+    const look = () => {
+      if (isQuiet()) setQuiet(true);
+    };
+    look();
+    const timer = window.setInterval(look, LOOK_AGAIN_MS);
+    return () => window.clearInterval(timer);
+  }, [waiting, quiet]);
+  return quiet;
+}

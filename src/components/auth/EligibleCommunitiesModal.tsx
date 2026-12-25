@@ -15,6 +15,11 @@
  *   3. user has not dismissed in this sessionStorage
  *   4. modal not already showing
  *
+ * It isn't part of a page load: the server is asked ASK_AFTER_MS later, so
+ * the page itself goes first. And it takes nothing away from somebody who is
+ * busy by then: while the member is in a text field, or another window or an
+ * explainer is open, it waits (useQuietMoment).
+ *
  * "Nothing to offer" is remembered too, so a hard load doesn't re-ask: an
  * empty eligible bucket writes `none:<time>` to the same scoped key, and a
  * later load in this tab skips GET /me/holder-groups for
@@ -43,7 +48,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 
 import {
@@ -57,11 +62,18 @@ import { hasHeat, sortByHeat } from "@/components/groups/group-activity";
 import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { Dialog } from "@/components/ui/Dialog";
+import { useQuietMoment } from "@/hooks/useQuietMoment";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { ArrivalWindowPending, useReportArrivalWindow } from "@/lib/arrival-window";
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
 import type { HolderGroupItem } from "@/lib/api/types";
+
+/**
+ * How long after the page the server is asked. Under the time an explainer
+ * waits for this window (useAutoStartTour), so the window still goes first.
+ */
+export const ASK_AFTER_MS = 3000;
 
 const SESSION_DISMISS_KEY = "bcc.communities.dismissed";
 
@@ -170,7 +182,21 @@ export function EligibleCommunitiesModal() {
     setStored({ scope, suppressed: true });
   };
 
-  return <EligibleCommunitiesModalInner onDismiss={handleDismiss} onNoneEligible={handleNoneEligible} />;
+  return (
+    <AfterThePage>
+      <EligibleCommunitiesModalInner onDismiss={handleDismiss} onNoneEligible={handleNoneEligible} />
+    </AfterThePage>
+  );
+}
+
+/** Mounts what is inside, and with it the read, ASK_AFTER_MS later. */
+function AfterThePage({ children }: { children: ReactNode }) {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDue(true), ASK_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return due ? children : <ArrivalWindowPending />;
 }
 
 /**
@@ -206,9 +232,10 @@ function EligibleCommunitiesModalInner({
   // effect that gives it its first focus (Dialog) a moment later. That would
   // take the focus from a JOIN pressed in between.
   const [open, setOpen] = useState(false);
+  const quiet = useQuietMoment(eligible.length > 0);
   useLayoutEffect(() => {
-    if (eligible.length > 0) setOpen(true);
-  }, [eligible.length]);
+    if (quiet && eligible.length > 0) setOpen(true);
+  }, [quiet, eligible.length]);
 
   // Auto-close when the bucket drains without a join from here (joined on
   // another page, or no longer eligible). Routing through onDismiss writes the sessionStorage flag so a
@@ -233,7 +260,8 @@ function EligibleCommunitiesModalInner({
   };
 
   // By the rows and not by `open`, which follows a moment after them.
-  useReportArrivalWindow(items.length > 0 ? "open" : listQuery.isPending ? "asking" : "clear");
+  const held = items.length > 0 && !quiet;
+  useReportArrivalWindow(items.length > 0 && quiet ? "open" : listQuery.isPending || held ? "asking" : "clear");
 
   // ESC dismissal is handled by <Dialog> (onClose → handleDismiss), which
   // matches the click-outside / Skip path.

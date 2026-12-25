@@ -25,7 +25,7 @@ vi.mock("@/lib/api/holder-groups-endpoints", async (orig) => ({
   joinHolderGroup: api.join,
 }));
 
-import { EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
+import { ASK_AFTER_MS, EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
 
 const KEY = "bcc.communities.dismissed::a";
 const row = (id: number, name: string): HolderGroupItem => ({
@@ -52,12 +52,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const show = async () => {
+/** The page a few seconds after loading: the server is being asked. */
+const load = () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   render(
     <QueryClientProvider client={client}>
       <EligibleCommunitiesModal />
     </QueryClientProvider>,
   );
+  act(() => vi.advanceTimersByTime(ASK_AFTER_MS));
+  vi.useRealTimers();
+};
+const show = async () => {
+  load();
   await screen.findByRole("dialog");
 };
 const rows = () => screen.getAllByRole("listitem");
@@ -101,11 +108,7 @@ describe("after JOIN", () => {
   });
 
   it("a press in the moment the window appears keeps its place", async () => {
-    render(
-      <QueryClientProvider client={client}>
-        <EligibleCommunitiesModal />
-      </QueryClientProvider>,
-    );
+    load();
     // Runs as soon as the window is in the page, before anything React has
     // put off until after the paint. A press gives its button the focus.
     const button = await waitFor(() => {

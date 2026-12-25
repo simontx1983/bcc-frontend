@@ -33,7 +33,8 @@ import { isSessionDismissed } from "@/lib/tour/storage";
 
 const READY_POLL_MS = 200;
 const READY_GIVE_UP_MS = 4000;
-const ARRIVAL_WAIT_MS = 4000;
+/** The window's question goes out after 3 seconds; the rest is for its code and the answer. */
+const ARRIVAL_WAIT_MS = 6000;
 
 export function useAutoStartTour(tourId: string, enabled = true): void {
   const { start, hasSeen, seenReady, definition, activeTourId } = useTour();
