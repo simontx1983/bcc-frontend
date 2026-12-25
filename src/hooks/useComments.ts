@@ -164,9 +164,9 @@ export class UnclearSendError extends Error {
   }
 }
 
-/** A refusal is an answer; `bcc_unavailable` says that nothing was stored. */
+/** A refusal is an answer. A server error can come after the comment was stored. */
 const isAnswer = (err: unknown): boolean =>
-  err instanceof BccApiError && (err.code === "bcc_unavailable" || (err.status >= 400 && err.status < 500));
+  err instanceof BccApiError && err.status >= 400 && err.status < 500;
 
 /** The clocks of the device and the server can differ. */
 const SENT_AROUND_MS = 60 * 60 * 1000;
@@ -180,11 +180,13 @@ export async function findSentComment(
   attempt: SendAttempt,
 ): Promise<Comment | undefined> {
   const { items } = await listComments({ feedId: sent.feed_id, limit: PAGE_SIZE, sort: "new" });
+  // `attempt` stays the first one; a later try of the same text counts too.
+  const inTime = (postedAt: number) => postedAt > attempt.at - SENT_AROUND_MS && postedAt < Date.now() + SENT_AROUND_MS;
   return items.find(
     (item) =>
       String(item.author.id) === viewerId &&
       !attempt.known.includes(item.id) &&
-      Math.abs(Date.parse(item.posted_at) - attempt.at) < SENT_AROUND_MS &&
+      inTime(Date.parse(item.posted_at)) &&
       comparable(item.body) === comparable(sent.body) &&
       (item.parent_id ?? null) === (sent.parent_id ?? null) &&
       item.media?.kind === sent.media?.kind,
@@ -320,6 +322,22 @@ export function useCreateCommentMutation(
       const optimisticId = context?.optimisticId;
       queryClient.setQueriesData<InfiniteData<CommentsResponse>>({ queryKey: key }, (oldData) => {
         if (oldData === undefined) return oldData;
+        const has = (id: string | undefined) => oldData.pages.some((page) => page.items.some((item) => item.id === id));
+        // An earlier try had arrived, and the list was read since: the comment
+        // and its place in the parent's count are there already.
+        if (has(response.comment.id) && has(optimisticId)) {
+          return {
+            ...oldData,
+            pages: oldData.pages.map((page) => ({
+              ...page,
+              items: page.items
+                .filter((item) => item.id !== optimisticId)
+                .map((item) =>
+                  item.id === req.parent_id ? { ...item, reply_count: Math.max(0, (item.reply_count ?? 0) - 1) } : item,
+                ),
+            })),
+          };
+        }
         return {
           ...oldData,
           pages: oldData.pages.map((page) => ({

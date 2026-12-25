@@ -419,6 +419,8 @@ describe("something newer in the box", () => {
     await act(async () => answer.refuse(refused("bcc_unavailable", 503)));
     await settle();
     expect(box()).toHaveValue(newer);
+    // It waits with a box for its post on screen, so no notice.
+    expect(notice()).toBeNull();
     expect(screen.getAllByText(FAILED)).toHaveLength(2);
   }
 
@@ -432,6 +434,7 @@ describe("something newer in the box", () => {
     expect(box()).toHaveValue("");
     answer.release();
     await waitFor(() => expect(box()).toHaveValue("the old one"));
+    expect(notice()).toBeNull();
     // The red row says why it is there; it was read out when it failed.
     expect(screen.getAllByText(FAILED)).toHaveLength(1);
     expect(stored[0]!.body).toBe("the new one");
@@ -619,6 +622,65 @@ describe("a send without an answer", () => {
     expect(screen.queryByText(FAILED)).toBeNull();
   });
 
+  it("a reply that is in the list by the time it is sent again stays one row, counted once", async () => {
+    api.create.mockImplementationOnce(async (req: Sent) => {
+      store(req);
+      stored = stored.map((c) => (c.id === "comment_1" ? { ...c, reply_count: 1 } : c));
+      throw lost();
+    });
+    open("feed_1");
+    await screen.findByText("first words");
+    api.list.mockRejectedValueOnce(lost());
+    fireEvent.click(screen.getByRole("button", { name: "Reply to ANVIL" }));
+    type("mine");
+    send();
+    await waitFor(() => expect(box()).toHaveValue("mine"));
+    await act(async () => { await client.invalidateQueries({ queryKey: ["comments"] }); });
+    const inCache = () =>
+      client.getQueriesData<{ pages: { items: Comment[] }[] }>({ queryKey: ["comments"] })
+        .flatMap(([, data]) => data?.pages.flatMap((p) => p.items) ?? []);
+    expect(inCache().filter((c) => c.body === "mine")).toHaveLength(1);
+    send();
+    await waitFor(() => expect(box()).toHaveValue(""));
+    await settle();
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(inCache().filter((c) => c.body === "mine")).toHaveLength(1);
+    expect(inCache().find((c) => c.id === "comment_1")!.reply_count).toBe(1);
+  });
+
+  it("stored, but answered with a server error: it isn't stored a second time", async () => {
+    api.create.mockImplementationOnce(async (req: Sent) => { store(req); throw refused("bcc_unavailable", 503); });
+    open("feed_1");
+    await screen.findByText("first words");
+    type("mine");
+    send();
+    await waitFor(() => expect(stored[0]!.body).toBe("mine"));
+    await settle();
+    expect(box()).toHaveValue("");
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it("sent again two hours later, and that answer is lost too: it is still found", async () => {
+    api.create.mockImplementationOnce(async () => { throw lost(); });
+    open("feed_1");
+    await screen.findByText("first words");
+    type("mine");
+    send();
+    await waitFor(() => expect(box()).toHaveValue("mine"));
+    const later = Date.now() + 2 * 36e5;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    api.create.mockImplementationOnce(async (req: Sent) => {
+      store(req).comment.posted_at = new Date(later).toISOString();
+      throw lost();
+    });
+    send();
+    await settle();
+    await settle();
+    clock.mockRestore();
+    expect(box()).toHaveValue("");
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
   it("text changed since then is a new comment", async () => {
     api.create.mockImplementationOnce(async (req: Sent) => { store(req); throw lost(); });
     open("feed_1");
@@ -652,7 +714,7 @@ describe("a send without an answer", () => {
   });
 
   it("a clear refusal is believed: the list isn't read for it", async () => {
-    api.create.mockRejectedValueOnce(refused("bcc_unavailable", 503));
+    api.create.mockRejectedValueOnce(refused("bcc_rate_limited", 429));
     open("feed_1");
     await screen.findByText("first words");
     type("mine");
