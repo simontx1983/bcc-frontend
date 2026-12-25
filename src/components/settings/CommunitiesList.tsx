@@ -269,10 +269,15 @@ export function CommunitiesSection<T extends { group_id: number }>({
 
 /**
  * A row's layout, shared with the delegator list. On the narrowest phones the
- * action goes under the text; beside it, the two didn't fit.
+ * action goes under the text; beside it, the two didn't fit. Put the action in
+ * COMMUNITY_ROW_ACTION_CLASS.
  */
 export const COMMUNITY_ROW_CLASS =
   "flex items-center justify-between gap-4 px-5 py-4 max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-3";
+
+/** The action keeps its width. The text beside it wraps or is cut instead of
+ *  running under the button. */
+export const COMMUNITY_ROW_ACTION_CLASS = "shrink-0";
 
 interface CommunityRowProps {
   item: HolderGroupItem;
@@ -327,7 +332,7 @@ function CommunityRow({ item, action }: CommunityRowProps) {
         </div>
       </div>
 
-      {action}
+      {action !== null && <div className={COMMUNITY_ROW_ACTION_CLASS}>{action}</div>}
     </li>
   );
 }

@@ -161,7 +161,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // The collapsed "What's the…" button: focus returns here after a post.
+  // The collapsed "What's the…" button: focus returns here when it closes.
   const triggerRef   = useRef<HTMLButtonElement>(null);
 
   // F-258 M6: a successful post used to just collapse the card. Nothing
@@ -170,7 +170,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   // the composer's status line and its "View post" link (PostedNotice);
   // each post is a fresh event, so a second post is announced as well.
   const { posted, record: recordPost, clear: clearPosted } = usePostedEvent();
-  const focusTriggerAfterPost = useRef(false);
+  const focusTriggerAfterClose = useRef(false);
 
   // Giphy integration — fetched once per session, cached. Drives the
   // GIF button visibility (admin disabled → button hidden entirely
@@ -210,7 +210,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     setError(null);
     setExpanded(false);
     recordPost(actId);
-    focusTriggerAfterPost.current = true;
+    focusTriggerAfterClose.current = true;
     onPosted?.(actId);
     onClose?.();
   };
@@ -235,11 +235,11 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     onError: setError,
   });
 
-  // After a post: the collapse has rendered and the trigger is no longer
+  // After a post or a discard: the collapse has rendered and the trigger is no longer
   // inert, so focus lands on it instead of falling to <body>.
   useEffect(() => {
-    if (expanded || !focusTriggerAfterPost.current) return;
-    focusTriggerAfterPost.current = false;
+    if (expanded || !focusTriggerAfterClose.current) return;
+    focusTriggerAfterClose.current = false;
     triggerRef.current?.focus();
   }, [expanded, posted]);
 
@@ -481,6 +481,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     setVisibility("members_only");
     setError(null);
     setExpanded(false);
+    focusTriggerAfterClose.current = true;
     onClose?.();
   };
 
