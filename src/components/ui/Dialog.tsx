@@ -15,7 +15,7 @@
 //   • focus trap — Tab/Shift+Tab cycle within the panel
 //   • focus return — restore focus to the trigger on close
 //   • focus kept — a control that is disabled while something is sent gets
-//     the focus back afterwards, and a held Enter doesn't press it again
+//     the focus back afterwards, and a held key doesn't press it again
 //   • body scroll lock while open
 //
 // Presentational only: no data, no fetch, no business logic.
@@ -259,7 +259,8 @@ export function Dialog({
     };
     const observer = new MutationObserver(() => {
       const active = document.activeElement;
-      // Runs before the browser takes the focus away.
+      // Here the browser hasn't taken the focus away yet. Where it has
+      // (Chrome 145, for one), `taken` saw it go.
       if (active !== null && panel.contains(active) && active.matches(":disabled")) lostRef.current = active;
       const lost = lostRef.current;
       if (lost === null) return;
@@ -272,14 +273,20 @@ export function Dialog({
         giveTo(lost as HTMLElement);
       }
     });
+    const taken = (e: FocusEvent) => {
+      const from = e.target as Element;
+      if (panel.contains(from) && from.matches(":disabled")) lostRef.current = from;
+    };
     const movedOn = (e: FocusEvent) => {
       if (lostRef.current !== null && !(e.target as Node).contains(lostRef.current)) lostRef.current = null;
     };
     observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
+    document.addEventListener("focusout", taken);
     document.addEventListener("focusin", movedOn);
     return () => {
       observer.disconnect();
       clearTimeout(waiting);
+      document.removeEventListener("focusout", taken);
       document.removeEventListener("focusin", movedOn);
     };
   }, []);
@@ -340,9 +347,13 @@ export function Dialog({
         tabIndex={-1}
         // A held Enter presses a button again and again. With the focus back
         // on it after a refusal, each press would send once more. In a text
-        // field of several lines it is a new line.
+        // field of several lines it is a new line. A held Space presses once,
+        // on letting go, but on a button that got the focus back meanwhile
+        // that is a press nobody aimed at it.
         onKeyDown={(e) => {
-          if (e.key === "Enter" && e.repeat && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+          if (!e.repeat) return;
+          const { key, target } = e;
+          if (key === "Enter" ? !(target instanceof HTMLTextAreaElement) : key === " " && target instanceof HTMLButtonElement) e.preventDefault();
         }}
         className={
           (bare
