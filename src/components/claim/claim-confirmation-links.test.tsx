@@ -137,6 +137,7 @@ describe("claim confirmation — what's next", () => {
   it.each([
     ["the page is claimed already", { code: "bcc_conflict" }],
     ["the account is suspended", { code: "bcc_forbidden", data: { reason: "suspended" } }],
+    ["BCC can't prove an operator on this chain", { code: "bcc_forbidden", data: { reason: "not_claimable" } }],
   ])("refused because %s, the focus is on the page too", async (_name, error) => {
     claimPage.mockRejectedValue(error);
     openPage();
@@ -161,6 +162,17 @@ describe("claim confirmation — what's next", () => {
     expect(claim).toHaveFocus();
     // The linked wallet still brings the page up to date.
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("the wallet belongs to another account: back on the claim button", async () => {
+    linkWallet.mockRejectedValue({ code: "bcc_conflict" });
+    const claim = openPage();
+    fireEvent.click(await toSignStep());
+    await screen.findByRole("alert");
+    expect(claimPage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(claim).toHaveFocus();
   });
 
   it("closed without a claim, it is back on the claim button", async () => {

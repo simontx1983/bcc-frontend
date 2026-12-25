@@ -12,6 +12,9 @@
  *   Trigger  Enter / Space / ArrowDown → open, focus FIRST item
  *            ArrowUp                   → open, focus LAST item
  *            click / tap               → open, focus first item
+ *            a held Enter / Space      → nothing after the first press, here
+ *                                          and on an item: the key may still
+ *                                          be down from what came before
  *   Menu     ArrowDown / ArrowUp       → move, wrapping
  *            Home / End                → first / last
  *            Escape                    → close, focus returns to trigger;
@@ -88,6 +91,11 @@ export interface MenuButton {
 
 /** How long typed characters keep building one typeahead prefix. */
 export const TYPEAHEAD_RESET_MS = 1000;
+
+/** Enter or Space sent again because the key is still down. */
+function isHeldPress(e: KeyboardEvent): boolean {
+  return e.repeat && (e.key === "Enter" || e.key === " ");
+}
 
 export function useMenuButton({
   itemCount,
@@ -196,7 +204,9 @@ export function useMenuButton({
   }
 
   function onTriggerKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
-    if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+    if (isHeldPress(e)) {
+      e.preventDefault();
+    } else if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       openAt("first");
     } else if (e.key === "ArrowUp") {
@@ -206,6 +216,10 @@ export function useMenuButton({
   }
 
   function onMenuKeyDown(e: KeyboardEvent<HTMLElement>) {
+    if (isHeldPress(e)) {
+      e.preventDefault();
+      return;
+    }
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();

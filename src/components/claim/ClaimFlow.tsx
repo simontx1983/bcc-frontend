@@ -162,7 +162,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
   // page — not only from the confirmation step.
   const landedRef = useRef(false);
   // That refresh also takes the claim button off the page: the page is
-  // claimed, or this account can't claim at all.
+  // claimed, or can't be claimed by this account or at all.
   const buttonGoesRef = useRef(false);
 
   // Per-attempt cancel token. Every connect/sign run takes a number; closing
@@ -863,7 +863,9 @@ function claimStepNext(err: unknown): "retry" | "other-wallet" | "final" {
 /** The refusals after which the refreshed page has no claim button. */
 function claimButtonGoes(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
-  return code === "bcc_conflict" || (code === "bcc_forbidden" && forbiddenReason(err) === "suspended");
+  if (code === "bcc_conflict") return true;
+  const reason = code === "bcc_forbidden" ? forbiddenReason(err) : null;
+  return reason === "suspended" || reason === "not_claimable";
 }
 
 /**

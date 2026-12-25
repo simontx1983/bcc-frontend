@@ -119,10 +119,12 @@ function SectionTabsMenu({
   const currentTab = tabs.find((tab) => tab.href === activeHref);
 
   // A link takes Enter by itself; Space, which a menu item also takes,
-  // would scroll the page instead.
+  // would scroll the page instead. Not while it is still down from opening
+  // the menu.
   function onItemKeyDown(e: KeyboardEvent<HTMLAnchorElement>) {
     if (e.key === " ") {
       e.preventDefault();
+      if (e.repeat) return;
       e.currentTarget.click();
     }
   }

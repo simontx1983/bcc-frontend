@@ -123,6 +123,13 @@ const isTopmost = (seq: number): boolean => {
   return top === seq;
 };
 
+/**
+ * Key presses a dialog has answered. The topmost one may be off the page
+ * before the listener of the one below runs for the same press, and that one
+ * would then count as topmost.
+ */
+const answeredPresses = new WeakSet<KeyboardEvent>();
+
 /** What Tab can reach. Shared with PostedNotice's focus bridge (F-514). */
 export const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -177,8 +184,9 @@ export function Dialog({
   // only while this dialog is the topmost one.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!isTopmost(seqRef.current)) return;
+      if (answeredPresses.has(e) || !isTopmost(seqRef.current)) return;
       if (e.key === "Escape") {
+        answeredPresses.add(e);
         onClose();
         return;
       }
