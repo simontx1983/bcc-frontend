@@ -38,12 +38,17 @@
  * Reactivity: reads the post back through `useFeedItem` (seeded by the
  * `item` passed in) so the in-frame Stoke rail is live and stays in sync
  * with the feed row and the detail view — the same cache all three share.
+ *
+ * A comment that is written but not sent goes with the viewer, so every way
+ * out (Escape, a click beside it, ✕) asks first. A comment being sent has
+ * already left the box and doesn't hold the viewer open.
  */
 
 import Image from "next/image";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 import { isWpMediaUrl } from "@/lib/media";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
@@ -91,6 +96,15 @@ export function Lightbox({
     field?.focus();
   };
 
+  const [hasDraft, setHasDraft] = useState(false);
+  const { requestClose, question } = useDiscardGuard({
+    title: "Discard this comment?",
+    body: "What you've written and any photo or GIF you attached will be lost.",
+    hasText: hasDraft,
+    sending: false,
+    onClose,
+  });
+
   return (
     <Dialog
       title={alt !== "" ? alt : "Photo"}
@@ -98,7 +112,7 @@ export function Lightbox({
       center
       mobileSheet
       backdropClassName="bg-ink/90 backdrop-blur-md"
-      onClose={onClose}
+      onClose={requestClose}
       panelClassName="flex h-[100dvh] w-full max-w-none flex-col overflow-y-auto rounded-none md:h-[92vh] md:max-h-none md:max-w-6xl md:flex-row md:overflow-hidden md:rounded-2xl"
     >
       {/* ── Image pane ─────────────────────────────────────────────── */}
@@ -110,7 +124,7 @@ export function Lightbox({
         <div className="fixed right-3 top-3 z-10 md:absolute">
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close"
             className={`${HIT_AREA_44} inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink/60 text-lg text-paper backdrop-blur-sm transition-colors hover:bg-ink`}
           >
@@ -195,9 +209,10 @@ export function Lightbox({
             scroll container. CommentDrawer owns its own loading skeleton
             so the image never waits on the thread. */}
         <div ref={commentsRef} className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
-          <CommentDrawer feedId={item.id} isOpen topDivider={false} />
+          <CommentDrawer feedId={item.id} isOpen topDivider={false} onDraftChange={setHasDraft} />
         </div>
       </div>
+      {question}
     </Dialog>
   );
 }

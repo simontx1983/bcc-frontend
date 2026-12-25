@@ -160,6 +160,12 @@ interface CommentDrawerProps {
    * between the two lines.
    */
   topDivider?: boolean;
+  /**
+   * Told whether the box holds something not sent yet: words, a photo or a
+   * GIF. For a window around the comments, which has to ask before it closes
+   * on them. Pass a stable function (a state setter).
+   */
+  onDraftChange?: (hasDraft: boolean) => void;
 }
 
 /** Shown once the server has withdrawn permission to read this thread. */
@@ -192,6 +198,7 @@ export function CommentDrawer({
   canInteract = true,
   focusComposer = false,
   topDivider = true,
+  onDraftChange,
 }: CommentDrawerProps) {
   const session = useSession();
   const isAuthed = session.status === "authenticated";
@@ -303,6 +310,7 @@ export function CommentDrawer({
             replyTarget={replyTarget}
             onClearReply={clearReply}
             onDetachReply={detachReply}
+            onDraftChange={onDraftChange}
           />
         ) : (
           <SignInToComment />
@@ -1628,6 +1636,7 @@ function CommentComposer({
   replyTarget,
   onClearReply,
   onDetachReply,
+  onDraftChange,
 }: {
   feedId: string;
   /** Focus the textarea + scroll it into view once, on mount. */
@@ -1638,6 +1647,8 @@ function CommentComposer({
   onClearReply: () => void;
   /** A submit's clear; returns how to put the target back if it fails (M2). */
   onDetachReply: () => () => void;
+  /** See CommentDrawerProps.onDraftChange. */
+  onDraftChange: ((hasDraft: boolean) => void) | undefined;
 }) {
   const [draft, setDraft] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -1695,6 +1706,13 @@ function CommentComposer({
   const boxInUse = trimmed !== "" || hasMedia || uploading;
   const boxNowRef = useRef({ inUse: boxInUse, replyParentId: replyTarget?.parentId ?? null });
   boxNowRef.current = { inUse: boxInUse, replyParentId: replyTarget?.parentId ?? null };
+
+  // A layout effect: the window has to know before the next key press. With a
+  // plain effect, Escape right after the first letter closed without asking.
+  useLayoutEffect(() => {
+    onDraftChange?.(boxInUse);
+    return () => onDraftChange?.(false);
+  }, [boxInUse, onDraftChange]);
 
   const clearMedia = () => {
     setPhoto(null);

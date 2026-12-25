@@ -225,6 +225,69 @@ describe("the focus after something was sent", () => {
     trigger.remove();
   });
 
+  describe("a control that goes away with the focus on it", () => {
+    const ui = (...names: string[]) => (
+      <Dialog title="Report" onClose={() => {}}>
+        {names.map((name) => <button key={name} type="button">{name}</button>)}
+      </Dialog>
+    );
+    /** Tab, or Shift+Tab, once `from` has become `to` with the focus on `on`. */
+    const tab = async (from: string[], on: string, to: string[], shiftKey = false) => {
+      const { rerender } = render(ui(...from));
+      button(on).focus();
+      rerender(ui(...to));
+      await settle();
+      expect(document.body).toHaveFocus();
+      expect(fireEvent.keyDown(document.body, { key: "Tab", shiftKey })).toBe(false);
+      return (document.activeElement as HTMLElement).getAttribute("aria-label") ?? document.activeElement?.textContent;
+    };
+
+    it.each([
+      ["in the middle: Tab goes to the one after it", ["A", "B", "C"], "B", ["A", "C"], false, "C"],
+      ["in the middle: Shift+Tab goes to the one before it", ["A", "B", "C"], "B", ["A", "C"], true, "A"],
+      ["its neighbour before it went too", ["A", "B", "C", "D"], "C", ["A", "D"], false, "D"],
+      ["others came in its place, as after LOAD MORE", ["A", "More", "C"], "More", ["A", "New 1", "New 2", "C"], false, "New 1"],
+      ["it was the last: Tab goes to the first in the window", ["A", "B"], "B", ["A"], false, "Close"],
+      ["it was the last: Shift+Tab goes to the one before it", ["A", "B"], "B", ["A"], true, "A"],
+    ])("%s", async (_case, from, on, to, shiftKey, expected) => {
+      expect(await tab(from, on, to, shiftKey)).toBe(expected);
+    });
+
+    it("also a field that took the focus itself when the window opened", async () => {
+      const own = (field: boolean) => (
+        <Dialog title="Report" onClose={() => {}}>
+          <button type="button">A</button>
+          {field && <input autoFocus aria-label="Note" />}
+          <button type="button">B</button>
+        </Dialog>
+      );
+      const { rerender } = render(own(true));
+      expect(screen.getByLabelText("Note")).toHaveFocus();
+      rerender(own(false));
+      await settle();
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      expect(button("B")).toHaveFocus();
+    });
+
+    it("nothing was left of it: the first, backwards the last", async () => {
+      const bare = (name: string) => (
+        <Dialog title="Report" bare onClose={() => {}}>
+          <button key={name} type="button">{name}</button>
+          <button key={`${name}2`} type="button">{`${name}2`}</button>
+        </Dialog>
+      );
+      for (const [shiftKey, expected] of [[false, "B"], [true, "B2"]] as const) {
+        const { rerender, unmount } = render(bare("A"));
+        button("A2").focus();
+        rerender(bare("B"));
+        await settle();
+        fireEvent.keyDown(document.body, { key: "Tab", shiftKey });
+        expect(button(expected)).toHaveFocus();
+        unmount();
+      }
+    });
+  });
+
   it("stays in a window opened from inside this one", async () => {
     const both = (sending: boolean) => (
       <Dialog title="Outer" onClose={() => {}}>
