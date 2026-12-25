@@ -582,10 +582,14 @@ function SearchOverlay({ prefill, onClose, onSubmit, anchorRef }: SearchOverlayP
           style={{ width: "100%" }}
           aria-label="Search BCC"
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              const q = e.currentTarget.value.trim();
-              if (q.length > 0) onSubmit(q);
-            }
+            // While a word is being composed, Enter only confirms the word.
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            // Searching closes this panel and puts the focus on the search
+            // button. The rest of the same key press would then press that
+            // button, and the panel would be back, empty, over the results.
+            e.preventDefault();
+            const q = e.currentTarget.value.trim();
+            if (q.length > 0 && !e.repeat) onSubmit(q);
           }}
         />
       </div>
@@ -746,6 +750,10 @@ export function SiteHeader() {
         <button
           ref={searchIconRef}
           onClick={toggleSearchOverlay}
+          // An Enter still held down from the search panel is no new press.
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.repeat) e.preventDefault();
+          }}
           aria-haspopup="dialog"
           aria-expanded={searchOverlayOpen}
           aria-controls={searchOverlayOpen ? POPOVER_IDS.search : undefined}
