@@ -44,7 +44,7 @@ import {
   useLeaveHallMutation,
   useSetPrimaryHallMutation,
 } from "@/hooks/useHallsPrimary";
-import { humanizeCode, isAccountSuspended } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode, isAccountSuspended } from "@/lib/api/errors";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { BccApiError, type HallItem } from "@/lib/api/types";
 
@@ -73,12 +73,13 @@ export const HALL_CONFIRM_COPY = {
 
 /**
  * A join's `bcc_forbidden` refusals, by `error.data.reason_code` (contract
- * §4.7, v1.274, F-665). The copy mirrors the contract's wording.
+ * §4.7, v1.274, F-665). The first two mirror the contract's wording; a
+ * suspension reads as it does everywhere.
  */
 export const HALL_JOIN_REFUSAL_COPY = {
   hall_not_open: "This Hall does not accept open membership.",
   opt_out_active: "A moderator removed you from this Hall, so you cannot rejoin it.",
-  account_suspended: "Your account is suspended.",
+  account_suspended: ACCOUNT_SUSPENDED_COPY,
 } as const;
 
 /** Tooltip on the JOIN button once a removal is known: it stays visible, disabled. */

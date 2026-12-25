@@ -36,7 +36,7 @@ import { useCreatePlainGroupMutation } from "@/hooks/useMyGroups";
 import { COMMUNITY_CHAIN_CATALOG } from "@/lib/communities/chain-catalog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_INPUT_CLASS, FIELD_SELECT_CLASS, FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { CARD_DESCRIPTION_HINT } from "@/lib/copy/card";
 import {
@@ -64,7 +64,7 @@ const COOLDOWN_RULE = "A 30-day cooldown follows creating, receiving, or transfe
  * each line describes the state, not a schedule.
  */
 const CUSTODY_DENY_COPY: Record<CommunityCustodyDenyReason, string> = {
-  suspended: "Your account is suspended.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   new_member: RANK_RULE,
   below_neutral: STANDING_RULE,
   in_recovery: "Community actions are paused while your rank is in recovery.",
@@ -88,12 +88,12 @@ function humanizeCreateError(err: unknown): string {
     if (isCustodyDenyReason(reason)) {
       return CUSTODY_DENY_COPY[reason];
     }
-    return "You can't create a community right now.";
   }
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in to create a community.",
+      bcc_forbidden: "You can't create a community right now.",
       bcc_rate_limited: "Too many attempts. Try again in an hour.",
       bcc_invalid_request: "Check the form — some details aren't valid.",
       // 409 under lock contention (custody hardening) — a concurrent

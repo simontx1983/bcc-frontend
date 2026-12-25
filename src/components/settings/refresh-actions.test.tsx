@@ -308,7 +308,7 @@ describe("Refresh holdings", () => {
 
   it("maps every code through humanizeRefreshHoldingsError", () => {
     expect(humanizeRefreshHoldingsError(apiError("bcc_rate_limited", 429))).toMatch(/again in a minute/);
-    expect(humanizeRefreshHoldingsError(apiError("bcc_unauthorized", 401))).toBe("Sign in required.");
+    expect(humanizeRefreshHoldingsError(apiError("bcc_unauthorized", 401))).toBe("Sign in first.");
     expect(humanizeRefreshHoldingsError(new Error("network"))).toMatch(/Try again shortly/);
   });
 });

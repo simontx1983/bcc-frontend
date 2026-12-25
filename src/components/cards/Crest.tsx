@@ -22,6 +22,7 @@ import Image from "next/image";
 
 import { useUploadPageAvatar, useDeletePageAvatar } from "@/hooks/usePageAvatar";
 import { FallbackImg } from "@/components/ui/FallbackImg";
+import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
 import { isWpMediaUrl } from "@/lib/media";
 import type { Card } from "@/lib/api/types";
 
@@ -147,9 +148,18 @@ export function Crest({
   );
 
   // Inline error surface: under the circle when the upload OR remove
-  // mutation fails.
+  // mutation fails. A suspended account gets the sentence every form gives;
+  // it is wider than the circle, so it wraps.
+  const failure = pageDelete.error ?? pageUpload.error;
   const errorLine =
-    editable && (pageUpload.isError || pageDelete.isError) ? (
+    editable && isAccountSuspended(failure) ? (
+      <span
+        role="alert"
+        className="bcc-mono max-w-[22ch] text-center text-[11px] leading-snug text-bcc-text-error"
+      >
+        {ACCOUNT_SUSPENDED_COPY}
+      </span>
+    ) : editable && (pageUpload.isError || pageDelete.isError) ? (
       <span
         role="alert"
         className="bcc-mono whitespace-nowrap"

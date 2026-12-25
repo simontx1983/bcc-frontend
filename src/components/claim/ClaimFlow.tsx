@@ -56,7 +56,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode, isAccountSuspended } from "@/lib/api/errors";
 import { claimPage } from "@/lib/api/pages-endpoints";
 import { type CardClaimTarget } from "@/lib/api/types";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
@@ -314,7 +314,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       const next = phase === "claim" ? claimStepNext(err) : linkStepNext(err);
       // Already claimed: the server state differs from what the page shows.
       if (next === "final") landedRef.current = true;
-      if (phase === "claim") buttonGoesRef.current = claimButtonGoes(err);
+      if (phase === "claim" || isAccountSuspended(err)) buttonGoesRef.current = claimButtonGoes(err);
       setStep({
         kind: "signature",
         connection,
@@ -872,9 +872,11 @@ function claimButtonGoes(err: unknown): boolean {
  * A link-step failure that a re-sign cannot fix. bcc_conflict here means
  * the wallet is on ANOTHER account (linkOrConfirmOwnWallet already turned
  * this account's own wallet into a success), so the way forward is a
- * different wallet, not RETRY SIGNATURE.
+ * different wallet, not RETRY SIGNATURE. A suspended account is refused
+ * with any wallet.
  */
-function linkStepNext(err: unknown): "retry" | "other-wallet" {
+function linkStepNext(err: unknown): "retry" | "other-wallet" | "final" {
+  if (isAccountSuspended(err)) return "final";
   const code = (err as { code?: unknown } | null)?.code;
   return code === "bcc_conflict" ? "other-wallet" : "retry";
 }
@@ -887,6 +889,7 @@ function linkStepNext(err: unknown): "retry" | "other-wallet" {
 type ForbiddenReason = "suspended" | "entity_not_bound" | "not_operator" | "holder_not_owner" | "not_claimable";
 
 function forbiddenReason(err: unknown): ForbiddenReason | null {
+  if (isAccountSuspended(err)) return "suspended";
   const reason = (err as { data?: Record<string, unknown> | null } | null)?.data?.["reason"];
   return reason === "suspended" ||
     reason === "entity_not_bound" ||
@@ -898,7 +901,7 @@ function forbiddenReason(err: unknown): ForbiddenReason | null {
 }
 
 const FORBIDDEN_REASON_COPY: Record<Exclude<ForbiddenReason, "not_operator" | "not_claimable">, string> = {
-  suspended: "Your account is suspended, so it can't claim pages right now.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   entity_not_bound: "This page isn't set up to be claimed this way. Refresh the page and try again.",
   holder_not_owner:
     "Holding an NFT from this collection doesn't make you its creator. Only the creator's wallet can claim this page.",

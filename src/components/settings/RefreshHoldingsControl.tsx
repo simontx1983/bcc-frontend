@@ -25,7 +25,7 @@ export function humanizeRefreshHoldingsError(err: unknown): string {
     {
       bcc_rate_limited:
         "Holdings were refreshed a moment ago. You can refresh again in a minute.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
     },
     "We couldn't refresh your holdings. Try again shortly.",
   );

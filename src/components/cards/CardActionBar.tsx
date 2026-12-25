@@ -599,7 +599,7 @@ export function ActionBar({
       setVouchError(null);
       setLocalVouch({ active: false });
     },
-    onError: () => setVouchError("Couldn't update your vouch. Try again."),
+    onError: (err) => setVouchError(humanizeCode(err, {}, VOUCH_FAILED_COPY)),
   });
 
   const serverVouch = card.viewer_attestation?.vouch ?? null;
@@ -810,20 +810,24 @@ export function ActionBar({
 
 /**
  * Card vouch-cast failure copy. Generic by default (the pill tooltip has
- * no room for detail), except `bcc_not_found` on a PAGE target, which the
- * server returns when the page has no claimed operator to attest to.
- * Member targets keep the generic line.
+ * no room for detail), except a suspended account (the helper's own line)
+ * and `bcc_not_found` on a PAGE target, which the server returns when the
+ * page has no claimed operator to attest to. Member targets keep the
+ * generic line for that one.
  */
 function humanizeCardCastError(
   err: unknown,
   targetKind: AttestationTargetKind | undefined,
 ): string {
-  const generic = "Couldn't update your vouch. Try again.";
-  if (targetKind === undefined || targetKind === "user_profile") {
-    return generic;
-  }
-  return humanizeCode(err, { bcc_not_found: ATTESTATION_COPY.unclaimed_page_target }, generic);
+  const isPage = targetKind !== undefined && targetKind !== "user_profile";
+  return humanizeCode(
+    err,
+    isPage ? { bcc_not_found: ATTESTATION_COPY.unclaimed_page_target } : {},
+    VOUCH_FAILED_COPY,
+  );
 }
+
+const VOUCH_FAILED_COPY = "Couldn't update your vouch. Try again.";
 
 // ─────────────────────────────────────────────────────────────────────
 // CommunityActionBar — JOIN only.

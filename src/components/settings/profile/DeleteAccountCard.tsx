@@ -56,11 +56,12 @@ import {
   useAccountConfirm,
 } from "@/components/settings/profile/AccountConfirm";
 import { useDeleteAccount } from "@/hooks/useAccount";
-import { BccApiError } from "@/lib/api/types";
+import { humanizeCode } from "@/lib/api/errors";
+import type { BccApiError } from "@/lib/api/types";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Check the values and try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   // PeepSo's site_registration_allowdelete option can switch self-service
   // deletion off entirely; the server answers 403 and this is the polite
   // version of that.
@@ -73,10 +74,7 @@ const ERROR_COPY: Record<string, string> = {
 function humanizeError(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 const fieldClass =

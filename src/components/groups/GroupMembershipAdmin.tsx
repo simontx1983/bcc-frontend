@@ -52,7 +52,7 @@ import {
   useRevokeGroupInviteMutation,
 } from "@/hooks/useMyGroups";
 import { useRowFocus } from "@/hooks/useRowFocus";
-import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   BccApiError,
   type GroupDetailResponse,
@@ -82,10 +82,11 @@ const REFUSED = {
 /**
  * Does this answer say that the viewer may no longer manage the community?
  *
- * `bcc_forbidden` is always about the viewer (a suspended account). Besides
- * it, a list answers 403 only to someone without the role. A 404 means the
- * community is gone or hidden from them, except on an invitation, where it is
- * the person; a request or invitation that is already gone answers 409.
+ * `bcc_forbidden` is always about the viewer (a suspended account), and the
+ * lists are refused with it too: see `whyGone`. Besides it, a list answers
+ * 403 only to someone without the role. A 404 means the community is gone or
+ * hidden from them, except on an invitation, where it is the person; a request
+ * or invitation that is already gone answers 409.
  * Every press can answer 403 because of the OTHER person (suspended, or
  * banned from the community). It re-reads its list, which decides.
  */
@@ -94,6 +95,11 @@ function isRoleLost(err: unknown, from: "list" | DecisionAction): boolean {
   if (err.code === "bcc_forbidden") return true;
   if (from === "invite") return false;
   return err.status === 404 || (from === "list" && isPermissionDenial(err));
+}
+
+/** What stands where the lists were: a suspended member still has the role. */
+function whyGone(cause: unknown): string {
+  return isCode(cause, "bcc_forbidden") ? ACCOUNT_SUSPENDED_COPY : CANNOT_MANAGE;
 }
 
 /**
@@ -174,10 +180,10 @@ export function humanizeMembershipDecisionError(err: unknown, action: DecisionAc
 export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) {
   // One refusal withdraws both lists, on screen and from the cache: the role
   // is the same. The gates own no query, see lib/api/resource-denial.
-  const { withdrawn, withdraw: withdrawRequests } = useDenialGate([...GROUP_JOIN_REQUESTS_QUERY_KEY_ROOT, group.id]);
+  const { withdrawn, cause, withdraw: withdrawRequests } = useDenialGate([...GROUP_JOIN_REQUESTS_QUERY_KEY_ROOT, group.id]);
   const { withdraw: withdrawInvites } = useDenialGate([...GROUP_INVITES_QUERY_KEY_ROOT, group.id]);
-  const onRoleLost = useCallback(() => {
-    withdrawRequests();
+  const onRoleLost = useCallback((refusal: unknown) => {
+    withdrawRequests(refusal);
     withdrawInvites();
   }, [withdrawRequests, withdrawInvites]);
 
@@ -200,7 +206,7 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
         </h2>
       </header>
       {withdrawn ? (
-        <LoadFailure message={CANNOT_MANAGE} />
+        <LoadFailure message={whyGone(cause)} />
       ) : (
         <>
           {takesRequests && <JoinRequestsBlock groupId={group.id} onRoleLost={onRoleLost} />}
@@ -218,13 +224,13 @@ export function GroupMembershipAdmin({ group }: { group: GroupDetailResponse }) 
 interface BlockProps {
   groupId: number;
   /** The viewer may no longer manage the community: take the names away. */
-  onRoleLost: () => void;
+  onRoleLost: (refusal: unknown) => void;
 }
 
 function JoinRequestsBlock({ groupId, onRoleLost }: BlockProps) {
   const query = useGroupJoinRequests(groupId, true);
   // A refused further page counts too: it is the role that is gone.
-  useReportDenial(isRoleLost(query.error, "list"), onRoleLost);
+  useReportDenial(isRoleLost(query.error, "list"), onRoleLost, query.error);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const [done, setDone] = useState("");
   const { listRef, headingRef, pressed } = useRowFocus<HTMLHeadingElement>(items.map((item) => item.id));
@@ -306,7 +312,7 @@ function JoinRequestRow({
       router.refresh();
     },
     onError: (err) => {
-      if (isRoleLost(err, "approve")) onRoleLost();
+      if (isRoleLost(err, "approve")) onRoleLost(err);
     },
   });
   const deny = useDenyJoinRequestMutation({
@@ -316,7 +322,7 @@ function JoinRequestRow({
       router.refresh();
     },
     onError: (err) => {
-      if (isRoleLost(err, "deny")) onRoleLost();
+      if (isRoleLost(err, "deny")) onRoleLost(err);
       else if (needsTheList(err)) {
         // Closed first: the answer comes above the list, behind this window.
         setConfirmingDeny(false);
@@ -397,7 +403,7 @@ function JoinRequestRow({
 
 function InvitesBlock({ groupId, onRoleLost }: BlockProps) {
   const query = useGroupInvites(groupId, true);
-  useReportDenial(isRoleLost(query.error, "list"), onRoleLost); // see JoinRequestsBlock
+  useReportDenial(isRoleLost(query.error, "list"), onRoleLost, query.error); // see JoinRequestsBlock
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   // Held here, above the search and the list: withdrawing an invitation in
   // the list has to give the person's INVITE button back in the search.
@@ -566,7 +572,7 @@ function InviteCandidateRow({
   const invite = useInviteToGroupMutation({
     onSuccess: () => onInvited(name),
     onError: (err) => {
-      if (isRoleLost(err, "invite")) onRoleLost();
+      if (isRoleLost(err, "invite")) onRoleLost(err);
     },
   });
   return (
@@ -613,7 +619,7 @@ function OutstandingInviteRow({
   const revoke = useRevokeGroupInviteMutation({
     onSuccess: () => onRevoked(name),
     onError: (err) => {
-      if (isRoleLost(err, "revoke")) onRoleLost();
+      if (isRoleLost(err, "revoke")) onRoleLost(err);
       else if (needsTheList(err)) onRefused();
     },
   });

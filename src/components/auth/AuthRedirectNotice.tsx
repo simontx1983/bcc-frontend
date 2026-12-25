@@ -40,7 +40,7 @@ const COPY: Record<string, string> = {
   "signed-out":
     "Your session ended, so you've been signed out. Sign in again to pick up where you left off.",
   standing:
-    "You've been signed out because your account is under review. Sign in again to see the details.",
+    "You've been signed out because your account is suspended. You can sign in again to read and browse.",
   "push-cleanup":
     "You're signed out. We couldn't switch off push notifications on this device, so you may still receive some — turn them off in your browser settings if you're sharing it.",
   // After a password change whose session update failed. The viewer's next

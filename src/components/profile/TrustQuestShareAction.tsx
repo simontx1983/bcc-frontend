@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { useVerifyXShare } from "@/hooks/useOAuthConnections";
+import { humanizeCode } from "@/lib/api/errors";
 
 /** Connecting X is on the settings' Account tab. */
 const CONNECT_X_HREF = "/u/me?tab=account" as Route;
@@ -85,11 +86,14 @@ export function TrustQuestShareAction({
       </button>
       {verify.error !== null && (
         <span className="bcc-mono text-[10px] text-bcc-warning">
-          {verify.error.code === "share_not_found"
-            ? "No matching tweet found yet."
-            : verify.error.code === "bcc_rate_limited"
-              ? "Too many tries — wait a minute."
-              : "Couldn't verify. Try again."}
+          {humanizeCode(
+            verify.error,
+            {
+              share_not_found: "No matching post found yet.",
+              bcc_rate_limited: "Too many tries — wait a minute.",
+            },
+            "Couldn't verify. Try again.",
+          )}
         </span>
       )}
     </span>

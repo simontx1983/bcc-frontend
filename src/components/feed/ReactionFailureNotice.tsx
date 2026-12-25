@@ -27,7 +27,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { useCallback, useRef, useState } from "react";
 
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
@@ -53,7 +53,7 @@ export const REACTION_COPY = {
   },
   rateLimited: "Too many taps. Wait a moment, then try again.",
   denied: "You can't react here.",
-  suspended: "Your account is suspended, so you can't react right now.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   notApplicable: "This kind of post doesn't take reactions.",
   gone: "This is no longer available.",
 } as const;
@@ -84,11 +84,10 @@ export function reactionFailureCopy(err: unknown, kind: ReactionKind, removing: 
       bcc_unauthorized: copy.unauthorized,
       bcc_rate_limited: REACTION_COPY.rateLimited,
       bcc_permission_denied: REACTION_COPY.denied,
-      // Any other bcc_forbidden from these routes is the reactor's own
-      // suspension (StokeEndpoint, CommentStokeEndpoint, HelpfulMarkEndpoint:
-      // "Your account is suspended."); the no-reactions refusal is handled
-      // above. Without this a suspended member read "Couldn't stoke this.
-      // Try again." and retried forever. ReportButton's suspended wording.
+      // The helper answers a suspension that says so. Any other
+      // bcc_forbidden from these routes is the reactor's own suspension too
+      // (StokeEndpoint, CommentStokeEndpoint, HelpfulMarkEndpoint), sent
+      // without the reason; the no-reactions refusal is handled above.
       bcc_forbidden: REACTION_COPY.suspended,
       bcc_not_found: REACTION_COPY.gone,
     },

@@ -32,13 +32,13 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SettingsSaveStatus, saveStatusFrom } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { rebaseDraft } from "@/lib/forms/rebaseDraft";
-import { isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
-import { BccApiError } from "@/lib/api/types";
+import { humanizeCode, isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
+import type { BccApiError } from "@/lib/api/types";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "We couldn't accept that. Check the values and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_peepso_unavailable: "Profile preferences aren't available right now.",
   // 503 when the server can't read a setting this tab depends on (it
   // fails closed rather than guess). Retryable, so Retry is offered.
@@ -49,10 +49,7 @@ const ERROR_COPY: Record<string, string> = {
 function humanizeError(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 const PROFILE_VISIBILITY_OPTIONS: ReadonlyArray<{

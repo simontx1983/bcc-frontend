@@ -8,7 +8,10 @@
  *
  * This module is a handful of small predicates/helpers. There is no central
  * copy registry — each call site owns its own copy map because UX copy
- * evolves per surface (settings vs composer vs auth). What we centralize
+ * evolves per surface (settings vs composer vs auth). The one exception is
+ * a suspended account (`ACCOUNT_SUSPENDED_COPY`): the server refuses every
+ * write with the same answer, so `humanizeCode` says the same sentence
+ * everywhere, before it looks at the call site's map. What we centralize
  * is the branching primitive (`isCode`), the safe code→copy lookup
  * (`humanizeCode`) that REFUSES to fall back to `err.message`, two
  * retryability predicates — `isPermissionDenial` (valid for any read,
@@ -17,8 +20,8 @@
  * functions, the app-wide default (`retryTransientRead`) among them.
  *
  * The safety property: every UI string returned by `humanizeCode` is
- * either authored at the call site or the explicit `defaultCopy`
- * argument. The server's `error.message` is never user-visible through
+ * authored at the call site, the explicit `defaultCopy` argument, or
+ * `ACCOUNT_SUSPENDED_COPY`. The server's `error.message` is never user-visible through
  * this helper. That preserves the §Phase γ rule even when the server's
  * copy drifts.
  *
@@ -332,6 +335,10 @@ export function isServiceUnavailable(err: unknown): boolean {
  * Map a BccApiError onto call-site-owned copy without ever leaking the
  * server's `error.message` through to the UI.
  *
+ * A suspended member's refusal comes first, whatever the map says about
+ * `bcc_forbidden`: on most forms that entry is about something else (a
+ * locked field, a rank), and "Try again" never helps.
+ *
  * If `err` is a BccApiError whose `.code` is present in `copyMap`,
  * returns the mapped copy. Otherwise returns `defaultCopy` verbatim —
  * including when `err` is not a BccApiError at all (network failures,
@@ -347,6 +354,7 @@ export function humanizeCode(
   copyMap: Record<string, string>,
   defaultCopy: string,
 ): string {
+  if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
   if (err instanceof BccApiError) {
     const mapped = copyMap[err.code] ?? copyMap[copyCodeFallback(err.code) ?? ""];
     if (typeof mapped === "string") {
@@ -373,12 +381,15 @@ function copyCodeFallback(code: string): string | null {
   return COPY_CODE_FALLBACK[code] ?? null;
 }
 
+/** What every form says when the server refuses because of a suspension. */
+export const ACCOUNT_SUSPENDED_COPY = "Your account is suspended, so you can't do this.";
+
 /**
- * #637: a SUSPENDED member's email change or delete is refused with 403
- * `bcc_forbidden` + `data.reason_code: "account_suspended"`, in either
- * confirmation mode. Checked first: it is not a wallet problem, and no
- * re-read or wallet copy applies. Shared with the Hall join (F-665), whose
- * suspension 403 carries the same code.
+ * The server refuses a SUSPENDED (or banned) member's writes with 403
+ * `bcc_forbidden` + `data.reason_code: "account_suspended"`, whatever the
+ * route. It is about the account, so no other wallet, value or retry helps.
+ * `humanizeCode` checks it; call this directly only where a form has to
+ * decide something besides the sentence, or answers before the helper.
  */
 export function isAccountSuspended(err: unknown): boolean {
   if (!(err instanceof BccApiError) || err.code !== "bcc_forbidden") return false;

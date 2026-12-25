@@ -6,6 +6,8 @@
  * while bcc/v1 returns `{data, _meta}`. The two envelopes evolved
  * separately and weren't reconciled — code that talks to /bcc-trust/v1
  * routes uses this helper, code that talks to /bcc/v1 uses bccFetch.
+ * A REFUSAL has the same shape in both: `{error: {code, message, status,
+ * data?}, _meta}`. The server puts every error of this namespace in it.
  *
  * Auth: bearer JWT from the active NextAuth session. 401s on a
  * previously-valid bearer auto-clear the NextAuth session so the next
@@ -19,7 +21,7 @@
 
 import { getSession } from "next-auth/react";
 
-import { resolveAuthFailure } from "@/lib/api/client";
+import { isErrorEnvelope, isLegacyWpError, resolveAuthFailure } from "@/lib/api/client";
 import {
   pendingBearer,
   rememberSessionBearer,
@@ -29,12 +31,6 @@ import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
 
 import { clientEnv } from "@/lib/env";
 import { BccApiError } from "@/lib/api/types";
-
-interface BccTrustErrorBody {
-  code?: string;
-  message?: string;
-  data?: { status?: number };
-}
 
 interface BccTrustSuccessEnvelope<T> {
   success: true;
@@ -156,12 +152,6 @@ async function bccTrustFetchOnce<T>(
   }
 
   if (!response.ok) {
-    const body = (parsed ?? {}) as BccTrustErrorBody;
-    const code = typeof body.code === "string" ? body.code : "bcc_unexpected_status";
-    const message =
-      typeof body.message === "string" && body.message !== ""
-        ? body.message
-        : `Unexpected ${response.status} from ${path}`;
     // A 401 on a request that carried a bearer is not proof the session
     // is over: it may be an endpoint-specific denial, a rate limit, or a
     // transient server fault. Ask the refresh endpoint and let the shared
@@ -180,7 +170,18 @@ async function bccTrustFetchOnce<T>(
       }
       await resolveAuthFailure(effectiveToken);
     }
-    throw new BccApiError(code, message, response.status, null);
+    if (isErrorEnvelope(parsed)) {
+      throw new BccApiError(parsed.error.code, parsed.error.message, response.status, parsed);
+    }
+    // Tolerance, as for bcc-search: WordPress's own flat error, or JSON from
+    // something that isn't our API.
+    const legacy = isLegacyWpError(parsed) ? parsed : null;
+    throw new BccApiError(
+      legacy?.code ?? "bcc_unexpected_status",
+      legacy?.message ?? `Unexpected ${response.status} from ${path}`,
+      response.status,
+      null,
+    );
   }
 
   if (!isTrustEnvelope<T>(parsed)) {

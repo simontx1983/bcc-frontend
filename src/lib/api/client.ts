@@ -247,7 +247,7 @@ function buildUrl(path: string): string {
   return `${clientEnv.BCC_API_URL}/wp-json/bcc/v1/${trimmed}`;
 }
 
-function isErrorEnvelope(value: unknown): value is ApiErrorBody {
+export function isErrorEnvelope(value: unknown): value is ApiErrorBody {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
   if (typeof v["error"] !== "object" || v["error"] === null) return false;
@@ -856,7 +856,7 @@ export async function bccSearchFetchAsClient<T>(
   return parsed as T;
 }
 
-function isLegacyWpError(
+export function isLegacyWpError(
   value: unknown
 ): value is { code: string; message: string; data: { status: number } } {
   if (typeof value !== "object" || value === null) return false;

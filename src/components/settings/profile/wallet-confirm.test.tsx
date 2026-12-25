@@ -201,7 +201,7 @@ describe("wallet-path errors, by code", () => {
         error: { code: "bcc_forbidden", message: DECOY, data: { reason_code: "account_suspended" } },
       } as never),
     );
-    expect(await screen.findByText(/Your account is suspended, so you can.t make this change/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your account is suspended, so you can.t do this/)).toBeInTheDocument();
     expect(screen.queryByText(/use it instead/)).toBeNull();
     expect(invalidate).not.toHaveBeenCalled();
   });
@@ -217,7 +217,7 @@ describe("wallet-path errors, by code", () => {
         error: { code: "bcc_forbidden", message: DECOY, data: { reason_code: "account_suspended" } },
       } as never),
     );
-    expect(await screen.findByText(/Your account is suspended, so you can.t make this change/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your account is suspended, so you can.t do this/)).toBeInTheDocument();
     expect(document.body.textContent ?? "").not.toContain(DECOY);
   });
 
