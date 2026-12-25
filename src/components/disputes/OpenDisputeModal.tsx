@@ -11,8 +11,8 @@
  *   1. Pick — list the downvotes, newest first, older ones on request.
  *   2. Reason — textarea (20..1000 chars) + optional evidence URL.
  *
- * On success: invalidate the disputable-votes query (the row drops off
- * the picker because already_disputed flips to true server-side) and
+ * On success: invalidate every read about disputes (in the picker the row
+ * drops off because already_disputed flips to true server-side) and
  * the user's profile dispute tab so the new entry surfaces. The callout
  * behind the window says that it worked (`onOpened`).
  *
@@ -35,7 +35,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 
 import {
-  DISPUTABLE_VOTES_QUERY_KEY_ROOT,
+  DISPUTES_QUERY_KEY_ROOT,
   useDisputableVotes,
   useOpenDispute,
 } from "@/hooks/useDisputes";
@@ -125,12 +125,14 @@ export function OpenDisputeModal({
         reason: reasonTrimmed,
         ...(evidenceTrimmed !== "" ? { evidence_url: evidenceTrimmed } : {}),
       });
-      // Drop the picker cache for this page so already_disputed flips,
-      // and the user's profile dispute tab so the new row surfaces. The
+      // Everything read about disputes is out of date: the picker, where
+      // already_disputed flips, and the viewer's own list, which the page
+      // behind "View dispute" falls back on. Also the user's profile
+      // dispute tab, so the new row surfaces. The
       // /v/{slug} surface is server-rendered, so router.refresh re-pulls
       // the card view-model with refreshed permissions.
       void queryClient.invalidateQueries({
-        queryKey: [...DISPUTABLE_VOTES_QUERY_KEY_ROOT, pageId],
+        queryKey: DISPUTES_QUERY_KEY_ROOT,
       });
       void queryClient.invalidateQueries({
         queryKey: USER_DISPUTES_QUERY_KEY_ROOT,

@@ -16,7 +16,7 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/hooks/useUserActivity", () => ({ USER_DISPUTES_QUERY_KEY_ROOT: ["user-disputes"] }));
 vi.mock("@/hooks/useDisputes", () => ({
-  DISPUTABLE_VOTES_QUERY_KEY_ROOT: ["disputes", "votes"],
+  DISPUTES_QUERY_KEY_ROOT: ["disputes"],
   useDisputableVotes: () => ({ data: { pages: [api.votes] }, isPending: false, isError: false, isSuccess: true }),
   useOpenDispute: () => ({ mutateAsync: api.dispute, isPending: done.pending }),
 }));

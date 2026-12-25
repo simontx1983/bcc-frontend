@@ -5,6 +5,7 @@
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as DisputesEndpoints from "@/lib/api/disputes-endpoints";
@@ -13,7 +14,7 @@ import { BccApiError, type Card, type DisputableVote } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
 
 import { disputeEntry } from "./dispute-entry";
-import { show } from "./test-fixtures";
+import { filed, openVote, refusal, show, theCase } from "./test-fixtures";
 
 const api = vi.hoisted(() => ({ votes: vi.fn(), open: vi.fn() }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -24,6 +25,8 @@ vi.mock("@/lib/api/disputes-endpoints", async (original) => ({
 }));
 const client = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ bccFetchAsClient: client.fetch }));
+const { DisputeDetail } = await import("./DisputeDetail");
+const { MyDisputesList } = await import("./MyDisputesList");
 const { MemberDisputeNote } = await import("./MemberDisputeNote");
 const { OpenDisputeModal } = await import("./OpenDisputeModal");
 
@@ -42,6 +45,7 @@ const older = () => screen.queryByRole("button", { name: "Show older downvotes" 
 const WHY = "They never worked with me, and the review is about someone else.";
 
 beforeEach(() => {
+  client.fetch.mockReset();
   api.votes.mockReset().mockResolvedValue([vote(3)]);
   api.open.mockReset().mockResolvedValue({ dispute_id: 1, message: "ok" });
 });
@@ -88,6 +92,33 @@ describe("above the reviews of you", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(line).toBeInTheDocument();
     expect(line).toHaveTextContent("Dispute opened");
+  });
+
+  it.each([
+    ["the vote on it has started", () => Promise.resolve({ ...openVote({}, theCase({ reason: WHY })), dispute_id: 71 })],
+    // It couldn't start yet: the page falls back on the viewer's own list.
+    ["the vote on it hasn't started", () => Promise.reject(refusal("bcc_dispute_vote_not_found", 404))],
+  ])("the link shows the new dispute right away when %s, also with lists read just before", async (_case, vote71) => {
+    let mine = [filed()];
+    client.fetch.mockImplementation((path: string) =>
+      path.startsWith("disputes/71/vote") ? vote71() : Promise.resolve(path.startsWith("disputes/mine") ? mine : {}),
+    );
+    api.open.mockImplementation(async () => {
+      mine = [filed({ id: 71, reason: WHY }), ...mine];
+      return { dispute_id: 71, message: "ok" };
+    });
+    const { client: queries, rerender } = show(<MyDisputesList />);
+    await screen.findByText("Atlas");
+    const at = (ui: ReactElement) => rerender(<QueryClientProvider client={queries}>{ui}</QueryClientProvider>);
+    at(<MemberDisputeNote card={card(true)} />);
+    fireEvent.click(screen.getByRole("button", { name: "OPEN A DISPUTE" }));
+    fireEvent.click(await screen.findByRole("radio"));
+    fireEvent.change(screen.getByLabelText(/YOUR REASON/), { target: { value: WHY } });
+    fireEvent.click(screen.getByRole("button", { name: "OPEN DISPUTE" }));
+    expect(await screen.findByRole("link", { name: "View dispute" })).toHaveAttribute("href", "/disputes/71");
+
+    at(<DisputeDetail id={71} />);
+    expect(await screen.findByText(WHY, { exact: false })).toBeInTheDocument();
   });
 
   it("says nothing after a refusal", async () => {

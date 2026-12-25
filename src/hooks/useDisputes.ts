@@ -21,7 +21,7 @@
  * per-dispute vote cache themselves (the server returns the fresh
  * viewer state); additional side effects stay caller-owned via the
  * standard mutation options. The filed-case list isn't touched: whoever
- * filed a dispute can't vote on it. DISPUTABLE_VOTES_QUERY_KEY_ROOT is
+ * filed a dispute can't vote on it. DISPUTES_QUERY_KEY_ROOT is
  * exported for the OpenDisputeModal's post-file invalidation; the
  * other roots are module-local because this module owns all their
  * invalidation.
@@ -60,7 +60,9 @@ import {
   type OpenDisputeResponse,
 } from "@/lib/api/types";
 
-export const DISPUTABLE_VOTES_QUERY_KEY_ROOT = ["disputes", "votes"] as const;
+/** Every read about disputes. */
+export const DISPUTES_QUERY_KEY_ROOT = ["disputes"] as const;
+const DISPUTABLE_VOTES_QUERY_KEY_ROOT = ["disputes", "votes"] as const;
 const MY_DISPUTES_QUERY_KEY_ROOT = ["disputes", "mine"] as const;
 const DISPUTE_ROOM_QUERY_KEY_ROOT = ["disputes", "open"] as const;
 const DISPUTE_VOTE_QUERY_KEY_ROOT = ["disputes", "vote"] as const;
@@ -94,8 +96,8 @@ export function useDisputableVotes(
 
 /**
  * POST /bcc/v1/disputes — file a dispute. Caller drives invalidation +
- * toast in onSuccess (e.g. invalidate DISPUTABLE_VOTES_QUERY_KEY_ROOT
- * for the page, plus the user's profile USER_DISPUTES_QUERY_KEY_ROOT).
+ * the notice (DISPUTES_QUERY_KEY_ROOT, plus the user's profile
+ * USER_DISPUTES_QUERY_KEY_ROOT).
  */
 export function useOpenDispute(
   options: Omit<
