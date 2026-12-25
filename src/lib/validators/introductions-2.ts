@@ -215,7 +215,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     title: "SG-1: Cosmos Hub validator commission and rank",
     description: "SG-1's homepage promises to repay stakers after a stake cut. Its terms say it won't. See both, its commission limits and the chain's record.",
     paragraphs: [
-      { text: "SG-1 says two different things about paying you back. Its homepage promises to fully repay stakers if the chain cuts their stake, on the networks it supports. Its terms of service say those losses won't be refunded. We read both on 25 December 2026. Ask SG-1 which one counts before you rely on it." },
+      { text: "SG-1 says two different things about paying you back. Its homepage promises \"100% soft slash protection\" on the networks it supports, and says stakers are fully repaid if their stake is cut. A soft slash usually means the small cut for being offline. Its terms of service say cuts won't be refunded. We read both on 25 December 2026. Ask SG-1 which one counts before you rely on it." },
       { text: "The terms name the company behind it, Hubto GmbH. SG-1 also runs public connection points that other people's apps can use. Its commission on Cosmos Hub can go up to 20%, by up to two points a day. We didn't find this validator's address, which ends in vrj90c, on the SG-1 pages we read." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 7 November 2024. It also shows two stake cuts, each of 0.01%.",
@@ -349,9 +349,9 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     shortName: "Everstake",
     written: "25 December 2026",
     title: "Everstake: Injective validator commission and rank",
-    description: "Everstake publishes guides for staking INJ from five wallets. See its commission limits on Injective and what the chain's record shows.",
+    description: "Everstake publishes guides for staking INJ from several wallets. See its commission limits on Injective and what the chain's record shows.",
     paragraphs: [
-      { text: "Everstake explains how to stake INJ step by step, with a guide each for Keplr, Leap, Exodus, Trust Wallet and MetaMask. The same documentation gives this validator's address, which ends in lgpp24." },
+      { text: "Everstake explains how to stake INJ step by step, with guides for several wallets, such as Keplr, Trust Wallet and MetaMask. The same documentation gives this validator's address, which ends in lgpp24." },
       { text: "Everstake works for institutions as well as for people staking from their own wallet, and says it covers more than 130 networks. On Injective its commission stops at 20%, and a rise can't be more than one point a day." },
     ],
     recordSentence: "The chain's record shows six stake cuts for this validator, the largest of 0.1%.",
