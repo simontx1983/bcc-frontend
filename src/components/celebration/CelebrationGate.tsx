@@ -16,7 +16,8 @@
  *   3. If a later answer still carries a shown one, telling the server didn't
  *      work: tell it again, and don't show it again.
  *
- * Only the tab on screen shows one. Anonymous viewers have none, and the
+ * Only the tab on screen shows one, and only at a quiet moment
+ * (useQuietMoment): behind an open window nobody would see it. Anonymous viewers have none, and the
  * badges query doesn't run for them.
  */
 
@@ -27,6 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CelebrationToast } from "@/components/celebration/CelebrationToast";
 import { useBadges } from "@/hooks/useBadges";
 import { usePageVisible } from "@/hooks/usePageVisible";
+import { useQuietMoment } from "@/hooks/useQuietMoment";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { consumeCelebration } from "@/lib/api/celebrations-endpoints";
 import type { BadgesResponse, Celebration } from "@/lib/api/types";
@@ -51,6 +53,10 @@ function SignedInCelebrationGate({ scope }: { scope: ViewerScope }) {
   // Apart from the badges answer, so a poll in mid-animation changes nothing.
   const [active, setActive] = useState<Celebration | null>(null);
 
+  // Not shown yet, and waiting for its moment.
+  const [next, setNext] = useState<Celebration | null>(null);
+  const quiet = useQuietMoment(next !== null && active === null && visible);
+
   // The answer for which the server has been told, so one answer sends one
   // request and only a newer answer sends another.
   const toldFor = useRef<BadgesResponse | undefined>(undefined);
@@ -59,17 +65,28 @@ function SignedInCelebrationGate({ scope }: { scope: ViewerScope }) {
   useEffect(() => {
     latest.current = data;
     const incoming = data?.celebration ?? null;
-    if (incoming === null || active !== null || !visible) {
+    if (incoming === null) {
+      // Shown somewhere else, on their phone say.
+      setNext(null);
       return;
     }
+    if (active !== null || !visible) return;
     if (!wasCelebrationShown(scope, incoming.id)) {
-      markCelebrationShown(scope, incoming.id);
-      setActive(incoming);
+      setNext(incoming);
     } else if (toldFor.current !== data) {
       toldFor.current = data;
       consume(incoming.id);
     }
   }, [data, active, visible, scope, consume]);
+
+  useEffect(() => {
+    if (next === null || !quiet) return;
+    setNext(null);
+    // Another tab may have shown it while this one waited.
+    if (wasCelebrationShown(scope, next.id)) return;
+    markCelebrationShown(scope, next.id);
+    setActive(next);
+  }, [next, quiet, scope]);
 
   // Stable: the toast starts its timer again when this changes.
   const activeId = active?.id;

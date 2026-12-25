@@ -193,6 +193,72 @@ describe("a celebration", () => {
     expect(waiting).toBeNull();
   });
 
+  describe("while a window is open", () => {
+    let dialog: HTMLElement;
+    beforeEach(() => {
+      dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      document.body.append(dialog);
+    });
+    afterEach(() => dialog.remove());
+
+    it("waits, and doesn't count as shown; it comes when the window is closed", async () => {
+      await load();
+      await pass(5000);
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+      expect(told()).toEqual([]);
+
+      dialog.remove();
+      await pass(500);
+      expect(screen.getByRole("heading", { name: JOURNEYMAN.label })).toBeInTheDocument();
+      await pass(ANIMATION);
+      expect(told().map((options) => options.body.id)).toEqual(["c-1"]);
+    });
+
+    it("the next one waits too", async () => {
+      dialog.remove();
+      await load();
+      waiting = FOREMAN;
+      document.body.append(dialog);
+      await pass(ANIMATION);
+      await poll();
+      await pass(2000);
+      expect(screen.queryByRole("status")).toBeNull();
+      dialog.remove();
+      await pass(500);
+      expect(screen.getByRole("heading").textContent).toBe(FOREMAN.label);
+    });
+
+    it("only the newest one comes when another took its place meanwhile", async () => {
+      await load();
+      waiting = FOREMAN;
+      await poll();
+      dialog.remove();
+      await pass(500);
+      expect(screen.getByRole("heading").textContent).toBe(FOREMAN.label);
+      await pass(ANIMATION + 1000);
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("doesn't come any more when the server has none left, because another device showed it", async () => {
+      await load();
+      waiting = null;
+      await poll();
+      dialog.remove();
+      await pass(1000);
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("isn't repeated when another tab showed it meanwhile", async () => {
+      await load();
+      window.localStorage.setItem(KEY, '["c-1"]');
+      dialog.remove();
+      await pass(1000);
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+  });
+
   it("waits while the tab isn't on screen", async () => {
     onScreen("hidden");
     await load();

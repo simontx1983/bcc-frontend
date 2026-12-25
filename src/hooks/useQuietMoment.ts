@@ -6,7 +6,8 @@
  * its POST button, say), and not while another window or menu is open.
  *
  * Asks from the moment `waiting` is true, and stays true from the first quiet
- * moment on: what is open by then is the caller's own window.
+ * moment on: what is open by then is the caller's own window. When `waiting`
+ * ends it starts over, for the next one.
  */
 
 import { useLayoutEffect, useState } from "react";
@@ -26,6 +27,7 @@ function isQuiet(): boolean {
 export function useQuietMoment(waiting: boolean): boolean {
   const [quiet, setQuiet] = useState(false);
   useLayoutEffect(() => {
+    if (!waiting) setQuiet(false);
     if (!waiting || quiet) return undefined;
     const look = () => {
       if (isQuiet()) setQuiet(true);
