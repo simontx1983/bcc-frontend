@@ -322,7 +322,7 @@ function NameGroupRow({ group, query, kind }: { group: ProjectNameGroup; query: 
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">{group.page_name}</span>
-          <span className="bcc-mono truncate text-xs text-bcc-text-secondary">{pagesWithThisName(group, kind)}</span>
+          <span className="bcc-mono text-xs text-bcc-text-secondary">{pagesWithThisName(group, kind)}</span>
         </span>
         <Arrow aria-hidden className="h-4 w-4 shrink-0 text-bcc-text-secondary" />
       </button>
@@ -360,7 +360,8 @@ function NamePageRow({ row }: { row: ProjectSearchResult }) {
       <Avatar src={row.avatar_url} name={row.page_name} shape="circle" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">
+          {/* Never cut off: it is what tells the pages apart. */}
+          <span className="min-w-0 break-words font-serif text-[15px] font-semibold leading-snug text-bcc-text">
             {row.chain_name || PAGE_KIND_WORDS[pageKindOf(row.page_url)].one}
           </span>
           {row.is_claim_verified && <VerifiedBadge />}
