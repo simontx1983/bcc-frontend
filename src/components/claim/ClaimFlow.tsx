@@ -161,6 +161,9 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
   // out to be claimed already). Closing then refreshes the server-rendered
   // page — not only from the confirmation step.
   const landedRef = useRef(false);
+  // That refresh also takes the claim button off the page: the page is
+  // claimed, or this account can't claim at all.
+  const buttonGoesRef = useRef(false);
 
   // Per-attempt cancel token. Every connect/sign run takes a number; closing
   // the modal, unmounting it, or starting a new run moves the counter on,
@@ -303,6 +306,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       });
       if (run !== runRef.current) return;
 
+      buttonGoesRef.current = true;
       captureAnalyticsEvent("claim_completed", { chain: target.chain_slug });
       setStep({ kind: "confirmation" });
     } catch (err) {
@@ -310,6 +314,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       const next = phase === "claim" ? claimStepNext(err) : linkStepNext(err);
       // Already claimed: the server state differs from what the page shows.
       if (next === "final") landedRef.current = true;
+      if (phase === "claim") buttonGoesRef.current = claimButtonGoes(err);
       setStep({
         kind: "signature",
         connection,
@@ -329,14 +334,13 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
     // pending refreshes too.
     if (pending && !stuck) return;
     runRef.current += 1;
-    const claimed = step.kind === "confirmation" || landedRef.current;
-    if (claimed || pending) {
+    if (step.kind === "confirmation" || landedRef.current || pending) {
       router.refresh();
     }
     onClose();
-    if (claimed) {
-      // The window gives the focus back to the claim button, which the
-      // refresh takes off the page. After that, so in a new task.
+    if (buttonGoesRef.current) {
+      // The window gives the focus back to the claim button first, so this
+      // comes in a new task.
       setTimeout(() => document.getElementById("main")?.focus({ preventScroll: true }), 0);
     }
   };
@@ -854,6 +858,12 @@ function claimStepNext(err: unknown): "retry" | "other-wallet" | "final" {
   }
   if (code === "bcc_conflict") return "final";
   return "retry";
+}
+
+/** The refusals after which the refreshed page has no claim button. */
+function claimButtonGoes(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === "bcc_conflict" || (code === "bcc_forbidden" && forbiddenReason(err) === "suspended");
 }
 
 /**
