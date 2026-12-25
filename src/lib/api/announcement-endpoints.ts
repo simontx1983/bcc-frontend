@@ -359,7 +359,7 @@ export async function createAnnouncementComment(
 ): Promise<{ comment: AnnouncementCommentsResponse["items"][number] }> {
   return bccFetchAsClient<{ comment: AnnouncementCommentsResponse["items"][number] }>(
     `announcements/${pathId(request.announcementId, "announcement")}/comments`,
-    { method: "POST", body: { body: request.body } },
+    { method: "POST", body: { body: request.body }, onlyAsShownMember: true },
   );
 }
 
