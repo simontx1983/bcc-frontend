@@ -198,6 +198,60 @@ describe("New Post dialog — draft guard", () => {
   });
 });
 
+describe("where the keyboard is after a draft is thrown away", () => {
+  const discard = () =>
+    fireEvent.click(within(discardDialog() as HTMLElement).getByRole("button", { name: "DISCARD" }));
+
+  /** Opened by keyboard: the button has the focus when it is pressed. */
+  function openFromButton() {
+    render(
+      <QueryClientProvider client={qc}>
+        <NewPostTrigger ariaLabel="New post">+ New Post</NewPostTrigger>
+      </QueryClientProvider>,
+    );
+    const button = screen.getByRole("button", { name: "New post" });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = screen.getByRole("dialog", { name: "Compose a post" });
+    type(dialog.querySelector("textarea") as HTMLTextAreaElement, "half a thought");
+    return { button, dialog };
+  }
+
+  it("the New Post window: on the New Post button, after X and after Esc", () => {
+    const { button, dialog } = openFromButton();
+    const x = within(dialog).getByRole("button", { name: "Discard draft" });
+    x.focus();
+    fireEvent.click(x);
+    discard();
+    expect(button).toHaveFocus();
+    cleanup();
+
+    const again = openFromButton();
+    fireEvent.keyDown(again.dialog, { key: "Escape" });
+    discard();
+    expect(again.button).toHaveFocus();
+  });
+
+  it.each([["with a draft", "half a thought"], ["with nothing typed", ""]])(
+    "the post box on a page, %s: on the folded box, which opens again from there",
+    (_, text) => {
+      const { container } = render(
+        <QueryClientProvider client={qc}>
+          <Composer variant="inline" startExpanded />
+        </QueryClientProvider>,
+      );
+      if (text !== "") type(container.querySelector("textarea") as HTMLTextAreaElement, text);
+      const x = screen.getByRole("button", { name: "Discard draft" });
+      x.focus();
+      fireEvent.click(x);
+      if (text !== "") discard();
+      const box = container.querySelector("button[aria-expanded], button") as HTMLButtonElement;
+      expect(box).not.toHaveAttribute("inert");
+      expect(box).toHaveFocus();
+    },
+  );
+});
+
 describe("New Post dialog — Esc on the mention list", () => {
   it("closes only the list: the dialog and the text stay", () => {
     const { textarea } = openComposer();

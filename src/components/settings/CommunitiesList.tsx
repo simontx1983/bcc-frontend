@@ -270,6 +270,10 @@ export function CommunitiesSection<T extends { group_id: number }>({
 /**
  * A row's layout, shared with the delegator list. On the narrowest phones the
  * action goes under the text; beside it, the two didn't fit.
+ *
+ * The action needs a plain box of its own. Without one its button gets
+ * narrower than its word, and the text runs under it. Not `shrink-0`: the
+ * message of a failed join has to wrap, or it leaves no room for the name.
  */
 export const COMMUNITY_ROW_CLASS =
   "flex items-center justify-between gap-4 px-5 py-4 max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-3";
@@ -327,7 +331,7 @@ function CommunityRow({ item, action }: CommunityRowProps) {
         </div>
       </div>
 
-      {action}
+      {action !== null && <div>{action}</div>}
     </li>
   );
 }
