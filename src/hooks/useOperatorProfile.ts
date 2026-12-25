@@ -23,11 +23,15 @@ export function useOperatorProfile() {
   });
 }
 
-export function useSaveOperatorBio() {
+/** `onSaved` gets the text that was sent, also when the editor has gone by then. */
+export function useSaveOperatorBio(onSaved?: (sent: string) => void) {
   const queryClient = useQueryClient();
   return useMutation<MeOperatorProfileResponse, BccApiError, string>({
     mutationFn: updateMeOperatorBioAsClient,
     // The answer is the GET shape: what the server actually kept.
-    onSuccess: (data) => queryClient.setQueryData(ME_OPERATOR_PROFILE_QUERY_KEY, data),
+    onSuccess: (data, sent) => {
+      queryClient.setQueryData(ME_OPERATOR_PROFILE_QUERY_KEY, data);
+      onSaved?.(sent);
+    },
   });
 }
