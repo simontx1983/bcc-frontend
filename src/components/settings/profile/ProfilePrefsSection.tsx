@@ -34,7 +34,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "We couldn't accept that. Check the values and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_peepso_unavailable: "Profile preferences aren't available right now.",
   // 503 when the server can't read a setting this tab depends on (it
   // fails closed rather than guess). Retryable, so Retry is offered.

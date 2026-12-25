@@ -83,7 +83,7 @@ const DISPLAY_NAME_MAX = 60;
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "We couldn't accept that. Check the file and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_upload_failed:      "Upload failed. Try again or pick a different file.",
   bcc_peepso_unavailable: "Image storage isn't available right now. Try again later.",
   bcc_internal_error:     "Server error. Try again.",

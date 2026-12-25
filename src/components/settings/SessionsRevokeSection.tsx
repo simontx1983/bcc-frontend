@@ -37,7 +37,7 @@ import { BccApiError } from "@/lib/api/types";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
-  bcc_unauthorized: "Sign in required.",
+  bcc_unauthorized: "Sign in first.",
   bcc_rate_limited: "Cooling off — give it a beat and try again.",
 };
 

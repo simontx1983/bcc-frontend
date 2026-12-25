@@ -61,7 +61,7 @@ import type { BccApiError } from "@/lib/api/types";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Check the values and try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   // PeepSo's site_registration_allowdelete option can switch self-service
   // deletion off entirely; the server answers 403 and this is the polite
   // version of that.

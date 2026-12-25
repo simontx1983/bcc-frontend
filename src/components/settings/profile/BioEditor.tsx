@@ -51,7 +51,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
  */
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Your bio is too long. Shorten it and try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   bcc_internal_error:  "Server error. Try again.",
 };
 

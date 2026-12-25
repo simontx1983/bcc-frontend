@@ -400,24 +400,25 @@ function humanizeGitHubRefreshError(err: unknown): string {
         "We couldn't refresh your GitHub details. Disconnect and connect GitHub again if this keeps happening.",
       rate_limited: "Too many attempts. Wait a moment, then try again.",
       bcc_rate_limited: "Too many attempts. Wait a moment, then try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
     },
     "We couldn't refresh your GitHub details. Try again.",
   );
 }
 
 function humanizeOAuthError(err: unknown, providerLabel: string): string {
+  const notSetUp = `Connecting ${providerLabel} isn't available right now. Try again later.`;
   return humanizeCode(
     err,
     {
-      x_not_configured: `${providerLabel} OAuth isn't configured on the server. Ask an admin.`,
-      github_not_configured: `${providerLabel} OAuth isn't configured on the server. Ask an admin.`,
+      x_not_configured: notSetUp,
+      github_not_configured: notSetUp,
       rate_limited: "Too many attempts. Wait a moment, then try again.",
       bcc_rate_limited: "Too many attempts. Wait a moment, then try again.",
       invalid_nonce: "Session expired. Refresh the page and retry.",
       share_not_found:
         "We couldn't find a recent tweet linking to this site. Tweet and try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
     },
     `${providerLabel} request failed. Try again.`,
   );

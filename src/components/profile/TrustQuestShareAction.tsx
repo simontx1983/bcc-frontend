@@ -89,7 +89,7 @@ export function TrustQuestShareAction({
           {humanizeCode(
             verify.error,
             {
-              share_not_found: "No matching tweet found yet.",
+              share_not_found: "No matching post found yet.",
               bcc_rate_limited: "Too many tries — wait a minute.",
             },
             "Couldn't verify. Try again.",

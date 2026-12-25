@@ -293,7 +293,7 @@ const OWN_FORBIDDEN: Readonly<Record<string, string>> = {
   "src/components/entity/panels/DelegatorGroupPanel.tsx": "only closes the form for good; the text is the helper's",
   "src/components/feed/CommentDrawer.tsx": "a read, which a suspended member may do",
   "src/components/feed/ReactionFailureNotice.tsx": "tested above",
-  "src/components/groups/GroupMembershipAdmin.tsx": "takes the lists away; the words are the helper's",
+  "src/components/groups/GroupMembershipAdmin.tsx": "group-membership-admin.test.tsx",
   "src/components/groups/GroupTransferOwnership.tsx": "tested above",
   "src/components/halls/HallMembershipControls.tsx": "tested above",
   "src/components/settings/RecoveryEmail.tsx": "tested above",

@@ -12,12 +12,12 @@ const api = vi.hoisted(() => ({
   getGitHubStatus: vi.fn(),
   disconnectX: vi.fn(),
   disconnectGitHub: vi.fn(),
+  getXAuthUrl: vi.fn(),
+  getGitHubAuthUrl: vi.fn(),
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/api/oauth-endpoints", () => ({
   ...api,
-  getXAuthUrl: vi.fn(),
-  getGitHubAuthUrl: vi.fn(),
   refreshGitHub: vi.fn(),
   verifyXShare: vi.fn(),
 }));
@@ -127,4 +127,20 @@ describe.each([
     expect(question()).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
+});
+
+// What a member reads, not what an administrator would do about it.
+it.each([
+  ["X", api.getXAuthUrl, "x_not_configured", 500, "Connecting X isn't available right now. Try again later."],
+  ["GitHub", api.getGitHubAuthUrl, "github_not_configured", 500, "Connecting GitHub isn't available right now. Try again later."],
+  ["X", api.getXAuthUrl, "bcc_unauthorized", 401, "Sign in first."],
+])("Connect %s, refused with %s", async (name, connect, code, status, sentence) => {
+  connect.mockRejectedValue(new BccApiError(code, "For the log.", status, null));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <ConnectionsSection />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: `Connect ${name}` }));
+  expect(await screen.findByText(sentence)).toBeInTheDocument();
 });

@@ -47,7 +47,7 @@ const VISIBILITY_OPTIONS: ReadonlyArray<{
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "We couldn't accept that. Check the field and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_forbidden:          "That field is locked.",
   bcc_not_found:          "Field not found.",
   bcc_peepso_unavailable: "Profile fields aren't available right now.",

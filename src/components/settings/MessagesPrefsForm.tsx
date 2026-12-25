@@ -30,7 +30,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "We couldn't accept that change. Try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   bcc_internal_error:  "Server error. Try again.",
 };
 
