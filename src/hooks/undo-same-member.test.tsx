@@ -178,4 +178,5 @@ it("every hook that changes a list first steps back through undoForThisViewer", 
   });
   expect(found.map((entry) => entry.file)).toContain("src/hooks/useStoke.ts");
   expect(found.filter((entry) => entry.early !== entry.undone)).toEqual([]);
-});
+  // It reads all of src, which takes longer than the usual limit on a cold disk.
+}, 60_000);
