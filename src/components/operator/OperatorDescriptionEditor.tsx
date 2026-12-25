@@ -5,6 +5,10 @@
  * (/me/validator-pages#your-description). One text for all their pages.
  * The server decides who may change it and what it keeps; the box shows
  * what it answers, and keeps what was typed when a save fails.
+ *
+ * Unsaved text is also kept in this tab (`lib/validators/kept-description`),
+ * so an operator who opens another page and comes back finds it, with a line
+ * that says so. Closing or reloading the tab asks first.
  */
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -12,11 +16,13 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { useOperatorProfile, useSaveOperatorBio } from "@/hooks/useOperatorProfile";
+import { useViewerScope } from "@/hooks/useViewerScope";
 import type { MeOperatorProfileResponse } from "@/lib/api/me-operator-profile-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
 import { counterToneClass } from "@/lib/counter-tone";
 import { formatShortDate } from "@/lib/format";
 import { isAllowed, unlockHint } from "@/lib/permissions";
+import { keepDescription, readKeptDescription } from "@/lib/validators/kept-description";
 import {
   OPERATOR_BIO_MAX,
   OPERATOR_DESCRIPTION_ANCHOR,
@@ -33,6 +39,7 @@ export const EDITOR_COPY = {
   save: "Save",
   saving: "Saving…",
   cancel: "Cancel",
+  cameBack: "Your unsaved changes are back. Press Save to keep them.",
   saved: "Saved. Your public pages update within about a minute.",
   blocked: "You can't change your description right now.",
   hiddenTitle: "Your description is hidden",
@@ -68,7 +75,12 @@ export function OperatorDescriptionEditor({ pageCount }: { pageCount: number }) 
         {EDITOR_COPY.heading}
       </h2>
       {profile.data !== undefined ? (
-        <DescriptionForm data={profile.data} labelledBy={headingId} pageCount={pageCount} />
+        <DescriptionForm
+          data={profile.data}
+          reading={profile.isFetching}
+          labelledBy={headingId}
+          pageCount={pageCount}
+        />
       ) : profile.isError ? (
         <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 font-serif text-bcc-text-secondary">
           <p>{EDITOR_COPY.loadFailed}</p>
@@ -87,16 +99,35 @@ export function OperatorDescriptionEditor({ pageCount }: { pageCount: number }) 
 
 function DescriptionForm({
   data,
+  reading,
   labelledBy,
   pageCount,
 }: {
   data: MeOperatorProfileResponse;
+  /** The server is being asked again: `data` may be an old copy. */
+  reading: boolean;
   labelledBy: string;
   pageCount: number;
 }) {
-  const save = useSaveOperatorBio();
+  const scope = useViewerScope();
+  const save = useSaveOperatorBio((sent) => {
+    // They may have left, and written something else since.
+    if (readKeptDescription(scope) === sent) keepDescription(scope, null);
+  });
   // null = nothing typed: the box shows what the server holds.
   const [draft, setDraft] = useState<string | null>(null);
+  const [cameBack, setCameBack] = useState(false);
+  const restoredFor = useRef<string | null>(null);
+  useEffect(() => {
+    const before = restoredFor.current;
+    if (scope === null || before === scope) return;
+    restoredFor.current = scope;
+    const kept = readKeptDescription(scope);
+    if (kept === null && before === null) return;
+    // Another account's text never stays on the page.
+    setDraft(kept);
+    setCameBack(kept !== null);
+  }, [scope]);
   const helpId = useId();
   const countId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -113,18 +144,51 @@ function DescriptionForm({
   }, [save.status]);
 
   const saved = readOperatorText(data.profile?.bio);
-  const value = draft ?? saved;
-  const length = operatorTextLength(value);
-  const dirty = draft !== null && draft !== saved;
   // A backend that sends no permission leaves the server's answer to the save.
   const blocked = data.permissions?.can_edit !== undefined && !isAllowed(data.permissions, "can_edit");
+  // While they may not save, the box shows what is saved. Their text stays kept.
+  const edit = blocked ? null : draft;
+  const value = edit ?? saved;
+  const length = operatorTextLength(value);
+  const dirty = edit !== null && edit !== saved;
+
+  /** Every change goes through here, so what is kept is what is in the box. */
+  const change = (next: string | null) => {
+    setDraft(next);
+    keepDescription(scope, next);
+    if (next === null) setCameBack(false);
+  };
+
+  // Text that says what the server says is no edit. Kept as one, it would come
+  // back over a description that was changed somewhere else since.
+  useEffect(() => {
+    if (draft === saved && !reading) change(null);
+  });
+
+  // Closing or reloading the tab with unsaved text, or while it is being saved.
+  const unsaved = dirty || save.isPending;
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
+
   // Staff hid it. It can still be edited; nothing said here may promise it shows.
   const hiddenAt = data.hidden_at ?? null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!dirty || blocked || save.isPending || length > OPERATOR_BIO_MAX) return;
-    save.mutate(value, { onSuccess: () => setDraft(null) });
+    save.mutate(value, {
+      onSuccess: () => {
+        setDraft(null);
+        setCameBack(false);
+      },
+    });
   };
 
   return (
@@ -143,6 +207,13 @@ function DescriptionForm({
           {unlockHint(data.permissions, "can_edit") ?? EDITOR_COPY.blocked}
         </p>
       )}
+      <div role="status">
+        {cameBack && dirty && (
+          <p className="mt-3 max-w-3xl border-l-2 border-bcc-accent pl-3 font-serif text-bcc-text">
+            {EDITOR_COPY.cameBack}
+          </p>
+        )}
+      </div>
       <textarea
         ref={boxRef}
         aria-labelledby={labelledBy}
@@ -152,7 +223,7 @@ function DescriptionForm({
         placeholder={EDITOR_COPY.placeholder}
         disabled={blocked || save.isPending}
         onChange={(event) => {
-          setDraft(event.target.value);
+          change(event.target.value);
           if (!save.isIdle) save.reset();
         }}
         className={`${FIELD_TEXTAREA_CLASS} mt-3 max-w-3xl`}
@@ -177,7 +248,7 @@ function DescriptionForm({
           className={BUTTON_ROLE.secondary}
           disabled={!dirty || save.isPending}
           onClick={() => {
-            setDraft(null);
+            change(null);
             save.reset();
           }}
         >

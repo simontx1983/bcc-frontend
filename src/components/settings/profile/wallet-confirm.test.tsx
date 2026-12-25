@@ -274,6 +274,17 @@ describe("set a password and delete, wallet path", () => {
     expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
 
+  it("the password form names the account the wallet should be on, before any request", async () => {
+    walletsWith(false);
+    sign.mockRejectedValue(new WrongWalletError(KEPLR.wallet_address));
+    render(<AccountSection currentEmail="a@x.io" />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    expect(await screen.findByText(/Switch it to cosmos…v7xu/)).toBeInTheDocument();
+    expect(passwordMutate).not.toHaveBeenCalled();
+  });
+
   it("deleting signs with confirm_account_delete", async () => {
     walletsWith(false);
     render(<DeleteAccountCard />);

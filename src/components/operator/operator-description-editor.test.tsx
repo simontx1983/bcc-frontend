@@ -9,6 +9,8 @@ import { BccApiError } from "@/lib/api/types";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ bccFetchAsClient: (...a: unknown[]) => api(...a) }));
+const viewer = vi.hoisted(() => ({ scope: "7" as string | null }));
+vi.mock("@/hooks/useViewerScope", () => ({ useViewerScope: () => viewer.scope }));
 
 const CAN = { can_edit: { allowed: true, unlock_hint: null, reason_code: null } };
 const answer = (bio: string | null, more: Record<string, unknown> = {}, permissions: unknown = CAN) => ({
@@ -16,13 +18,14 @@ const answer = (bio: string | null, more: Record<string, unknown> = {}, permissi
   permissions,
 });
 
-function show(pages = 3) {
-  const qc = new QueryClient();
-  render(
+function show(pages = 3, qc = new QueryClient()) {
+  const ui = () => (
     <QueryClientProvider client={qc}>
       <OperatorDescriptionEditor pageCount={pages} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(ui());
+  return { qc, leave: view.unmount, again: () => view.rerender(ui()) };
 }
 
 const box = () => screen.findByRole("textbox", { name: "Your description" });
@@ -32,7 +35,11 @@ const type = async (value: string) => fireEvent.change(await box(), { target: { 
 const failure = (code: string, status: number) => new BccApiError(code, "private server detail", status, null);
 
 afterEach(cleanup);
-beforeEach(() => api.mockReset());
+beforeEach(() => {
+  api.mockReset();
+  viewer.scope = "7";
+  window.sessionStorage.clear();
+});
 
 it("reads the profile, starts empty and offers nothing to save", async () => {
   api.mockResolvedValue(answer(null));
@@ -189,4 +196,178 @@ it("offers a retry when the profile cannot be read", async () => {
   expect(screen.queryByRole("textbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(async () => expect(await box()).toHaveValue("Back"));
+});
+
+/* Leaving the page with unsaved text. */
+
+const BACK = "Your unsaved changes are back. Press Save to keep them.";
+const kept = (scope = "7") => window.sessionStorage.getItem(`bcc.validator.description::${scope}`);
+/** Would closing the tab ask first? */
+const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+it("brings unsaved text back after another page, says so, and saves it", async () => {
+  api.mockResolvedValue(answer("Old words"));
+  const first = show();
+  await type("Half a description");
+  expect(screen.queryByText(BACK)).toBeNull();
+  first.leave();
+
+  show();
+  await waitFor(async () => expect(await box()).toHaveValue("Half a description"));
+  expect(screen.getByText(BACK).closest('[role="status"]')).not.toBeNull();
+
+  api.mockResolvedValueOnce(answer("Half a description"));
+  fireEvent.click(save());
+  await screen.findByText(/^Saved\./);
+  expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "Half a description" } });
+  expect(screen.queryByText(BACK)).toBeNull();
+  expect(kept()).toBeNull();
+});
+
+it("brings back that the text was taken out", async () => {
+  api.mockResolvedValue(answer("Old words"));
+  const first = show();
+  await type("");
+  first.leave();
+  show();
+  await waitFor(async () => expect(await box()).toHaveValue(""));
+  expect(screen.getByText(BACK)).toBeInTheDocument();
+});
+
+it("Cancel drops the kept text for good", async () => {
+  api.mockResolvedValue(answer("Old words"));
+  const first = show();
+  await type("Half a description");
+  first.leave();
+  const second = show();
+  await screen.findByText(BACK);
+  fireEvent.click(cancel());
+  expect(await box()).toHaveValue("Old words");
+  expect(screen.queryByText(BACK)).toBeNull();
+  second.leave();
+  show();
+  expect(await box()).toHaveValue("Old words");
+  expect(screen.queryByText(BACK)).toBeNull();
+});
+
+it("keeps nothing once the text is what it was", async () => {
+  api.mockResolvedValue(answer("Old words"));
+  show();
+  await type("Old words, and more");
+  expect(kept()).toBe("Old words, and more");
+  await type("Old words");
+  await waitFor(() => expect(kept()).toBeNull());
+  expect(closingAsks()).toBe(false);
+});
+
+it("forgets kept text that has been saved somewhere else since", async () => {
+  window.sessionStorage.setItem("bcc.validator.description::7", "New words");
+  api.mockResolvedValue(answer("New words"));
+  show();
+  expect(await box()).toHaveValue("New words");
+  await waitFor(() => expect(kept()).toBeNull());
+  expect(screen.queryByText(BACK)).toBeNull();
+});
+
+it("compares kept text with the server's words of now, not with an old copy", async () => {
+  window.sessionStorage.setItem("bcc.validator.description::7", "First words");
+  const qc = new QueryClient();
+  qc.setQueryData(["me", "operator-profile"], answer("First words"));
+  let reply: (value: unknown) => void = () => {};
+  api.mockReturnValue(new Promise((resolve) => { reply = resolve; }));
+  show(3, qc);
+  expect(await box()).toHaveValue("First words");
+  expect(kept()).toBe("First words");
+  reply(answer("Second words"));
+  expect(await screen.findByText(BACK)).toBeInTheDocument();
+  expect(await box()).toHaveValue("First words");
+});
+
+it("a failed save keeps the text for later too", async () => {
+  api.mockResolvedValueOnce(answer("")).mockRejectedValueOnce(failure("bcc_unavailable", 503));
+  show();
+  await type("My long explanation");
+  fireEvent.click(save());
+  await screen.findByRole("alert");
+  expect(kept()).toBe("My long explanation");
+});
+
+it.each([
+  ["forgets the text it saved", undefined, null],
+  ["leaves what was written since", "Written since", "Written since"],
+])("a save that lands after leaving %s", async (_name, since, left) => {
+  let reply: (value: unknown) => void = () => {};
+  api.mockResolvedValueOnce(answer("")).mockReturnValueOnce(new Promise((resolve) => { reply = resolve; }));
+  const { qc, leave } = show();
+  await type("Hello");
+  fireEvent.click(save());
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  leave();
+  if (since !== undefined) window.sessionStorage.setItem("bcc.validator.description::7", since);
+  reply(answer("Hello"));
+  await waitFor(() => expect(qc.getQueryData(["me", "operator-profile"])).toEqual(answer("Hello")));
+  expect(kept()).toBe(left);
+});
+
+it("never shows one account's text to another, also when the account changes on the page", async () => {
+  api.mockResolvedValue(answer("Old words"));
+  const { again } = show();
+  await type("Mine alone");
+  viewer.scope = "8";
+  again();
+  await waitFor(async () => expect(await box()).toHaveValue("Old words"));
+  expect(kept("8")).toBeNull();
+  expect(kept("7")).toBe("Mine alone");
+});
+
+it("keeps typed text on the page while the account can't be told, and stores nothing", async () => {
+  viewer.scope = null;
+  api.mockResolvedValue(answer("Old words"));
+  const { again } = show();
+  await type("Typed early");
+  expect(window.sessionStorage).toHaveLength(0);
+  viewer.scope = "7";
+  again();
+  expect(await box()).toHaveValue("Typed early");
+});
+
+it("shows the saved text to an operator who may not change it, and keeps theirs", async () => {
+  window.sessionStorage.setItem("bcc.validator.description::7", "Half a description");
+  api.mockResolvedValue(answer("Old words", {}, { can_edit: { allowed: false, unlock_hint: "Not now.", reason_code: null } }));
+  show();
+  expect(await box()).toHaveValue("Old words");
+  expect(screen.queryByText(BACK)).toBeNull();
+  expect(closingAsks()).toBe(false);
+  expect(kept()).toBe("Half a description");
+});
+
+it("closing the tab asks first while there is something to lose", async () => {
+  let reply: (value: unknown) => void = () => {};
+  api.mockResolvedValueOnce(answer("")).mockReturnValueOnce(new Promise((resolve) => { reply = resolve; }));
+  const { leave } = show();
+  await box();
+  expect(closingAsks()).toBe(false);
+  await type("Hello");
+  expect(closingAsks()).toBe(true);
+  fireEvent.click(save());
+  await screen.findByRole("button", { name: "Saving…" });
+  expect(closingAsks()).toBe(true);
+  reply(answer("Hello"));
+  await screen.findByText(/^Saved\./);
+  expect(closingAsks()).toBe(false);
+  await type("Hello again");
+  leave();
+  expect(closingAsks()).toBe(false);
+});
+
+it("still works when the browser refuses storage", async () => {
+  const refuse = () => { throw new Error("blocked"); };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(refuse);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse);
+  api.mockResolvedValue(answer("Old words"));
+  show();
+  await type("Half a description");
+  expect(await box()).toHaveValue("Half a description");
+  expect(save()).toBeEnabled();
+  vi.restoreAllMocks();
 });
