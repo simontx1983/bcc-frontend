@@ -34,7 +34,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BOTTOM_SLOT_HOST_ID, BottomSlot } from "@/components/ui/BottomSlot";
@@ -116,6 +116,42 @@ function InlinePostedNotice({ posted, className }: PostedNoticeProps) {
 
 }
 
+/** How a floating notice looks: a line, and × when it can be closed. */
+export function NoticePanel({
+  onDismiss,
+  panelRef,
+  onKeyDown,
+  children,
+}: {
+  onDismiss?: (() => void) | undefined;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+  children: ReactNode;
+}) {
+  return (
+    <BottomSlot>
+      <div
+        ref={panelRef}
+        onKeyDown={onKeyDown}
+        className="bcc-panel pointer-events-auto flex w-max max-w-[calc(100vw-2rem)] items-center gap-3 py-2 pl-4 pr-2 shadow-2xl"
+      >
+        <p className="bcc-mono text-[11px] text-[var(--bcc-text-secondary)]">{children}</p>
+        {onDismiss !== undefined && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label={DISMISS_POSTED_COPY}
+            title={DISMISS_POSTED_COPY}
+            className={`${HIT_AREA_44} bcc-mono inline-flex h-7 w-7 items-center justify-center rounded-full text-[14px] leading-none text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]`}
+          >
+            <span aria-hidden>×</span>
+          </button>
+        )}
+      </div>
+    </BottomSlot>
+  );
+}
+
 /** The tabbable controls in `root`, in order. */
 function focusablesIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
@@ -183,39 +219,20 @@ function FloatingPostedNotice({ posted, onDismiss, triggerRef }: PostedNoticePro
         )}
       </p>
       {posted !== null && (
-        <BottomSlot>
-          <div
-            ref={panelRef}
-            onKeyDown={onPanelKeyDown}
-            className="bcc-panel pointer-events-auto flex w-max max-w-[calc(100vw-2rem)] items-center gap-3 py-2 pl-4 pr-2 shadow-2xl"
-          >
-            <p className="bcc-mono text-[11px] text-[var(--bcc-text-secondary)]">
-              {POSTED_COPY}
-              {posted.actId !== null && (
-                <>
-                  {" — "}
-                  <Link
-                    href={`/post/${posted.actId}` as Route}
-                    className="text-bcc-accent-text underline-offset-2 hover:underline"
-                  >
-                    {VIEW_POST_COPY}
-                  </Link>
-                </>
-              )}
-            </p>
-            {onDismiss !== undefined && (
-              <button
-                type="button"
-                onClick={onDismiss}
-                aria-label={DISMISS_POSTED_COPY}
-                title={DISMISS_POSTED_COPY}
-                className={`${HIT_AREA_44} bcc-mono inline-flex h-7 w-7 items-center justify-center rounded-full text-[14px] leading-none text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]`}
+        <NoticePanel onDismiss={onDismiss} panelRef={panelRef} onKeyDown={onPanelKeyDown}>
+          {POSTED_COPY}
+          {posted.actId !== null && (
+            <>
+              {" — "}
+              <Link
+                href={`/post/${posted.actId}` as Route}
+                className="text-bcc-accent-text underline-offset-2 hover:underline"
               >
-                <span aria-hidden>×</span>
-              </button>
-            )}
-          </div>
-        </BottomSlot>
+                {VIEW_POST_COPY}
+              </Link>
+            </>
+          )}
+        </NoticePanel>
       )}
     </>
   );
