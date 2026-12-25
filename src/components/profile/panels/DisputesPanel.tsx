@@ -2,7 +2,7 @@
 
 /**
  * DisputesPanel — panel listing disputes the member has opened
- * against downvotes on pages they own. Status pill on the left
+ * against downvotes on pages they own and on reviews of them. Status pill on the left
  * (open/resolved/dismissed via data-status), subject + body in the
  * middle, time on the right.
  *
@@ -122,7 +122,7 @@ function DisputesPanelStatic({
         notice === null ? (
           <PanelEmpty
             heading="No disputes opened"
-            hint="When a downvote on a page you own looks unfair, you can open a dispute. Members vote on it, and BCC staff confirm the result. Your disputes show up here."
+            hint="When a downvote on your page or on a review of you looks unfair, you can open a dispute. Members vote on it, and BCC staff confirm the result. Your disputes show up here."
           />
         ) : null
       ) : (

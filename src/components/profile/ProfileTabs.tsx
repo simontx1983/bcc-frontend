@@ -59,6 +59,7 @@ import {
 } from "@/components/profile/SubTabNav";
 import type { MeReliabilityResponse, MemberLiving, MemberProfile, MemberProgression, MemberTabCount } from "@/lib/api/types";
 
+import { MemberDisputeNote } from "@/components/disputes/MemberDisputeNote";
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 
 import { ActivityPanel } from "./panels/ActivityPanel";
@@ -978,12 +979,15 @@ export function ProfileTabs({
               />
             )}
             {effectiveActive === "reviews"  && (
-              <CardReviewsPanel
-                kind="user_profile"
-                cardId={targetUserId}
-                cardName={displayName}
-                isSelf={isOwner}
-              />
+              <>
+                {isOwner && <MemberDisputeNote card={profile.card} />}
+                <CardReviewsPanel
+                  kind="user_profile"
+                  cardId={targetUserId}
+                  cardName={displayName}
+                  isSelf={isOwner}
+                />
+              </>
             )}
             {effectiveActive === "written"  && <ReviewsPanel handle={handle} isSelf={isOwner} />}
             {effectiveActive === "disputes" && <DisputesPanel handle={handle} />}

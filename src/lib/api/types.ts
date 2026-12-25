@@ -359,13 +359,17 @@ export interface CardPermissions {
   can_claim?: CardPermissionEntry;
   /**
    * §7 owner vote-dispute entry (DisputeCallout → OpenDisputeModal →
-   * POST /disputes). Owner-only: mirrors DisputeController's
-   * Permissions::owns_page write gate exactly — no feature ladder.
+   * POST /disputes). For the page's owner, or the reviewed member on their
+   * own card. When refused to them, `reason_code` is
+   * `no_contestable_downvote` (no hint), `already_disputed`,
+   * `dispute_limit_reached` (then `next_action_at`, ISO UTC, says when the
+   * next one is possible), `reporter_limit_reached` or `unavailable`.
+   * In a list of cards `allowed` only means the viewer owns the page.
    * This is the SOLE dispute gate (the dead can_dispute "attestation
    * cast" gate was retired). Optional during rollout; isAllowed()
    * treats absent as denied.
    */
-  can_open_dispute?: CardPermissionEntry;
+  can_open_dispute?: CardPermissionEntry & { next_action_at?: string | null };
   /**
    * Validator-messaging gate — may the viewer open a DM about this
    * page? Additive/optional during the backend rollout, exactly like
@@ -5941,8 +5945,8 @@ export interface OpenDisputeRequest {
 
 /**
  * Response body for POST /bcc/v1/disputes. The server returns the
- * created dispute id and a human-readable confirmation message. We
- * surface the message verbatim in the success toast.
+ * created dispute id and a human-readable confirmation message. The site
+ * uses its own words, with a link to the dispute.
  */
 export interface OpenDisputeResponse {
   dispute_id: number;

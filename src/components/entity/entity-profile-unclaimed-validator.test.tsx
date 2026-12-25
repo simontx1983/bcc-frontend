@@ -241,11 +241,26 @@ describe("EntityProfile \"Act on this page\" block", () => {
   });
 
   it("claimed validator: the block is there with Vouch and the dispute entry, as before", () => {
-    renderProfile(card({ messaging: OPERATOR }));
+    renderProfile(card({ messaging: OPERATOR, permissions: OWNER_CAN_DISPUTE }));
     const block = actBlock();
     expect(block).not.toBeNull();
     expect(block?.querySelector("[data-testid='endorse']")).toBeTruthy();
     expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+  });
+
+  it("the owner reads why there is no button; a page without a downvote, and a visitor, get neither", () => {
+    const refused = (reason_code: string, unlock_hint: string | null) => ({
+      ...OWNER_CAN_DISPUTE, can_open_dispute: { allowed: false, unlock_hint, reason_code, next_action_at: null },
+    });
+    for (const [permissions, shown] of [
+      [refused("already_disputed", "The reason."), true],
+      [refused("no_contestable_downvote", null), false],
+      [refused("signin_required", "Sign in first."), false],
+    ] as const) {
+      const { unmount } = renderProfile(card({ is_claimed: true, messaging: OPERATOR, permissions }));
+      expect(actBlock()?.querySelector("[data-testid='dispute']") != null).toBe(shown);
+      unmount();
+    }
   });
 
   it.each(["project", "creator"])("a %s with a queue-shaped messaging block keeps its Vouch block", (kind) => {

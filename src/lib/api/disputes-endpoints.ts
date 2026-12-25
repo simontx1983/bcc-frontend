@@ -69,20 +69,22 @@ import type {
 } from "@/lib/api/types";
 
 /**
- * GET /bcc/v1/disputes/votes/:page_id — list every active vote on the
- * page so the owner can pick which downvote to dispute. Returns a flat
- * array; pagination headers (X-WP-Total / X-WP-TotalPages) are present
- * but not surfaced here — V1 only fetches the first 50, which covers
- * any realistic page (downvotes are rare).
+ * GET /bcc/v1/disputes/votes/:page_id — the votes the owner can pick from,
+ * newest first, DISPUTABLE_VOTES_PER_PAGE at once. A flat array: a full page
+ * means there can be another one. For a review of a member, `pageId` is the
+ * member card's `review_target_id`.
  *
  * Owner-only. Caller should ensure the viewer owns the page before
  * mounting; the server returns 403 otherwise.
  */
+export const DISPUTABLE_VOTES_PER_PAGE = 50;
+
 export function getDisputableVotes(
   pageId: number,
+  page: number,
   signal?: AbortSignal,
 ): Promise<DisputableVote[]> {
-  return bccFetchAsClient<DisputableVote[]>(`disputes/votes/${pageId}`, {
+  return bccFetchAsClient<DisputableVote[]>(`disputes/votes/${pageId}?page=${page}&per_page=${DISPUTABLE_VOTES_PER_PAGE}`, {
     method: "GET",
     ...(signal !== undefined ? { signal } : {}),
   });

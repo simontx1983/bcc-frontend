@@ -21,7 +21,7 @@
  * per-dispute vote cache themselves (the server returns the fresh
  * viewer state); additional side effects stay caller-owned via the
  * standard mutation options. The filed-case list isn't touched: whoever
- * filed a dispute can't vote on it. DISPUTABLE_VOTES_QUERY_KEY_ROOT is
+ * filed a dispute can't vote on it. DISPUTES_QUERY_KEY_ROOT is
  * exported for the OpenDisputeModal's post-file invalidation; the
  * other roots are module-local because this module owns all their
  * invalidation.
@@ -39,6 +39,7 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  DISPUTABLE_VOTES_PER_PAGE,
   castDisputeVote,
   getDisputableVotes,
   getDisputeRoom,
@@ -59,7 +60,9 @@ import {
   type OpenDisputeResponse,
 } from "@/lib/api/types";
 
-export const DISPUTABLE_VOTES_QUERY_KEY_ROOT = ["disputes", "votes"] as const;
+/** Every read about disputes. */
+export const DISPUTES_QUERY_KEY_ROOT = ["disputes"] as const;
+const DISPUTABLE_VOTES_QUERY_KEY_ROOT = ["disputes", "votes"] as const;
 const MY_DISPUTES_QUERY_KEY_ROOT = ["disputes", "mine"] as const;
 const DISPUTE_ROOM_QUERY_KEY_ROOT = ["disputes", "open"] as const;
 const DISPUTE_VOTE_QUERY_KEY_ROOT = ["disputes", "vote"] as const;
@@ -72,16 +75,20 @@ const DISPUTE_VOTE_QUERY_KEY_ROOT = ["disputes", "vote"] as const;
  * as a noisy console message.
  *
  * Stable for 60s — votes don't change often, and the picker is a
- * short-lived modal surface.
+ * short-lived modal surface. By page number, so a vote can slip from one page
+ * to the next while the picker is open: show the rows through dedupeById.
  */
 export function useDisputableVotes(
   pageId: number,
   options: { enabled?: boolean } = {},
 ) {
   const enabled = (options.enabled ?? true) && pageId > 0;
-  return useQuery<DisputableVote[], BccApiError>({
+  return useInfiniteQuery<DisputableVote[], BccApiError, InfiniteData<DisputableVote[]>, QueryKey, number>({
     queryKey: [...DISPUTABLE_VOTES_QUERY_KEY_ROOT, pageId],
-    queryFn: ({ signal }) => getDisputableVotes(pageId, signal),
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) => getDisputableVotes(pageId, pageParam, signal),
+    getNextPageParam: (lastPage, _pages, page) =>
+      lastPage.length >= DISPUTABLE_VOTES_PER_PAGE ? page + 1 : undefined,
     enabled,
     staleTime: 60_000,
   });
@@ -89,8 +96,8 @@ export function useDisputableVotes(
 
 /**
  * POST /bcc/v1/disputes — file a dispute. Caller drives invalidation +
- * toast in onSuccess (e.g. invalidate DISPUTABLE_VOTES_QUERY_KEY_ROOT
- * for the page, plus the user's profile USER_DISPUTES_QUERY_KEY_ROOT).
+ * the notice (DISPUTES_QUERY_KEY_ROOT, plus the user's profile
+ * USER_DISPUTES_QUERY_KEY_ROOT).
  */
 export function useOpenDispute(
   options: Omit<

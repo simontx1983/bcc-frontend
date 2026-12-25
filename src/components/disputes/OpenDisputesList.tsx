@@ -137,7 +137,7 @@ function NothingToVoteOn({ canVote }: { canVote: Parameters<typeof readGate>[0] 
   const gate = readGate(canVote);
   if (gate.state !== "locked") {
     return (
-      <RoomNote hint="When a page owner disputes a downvote, it shows up here.">No open disputes right now.</RoomNote>
+      <RoomNote hint="When someone disputes a downvote, it shows up here.">No open disputes right now.</RoomNote>
     );
   }
   return (

@@ -168,9 +168,9 @@ function MyDisputesEmpty() {
     <RoomNote
       hint={
         <>
-          Disputes start from a page you own &mdash; open one when a downvote
-          looks bogus. You&rsquo;ll find the option on your page&rsquo;s
-          profile, next to the trust score.
+          Think a downvote is unfair? You can open a dispute on your page,
+          under &ldquo;Act on this page&rdquo;, or on your own profile, above
+          the reviews of you.
         </>
       }
     >

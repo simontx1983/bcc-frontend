@@ -75,7 +75,10 @@ vi.mock("./panels/WatchingPanel", () => ({
 
 const { ProfileTabs } = await import("@/components/profile/ProfileTabs");
 
-const PROFILE = { handle: "dana", display_name: "Dana", user_id: 42, bio: "" } as never;
+const PROFILE = {
+  handle: "dana", display_name: "Dana", user_id: 42, bio: "",
+  card: { id: 42, review_target_id: 9042, permissions: { can_open_dispute: { allowed: true, unlock_hint: null } } },
+} as never;
 
 interface RenderOpts {
   isOwner: boolean;
@@ -267,6 +270,18 @@ describe("exact group contents, in order", () => {
   it("Content — Articles then Photos", () => {
     renderTabs({ isOwner: false, tab: "blog" });
     expect(labelsIn(leafStrip()!)).toEqual(["ARTICLES", "PHOTOS"]);
+  });
+
+  it("the dispute button is on your own profile, right above the reviews of you", () => {
+    const note = () => screen.queryByRole("region", { name: "Dispute a downvote" });
+    renderTabs({ isOwner: true, tab: "reviews" });
+    expect(note()?.nextElementSibling).toBe(screen.getByTestId("panel-reviews"));
+    cleanup();
+    renderTabs({ isOwner: true, tab: "written" });
+    expect(note()).toBeNull();
+    cleanup();
+    renderTabs({ isOwner: false, tab: "reviews" });
+    expect(note()).toBeNull();
   });
 
   it("the label GROUPS is gone from profile navigation", () => {
