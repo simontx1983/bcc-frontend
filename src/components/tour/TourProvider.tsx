@@ -9,6 +9,9 @@
  * Design notes:
  *   - Progress is mirrored to sessionStorage so a step that changes route
  *     survives the navigation and resumes on arrival.
+ *   - A tour is shown only on its own page: where a <TourAutoStart> for it
+ *     is mounted, or the route its step names. Anywhere else it waits, so
+ *     a viewer who walks away from it isn't followed around the site.
  *   - "skip" and "finish" both mark the tour SEEN (a user who dismisses a
  *     tour doesn't want it back) — the only difference is intent/telemetry.
  *   - The engine never derives feature logic; it renders whatever the
@@ -42,7 +45,7 @@ function routeMatches(pathname: string, route: string): boolean {
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { hasSeen, markSeen, needSeen, ready: seenReady } = useToursSeen();
+  const { hasSeen, markSeen, needSeen, needed, ready: seenReady } = useToursSeen();
   const scope = useViewerScope();
 
   const [active, setActive] = useState<ActiveTour | null>(null);
@@ -70,8 +73,14 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     }
   }, [scope]);
 
-  const definition = active !== null ? tourRegistry[active.tourId] ?? null : null;
+  const activeTourId = active?.tourId ?? null;
   const stepIndex = active?.step ?? 0;
+  const route =
+    activeTourId === null ? undefined : tourRegistry[activeTourId]?.steps[stepIndex]?.route;
+  const onItsPage =
+    activeTourId !== null &&
+    (route === undefined ? needed.includes(activeTourId) : routeMatches(pathname, route));
+  const definition = onItsPage ? tourRegistry[activeTourId] ?? null : null;
   const stepDef =
     definition !== null ? definition.steps[stepIndex] ?? null : null;
   const totalSteps = definition?.steps.length ?? 0;
@@ -149,14 +158,13 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   // push there. Progress is already in sessionStorage, so the resume
   // effect re-hydrates `active` after the navigation.
   useEffect(() => {
-    if (stepDef?.route === undefined) return;
-    if (!routeMatches(pathname, stepDef.route)) {
-      router.push(stepDef.route as Route);
-    }
-  }, [stepDef, pathname, router]);
+    if (route === undefined || routeMatches(pathname, route)) return;
+    router.push(route as Route);
+  }, [route, pathname, router]);
 
   const value = useMemo<TourContextValue>(
     () => ({
+      activeTourId,
       definition,
       stepDef,
       stepIndex,
@@ -174,7 +182,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       needSeen,
       seenReady,
     }),
-    [definition, stepDef, stepIndex, totalSteps, start, next, back, skip, dismissForSession, finish, hasSeen, markSeen, needSeen, seenReady],
+    [activeTourId, definition, stepDef, stepIndex, totalSteps, start, next, back, skip, dismissForSession, finish, hasSeen, markSeen, needSeen, seenReady],
   );
 
   return (

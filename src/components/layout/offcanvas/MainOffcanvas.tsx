@@ -58,6 +58,9 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
   // The session/JWT never carries an avatar_url — fetch the viewer's own
   // profile for it, same seam AuthorCard's hover-card uses.
   const { data: viewerProfile } = useUser(handle ?? "", { enabled: handle !== null });
+  // The same read carries the name. Until it is there, or for a member
+  // without one, the @handle stands alone.
+  const displayName = viewerProfile?.display_name?.trim() || session?.user?.name?.trim() || null;
   // "N open" on My cases: the same /me/badges poll as the header's dot.
   const openCases = useOpenCaseCount();
   // The panel is always mounted, so ask only while it is open and signed in.
@@ -145,7 +148,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
               <Avatar
                 avatarUrl={viewerProfile?.avatar_url}
                 handle={handle}
-                displayName={session?.user?.name}
+                displayName={displayName}
                 size="md"
                 ringColor="var(--bcc-accent)"
               />
@@ -165,13 +168,13 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
             {/* Name + handle + badge */}
             <div className="bcc-offcanvas-identity-info">
               <div className="bcc-offcanvas-identity-name" style={{ maxWidth: "14ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {handle
-                  ? (session?.user?.name ?? "Display Name")
-                  : "Join the Floor"}
+                {handle ? (displayName ?? `@${handle}`) : "Join the Floor"}
               </div>
-              <div className="bcc-offcanvas-identity-handle" style={{ maxWidth: "16ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {handle ? `@${handle}` : "@pickahandle"}
-              </div>
+              {(handle === null || displayName !== null) && (
+                <div className="bcc-offcanvas-identity-handle" style={{ maxWidth: "16ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {handle ? `@${handle}` : "@pickahandle"}
+                </div>
+              )}
             </div>
 
             {/* Palette button */}

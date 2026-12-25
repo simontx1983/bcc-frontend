@@ -21,13 +21,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { removeStoke, setStoke } from "@/lib/api/stoke-endpoints";
 import {
+  cancelFeedReads,
   patchFeedItem,
   restoreFeed,
   snapshotFeed,
   type SetMutationContext,
 } from "@/hooks/useFeedCache";
-import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
-import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import type { BccApiError, FeedReactions, FeedItem } from "@/lib/api/types";
 
 export function useStokeMutation() {
@@ -37,9 +36,7 @@ export function useStokeMutation() {
     mutationFn: (feedId) => setStoke(feedId),
 
     onMutate: async (feedId) => {
-      await queryClient.cancelQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: GROUP_FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
+      await cancelFeedReads(queryClient, feedId);
       const context = snapshotFeed(queryClient, feedId);
       patchFeedItem(queryClient, feedId, (item) => applyOptimisticStoke(item));
       return context;
@@ -62,9 +59,7 @@ export function useUnstokeMutation() {
     mutationFn: (feedId) => removeStoke(feedId),
 
     onMutate: async (feedId) => {
-      await queryClient.cancelQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: GROUP_FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
+      await cancelFeedReads(queryClient, feedId);
       const context = snapshotFeed(queryClient, feedId);
       patchFeedItem(queryClient, feedId, (item) => applyOptimisticUnstoke(item));
       return context;
