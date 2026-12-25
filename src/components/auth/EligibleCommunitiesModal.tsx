@@ -373,7 +373,7 @@ function EligibleRow({
 
         <div className="min-w-0">
           <p className="bcc-stencil truncate text-bcc-text">{item.name}</p>
-          <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 truncate text-[11px] text-bcc-text-secondary">
+          <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-bcc-text-secondary">
             <span>{item.member_count.toLocaleString()} members</span>
             <span aria-hidden className="text-bcc-text-muted">·</span>
             {/* No heat when the server couldn't count: drop it and its dot. */}

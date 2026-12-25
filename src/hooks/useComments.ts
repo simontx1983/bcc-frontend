@@ -40,9 +40,7 @@ import {
   listComments,
   type DeleteCommentParams,
 } from "@/lib/api/comment-endpoints";
-import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
-import { updateFeedItemInLists } from "@/hooks/useFeedCache";
-import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
+import { FEED_PAGE_ROOTS, updateFeedItemInLists } from "@/hooks/useFeedCache";
 import type {
   BccApiError,
   Comment,
@@ -297,12 +295,11 @@ export function useDeleteCommentMutation(
 // Feed comment-count optimistic patch
 //
 // When a comment is added/removed the parent FeedItem's
-// `comment_count` should reflect the change immediately. We walk every
-// feed-namespace infinite query (Floor, which takes in the Hot feed by
-// prefix, and the per-user wall) and patch the matching item in place,
-// through the same guarded walker as Stoke's `patchFeedItem`
+// `comment_count` should reflect the change immediately. We walk every list
+// the post can be in (`FEED_PAGE_ROOTS`) and patch the matching item in
+// place, through the same guarded walker as Stoke's `patchFeedItem`
 // (useFeedCache) — the count is one field on `FeedItem`. Naming
-// `["feed","hot"]` again would count the comment twice in the Hot feed.
+// `["feed","hot"]` as well would count the comment twice in the Hot feed.
 // ─────────────────────────────────────────────────────────────────────
 
 import type { FeedItem } from "@/lib/api/types";
@@ -315,7 +312,7 @@ function bumpFeedCommentCount(
 ): void {
   updateFeedItemInLists(
     queryClient,
-    [FEED_QUERY_KEY_ROOT, USER_ACTIVITY_QUERY_KEY_ROOT],
+    FEED_PAGE_ROOTS,
     feedId,
     (item: FeedItem): FeedItem => ({
       ...item,

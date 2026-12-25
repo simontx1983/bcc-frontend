@@ -176,7 +176,7 @@ describe("nothing happens by accident", () => {
     expect(publish()).toBeEnabled();
     await pick();
     expect(upload).not.toHaveBeenCalled();
-    expect(publish()).toBeDisabled();
+    expect(publish()).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/A picture is waiting above the text/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(publish()).toBeEnabled();

@@ -267,6 +267,13 @@ export function CommunitiesSection<T extends { group_id: number }>({
 // Per-row layout
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * A row's layout, shared with the delegator list. On the narrowest phones the
+ * action goes under the text; beside it, the two didn't fit.
+ */
+export const COMMUNITY_ROW_CLASS =
+  "flex items-center justify-between gap-4 px-5 py-4 max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-3";
+
 interface CommunityRowProps {
   item: HolderGroupItem;
   action: React.ReactNode;
@@ -280,7 +287,7 @@ function CommunityRow({ item, action }: CommunityRowProps) {
   const collectionName = item.collection.name ?? item.name;
 
   return (
-    <li className="flex items-center justify-between gap-4 px-5 py-4">
+    <li className={COMMUNITY_ROW_CLASS}>
       <div className="flex min-w-0 items-center gap-3">
         {/* Collection art is a remote NFT thumbnail (no next/image domain
             allowlist). F-187: gateway → ipfs.io fallback → initials. */}
@@ -305,7 +312,7 @@ function CommunityRow({ item, action }: CommunityRowProps) {
 
         <div className="min-w-0">
           <p className="bcc-stencil truncate text-bcc-text">{item.name}</p>
-          <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 truncate text-[11px] text-bcc-text-secondary">
+          <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-bcc-text-secondary">
             <span>{item.member_count.toLocaleString()} members</span>
             <span aria-hidden className="text-bcc-text-muted">·</span>
             {/* No heat when the server couldn't count: drop it and its dot. */}

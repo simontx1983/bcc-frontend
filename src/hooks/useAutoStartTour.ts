@@ -8,7 +8,8 @@
  *
  * Guards, so it never nags:
  *   - skips if the viewer has already seen this tour (local ∪ server);
- *   - skips if another tour is already running;
+ *   - skips if another tour is on screen, or this one is already in
+ *     progress (it then goes on at the step it was left at);
  *   - waits until the first targeted element is actually in the DOM
  *     (so it doesn't fire on an empty/loading surface), with a short
  *     grace window before giving up;
@@ -30,11 +31,11 @@ const READY_POLL_MS = 200;
 const READY_GIVE_UP_MS = 4000;
 
 export function useAutoStartTour(tourId: string, enabled = true): void {
-  const { start, hasSeen, seenReady, definition } = useTour();
+  const { start, hasSeen, seenReady, definition, activeTourId } = useTour();
   const scope = useViewerScope();
   const firedRef = useRef(false);
 
-  const tourRunning = definition !== null;
+  const tourRunning = definition !== null || activeTourId === tourId;
 
   useEffect(() => {
     if (!enabled || firedRef.current) return undefined;
