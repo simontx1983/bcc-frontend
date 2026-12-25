@@ -6,7 +6,7 @@
  * jsdom leaves the focus on it, so `focusLeaves` does here what a browser does.
  */
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
@@ -28,6 +28,8 @@ afterEach(() => {
 
 /** Lets the window notice what changed on the page. */
 const settle = () => act(async () => { await Promise.resolve(); });
+/** Longer than the window waits for what replaced a button. */
+const later = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
 const focusLeaves = () => { document.body.focus(); };
 const button = (name: string) => screen.getByRole("button", { name });
 const panel = () => screen.getByRole("dialog").firstElementChild as HTMLElement;
@@ -105,7 +107,42 @@ describe("the focus after something was sent", () => {
   it("goes to the window when the button is gone", async () => {
     const show = await send();
     await show({ done: true });
-    expect(panel()).toHaveFocus();
+    // Until then Tab stays in the window.
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(button("Close")).toHaveFocus();
+    focusLeaves();
+    await later();
+    expect(document.body).toHaveFocus();
+
+    await show({});
+    button("Send").focus();
+    await show({ sending: true });
+    focusLeaves();
+    await show({ done: true });
+    await waitFor(() => expect(panel()).toHaveFocus());
+  });
+
+  it("is left to what replaced the button, when that wants it", async () => {
+    const show = await send();
+    await show({ done: true });
+    button("Other").focus();
+    await later();
+    expect(button("Other")).toHaveFocus();
+  });
+
+  it("goes nowhere when the window closes in that moment", async () => {
+    const { rerender } = render(<Form />);
+    button("Send").focus();
+    rerender(<Form sending />);
+    await settle();
+    focusLeaves();
+    rerender(<Form done />);
+    await settle();
+    const focus = vi.spyOn(panel(), "focus");
+    rerender(<></>);
+    await later();
+    expect(focus).not.toHaveBeenCalled();
   });
 
   it("goes back from the window itself, where Tab lands while everything is disabled", async () => {

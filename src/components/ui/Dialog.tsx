@@ -127,6 +127,9 @@ const isTopmost = (seq: number): boolean => {
 export const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
+/** How long what replaced a pressed button has to take the focus itself. */
+const GONE_WAIT_MS = 100;
+
 export function Dialog({
   title,
   onClose,
@@ -242,20 +245,32 @@ export function Dialog({
   // page behind the window. So the control gets it back when it is enabled
   // again, or the window does when the control is gone. Only if the focus was
   // on it, and not once the member has moved to another control.
+  //
+  // When the control is gone, what replaced it may want the focus itself, in
+  // an effect that runs a little later. So the window waits a moment for that.
   useEffect(() => {
     const panel = panelRef.current;
     if (panel === null) return;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const giveTo = (target: HTMLElement) => {
+      lostRef.current = null;
+      const active = document.activeElement;
+      if (active !== target && active?.contains(target)) target.focus({ preventScroll: true });
+    };
     const observer = new MutationObserver(() => {
       const active = document.activeElement;
       // Runs before the browser takes the focus away.
       if (active !== null && panel.contains(active) && active.matches(":disabled")) lostRef.current = active;
       const lost = lostRef.current;
       if (lost === null) return;
-      const gone = !panel.contains(lost);
-      if (!gone && lost.matches(":disabled")) return;
-      lostRef.current = null;
-      const target = gone ? panel : lost;
-      if (active !== target && active?.contains(target)) (target as HTMLElement).focus({ preventScroll: true });
+      clearTimeout(waiting);
+      if (!panel.contains(lost)) {
+        waiting = setTimeout(() => {
+          if (lostRef.current === lost) giveTo(panel);
+        }, GONE_WAIT_MS);
+      } else if (!lost.matches(":disabled")) {
+        giveTo(lost as HTMLElement);
+      }
     });
     const movedOn = (e: FocusEvent) => {
       if (lostRef.current !== null && !(e.target as Node).contains(lostRef.current)) lostRef.current = null;
@@ -264,6 +279,7 @@ export function Dialog({
     document.addEventListener("focusin", movedOn);
     return () => {
       observer.disconnect();
+      clearTimeout(waiting);
       document.removeEventListener("focusin", movedOn);
     };
   }, []);
