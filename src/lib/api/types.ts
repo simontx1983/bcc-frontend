@@ -1921,6 +1921,10 @@ export interface SearchSuggestion {
    *  Constant false on member/community rows (§3.2 — not
    *  on-chain-claimable). */
   is_claim_verified: boolean;
+  /** A validator page's chain, by its display name. Null: not a validator,
+   *  or not known now. Omitted on member and community rows, and by a
+   *  server or a cached answer without the field. */
+  chain_name?: string | null;
   /** Pre-built headless route (`/v/:slug`, `/p/:slug`, `/c/:slug`;
    *  v1.70 adds `/halls/:slug` | `/communities/:slug` | `/u/:handle`),
    *  server-validated as a relative internal path. */
@@ -1983,6 +1987,8 @@ export interface ProjectSearchResult {
   followers: number;
   category: string | null;
   category_slug: string | null;
+  /** As `SearchSuggestion.chain_name`. */
+  chain_name?: string | null;
 }
 
 export interface ProjectSearchResponse {

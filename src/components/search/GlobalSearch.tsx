@@ -733,6 +733,7 @@ function SuggestionRow({ item, id, active, onActivate, onHover }: SuggestionRowP
           {/* Communities use the /slug idiom (a group has no
               @-handle); members + pages keep @handle. */}
           {item.card_kind.toUpperCase()} ·{" "}
+          {item.chain_name ? `${item.chain_name} · ` : ""}
           {item.card_kind === "community" ? `/${item.handle}` : `@${item.handle}`}
         </span>
       </span>

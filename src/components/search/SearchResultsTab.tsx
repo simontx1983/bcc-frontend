@@ -269,6 +269,9 @@ function EmptyTile({
 // ─────────────────────────────────────────────────────────────────────
 
 export const ProjectRow = memo(function ProjectRow({ row }: { row: ProjectSearchResult }) {
+  // The chain first: on a phone the end of the line is cut off, and one
+  // operator's pages on several chains share a name.
+  const identity = [row.chain_name, row.handle ? `@${row.handle}` : ""].filter(Boolean).join(" · ");
   return (
     <Link
       href={toInternalHref(row.page_url)}
@@ -284,9 +287,9 @@ export const ProjectRow = memo(function ProjectRow({ row }: { row: ProjectSearch
               boolean, distinct from email verification. */}
           {row.is_claim_verified && <VerifiedBadge />}
         </span>
-        {row.handle !== undefined && row.handle !== "" && (
-          <span className="bcc-mono truncate text-xs text-bcc-text-secondary" title={`@${row.handle}`}>
-            @{row.handle}
+        {identity !== "" && (
+          <span className="bcc-mono truncate text-xs text-bcc-text-secondary" title={identity}>
+            {identity}
           </span>
         )}
         {row.category !== null && row.category !== "" && (

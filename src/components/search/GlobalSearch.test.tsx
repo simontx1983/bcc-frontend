@@ -168,6 +168,24 @@ describe("GlobalSearch cross-kind identity", () => {
     expect(screen.getByText(/MEMBER · @simontx/)).toBeInTheDocument();
   });
 
+  it("names a validator's chain between the kind and the handle, only when it is known", async () => {
+    hoisted.getSearchSuggestions.mockResolvedValue({
+      items: [
+        { ...validator123, chain_name: "Cosmos Hub" },
+        { ...validator123, id: 124, handle: "blacksmith-osmosis", chain_name: null },
+        { ...validator123, id: 125, handle: "blacksmith-juno" },
+        member123,
+      ],
+    });
+    renderSearch();
+    await typeAndWaitForRows("blacksmith", 4);
+
+    expect(screen.getByText("VALIDATOR · Cosmos Hub · @blacksmith-node")).toBeInTheDocument();
+    expect(screen.getByText("VALIDATOR · @blacksmith-osmosis")).toBeInTheDocument();
+    expect(screen.getByText("VALIDATOR · @blacksmith-juno")).toBeInTheDocument();
+    expect(screen.getByText("MEMBER · @simontx")).toBeInTheDocument();
+  });
+
   it("resets the highlight when a same-length refetch reorders the list", async () => {
     const { client } = renderSearch();
     const input = await typeAndWaitForRows("cosmos", 3);
