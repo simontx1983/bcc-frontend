@@ -14,7 +14,8 @@
  * and the client doesn't change.
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetch, bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type { GroupKind, GroupsDiscoveryResponse } from "@/lib/api/types";
 
 export interface GroupsDiscoveryQueryParams {
@@ -72,6 +73,18 @@ export function getGroupsDiscoveryAnon(
     token: null,
     revalidate,
   });
+}
+
+/**
+ * The same shared copy as `getGroupsDiscoveryAnon`, with when it was read.
+ * The sitemap needs that: during an outage the cache serves its last good
+ * copy, however old (lib/seo/public-index).
+ */
+export function getGroupsDiscoveryAnonSeed(
+  params: GroupsDiscoveryQueryParams,
+  revalidate: number
+): Promise<AnonSeed<GroupsDiscoveryResponse>> {
+  return bccFetchAnonSeed<GroupsDiscoveryResponse>(groupsDiscoveryPath(params), revalidate);
 }
 
 /** The Halls with the most recent activity, as a signed-out visitor sees them, for the landing page. */
