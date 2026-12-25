@@ -156,6 +156,11 @@ export function ConfirmDialog({
           ref={confirmRef}
           type="button"
           onClick={handleConfirm}
+          // A held Enter presses the button again and again. With the focus
+          // back here after a refusal, each of those would send once more.
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.repeat) e.preventDefault();
+          }}
           disabled={pending}
           className="bcc-btn bcc-btn-sm border-2 border-safety/70 text-bcc-danger transition hover:bg-safety/10 disabled:cursor-wait disabled:opacity-50"
         >

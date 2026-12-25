@@ -255,6 +255,16 @@ describe("the keyboard's place after a refusal", () => {
     expect(button("Try again")).toHaveFocus();
   });
 
+  // jsdom makes no click from Enter; a browser makes none when this is prevented.
+  it("a held Enter doesn't press again, a new press does", () => {
+    const rerender = send();
+    rerender(at(false, "Refused."));
+    // false: the event was prevented.
+    expect(fireEvent.keyDown(button("Try again"), { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(button("Try again"), { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button("Try again"), { key: "Tab", repeat: true })).toBe(true);
+  });
+
   it("waits for the end of the request when the words come first", () => {
     const rerender = send();
     rerender(at(true, "Refused."));
