@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * Explore ▸ Chain Halls reads the shared guest copy when signed out, and
- * only then.
+ * Explore ▸ Chain Halls and a single Hall read the shared guest copy when
+ * signed out, and only then.
  *
  * The real loaders, endpoint wrappers, client and guest cache module run
  * here. Faked: the origin (a counting `fetch`), the clock, and Next's
@@ -12,7 +12,7 @@
  *   - a guest's second load is served the copy, and reads nothing;
  *   - a signed-in load neither reads nor writes it;
  *   - the copy's age limit is the other public pages' limit;
- *   - the Communities list and a Hall's own read stay fresh for guests.
+ *   - the Communities list stays fresh for guests.
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -109,12 +109,27 @@ describe("a signed-in member", () => {
   });
 });
 
+// The community page asks for the copy only when signed out (one-hall-page
+// tests); were it to ask with a token, the client itself refuses.
+describe("a single Hall, asked for with a token", () => {
+  it("never writes the shared copy, and never reads it", async () => {
+    const copy = { revalidate: ANON_SSR_REVALIDATE_SECONDS };
+    await getHall("akash", "member-token", copy);
+    expect(store.entries.size).toBe(0);
+    await getHall("akash", null, copy);
+    await getHall("akash", "member-token", copy);
+    expect(reads.map((r) => r.authorization)).toEqual(["Bearer member-token", null, "Bearer member-token"]);
+    expect(store.entries.size).toBe(1);
+  });
+});
+
 describe("how old the copy can be", () => {
   const LIMIT_MS = 2 * ANON_SSR_REVALIDATE_SECONDS * 1000;
 
   // The group page's read is an existing public page's: both must agree.
   it.each([
     ["the Halls tab", () => loadTab(null)],
+    ["a single Hall", () => getHall("akash", null, { revalidate: ANON_SSR_REVALIDATE_SECONDS })],
     ["a public group page", () => getGroup("akash", null, { revalidate: ANON_SSR_REVALIDATE_SECONDS })],
   ])("%s: served up to two windows, read again past them", async (_name, load) => {
     await load();
@@ -133,13 +148,6 @@ describe("what stays fresh for a signed-out visitor", () => {
     const list = { kind: "user", mine: false, chain: null, page: 1, q: "", token: null } as const;
     expect((await loadGroupList(list)).result?.pagination.total).toBe(1);
     expect((await loadGroupList(list)).result?.pagination.total).toBe(2);
-    expect(store.entries.size).toBe(0);
-  });
-
-  it("a single Hall's own read", async () => {
-    await getHall("akash", null);
-    await getHall("akash", null);
-    expect(reads).toHaveLength(2);
     expect(store.entries.size).toBe(0);
   });
 });

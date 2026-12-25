@@ -12,7 +12,12 @@ import { createContext } from "react";
 import type { TourDefinition, TourStep } from "@/lib/tour/types";
 
 export interface TourContextValue {
-  /** The running tour's definition, or null when idle. */
+  /**
+   * The tour in progress, on screen or waiting for the viewer to come back
+   * to its page (see TourProvider). Null when there is none.
+   */
+  activeTourId: string | null;
+  /** The definition of the tour on screen, or null when none is. */
   definition: TourDefinition | null;
   /** Current step definition, or null when idle. */
   stepDef: TourStep | null;

@@ -86,7 +86,7 @@ describe("going back from a comment thread", () => {
     drawer("visible");
     goDeeper();
     goBack();
-    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 260, behavior: "auto" }));
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 260, behavior: "instant" }));
     expect(screen.getByTestId("column").scrollTop).toBe(0);
   });
 });

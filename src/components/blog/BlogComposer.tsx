@@ -38,7 +38,7 @@
  * call site, never derived from err.message).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -58,6 +58,7 @@ import {
   consumeLongFormHandoff,
   type LongFormHandoffNotice,
 } from "@/lib/blog/long-form-handoff";
+import { FEED_ITEM_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { USER_BLOG_QUERY_KEY_ROOT } from "@/hooks/useUserBlog";
 
 import { BodyEditor } from "./BodyEditor";
@@ -104,7 +105,7 @@ const COMPOSER_COPY: Record<string, string> = {
   bcc_not_found:      "Article not found — it may have been deleted.",
   bcc_invalid_request: "One of the fields didn't validate. Check title, category, and disclosure.",
   bcc_rate_limited:   "Slow down — too many submissions in a short window.",
-  bcc_unavailable:    "Publishing is temporarily unavailable.",
+  bcc_unavailable:    "Publishing is temporarily unavailable. Try again shortly.",
 };
 
 export function BlogComposer({
@@ -185,17 +186,23 @@ export function BlogComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
 
+  const lockReasonId = useId();
   const excerptTrimmed = excerpt.trim();
   const excerptUnderMin = excerptTrimmed.length > 0 && excerptTrimmed.length < BLOG_EXCERPT_MIN_LENGTH;
 
-  const canSubmit =
-    !submitting &&
-    !picturePending &&
-    title.trim() !== "" &&
-    body.trim() !== "" &&
+  const excerptFits =
     excerptTrimmed.length >= BLOG_EXCERPT_MIN_LENGTH &&
-    excerptTrimmed.length <= BLOG_EXCERPT_MAX_LENGTH &&
-    category !== null;
+    excerptTrimmed.length <= BLOG_EXCERPT_MAX_LENGTH;
+  // What the button waits for, in the order and the words of the form.
+  const missing = [
+    category === null && "a category",
+    title.trim() === "" && "a title",
+    !excerptFits && `an excerpt of ${BLOG_EXCERPT_MIN_LENGTH} to ${BLOG_EXCERPT_MAX_LENGTH} characters`,
+    body.trim() === "" && "the body",
+  ].filter((part) => part !== false);
+
+  const locked = picturePending || missing.length > 0;
+  const canSubmit = !submitting && !locked;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,6 +266,12 @@ export function BlogComposer({
       void queryClient.invalidateQueries({
         queryKey: USER_BLOG_QUERY_KEY_ROOT,
       });
+      // An article somebody has just read is held with its old text. The
+      // composer knows the article's number, not the held post's, so every
+      // held post goes; each is read again when it is opened.
+      if (editingPostId !== undefined) {
+        queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY_ROOT });
+      }
 
       onSubmitSuccess?.();
       router.refresh();
@@ -348,10 +361,13 @@ export function BlogComposer({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-bcc-border pt-4">
         <StatusToggle value={status} onChange={setStatus} disabled={submitting} />
+        {/* Not `disabled`: a keyboard couldn't reach it then, and a screen
+            reader wouldn't read why it is locked. `handleSubmit` is the
+            guard. */}
         <button
           type="submit"
-          disabled={!canSubmit}
           aria-disabled={!canSubmit}
+          aria-describedby={locked ? lockReasonId : undefined}
           className={
             "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
             (canSubmit
@@ -369,10 +385,13 @@ export function BlogComposer({
         </button>
       </div>
 
-      {picturePending && !submitting && (
-        <p className="text-[12px] text-bcc-text-secondary">
-          A picture is waiting above the text. Add it to the article or cancel it first.
-        </p>
+      {locked && (
+        <div id={lockReasonId} className="-mt-2 flex flex-col gap-1 text-[12px] text-bcc-text-secondary sm:text-right">
+          {missing.length > 0 && <p>Still missing: {missing.join(", ")}.</p>}
+          {picturePending && (
+            <p>A picture is waiting above the text. Add it to the article or cancel it first.</p>
+          )}
+        </div>
       )}
 
       {error !== null && (

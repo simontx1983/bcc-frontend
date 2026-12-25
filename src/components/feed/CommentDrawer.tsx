@@ -99,6 +99,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
+import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { formatRelativeTime } from "@/lib/format";
 import { renderTextWithMentions } from "@/lib/format/mentions";
@@ -421,13 +422,32 @@ function CommentThread({
   const deleteMut = useDeleteCommentMutation();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const resetDelete = deleteMut.reset;
+  // The dialog gives the focus back to the row's "⋯". That button is gone
+  // after a delete, and after a refused one the row has a new button.
+  const askedRef = useRef<{ id: string; around: HTMLElement[] } | null>(null);
   const requestDelete = useCallback(
     (comment: Comment) => {
       resetDelete();
+      const root = drawerRootRef.current;
+      askedRef.current = {
+        id: comment.id,
+        around: root === null ? [] : placesAround(commentMenu(root, comment.id), COMMENT_MENUS, root),
+      };
       setDeletingId(comment.id);
     },
     [resetDelete],
   );
+  useEffect(() => {
+    const asked = askedRef.current;
+    const root = drawerRootRef.current;
+    if (deletingId !== null || asked === null || root === null) return;
+    const own = commentMenu(root, asked.id);
+    focusWhatIsLeft(
+      own === null ? asked.around : [own, ...asked.around],
+      // The comments' own box, or the photo viewer.
+      root.closest<HTMLElement>('[tabindex="-1"]'),
+    );
+  }, [deletingId]);
 
   // The drawer stays mounted (returns null) when collapsed, so reset the
   // drill + reply state on close — reopening should land on the top of the
@@ -562,9 +582,11 @@ function CommentThread({
             renders its skeleton so a load-in-flight isn't confused for
             "no comments yet." */}
         {items.length > 0 && (
-          <DisabledReason id={sharingReasonId}>
-            Comment sharing is not available yet.
-          </DisabledReason>
+          <div className="mb-3">
+            <DisabledReason id={sharingReasonId}>
+              Comment sharing is not available yet.
+            </DisabledReason>
+          </div>
         )}
         <div className="flex flex-col gap-3">
           {rootNodes.map((node) => (
@@ -644,6 +666,11 @@ function CommentThread({
       )}
     </div>
   );
+}
+
+const COMMENT_MENUS = "[data-comment-menu]";
+function commentMenu(root: HTMLElement, id: string): HTMLElement | null {
+  return Array.from(root.querySelectorAll<HTMLElement>(COMMENT_MENUS)).find((el) => el.dataset["commentMenu"] === id) ?? null;
 }
 
 /** §γ — keyed on err.code (§4.13 DELETE), never err.message. */
@@ -1516,6 +1543,7 @@ function CommentOverflowMenu({
     <div className="relative shrink-0">
       <button
         ref={menu.triggerRef}
+        data-comment-menu={comment.id}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -1614,6 +1642,9 @@ function CommentComposer({
   const [draft, setDraft] = useState("");
   const [expanded, setExpanded] = useState(false);
   const createMut = useCreateCommentMutation();
+  // Not made from the post's id: the photo view can be open over the post's
+  // own page, and then there are two fields for one post.
+  const fieldId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1694,7 +1725,7 @@ function CommentComposer({
           bcc_rate_limited: "Uploading too fast — wait a moment.",
           bcc_unauthorized: "Sign in to attach an image.",
         },
-        "Couldn't attach that image.",
+        "Couldn't attach that image. Try again.",
       );
       setMediaError(text);
       announce(text);
@@ -1724,6 +1755,32 @@ function CommentComposer({
       el.style.overflowY = "hidden";
     }
   }, [expanded, draft]);
+
+  // Under a post without comments the box can't stick any higher than the
+  // post's end, so a growing draft pushed the send button off the screen. The
+  // browser follows the cursor only.
+  // A phone's keyboard usually covers the page without making it smaller.
+  // Then there is nothing left to scroll here: the button can stay under it.
+  useEffect(() => {
+    const form = formRef.current;
+    if (!expanded || form === null || !form.contains(document.activeElement)) return undefined;
+    // A frame later: the browser moves the page to the cursor right after a
+    // key press, and would undo this.
+    const frame = requestAnimationFrame(() => {
+      const view = window.visualViewport;
+      const visibleBottom = view != null ? view.offsetTop + view.height : window.innerHeight;
+      const bottom = form.getBoundingClientRect().bottom;
+      if (bottom <= visibleBottom) return;
+      // Not scrollIntoView: Chrome leaves the page where it is for a sticky box.
+      const scroller = findScrollAncestor(form);
+      const before = readScrollTop(scroller);
+      setScrollTop(scroller, before + bottom - visibleBottom);
+      // Among comments the box sticks to the bottom of the page, so scrolling
+      // moves the comments and not the box. Without this they moved at every key.
+      if (form.getBoundingClientRect().bottom >= bottom) setScrollTop(scroller, before);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expanded, draft, photo, gif, replyTarget]);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -1852,7 +1909,7 @@ function CommentComposer({
     >
       {/* F-264: the field's name follows the reply target, as its
           placeholder does; a placeholder alone isn't a reliable name. */}
-      <label className="sr-only" htmlFor={`comment-${feedId}`}>
+      <label className="sr-only" htmlFor={fieldId}>
         {replyTarget !== null ? `Reply to @${replyTarget.handle}` : "Write a comment"}
       </label>
       <p aria-live="assertive" aria-atomic="true" className="sr-only">
@@ -1911,7 +1968,7 @@ function CommentComposer({
               text, and read when it names a media-only draft. */}
           <div className="relative w-full flex-1">
             <textarea
-              id={`comment-${feedId}`}
+              id={fieldId}
               ref={textareaRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -2121,7 +2178,7 @@ function commentPostErrorCopy(err: unknown): string {
       bcc_too_many_mentions: "Too many @-mentions in one comment.",
       bcc_invalid_mention_target: "One of your @-mentions can't receive notifications.",
     },
-    "Couldn't post the comment.",
+    "Couldn't post the comment. Try again.",
   );
 }
 

@@ -87,17 +87,18 @@ function hallsListPath(params: HallsQueryParams): string {
  * GET /halls/:slug — single Hall detail. Server-safe (uses bccFetch
  * directly) so the /halls/[slug] server component can fetch during
  * SSR. 404 surfaces as a typed BccApiError with status 404 — callers
- * map to Next's `notFound()`.
+ * map to Next's `notFound()`. `revalidate` works as in `getHalls`.
  */
 export function getHall(
   slug: string,
   token: string | null,
-  signal?: AbortSignal
+  opts?: { signal?: AbortSignal; revalidate?: number }
 ): Promise<HallDetailResponse> {
   return bccFetch<HallDetailResponse>(`halls/${encodeURIComponent(slug)}`, {
     method: "GET",
     token,
-    ...(signal !== undefined ? { signal } : {}),
+    ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
+    ...(opts?.revalidate !== undefined ? { revalidate: opts.revalidate } : {}),
   });
 }
 

@@ -31,6 +31,9 @@
  * client never derives ID_BASE itself (§L5). A member target without
  * `removePageId` (pre-v1.49 backend) degrades to write-only.
  *
+ * After posting, "Your review is posted." stands beside the button, also
+ * read out. It goes with the next press or with the page.
+ *
  * On successful removal: invalidate the feed, highlights, and both
  * review lists (received tab + the author's Written tab), then
  * `router.refresh()` so the server component re-renders with
@@ -124,6 +127,7 @@ export function ReviewCallout({
   const removing = sending || refreshing;
   const [error, setError] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [justPosted, setJustPosted] = useState(false);
 
   // The page id DELETE /me/reviews/:id takes. Entities: the card id.
   // Members: the card's review_target_id (self-page id) — undefined on
@@ -162,6 +166,7 @@ export function ReviewCallout({
   const handleRemoveClick = () => {
     if (!viewerAuthed || removeId === undefined || removing) return;
     setError(null);
+    setJustPosted(false);
     setConfirmingRemove(true);
   };
 
@@ -193,6 +198,20 @@ export function ReviewCallout({
       setSending(false);
     }
   };
+
+  // Last in both branches below, so it is the same element when the refreshed
+  // page turns WRITE A REVIEW into REMOVE YOUR REVIEW. Mounted empty, so a
+  // screen reader reads what is put into it; out of the layout while empty,
+  // so it adds no gap to the row.
+  const postedLine = (
+    <p
+      key="posted"
+      role="status"
+      className="bcc-mono mt-1.5 text-[11px] text-bcc-text-secondary empty:absolute"
+    >
+      {justPosted ? "Your review is posted." : null}
+    </p>
+  );
 
   // ── Authed + has-reviewed → REMOVE YOUR REVIEW ─────────────────────
   // (Falls through to the write branch when removeId is unavailable —
@@ -233,6 +252,7 @@ export function ReviewCallout({
             onCancel={cancelRemove}
           />
         )}
+        {postedLine}
       </>
     );
   }
@@ -251,6 +271,7 @@ export function ReviewCallout({
         type="button"
         onClick={() => {
           if (!enabled) return;
+          setJustPosted(false);
           setOpen(true);
         }}
         disabled={!enabled}
@@ -292,12 +313,14 @@ export function ReviewCallout({
             ? { reviewTargetId: target.pageId }
             : { reviewTargetUserId: target.userId })}
           reviewTargetName={pageName}
+          onReviewPosted={() => setJustPosted(true)}
           onClose={() => {
             setOpen(false);
             router.refresh();
           }}
         />
       )}
+      {postedLine}
     </>
   );
 }

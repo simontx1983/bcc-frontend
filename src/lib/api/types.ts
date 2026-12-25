@@ -1448,9 +1448,10 @@ export interface HelpfulMarkResponse {
  *   - blog_excerpt
  *       Floor context  → { title, excerpt, full_text: null, author_handle, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Blog tab ctx   → { title, excerpt, full_text: string, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
+ *       Article page   → as the blog tab, plus updated_at?; full_text is empty when the reader may only have the summary
  *     Frontend reads `full_text` to decide whether to render the full
- *     body inline (blog tab) or show an excerpt + "Read full post"
- *     affordance (Floor) — see §D6 / FeedItemNormalizer. The new
+ *     text (blog tab, article page) or the excerpt with a "Read article"
+ *     link (Floor) — see §D6 / FeedItemNormalizer. The new
  *     post-PR-A fields (title, category, tags, chain_tags, disclosure,
  *     sources, cover_image_url) are nullable/optional for backward
  *     compat with blog posts created before the schema expansion.
@@ -3317,7 +3318,8 @@ export type ReviewTargetKind = EntityCardKind | "user_profile";
  */
 export interface CardReview {
   id: number;
-  grade: "A" | "B" | "C";
+  /** The letter for the reviewer's choice: A is trust, C is caution. */
+  grade: "A" | "C";
   text: string;
   posted_at_label: string;
   author: MemberSummary;
@@ -3842,7 +3844,7 @@ export interface BlogEditViewModel {
 }
 
 /** §D2 review grade — symbolic key, server maps to vote_type internally. */
-export type ReviewGrade = "trust" | "neutral" | "caution";
+export type ReviewGrade = "trust" | "caution";
 
 /**
  * §4.7.6 — group-post visibility. Only honored when `group_id` is set;

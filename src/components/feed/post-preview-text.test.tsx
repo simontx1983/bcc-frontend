@@ -8,7 +8,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type * as UserActivity from "@/hooks/useUserActivity";
-import type { FeedItem } from "@/lib/api/types";
+import type { FeedItem, Mention } from "@/lib/api/types";
 
 const wire = vi.hoisted(() => ({ items: [] as unknown[] }));
 vi.mock("@/hooks/useFeed", () => ({
@@ -32,6 +32,7 @@ import { postPreviewText } from "@/components/feed/postBody";
 import { LandingFloorPeek } from "@/components/landing/LandingFloorPeek";
 import { MoreFromAuthor } from "@/components/layout/MoreFromAuthor";
 import { PhotosPanel } from "@/components/profile/panels/PhotosPanel";
+import { renderTextWithMentions } from "@/lib/format/mentions";
 
 const TOKEN = "@peepso_user_42(Old Name)";
 const STORED = `Built with ${TOKEN} &amp; friends`;
@@ -78,6 +79,15 @@ describe("postPreviewText", () => {
     ["a GIF", post("gif", { caption: STORED, mentions, gif_url: "https://media.example/g.gif" })],
   ])("%s reads with the member's name", (_kind, item) => {
     expect(postPreviewText(item)).toBe(READS);
+  });
+
+  it("a member without a public name, whose shown name is the handle, has one @", () => {
+    const hidden = [{ ...mentions[0], display_name: "@mara" }] as Mention[];
+    const reads = "Built with @mara & friends";
+    expect(postPreviewText(post("status", { text: STORED, mentions: hidden }))).toBe(reads);
+    const { container } = render(<>{renderTextWithMentions(STORED, hidden)}</>);
+    expect(container).toHaveTextContent(reads);
+    expect(screen.getByRole("link", { name: "@mara" })).toHaveAttribute("href", "/u/mara");
   });
 
   it("an article shows its excerpt, a photo without a caption nothing", () => {
