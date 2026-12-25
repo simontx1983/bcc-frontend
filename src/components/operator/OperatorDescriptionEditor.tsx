@@ -165,17 +165,17 @@ function DescriptionForm({
     if (draft === saved && !reading) change(null);
   });
 
-  // Closing or reloading the tab with unsaved text, or while it is being saved.
-  const unsaved = dirty || save.isPending;
+  // Closing or reloading the tab with unsaved text. While it is being saved it
+  // still counts as unsaved.
   useEffect(() => {
-    if (!unsaved) return;
+    if (!dirty) return;
     const ask = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
-  }, [unsaved]);
+  }, [dirty]);
 
   // Staff hid it. It can still be edited; nothing said here may promise it shows.
   const hiddenAt = data.hidden_at ?? null;

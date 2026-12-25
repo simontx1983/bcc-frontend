@@ -222,6 +222,10 @@ it("brings unsaved text back after another page, says so, and saves it", async (
   expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "Half a description" } });
   expect(screen.queryByText(BACK)).toBeNull();
   expect(kept()).toBeNull();
+  // What is typed next is new, and didn't come back from anywhere.
+  await type("Half a description, and more");
+  expect(save()).toBeEnabled();
+  expect(screen.queryByText(BACK)).toBeNull();
 });
 
 it("brings back that the text was taken out", async () => {
@@ -329,6 +333,14 @@ it("keeps typed text on the page while the account can't be told, and stores not
   viewer.scope = "7";
   again();
   expect(await box()).toHaveValue("Typed early");
+});
+
+it("stores nothing under the name every signed-out visitor shares", async () => {
+  viewer.scope = "anon";
+  api.mockResolvedValue(answer("Old words"));
+  show();
+  await type("Half a description");
+  expect(window.sessionStorage).toHaveLength(0);
 });
 
 it("shows the saved text to an operator who may not change it, and keeps theirs", async () => {
