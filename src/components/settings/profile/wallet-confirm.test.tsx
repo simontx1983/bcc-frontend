@@ -259,6 +259,21 @@ describe("set a password and delete, wallet path", () => {
     expect(await screen.findByText(/Your password wasn't changed\. Try again in a moment\.$/)).toBeInTheDocument();
   });
 
+  it.each([
+    ["a signature that didn't check out", new BccApiError("bcc_signature_invalid", DECOY, 401, null), /The wallet signature didn't check out\. Try again\.$/],
+    ["a confirmation that expired", new BccApiError("bcc_invalid_request", DECOY, 400, null), /That confirmation didn't go through\. Check the wallet is linked/],
+    ["a wallet that can't confirm", new BccApiError("bcc_forbidden", DECOY, 403, null), /This wallet can't confirm this\./],
+  ])("the password form names %s", async (_case, refusal, sentence) => {
+    walletsWith(false);
+    render(<AccountSection currentEmail="a@x.io" />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    await waitFor(() => expect(passwordMutate).toHaveBeenCalled());
+    handlers.password.onError?.(refusal);
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+
   it("deleting signs with confirm_account_delete", async () => {
     walletsWith(false);
     render(<DeleteAccountCard />);

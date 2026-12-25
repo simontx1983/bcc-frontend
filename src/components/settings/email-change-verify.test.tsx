@@ -317,6 +317,17 @@ describe("step 2 — verify", () => {
     expect((screen.getByLabelText(/verification code/i) as HTMLInputElement).value).not.toBe("");
   });
 
+  it("a 503 without our own code doesn't say the email wasn't changed", async () => {
+    verifyAccountEmailChange.mockRejectedValueOnce(apiError("bcc_unexpected_status", 503));
+    mount();
+    await reachCodeStep();
+    enterCode();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/couldn't confirm whether the change went through/i);
+    expect(alert.textContent).not.toMatch(/wasn't changed/i);
+  });
+
   it("an indeterminate failure does not claim it is safe to retry", async () => {
     verifyAccountEmailChange.mockRejectedValueOnce(new Error("network"));
     mount();
