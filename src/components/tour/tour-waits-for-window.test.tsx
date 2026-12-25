@@ -104,6 +104,8 @@ describe("a member who qualifies for a community", () => {
     expect(qualifyWindow()).toBeNull();
     expect(explainer()).toBeNull();
     expect(server.markTourSeen).not.toHaveBeenCalled();
+    // It never began, not even for a moment behind the window.
+    expect(Object.keys(window.sessionStorage).filter((key) => key.includes("tour"))).toEqual([]);
 
     view.rerender(site(plain));
     view.rerender(site(floor));

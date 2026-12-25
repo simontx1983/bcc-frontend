@@ -229,13 +229,14 @@ function EligibleCommunitiesModalInner({
     onDismiss();
   };
 
-  const showing = open && items.length > 0;
-  useReportArrivalWindow(showing ? "open" : listQuery.isPending ? "asking" : "clear");
+  // By the rows and not by `open`, which follows a moment after them.
+  useReportArrivalWindow(items.length > 0 ? "open" : listQuery.isPending ? "asking" : "clear");
 
   // ESC dismissal is handled by <Dialog> (onClose → handleDismiss), which
   // matches the click-outside / Skip path.
 
-  if (!showing) return null;
+  if (!open) return null;
+  if (items.length === 0) return null;
 
   return (
     <Dialog title="Communities you qualify for" onClose={handleDismiss} animateIn>

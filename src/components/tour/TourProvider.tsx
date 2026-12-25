@@ -90,7 +90,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const windowOpen = useArrivalWindow() === "open";
   if (onItsPage && windowOpen && !setAside) setSetAside(true);
   if (!onItsPage && setAside) setSetAside(false);
-  const definition = onItsPage && !windowOpen && !setAside ? tourRegistry[activeTourId] ?? null : null;
+  const definition = onItsPage && !setAside ? tourRegistry[activeTourId] ?? null : null;
   const stepDef =
     definition !== null ? definition.steps[stepIndex] ?? null : null;
   const totalSteps = definition?.steps.length ?? 0;
