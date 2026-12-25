@@ -27,7 +27,7 @@ vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 
 import { MessageComposer } from "@/components/messages/MessageComposer";
 import { ThreadView } from "@/components/messages/ThreadView";
-import type { MessageItem } from "@/lib/api/types";
+import { BccApiError, type MessageItem } from "@/lib/api/types";
 
 const scrollIntoView = vi.fn();
 beforeAll(() => {
@@ -54,6 +54,18 @@ afterEach(() => cleanup());
 
 const wrap = (ui: React.ReactElement) =>
   render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+
+describe("a reply that fails", () => {
+  it("says try again and puts the text back", async () => {
+    replyInConversation.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
+    wrap(<MessageComposer conversationId={5} />);
+    const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "a long answer" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText("Couldn't send your message. Try again.")).toBeInTheDocument();
+    expect(box.value).toBe("a long answer");
+  });
+});
 
 describe("H11 — the composer keeps focus and the keyboard", () => {
   it("stays focusable while sending and is focused again after the send", async () => {

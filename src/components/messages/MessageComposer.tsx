@@ -112,7 +112,7 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
             bcc_forbidden: "You can't reply to this conversation.",
             bcc_not_found: "This conversation no longer exists.",
           },
-          "Couldn't send your message.",
+          "Couldn't send your message. Try again.",
         ),
       );
     },

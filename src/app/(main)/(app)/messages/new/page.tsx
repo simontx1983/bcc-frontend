@@ -290,7 +290,7 @@ function NewMessagePageContent() {
             bcc_fraud_locked:
               "Your account is temporarily restricted from sending messages.",
           },
-          "Couldn't start the conversation.",
+          "Couldn't start the conversation. Try again.",
         ),
       );
     },

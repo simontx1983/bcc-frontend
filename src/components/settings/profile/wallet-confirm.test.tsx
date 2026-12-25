@@ -178,6 +178,12 @@ describe("wallet-path errors, by code", () => {
     expect(document.body.textContent ?? "").not.toContain(DECOY);
   });
 
+  it("a 503 names no wallet problem and says try again", async () => {
+    await failEmail(new BccApiError("bcc_unavailable", DECOY, 503, null));
+    expect(await screen.findByText(/We couldn't confirm this right now\. Try again in a moment\.$/)).toBeInTheDocument();
+    expect(emailField()).toHaveValue("b@x.io");
+  });
+
   it("a 403 without usable_at covers both causes and re-reads has_password", async () => {
     const invalidate = vi.spyOn(qc, "invalidateQueries");
     await failEmail(new BccApiError("bcc_forbidden", DECOY, 403, null));
@@ -240,6 +246,17 @@ describe("set a password and delete, wallet path", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
     await waitFor(() => expect(passwordMutate).toHaveBeenCalledWith({ ...SIGNED, password: "longenough1" }));
     expect(sign).toHaveBeenCalledWith("confirm_password_change", expect.anything());
+  });
+
+  it("a 503 on the password change says the password wasn't changed, with a wallet too", async () => {
+    walletsWith(false);
+    render(<AccountSection currentEmail="a@x.io" />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    await waitFor(() => expect(passwordMutate).toHaveBeenCalled());
+    handlers.password.onError?.(new BccApiError("bcc_unavailable", DECOY, 503, null));
+    expect(await screen.findByText(/Your password wasn't changed\. Try again in a moment\.$/)).toBeInTheDocument();
   });
 
   it("deleting signs with confirm_account_delete", async () => {
