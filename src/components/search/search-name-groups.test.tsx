@@ -155,6 +155,17 @@ describe("a shared name in the search box", () => {
     expect(names()).toEqual(["Acme Validator", "Bolt", "Validator", "Validator"]);
   });
 
+  it("the arrows skip the pages of a name that is closed", async () => {
+    await type([ACME, BOLT, TOOLS]);
+    fireEvent.click(option(/Acme Validator/));
+    key("ArrowUp");
+    expect(highlighted()).toContain("Acme Tools");
+    key("ArrowUp");
+    expect(highlighted()).toContain("Bolt");
+    key("ArrowUp");
+    expect(highlighted()).toContain("@acme-4");
+  });
+
   it("the arrows go through every row, and Enter opens a name and goes to a page", async () => {
     await type([TOOLS, ACME]);
     key("ArrowDown");
@@ -199,6 +210,15 @@ describe("a shared name in the search box", () => {
     expect(box().value).toBe("");
   });
 
+  it("Escape on an open name itself closes that name", async () => {
+    await type([ACME, TOOLS]);
+    key("ArrowDown");
+    key("Enter");
+    key("Escape");
+    expect(names()).toEqual(["Acme Validator", "Acme Tools"]);
+    expect(said()).toBe("Acme Validator is closed");
+  });
+
   it("Escape closes the list at once when the highlight is elsewhere", async () => {
     await type([ACME, TOOLS]);
     fireEvent.click(option(/Acme Validator/));
@@ -220,7 +240,7 @@ describe("a shared name in the search box", () => {
   it("a press on a row leaves the focus in the box, and the list is no Tab stop", async () => {
     await type([ACME]);
     expect(fireEvent.mouseDown(option(/Acme Validator/))).toBe(false);
-    expect(screen.getByRole("listbox").tabIndex).toBe(-1);
+    expect(screen.getByRole("listbox").getAttribute("tabindex")).toBe("-1");
   });
 
   it("typing on closes the name", async () => {

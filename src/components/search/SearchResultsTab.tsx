@@ -309,7 +309,7 @@ function NameGroupRow({ group, query, kind }: { group: ProjectNameGroup; query: 
   const rest = restOfName(group, group.page_name, query, kind);
   const Arrow = open ? ChevronUp : ChevronDown;
   return (
-    <div className="bcc-panel overflow-hidden">
+    <div className="bcc-panel overflow-hidden p-0">
       <button
         type="button"
         onClick={toggle}
