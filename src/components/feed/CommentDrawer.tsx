@@ -43,6 +43,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   ChevronDown,
@@ -73,6 +74,14 @@ import {
   type ReactionFeedback,
 } from "@/components/feed/ReactionFailureNotice";
 import { CommentGifPicker } from "@/components/feed/CommentGifPicker";
+import {
+  nextUnsentId,
+  useUnsentCommentFor,
+  useUnsentComments,
+  type ReplyTarget,
+  type UnsentComment,
+  type UploadedPhoto,
+} from "@/components/feed/UnsentComments";
 import { StokeFlame } from "@/components/feed/StokeFlame";
 import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -83,9 +92,12 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import {
   commentsListQueryKey,
+  findSentComment,
+  UnclearSendError,
   useComments,
   useCreateCommentMutation,
   useDeleteCommentMutation,
+  type SendAttempt,
 } from "@/hooks/useComments";
 import { useCommentStoke } from "@/hooks/useCommentStoke";
 import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
@@ -93,7 +105,7 @@ import { useMenuButton } from "@/hooks/useMenuButton";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { uploadBlogCoverImage } from "@/lib/api/blog-endpoints";
 import { imageAccept, prepareImage } from "@/lib/images/prepare-image";
-import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
   useDenialGate,
@@ -103,6 +115,7 @@ import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { formatRelativeTime } from "@/lib/format";
 import { renderTextWithMentions } from "@/lib/format/mentions";
+import { currentViewerEpoch, isPrivateRenderBlocked, isStaleEpoch } from "@/lib/auth/session-boundary";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import type {
   Comment,
@@ -129,13 +142,6 @@ const MAX_RENDER_DEPTH = 3;
 const THREAD_INDENT = 14;
 /** Drill-control copy (Tia wanted something other than "Continue thread"). */
 const CONTINUE_LABEL = "Follow the thread";
-
-/** A reply-in-progress target: the composer sends `parent_id` + shows a chip. */
-interface ReplyTarget {
-  parentId: string;
-  handle: string;
-  displayName: string;
-}
 
 interface CommentDrawerProps {
   feedId: string;
@@ -166,6 +172,12 @@ interface CommentDrawerProps {
    * on them. Pass a stable function (a state setter).
    */
   onDraftChange?: (hasDraft: boolean) => void;
+  /**
+   * True once the member chose to throw away what is in the box. Without
+   * that, it is kept when the box goes and is there when the post is opened
+   * again.
+   */
+  discardedRef?: RefObject<boolean>;
 }
 
 /** Shown once the server has withdrawn permission to read this thread. */
@@ -199,6 +211,7 @@ export function CommentDrawer({
   focusComposer = false,
   topDivider = true,
   onDraftChange,
+  discardedRef,
 }: CommentDrawerProps) {
   const session = useSession();
   const isAuthed = session.status === "authenticated";
@@ -245,11 +258,13 @@ export function CommentDrawer({
    * composer, not its state, and the composer's reply effect returns early
    * on null so nothing is refocused or scrolled.
    */
+  const { dropReplies } = useUnsentComments();
   const withdrawAndDropReplyContext = useCallback(() => {
     replyEpoch.current += 1;
     setReplyTarget(null);
+    dropReplies(feedId);
     gate.withdraw();
-  }, [gate]);
+  }, [gate, dropReplies, feedId]);
 
   /**
    * F-258 (audit M2): a failed reply came back as a top-level comment.
@@ -258,21 +273,22 @@ export function CommentDrawer({
    * back the draft and the media but not the target, so the retry posted
    * at the top level.
    *
-   * The composer now detaches the target through this, and calls what it
-   * returns if the request fails. It puts the target back except:
-   *  - when the thread was withdrawn since (`replyEpoch` moved): the
-   *    withdrawal drops reply context on purpose, see above;
-   *  - over a target the viewer picked meanwhile (`current ?? detached`).
+   * The composer now detaches the target through this, and asks what it
+   * returns for the target if the request fails. There is none any more when
+   * the thread was withdrawn since (`replyEpoch` moved): the withdrawal drops
+   * reply context on purpose, see above. `putBackReply` gives it back, but
+   * never over a target the viewer picked meanwhile.
    */
-  const detachReply = useCallback((): (() => void) => {
+  const detachReply = useCallback((): (() => ReplyTarget | null) => {
     const detached = replyTarget;
     const epoch = replyEpoch.current;
     setReplyTarget(null);
-    return () => {
-      if (detached === null || replyEpoch.current !== epoch) return;
-      setReplyTarget((current) => current ?? detached);
-    };
+    return () => (replyEpoch.current === epoch ? detached : null);
   }, [replyTarget]);
+  const putBackReply = useCallback(
+    (target: ReplyTarget | null) => setReplyTarget((current) => current ?? target),
+    [],
+  );
 
   if (!isOpen) return null;
 
@@ -310,7 +326,9 @@ export function CommentDrawer({
             replyTarget={replyTarget}
             onClearReply={clearReply}
             onDetachReply={detachReply}
+            onPutBackReply={putBackReply}
             onDraftChange={onDraftChange}
+            discardedRef={discardedRef}
           />
         ) : (
           <SignInToComment />
@@ -1636,7 +1654,9 @@ function CommentComposer({
   replyTarget,
   onClearReply,
   onDetachReply,
+  onPutBackReply,
   onDraftChange,
+  discardedRef,
 }: {
   feedId: string;
   /** Focus the textarea + scroll it into view once, on mount. */
@@ -1645,10 +1665,14 @@ function CommentComposer({
   replyTarget: ReplyTarget | null;
   /** The chip's ✕: the viewer drops the reply. */
   onClearReply: () => void;
-  /** A submit's clear; returns how to put the target back if it fails (M2). */
-  onDetachReply: () => () => void;
+  /** A submit's clear; returns how to get the target if it fails (M2). */
+  onDetachReply: () => () => ReplyTarget | null;
+  /** With a comment that failed; not over a target picked meanwhile. */
+  onPutBackReply: (target: ReplyTarget | null) => void;
   /** See CommentDrawerProps.onDraftChange. */
   onDraftChange: ((hasDraft: boolean) => void) | undefined;
+  /** See CommentDrawerProps.discardedRef. */
+  discardedRef: RefObject<boolean> | undefined;
 }) {
   const [draft, setDraft] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -1664,9 +1688,7 @@ function CommentComposer({
   // attachment (id for the wire + url/dims for the preview & optimistic
   // row); `gif` holds the picked Giphy result. Selecting one clears the
   // other, so only ever one is set.
-  const [photo, setPhoto] = useState<
-    { attachment_id: number; url: string; width: number; height: number } | null
-  >(null);
+  const [photo, setPhoto] = useState<UploadedPhoto | null>(null);
   const [gif, setGif] = useState<GiphySearchResult | null>(null);
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -1697,8 +1719,8 @@ function CommentComposer({
   /** Collapsed box has content to summarize — swap the raw textarea for a truncated preview (items 8/9). */
   const showCollapsedPreview = !expanded && (trimmed !== "" || hasMedia);
 
-  // What the member has started since a submit cleared the box, read by
-  // that submit's failure when it lands later (below): text, an attachment
+  // What the member has started since a submit cleared the box, read when a
+  // comment that failed wants to come back (below): text, an attachment
   // or one still uploading, and the reply target they've picked since.
   // Assigned during render, not in an effect: an effect runs after paint,
   // so a failure landing in the same frame as the first keystroke could
@@ -1713,6 +1735,86 @@ function CommentComposer({
     onDraftChange?.(boxInUse);
     return () => onDraftChange?.(false);
   }, [boxInUse, onDraftChange]);
+
+  // A comment that failed comes back into this box (UnsentComments): one sent
+  // from here, or from a window or page that was closed before the answer.
+  // Never over what the member typed while it was in flight, and not under a
+  // reply target picked on ANOTHER comment meanwhile, which would turn it
+  // into a reply. Then it waits until the box is at rest and empty again.
+  const { waiting, keep, drop } = useUnsentCommentFor(feedId);
+  /** Why the last comment failed, in the red row. */
+  const [failure, setFailure] = useState<string | null>(null);
+  /** The failure this box has already announced. */
+  const announcedRef = useRef<string | null>(null);
+  /** The comment in the box got no answer the last time it was sent. */
+  const [earlier, setEarlier] = useState<SendAttempt | null>(null);
+  const viewerId = useSession().data?.user?.id;
+  const sayFailure = (failed: UnsentComment) => {
+    if (failed.reason === "") return;
+    setExpanded(true);
+    setFailure(failed.reason);
+    if (announcedRef.current !== failed.id) announce(failed.reason);
+    announcedRef.current = failed.id;
+  };
+  const atRest = !boxInUse && !expanded && !createMut.isPending && replyTarget === null;
+  useEffect(() => {
+    if (waiting === null) return undefined;
+    const sentFromHere = announcedRef.current === waiting.id;
+    const takeBack = () => {
+      const now = boxNowRef.current;
+      const pickedAnother = now.replyParentId !== null && now.replyParentId !== (waiting.reply?.parentId ?? null);
+      if (now.inUse || pickedAnother) return;
+      drop(waiting.id);
+      setDraft(waiting.draft);
+      setPhoto(waiting.photo);
+      setGif(waiting.gif);
+      setEarlier(waiting.unclear);
+      onPutBackReply(waiting.reply);
+      sayFailure(waiting);
+      if (!sentFromHere && !waiting.dismissed) textareaRef.current?.scrollIntoView({ block: "center" });
+    };
+    if (sentFromHere || waiting.unclear === null) {
+      takeBack();
+      return undefined;
+    }
+    // Nobody knew whether it arrived. By now the list can say.
+    let gone = false;
+    const { draft: body, reply, photo: hadPhoto, gif: hadGif, unclear } = waiting;
+    const media = commentMedia(hadPhoto, hadGif);
+    void findSentComment(
+      viewerId,
+      { feed_id: feedId, body: body.trim(), ...(reply !== null ? { parent_id: reply.parentId } : {}), ...(media !== undefined ? { media } : {}) },
+      unclear,
+    ).catch(() => undefined).then((arrived) => {
+      if (gone) return;
+      if (arrived !== undefined) drop(waiting.id);
+      else takeBack();
+    });
+    return () => {
+      gone = true;
+    };
+    // `atRest`: the box is free again. The rest is read when it runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, atRest]);
+
+  // The browser's back button, or a link, takes the box away without asking.
+  const leaveRef = useRef(() => {});
+  leaveRef.current = () => {
+    if ((trimmed === "" && !hasMedia) || discardedRef?.current === true || isPrivateRenderBlocked()) return;
+    keep({
+      id: nextUnsentId(),
+      feedId,
+      draft,
+      photo,
+      gif,
+      reply: replyTarget,
+      reason: failure ?? "",
+      postGone: false,
+      unclear: earlier,
+      dismissed: true,
+    });
+  };
+  useEffect(() => () => leaveRef.current(), []);
 
   const clearMedia = () => {
     setPhoto(null);
@@ -1755,7 +1857,12 @@ function CommentComposer({
   const handleGifSelect = (picked: GiphySearchResult) => {
     setPhoto(null);
     setGif(picked);
+    closeGifPicker();
+  };
+  // The pressed button goes with the picker, and the focus with it.
+  const closeGifPicker = () => {
     setGifPickerOpen(false);
+    textareaRef.current?.focus();
   };
 
   // Grow-with-text: size the textarea to its content up to the cap while
@@ -1848,29 +1955,19 @@ function CommentComposer({
     // §3.5 one attachment per comment — photo wins if both are somehow set.
     // `media` is the client-only optimistic-render hint (see CreateCommentRequest);
     // the wire fields are attachment_id / gif_url.
-    const media: CommentMedia | undefined =
-      photo !== null
-        ? { kind: "photo", url: photo.url, width: photo.width, height: photo.height }
-        : gif !== null
-          ? { kind: "gif", url: gif.url }
-          : undefined;
+    const media = commentMedia(photo, gif);
 
-    // Snapshot for restore-on-error, below — the composer clears
-    // immediately (optimistic) rather than waiting for the real network
-    // round-trip, which visibly lagged behind the comment already
-    // appearing in the thread (useCreateCommentMutation's own onMutate
+    // The composer clears immediately (optimistic) rather than waiting for
+    // the real network round-trip, which visibly lagged behind the comment
+    // already appearing in the thread (useCreateCommentMutation's own onMutate
     // inserts it into the cache synchronously). If the request actually
-    // fails, restore exactly what was here so nothing typed is lost —
-    // the reply target too (M2), through the drawer, which owns it — as
-    // long as the box is still empty (see onError).
-    const draftSnapshot = draft;
-    const photoSnapshot = photo;
-    const gifSnapshot = gif;
-    const restoreReply = onDetachReply();
-    const submittedParentId = replyTarget?.parentId ?? null;
-
-    createMut.mutate(
-      {
+    // fails, exactly what was here is kept so nothing typed is lost — the
+    // reply target too (M2), through the drawer, which owns it.
+    // The promise and not mutate()'s callbacks: those don't run any more once
+    // the window or page with this box is closed.
+    const replyIfFailed = onDetachReply();
+    const epoch = currentViewerEpoch();
+    void createMut.mutateAsync({
         feed_id: feedId,
         body: trimmed,
         ...(photo !== null
@@ -1881,43 +1978,42 @@ function CommentComposer({
         ...(media !== undefined ? { media } : {}),
         // Slice 2 — reply target threads the new comment under its parent.
         ...(replyTarget !== null ? { parent_id: replyTarget.parentId } : {}),
+        ...(earlier !== null ? { earlier } : {}),
+      }).then(
+      () => {
+        captureAnalyticsEvent("comment_published", {
+          is_reply: replyTarget !== null,
+          attachment_type: media?.kind ?? "none",
+        });
       },
-      {
-        onSuccess: () => {
-          captureAnalyticsEvent("comment_published", {
-            is_reply: replyTarget !== null,
-            attachment_type: media?.kind ?? "none",
-          });
-        },
-        onError: (err) => {
-          // Never overwrite what the member typed while this was in
-          // flight. The failed comment comes back only into an empty box;
-          // otherwise their new draft stays, its reply context too (the old
-          // target would turn it into a reply), and the announcement and
-          // the red row say the earlier comment didn't post. No merging.
-          // A reply target picked on ANOTHER comment meanwhile is the
-          // member's new choice too: keep it and restore nothing.
-          const now = boxNowRef.current;
-          const pickedAnother = now.replyParentId !== null && now.replyParentId !== submittedParentId;
-          if (!now.inUse && !pickedAnother) {
-            setDraft(draftSnapshot);
-            setPhoto(photoSnapshot);
-            setGif(gifSnapshot);
-            restoreReply();
-          }
-          setExpanded(true);
-          announce(commentPostErrorCopy(err));
-        },
+      (err: unknown) => {
+        // Signed out meanwhile: nobody to keep it for.
+        if (isStaleEpoch(epoch)) return;
+        const failed: UnsentComment = {
+          id: nextUnsentId(),
+          feedId,
+          draft,
+          photo,
+          gif,
+          reply: replyIfFailed(),
+          reason: commentPostErrorCopy(err),
+          postGone: isCode(err, "bcc_not_found"),
+          unclear: err instanceof UnclearSendError ? err.attempt : null,
+          dismissed: false,
+        };
+        sayFailure(failed);
+        keep(failed);
       },
     );
 
+    setFailure(null);
+    setNotice(null);
+    setEarlier(null);
     setDraft("");
     setExpanded(false);
     clearMedia();
     setGifPickerOpen(false);
   };
-
-  const error = createMut.error;
 
   return (
     <form
@@ -2097,7 +2193,7 @@ function CommentComposer({
           <CommentGifPicker
             config={giphy.data}
             onSelect={handleGifSelect}
-            onClose={() => setGifPickerOpen(false)}
+            onClose={closeGifPicker}
           />
         )}
 
@@ -2168,12 +2264,12 @@ function CommentComposer({
               </div>
             </div>
 
-            {(mediaError !== null || error !== null || overCap) && (
+            {(mediaError !== null || failure !== null || overCap) && (
               <p className="bcc-mono min-w-0 break-words text-[10px] text-[var(--bcc-danger)]">
                 {mediaError !== null
                   ? mediaError
-                  : error !== null
-                    ? commentPostErrorCopy(error)
+                  : failure !== null
+                    ? failure
                     : `Over the ${COMMENT_MAX_LENGTH}-char cap.`}
               </p>
             )}
@@ -2182,6 +2278,12 @@ function CommentComposer({
       </div>
     </form>
   );
+}
+
+/** What the thread shows before the server's own answer: photo wins over GIF. */
+function commentMedia(photo: UploadedPhoto | null, gif: GiphySearchResult | null): CommentMedia | undefined {
+  if (photo !== null) return { kind: "photo", url: photo.url, width: photo.width, height: photo.height };
+  return gif !== null ? { kind: "gif", url: gif.url } : undefined;
 }
 
 /** A failed comment, in the footer's red row and in the announcement (M4). */
@@ -2193,6 +2295,7 @@ function commentPostErrorCopy(err: unknown): string {
       bcc_rate_limited: "Commenting too fast — slow down.",
       bcc_forbidden: "You can't comment here.",
       bcc_invalid_request: "Comment couldn't be posted.",
+      bcc_not_found: "Comment couldn't be posted. This is no longer available.",
       bcc_too_many_mentions: "Too many @-mentions in one comment.",
       bcc_invalid_mention_target: "One of your @-mentions can't receive notifications.",
     },
