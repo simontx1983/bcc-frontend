@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isNavActive, MENU_FOOT_LINKS, PHONE_BAR_GUEST, PHONE_BAR_SIGNED_IN } from "@/components/layout/nav-items";
+import { landingAfterSignInEnded } from "@/lib/auth/sign-in-renewal";
 import { GUIDE_GROUPS, GUIDE_PATHS, isEducationPath } from "@/lib/education/guides";
 import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS, stakingPagePath } from "@/lib/staking/chain-pages";
 
@@ -14,6 +15,10 @@ describe("the guide list", () => {
     for (const slug of STAKING_CHAIN_SLUGS) {
       expect(GUIDE_PATHS).toContain(stakingPagePath(STAKING_CHAIN_PAGES[slug]));
     }
+  });
+
+  it("lets a member whose sign-in ends on a guide stay on it, as every guide is open to everyone", () => {
+    for (const path of GUIDE_PATHS) expect(landingAfterSignInEnded(path, ""), path).toBe(path);
   });
 
   it("starts with what staking is, then what a validator is", () => {
