@@ -7,8 +7,15 @@
  */
 
 import NextAuth from "next-auth";
+
 import { authOptions } from "@/lib/auth";
+import { withoutSessionRewrite } from "@/lib/auth/session-read-cookie";
 
-const handler = NextAuth(authOptions);
+const handler = NextAuth(authOptions) as (...args: unknown[]) => Promise<Response>;
 
-export { handler as GET, handler as POST };
+/** Reading the session must not write it: see lib/auth/session-read-cookie. */
+async function GET(...args: unknown[]): Promise<Response> {
+  return withoutSessionRewrite(args[0] as Request, await handler(...args));
+}
+
+export { GET, handler as POST };

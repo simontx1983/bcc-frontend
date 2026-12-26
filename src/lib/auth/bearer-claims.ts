@@ -28,7 +28,8 @@
  * `JwtToken::encode()` (bcc-trust) emits an HS256 JWT whose payload carries
  * `iss`, `sub` (the user id as a string), `iat`, `exp`, `ver`, `jti`,
  * **`tv`** (the per-user revocation counter), `user_id` (int), `handle`,
- * and optionally `aud`. Only `sub`, `user_id` and `tv` are read here.
+ * and optionally `aud`. `sub`, `user_id` and `tv` are read for the check;
+ * `iat` and `exp` only by `readBearerTimes`.
  *
  * `tv` is the counter `JwtToken::revokeAllForUser()` bumps. A token whose
  * `tv` is lower than the current counter is already dead server-side
@@ -56,6 +57,43 @@ export interface BearerConsistencyClaims {
  * treated as malformed.
  */
 export const TOKEN_VERSION_MAX = 1_000_000;
+
+/**
+ * When this bearer was made and when it ends, in epoch milliseconds, or
+ * null when it cannot be read.
+ *
+ * The same warning as above applies: unverified. It only chooses the MOMENT
+ * at which a sign-in is renewed; whether the token counts is always the
+ * server's answer.
+ */
+export function readBearerTimes(token: unknown): { madeAt: number; endsAt: number } | null {
+  const payload = readPayload(token);
+  if (payload === null) return null;
+  const { iat, exp } = payload as { iat?: unknown; exp?: unknown };
+  if (typeof iat !== "number" || !Number.isSafeInteger(iat) || iat <= 0) return null;
+  if (typeof exp !== "number" || !Number.isSafeInteger(exp) || exp <= iat) return null;
+  return { madeAt: iat * 1000, endsAt: exp * 1000 };
+}
+
+function readPayload(token: unknown): object | null {
+  if (typeof token !== "string" || token === "") {
+    return null;
+  }
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    return null;
+  }
+  const json = base64UrlDecode(parts[1] ?? "");
+  if (json === null) {
+    return null;
+  }
+  try {
+    const payload: unknown = JSON.parse(json);
+    return typeof payload === "object" ? payload : null;
+  } catch {
+    return null;
+  }
+}
 
 function base64UrlDecode(segment: string): string | null {
   // Reject anything that is not base64url before handing it to atob: a
@@ -85,24 +123,8 @@ function base64UrlDecode(segment: string): string | null {
 export function readBearerConsistencyClaims(
   token: unknown,
 ): BearerConsistencyClaims | null {
-  if (typeof token !== "string" || token === "") {
-    return null;
-  }
-  const parts = token.split(".");
-  if (parts.length !== 3) {
-    return null;
-  }
-  const json = base64UrlDecode(parts[1] ?? "");
-  if (json === null) {
-    return null;
-  }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(json);
-  } catch {
-    return null;
-  }
-  if (typeof payload !== "object" || payload === null) {
+  const payload = readPayload(token);
+  if (payload === null) {
     return null;
   }
   const { sub, user_id: userId, tv } = payload as {

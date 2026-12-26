@@ -146,6 +146,9 @@ export const DEVICE_SCOPED_STORAGE_KEYS: readonly string[] = [
   // A choice about this DEVICE, not a person, so sign-out keeps it rather
   // than re-asking after every sign-in.
   "bcc-analytics-consent",
+  // When this tab last loaded a page again after renewing a sign-in
+  // (SessionBoundaryBridge). A time and nothing else, in sessionStorage.
+  "bcc-sign-in-renewal-reload",
 ];
 
 function isViewerScoped(key: string, scope: ViewerScope): boolean {

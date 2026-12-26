@@ -37,6 +37,7 @@
 
 import { bearerFailsConsistencyCheck } from "@/lib/auth/bearer-claims";
 import { notePendingBearer, settlePendingBearer } from "@/lib/auth/current-bearer";
+import { withSessionLock } from "@/lib/auth/session-lock";
 
 export interface SessionBearerUpdate {
   /** The replacement JWT from the server. Never logged or persisted. */
@@ -88,8 +89,25 @@ const CONFIRM_TIMEOUT_MS = 2_000;
 /** Attempts before the echo is allowed to stand on its own. */
 const CONFIRM_ATTEMPTS = 2;
 
-export async function updateSessionBearer(
+export function updateSessionBearer(update: SessionBearerUpdate): Promise<boolean> {
+  return noteThenWrite(update, () =>
+    // Written even when the lock can't be had: the old bearer is dead, so
+    // not writing would sign the member out for certain.
+    withSessionLock(WRITE_LOCK_WAIT_MS, () => writeSessionBearer(update)),
+  );
+}
+
+/** The same, for a caller that already holds the session lock (a renewal). */
+export function updateSessionBearerUnderLock(update: SessionBearerUpdate): Promise<boolean> {
+  return noteThenWrite(update, () => writeSessionBearer(update));
+}
+
+/** Somebody is watching "Saving…", so the wait for another writer is short. */
+const WRITE_LOCK_WAIT_MS = 3_000;
+
+async function noteThenWrite(
   update: SessionBearerUpdate,
+  write: () => Promise<boolean>,
 ): Promise<boolean> {
   // The server revoked the old bearer the moment it answered, but the
   // session write below takes a round trip. Note the replacement NOW, so
@@ -102,11 +120,11 @@ export async function updateSessionBearer(
     Number.isFinite(update.expiresIn) &&
     update.expiresIn > 0;
   if (!valid) {
-    return writeSessionBearer(update);
+    return write();
   }
   notePendingBearer(update.token, update.expiresIn);
   try {
-    return await writeSessionBearer(update);
+    return await write();
   } finally {
     settlePendingBearer(update.token);
   }
