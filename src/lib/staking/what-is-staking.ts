@@ -210,7 +210,7 @@ export const WHAT_IS_STAKING: LongPage = {
           ["Cronos POS: ", { label: "questions and answers", href: "https://docs.cronos-pos.org/resources-and-support/faq-and-troubleshooting" }, " and ", { label: "longer locks", href: "https://docs.cronos-pos.org/for-users/tokenomics-and-inflation/tiered-staking-rewards" }],
           ["Solana: ", { label: "staking", href: "https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/references/staking/index.mdx" }, " and ", { label: "starting, stopping and withdrawing", href: "https://docs.anza.xyz/consensus/stake-delegation-and-rewards" }],
           ["US Securities and Exchange Commission staff: ", { label: "statement on staking, May 2025", href: "https://www.sec.gov/newsroom/speeches-statements/statement-certain-protocol-staking-activities-052925" }],
-          ["US Federal Trade Commission: ", { label: "crypto and scams", href: "https://consumer.ftc.gov/articles/what-know-about-cryptocurrency-and-scams" }],
+          ["US Federal Trade Commission: ", { label: "crypto and scams", href: "https://consumer.ftc.gov/articles/what-know-about-cryptocurrency-scams" }],
           ["US Federal Deposit Insurance Corporation: ", { label: "what is insured", href: "https://www.fdic.gov/resources/deposit-insurance/financial-products-insured" }, " and ", { label: "what is not", href: "https://www.fdic.gov/resources/deposit-insurance/financial-products-not-insured" }],
         ],
       },
