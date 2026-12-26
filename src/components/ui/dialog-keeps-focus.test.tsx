@@ -288,6 +288,41 @@ describe("the focus after something was sent", () => {
     });
   });
 
+  it("goes on from the button that opened an inner window, when that is gone too", async () => {
+    const both = (inner: boolean, opener: boolean) => (
+      <Dialog title="Outer" onClose={() => {}}>
+        <button type="button">One</button>
+        {opener && <button type="button">Open</button>}
+        <button type="button">Two</button>
+        {inner && <Dialog title="Inner" onClose={() => {}}><button type="button">Yes</button></Dialog>}
+      </Dialog>
+    );
+    const { rerender } = render(both(false, true));
+    button("Open").focus();
+    rerender(both(true, true));
+    await settle();
+    button("Yes").focus();
+    rerender(both(false, false));
+    focusLeaves();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(button("Two")).toHaveFocus();
+  });
+
+  it("Shift+Tab passes a control that was made invisible with the focus on it", async () => {
+    const window = (visibility: "visible" | "hidden") => (
+      <Dialog title="Report" onClose={() => {}}>
+        <button type="button">One</button>
+        <button type="button" style={{ visibility }}>Two</button>
+      </Dialog>
+    );
+    const { rerender } = render(window("visible"));
+    button("Two").focus();
+    rerender(window("hidden"));
+    focusLeaves();
+    fireEvent.keyDown(document.body, { key: "Tab", shiftKey: true });
+    expect(button("One")).toHaveFocus();
+  });
+
   it("stays in a window opened from inside this one", async () => {
     const both = (sending: boolean) => (
       <Dialog title="Outer" onClose={() => {}}>

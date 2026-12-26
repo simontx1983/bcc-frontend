@@ -26,6 +26,7 @@
  */
 import { AuthRedirectNotice } from "@/components/auth/AuthRedirectNotice";
 import { SuspendedNotice } from "@/components/auth/SuspendedNotice";
+import { KeepFocusPlace } from "@/components/ui/KeepFocusPlace";
 
 export default function MainLayout({
   children,
@@ -39,6 +40,8 @@ export default function MainLayout({
       {/* F-582: a suspended member's read-only notice, in the same bottom
           slot, for every (main) layout. Renders nothing otherwise. */}
       <SuspendedNotice />
+      {/* A button that switches off while it saves keeps its place for the keyboard. */}
+      <KeepFocusPlace />
     </>
   );
 }
