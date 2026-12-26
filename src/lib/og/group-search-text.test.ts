@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { NFT_INTRODUCTIONS } from "@/lib/communities/nft-introductions";
 import { groupSearchText } from "@/lib/og/group-search-text";
 
 type Group = Parameters<typeof groupSearchText>[0];
@@ -50,6 +51,25 @@ describe("groupSearchText", () => {
       title: "MIAMIGOS NFT community",
       description: `A community for people who hold MIAMIGOS. ${how}`,
     });
+  });
+
+  it("an NFT collection with our introduction: that introduction's title and description, until someone writes their own", () => {
+    const [entry] = NFT_INTRODUCTIONS;
+    if (entry === undefined) throw new Error("no introductions");
+    const text = (description: string) =>
+      groupSearchText(
+        group({
+          id: entry.groupId,
+          name: `Holders: ${entry.name}`,
+          type: "nft",
+          chain_tag: entry.chain,
+          description,
+          collection_stats: { min_balance: 1, marketplace: { url: `https://www.stargaze.zone/m/${entry.contract}` } },
+        }),
+      );
+    expect(text(`On-chain verified holders of ${entry.name}. Auto-managed.`)).toEqual({ title: entry.title, description: entry.description });
+    const own = "The people who own one of these drawings, and what we get up to together each week.";
+    expect(text(own)).toEqual({ title: `${entry.name} NFT community`, description: own });
   });
 
   it("a member's community: its own words, quoted when they are short", () => {

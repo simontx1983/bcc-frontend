@@ -5,22 +5,26 @@
  * The server writes the descriptions of Halls and gated groups itself and
  * ends them "Auto-managed.": those are replaced by what a visitor can do
  * there. A description a person wrote is kept, whole when it is long enough
- * to stand alone.
+ * to stand alone. An NFT collection with our introduction on its page has a
+ * title and description of its own (lib/communities/nft-introductions).
  *
  * Nothing here promises posts to read: many communities have none yet.
  */
 
 import { isGeneratedDescription, nftCollectionName } from "@/lib/communities/nft-collection";
+import { nftIntroduction } from "@/lib/communities/nft-introductions";
 import { shortenName } from "@/lib/format";
 import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-description";
 import type { GroupDetailResponse } from "@/lib/api/types";
 
 type Group = Pick<
   GroupDetailResponse,
-  "name" | "type" | "privacy" | "description" | "chain_tag" | "collection_stats" | "card"
+  "id" | "name" | "type" | "privacy" | "description" | "chain_tag" | "collection_stats" | "card"
 >;
 
 export function groupSearchText(group: Group): { title: string; description: string } {
+  const introduction = nftIntroduction(group);
+  if (introduction !== null) return { title: introduction.title, description: introduction.description };
   const own = oneLine(group.description ?? "");
   const ownWords = isGeneratedDescription(own) ? "" : own;
   const { title, description } = generatedText(group);

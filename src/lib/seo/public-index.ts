@@ -20,6 +20,13 @@
  * (lib/seo/empty-pages, the rule that page's own robots tag follows). It never
  * reads the public index, so it costs no `sitemap_index` throttle, and a
  * failed count keeps the page in, so it is never unavailable.
+ *
+ * That section also lists the NFT collections whose page carries our
+ * introduction (lib/communities/nft-introductions): the server's own list
+ * holds open communities only, and these are closed. Here the rule is the
+ * other way round: a page is listed only while a fresh and whole read of the
+ * public list has it (`introducedCollectionPaths`), so a hidden one never
+ * stays in because a read failed. The fixed pages don't depend on it.
  * The routes' indexable-environment gate applies to it as to the rest.
  */
 
@@ -27,9 +34,12 @@ import * as Sentry from "@sentry/nextjs";
 import type { Route } from "next";
 import { unstable_cache } from "next/cache";
 
+import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { retryAfterSeconds } from "@/lib/api/errors";
+import { getGroupsDiscoveryAnonSeed } from "@/lib/api/groups-discovery-endpoints";
 import { getSitemapPage, SITEMAP_SECTIONS, type SitemapSection } from "@/lib/api/sitemap-endpoints";
-import { BccApiError } from "@/lib/api/types";
+import { BccApiError, type GroupDiscoveryItem } from "@/lib/api/types";
+import { nftIntroduction } from "@/lib/communities/nft-introductions";
 import { LEGAL_ROUTES } from "@/lib/legal/config";
 import { isEmptyListPage } from "@/lib/seo/empty-pages";
 import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS, stakingPagePath } from "@/lib/staking/chain-pages";
@@ -174,10 +184,51 @@ async function settle<T>(read: () => Promise<T>): Promise<IndexRead<T>> {
   }
 }
 
-/** The fixed pages that have something on them. */
+/** The server's cap on a list page, and the pages its 500 newest groups fill (groups-discovery-endpoints). */
+const GROUP_LIST_PAGE_SIZE = 50;
+const GROUP_LIST_MAX_PAGES = 10;
+
+/**
+ * Every public NFT collection, or an error: one page read while the list
+ * fits on it. The list is whole when it holds as many different groups as
+ * the server counts. A copy older than SITEMAP_CACHE_SECONDS is a failed
+ * read: the shared cache only serves one that old while the API is not
+ * answering.
+ */
+async function publicNftCollections(): Promise<GroupDiscoveryItem[]> {
+  const found = new Map<number, GroupDiscoveryItem>();
+  for (let page = 1; page <= GROUP_LIST_MAX_PAGES; page++) {
+    const { data, ageMs } = await getGroupsDiscoveryAnonSeed(
+      { kind: "nft", page, page_size: GROUP_LIST_PAGE_SIZE },
+      ANON_SSR_REVALIDATE_SECONDS,
+    );
+    if (ageMs > SITEMAP_CACHE_SECONDS * 1000) throw new Unavailable("the saved copy is too old");
+    for (const item of data.items) found.set(item.group_id, item);
+    if (found.size === data.pagination.total) return [...found.values()];
+    if (data.items.length < GROUP_LIST_PAGE_SIZE) break;
+  }
+  throw new Unavailable("the list is not whole");
+}
+
+/** The pages of the NFT collections that carry our introduction; none when the list can't be trusted. */
+async function introducedCollectionPaths(): Promise<string[]> {
+  try {
+    return (await publicNftCollections())
+      .filter((item) => item.privacy !== "secret" && nftIntroduction({ ...item, id: item.group_id }) !== null)
+      .map((item) => `/communities/${encodeURIComponent(item.slug)}`);
+  } catch (err) {
+    report("left out the NFT collections", { reason: err instanceof Unavailable ? err.message : "the read failed" });
+    return [];
+  }
+}
+
+/** The fixed pages that have something on them, then the NFT collections with an introduction. */
 async function staticPaths(): Promise<string[]> {
-  const empty = await Promise.all(STATIC_PATHS.map((path) => isEmptyListPage(path)));
-  return STATIC_PATHS.filter((_path, i) => empty[i] !== true);
+  const [empty, collections] = await Promise.all([
+    Promise.all(STATIC_PATHS.map((path) => isEmptyListPage(path))),
+    introducedCollectionPaths(),
+  ]);
+  return [...STATIC_PATHS.filter((_path, i) => empty[i] !== true), ...collections];
 }
 
 /** Every path in one section, or why there is none to give. */
