@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const env = vi.hoisted(() => ({
   session: async (): Promise<unknown> => null,
   current: null as unknown,
-  signOut: null as ((url: string) => void) | null,
+  signOut: null as ((url: string) => void | Promise<void>) | null,
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -36,6 +36,7 @@ vi.mock("next-auth/react", () => ({
   }),
 }));
 
+import { bccFetchAsClient } from "@/lib/api/client";
 import { SessionBoundaryBridge } from "@/components/auth/SessionBoundaryBridge";
 import { __resetPendingBearerForTests } from "@/lib/auth/current-bearer";
 import { __resetSessionBoundaryForTests, endSession } from "@/lib/auth/session-boundary";
@@ -92,6 +93,7 @@ beforeEach(() => {
   __resetSignInRenewalForTests();
   __resetSessionLockForTests();
   window.sessionStorage.clear();
+  window.localStorage.clear();
   listReads = 0;
   world = new SignInWorld();
   env.session = () => world.session();
@@ -191,8 +193,34 @@ describe("a sign-in that is over", () => {
   });
 });
 
-describe("a sign-out in one tab during a renewal in another", () => {
-  it("the member stays signed out, and both tokens are off", async () => {
+describe("a sign-in that is over, on a page opened from an email or for signing in", () => {
+  it.each(["/reset-password", "/verify-email", "/login/two-factor"])("%s stays as it is", async (path) => {
+    signedInFor(9 * DAY);
+    at(path, "?key=k");
+    await openPage();
+    await settle();
+    // What else asks the server there goes out as a signed-out visitor's.
+    await expect(bccFetchAsClient("me/thing")).resolves.toEqual({ as: "guest" });
+    await settle();
+    expect(world.landings).toEqual([]);
+  });
+
+  it("nor does a refused renewal take them away", async () => {
+    signedInFor(7 * DAY + HOUR);
+    world.renewalAnswers = Array.from({ length: 5 }, () => () =>
+      new Response(JSON.stringify({ error: { code: "bcc_unauthorized" } }), { status: 401 }),
+    );
+    at("/reset-password", "?key=k");
+    await openPage();
+    await settle();
+    await expect(bccFetchAsClient("me/thing")).resolves.toEqual({ as: "guest" });
+    expect(world.landings).toEqual([]);
+  });
+});
+
+describe("a sign-out while the session is being written", () => {
+  /** Another tab is renewing; `answer` lets the server's answer come in. */
+  async function renewalInAnotherTab(): Promise<{ old: string; answer: () => void }> {
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { locks: sharedLocks() }));
     const old = signedInFor(2 * DAY);
     await openPage();
@@ -203,23 +231,90 @@ describe("a sign-out in one tab during a renewal in another", () => {
     await otherTab.bccFetchAsClient("me/thing");
     await settle();
     expect(world.renewedWith).toEqual([old]);
+    return { old, answer: () => goOn() };
+  }
 
-    let ended: Promise<unknown> = Promise.resolve();
-    act(() => {
-      ended = endSession("user");
+  const signOut = () =>
+    act(async () => {
+      await endSession("user");
     });
+
+  it("waits for a renewal in another tab, and both tokens are off", async () => {
+    const { old, answer } = await renewalInAnotherTab();
+    const ended = signOut();
     await settle();
     expect(world.cookie).not.toBeNull();
-    goOn();
-    await act(async () => {
-      await ended;
-    });
+    answer();
+    await ended;
     await settle();
     expect(world.cookie).toBeNull();
-    // The one the renewal made is the one that was switched off; the old
-    // one is retired and lapses by itself.
-    expect(world.off.size).toBe(1);
-    expect(world.off.has(old)).toBe(false);
-    expect(world.retired.has(old)).toBe(true);
+    expect(world.writes).toBe(0);
+    expect(world.off.has(old)).toBe(true);
+    expect(world.off.size).toBe(2);
+  });
+
+  it("a renewal that answers after the sign-out saves nothing", async () => {
+    const { answer } = await renewalInAnotherTab();
+    await signOut();
+    answer();
+    await settle();
+    expect(world.cookie).toBeNull();
+    expect(world.writes).toBe(0);
+    expect(world.off.size).toBe(2);
+  }, 20_000);
+
+  it("nor does one that answers just before the cookie goes", async () => {
+    const { answer } = await renewalInAnotherTab();
+    env.signOut = async (url) => {
+      answer();
+      await new Promise((done) => setTimeout(done, 100));
+      world.signOut(url);
+    };
+    await signOut();
+    await settle();
+    expect(world.writes).toBe(0);
+    expect(world.cookie).toBeNull();
+    expect(world.off.size).toBe(2);
+  }, 20_000);
+
+  it("a write that was under way already leaves only a token that is off", async () => {
+    const { old, answer } = await renewalInAnotherTab();
+    let arrived = (): void => undefined;
+    const writing = new Promise<void>((done) => (arrived = done));
+    let signedOut = (): void => undefined;
+    const gone = new Promise<void>((done) => (signedOut = done));
+    // The browser sent the cookie as it was, and the answer comes in last.
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      if (String(input).includes("/api/auth/session") && init?.method === "POST") {
+        const before = world.cookie;
+        arrived();
+        await gone;
+        world.cookie = before;
+      }
+      return world.fetch(input, init);
+    });
+    answer();
+    await writing;
+    await signOut();
+    signedOut();
+    await settle();
+    expect(world.cookie).not.toBeNull();
+    expect(world.off.has(String(world.cookie?.bccToken))).toBe(true);
+    expect(world.off.has(old)).toBe(true);
+  }, 20_000);
+
+  it("a renewed token that could not be saved is switched off too", async () => {
+    const old = signedInFor(7 * DAY + HOUR);
+    vi.spyOn(performance, "now").mockReturnValue(60_000);
+    world.failWrites = 1_000;
+    await openPage();
+    await settle();
+    await bccFetchAsClient("me/thing");
+    const kept = world.sent.at(-1) ?? "";
+    expect(kept).not.toBe(old);
+    await signOut();
+    await settle();
+    expect(world.off.has(kept)).toBe(true);
+    expect(world.off.has(old)).toBe(true);
   });
 });

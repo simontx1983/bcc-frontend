@@ -93,9 +93,12 @@ function underTheLock(used: string, epoch: number, refresh: Refresh): Promise<Re
     // signed out, or signed somebody else in.
     const replacing = pendingBearer();
     const session = await getSession();
-    const now = replacing ?? (session?.bccToken || session?.bccEndedToken || null);
+    const live = replacing ?? (session?.bccToken || null);
+    const now = live ?? (session?.bccEndedToken || null);
     if (session === null || now === null || isStaleEpoch(epoch)) return { kind: "indeterminate" };
     if (now !== used) {
+      // Another ended token: the next request renews that one.
+      if (live === null) return { kind: "indeterminate" };
       const found = readBearerConsistencyClaims(now);
       const mine = readBearerConsistencyClaims(used);
       // Somebody else's sign-in, or one we can't tell apart from that. A
@@ -135,6 +138,13 @@ export function unsavedFor(
   return unsaved;
 }
 
+/** The kept token, whoever's it is, for a sign-out to switch off. Forgets it. */
+export function takeUnsaved(): string | null {
+  const token = unsaved?.token ?? null;
+  unsaved = null;
+  return token;
+}
+
 /** `token` is in the session now. */
 export function noteSaved(token: string): void {
   if (unsaved?.token === token) unsaved = null;
@@ -150,9 +160,15 @@ export function onSignInRenewed(listener: () => void): () => void {
 
 /** First path segments that are open to signed-out visitors. */
 const OPEN_TO_GUESTS = new Set([
-  "articles", "c", "communities", "education", "explore", "how-to-choose-a-validator",
-  "p", "post", "search", "staking", "staking-risks", "t", "u", "unstaking-times", "v",
-  "what-is-a-validator",
+  "articles", "c", "communities", "contact", "cookies", "education", "explore",
+  "for-validators", "how-to-choose-a-validator", "p", "post", "privacy", "search", "staking",
+  "staking-risks", "t", "terms", "u", "unstaking-times", "v", "what-is-a-validator",
+  "who-we-are",
+]);
+
+/** Pages for signing in, up and out, and the ones a link in an email opens. */
+const SIGN_IN_PAGES = new Set([
+  "auth-error", "forgot-password", "login", "reset-password", "signout", "signup", "verify-email",
 ]);
 
 /**
@@ -160,9 +176,15 @@ const OPEN_TO_GUESTS = new Set([
  * reading if it is open to everyone, else at the front page. Both show the
  * notice. (A members-only page would send them on to /login, which drops
  * the notice.)
+ *
+ * null: they stay where they are, and the page treats them as signed out.
+ * Someone on a sign-in page, or on one opened from an email, is in the
+ * middle of something, and its address may hold a key that must not be
+ * passed on.
  */
-export function landingAfterSignInEnded(pathname: string, search: string): string {
+export function landingAfterSignInEnded(pathname: string, search: string): string | null {
   const [first = "", second = "", third = "", fourth = ""] = pathname.split("/").slice(1);
+  if (SIGN_IN_PAGES.has(first)) return null;
   const forMembers =
     !OPEN_TO_GUESTS.has(first) ||
     (first === "communities" && second === "new") ||

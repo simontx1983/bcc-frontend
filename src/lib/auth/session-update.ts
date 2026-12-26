@@ -37,7 +37,8 @@
 
 import { bearerFailsConsistencyCheck } from "@/lib/auth/bearer-claims";
 import { notePendingBearer, settlePendingBearer } from "@/lib/auth/current-bearer";
-import { withSessionLock } from "@/lib/auth/session-lock";
+import { discardToken } from "@/lib/auth/discard-token";
+import { signOutStartedSince, withSessionLock } from "@/lib/auth/session-lock";
 
 export interface SessionBearerUpdate {
   /** The replacement JWT from the server. Never logged or persisted. */
@@ -90,10 +91,17 @@ const CONFIRM_TIMEOUT_MS = 2_000;
 const CONFIRM_ATTEMPTS = 2;
 
 export function updateSessionBearer(update: SessionBearerUpdate): Promise<boolean> {
+  const startedAt = Date.now();
   return noteThenWrite(update, () =>
     // Written even when the lock can't be had: the old bearer is dead, so
-    // not writing would sign the member out for certain.
-    withSessionLock(WRITE_LOCK_WAIT_MS, () => writeSessionBearer(update)),
+    // not writing would sign the member out for certain. Unless they are
+    // signing out: then the new one is switched off, before or after.
+    withSessionLock(WRITE_LOCK_WAIT_MS, async () => {
+      const saved = !signOutStartedSince(startedAt) && (await writeSessionBearer(update));
+      if (!signOutStartedSince(startedAt)) return saved;
+      await discardToken(update.token);
+      return false;
+    }),
   );
 }
 

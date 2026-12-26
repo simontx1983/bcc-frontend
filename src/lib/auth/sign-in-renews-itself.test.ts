@@ -66,6 +66,7 @@ const cookieToken = (): unknown => world.cookie?.bccToken;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: START });
+  window.localStorage.clear();
   world = new SignInWorld();
   env.session = () => world.session();
   vi.stubGlobal("fetch", world.fetch);
@@ -388,6 +389,44 @@ describe("somebody else writes the session", () => {
     await vi.advanceTimersByTimeAsync(1);
     await expect(saved).resolves.toBe(true);
     expect(cookieToken()).toBe(token);
+  });
+
+  it.each([
+    ["before it was saved", 0],
+    ["while it was being saved", 1],
+  ])("a sign-out in another tab, %s: a new password's token is given up", async (_n, writes) => {
+    signedInFor(HOUR);
+    const tab = await openTab();
+    const release = await tab.lock.acquireSessionLock(100);
+    const token = makeToken(1, START, 1);
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      if (writes === 1 && init?.method === "POST" && String(input).includes("/api/auth/session")) {
+        tab.lock.noteSignOutStarted();
+      }
+      return world.fetch(input, init);
+    });
+    const saved = tab.update.updateSessionBearer({ token, expiresIn: 7 * 24 * 3600 });
+    if (writes === 0) tab.lock.noteSignOutStarted();
+    release?.();
+    await expect(saved).resolves.toBe(false);
+    expect(world.writes).toBe(writes);
+    expect(world.off.has(token)).toBe(true);
+  });
+
+  it("the session holds another ended token by now: the next call renews that one", async () => {
+    signedInFor(7 * DAY + 2 * HOUR);
+    const tab = await openTab();
+    const other = makeToken(1, START - 7 * DAY - HOUR);
+    let reads = 0;
+    env.session = () => {
+      reads += 1;
+      if (reads === 2) world.signIn(1, other);
+      return world.session();
+    };
+    await expect(tab.read()).rejects.toMatchObject({ status: 503 });
+    expect(world.sent).toEqual([]);
+    await expect(tab.read()).resolves.toEqual({ as: 1 });
+    expect(world.renewedWith).toEqual([other]);
   });
 
   it("another member's sign-in is never replaced, ended or used", async () => {

@@ -70,10 +70,12 @@ export function SuspendedNotice() {
     const refreshedHere = bearer !== firstBearer.current;
     if (!unknown && !refreshedHere) return;
     if (askedForBearer.has(bearer)) return;
-    askedForBearer.add(bearer);
     // This rewrites the session cookie, so not while somebody else does.
+    // Counted as asked only once it really is.
     void withSessionLock(LOCK_WAIT_MS, async (held) => {
-      if (held) await update({ refreshStanding: true });
+      if (!held || askedForBearer.has(bearer)) return;
+      askedForBearer.add(bearer);
+      await update({ refreshStanding: true });
     }).catch(() => undefined);
   }, [status, session, update]);
 

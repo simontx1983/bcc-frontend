@@ -11,6 +11,10 @@
  * The browser's Web Locks reach across tabs, and a lock goes when its page
  * does. In a browser without them the lock holds within this tab only.
  *
+ * A sign-out does not wait long for the lock. So it also notes when it
+ * began, where every tab can see it, and a write that was still waiting for
+ * its token then gives that token up (`signOutStartedSince`).
+ *
  * Not reentrant: code that already holds it must not ask for it again.
  */
 
@@ -65,6 +69,30 @@ function acquireInThisTab(waitMs: number): Promise<(() => void) | null> {
     }, waitMs);
     queue.push(take);
   });
+}
+
+const SIGN_OUT_KEY = "bcc-sign-out-started";
+
+/** Called as a sign-out begins, before it asks for the lock. */
+export function noteSignOutStarted(): void {
+  try {
+    window.localStorage.setItem(SIGN_OUT_KEY, String(Date.now()));
+  } catch {
+    // No storage: the lock has to do.
+  }
+}
+
+/**
+ * Has a sign-out begun in any tab since `at`? A time later than now is from
+ * a clock that has been put back, and says nothing.
+ */
+export function signOutStartedSince(at: number): boolean {
+  try {
+    const started = Number(window.localStorage.getItem(SIGN_OUT_KEY) ?? "0");
+    return started >= at && started <= Date.now();
+  } catch {
+    return false;
+  }
 }
 
 /** Run `work` under the lock. `held` is false when it could not be had in time. */

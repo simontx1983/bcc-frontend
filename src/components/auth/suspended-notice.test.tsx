@@ -152,6 +152,24 @@ describe("asking the server to re-read the standing (bounded)", () => {
     expect(auth.update).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again later when it could not get its turn", async () => {
+    vi.useFakeTimers();
+    try {
+      const release = await acquireSessionLock(1_000);
+      signedIn({});
+      const { rerender } = render(<SuspendedNotice />);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+      release?.();
+      expect(auth.update).not.toHaveBeenCalled();
+      signedIn({});
+      rerender(<SuspendedNotice />);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      expect(auth.update).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not ask while a renewal or a sign-out writes the session", async () => {
     const release = await acquireSessionLock(1_000);
     signedIn({});

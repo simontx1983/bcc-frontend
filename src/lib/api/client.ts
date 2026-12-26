@@ -295,7 +295,8 @@ import {
   sessionBearerAfterRejectedRefresh,
   supersedingBearer,
 } from "@/lib/auth/current-bearer";
-import { withSessionLock } from "@/lib/auth/session-lock";
+import { discardToken } from "@/lib/auth/discard-token";
+import { signOutStartedSince, withSessionLock } from "@/lib/auth/session-lock";
 import { updateSessionBearer, updateSessionBearerUnderLock } from "@/lib/auth/session-update";
 import {
   keepUnsaved,
@@ -528,14 +529,13 @@ export async function bearerForRequest(): Promise<{
         null,
       );
     }
-    const moved = await settleRefusal(result, canRenew, epoch);
-    if (moved !== null) return { token: moved, epoch, renewed: true };
-    throw signInEndedError();
+    const settled = await settleRefusal(result, canRenew, epoch);
+    if (settled.ended) throw signInEndedError();
+    return { token: settled.token, epoch, renewed: true };
   }
 
   if (session?.bccSignIn === "over" || session?.bccSignIn === "renew-now") {
-    endSignIn("signed-out");
-    throw signInEndedError();
+    if (endSignIn("signed-out")) throw signInEndedError();
   }
   return { token: null, epoch, renewed: false };
 }
@@ -544,30 +544,36 @@ function signInEndedError(): BccApiError {
   return new BccApiError("bcc_unauthorized", "Your sign-in has ended.", 401, null);
 }
 
-/** End the session because the sign-in is over, keeping the page if guests may read it. */
-export function endSignIn(notice: "signed-out" | "standing"): void {
+/**
+ * End the session because the sign-in is over, keeping the page if guests
+ * may read it. False on a sign-in page: nothing is ended there, and the
+ * member counts as signed out.
+ */
+export function endSignIn(notice: "signed-out" | "standing"): boolean {
   const { pathname, search } = window.location;
   const callbackUrl = landingAfterSignInEnded(pathname, search);
+  if (callbackUrl === null) return false;
   void endSession("expired", { notice, ...(callbackUrl === "/" ? {} : { callbackUrl }) });
+  return true;
 }
 
 /**
- * The server refused to renew `used`. Returns a newer bearer another tab
- * has put in the session meanwhile, or null after ending the session.
+ * The server refused to renew `used`. Carry on with a newer bearer another
+ * tab has put in the session meanwhile, or end the session. Neither, on a
+ * sign-in page: go on without a token.
  */
 async function settleRefusal(
   result: { kind: "rejected" } | { kind: "standing-refused" },
   used: string,
   epoch: number,
-): Promise<string | null> {
+): Promise<{ token: string | null; ended: boolean }> {
   if (result.kind === "rejected") {
     const moved = await newerAfterRefusal(used, epoch);
-    if (moved !== null) return moved;
+    if (moved !== null) return { token: moved, ended: false };
   }
-  if (!isStaleEpoch(epoch)) {
-    endSignIn(result.kind === "rejected" ? "signed-out" : "standing");
-  }
-  return null;
+  const ended =
+    isStaleEpoch(epoch) || endSignIn(result.kind === "rejected" ? "signed-out" : "standing");
+  return { token: null, ended };
 }
 
 /** How long a look at the session waits for whoever is writing it. */
@@ -720,6 +726,9 @@ const REFRESH_TIMEOUT_MS = 10_000;
  * under the session lock.
  */
 async function tryRefresh(currentToken: string, epoch: number): Promise<RefreshResult> {
+  const startedAt = Date.now();
+  // The member has left this tab, or is signing out in any.
+  const leaving = (): boolean => isStaleEpoch(epoch) || signOutStartedSince(startedAt);
   let r: Response;
   try {
     r = await fetch(`${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/refresh`, {
@@ -786,9 +795,9 @@ async function tryRefresh(currentToken: string, epoch: number): Promise<RefreshR
       return { kind: "indeterminate" };
     }
 
-    if (isStaleEpoch(epoch)) {
-      // The viewer left (or changed) while the server was minting this. It
-      // belongs to nobody here now: switch it off instead of saving it.
+    if (leaving()) {
+      // While the server was making this one. It belongs to nobody here
+      // now: switch it off instead of saving it.
       await discardToken(newToken);
       return { kind: "indeterminate" };
     }
@@ -808,7 +817,7 @@ async function tryRefresh(currentToken: string, epoch: number): Promise<RefreshR
     const saved =
       (await updateSessionBearerUnderLock({ token: newToken, expiresIn })) ||
       (await updateSessionBearerUnderLock({ token: newToken, expiresIn }));
-    if (isStaleEpoch(epoch) || (!saved && (await sessionMovedOn(currentToken)))) {
+    if (leaving() || (!saved && (await sessionMovedOn(currentToken)))) {
       await discardToken(newToken);
       return { kind: "indeterminate" };
     }
@@ -840,19 +849,6 @@ async function sessionMovedOn(token: string): Promise<boolean> {
   }
 }
 
-/** Switch off a token nobody will use. Best effort: it ends by itself too. */
-async function discardToken(token: string): Promise<void> {
-  try {
-    await fetch(`${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/logout`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      keepalive: true,
-    });
-  } catch {
-    // Nothing more to do here.
-  }
-}
-
 /**
  * Shared auth-failure classifier for the OTHER client in this app
  * (`bcc-trust-client`), so the two cannot drift apart on the one decision
@@ -872,7 +868,7 @@ export async function resolveAuthFailure(
   }
   if (refreshed.kind !== "indeterminate") {
     // As in bccFetchAsClient: the cookie may already hold a newer bearer.
-    return settleRefusal(refreshed, token, epoch);
+    return (await settleRefusal(refreshed, token, epoch)).token;
   }
   // indeterminate: session retained on purpose. Either way the caller
   // must not reuse the refused token.

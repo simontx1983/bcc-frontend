@@ -7,7 +7,8 @@
  * POST /auth/logout (F-120) revokes exactly the presented token.
  *
  * A token that has ended but could still be renewed is switched off too
- * (the server accepts it here). The teardown holds the session lock around
+ * (the server accepts it here), and so is a renewed one that could not be
+ * put in the session yet. The teardown holds the session lock around
  * this (SessionBoundaryBridge), so a renewal in this or another tab has
  * either finished, and its token is the one read here, or comes too late
  * and switches its own token off.
@@ -21,8 +22,12 @@
 import { getSession } from "next-auth/react";
 
 import { logoutToken } from "@/lib/api/auth-endpoints";
+import { discardToken } from "@/lib/auth/discard-token";
+import { takeUnsaved } from "@/lib/auth/sign-in-renewal";
 
 export async function revokeTokenForSessionEnd(): Promise<boolean> {
+  const kept = takeUnsaved();
+  const keptIsOff = kept === null ? Promise.resolve() : discardToken(kept);
   try {
     const session = await getSession();
     const token = session?.bccToken || session?.bccEndedToken || null;
@@ -31,5 +36,7 @@ export async function revokeTokenForSessionEnd(): Promise<boolean> {
     return true;
   } catch {
     return false;
+  } finally {
+    await keptIsOff;
   }
 }

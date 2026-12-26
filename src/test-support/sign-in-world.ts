@@ -173,7 +173,10 @@ export class SignInWorld {
   }
 }
 
-/** `navigator.locks` for tabs of one browser: first come, first served. */
+/**
+ * `navigator.locks` for tabs of one browser: first come, first served, and
+ * whoever has waited too long leaves the queue.
+ */
 export function sharedLocks(): { request: LockManager["request"] } {
   const waiting: (() => void)[] = [];
   let held = false;
@@ -184,10 +187,20 @@ export function sharedLocks(): { request: LockManager["request"] } {
   };
   const request = async (
     _name: string,
-    _options: unknown,
+    options: { signal?: AbortSignal },
     work: () => Promise<unknown>,
   ): Promise<unknown> => {
-    if (held) await new Promise<void>((resolve) => waiting.push(resolve));
+    if (held) {
+      await new Promise<void>((resolve, reject) => {
+        waiting.push(resolve);
+        options.signal?.addEventListener("abort", () => {
+          const at = waiting.indexOf(resolve);
+          if (at < 0) return;
+          waiting.splice(at, 1);
+          reject(new DOMException("waited too long", "TimeoutError"));
+        });
+      });
+    }
     held = true;
     try {
       return await work();

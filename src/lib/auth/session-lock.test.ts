@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetSessionLockForTests,
   acquireSessionLock,
+  noteSignOutStarted,
+  signOutStartedSince,
   withSessionLock,
 } from "@/lib/auth/session-lock";
 
@@ -43,6 +45,38 @@ describe("without Web Locks (one tab)", () => {
       withSessionLock(100, () => Promise.reject(new Error("no"))),
     ).rejects.toThrow("no");
     await expect(acquireSessionLock(100)).resolves.not.toBeNull();
+  });
+});
+
+describe("a sign-out that has begun", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("counts for whatever started before it, not for what starts later", async () => {
+    const before = Date.now();
+    expect(signOutStartedSince(before)).toBe(false);
+    await vi.advanceTimersByTimeAsync(5);
+    noteSignOutStarted();
+    expect(signOutStartedSince(before)).toBe(true);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(signOutStartedSince(Date.now())).toBe(false);
+  });
+
+  it("noted by a clock that was put back since: does not block every renewal", () => {
+    noteSignOutStarted();
+    vi.setSystemTime(Date.now() - 60_000);
+    expect(signOutStartedSince(Date.now())).toBe(false);
+  });
+
+  it("without storage nothing is known", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(() => noteSignOutStarted()).not.toThrow();
+    expect(signOutStartedSince(0)).toBe(false);
+    vi.restoreAllMocks();
   });
 });
 

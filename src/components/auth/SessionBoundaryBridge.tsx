@@ -43,7 +43,7 @@ import {
   clearViewerStorage,
 } from "@/lib/auth/viewer-storage";
 import { revokeTokenForSessionEnd } from "@/lib/auth/revoke-token";
-import { acquireSessionLock } from "@/lib/auth/session-lock";
+import { acquireSessionLock, noteSignOutStarted } from "@/lib/auth/session-lock";
 import { onSignInRenewed } from "@/lib/auth/sign-in-renewal";
 import { revokePushForSessionEnd } from "@/lib/push/revoke";
 import {
@@ -233,6 +233,7 @@ export function SessionBoundaryBridge() {
         });
       },
       revokePush: () => {
+        noteSignOutStarted();
         lock = acquireSessionLock(SIGN_OUT_LOCK_WAIT_MS);
         return revokePushForSessionEnd();
       },

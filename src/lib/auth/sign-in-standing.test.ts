@@ -104,6 +104,10 @@ describe("where a member lands when the sign-in is over", () => {
     ["/u/me", "", "/"],
     ["/u/someone/about/edit", "", "/"],
     ["/messages/3", "?x=1", "/"],
+    ["/terms", "", "/terms"],
+    ["/onboarding", "", "/"],
+    ["/reset-password", "?key=k", null],
+    ["/login/two-factor", "", null],
   ])("%s%s → %s", (path, search, landing) => {
     expect(landingAfterSignInEnded(path, search)).toBe(landing);
   });

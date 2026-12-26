@@ -149,6 +149,10 @@ export const DEVICE_SCOPED_STORAGE_KEYS: readonly string[] = [
   // When this tab last loaded a page again after renewing a sign-in
   // (SessionBoundaryBridge). A time and nothing else, in sessionStorage.
   "bcc-sign-in-renewal-reload",
+  // When a sign-out last began in this browser (lib/auth/session-lock), so
+  // that no tab puts the session back. A time and nothing else. It has to
+  // outlive the sign-out, or the other tabs could not see it.
+  "bcc-sign-out-started",
 ];
 
 function isViewerScoped(key: string, scope: ViewerScope): boolean {
