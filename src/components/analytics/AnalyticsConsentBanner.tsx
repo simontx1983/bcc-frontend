@@ -112,8 +112,8 @@ export function AnalyticsConsentBanner() {
           <p className="inline">
             May we record which pages you open and a few actions, such as
             publishing a post, to see how the site is used? This uses PostHog.
-            Page addresses are sent without query strings, and nothing is
-            recorded unless you allow it. You can change this later on the{" "}
+            Page addresses are sent without query strings, and PostHog records
+            nothing unless you allow it. You can change this later on the{" "}
             <Link href="/privacy" className="text-[var(--bcc-accent-text)] underline">
               Privacy page
             </Link>

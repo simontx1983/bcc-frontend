@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const { ValidatorIntroduction } = await import("@/components/entity/ValidatorIntroduction");
-const { INTRODUCTION_BYLINE } = await import("@/lib/validators/introductions");
+
+const INTRODUCTION_BYLINE =
+  "Written by Blue Collar Crypto from public records, 16 December 2026. The operator didn't write or check it.";
 
 afterEach(cleanup);
 

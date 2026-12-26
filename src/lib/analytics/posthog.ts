@@ -67,7 +67,6 @@ export type AnalyticsEventName =
   | "community_joined"
   | "member_followed"
   | "member_unfollowed"
-  | "message_sent"
   | "onboarding_completed"
   | "onboarding_step_completed"
   | "onboarding_step_viewed"

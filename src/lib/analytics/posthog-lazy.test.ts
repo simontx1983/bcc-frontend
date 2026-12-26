@@ -88,7 +88,7 @@ it("keeps sensitive-route events and exceptions out of the pending captures", as
   const a = await load();
   const started = a.setAnalyticsConsent("granted");
   window.history.replaceState(null, "", "/messages/1");
-  a.captureAnalyticsEvent("message_sent");
+  a.captureAnalyticsEvent("post_published");
   a.captureAnalyticsException(new Error("private-route error"));
   window.history.replaceState(null, "", "/");
   release();
