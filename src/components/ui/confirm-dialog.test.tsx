@@ -76,6 +76,15 @@ describe("layout at phone width", () => {
     expect(paragraphs.map((p) => p.textContent)).toEqual(["What happens.", "The way back."]);
     expect(paragraphs.map((p) => p.classList.contains("pr-10"))).toEqual([true, false]);
   });
+
+  it("one text stays one paragraph, and a long name without a space wraps", () => {
+    renderDialog();
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual([
+      "Your profile will show your initial instead.",
+    ]);
+    expect(paragraphs[0]).toHaveClass("break-words");
+  });
 });
 
 describe("the decision", () => {

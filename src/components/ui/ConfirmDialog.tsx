@@ -113,7 +113,7 @@ export function ConfirmDialog({
           right padding keeps the text clear of the whole target; a later
           paragraph starts below it. */}
       {(typeof body === "string" ? [body] : body).map((paragraph, i) => (
-        <p key={i} className={`${i === 0 ? "pr-10 " : ""}font-serif text-base text-bcc-text`}>
+        <p key={i} className={`${i === 0 ? "pr-10 " : ""}break-words font-serif text-base text-bcc-text`}>
           {paragraph}
         </p>
       ))}
