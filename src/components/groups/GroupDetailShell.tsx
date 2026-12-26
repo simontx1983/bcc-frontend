@@ -15,7 +15,9 @@
  *                      Share · the card's counts. The access chip is for
  *                      people who aren't members; an NFT collection shows
  *                      no access chip, @slug or counts here
- *   3. DetailBody    — GroupTabs (Stream / About / Members [+ a Hall's
+ *   3. DetailBody    — our introduction, on the main tab of an NFT
+ *                      collection that has one (NftIntroduction), then
+ *                      GroupTabs (Stream / About / Members [+ a Hall's
  *                      Collections / Validators]) beside the side column
  *                      (the page's own blocks · About · Facts; an NFT
  *                      collection has The collection · How joining works)
@@ -43,6 +45,7 @@ import { GroupMembershipAdmin } from "@/components/groups/GroupMembershipAdmin";
 import { GroupMembersStrip } from "@/components/groups/GroupMembersStrip";
 import { GroupMembershipStrip } from "@/components/groups/GroupMembershipStrip";
 import { GroupTabs, type GroupTabKey } from "@/components/groups/GroupTabs";
+import { NftIntroduction } from "@/components/groups/NftIntroduction";
 import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
@@ -199,6 +202,7 @@ export function GroupDetailShell({
       />
 
       <DetailBody
+        lead={initialTab === "stream" && <NftIntroduction group={group} />}
         main={
           <GroupTabs
             initialTab={initialTab}
