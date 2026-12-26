@@ -209,7 +209,7 @@ describe("leaving the photo view", () => {
     expect(document.activeElement).toBe(box());
   });
 
-  it("DISCARD closes both and gives the focus back to the picture; the next time it starts empty", () => {
+  it("DISCARD closes both and gives the focus back to the picture; the next time it starts empty", async () => {
     open();
     write("My words");
     escape();
@@ -217,9 +217,26 @@ describe("leaving the photo view", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(picture());
     fireEvent.click(picture());
+    // Anything kept would come back a moment later.
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     expect(box()).toHaveValue("");
     escape();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("the browser's back button can't ask: the words are there when it is opened again", async () => {
+    const page = open();
+    write("My words");
+    page.rerender(<QueryClientProvider client={client}><p>another page</p></QueryClientProvider>);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    page.rerender(ui());
+    fireEvent.click(picture());
+    await waitFor(() => expect(box()).toHaveValue("My words"));
+    escape();
+    fireEvent.click(screen.getByRole("button", { name: "DISCARD" }));
+    fireEvent.click(picture());
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(box()).toHaveValue("");
   });
 
   it("Escape right after the first letter asks, right after the last one is gone it doesn't", async () => {

@@ -109,6 +109,12 @@ export const ATTESTATION_COPY = {
   /** Backing tab empty state on a never-claimed validator page. */
   unclaimed_validator_backing_empty:
     "This validator hasn't been claimed yet. You can watch it or send a message, and it'll be delivered when the operator claims the page.",
+  /** Reviews tab of a never-claimed validator page, where the review button would be. */
+  unclaimed_validator_no_reviews:
+    "This validator hasn't been claimed yet, so it can't be reviewed.",
+  /** The same on a page claimed once, with no owner now. */
+  unclaimed_page_no_reviews:
+    "Nobody has claimed this page right now, so it can't be reviewed.",
 } as const;
 
 /**

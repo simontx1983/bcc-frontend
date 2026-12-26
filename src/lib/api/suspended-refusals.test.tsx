@@ -152,6 +152,26 @@ describe("on the screen", () => {
     expect(await screen.findByText(SENTENCE)).toBeInTheDocument();
   });
 
+  // These routes let WordPress turn a signed-out caller away.
+  it.each([
+    ["signed out", 401, "Sign in first."],
+    ["signed in, but not allowed", 403, "Try again."],
+  ])("refused by WordPress itself, %s: vouching, taking it back and the post on X", async (_what, status, sentence) => {
+    request.mockRejectedValue(new BccApiError("rest_forbidden", "For the log.", status, null));
+    vi.stubGlobal("open", vi.fn());
+    for (const [ui, buttons] of [
+      [<ActionBar key="a" card={pillCard({})} isPulled={false} />, ["Vouch for Atlas"]],
+      [<ActionBar key="b" card={pillCard({ card_kind: "member" })} isPulled={false} />, ["Vouch for Atlas"]],
+      [<ActionBar key="c" card={pillCard({ viewer_attestation: { vouch: { id: 3 } } })} isPulled={false} />, [/vouch.*Atlas/i]],
+      [<TrustQuestShareAction key="d" handle="alice" xVerified />, [/Share on X/, /verify/]],
+    ] as const) {
+      show(ui);
+      for (const button of buttons) press(button);
+      expect(await screen.findByText(new RegExp(sentence))).toBeInTheDocument();
+      cleanup();
+    }
+  });
+
   it("the picture of a page: the sentence, not only REMOVE FAILED", async () => {
     request.mockRejectedValue(suspended());
     show(

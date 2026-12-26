@@ -89,6 +89,7 @@ export function TrustQuestShareAction({
           {humanizeCode(
             verify.error,
             {
+              bcc_unauthorized: "Sign in first.",
               share_not_found: "No matching post found yet.",
               bcc_rate_limited: "Too many tries — wait a minute.",
             },

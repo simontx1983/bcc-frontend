@@ -19,15 +19,14 @@
  *   - future consumers as the bcc-trust/v1 surface grows
  */
 
-import { getSession } from "next-auth/react";
-
-import { isErrorEnvelope, isLegacyWpError, resolveAuthFailure } from "@/lib/api/client";
 import {
-  pendingBearer,
-  rememberSessionBearer,
-  supersedingBearer,
-} from "@/lib/auth/current-bearer";
-import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
+  bearerForRequest,
+  isErrorEnvelope,
+  isLegacyWpError,
+  resolveAuthFailure,
+} from "@/lib/api/client";
+import { supersedingBearer } from "@/lib/auth/current-bearer";
+import { isStaleEpoch } from "@/lib/auth/session-boundary";
 
 import { clientEnv } from "@/lib/env";
 import { BccApiError } from "@/lib/api/types";
@@ -75,36 +74,19 @@ async function bccTrustFetchOnce<T>(
     );
   }
 
-  // Captured before dispatch: a swap-retry must never cross a viewer
-  // boundary (sign-out / account switch in another tab).
-  const epochAtDispatch = retryWith?.epoch ?? currentViewerEpoch();
-  const session = await getSession();
-  const sessionBearer =
-    typeof session?.bccToken === "string" && session.bccToken !== "" ? session.bccToken : null;
-  rememberSessionBearer(sessionBearer);
-  // A replacement bearer whose session write is still in flight wins:
-  // the session still holds the revoked one (lib/auth/current-bearer).
-  const token = pendingBearer() ?? sessionBearer;
-
-  // Mirror bccFetchAsClient's stale-token handling. This used to call
-  // signOut() outright whenever NextAuth believed the bearer was past
-  // its expiry — ignoring the backend's 24h refresh grace, so a viewer
-  // mid-session was logged out for a token the server would still have
-  // renewed. Now the refresh endpoint decides, via the shared
-  // classifier, and only a definitive rejection ends the session.
-  const sessionExpired =
-    !swapRetried &&
-    session !== null &&
-    typeof session.bccTokenExpiresAt === "number" &&
-    Date.now() >= session.bccTokenExpiresAt;
   if (retryWith !== null && isStaleEpoch(retryWith.epoch)) {
     // The viewer changed between the approval and this re-send.
     throw new BccApiError("bcc_unauthorized", `Viewer changed before retrying ${path}`, 401, null);
   }
-  let effectiveToken = retryWith !== null ? retryWith.token : token;
-  if (sessionExpired && token !== null && token !== "") {
-    effectiveToken = await resolveAuthFailure(token);
-  }
+  // The same bearer rules as the standard client: a sign-in is renewed in
+  // time, and one that is over ends instead of going out as a guest's.
+  // `epoch` is the viewer at dispatch: a swap-retry must never cross a
+  // viewer boundary (sign-out / account switch in another tab).
+  const {
+    token: effectiveToken,
+    epoch: epochAtDispatch,
+    renewed,
+  } = retryWith !== null ? { ...retryWith, renewed: false } : await bearerForRequest();
 
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -168,7 +150,7 @@ async function bccTrustFetchOnce<T>(
           return bccTrustFetchOnce<T>(path, options, { token: newer, epoch: epochAtDispatch });
         }
       }
-      await resolveAuthFailure(effectiveToken);
+      if (!renewed) await resolveAuthFailure(effectiveToken);
     }
     if (isErrorEnvelope(parsed)) {
       throw new BccApiError(parsed.error.code, parsed.error.message, response.status, parsed);

@@ -194,7 +194,7 @@ describe("CardReviewsPanel — consecutive pages share a review", () => {
 
 describe("CardWatchersPanel — consecutive pages share a watcher", () => {
   const ui = () => (
-    <CardWatchersPanel kind="validator_card" cardId={1} cardName="Ada" isClaimed />
+    <CardWatchersPanel kind="validator_card" cardId={1} cardName="Ada" isClaimed watcherCount={3} />
   );
 
   beforeEach(() => {

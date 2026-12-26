@@ -356,7 +356,7 @@ export function humanizeCode(
 ): string {
   if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
   if (err instanceof BccApiError) {
-    const mapped = copyMap[err.code] ?? copyMap[copyCodeFallback(err.code) ?? ""];
+    const mapped = copyMap[err.code] ?? copyMap[copyCodeFallback(err) ?? ""];
     if (typeof mapped === "string") {
       return mapped;
     }
@@ -377,8 +377,12 @@ const COPY_CODE_FALLBACK: Readonly<Record<string, string>> = {
   bcc_token_invalid: "bcc_unauthorized",
 };
 
-function copyCodeFallback(code: string): string | null {
-  return COPY_CODE_FALLBACK[code] ?? null;
+function copyCodeFallback(err: BccApiError): string | null {
+  // Where WordPress itself turns a caller away (the vouch, X and GitHub
+  // routes), signed out is `rest_forbidden` with a 401. With a 403 the same
+  // code means "signed in, but not allowed", which signing in won't change.
+  if (err.code === "rest_forbidden" && err.status === 401) return "bcc_unauthorized";
+  return COPY_CODE_FALLBACK[err.code] ?? null;
 }
 
 /** What every form says when the server refuses because of a suspension. */

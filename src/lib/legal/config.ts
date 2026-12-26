@@ -39,13 +39,13 @@ export const LEGAL = {
    * Effective + last-updated date shown on each document. Change only the
    * one whose text changed.
    *
-   * Privacy: the day the sentence about the handles of a deleted account
-   * went live. Cookies: the day the GitHub sign-in button went live.
+   * All three: the day the pages said what others see of a linked wallet,
+   * where IP addresses are kept, and which other services the site uses.
    */
   effectiveDate: {
-    terms: "2 December 2026",
-    privacy: "24 December 2026",
-    cookies: "17 December 2026",
+    terms: "25 December 2026",
+    privacy: "25 December 2026",
+    cookies: "25 December 2026",
   },
 
   /** Public site origin, used in copy. */

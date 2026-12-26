@@ -497,7 +497,8 @@ export interface CardClaimTarget {
  *   `queue`       → page is unclaimed; the message is parked for the
  *                   page's first verified operator.
  *   `operator`    → page is claimed; the message goes to a real
- *                   inbox. `operator` is non-null in THIS case only.
+ *                   inbox. `operator` is non-null in THIS case only,
+ *                   and only for a signed-in viewer.
  *   `unavailable` → messaging can't proceed. Deliberately collapses
  *                   two distinct server states into one payload —
  *                   render ONE generic line and never hint at which.
@@ -514,20 +515,18 @@ export type CardMessagingDestination =
   | "unavailable"
   | "none";
 
-/** Identity of the verified operator a message would reach. */
+/** The verified operator a message would reach: the handle, nothing else. */
 export interface CardMessagingOperator {
   /** bcc_handle, no leading "@". */
   handle: string;
-  /** Display name. */
-  name: string;
 }
 
 export interface CardMessaging {
   destination: CardMessagingDestination;
   /**
-   * Non-null ONLY when `destination === "operator"`. Consumers must
-   * null-check rather than assume — on every other destination the
-   * server withholds the identity on purpose.
+   * Non-null ONLY when `destination === "operator"` and the viewer is
+   * signed in. Consumers must null-check rather than assume: a signed-out
+   * card and every other destination carry no identity, on purpose.
    */
   operator: CardMessagingOperator | null;
 }

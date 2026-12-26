@@ -97,12 +97,16 @@ export function Lightbox({
   };
 
   const [hasDraft, setHasDraft] = useState(false);
+  const discardedRef = useRef(false);
   const { requestClose, question } = useDiscardGuard({
     title: "Discard this comment?",
     body: "What you've written and any photo or GIF you attached will be lost.",
     hasText: hasDraft,
     sending: false,
-    onClose,
+    onClose: () => {
+      discardedRef.current = true;
+      onClose();
+    },
   });
 
   return (
@@ -209,7 +213,7 @@ export function Lightbox({
             scroll container. CommentDrawer owns its own loading skeleton
             so the image never waits on the thread. */}
         <div ref={commentsRef} className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
-          <CommentDrawer feedId={item.id} isOpen topDivider={false} onDraftChange={setHasDraft} />
+          <CommentDrawer feedId={item.id} isOpen topDivider={false} onDraftChange={setHasDraft} discardedRef={discardedRef} />
         </div>
       </div>
       {question}

@@ -599,7 +599,7 @@ export function ActionBar({
       setVouchError(null);
       setLocalVouch({ active: false });
     },
-    onError: (err) => setVouchError(humanizeCode(err, {}, VOUCH_FAILED_COPY)),
+    onError: (err) => setVouchError(humanizeCode(err, SIGNED_OUT_COPY, VOUCH_FAILED_COPY)),
   });
 
   const serverVouch = card.viewer_attestation?.vouch ?? null;
@@ -810,8 +810,8 @@ export function ActionBar({
 
 /**
  * Card vouch-cast failure copy. Generic by default (the pill tooltip has
- * no room for detail), except a suspended account (the helper's own line)
- * and `bcc_not_found` on a PAGE target, which the server returns when the
+ * no room for detail), except a suspended account (the helper's own line),
+ * a sign-in that is gone, and `bcc_not_found` on a PAGE target, which the server returns when the
  * page has no claimed operator to attest to. Member targets keep the
  * generic line for that one.
  */
@@ -822,11 +822,14 @@ function humanizeCardCastError(
   const isPage = targetKind !== undefined && targetKind !== "user_profile";
   return humanizeCode(
     err,
-    isPage ? { bcc_not_found: ATTESTATION_COPY.unclaimed_page_target } : {},
+    isPage
+      ? { ...SIGNED_OUT_COPY, bcc_not_found: ATTESTATION_COPY.unclaimed_page_target }
+      : SIGNED_OUT_COPY,
     VOUCH_FAILED_COPY,
   );
 }
 
+const SIGNED_OUT_COPY = { bcc_unauthorized: "Sign in first." };
 const VOUCH_FAILED_COPY = "Couldn't update your vouch. Try again.";
 
 // ─────────────────────────────────────────────────────────────────────
