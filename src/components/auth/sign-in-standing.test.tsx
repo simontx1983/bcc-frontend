@@ -312,6 +312,8 @@ describe("a sign-out while the session is being written", () => {
     await bccFetchAsClient("me/thing");
     const kept = world.sent.at(-1) ?? "";
     expect(kept).not.toBe(old);
+    // The next try to save it has failed as well by now.
+    await settle();
     await signOut();
     await settle();
     expect(world.off.has(kept)).toBe(true);

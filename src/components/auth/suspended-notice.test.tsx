@@ -173,7 +173,11 @@ describe("asking the server to re-read the standing (bounded)", () => {
   it("does not ask while a renewal or a sign-out writes the session", async () => {
     const release = await acquireSessionLock(1_000);
     signedIn({});
-    render(<SuspendedNotice />);
+    const { rerender } = render(<SuspendedNotice />);
+    await settle();
+    // The session was read again meanwhile: still one ask, not two.
+    signedIn({});
+    rerender(<SuspendedNotice />);
     await settle();
     expect(auth.update).not.toHaveBeenCalled();
     release?.();
