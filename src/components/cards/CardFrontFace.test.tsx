@@ -196,6 +196,20 @@ describe("CardFrontFace stats row: a community's zero shows as a dash (A12 follo
   });
 });
 
+describe("the UNCLAIMED ribbon", () => {
+  const show = (over: Partial<Card>) =>
+    render(<CardFrontFace card={{ ...makeCard(), ...over }} kindColor="var(--kind-validator)" flipped={false} onFlip={() => {}} isPulled={false} />);
+
+  it("is across a page that waits for its owner, and goes with the claim", () => {
+    show({ is_claimed: false, claim_target: { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" } });
+    expect(screen.getByText("UNCLAIMED")).toBeInTheDocument();
+    cleanup();
+    show({ is_claimed: true, claim_target: null });
+    expect(screen.getByText("Anvil Validator")).toBeInTheDocument();
+    expect(screen.queryByText("UNCLAIMED")).toBeNull();
+  });
+});
+
 describe("showsZeroDash", () => {
   const stat = (key: string, raw: number, format: "count" | "score" = "count") => ({ key, label: key, value: String(raw), raw, format });
 

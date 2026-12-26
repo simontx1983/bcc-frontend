@@ -166,7 +166,7 @@ describe("useCardWatchers: a private answer is final after one request", () => {
   });
 });
 
-describe("CardWatchersPanel: the empty list on a page nobody can claim", () => {
+describe("CardWatchersPanel: the empty list", () => {
   const empty = {
     isPending: false,
     isError: false,
@@ -183,9 +183,17 @@ describe("CardWatchersPanel: the empty list on a page nobody can claim", () => {
     render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed={false} noOperator={noOperator} />);
   };
 
-  it("says only that no one is watching", () => {
+  it("on a page nobody can claim: only that no one is watching", () => {
     show(true);
     expect(screen.getByText("No one is watching Node yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/claim/i)).toBeNull();
+  });
+
+  it("on a claimed page: when it fills, and nothing about claiming", () => {
+    state.watchers = empty;
+    renderPanel();
+    expect(screen.getByText("No one is watching Node yet.")).toBeInTheDocument();
+    expect(screen.getByText("Watchers light up once members start watching this card.")).toBeInTheDocument();
     expect(screen.queryByText(/claim/i)).toBeNull();
   });
 
