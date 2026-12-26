@@ -29,8 +29,8 @@ const CARD = {
 const outage = () => new BccApiError("bcc_unavailable", "raw", 503, null);
 const suspended = () =>
   new BccApiError("bcc_forbidden", "raw", 403, {
-    error: { code: "bcc_forbidden", message: "raw", data: { reason_code: "account_suspended" } },
-  });
+    error: { code: "bcc_forbidden", message: "raw", status: 403, data: { reason_code: "account_suspended" } },
+  } as never);
 const SUSPENDED = "Your account is suspended, so you can't do this.";
 
 const alertText = () => screen.queryByRole("alert")?.textContent ?? null;
