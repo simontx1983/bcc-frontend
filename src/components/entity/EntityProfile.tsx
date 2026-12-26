@@ -396,12 +396,9 @@ export function EntityProfile({
                   cardName={card.name}
                   isClaimed={card.is_claimed === true}
                   noOperator={noOperator}
+                  watcherCount={card.stats.find((stat) => stat.key === "followers")?.raw}
                   // `unclaimed` is the server's word for "no owner", on every kind of page.
-                  ownerlessCount={
-                    reasonCode(card.permissions, "can_vouch") === "unclaimed"
-                      ? card.stats.find((stat) => stat.key === "followers")
-                      : undefined
-                  }
+                  ownerless={reasonCode(card.permissions, "can_vouch") === "unclaimed"}
                 />
               ) : null
             }
