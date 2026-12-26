@@ -6,8 +6,9 @@
  * replaced the write-only MemberReviewControl).
  *
  * Sibling to <ClaimCallout> in IdentityBlock. Visible on every entity
- * profile (validator / project / creator) regardless of claim state —
- * a viewer can review a page even if its operator hasn't claimed it.
+ * profile (validator / project / creator), except a validator page nobody
+ * owns: the server refuses every review of it, so EntityProfile renders
+ * this only for a viewer who has a review there to remove.
  * On /u/[handle] it renders for signed-in non-owners, fed from the
  * member hero card's now-real gate fields.
  *
