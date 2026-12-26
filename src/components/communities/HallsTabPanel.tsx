@@ -196,22 +196,14 @@ function HallCard({ item }: { item: HallItem }) {
 
       {/*
         Indexed chain content, shown alongside membership. A Hall with one
-        member reads as dead; "261 validators · 95 collections" reads as
-        somewhere worth opening — and that is true on day one, because the
-        on-chain indexers already populated it.
+        member reads as dead; "261 validators" reads as somewhere worth
+        opening — and that is true on day one, because the on-chain indexers
+        already populated it. No collections figure: `collection_count` also
+        counts collections with no page to open (HallAllCollectionsLink).
       */}
-      {((item.validator_count ?? 0) > 0 || item.collection_count > 0) && (
+      {item.validator_count !== null && item.validator_count > 0 && (
         <p className="bcc-mono mt-2 text-[10px] text-bcc-text-secondary">
-          {[
-            item.validator_count !== null && item.validator_count > 0
-              ? `${item.validator_count.toLocaleString()} validator${item.validator_count === 1 ? "" : "s"}`
-              : null,
-            item.collection_count > 0
-              ? `${item.collection_count.toLocaleString()} collection${item.collection_count === 1 ? "" : "s"}`
-              : null,
-          ]
-            .filter((part): part is string => part !== null)
-            .join(" · ")}
+          {`${item.validator_count.toLocaleString()} validator${item.validator_count === 1 ? "" : "s"}`}
         </p>
       )}
 

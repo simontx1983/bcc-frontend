@@ -273,12 +273,15 @@ describe("4. topic Halls 2b (bcc-trust #908): the server names the Hall's kind",
   it("a stopped network's Hall (validator_count null) states no validator figure", () => {
     render(<HallsList items={[{ ...hall(6), validator_count: null, collection_count: 4 }]} />);
     const link = screen.getByRole("link", { name: /Hall 6/ });
-    expect(link).toHaveTextContent("4 collections");
     expect(link).not.toHaveTextContent(/\d+ validator/);
-    cleanup();
+  });
 
-    render(<HallsList items={[{ ...hall(7), validator_count: null, collection_count: 0 }]} />);
-    expect(screen.getByRole("link", { name: /Hall 7/ })).not.toHaveTextContent(/\d+ (validator|collection)/);
+  it("the plain panel states the validators and never a collections figure", () => {
+    render(<HallsList items={[{ ...hall(8), validator_count: 327, collection_count: 28 }]} />);
+    const link = screen.getByRole("link", { name: /Hall 8/ });
+    expect(link).toHaveTextContent("327 validators");
+    expect(link).not.toHaveTextContent(/collection/);
+    expect(link).not.toHaveTextContent("28");
   });
 
   it("GET /halls items with the v1.260 hall_kind / topic fields draw exactly as before", () => {

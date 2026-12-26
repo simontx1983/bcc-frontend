@@ -53,8 +53,13 @@ vi.mock("@/components/halls/HallMembershipControls", () => ({
   HallMembershipControls: () => <div>hall-controls</div>,
 }));
 vi.mock("@/components/halls/HallChainProfile", () => ({ HallChainProfile: () => null }));
+vi.mock("@/components/halls/HallAllCollectionsLink", () => ({
+  HallAllCollectionsLink: ({ chain, shown }: { chain: string | null; shown: number }) => (
+    <span>{`all-link ${chain} ${shown}`}</span>
+  ),
+}));
 vi.mock("@/components/halls/HallChainContent", () => ({
-  HallCollectionsPanel: () => <div>collections-panel</div>,
+  HallCollectionsPanel: ({ allLink }: { allLink: ReactNode }) => <div>collections-panel {allLink}</div>,
   HallValidatorsPanel: () => <div>validators-panel</div>,
 }));
 
@@ -151,6 +156,15 @@ describe("2. a Hall at /communities/[slug]", () => {
     expect(p.collectionsPanel).toBeDefined();
     // Nothing indexed → no tab, not an empty room.
     expect(p.validatorsPanel).toBeUndefined();
+  });
+
+  it("gives the collections panel its way to the whole list: the Hall's chain, and how many it shows", async () => {
+    api.getGroup.mockResolvedValue(group("hall"));
+    api.getHall.mockResolvedValue(hall({ collections: [{ id: 1 }, { id: 2 }], collection_count: 28 }));
+    await renderDetail();
+    cleanup();
+    render(<>{lastShell().collectionsPanel}</>);
+    expect(screen.getByText("all-link akash 2")).toBeInTheDocument();
   });
 
   it("does the same on the /about and /members sub-routes", async () => {
