@@ -140,7 +140,7 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
         {
           kind: "p",
           text: [
-            "Blue Collar Crypto has a page for each validator we list, built from public chain data, where members can leave reviews. Claiming a page is free for its operator, and each page says whether claiming is open on that network yet. Nobody can pay for a better score.",
+            "Blue Collar Crypto has a page for each validator we list, built from public chain data. Once its operator has claimed the page, members can review it there. Claiming a page is free for its operator, and each page says whether claiming is open on that network yet. Nobody can pay for a better score.",
           ],
         },
         {
