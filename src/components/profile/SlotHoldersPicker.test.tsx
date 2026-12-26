@@ -88,6 +88,9 @@ function mount(overrides: Partial<Props> = {}) {
       releasingHolderId={null}
       retryingCast={false}
       error={null}
+      errorHolderId={null}
+      released={null}
+      onRetryCast={vi.fn()}
       onRelease={onRelease}
       onDismiss={onDismiss}
       {...overrides}
@@ -248,6 +251,9 @@ describe("SlotHoldersPicker — dismissal is held while a mutation is pending", 
         releasingHolderId={null}
         retryingCast={false}
         error={null}
+        errorHolderId={null}
+        released={null}
+        onRetryCast={vi.fn()}
         onRelease={vi.fn()}
         onDismiss={onDismiss}
       />,

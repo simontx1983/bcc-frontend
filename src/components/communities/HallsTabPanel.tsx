@@ -77,6 +77,24 @@ export async function loadHalls({
   return { result, fetchError };
 }
 
+/** The API's largest page of Halls. */
+const HALLS_MAX_PAGE_SIZE = 50;
+
+/**
+ * Every chain that has a Hall, for the chain filter: the Halls themselves
+ * say it, so a new Hall's chain is offered without a list to edit. Which
+ * chains those are doesn't depend on the viewer, so everyone reads the
+ * shared guest copy. Empty when they can't be read.
+ */
+export async function loadHallChains(): Promise<string[]> {
+  try {
+    const { items } = await getHalls({ page_size: HALLS_MAX_PAGE_SIZE }, null, { revalidate: ANON_SSR_REVALIDATE_SECONDS });
+    return [...new Set(items.flatMap((hall) => (hall.chain !== null ? [hall.chain] : [])))];
+  } catch {
+    return [];
+  }
+}
+
 /** What a failed Halls read says; copy is keyed on the code (§γ), never the message. */
 export function hallsFailureCopy(err: unknown): string {
   return humanizeCode(

@@ -132,7 +132,7 @@ afterEach(() => {
 describe("a group search", () => {
   it("sends the page's filters with the query, from the browser", async () => {
     api.groups.mockResolvedValue(groupsPage(["Forge Guild"]));
-    show({ path: "/explore/creators/groups", kind: "nft", chain: "cosmos", page: 2 });
+    show({ path: "/explore/creators", kind: "nft", chain: "cosmos", page: 2 });
     await advance(250);
     expect(api.groups).toHaveBeenCalledTimes(1);
     expect(api.groups.mock.calls[0]?.[0]).toEqual({ q: "forge", kind: "nft", mine: false, chain: "cosmos", page: 2, page_size: 24 });

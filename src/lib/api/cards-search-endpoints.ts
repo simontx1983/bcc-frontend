@@ -18,6 +18,7 @@ import {
   bccSearchFetchAsClient,
 } from "@/lib/api/client";
 import type {
+  DirectoryKind,
   GroupSearchResponse,
   ProjectSearchResponse,
   SearchSuggestionsResponse,
@@ -66,8 +67,8 @@ export function getSearchSuggestions(
 
 export interface SearchProjectsParams {
   q: string;
-  /** Filter by reputation category slug (e.g. "validator"). Optional. */
-  type?: string;
+  /** Keep one kind of page (the header search's `kind`). Omit for all. */
+  kind?: DirectoryKind;
 }
 
 export function getSearchProjects(
@@ -76,8 +77,8 @@ export function getSearchProjects(
 ): Promise<ProjectSearchResponse> {
   const search = new URLSearchParams();
   search.set("q", params.q);
-  if (params.type !== undefined && params.type !== "") {
-    search.set("type", params.type);
+  if (params.kind !== undefined) {
+    search.set("kind", params.kind);
   }
   return bccSearchFetchAsClient<ProjectSearchResponse>(
     `search?${search.toString()}`,

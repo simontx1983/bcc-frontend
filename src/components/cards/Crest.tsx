@@ -117,7 +117,9 @@ export function Crest({
       onBlur={() => setConfirmingRemove(false)}
       aria-label={confirmingRemove ? "Confirm: remove page image" : "Remove page image"}
       disabled={pageDelete.isPending || pageUpload.isPending}
-      className="bcc-mono cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait"
+      // A 44px tap area that starts at the circle's edge and grows downwards:
+      // the whole circle is the UPDATE button.
+      className="bcc-mono relative cursor-pointer whitespace-nowrap rounded-full px-2 py-0.5 backdrop-blur before:absolute before:inset-x-0 before:-top-1.5 before:h-11 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)] disabled:cursor-wait"
       style={{
         fontSize: "10px",
         letterSpacing: "0.14em",

@@ -3,7 +3,7 @@
  *   - bcc-trust #660 links REACTION / MENTION / COMMENT_RECEIVED rows to
  *     /post/<act_id> and sends `target_available: false` when that post is
  *     gone or hidden. Such a row is greyed, says so, and a click only marks
- *     it read — it never opens a dead page.
+ *     it read — it never opens a dead page. Every other row is a link.
  *   - H9: unread state is announced (the dot is aria-hidden).
  *   - H8: a failed mark-read is announced, keyed on the code.
  */
@@ -15,7 +15,6 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }
 
 import { BccApiError } from "@/lib/api/types";
 
-const push = vi.fn();
 const onNavigate = vi.fn();
 const markRead = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -41,7 +40,6 @@ vi.mock("@/hooks/useNotifications", () => ({
   useUnreadCount: () => ({ data: { unread_count: 0 } }),
   useMarkReadMutation: () => markRead,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
@@ -63,7 +61,6 @@ const renderPanel = () =>
   render(<NotificationsPanel enabled open onNavigate={onNavigate} />);
 
 beforeEach(() => {
-  push.mockReset();
   onNavigate.mockReset();
   markRead.mutate.mockReset();
   markRead.isError = false;
@@ -80,22 +77,20 @@ describe("a row whose post is gone (target_available: false)", () => {
     expect(row).toHaveAccessibleDescription("This post is no longer available.");
     fireEvent.click(row);
     expect(markRead.mutate).toHaveBeenCalledWith(1);
-    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: /Member 1 reacted/ })).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it("control: an available row opens its /post/<act_id> link", () => {
     state.items = [note(2, { target_available: true })];
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /Member 2 reacted/ }));
-    expect(push).toHaveBeenCalledWith("/post/502");
+    expect(screen.getByRole("link", { name: /Member 2 reacted/ })).toHaveAttribute("href", "/post/502");
   });
 
-  it("an older backend without the field still navigates", () => {
+  it("an older backend without the field still gets a link", () => {
     state.items = [note(3)];
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /Member 3 reacted/ }));
-    expect(push).toHaveBeenCalledWith("/post/503");
+    expect(screen.getByRole("link", { name: /Member 3 reacted/ })).toHaveAttribute("href", "/post/503");
   });
 });
 
@@ -103,8 +98,8 @@ describe("H9 — unread is announced", () => {
   it("an unread row's name starts with Unread:, a read one's does not", () => {
     state.items = [note(4), note(5, { read: true })];
     renderPanel();
-    expect(screen.getByRole("button", { name: /^Unread: Member 4 reacted/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Member 5 reacted/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Unread: Member 4 reacted/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Member 5 reacted/ })).toBeInTheDocument();
   });
 });
 

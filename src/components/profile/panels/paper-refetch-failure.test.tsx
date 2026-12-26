@@ -213,7 +213,7 @@ const CASES: Case[] = [
   {
     name: "DisputesPanel",
     key: "userDisputes",
-    data: { hidden: false, items: [MEMBER_DISPUTE] },
+    data: { hidden: false, items: [MEMBER_DISPUTE], pagination: { page: 1, per_page: 20, total: 1, total_pages: 1 } },
     ui: () => <DisputesPanel handle="ada" />,
     content: () => screen.queryByText("Disputed downvote on Anvil"),
     retries: true,
@@ -229,7 +229,7 @@ const CASES: Case[] = [
   {
     name: "ReviewsPanel",
     key: "userReviews",
-    data: { hidden: false, items: [REVIEW] },
+    data: { hidden: false, items: [REVIEW], pagination: { page: 1, per_page: 20, total: 1, total_pages: 1 } },
     ui: () => <ReviewsPanel handle="ada" />,
     content: () => screen.queryByText("Forge Validator"),
     retries: true,
@@ -283,7 +283,7 @@ for (const c of CASES) {
 
 describe("a failed refresh does not assert an empty server", () => {
   it("ReviewsPanel withholds its empty state when the empty list may be stale", () => {
-    state.results.userReviews = result("userReviews", "refetch", { hidden: false, items: [] });
+    state.results.userReviews = result("userReviews", "refetch", { hidden: false, items: [], pagination: { page: 1, per_page: 20, total: 0, total_pages: 0 } });
     wrap(<ReviewsPanel handle="ada" />);
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.queryByText(/no reviews/i)).toBeNull();

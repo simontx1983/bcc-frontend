@@ -7,8 +7,14 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
 
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
@@ -76,16 +82,15 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-function renderFlow() {
+function renderFlow(viewer: { viewerHandle?: string | null } = { viewerHandle: "mara" }) {
   return render(
     <QueryClientProvider client={client}>
-      <ClaimFlow pageId={7} pageName="Atlas Validator" target={TARGET} onClose={onClose} />
+      <ClaimFlow pageId={7} pageName="Atlas Validator" {...viewer} target={TARGET} onClose={onClose} />
     </QueryClientProvider>,
   );
 }
 
 async function toSignStep() {
-  renderFlow();
   fireEvent.click(screen.getByRole("button", { name: /I AM THE OPERATOR/ }));
   return screen.findByRole("button", { name: "SIGN MESSAGE" });
 }
@@ -93,11 +98,106 @@ async function toSignStep() {
 
 describe("claim confirmation — what's next", () => {
   it("links to your profile and says where to post the first announcement", async () => {
+    renderFlow();
     fireEvent.click(await toSignStep());
     // The confirmation's own marker (other steps also say "yours").
     expect(await screen.findByText("✓ VERIFIED")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Atlas Validator is claimed." })).toBeInTheDocument();
+    expect(screen.getByRole("status").textContent?.replace(/\s+/g, " ")).toContain(
+      "Your member account @mara runs this page now. You can describe the validator in your own words and post announcements.",
+    );
     expect(screen.getByRole("link", { name: "Visit your profile" })).toHaveAttribute("href", "/u/me");
     expect(screen.getByText(/Post your first announcement from this page\./)).toBeInTheDocument();
     expect(screen.queryByText(/\/u\/null/)).toBeNull();
+    // It closes the window: you are still on the validator's page.
+    fireEvent.click(screen.getByRole("button", { name: "BACK TO THE PAGE" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  /** The page around it, with the button that opens the window. */
+  function Page() {
+    const [open, setOpen] = useState(false);
+    return (
+      <main id="main" tabIndex={-1}>
+        <button type="button" onClick={() => setOpen(true)}>CLAIM THIS PAGE</button>
+        {open && <ClaimFlow pageId={7} pageName="Atlas Validator" target={TARGET} onClose={() => setOpen(false)} />}
+      </main>
+    );
+  }
+  function openPage(): HTMLElement {
+    render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
+    const claim = screen.getByRole("button", { name: "CLAIM THIS PAGE" });
+    claim.focus();
+    fireEvent.click(claim);
+    return claim;
+  }
+
+  it("closed after the claim, the focus is on the page: the claim button is about to go", async () => {
+    openPage();
+    fireEvent.click(await toSignStep());
+    fireEvent.click(await screen.findByRole("button", { name: "BACK TO THE PAGE" }));
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+  });
+
+  it.each([
+    ["the page is claimed already", { code: "bcc_conflict" }],
+    ["the account is suspended", { code: "bcc_forbidden", data: { reason: "suspended" } }],
+    ["BCC can't prove an operator on this chain", { code: "bcc_forbidden", data: { reason: "not_claimable" } }],
+  ])("refused because %s, the focus is on the page too", async (_name, error) => {
+    claimPage.mockRejectedValue(error);
+    openPage();
+    fireEvent.click(await toSignStep());
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+  });
+
+  it.each([
+    ["this wallet isn't the operator's", { code: "bcc_forbidden", data: { reason: "not_operator" } }],
+    ["the page can't be claimed this way", { code: "bcc_forbidden", data: { reason: "entity_not_bound" } }],
+    ["the server failed", { code: "bcc_internal_error" }],
+  ])("the wallet is linked but the claim refused (%s): back on the claim button", async (_name, error) => {
+    claimPage.mockRejectedValue(error);
+    const claim = openPage();
+    fireEvent.click(await toSignStep());
+    await screen.findByRole("alert");
+    expect(linkWallet).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(claim).toHaveFocus();
+    // The linked wallet still brings the page up to date.
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("the wallet belongs to another account: back on the claim button", async () => {
+    linkWallet.mockRejectedValue({ code: "bcc_conflict" });
+    const claim = openPage();
+    fireEvent.click(await toSignStep());
+    await screen.findByRole("alert");
+    expect(claimPage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(claim).toHaveFocus();
+  });
+
+  it("closed without a claim, it is back on the claim button", async () => {
+    const claim = openPage();
+    await toSignStep();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(claim).toHaveFocus();
+  });
+
+  it.each([["none passed", {}], ["null", { viewerHandle: null }]])(
+    "without a handle (%s) the sentences still read whole",
+    async (_name, viewer) => {
+      renderFlow(viewer);
+      expect(screen.getByRole("dialog").textContent).toContain("After that, your member account runs the page.");
+      fireEvent.click(await toSignStep());
+      expect(await screen.findByText("✓ VERIFIED")).toBeInTheDocument();
+      const text = screen.getByRole("status").textContent?.replace(/\s+/g, " ") ?? "";
+      expect(text).toContain("Your member account runs this page now.");
+      expect(text).not.toMatch(/@|null|undefined/);
+    },
+  );
 });

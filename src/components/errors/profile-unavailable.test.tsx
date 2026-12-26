@@ -174,6 +174,13 @@ describe("the recovery is named a RELOAD, and warns before it is pressed", () =>
     expect(within(nav).getAllByRole("link").length).toBeGreaterThan(0);
   });
 
+  it("has three actions of one size, each a full target on a phone", () => {
+    const ui = renderReason("temporary", vi.fn());
+    const actions = [ui.getByRole("button"), ...ui.getAllByRole("link")];
+    expect(actions).toHaveLength(3);
+    for (const action of actions) expect(action).toHaveClass("bcc-btn", "min-h-[44px]");
+  });
+
   it("is reachable and operable from the keyboard", () => {
     const onRetry = vi.fn();
     const ui = renderReason("temporary", onRetry);

@@ -48,6 +48,6 @@ describe("Education in the menus", () => {
   });
 
   it("puts Who We Are beside the legal links", () => {
-    expect(MENU_FOOT_LINKS.map((l) => l.href)).toEqual(["/terms", "/privacy", "/cookies", "/who-we-are"]);
+    expect(MENU_FOOT_LINKS.map((l) => l.href)).toEqual(["/terms", "/privacy", "/cookies", "/contact", "/who-we-are"]);
   });
 });

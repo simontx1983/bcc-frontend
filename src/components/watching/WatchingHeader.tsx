@@ -54,7 +54,7 @@ export function WatchingHeader({
 }: WatchingHeaderProps) {
   return (
     <section>
-      <div className="mt-10 grid gap-6 border-y border-bcc-border py-6 md:grid-cols-3">
+      <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-bcc-border py-4 sm:mt-10 sm:gap-6 sm:py-6 md:grid-cols-3">
         <Metric
           label="Collection size"
           value={total.toString()}
@@ -62,16 +62,21 @@ export function WatchingHeader({
         />
 
         {summaryError !== null ? (
-          <div className="md:col-span-2">
+          <div className="col-span-2">
             <LoadFailure message={summaryError} {...(onRetrySummary !== undefined ? { onRetry: onRetrySummary } : {})} />
           </div>
         ) : summary === undefined && summaryPending ? (
-          <div className="grid gap-6 md:col-span-2 md:grid-cols-2" role="status" aria-label="Loading watchlist summary">
+          <div className="col-span-2 grid gap-6 md:grid-cols-2" role="status" aria-label="Loading watchlist summary">
             <Skeleton className="h-20" count={2} />
           </div>
         ) : (
           <>
-            <TierDistribution distribution={summary?.reputation_distribution} />
+            {/* Phones: the two short figures share a row and this one, with its
+                bar, goes below them. One under the other they pushed the
+                first card off the screen. */}
+            <div className="max-md:order-last max-md:col-span-2">
+              <TierDistribution distribution={summary?.reputation_distribution} />
+            </div>
             <MonthlyActivity activity={summary?.monthly_activity} />
           </>
         )}
@@ -147,7 +152,7 @@ function TierDistribution({
         ))}
       </div>
 
-      <ul className="bcc-mono mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-bcc-text-secondary">
+      <ul className="bcc-mono mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-bcc-text-secondary">
         {visibleSlots.map((bucket) => (
           <li key={bucket.tier ?? "unknown"} className="flex items-center gap-1.5">
             <span
@@ -225,7 +230,7 @@ function MonthlyActivity({
           </li>
         )}
       </ul>
-      <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
+      <p className="bcc-mono mt-1 text-xs text-bcc-text-secondary">
         rolling 30d
       </p>
     </div>
@@ -259,7 +264,7 @@ function Metric({
       >
         {value}
       </p>
-      <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">{hint}</p>
+      <p className="bcc-mono mt-1 text-xs text-bcc-text-secondary">{hint}</p>
     </div>
   );
 }

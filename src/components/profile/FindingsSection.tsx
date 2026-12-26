@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useRequestFindingAppealMutation } from "@/hooks/useFindingAppeal";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import type {
@@ -62,6 +63,20 @@ const APPEAL_STATE_COPY: Record<
   remanded: "Reviewed — sent back for further review.",
 };
 
+/**
+ * The once-only request, asked in the app's own dialog (it was a
+ * `window.confirm` showing one sentence). The sentence is the existing rule,
+ * unchanged. A failure other than "already requested" keeps the dialog open
+ * with the mapped reason and a retry label.
+ */
+export const REQUEST_REVIEW_COPY = {
+  title: "Request a review?",
+  body: "You can request one review per finding.",
+  confirm: "Request review",
+  cancel: "Not now",
+  retry: "Try again",
+} as const;
+
 export function FindingsSection({ findings }: { findings: RankFinding[] }) {
   const router = useRouter();
   const mutation = useRequestFindingAppealMutation();
@@ -72,6 +87,8 @@ export function FindingsSection({ findings }: { findings: RankFinding[] }) {
   const [requestedIds, setRequestedIds] = useState<ReadonlySet<number>>(
     new Set(),
   );
+  // The finding whose request is being confirmed (one dialog at a time).
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [rowError, setRowError] = useState<{
     id: number;
     message: string;
@@ -89,14 +106,25 @@ export function FindingsSection({ findings }: { findings: RankFinding[] }) {
     }
   }, [focusId]);
 
+  // The link only asks. Nothing is sent until the dialog's confirm.
+  const askToRequest = (finding: RankFinding) => {
+    if (mutation.isPending) return;
+    setRowError(null);
+    setConfirmingId(finding.id);
+  };
+
+  const cancelRequest = () => {
+    setConfirmingId(null);
+    setRowError(null);
+  };
+
   const handleRequest = (finding: RankFinding) => {
     if (mutation.isPending) return;
-    const ok = window.confirm("You can request one review per finding.");
-    if (!ok) return;
     setRowError(null);
     mutation.mutate(finding.id, {
       onSuccess: () => {
         setRequestedIds((prev) => new Set(prev).add(finding.id));
+        setConfirmingId(null);
         setFocusId(finding.id);
         router.refresh();
       },
@@ -105,6 +133,7 @@ export function FindingsSection({ findings }: { findings: RankFinding[] }) {
           // Already requested or already decided — reflect the
           // requested state locally and pull server truth.
           setRequestedIds((prev) => new Set(prev).add(finding.id));
+          setConfirmingId(null);
           setRowError({
             id: finding.id,
             message: "A review was already requested.",
@@ -214,7 +243,7 @@ export function FindingsSection({ findings }: { findings: RankFinding[] }) {
                     {canRequest ? (
                       <button
                         type="button"
-                        onClick={() => handleRequest(finding)}
+                        onClick={() => askToRequest(finding)}
                         disabled={mutation.isPending}
                         className="bcc-mono text-bcc-text-safety hover:underline underline-offset-4 disabled:cursor-not-allowed disabled:text-bcc-text-muted"
                       >
@@ -233,10 +262,24 @@ export function FindingsSection({ findings }: { findings: RankFinding[] }) {
                         </span>
                       )
                     )}
-                    {rowError !== null && rowError.id === finding.id && (
+                    {/* While the dialog is open it shows the failure itself. */}
+                    {rowError !== null && rowError.id === finding.id && confirmingId !== finding.id && (
                       <span role="alert" className="bcc-mono text-bcc-text-error">
                         {rowError.message}
                       </span>
+                    )}
+                    {confirmingId === finding.id && (
+                      <ConfirmDialog
+                        title={REQUEST_REVIEW_COPY.title}
+                        body={REQUEST_REVIEW_COPY.body}
+                        confirmLabel={REQUEST_REVIEW_COPY.confirm}
+                        cancelLabel={REQUEST_REVIEW_COPY.cancel}
+                        retryLabel={REQUEST_REVIEW_COPY.retry}
+                        errorMessage={rowError !== null && rowError.id === finding.id ? rowError.message : null}
+                        pending={pending}
+                        onConfirm={() => handleRequest(finding)}
+                        onCancel={cancelRequest}
+                      />
                     )}
                   </div>
                 </>

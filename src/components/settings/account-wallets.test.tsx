@@ -230,6 +230,27 @@ describe("wallet reads", () => {
 // Copy
 // ─────────────────────────────────────────────────────────────────────
 
+describe("the day a wallet was linked", () => {
+  const zone = process.env["TZ"];
+  afterEach(() => {
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  });
+
+  it("is the member's own day: the server's time is UTC and doesn't say so", () => {
+    process.env["TZ"] = "America/Chicago";
+    const payload = walletsPayload();
+    // 21:00 on 31 July in Chicago, and 05:00 on 2 August.
+    payload.items[0]!.created_at = "2026-08-01 02:00:00";
+    walletsState.data = payload;
+    renderSection();
+    const day = (d: number, m: number) =>
+      new Date(2026, m - 1, d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    expect(screen.getByText(`Linked ${day(31, 7)}`)).toBeInTheDocument();
+    expect(screen.getByText(`Linked ${day(2, 8)}`)).toBeInTheDocument();
+  });
+});
+
 describe("copy address", () => {
   it("copies the FULL address even though the display is truncated", async () => {
     renderSection();

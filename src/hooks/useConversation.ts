@@ -22,11 +22,12 @@
  *   once.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useOpenThreadHint } from "@/hooks/useBadges";
 import { getConversation } from "@/lib/api/messages-endpoints";
 import type { BccApiError, ConversationThreadResponse } from "@/lib/api/types";
+import { readOrForget } from "@/lib/messages/refused-read";
 
 const DEFAULT_PER_PAGE = 30;
 
@@ -42,6 +43,7 @@ export function useConversation(
   id: number | null,
   options: UseConversationOptions = {},
 ) {
+  const queryClient = useQueryClient();
   const page = options.page ?? 1;
   const perPage = options.perPage ?? DEFAULT_PER_PAGE;
   const callerEnabled = options.enabled ?? true;
@@ -55,10 +57,11 @@ export function useConversation(
 
   return useQuery<ConversationThreadResponse, BccApiError>({
     queryKey: [...CONVERSATION_QUERY_KEY_ROOT, id ?? 0, page, perPage],
-    queryFn: ({ signal }) => {
-      // `enabled` guards id !== null; React Query won't fire otherwise.
-      return getConversation(id as number, { page, perPage }, signal);
-    },
+    queryFn: ({ signal, queryKey }) =>
+      readOrForget(queryClient, queryKey, () =>
+        // `enabled` guards id !== null; React Query won't fire otherwise.
+        getConversation(id as number, { page, perPage }, signal),
+      ),
     enabled,
     staleTime: 2_000,
     refetchOnWindowFocus: true,

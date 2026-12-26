@@ -55,7 +55,7 @@ describe("memberDescription", () => {
 describe("memberSubpageDescription", () => {
   it.each([
     ["reviews", "", "Reviews of Sam (@nodesam), written by other members of Blue Collar Crypto."],
-    ["blogs", "", "Blogs by Sam (@nodesam), a member of Blue Collar Crypto."],
+    ["articles", "", "Articles by Sam (@nodesam), a member of Blue Collar Crypto."],
     ["about", "Hi.", "About Sam, a member of Blue Collar Crypto, in their own words."],
     ["about", "", "About Sam, a member of Blue Collar Crypto who joined in November 2026."],
   ] as const)("/%s with bio %j", (subpage, bio, text) => {

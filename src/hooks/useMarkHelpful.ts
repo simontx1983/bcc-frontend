@@ -34,18 +34,15 @@ import {
 
 import { markHelpful, unmarkHelpful } from "@/lib/api/helpful-endpoints";
 import {
+  cancelFeedReads,
+  FEED_PAGE_ROOTS,
   restoreFeed,
   snapshotFeed,
   updateFeedItemInLists,
-  type SetMutationContext,
 } from "@/hooks/useFeedCache";
-import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
-import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
-import {
-  commentsQueryKey,
-  restoreCommentsSnapshot,
-  type CommentsSnapshot,
-} from "@/hooks/useComments";
+import { FEED_ITEM_QUERY_KEY } from "@/hooks/useFeed";
+import { commentsQueryKey, restoreCommentsSnapshot } from "@/hooks/useComments";
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import type {
   BccApiError,
   Comment,
@@ -88,25 +85,20 @@ interface PostHelpfulVars {
 }
 
 /**
- * Patch the post's mark pair everywhere it's cached: the main feed
- * pages, the group/Hall stream pages (`["groups","feed"]` — same
- * FeedResponse envelope, see useGroupFeed) and the single-post detail.
- * Skipping the group namespace was the bug that left a helpful mark
- * cast inside a community stream visually inert until a refetch. The
- * list pages go through the shared guarded walker, which steps over any
- * cache entry under these roots that is not a page list.
+ * Patch the post's mark pair everywhere it's cached: every list a post can
+ * be in (`FEED_PAGE_ROOTS`) and the single-post detail. The list pages go
+ * through the shared guarded walker, which steps over any cache entry under
+ * these roots that is not a page list.
  */
 function patchFeedHelpful(
   queryClient: QueryClient,
   feedId: string,
   update: (item: FeedItem) => HelpfulFields,
 ): void {
-  updateFeedItemInLists(
-    queryClient,
-    [FEED_QUERY_KEY_ROOT, GROUP_FEED_QUERY_KEY_ROOT],
-    feedId,
-    (item) => ({ ...item, ...update(item) }),
-  );
+  updateFeedItemInLists(queryClient, FEED_PAGE_ROOTS, feedId, (item) => ({
+    ...item,
+    ...update(item),
+  }));
 
   queryClient.setQueryData<FeedItem>(FEED_ITEM_QUERY_KEY(feedId), (old) =>
     old === undefined ? old : { ...old, ...update(old) },
@@ -116,19 +108,17 @@ function patchFeedHelpful(
 export function useMarkHelpful() {
   const queryClient = useQueryClient();
 
-  return useMutation<HelpfulMarkResponse, BccApiError, PostHelpfulVars, SetMutationContext>({
+  return useMutation<HelpfulMarkResponse, BccApiError, PostHelpfulVars, UndoContext>({
     mutationFn: ({ feedId, hasMarked }) =>
       hasMarked ? unmarkHelpful("feed", feedId) : markHelpful("feed", feedId),
 
     onMutate: async ({ feedId, hasMarked }) => {
-      await queryClient.cancelQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: GROUP_FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
-      const context = snapshotFeed(queryClient, feedId);
+      await cancelFeedReads(queryClient, feedId);
+      const before = snapshotFeed(queryClient, feedId);
       patchFeedHelpful(queryClient, feedId, (item) =>
         nextHelpful(item.viewer_has_marked, item.helpful_count, hasMarked),
       );
-      return context;
+      return { undo: undoForThisViewer(() => restoreFeed(queryClient, before)) };
     },
 
     onSuccess: (server, { feedId }) => {
@@ -139,7 +129,7 @@ export function useMarkHelpful() {
     },
 
     onError: (_err, _vars, context) => {
-      restoreFeed(queryClient, context);
+      context?.undo();
     },
   });
 }
@@ -152,10 +142,6 @@ interface CommentHelpfulVars {
   commentId: string;
   /** The comment row's current mark state — decides add vs. remove. */
   hasMarked: boolean;
-}
-
-interface CommentHelpfulContext {
-  prevData: CommentsSnapshot;
 }
 
 /** Patch one comment row's mark pair across every cached sort variant. */
@@ -180,7 +166,7 @@ export function useMarkHelpfulComment(feedId: string) {
   const queryClient = useQueryClient();
   const key = commentsQueryKey(feedId);
 
-  return useMutation<HelpfulMarkResponse, BccApiError, CommentHelpfulVars, CommentHelpfulContext>({
+  return useMutation<HelpfulMarkResponse, BccApiError, CommentHelpfulVars, UndoContext>({
     mutationFn: ({ commentId, hasMarked }) =>
       hasMarked ? unmarkHelpful("comment", commentId) : markHelpful("comment", commentId),
 
@@ -194,7 +180,7 @@ export function useMarkHelpfulComment(feedId: string) {
         ),
       );
 
-      return { prevData };
+      return { undo: undoForThisViewer(() => restoreCommentsSnapshot(queryClient, prevData)) };
     },
 
     onSuccess: (server, { commentId }) => {
@@ -207,7 +193,7 @@ export function useMarkHelpfulComment(feedId: string) {
     },
 
     onError: (_err, _vars, context) => {
-      restoreCommentsSnapshot(queryClient, context?.prevData);
+      context?.undo();
     },
   });
 }

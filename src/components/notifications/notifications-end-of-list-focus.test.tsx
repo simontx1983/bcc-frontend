@@ -60,7 +60,7 @@ function note(id: number) {
     created_at: "2026-10-01T12:00:00Z",
     read: true,
     actor: { id: 1000 + id, handle: "m" + id, display_name: "M" + id, avatar_url: "" },
-    link: null,
+    link: "/post/" + (500 + id),
   };
 }
 
@@ -179,7 +179,7 @@ describe("the guard — focus is not stolen", () => {
 
     // Move focus away — to a REAL focusable element, because `body.focus()`
     // is a no-op in jsdom and would make this pass for the wrong reason.
-    const row = within(screen.getByRole("list", { name: "Notifications" })).getAllByRole("listitem")[0]?.querySelector("button");
+    const row = within(screen.getByRole("list", { name: "Notifications" })).getAllByRole("listitem")[0]?.querySelector("a");
     (row as HTMLElement).focus();
     expect(document.activeElement).toBe(row);
 

@@ -13,6 +13,7 @@ import {
   SEARCH_PATH,
   SEARCH_QUERY_PARAM,
   SITE_LOGO_PATH,
+  articleBreadcrumbs,
   blogPostingForFeedItem,
   buildBlogPosting,
   buildBreadcrumbList,
@@ -49,14 +50,11 @@ describe("buildSiteGraph", () => {
       name: "Blue Collar Crypto",
       url: `${ORIGIN}/`,
       logo: `${ORIGIN}${SITE_LOGO_PATH}`,
+      sameAs: ["https://www.facebook.com/BlueCollarCrypto.io", "https://x.com/BCCrypto_io"],
     });
     expect(site?.["@type"]).toBe("WebSite");
     expect(site?.["@id"]).toBe(`${ORIGIN}/#website`);
     expect(site?.["publisher"]).toEqual({ "@id": `${ORIGIN}/#organization` });
-  });
-
-  it("has no sameAs: no official profiles are listed yet", () => {
-    expect(org).not.toHaveProperty("sameAs");
   });
 
   it("points the SearchAction at the real search page and its query parameter", () => {
@@ -203,6 +201,32 @@ describe("blogPostingForFeedItem", () => {
     );
     expect(g?.["mainEntityOfPage"]).toBe(`${ORIGIN}/post/123`);
     expect((g?.["author"] as Record<string, unknown>)["name"]).toBe("dana");
+  });
+});
+
+describe("an article's updated date and trail", () => {
+  it("says when the article changed, only if that was after it was posted", () => {
+    const modified = (updated_at?: unknown) => blogPostingForFeedItem(ORIGIN, item({}, { updated_at }), "/post/1")?.["dateModified"];
+    expect(modified("2026-12-05T10:00:00Z")).toBe("2026-12-05T10:00:00Z");
+    for (const none of [undefined, "2026-12-01T10:00:00Z", "2026-11-01T10:00:00Z", "soon", 5]) expect(modified(none)).toBeUndefined();
+  });
+
+  it("goes Home, Articles, the article", () => {
+    const trail = articleBreadcrumbs(ORIGIN, item(), "/post/1")?.["itemListElement"] as Array<Record<string, unknown>>;
+    expect(trail.map((c) => [c["name"], c["item"]])).toEqual([
+      ["Home", `${ORIGIN}/`],
+      ["Articles", `${ORIGIN}/articles`],
+      ["A title", `${ORIGIN}/u/dana/post/abcdefgh`],
+    ]);
+    const unlinked = articleBreadcrumbs(ORIGIN, item({ links: { self: "" } }), "/post/1")?.["itemListElement"] as Array<Record<string, unknown>>;
+    expect(unlinked[2]?.["item"]).toBe(`${ORIGIN}/post/1`);
+  });
+
+  it("gives no trail where it gives no article", () => {
+    expect(articleBreadcrumbs(ORIGIN, item({ indexable: false }), "/post/1")).toBeNull();
+    expect(articleBreadcrumbs(ORIGIN, item({ indexable: undefined }), "/post/1")).toBeNull();
+    expect(articleBreadcrumbs(ORIGIN, item({ post_kind: "status" }), "/post/1")).toBeNull();
+    expect(articleBreadcrumbs(ORIGIN, item({}, { title: "" }), "/post/1")).toBeNull();
   });
 });
 

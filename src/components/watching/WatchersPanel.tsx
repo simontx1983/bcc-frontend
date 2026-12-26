@@ -34,6 +34,7 @@ import { useEffect, useState } from "react";
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
 import { PagerNav } from "@/components/ui/PagerNav";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { FOLLOWS_DEFAULT_LIMIT, useUserFollowers } from "@/hooks/useUserActivity";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -86,15 +87,18 @@ export function WatchersPanel({
   // floors at 1 which is below any page that passes the guard), so it
   // strictly decreases and terminates at 1.
   const total = query.data?.pagination.total;
+  const overflow = query.isSuccess && items.length === 0 && page > 1;
   useEffect(() => {
-    if (query.isSuccess && items.length === 0 && page > 1) {
+    if (overflow) {
       const lastPage = Math.max(
         1,
         Math.ceil((total ?? 0) / FOLLOWS_DEFAULT_LIMIT),
       );
       onPageChange(Math.max(1, Math.min(page - 1, lastPage)));
     }
-  }, [query.isSuccess, total, items.length, page, onPageChange]);
+  }, [overflow, total, page, onPageChange]);
+
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(page, !query.isPending && !overflow);
 
   // §γ — copy is keyed on err.code; never render err.message.
   const failureCopy = humanizeCode(
@@ -132,8 +136,9 @@ export function WatchersPanel({
 
   // Terminal empty state only once the query has settled — during a page
   // transition `items` is empty simply because the next page is in
-  // flight. A failed page is NOT empty; it is handled beside the pager.
-  if (!query.isPending && !query.isError && items.length === 0) {
+  // flight, and so is the page before an emptied last one (`overflow`). A
+  // failed page is NOT empty; it is handled beside the pager.
+  if (!query.isPending && !query.isError && !overflow && items.length === 0) {
     return (
       <section className="mt-12">
         <div className="bcc-panel mx-auto max-w-xl p-8 text-center">
@@ -151,13 +156,27 @@ export function WatchersPanel({
     );
   }
 
+  const loadingPage = query.isPending || overflow;
+  // Display count only — derived from the raw edge total, so it can read one
+  // page long when the tail is all deleted users.
+  const totalPages = Math.ceil(pagination.total / FOLLOWS_DEFAULT_LIMIT);
+
   return (
-    <div className="mt-10">
+    <div ref={topRef} tabIndex={-1} className={`${LIST_TOP} mt-6 sm:mt-10`}>
+      {/* What a page turn says to a screen reader, as on the sibling tab. */}
+      <p role="status" className="sr-only">
+        {loadingPage
+          ? "Loading your watchers"
+          : !query.isError && totalPages > 1
+            ? `Page ${page} / ${totalPages}`
+            : ""}
+      </p>
+
       {query.isError ? (
         // Only the grid is swapped — the pager below stays mounted, so
         // PREV is still there to get back to a page that works.
         <LoadFailure message={failureCopy} onRetry={() => void query.refetch()} />
-      ) : query.isPending ? (
+      ) : loadingPage ? (
         <CardGridSkeleton ariaLabel="Loading your watchers" />
       ) : (
         <CardGrid cards={items} />
@@ -165,13 +184,14 @@ export function WatchersPanel({
 
       <PagerNav
         page={page}
-        // Display count only — derived from the raw edge total, so it can
-        // read one page long when the tail is all deleted users.
-        totalPages={Math.ceil(pagination.total / FOLLOWS_DEFAULT_LIMIT)}
-        // …which is exactly why NEXT is gated on the server's own
+        totalPages={totalPages}
+        // It can read one page long, which is exactly why NEXT is gated on the server's own
         // `has_more` instead of `page < totalPages`.
         hasNext={pagination.has_more}
-        onPageChange={onPageChange}
+        onPageChange={(next) => {
+          pageTurned();
+          onPageChange(next);
+        }}
         isBusy={query.isFetching}
       />
     </div>

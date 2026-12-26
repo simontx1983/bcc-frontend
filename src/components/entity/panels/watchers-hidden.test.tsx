@@ -91,7 +91,7 @@ const { CardWatchersPanel } = await import("@/components/entity/panels/CardWatch
 const { useCardWatchers } = await import("@/hooks/useCardTabs");
 
 const renderPanel = () =>
-  render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed />);
+  render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed watcherCount={0} />);
 const retryBtn = () => screen.queryByRole("button", { name: /retry/i });
 const loadMoreBtn = () => screen.queryByRole("button", { name: /load more/i });
 
@@ -166,7 +166,7 @@ describe("useCardWatchers: a private answer is final after one request", () => {
   });
 });
 
-describe("CardWatchersPanel: the empty list on a page nobody can claim", () => {
+describe("CardWatchersPanel: the empty list", () => {
   const empty = {
     isPending: false,
     isError: false,
@@ -178,19 +178,27 @@ describe("CardWatchersPanel: the empty list on a page nobody can claim", () => {
     fetchNextPage,
     refetch,
   };
-  const show = (noOperator: boolean) => {
+  const show = (claimable: boolean) => {
     state.watchers = empty;
-    render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed={false} noOperator={noOperator} />);
+    render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed={false} claimable={claimable} watcherCount={0} />);
   };
 
-  it("says only that no one is watching", () => {
-    show(true);
+  it("on a page nobody can claim: only that no one is watching", () => {
+    show(false);
     expect(screen.getByText("No one is watching Node yet.")).toBeInTheDocument();
     expect(screen.queryByText(/claim/i)).toBeNull();
   });
 
-  it("keeps the claim hint otherwise", () => {
-    show(false);
-    expect(screen.getByText(/claim anchors the page/)).toBeInTheDocument();
+  it("on a claimed page: when it fills, and nothing about claiming", () => {
+    state.watchers = empty;
+    renderPanel();
+    expect(screen.getByText("No one is watching Node yet.")).toBeInTheDocument();
+    expect(screen.getByText("Watchers light up once members start watching this card.")).toBeInTheDocument();
+    expect(screen.queryByText(/claim/i)).toBeNull();
+  });
+
+  it("on a page that can be claimed: that watching needs no claim", () => {
+    show(true);
+    expect(screen.getByText("Members can watch a page before anyone claims it.")).toBeInTheDocument();
   });
 });

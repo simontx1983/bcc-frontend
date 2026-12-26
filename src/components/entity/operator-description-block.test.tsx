@@ -16,6 +16,8 @@ vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({
   getMeValidatorPagesAsClient: (...a: unknown[]) => claims(...a),
 }));
 
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { handle: "mara" } } }) }));
+
 const NOTE = "Written by this validator's operator. Blue Collar Crypto has not checked it.";
 
 function page(bio: string | null, overrides: Partial<Card> = {}): Card {
@@ -55,6 +57,7 @@ describe("a visitor", () => {
     expect(region()).toHaveTextContent("We run our own hardware.");
     expect(region()).toHaveTextContent(NOTE);
     expect(screen.queryByRole("link")).toBeNull();
+    expect(region()).not.toHaveTextContent("member account");
     expect(claims).not.toHaveBeenCalled();
   });
 
@@ -85,13 +88,22 @@ describe("a signed-in member", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("who operates the page gets the way to edit", async () => {
+  it("who doesn't operate the page is not told that they do", async () => {
+    show(page("Our words."), true);
+    await waitFor(() => expect(claims).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(region()).toHaveTextContent("Our words.");
+    expect(region()).not.toHaveTextContent("member account");
+  });
+
+  it("who operates the page is told which account runs it, and gets the way to edit", async () => {
     holds(40);
     show(page("Our words."), true);
     expect(await screen.findByRole("link", { name: "Edit description" })).toHaveAttribute(
       "href",
       "/me/validator-pages#your-description",
     );
+    expect(region()).toHaveTextContent("Your member account @mara runs this page.");
   });
 
   it("who operates a page with nothing written is prompted", async () => {

@@ -13,7 +13,7 @@
  *                page, which finishes the link and shows the result
  *                (components/oauth/ConnectReturn). This card parses
  *                nothing from the address.
- *   - Disconnect → POST /{x|github}/disconnect (bearer JWT only — the
+ *   - Disconnect → asks first, then POST /{x|github}/disconnect (bearer JWT only — the
  *                  backend's previous wp_rest nonce check was removed
  *                  alongside this surface so headless callers work).
  *   - Refresh    → POST /github/refresh, GitHub card only, and only while
@@ -24,7 +24,7 @@
  * in flight → button shows "Opening…". Disconnect → "Disconnecting…".
  */
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import {
   useDisconnectGitHub,
@@ -35,12 +35,14 @@ import {
   useStartXConnect,
 } from "@/hooks/useOAuthConnections";
 import { useXStatus } from "@/hooks/useOAuthConnections";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { humanizeCode } from "@/lib/api/errors";
 import { formatShortDate, pluralize } from "@/lib/format";
 import type {
   GitHubStatusResponse,
   XStatusResponse,
 } from "@/lib/api/types";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function ConnectionsSection() {
@@ -82,6 +84,7 @@ function XConnectionCard() {
   return (
     <ProviderCard
       label="X (Twitter)"
+      name="X"
       blurb="Show your @-handle on your profile and unlock the share-x quest."
       status={status.data}
       isStatusLoading={status.isLoading}
@@ -94,10 +97,11 @@ function XConnectionCard() {
         startConnect.mutate();
       }}
       isConnecting={startConnect.isPending}
-      onDisconnect={() => {
+      onDisconnect={(done) => {
         setErrorText(null);
-        disconnect.mutate();
+        disconnect.mutate(undefined, { onSuccess: done });
       }}
+      onClearError={() => setErrorText(null)}
       isDisconnecting={disconnect.isPending}
       errorText={errorText}
       renderConnectedDetail={(data) =>
@@ -159,6 +163,7 @@ function GitHubConnectionCard() {
   return (
     <ProviderCard
       label="GitHub"
+      name="GitHub"
       blurb="Show your repos, followers, and orgs on your profile."
       status={status.data}
       isStatusLoading={status.isLoading}
@@ -171,11 +176,12 @@ function GitHubConnectionCard() {
         startConnect.mutate();
       }}
       isConnecting={startConnect.isPending}
-      onDisconnect={() => {
+      onDisconnect={(done) => {
         setErrorText(null);
         setNoticeText(null);
-        disconnect.mutate();
+        disconnect.mutate(undefined, { onSuccess: done });
       }}
+      onClearError={() => setErrorText(null)}
       isDisconnecting={disconnect.isPending}
       onRefresh={() => {
         if (refreshLatch.current) return;
@@ -212,6 +218,8 @@ function GitHubConnectionCard() {
 
 interface ProviderCardProps<S extends XStatusResponse | GitHubStatusResponse> {
   label: string;
+  /** What a sentence calls it: "Disconnect X?". */
+  name: string;
   blurb: string;
   status: S | undefined;
   isStatusLoading: boolean;
@@ -222,7 +230,9 @@ interface ProviderCardProps<S extends XStatusResponse | GitHubStatusResponse> {
   connectingLabel: string;
   onConnect: () => void;
   isConnecting: boolean;
-  onDisconnect: () => void;
+  /** Sends it, once the member has confirmed. `done` closes the question. */
+  onDisconnect: (done: () => void) => void;
+  onClearError: () => void;
   isDisconnecting: boolean;
   /** Offered only while connected, and only by a provider that has one. */
   onRefresh?: () => void;
@@ -235,6 +245,7 @@ interface ProviderCardProps<S extends XStatusResponse | GitHubStatusResponse> {
 
 function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
   label,
+  name,
   blurb,
   status,
   isStatusLoading,
@@ -245,6 +256,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
   onConnect,
   isConnecting,
   onDisconnect,
+  onClearError,
   isDisconnecting,
   onRefresh,
   isRefreshing = false,
@@ -253,12 +265,23 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
   renderConnectedDetail,
 }: ProviderCardProps<S>) {
   const connected = status !== undefined && status.connected;
+  const [askingDisconnect, setAskingDisconnect] = useState(false);
+  // The Disconnect button goes away with the connection, and the keyboard
+  // would be back at the top of the page. The heading stays.
+  const headingId = useId();
+  const focusAfterRender = useFocusRequest();
+  const askDisconnect = (asking: boolean) => {
+    onClearError();
+    setAskingDisconnect(asking);
+  };
 
   return (
     <div className="flex flex-col gap-3 border border-bcc-border bg-bcc-surface-hover p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h3 className="bcc-stencil text-lg text-bcc-text">{label}</h3>
+          <h3 id={headingId} tabIndex={-1} className="bcc-stencil text-lg text-bcc-text">
+            {label}
+          </h3>
           <p className="font-serif text-[13px] text-bcc-text-secondary">{blurb}</p>
         </div>
 
@@ -302,7 +325,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
               )}
               <button
                 type="button"
-                onClick={onDisconnect}
+                onClick={() => askDisconnect(true)}
                 disabled={isDisconnecting || isRefreshing}
                 // Quiet, with a safety-orange hover that warns before the
                 // click (the owner's call, 2026-12-03): the text-safe safety
@@ -333,10 +356,30 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
         </p>
       )}
 
-      {errorText !== null && (
+      {/* While the question is open it shows the failure itself. */}
+      {errorText !== null && !askingDisconnect && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
           {errorText}
         </p>
+      )}
+
+      {askingDisconnect && (
+        <ConfirmDialog
+          title={`Disconnect ${name}?`}
+          // The title isn't on the screen, so the question is here too.
+          body={`Disconnect ${name}? It leaves your profile, and your trust score can go down. You can connect it again later.`}
+          confirmLabel="Disconnect"
+          cancelLabel="Keep it"
+          errorMessage={errorText}
+          pending={isDisconnecting}
+          onConfirm={() =>
+            onDisconnect(() => {
+              setAskingDisconnect(false);
+              focusAfterRender(headingId);
+            })
+          }
+          onCancel={() => askDisconnect(false)}
+        />
       )}
     </div>
   );

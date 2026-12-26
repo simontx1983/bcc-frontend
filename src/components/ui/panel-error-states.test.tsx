@@ -52,10 +52,12 @@ import type * as ReactQueryModule from "@tanstack/react-query";
 const fetchNextPage = vi.fn();
 const refetch = vi.fn();
 const removeQueries = vi.hoisted(() => vi.fn());
+/** A real cache, new for every test; only the removal is watched. */
+const cache = vi.hoisted(() => ({ client: null as unknown }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactQueryModule>()),
-  useQueryClient: () => ({ removeQueries }),
+  useQueryClient: () => cache.client,
 }));
 
 const state = vi.hoisted(() => ({
@@ -198,6 +200,7 @@ beforeEach(() => {
   fetchNextPage.mockClear();
   refetch.mockClear();
   removeQueries.mockClear();
+  cache.client = Object.assign(new QueryClient(), { removeQueries });
   state.comments = healthy([commentPage([1, 2])]);
   state.groupFeed = healthy([feedPage([1, 2])]);
   state.groupMembers = healthy([memberPage([1, 2])]);

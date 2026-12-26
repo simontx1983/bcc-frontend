@@ -118,10 +118,10 @@ describe.each(surfaces)("%s", (_label, meta) => {
   });
 });
 
-// A member's Reviews and Blogs pages are real pages, empty for most members.
+// A member's Reviews and Articles pages are real pages, empty for most members.
 describe.each([
   ["reviews", "Reviews of", "reviews_received"],
-  ["blogs", "Blogs by", "blog_posts_written"],
+  ["articles", "Articles by", "blog_posts_written"],
 ] as const)("the %s page leaves search while it is empty", (subpage, prefix, count) => {
   const robots = async (over: Record<string, unknown>) => {
     getUser.mockResolvedValue(profile({ indexable: true, ...over }));

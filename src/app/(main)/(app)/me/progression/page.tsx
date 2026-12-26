@@ -51,7 +51,7 @@ export default async function ProgressionPage() {
         </p>
       </header>
 
-      <div className="px-7">
+      <div className="px-4 sm:px-7">
         <StandingFileBody profile={profile} />
       </div>
     </div>

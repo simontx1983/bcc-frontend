@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 const card = (type: string, name: string): Card =>
-  ({ id: 7, name, card_kind: "community", community_dossier: { type } }) as unknown as Card;
+  ({ id: 7, name, card_kind: "community", links: { self: "/communities/x" }, community_dossier: { type } }) as unknown as Card;
 
 const renderCard = (c: Card) =>
   render(

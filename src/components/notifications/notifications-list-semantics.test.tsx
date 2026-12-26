@@ -56,7 +56,7 @@ describe("M-no1 — notifications are a list, not a menu", () => {
     const list = screen.getByRole("list", { name: "Notifications" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(within(rows[0] as HTMLElement).getByRole("button", { name: /Member 1 reacted/ })).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByRole("link", { name: /Member 1 reacted/ })).toBeInTheDocument();
   });
 
   it("no menu or menuitem roles anywhere in the panel", () => {

@@ -28,6 +28,7 @@ import type { Route } from "next";
 import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BottomSlot } from "@/components/ui/BottomSlot";
 
 const AUTO_DISMISS_MS = 7000;
@@ -138,7 +139,7 @@ function AuthRedirectNoticeInner() {
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="Dismiss"
-          className="bcc-mono inline-flex min-h-[28px] min-w-[28px] shrink-0 items-center justify-center text-[14px] text-bcc-text-secondary hover:text-bcc-text"
+          className={`${HIT_AREA_44} bcc-mono inline-flex min-h-[28px] min-w-[28px] shrink-0 items-center justify-center text-[14px] text-bcc-text-secondary hover:text-bcc-text`}
         >
           ✕
         </button>

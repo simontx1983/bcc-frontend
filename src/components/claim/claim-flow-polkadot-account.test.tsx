@@ -13,6 +13,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 const getWalletNonce = vi.fn();
@@ -107,7 +112,7 @@ describe("ClaimFlow — choosing the Polkadot stash account", () => {
     fireEvent.click(stash);
     expect(stash).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "SIGN MESSAGE" }));
-    await screen.findByText(/is yours\./);
+    await screen.findByText(/is claimed\./);
 
     expect(signRaw).toHaveBeenCalledWith(expect.objectContaining({ address: STASH }));
     expect(linkWallet.mock.calls[0]?.[0]).toMatchObject({ wallet_address: STASH });

@@ -57,7 +57,8 @@ const EMOJI_SLUG = "perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno-9dgnc2";
 
 describe("profile addresses with no page behind them", () => {
   it.each([
-    ["/u/anvil/blog", "/u/anvil/blogs"],
+    ["/u/anvil/blog", "/u/anvil/articles"],
+    ["/u/anvil/blogs", "/u/anvil/articles"],
     ["/u/anvil/watching", "/u/anvil"],
     ["/u/anvil/disputes", "/u/anvil"],
     ["/u/anvil/network", "/u/anvil"],
@@ -67,16 +68,24 @@ describe("profile addresses with no page behind them", () => {
     expect(forward(from)).toMatchObject({ pathname: to, query: {} });
   });
 
+  it("moves the old Blogs addresses for good, in one hop", () => {
+    for (const from of ["/u/anvil/blog", "/u/anvil/blogs"]) {
+      const row = ROUTE_MOVES.find((move) => getPathMatch(move.source)(from) !== false);
+      expect(row?.permanent, from).toBe(true);
+      expect(forward(forward(from)?.pathname ?? ""), from).toBeNull();
+    }
+  });
+
   it("leaves the real profile pages and the member's own pages alone", () => {
     for (const path of [
-      "/u/anvil", "/u/anvil/blogs", "/u/anvil/reviews", "/u/anvil/about", "/u/anvil/about/edit",
-      "/u/anvil/post/abc", "/u/blog", "/u/activity", "/watching", "/disputes",
+      "/u/anvil", "/u/anvil/articles", "/u/anvil/reviews", "/u/anvil/about", "/u/anvil/about/edit",
+      "/u/anvil/post/abc", "/u/blog", "/u/activity", "/u/blogs", "/articles", "/watching", "/disputes",
     ]) {
       expect(forward(path), path).toBeNull();
     }
   });
 
-  it.each(["(main)/(app)/u/[handle]/page.tsx", "(main)/(app)/u/[handle]/blogs/page.tsx"])(
+  it.each(["(main)/(app)/u/[handle]/page.tsx", "(main)/(app)/u/[handle]/articles/page.tsx"])(
     "the destination %s exists",
     (file) => {
       expect(existsSync(resolve(APP, file))).toBe(true);

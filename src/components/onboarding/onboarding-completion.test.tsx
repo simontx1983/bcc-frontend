@@ -11,7 +11,7 @@
  * is the actual contract the "resume setup?" prompt on the Floor reads.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({
@@ -434,5 +434,60 @@ describe("reduced motion", () => {
     // The top band's chip is named for the server's key, `elite`.
     expect(document.querySelectorAll(".bcc-onboarding-chip-elite").length).toBeGreaterThan(0);
     expect(document.querySelector(".bcc-onboarding-chip-proven")).toBeNull();
+  });
+});
+
+describe("a save that neither succeeds nor fails", () => {
+  const LINE = "This is taking longer than usual. Your setup may not be saved yet. You can finish it any time from the Floor.";
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("says so after ten seconds and offers the way out, with setup still to finish", async () => {
+    renderSendOff();
+    await wait(9_900);
+    expect(screen.getByText("Saving…")).toBeInTheDocument();
+    expect(queryBtn(/continue to the floor/i)).toBeNull();
+
+    await wait(200);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    expect(screen.queryByText("Saving…")).toBeNull();
+    fireEvent.click(btn(/continue to the floor/i));
+    expect(replaceSpy).toHaveBeenCalledWith("/");
+    expect(completeAsync).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(PROGRESS_KEY)).not.toBeNull();
+  });
+
+  it("still moves on by itself when the save finishes after all", async () => {
+    renderSendOff();
+    await wait(12_000);
+    expect(replaceSpy).not.toHaveBeenCalled();
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
+    await wait(0);
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(replaceSpy).toHaveBeenCalledWith("/");
+  });
+
+  it("whoever pressed Continue goes to the Floor, also when the save finishes in between", async () => {
+    window.sessionStorage.setItem("bcc:onboarding-return-to::4242", "/v/atlas?tab=reviews");
+    renderSendOff();
+    await wait(12_000);
+    fireEvent.click(btn(/continue to the floor/i));
+    pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
+    await wait(0);
+    expect(replaceSpy.mock.calls).toEqual([["/"]]);
+    window.sessionStorage.clear();
+  });
+
+  it("a retry gets its own ten seconds", async () => {
+    renderSendOff();
+    await wait(12_000);
+    pending.shift()?.reject(new Error("boom"));
+    await wait(0);
+    fireEvent.click(btn(/try again/i));
+    await wait(9_000);
+    expect(screen.queryByText(LINE)).toBeNull();
+    await wait(1_100);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
   });
 });

@@ -44,6 +44,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CardBackFace } from "@/components/cards/CardBackFace";
 import { CardFrontFace } from "@/components/cards/CardFrontFace";
 import type { Card, CardKind } from "@/lib/api/types";
+import { asNftCollectionCard } from "@/lib/communities/nft-collection";
 
 /**
  * Per-kind frame colour. Drives `--card-kind` on the card root, which
@@ -132,7 +133,7 @@ export interface CardFactoryProps {
 }
 
 export function CardFactory({
-  card,
+  card: received,
   onPull,
   isPulled = false,
   surface = "opaque",
@@ -142,6 +143,8 @@ export function CardFactory({
   suppressBodyLink = false,
   messagePermissions,
 }: CardFactoryProps) {
+  // An NFT collection's card says the collection's own name and kind.
+  const card = useMemo(() => asNftCollectionCard(received), [received]);
   const [flipped, setFlipped] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();

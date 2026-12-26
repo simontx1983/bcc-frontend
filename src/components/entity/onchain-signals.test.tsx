@@ -74,6 +74,15 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
     ]);
   });
 
+  it("an unknown status says what that means; no other status does", () => {
+    expect(entityFacts(asCard({ ...BARE, status: "unknown" }))[0]).toEqual({
+      label: "Status",
+      value: "Unknown",
+      note: "We couldn't read this validator's current state from its chain.",
+    });
+    expect(entityFacts(asCard(FULL)).some((fact) => fact.note !== undefined)).toBe(false);
+  });
+
   it("the tab: total stake, self stake, the lockout line", () => {
     expect(onchainTabCells(FULL, null).map((c) => c.key)).toEqual([
       "total_stake",

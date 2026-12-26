@@ -74,7 +74,7 @@ import { WatchingPanel } from "./panels/WatchingPanel";
 
 // Code-split — BlogPanel drags in the whole long-form chain (composer,
 // react-markdown, remark/rehype plugins, the Shiki highlighter) and
-// only mounts when the Blog tab is active, so its chunk stays out of
+// only mounts when the Articles tab is active, so its chunk stays out of
 // the profile-page bundle until the operator actually opens it.
 const BlogPanel = dynamic(
   () => import("./panels/BlogPanel").then((m) => m.BlogPanel),
@@ -445,7 +445,7 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
     key: "content",
     label: "Content",
     children: [
-      { key: "blog",   label: "Blog" },
+      { key: "blog",   label: "Articles" },
       { key: "photos", label: "Photos" },
     ],
   },
@@ -631,7 +631,7 @@ export function ProfileTabs({
   viewerEmail = "",
 }: ProfileTabsProps) {
   // `?tab=<key>` drives the panel — external deep links (Floor composer
-  // escalation, "Open your blog →", and the retired /settings/* redirects)
+  // escalation, "Open your articles →", and the retired /settings/* redirects)
   // land on the right panel, and every click writes the key back so the
   // URL always reflects what's on screen.
   const searchParams = useSearchParams();

@@ -18,20 +18,30 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { MessageComposer } from "@/components/messages/MessageComposer";
 import { ThreadView } from "@/components/messages/ThreadView";
-import { useConversation } from "@/hooks/useConversation";
-import { LoadFailure } from "@/components/ui/LoadFailure";
+import { useConversationThread } from "@/hooks/useConversationThread";
+import { LOAD_FAILURE_TOKENS, LoadFailure } from "@/components/ui/LoadFailure";
 import { STATE_ACTION, StateBox } from "@/components/ui/PanelParts";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import type { BccApiError, ConversationThreadResponse } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 
 export default function ConversationPage() {
+  const params = useParams<{ id: string }>();
+  const session = useSession();
+  // A new start for every conversation and every member, so nothing of one
+  // (older messages, unsent text, an error) shows up in another.
+  return <Conversation key={`${session.data?.user.id ?? ""}-${params?.id ?? ""}`} />;
+}
+
+function Conversation() {
   const params = useParams<{ id: string }>();
   const session = useSession();
   const isAuthed = session.status === "authenticated";
@@ -43,14 +53,23 @@ export default function ConversationPage() {
   const conversationId = Number.parseInt(idParam, 10);
   const validId = Number.isFinite(conversationId) && conversationId > 0;
 
-  const query = useConversation(validId ? conversationId : null, {
+  const thread = useConversationThread(validId ? conversationId : null, {
     enabled: isAuthed,
   });
+  const { query } = thread;
   // The thread scrolls this (the composer) into view with the newest
   // message, so the reply box is never left below the fold.
   const composerRef = useRef<HTMLDivElement>(null);
   const signIn = useSignInLink("/messages");
   const loading = session.status === "loading" || (isAuthed && query.isPending);
+  // A conversation that was read stays on screen, with the reply being
+  // written, when a later refresh fails. When the server refuses the read,
+  // the data is gone (`lib/messages/refused-read`).
+  const data = query.data;
+
+  const failure = query.isError
+    ? describeFailure(query.error, data !== undefined, () => void query.refetch())
+    : null;
 
   if (!validId) {
     return (
@@ -79,15 +98,15 @@ export default function ConversationPage() {
           className="bcc-stencil mt-3 text-bcc-text leading-[0.95]"
           style={{ fontSize: "clamp(1.5rem, 4vw, 2.5rem)" }}
         >
-          {query.isSuccess
-            ? resolveTitle(query.data.conversation)
+          {data !== undefined
+            ? resolveTitle(data.conversation)
             : loading
               ? "Loading…"
               : "Conversation"}
         </h1>
-        {query.isSuccess && query.data.conversation.is_group && (
+        {data !== undefined && data.conversation.is_group && (
           <p className="mt-2 bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-            GROUP · {query.data.conversation.participants.length} PARTICIPANTS
+            GROUP · {data.conversation.participants.length} PARTICIPANTS
           </p>
         )}
       </header>
@@ -104,53 +123,101 @@ export default function ConversationPage() {
 
         {isAuthed && query.isPending && <ThreadSkeleton />}
 
-        {isAuthed && query.isError && (query.error.code === "bcc_not_found"
-          ? <NotFound />
-          : (
-            // F-300: a failed read is a 503 now (it used to look like an
-            // empty thread). Retryable unless it is a permission denial.
-            <div className="bcc-panel p-6">
-              <LoadFailure
-                message={humanizeCode(
-                  query.error,
-                  {
-                    bcc_unauthorized:
-                      "Your session expired — sign in again to view this conversation.",
-                    bcc_forbidden:
-                      "You're not a participant in this conversation.",
-                    bcc_unavailable:
-                      "Messages are temporarily unavailable. Try again shortly.",
-                  },
-                  "Couldn't load this conversation. Try again in a moment.",
-                )}
-                {...(isPermissionDenial(query.error) ||
-                // No retry on a sign-in failure. Keyed on the 401 status, not
-                // the code: since bcc-trust F-288 a 401 can say
-                // bcc_token_expired / bcc_token_invalid instead.
-                query.error.status === 401
-                  ? {}
-                  : { onRetry: () => void query.refetch() })}
-              />
-            </div>
-          ))}
-
-        {isAuthed && query.isSuccess && (
+        {isAuthed && data !== undefined && (
           <>
             <ThreadView
               conversationId={conversationId}
-              items={query.data.items}
+              items={thread.items}
               viewerId={viewerId}
               bottomAnchorRef={composerRef}
+              hasEarlier={thread.hasEarlier}
+              onLoadEarlier={thread.loadEarlier}
+              isLoadingEarlier={thread.isLoadingEarlier}
+              earlierFailed={thread.earlierFailed}
             />
-            <div ref={composerRef} className="mt-6">
+            {/* The wrapper is what scrolls into view. It stops above a phone's
+                bottom bar, which would otherwise cover the reply box. */}
+            <div
+              ref={composerRef}
+              className="mt-6 scroll-mb-[calc(var(--bcc-mobile-nav-total-h)+16px)]"
+            >
+              {failure !== null && <RefreshFailure {...failure} />}
               <MessageComposer
                 conversationId={conversationId}
-                canReply={query.data.conversation.can_reply}
+                canReply={data.conversation.can_reply}
+                viewerId={viewerId}
               />
             </div>
           </>
         )}
+
+        {isAuthed && data === undefined && query.isError && (query.error.code === "bcc_not_found"
+          ? <NotFound />
+          : failure !== null && (
+            <div className="bcc-panel p-6">
+              <LoadFailure {...failure} />
+            </div>
+          ))}
+
       </section>
+    </div>
+  );
+}
+
+/**
+ * What to say about a failed read, and whether trying again can help.
+ * F-300: a failed read is a 503 now (it used to look like an empty thread).
+ */
+function describeFailure(
+  error: BccApiError,
+  hasThread: boolean,
+  retry: () => void,
+): { message: string; onRetry?: () => void } {
+  const message = humanizeCode(
+    error,
+    {
+      bcc_unauthorized: "Your session expired — sign in again to view this conversation.",
+      bcc_forbidden: "You're not a participant in this conversation.",
+      bcc_unavailable: "Messages are temporarily unavailable. Try again shortly.",
+    },
+    hasThread
+      ? "Couldn't check for new messages. Try again in a moment."
+      : "Couldn't load this conversation. Try again in a moment.",
+  );
+  // No retry on a permission denial or a sign-in failure. The latter is keyed
+  // on the 401 status, not the code: since bcc-trust F-288 a 401 can say
+  // bcc_token_expired / bcc_token_invalid instead.
+  return isPermissionDenial(error) || error.status === 401 ? { message } : { message, onRetry: retry };
+}
+
+/** One line above the reply box: the conversation itself is still there. */
+function RefreshFailure({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // It comes and goes by itself, above a box someone may be typing in. When
+  // it's in view, move the column by its height so the box and SEND stay put.
+  useLayoutEffect(() => {
+    const line = ref.current;
+    const scroller = findScrollAncestor(line);
+    const moveBy = (direction: 1 | -1) => {
+      const box = line?.getBoundingClientRect();
+      if (box === undefined || box.top >= window.innerHeight) return;
+      setScrollTop(scroller, readScrollTop(scroller) + direction * box.height);
+    };
+    moveBy(1);
+    return () => moveBy(-1);
+  }, []);
+
+  return (
+    <div ref={ref} className="flex items-center justify-between gap-3 pb-3">
+      <p role="alert" className="text-[13px] text-bcc-text-secondary">
+        {message}
+      </p>
+      {onRetry !== undefined && (
+        <button type="button" onClick={onRetry} className={LOAD_FAILURE_TOKENS.theme.button}>
+          Retry
+        </button>
+      )}
     </div>
   );
 }
@@ -193,7 +260,6 @@ function resolveTitle(conversation: { is_group: boolean; peer: { display_name: s
   return handles.length > 0 ? handles.join(", ") : "Conversation";
 }
 
-function resolveRailTitle(query: ReturnType<typeof useConversation>): string {
-  if (!query.isSuccess) return "DIRECT // THREAD";
-  return `THREAD #${query.data.conversation.id}`;
+function resolveRailTitle({ data }: { data?: ConversationThreadResponse | undefined }): string {
+  return data === undefined ? "DIRECT // THREAD" : `THREAD #${data.conversation.id}`;
 }

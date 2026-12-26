@@ -11,6 +11,12 @@
 
 import { PHOTO_ALT_MAX_LENGTH } from "@/lib/api/types";
 
+/**
+ * The 44×44 tap area of the small × on a picked photo or GIF. It reaches down
+ * over the picture and not up, where the text field is.
+ */
+export const REMOVE_AREA = "before:absolute before:-right-3 before:-top-1.5 before:h-11 before:w-11 before:content-['']";
+
 interface PhotoPickerProps {
   /** Transient `URL.createObjectURL()` for the thumbnail tile. */
   previewUrl: string;
@@ -44,7 +50,8 @@ export function PhotoPicker({
           type="button"
           onClick={onRemove}
           aria-label="Remove photo"
-          className="bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-cardstock-edge/60 bg-ink text-[10px] leading-none text-cardstock hover:bg-safety hover:text-cardstock"
+          // In quotes, whole: solid-safety-foreground.test.ts reads it.
+          className={[REMOVE_AREA, "bcc-mono absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-cardstock-edge/60 bg-ink text-[10px] leading-none text-cardstock hover:bg-safety hover:text-cardstock"].join(" ")}
           title="Remove photo"
         >
           ×
@@ -70,7 +77,7 @@ export function PhotoPicker({
           rows={2}
           disabled={disabled}
           className="font-serif resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-2 py-1 text-[13px] leading-snug text-bcc-text placeholder:text-bcc-text-placeholder focus-visible:border-bcc-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-bcc-accent disabled:opacity-50"
-          placeholder="e.g. Phillip standing under the BCC banner holding the demo board."
+          placeholder="e.g. Two people in hard hats in front of a server rack."
         />
         {/*
           Live region is unconditionally mounted so AT engines

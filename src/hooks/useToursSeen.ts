@@ -69,6 +69,8 @@ export interface ToursSeenApi {
    * is never asked, and `ready` stays false for a signed-in viewer.
    */
   needSeen: (tourId: string) => () => void;
+  /** The ids declared through `needSeen` right now. */
+  needed: readonly string[];
   /**
    * F-322: can `hasSeen` be trusted yet? False while we don't know who the
    * viewer is, and — for a signed-in viewer — until the server's seen-set
@@ -214,5 +216,5 @@ export function useToursSeen(): ToursSeenApi {
     (sessionStatus === "unauthenticated" ||
       (sessionStatus === "authenticated" && serverQuery.isSuccess));
 
-  return { hasSeen, markSeen, needSeen, ready };
+  return { hasSeen, markSeen, needSeen, needed, ready };
 }

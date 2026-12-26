@@ -24,7 +24,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("next/image", () => ({ default: () => null }));
-vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => true }));
 vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { unread_count: 0 } }) }));
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
 // SiteHeader reads the open-case count from /me/badges.
@@ -129,6 +128,55 @@ describe("F-264 — the phone search overlay is a modal dialog", () => {
     fireEvent.keyDown(box(), { key: "Enter" });
     expect(state.push).toHaveBeenCalledWith("/search?q=cosmos%20hub");
     expect(dialog()).toBeNull();
+  });
+
+  /**
+   * One Enter as a browser handles it: when the keydown wasn't stopped, the
+   * element that has the focus by then gets the rest, and a button is pressed.
+   * jsdom doesn't do this by itself.
+   */
+  const enter = (init: { repeat?: boolean; isComposing?: boolean } = {}) => {
+    const goesOn = fireEvent.keyDown(document.activeElement as Element, { key: "Enter", ...init });
+    const at = document.activeElement;
+    if (goesOn && at instanceof HTMLButtonElement) fireEvent.click(at);
+  };
+
+  it("stays closed after Enter, also while the key is held down", () => {
+    render(<SiteHeader />);
+    trigger().focus();
+    enter();
+    fireEvent.change(box(), { target: { value: "cosmos" } });
+    enter();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    enter({ repeat: true });
+    enter({ repeat: true });
+    expect(dialog()).toBeNull();
+    expect(state.push).toHaveBeenCalledTimes(1);
+    // A new press opens it again.
+    enter();
+    expect(dialog()).not.toBeNull();
+  });
+
+  // A phone keyboard may still mark the word as being typed when its search
+  // key is pressed, and Enter is the only way to search here.
+  it("searches while the word is still marked as being typed", () => {
+    render(<SiteHeader />);
+    fireEvent.click(trigger());
+    fireEvent.change(box(), { target: { value: "cosmos" } });
+    enter({ isComposing: true });
+    expect(state.push).toHaveBeenCalledWith("/search?q=cosmos");
+    expect(dialog()).toBeNull();
+  });
+
+  it("the Enter that opened it, still held down, doesn't search for what it opens with", () => {
+    render(<SiteHeader />);
+    trigger().focus();
+    enter();
+    fireEvent.change(box(), { target: { value: "cosmos" } });
+    enter({ repeat: true });
+    expect(state.push).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
   });
 
   it("Enter on an empty box does nothing", () => {

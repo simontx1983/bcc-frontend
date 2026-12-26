@@ -10,6 +10,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { useSession } from "next-auth/react";
 import { useId, useState } from "react";
 
 import { DETAIL_CONTAINER } from "@/components/detail/DetailLayout";
@@ -42,6 +43,23 @@ function ForMember({ pageId, text }: { pageId: number; text: string }) {
   const claims = useMyValidatorClaims(true);
   const operates = ownerRows(claims.data?.items ?? []).some((row) => row.page_id === pageId);
   return <Block text={text} operates={operates} />;
+}
+
+/** For the operator only: which of their accounts this page belongs to. */
+function RunBy() {
+  const handle = useSession().data?.user?.handle;
+  return (
+    <p className="mt-3 break-words text-[15px] text-bcc-text-secondary">
+      Your member account
+      {handle !== undefined && (
+        <>
+          {" "}
+          <strong className="font-semibold text-bcc-text">@{handle}</strong>
+        </>
+      )}{" "}
+      runs this page.
+    </p>
+  );
 }
 
 function Block({ text, operates }: { text: string; operates: boolean }) {
@@ -86,9 +104,12 @@ function Block({ text, operates }: { text: string; operates: boolean }) {
           </>
         )}
         {operates && (
-          <Link href={OPERATOR_DESCRIPTION_HREF as Route} className={LINK_CLASS}>
-            {text === "" ? COPY.add : COPY.edit}
-          </Link>
+          <>
+            <RunBy />
+            <Link href={OPERATOR_DESCRIPTION_HREF as Route} className={LINK_CLASS}>
+              {text === "" ? COPY.add : COPY.edit}
+            </Link>
+          </>
         )}
       </section>
     </div>

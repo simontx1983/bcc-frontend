@@ -1,7 +1,9 @@
 /**
- * /u/[handle]/blogs — the member's full blog list ("SEE ALL N BLOGS" from
- * the About page). Reuses UserBlogList, the read-only list the profile
- * Blog tab's VIEW sub-tab renders. Authoring stays on the Blog tab.
+ * /u/[handle]/articles — the member's full article list ("SEE ALL N
+ * ARTICLES" from the About page). Reuses UserBlogList, the read-only list
+ * the profile's Articles tab (`?tab=blog`) shows under VIEW. Writing stays
+ * on that tab. It was /u/[handle]/blogs until December 2026; the old
+ * address forwards here (lib/route-moves).
  */
 
 import type { Metadata, Route } from "next";
@@ -18,12 +20,12 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { handle } = await params;
-  return memberSubpageMetadata(handle, "blogs", "Blogs by");
+  return memberSubpageMetadata(handle, "articles", "Articles by");
 }
 
-export default async function MemberBlogsPage({ params }: PageProps) {
+export default async function MemberArticlesPage({ params }: PageProps) {
   const { handle } = await params;
-  const load = await loadMemberSubpage(handle, "blogs");
+  const load = await loadMemberSubpage(handle, "articles");
   if (load.kind === "unavailable") {
     return <ProfileUnavailable reason={load.reason} />;
   }
@@ -38,7 +40,7 @@ export default async function MemberBlogsPage({ params }: PageProps) {
         className="bcc-stencil mt-4 uppercase leading-[0.95] text-bcc-text"
         style={{ fontSize: "clamp(1.75rem, 7vw, 2.5rem)", wordBreak: "break-word" }}
       >
-        Blogs by {name}
+        Articles by {name}
       </h1>
       <div className="mt-6">
         <UserBlogList handle={profile.handle} />

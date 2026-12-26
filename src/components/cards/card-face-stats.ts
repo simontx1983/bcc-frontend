@@ -7,7 +7,9 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
+import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
+import { UNNAMED_VALIDATOR, unnamedValidatorAddress } from "@/lib/validators/unnamed-validator";
 
 /**
  * Whether nothing has ever moved the card's trust score: the server's
@@ -49,9 +51,16 @@ const AUDIENCE_STAT_KEYS = new Set(["followers", "watchers", "watching", "member
  */
 const HALL_GRID_STAT_KEYS = ["members", "posts_7d", "validators"] as const;
 
+/** An NFT collection's row: who is in and how much they write. Never "Access: Private": nobody approves anyone. */
+const NFT_GRID_STAT_KEYS = ["members", "posts_7d"] as const;
+
 /** A Hall card's row: the named counts it has, in HALL_GRID_STAT_KEYS order. */
 function hallGrid(stats: readonly CardStat[]): CardStat[] {
-  return HALL_GRID_STAT_KEYS.flatMap((key) => stats.filter((s) => s.key === key).slice(0, 1));
+  return pickStats(stats, HALL_GRID_STAT_KEYS);
+}
+
+function pickStats(stats: readonly CardStat[], keys: readonly string[]): CardStat[] {
+  return keys.flatMap((key) => stats.filter((s) => s.key === key).slice(0, 1));
 }
 
 /**
@@ -72,6 +81,9 @@ export function splitStats(card: Card): {
 } {
   if (card.card_kind === "community" && card.community_dossier?.type === "hall") {
     return { audience: [], grid: hallGrid(card.stats) };
+  }
+  if (card.card_kind === "community" && card.community_dossier?.type === "nft") {
+    return { audience: [], grid: pickStats(card.stats, NFT_GRID_STAT_KEYS) };
   }
   const audience = card.stats.filter((s) => AUDIENCE_STAT_KEYS.has(s.key));
   const grid = card.stats
@@ -118,10 +130,12 @@ export function cardFaceStats(card: Card): CardStat[] {
  * families say their family word (VALIDATOR, PROJECT, CREATOR, MEMBER).
  * A COMMUNITY-family card says WHICH kind of community it is, from the
  * server's `kicker` (§3.2.4: CHAIN HALL, TOPIC HALL or HALL for a Hall
- * by its kind (bcc-trust #908), HOLDER GROUP, DELEGATOR GROUP, SYSTEM
+ * by its kind (bcc-trust #908), DELEGATOR GROUP, SYSTEM
  * COMMUNITY, COMMUNITY), still in the community colour,
  * so the family stays readable. A Hall card used to say "COMMUNITY" on a
- * page titled HALL. No kicker → "community". Server copy, rendered as is.
+ * page titled HALL. No kicker → "community". Server copy, rendered as is,
+ * but for an NFT collection's HOLDER GROUP, which arrives here as NFT
+ * COLLECTION (lib/communities/nft-collection.ts).
  */
 export function cardHeaderWord(card: Card): string {
   if (card.card_kind !== "community") return card.card_kind;
@@ -149,6 +163,17 @@ export function chainSlug(card: Card): string | null {
 }
 
 /**
+ * What the header pill says for `chainSlug`. On a Hall's card that is the
+ * chain's name, as on its back (CommunityDossier): the front read
+ * "CRYPTOORGCHAIN" and the back "Cronos POS". Every other card keeps the
+ * slug: beside a longer header word ("DELEGATOR COMMUNITY") a name like
+ * "Dungeon Chain" doesn't fit one line on a phone.
+ */
+export function chainPillLabel(card: Card, slug: string): string {
+  return card.community_dossier?.type === "hall" ? (communityChainLabel(slug) ?? slug) : slug;
+}
+
+/**
  * Whether the indexer generated the card's handle when it minted the page
  * (`handle_is_machine_made`, contract §3.2), rather than a person choosing
  * it. Only `true` counts: `false` and an absent key (member and community
@@ -173,6 +198,19 @@ export function handleIsMachineMade(card: Pick<Card, "handle_is_machine_made">):
  */
 export function machineHandleChainLabel(card: Card): string | null {
   return handleIsMachineMade(card) ? cardChainLabel(card) : null;
+}
+
+/**
+ * The name on a card and the line under its handle, for both faces. The
+ * name has one line there, so a validator without a name shows its address
+ * in it, the part that tells two of them apart, and the words go below,
+ * before the chain: "Unnamed validator · Solana".
+ */
+export function cardNameLines(card: Card): { name: string; below: string | null } {
+  const chain = machineHandleChainLabel(card);
+  const address = unnamedValidatorAddress(card.name);
+  if (address === null) return { name: card.name, below: chain };
+  return { name: address, below: chain === null ? UNNAMED_VALIDATOR : `${UNNAMED_VALIDATOR} · ${chain}` };
 }
 
 /**

@@ -48,7 +48,7 @@ vi.mock("@/lib/wallet/dispatch", async (importActual) => ({
 const { WalletAuthButton } = await import("@/components/auth/WalletAuthButton");
 const { BccApiError } = await import("@/lib/api/types");
 
-const REFUSED = "Sign-up didn't go through. Check the email above, then try again.";
+const REFUSED = "Sign-up didn't go through. Try again. If it happens again, check the email above.";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -73,6 +73,14 @@ describe("WalletAuthButton — a refused sign-up that sent an email", () => {
     render(<WalletAuthButton mode="signup" handle="jo-welds" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Wallet request was malformed. Try again.");
+  });
+
+  it("the signature request is refused, before any email is sent: the general line", async () => {
+    h.nonce.mockRejectedValue(new BccApiError("bcc_invalid_request", "x", 400, null));
+    render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Wallet request was malformed. Try again.");
+    expect(h.walletSignup).not.toHaveBeenCalled();
   });
 
   it("a taken email or handle: with an email sent, the line names both", async () => {

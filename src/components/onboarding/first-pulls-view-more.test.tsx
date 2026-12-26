@@ -43,6 +43,7 @@ const answer = (validators = [1, 2, 3, 4]): OnboardingSuggestions => ({
   creators: bucket("creator", [21, 22, 23, 24]),
 });
 
+const onDone = vi.fn();
 function Wizard() {
   const pulls = useWizardPulls();
   const [chain, setChain] = useState<HomeChain | null>(null);
@@ -51,7 +52,7 @@ function Wizard() {
     <>
       <button type="button" onClick={() => setHere(!here)}>leave or return</button>
       {here && (
-        <FirstPullsStep pulls={pulls} homeChain={chain} onSelectChain={setChain} onBack={() => {}} onDone={() => {}} />
+        <FirstPullsStep pulls={pulls} homeChain={chain} onSelectChain={setChain} onBack={() => {}} onDone={onDone} />
       )}
     </>
   );
@@ -69,6 +70,7 @@ const tap = (name: string) => act(async () => void fireEvent.click(screen.getByR
 const more = () => screen.queryByRole("button", { name: "View more" });
 
 beforeEach(() => {
+  onDone.mockReset();
   api.suggestions.mockReset().mockImplementation(() => Promise.resolve(answer()));
   api.watch.mockReset().mockImplementation((_req: unknown, o: { onSuccess: (r: unknown) => void; onSettled: () => void }) => {
     o.onSuccess({ item: { follow_id: 900, follow_source: "peepso" } });
@@ -273,5 +275,61 @@ describe("keyboard and screen readers", () => {
     await screen.findByText("Cosmos validators come first.");
     await tap("View more");
     expect(screen.getByRole("status").textContent).toBe("Cosmos validators come first. Showing 6 of 12 cards.");
+  });
+});
+
+describe("a choice that keeps saving", () => {
+  const LINE = "This is taking longer than usual.";
+  type Handlers = { onSuccess: (r: unknown) => void; onSettled: () => void };
+  let answers: Handlers[];
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const saved = () =>
+    act(async () => {
+      const h = answers.shift()!;
+      h.onSuccess({ item: { follow_id: 900, follow_source: "peepso" } });
+      h.onSettled();
+    });
+  beforeEach(async () => {
+    answers = [];
+    api.watch.mockImplementation((_req: unknown, h: Handlers) => void answers.push(h));
+    await start();
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it("holds Continue for ten seconds, then lets the member go on", async () => {
+    await tap("v1");
+    await wait(9_900);
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(screen.queryByText(LINE)).toBeNull();
+
+    await wait(200);
+    expect(screen.getByText(LINE)).toHaveAttribute("role", "alert");
+    await tap("Continue anyway");
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts each wait on its own", async () => {
+    await tap("v1");
+    await wait(6_000);
+    await saved();
+    await tap("v2");
+    await wait(6_000);
+    expect(screen.queryByText(LINE)).toBeNull();
+    await wait(4_100);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+  });
+
+  it("goes back to the normal Continue when the save finishes, and starts over for the next one", async () => {
+    await tap("v1");
+    await wait(10_100);
+    await saved();
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue (1 on your list)" })).toBeEnabled();
+
+    await tap("v2");
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    await wait(9_900);
+    expect(screen.queryByText(LINE)).toBeNull();
   });
 });

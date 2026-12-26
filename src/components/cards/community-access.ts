@@ -12,14 +12,15 @@
  *      privacy under the hood, so `trust_min` is the canonical gate;
  *   3. then privacy.
  *
- * `holdingRequirement` — a holder group's second gate, which the access
- * word can't express: "Open to all" and "Requires 1 NFT" are both true of
- * a holder group at once. Server-formatted (`min_balance_display`, §A2).
+ * `holdingRequirement` — an NFT collection's gate, which the access word
+ * can't express: nobody requests or approves anything, the join checks the
+ * wallet. Server-formatted (`min_balance_display`, §A2).
  *
  * Plain module (no hooks, no JSX): server and client components share it.
  */
 
 import type { CardCommunityDossier, CollectionStats } from "@/lib/api/types";
+import { ownNfts } from "@/lib/communities/nft-collection";
 
 /** The facts the access word reads. A card's dossier and a group detail both carry them. */
 export type CommunityAccessFacts = Pick<CardCommunityDossier, "type" | "privacy" | "trust_min">;
@@ -32,8 +33,8 @@ export function communityAccessLabel(community: CommunityAccessFacts): string {
   return "Open to all";
 }
 
-/** "Requires 1 NFT" for a holder group with a holding threshold; null otherwise. */
+/** "Own 1 NFT to join" for an NFT collection with a holding threshold; null otherwise. */
 export function holdingRequirement(stats: CollectionStats | null): string | null {
   const threshold = stats?.min_balance_display ?? null;
-  return threshold !== null && threshold !== "" ? `Requires ${threshold}` : null;
+  return threshold !== null && threshold !== "" ? `${ownNfts(stats)} to join` : null;
 }

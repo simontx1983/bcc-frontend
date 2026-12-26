@@ -10,7 +10,7 @@
  *   members_visible = false → <GroupGatedNotice variant="roster"/>
  *                             (no fetch — would 403 anyway).
  *   members_visible = true  → useGroupMembers(group.id) → render the
- *                             first 8 members + a "VIEW ALL" CTA.
+ *                             first 8 members + SHOW MORE MEMBERS.
  *
  * Each member shows as the SAME card as the /members directory (Phillip:
  * one card everywhere) when the roster row carries one, with the member's
@@ -19,15 +19,18 @@
  * a failed build; or a backend before the field) shows as today's tile.
  * When no row carries a card at all the roster is exactly as before.
  *
- * The "VIEW ALL N MEMBERS →" affordance currently expands the strip
- * to two rows (16 visible) and continues paginating from there. A
- * dedicated full-page roster route is deferred (PR-3.1 candidate).
+ * SHOW MORE MEMBERS adds people on every press: the first shows the rest
+ * of the page already loaded (24), each one after it loads the next page.
+ * Focus then goes to the first member it added, since the button it was on
+ * moves down or goes away. When a press adds nobody it goes to Retry, the
+ * button, or the last member, whichever is there. A dedicated full-page
+ * roster route is deferred (PR-3.1 candidate).
  *
  * Secret-group + non-member never reaches this component — the
  * server returns 404 upstream and the page calls Next's `notFound()`.
  */
 
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 
@@ -42,7 +45,7 @@ import {
   useReportDenial,
 } from "@/lib/api/resource-denial";
 import { LoadFailure } from "@/components/ui/LoadFailure";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { buttonRoleClass } from "@/components/ui/button-roles";
 import type { GroupDetailResponse, GroupMember } from "@/lib/api/types";
 
 const PREVIEW_COUNT = 8;
@@ -52,6 +55,13 @@ interface GroupMembersStripProps {
 }
 
 export function GroupMembersStrip({ group }: GroupMembersStripProps) {
+  if (!group.members_visible && group.type === "nft") {
+    return (
+      <p className="bcc-panel p-6 font-serif text-bcc-text">
+        {group.member_count.toLocaleString()} {group.member_count === 1 ? "member" : "members"}. Only members see who’s in.
+      </p>
+    );
+  }
   if (!group.members_visible) {
     // Closed-group + non-member case. We don't surface a separate
     // unlock_hint string here because the §4.7.5 detail response
@@ -95,6 +105,29 @@ function GroupMembersBody({
 }) {
   const [expanded, setExpanded] = useState(false);
   const query = useGroupMembers(group.id);
+
+  // Where the members a press adds will start, until that press is settled.
+  const listRef = useRef<HTMLDivElement>(null);
+  const failureRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const firstAdded = useRef<number | null>(null);
+  const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError } = query;
+  useEffect(() => {
+    if (firstAdded.current === null || isFetchingNextPage) return;
+    const members = listRef.current?.querySelector("ul")?.children;
+    const added = members?.[firstAdded.current];
+    // A failed page keeps its place, so Retry still leads to who it adds.
+    if (added !== undefined || (!hasNextPage && !isFetchNextPageError)) firstAdded.current = null;
+    // Someone who moved on while the page loaded stays where they are.
+    const at = document.activeElement;
+    if (at !== null && at !== document.body && at !== moreRef.current) return;
+    const target =
+      added?.querySelector<HTMLElement>("a[href]") ??
+      failureRef.current?.querySelector("button") ??
+      moreRef.current ??
+      members?.[members.length - 1]?.querySelector<HTMLElement>("a[href]");
+    target?.focus({ preventScroll: true });
+  }, [expanded, data, hasNextPage, isFetchingNextPage, isFetchNextPageError]);
 
   // A denied REFRESH of the roster already on screen withdraws it. A denied
   // next page does not — it says nothing about the rows already served.
@@ -165,12 +198,21 @@ function GroupMembersBody({
   }
 
   const visible = expanded ? items : items.slice(0, PREVIEW_COUNT);
-  const total = query.data?.pages[0]?.pagination.total ?? items.length;
-  const hasMoreToShow = !expanded && total > PREVIEW_COUNT;
+  // Counted from what can still be shown, not from the server's total: that
+  // also counts members this viewer may not see, whom no press would add.
+  const hasMoreToShow = query.hasNextPage || visible.length < items.length;
   const showsCards = visible.some((member) => member.card != null);
 
+  const showMore = () => {
+    if (query.isFetchingNextPage) return;
+    firstAdded.current = visible.length;
+    setExpanded(true);
+    // Nothing loaded is left to show, so this press loads the next page.
+    if (items.length === visible.length) void query.fetchNextPage();
+  };
+
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={listRef} className="flex flex-col gap-5">
       {showsCards ? (
         <CardGridEntries
           entries={visible.map((member) => ({
@@ -201,35 +243,25 @@ function GroupMembersBody({
           withdrawn so it cannot advance past — and skip — the page that
           failed. Retry re-requests that same page. */}
       {query.isFetchNextPageError ? (
-        <LoadFailure message={failureCopy} {...nextPageProps} />
+        <div ref={failureRef}>
+          <LoadFailure message={failureCopy} {...nextPageProps} />
+        </div>
       ) : (
-        expanded &&
-        query.hasNextPage &&
+        hasMoreToShow &&
         !denied && (
+          // One button for every press, so the first keeps its focus while
+          // loading. Not `disabled` while busy: the browser would drop it.
           <button
+            ref={moreRef}
             type="button"
-            onClick={() => {
-              if (!query.isFetchingNextPage) {
-                void query.fetchNextPage();
-              }
-            }}
-            disabled={query.isFetchingNextPage}
-            className={`${BUTTON_ROLE.quiet} mx-auto`}
+            onClick={showMore}
+            aria-disabled={query.isFetchingNextPage}
+            className={`${expanded ? buttonRoleClass("quiet", query.isFetchingNextPage) : "bcc-mono text-bcc-text-secondary underline"} mx-auto`}
+            style={expanded ? undefined : { fontSize: "11px", letterSpacing: "0.18em" }}
           >
-            {query.isFetchingNextPage ? "Loading…" : "Load more members"}
+            {query.isFetchingNextPage ? "Loading…" : "SHOW MORE MEMBERS"}
           </button>
         )
-      )}
-
-      {hasMoreToShow && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="bcc-mono mx-auto text-bcc-text-secondary underline"
-          style={{ fontSize: "11px", letterSpacing: "0.18em" }}
-        >
-          VIEW ALL {total.toLocaleString()} MEMBERS →
-        </button>
       )}
     </div>
   );

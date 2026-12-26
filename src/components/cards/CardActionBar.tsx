@@ -55,11 +55,12 @@ import type {
   CardCommunityDossier,
   CardKind,
 } from "@/lib/api/types";
+import { joinBoxHref } from "@/components/groups/nft-join";
 import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
-import { useSignInLink } from "@/lib/auth/sign-in-link";
+import { signInHref, useSignInLink } from "@/lib/auth/sign-in-link";
 import { SIGN_IN_REASON_CODES, isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import {
   isNeverClaimedValidator,
@@ -887,9 +888,9 @@ const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
  *   otherwise                                                → locked, label + reason
  *                                                               from can_join
  *
- * The nft / validator rule is the one GroupMembershipStrip
- * (HolderEligibilityCheck / ValidatorEligibilityCheck) and the profile
- * Groups tab (ValidatorEligibilityRow) already apply: the server sends
+ * The nft / validator rule is the one the community's own page (NftJoinBox /
+ * ValidatorEligibilityCheck) and the profile Communities tab (GroupsPanel)
+ * already apply: the server sends
  * `not_eligible` for a delegator group always, and for a holder group on
  * the detail card, because no live on-chain check runs at render time —
  * the verified join settles it, and its refusal is mapped under the card.
@@ -948,8 +949,11 @@ export function CommunityActionBar({
           icon={<JoinIcon size={14} strokeWidth={1.9} aria-hidden />}
           label="Join"
           ariaLabel={`Sign in to join ${card.name}`}
-          href={signIn.href}
-          onClick={signIn.onClick}
+          // An NFT collection's join has steps of its own (a wallet), so
+          // signing in leads to its page, not back to the list.
+          {...(dossier.type === "nft"
+            ? { href: signInHref(joinBoxHref(card.links.self)), onClick: (e: MouseEvent) => e.stopPropagation() }
+            : signIn)}
         />
       </div>
     );

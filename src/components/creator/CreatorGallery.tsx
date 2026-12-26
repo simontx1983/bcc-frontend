@@ -201,8 +201,8 @@ function CreatorGalleryData({
           </h3>
           <p className="mt-2 font-serif text-bcc-text-secondary">
             {isStale
-              ? `We&rsquo;re indexing ${creatorName}&rsquo;s collections now. Check back in a minute or two.`
-              : `${creatorName} hasn&rsquo;t dropped anything yet. When they do, the work shows up here.`}
+              ? `We’re indexing ${creatorName}’s collections now. Check back in a minute or two.`
+              : `${creatorName} hasn’t dropped anything yet. When they do, the work shows up here.`}
           </p>
         </div>
       </GalleryShell>

@@ -176,7 +176,9 @@ describe("photo controls are discoverable", () => {
   });
 
   it("controls sit on a theme surface, not a fixed plate over imagery", () => {
-    const trigger = classStrings(MENU_CODE).find((c) => /bg-bcc-surface/.test(c));
+    // The trigger by its height, as M5 below finds it: the menu's own panel
+    // has a surface too.
+    const trigger = classStrings(MENU_CODE).find((c) => /min-h-\[36px\]/.test(c));
     expect(trigger).toBeDefined();
     // `(?![\w-])` matters: a bare \b also matches inside
     // `bg-bcc-surface-hover`, which would pass on a hover-only mention.

@@ -360,10 +360,6 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     }
   }
 
-  it("ReportMemberModal's submit while incomplete", () => {
-    expect(read(REPORT)).toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
-  });
-
   it("FindingsSection's request button, muted only inside a disabled: variant", () => {
     const src = read(FINDINGS);
     expect(src).toMatch(/disabled:[\w:[\]-]*text-bcc-text-muted|disabled:text-bcc-text-muted/);
@@ -374,8 +370,9 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
 // 7. Set equality across the scope
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("E3 — exactly four muted occurrences survive in scope", () => {
-  it("two disabled controls plus two decorative marks, and nothing else", () => {
+describe("E3 — exactly three muted occurrences survive in scope", () => {
+  // 3 since the member report's submit moved onto the primary role.
+  it("one disabled control plus two decorative marks, and nothing else", () => {
     const found: string[] = [];
     for (const f of SCOPE) {
       read(f)
@@ -384,11 +381,10 @@ describe("E3 — exactly four muted occurrences survive in scope", () => {
           if (MUTED.test(l)) found.push(`${f.split("/").slice(-1)[0]} :: ${l.trim().slice(0, 60)}`);
         });
     }
-    expect(found).toHaveLength(4);
+    expect(found).toHaveLength(3);
     const names = found.map((f) => f.split(" :: ")[0]).sort();
     expect(names).toEqual([
       "FindingsSection.tsx",
-      "ReportMemberModal.tsx",
       "StandingFileBody.tsx",
       "StandingFileBody.tsx",
     ]);

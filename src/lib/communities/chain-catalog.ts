@@ -1,5 +1,6 @@
 /**
- * Static chain catalog for the /communities chain filter.
+ * Static chain catalog for the /communities chain filter. (Explore ▸ Chain
+ * Halls offers the chains its Halls are for instead: `chainOptions` below.)
  *
  * Mirrors the set of chains that NFT-holder community groups
  * currently bind to via `_bcc_gate_chain_id` post_meta. Same
@@ -44,6 +45,13 @@ export const COMMUNITY_CHAIN_CATALOG: ReadonlyArray<CommunityChainOption> = [
   { slug: "polygon",  label: "Polygon" },
   { slug: "base",     label: "Base" },
 ];
+
+/** The filter's options for these chains, named as everywhere else, by name. */
+export function chainOptions(slugs: readonly string[]): CommunityChainOption[] {
+  return slugs
+    .map((slug) => ({ slug, label: communityChainLabel(slug) ?? slug.toUpperCase() }))
+    .sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
 
 /**
  * Chains that have a Hall but are on none of the site's other lists: names

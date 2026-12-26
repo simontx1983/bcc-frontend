@@ -11,7 +11,7 @@
  *     sends no `bias` key, so the heading says only "Your home chain",
  *     and a chip click shows no update cue (no "Updating suggestions…",
  *     no dimming), since the same cards come back;
- *   - "Bias validators toward" + "Also sets your home chain." appear only
+ *   - "Show me validators on" + "Also sets your home chain." appear only
  *     once a response carries the `bias` key;
  *   - the status line names a chain only when `bias.chain` is the chip
  *     picked now, and says the validators come first only when
@@ -222,7 +222,7 @@ describe("F-439 — today's prod backend (no `bias` key) claims nothing", () => 
     await waitFor(() => expect(cardNames()).toEqual(["validator-1", "validator-2"]));
 
     expect(screen.getByRole("group", { name: "Your home chain" })).toBeTruthy();
-    expect(screen.queryByText("Bias validators toward")).toBeNull();
+    expect(screen.queryByText("Show me validators on")).toBeNull();
     expect(screen.queryByText("Also sets your home chain.")).toBeNull();
 
     fireEvent.click(chip("Cosmos"));
@@ -282,12 +282,12 @@ describe("F-439 — today's prod backend (no `bias` key) claims nothing", () => 
 });
 
 describe("F-439 — a backend with the bias labels from `data.bias`", () => {
-  it("no chain (bias: null) → 'Bias validators toward' + the home-chain hint, an empty status", async () => {
+  it("no chain (bias: null) → 'Show me validators on' + the home-chain hint, an empty status", async () => {
     getOnboardingSuggestions.mockResolvedValue(answer([1], { bias: null }));
     renderStep();
     await waitFor(() => expect(cardNames()).toEqual(["validator-1"]));
 
-    expect(screen.getByRole("group", { name: "Bias validators toward" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Show me validators on" })).toBeTruthy();
     expect(screen.getByText("Also sets your home chain.")).toBeTruthy();
     expect(status().textContent).toBe("");
   });

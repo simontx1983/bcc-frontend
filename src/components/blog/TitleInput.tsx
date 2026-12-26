@@ -30,7 +30,7 @@ export function TitleInput({ value, onChange, disabled = false }: TitleInputProp
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="What is this post about?"
+        placeholder="What is this article about?"
         maxLength={BLOG_TITLE_MAX_LENGTH + 20}
         disabled={disabled}
         className="bcc-stencil w-full rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-2xl text-bcc-text placeholder:text-bcc-text-placeholder placeholder:font-serif placeholder:text-base focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent focus:outline-none disabled:opacity-60"

@@ -80,6 +80,19 @@ import type {
   CardsListResponse,
 } from "@/lib/api/types";
 
+/** What an empty list says: a label, a heading and a line of guidance. */
+export interface DirectoryEmptyCopy {
+  label: string;
+  title: string;
+  body: string;
+}
+
+const FILTERED_OUT: DirectoryEmptyCopy = {
+  label: "NO MATCHES",
+  title: "Filter’s too tight.",
+  body: "Drop a tier, switch the kind, or clear the search. Plenty more on the floor.",
+};
+
 interface Props {
   query: UseInfiniteQueryResult<InfiniteData<CardsListResponse>, BccApiError>;
   /** The active search, if any: an empty result offers it to the global search. */
@@ -91,9 +104,11 @@ interface Props {
    * list opened past page 1 also links back one page.
    */
   pageHref?: (page: number) => Route;
+  /** What an empty list says; by default, that the filter is too tight. */
+  empty?: DirectoryEmptyCopy;
 }
 
-export function DirectoryGrid({ query, searchQuery = "", pageHref }: Props) {
+export function DirectoryGrid({ query, searchQuery = "", pageHref, empty = FILTERED_OUT }: Props) {
   // §γ — copy is keyed on err.code; never render err.message. This
   // component previously rendered ONE hardcoded sentence for every failure,
   // so a denial and a rate limit read identically and neither was keyed on
@@ -141,19 +156,18 @@ export function DirectoryGrid({ query, searchQuery = "", pageHref }: Props) {
   // CardsListResponse — concat in order.
   const items: Card[] = (query.data?.pages ?? []).flatMap((p) => p.items);
 
-  // "Filter’s too tight" is a claim about the SERVER having no matches.
+  // An empty list is a claim about the SERVER having no matches.
   // A failed read does not support it — telling someone to loosen a
   // filter when the request actually failed sends them the wrong way.
   if (items.length === 0 && !query.isError) {
     return (
       <div className="bcc-panel mx-auto max-w-md p-8 text-center">
-        <p className="bcc-mono text-bcc-text-safety">NO MATCHES</p>
+        <p className="bcc-mono text-bcc-text-safety">{empty.label}</p>
         <h2 className="bcc-stencil mt-2 text-3xl text-bcc-text">
-          Filter&rsquo;s too tight.
+          {empty.title}
         </h2>
         <p className="mt-3 font-serif leading-relaxed text-bcc-text-secondary">
-          Drop a tier, switch the kind, or clear the search. Plenty more
-          on the floor.
+          {empty.body}
         </p>
         <SearchEverywhereLink query={searchQuery} />
       </div>

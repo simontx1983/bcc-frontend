@@ -41,6 +41,7 @@ import {
   ADMIN_OUTLINE_BUTTON_CLASS,
   ADMIN_PRIMARY_BUTTON_CLASS,
 } from "@/components/admin/validators/form-classes";
+import { passwordRefusalCopy } from "@/components/admin/password-refusal";
 import { OneTimeCodeInput } from "@/components/auth/OneTimeCodeInput";
 import { Dialog } from "@/components/ui/Dialog";
 import { useResendValidatorStepUp, useStartValidatorStepUp } from "@/hooks/useAdminValidators";
@@ -63,7 +64,6 @@ export const STEP_UP_COPY = {
   passwordIntro: "Enter your password. We'll then email a code to your account address.",
   codeHeading: "Enter the code",
   emailed: "We emailed a code to your account address.",
-  wrongPassword: "That password isn't right.",
   wrongCode: "That code isn't right.",
   expired: "That code has expired. Start again.",
   mismatch: "This confirmation was for a different action. Start again.",
@@ -126,9 +126,9 @@ export function stepUpErrorOutcome(
   if (isAdminDenial(err)) return stay(STEP_UP_COPY.denied);
   if (isCommittedValidatorResult(err)) return { kind: "close", message: STEP_UP_COPY.savedResultUnavailable };
   if (isCode(err, "bcc_step_up_failed")) {
+    const refusedPassword = passwordRefusalCopy(err);
+    if (refusedPassword !== null) return stay(refusedPassword, true);
     switch (stepUpFailureReason(err)) {
-      case "password":
-        return stay(STEP_UP_COPY.wrongPassword, true);
       case "code":
         return stay(STEP_UP_COPY.wrongCode, true);
       case "expired":
@@ -385,8 +385,10 @@ export function StepUpDialog({
 
   return (
     <Dialog title={title} onClose={close} closeDisabled={pending} panelClassName="max-w-md">
-      <p className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-safety">
-        {title.toUpperCase()}
+      {/* Names the member and the page, as written: this line is the last
+          chance to notice a wrong pick. Clear of the close button. */}
+      <p className="break-words pr-12 font-serif text-[15px] font-semibold leading-snug text-bcc-text">
+        {title}
       </p>
 
       {step === 1 ? (

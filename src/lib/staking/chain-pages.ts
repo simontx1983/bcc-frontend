@@ -224,7 +224,7 @@ const OSMOSIS: StakingChainPage = {
         {
           kind: "p",
           text: [
-            "You pick a validator, one of the operators that run the chain, and your OSMO counts towards its share of the rewards. The validator keeps a share of your rewards, called its commission. On this chain that's at least 5%. The rest waits for you to claim it. Some chains first send part of the rewards to a community pool, a shared fund that stakers vote on how to spend. Osmosis doesn't.",
+            "You pick a validator, one of the operators that run the chain, and your OSMO counts towards its share of the rewards. The validator keeps a share of your rewards, called its commission. On 25 December 2026, the lowest Osmosis allowed was 10%. The chain can change that. The rest waits for you to claim it. Some chains first send part of the rewards to a community pool, a shared fund that stakers vote on how to spend. Osmosis doesn't.",
           ],
         },
       ],

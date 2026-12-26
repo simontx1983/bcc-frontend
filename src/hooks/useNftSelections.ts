@@ -29,6 +29,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import {
   deleteNftSelection,
   getNftPicker,
@@ -153,11 +154,6 @@ export function useDeleteNftSelection(
   });
 }
 
-interface ReorderMutationContext {
-  /** Snapshot of the selections list before the optimistic patch. */
-  previous: NftSelectionsListResponse | undefined;
-}
-
 /**
  * POST /nft-selections/reorder — set new display order for the
  * viewer's selections.
@@ -177,7 +173,7 @@ interface ReorderMutationContext {
 export function useReorderNftSelections() {
   const queryClient = useQueryClient();
 
-  return useMutation<NftReorderResponse, BccApiError, number[], ReorderMutationContext>({
+  return useMutation<NftReorderResponse, BccApiError, number[], UndoContext>({
     mutationFn: (orderedIds) => reorderNftSelections(orderedIds),
 
     onMutate: async (orderedIds) => {
@@ -205,16 +201,15 @@ export function useReorderNftSelections() {
         );
       }
 
-      return { previous };
+      return {
+        undo: undoForThisViewer(() => {
+          if (previous !== undefined) queryClient.setQueryData([...NFT_SELECTIONS_QUERY_KEY_ROOT], previous);
+        }),
+      };
     },
 
     onError: (_err, _orderedIds, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(
-          [...NFT_SELECTIONS_QUERY_KEY_ROOT],
-          context.previous,
-        );
-      }
+      context?.undo();
     },
 
     onSettled: () => {

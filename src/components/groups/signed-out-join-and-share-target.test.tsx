@@ -79,9 +79,9 @@ function renderStrip(canJoin: { allowed: boolean; unlock_hint: string | null; re
 
 describe("1. a signed-out visitor gets a way in", () => {
   for (const reason of ["auth_required", "signin_required"]) {
-    it(`${reason}: the hint verbatim and SIGN IN TO JOIN, back to this page; no LOCKED`, () => {
+    it(`${reason}: SIGN IN TO JOIN alone, back to this page; no hint, no LOCKED`, () => {
       renderStrip({ allowed: false, unlock_hint: "Sign in to join.", reason_code: reason });
-      expect(screen.getByText("Sign in to join.")).toBeInTheDocument();
+      expect(screen.queryByText("Sign in to join.")).toBeNull();
       const link = screen.getByRole("link", { name: "SIGN IN TO JOIN" });
       expect(link).toHaveAttribute("href", "/login?callbackUrl=%2Fcommunities%2Fnight-shift");
       expect(link.className).toContain("min-h-[44px]");

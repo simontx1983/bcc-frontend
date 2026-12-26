@@ -9,10 +9,11 @@
  * queues a new message or a validator gets claimed, both rare).
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { listQueuedMessages } from "@/lib/api/messages-endpoints";
 import type { BccApiError, QueuedMessagesResponse } from "@/lib/api/types";
+import { readOrForget } from "@/lib/messages/refused-read";
 
 const DEFAULT_PER_PAGE = 20;
 
@@ -25,13 +26,15 @@ export interface UseQueuedMessagesOptions {
 }
 
 export function useQueuedMessages(options: UseQueuedMessagesOptions = {}) {
+  const queryClient = useQueryClient();
   const page = options.page ?? 1;
   const perPage = options.perPage ?? DEFAULT_PER_PAGE;
   const enabled = options.enabled ?? true;
 
   return useQuery<QueuedMessagesResponse, BccApiError>({
     queryKey: [...QUEUED_MESSAGES_QUERY_KEY_ROOT, page, perPage],
-    queryFn: ({ signal }) => listQueuedMessages({ page, perPage }, signal),
+    queryFn: ({ signal, queryKey }) =>
+      readOrForget(queryClient, queryKey, () => listQueuedMessages({ page, perPage }, signal)),
     enabled,
     staleTime: 10_000,
   });

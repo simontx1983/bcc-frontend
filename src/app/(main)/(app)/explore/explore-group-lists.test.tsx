@@ -2,7 +2,8 @@
  * Explore holds every group BCC creates (the owner, 2026-12-18): Chain
  * Halls is its first tab and what /explore opens on; Validators moved to
  * /explore/validators; Validators Communities lists the delegator groups;
- * NFT Collections has a Groups view of the holder groups.
+ * NFT Collections (/explore/creators) lists the collections, one page each
+ * (the owner, 2026-12-23: two lists became one).
  *
  * Each group tab has the Communities look (a name search, the chain, the
  * list's description and count, the community cards, the pager) under
@@ -21,7 +22,7 @@ import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 const session = vi.hoisted(() => ({ value: null as null | { bccToken: string } }));
 const nav = vi.hoisted(() => ({ redirect: vi.fn(), notFound: vi.fn(), pathname: "/explore" }));
 const discovery = vi.hoisted(() => ({ fn: vi.fn() }));
-const halls = vi.hoisted(() => ({ fn: vi.fn() }));
+const halls = vi.hoisted(() => ({ fn: vi.fn(), chains: vi.fn() }));
 
 vi.mock("next-auth", () => ({ getServerSession: async () => session.value }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
@@ -54,6 +55,7 @@ vi.mock("@/components/communities/CommunityCardGrid", () => ({
 vi.mock("@/components/communities/HallsTabPanel", () => ({
   HallsTabPanel: ({ chain }: { chain: string | null }) => <section data-testid="hall-results" data-chain={chain ?? ""}>Hall results</section>,
   loadHalls: (...args: unknown[]) => halls.fn(...args),
+  loadHallChains: () => halls.chains(),
 }));
 vi.mock("@/components/layout/RouteRail", () => ({
   RouteRail: ({ kicker, label }: { kicker: string; label: string }) => <p data-testid="rail">{`${kicker} | ${label}`}</p>,
@@ -80,14 +82,15 @@ vi.mock("@/components/ui/FocusOnClickLink", () => ({
 
 const halls$ = await import("./page");
 const delegators$ = await import("./validator-communities/page");
-const holders$ = await import("./creators/groups/page");
+const holders$ = await import("./creators/page");
+const movedHolders$ = await import("./creators/groups/page");
 const { EXPLORE_TABS } = await import("./explore-tabs");
 
 type Params = Record<string, string | string[]>;
 const PAGES = {
   "/explore": halls$.default,
   "/explore/validator-communities": delegators$.default,
-  "/explore/creators/groups": holders$.default,
+  "/explore/creators": holders$.default,
 } as const;
 
 function listPage(page: number, total: number, totalPages = 1, count = 0) {
@@ -103,6 +106,8 @@ beforeEach(() => {
   nav.notFound.mockReset();
   discovery.fn.mockReset();
   discovery.fn.mockResolvedValue(listPage(1, 0));
+  halls.chains.mockReset();
+  halls.chains.mockResolvedValue([]);
   halls.fn.mockReset();
   halls.fn.mockResolvedValue({ result: { items: [], pagination: { page: 1, page_size: 24, total: 12, total_pages: 1 } }, fetchError: null });
 });
@@ -131,8 +136,7 @@ describe("Explore's tabs", () => {
   it.each<[keyof typeof PAGES, string]>([
     ["/explore", "Chain Halls"],
     ["/explore/validator-communities", "Validators Communities"],
-    // The Groups view is NFT Collections' own.
-    ["/explore/creators/groups", "NFT Collections"],
+    ["/explore/creators", "NFT Collections"],
   ])("%s marks %s, under Explore's header", async (path, tab) => {
     await show(path);
     expect(within(tabsNav()).getByRole("link", { current: "page" })).toHaveTextContent(tab);
@@ -157,6 +161,35 @@ describe("Chain Halls (/explore)", () => {
     cleanup();
     await show("/explore", { hall_chain: "unknown-chain" });
     expect(screen.getByRole("option", { name: "Unknown chain" })).toHaveAttribute("value", "unknown-chain");
+  });
+
+  const chainChoices = () =>
+    within(screen.getByRole("combobox", { name: "CHAIN" }))
+      .getAllByRole("option")
+      .map((option) => [option.getAttribute("value"), option.textContent]);
+
+  it("offers every chain that has a Hall, by name", async () => {
+    halls.chains.mockResolvedValue(["thorchain", "bsc", "cryptoorgchain", "akash", "newchain"]);
+    await show("/explore", { hall_chain: "akash" });
+    expect(chainChoices()).toEqual([
+      ["", "All chains"],
+      ["akash", "Akash"],
+      ["bsc", "BNB Smart Chain"],
+      ["cryptoorgchain", "Cronos POS"],
+      ["newchain", "NEWCHAIN"],
+      ["thorchain", "THORChain"],
+    ]);
+    expect(screen.getByRole("combobox", { name: "CHAIN" })).toHaveValue("akash");
+  });
+
+  it("falls back to the short list when the Halls' chains can't be read; the other lists never ask", async () => {
+    await show("/explore");
+    expect(chainChoices()).toContainEqual(["cosmos", "Cosmos Hub"]);
+    cleanup();
+    halls.chains.mockClear();
+    await show("/explore/creators");
+    expect(halls.chains).not.toHaveBeenCalled();
+    expect(chainChoices()).toContainEqual(["cosmos", "Cosmos Hub"]);
   });
 
   it("says what a Hall is, with the primary-Hall hint, and counts them", async () => {
@@ -263,16 +296,22 @@ describe.each([
     lede: "Groups a validator opens for the people who delegate to it. You join once your delegation is verified on chain.",
     emptyTitle: "No validator has opened a delegator group.",
     chainTitle: "No delegator groups on Cosmos Hub.",
+    count: (n: number) => (n === 1 ? "1 COMMUNITY" : `${n} COMMUNITIES`),
+    results: "Community results",
+    searchTitle: "No communities match your search.",
   },
   {
-    path: "/explore/creators/groups" as const,
+    path: "/explore/creators" as const,
     kind: "nft",
-    title: "NFT holder groups",
-    lede: "Holder groups for NFT collections. You join by holding the collection's NFTs, checked on chain.",
-    emptyTitle: "No NFT-gated groups.",
-    chainTitle: "No NFT-gated groups on Cosmos Hub.",
+    title: "NFT Collections",
+    lede: "One page for each NFT collection. If you own one of its NFTs, you can join its community.",
+    emptyTitle: "No NFT collections yet.",
+    chainTitle: "No NFT collections on Cosmos Hub.",
+    count: (n: number) => (n === 1 ? "1 COLLECTION" : `${n} COLLECTIONS`),
+    results: "NFT collection results",
+    searchTitle: "No NFT collections match your search.",
   },
-])("$title ($path)", ({ path, kind, title, lede, emptyTitle, chainTitle }) => {
+])("$title ($path)", ({ path, kind, title, lede, emptyTitle, chainTitle, count, results, searchTitle }) => {
   it(`reads GET /groups?kind=${kind}, with the chain and the page, and drops a chain the picker doesn't know`, async () => {
     discovery.fn.mockResolvedValue(listPage(2, 30, 2, 6));
     await show(path, { chain: "cosmos", page: "2" });
@@ -288,12 +327,19 @@ describe.each([
     discovery.fn.mockResolvedValue(listPage(2, 60, 3, 24));
     const { container } = await show(path, { chain: "cosmos", page: "2" });
     expect(screen.getByText(lede)).toBeInTheDocument();
-    expect(screen.getByText("60 COMMUNITIES")).toBeInTheDocument();
+    expect(screen.getByText(count(60))).toBeInTheDocument();
     expect(screen.getByText("24 cards")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: results })).toBeInTheDocument();
     expect(container.querySelector(`form[action="${path}"]`)).not.toBeNull();
     const pager = screen.getByRole("navigation", { name: "Pagination" });
     expect(within(pager).getByRole("link", { name: "← PREV" })).toHaveAttribute("href", `${path}?chain=cosmos`);
     expect(within(pager).getByRole("link", { name: "NEXT →" })).toHaveAttribute("href", `${path}?chain=cosmos&page=3`);
+  });
+
+  it("counts one as one", async () => {
+    discovery.fn.mockResolvedValue(listPage(1, 1, 1, 1));
+    await show(path);
+    expect(screen.getByText(count(1))).toBeInTheDocument();
   });
 
   it("a page past the end is a 404; a failed read there is not", async () => {
@@ -318,11 +364,11 @@ describe.each([
     await show(path, { q: "lion" });
     expect(discovery.fn).not.toHaveBeenCalled();
     expect(searchProps()).toEqual({ q: "lion", path, chain: null, mineOnly: false, page: 1, kind, hallsListing: false });
-    expect(within(screen.getByTestId("search-empty")).getByRole("heading", { name: "No communities match your search." })).toBeInTheDocument();
+    expect(within(screen.getByTestId("search-empty")).getByRole("heading", { name: searchTitle })).toBeInTheDocument();
   });
 
   it("has its own title and canonical", async () => {
-    const metadata = await (path === "/explore/creators/groups" ? holders$ : delegators$).generateMetadata();
+    const metadata = await (path === "/explore/creators" ? holders$ : delegators$).generateMetadata();
     expect(metadata.title).toEqual({ default: title, template: SITE_TITLE_TEMPLATE });
     expect(metadata.alternates?.canonical).toBe(path);
   });
@@ -342,28 +388,15 @@ describe("Validators Communities' empty state", () => {
   });
 });
 
-describe("NFT Collections' two views", () => {
-  it("the Groups view marks Groups, and links back to Collections", async () => {
-    await show("/explore/creators/groups");
-    const views = screen.getByRole("navigation", { name: "NFT Collections views" });
-    const links = within(views).getAllByRole("link");
-    expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
-      ["COLLECTIONS", "/explore/creators", null],
-      ["GROUPS", "/explore/creators/groups", "page"],
-    ]);
-    // The compact chip, with a 44px tap area.
-    for (const link of links) {
-      expect(link.className).toContain("min-h-[36px]");
-      expect(link.className).toContain("before:h-11");
-    }
-    expect(within(views).getByRole("group", { name: "VIEW" })).toBeInTheDocument();
-  });
-
-  it("only NFT Collections has them", async () => {
-    await show("/explore");
-    expect(screen.queryByRole("navigation", { name: "NFT Collections views" })).toBeNull();
-    cleanup();
-    await show("/explore/validator-communities");
-    expect(screen.queryByRole("navigation", { name: "NFT Collections views" })).toBeNull();
+describe("the holder groups' old list, /explore/creators/groups", () => {
+  it.each<[Params, string]>([
+    [{}, "/explore/creators"],
+    [{ chain: "cosmos", q: "lion", page: "3" }, "/explore/creators?chain=cosmos&q=lion&page=3"],
+    // Read as the list reads them: a chain it doesn't know, a stray key and page 1 are dropped.
+    [{ chain: "not-a-chain", utm_source: "x", page: "1" }, "/explore/creators"],
+  ])("%j goes to %s, reading nothing", async (params, to) => {
+    await expect(movedHolders$.default({ searchParams: Promise.resolve(params) })).rejects.toThrow("NEXT_REDIRECT");
+    expect(nav.redirect).toHaveBeenCalledWith(to);
+    expect(discovery.fn).not.toHaveBeenCalled();
   });
 });

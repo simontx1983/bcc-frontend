@@ -18,6 +18,7 @@
 
 import Link from "next/link";
 
+import { formatRelativeUTC } from "@/components/disputes/caseFileFormat";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { safeUrlTransform } from "@/components/blog/markdown/url-allowlist";
 import { useMyDisputes } from "@/hooks/useDisputes";
@@ -242,28 +243,4 @@ function MyDisputesEmpty() {
       />
     </div>
   );
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// formatRelativeUTC — local copy of the case-file helper (see
-// caseFileFormat.ts). Stable in SSR (UTC) and tiny enough that
-// importing from the case-file module would just couple two surfaces
-// that don't otherwise depend on each other.
-// ─────────────────────────────────────────────────────────────────────
-
-function formatRelativeUTC(iso: string): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "—";
-  const diffSec = Math.floor((Date.now() - t) / 1000);
-  if (diffSec < 60) return "JUST NOW";
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}M AGO`;
-  if (diffSec < 86_400) return `${Math.floor(diffSec / 3600)}H AGO`;
-  if (diffSec < 86_400 * 30) return `${Math.floor(diffSec / 86_400)}D AGO`;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "2-digit",
-    timeZone: "UTC",
-  })
-    .format(new Date(t))
-    .toUpperCase();
 }

@@ -16,8 +16,8 @@ export const EXPLORE_SECTION = {
  * Explore's tabs, each its own route (Site Structure A). Explore holds the
  * pages and every group BCC creates (the owner, 2026-12-18), in his order:
  * Chain Halls is the front door, so it owns the bare /explore; Validators
- * moved to /explore/validators. NFT Collections has two views, Collections
- * and Groups (explore-group-lists.ts). No counts yet: /cards sends no
+ * moved to /explore/validators. NFT Collections is one list, a page per
+ * collection (explore-group-lists.ts). No counts yet: /cards sends no
  * `total` (a backend row).
  */
 export const EXPLORE_TABS: readonly SectionTab[] = [

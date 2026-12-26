@@ -180,7 +180,7 @@ const PANELS: PanelCase[] = [
     ui: <DisputesPanel handle="ada" />,
     setFailed: (c) => (state.userDisputes = failed(c, "userDisputes")),
     setEmpty: () =>
-      (state.userDisputes = ok({ hidden: false, items: [] }, "userDisputes")),
+      (state.userDisputes = ok({ hidden: false, items: [], pagination: { page: 1, per_page: 20, total: 0, total_pages: 0 } }, "userDisputes")),
     message: /disputes are temporarily unavailable/i,
     emptyCopy: /no disputes opened/i,
   },
@@ -200,7 +200,7 @@ const PANELS: PanelCase[] = [
     ui: <ReviewsPanel handle="ada" />,
     setFailed: (c) => (state.userReviews = failed(c, "userReviews")),
     setEmpty: () =>
-      (state.userReviews = ok({ hidden: false, items: [] }, "userReviews")),
+      (state.userReviews = ok({ hidden: false, items: [], pagination: { page: 1, per_page: 20, total: 0, total_pages: 0 } }, "userReviews")),
     message: /reviews are temporarily unavailable|couldn't load reviews/i,
     emptyCopy: /no reviews/i,
   },

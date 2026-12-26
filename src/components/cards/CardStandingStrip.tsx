@@ -128,8 +128,8 @@ function resolveTierFact(card: Card): StandingRow | null {
  * stat in the grid now, and saying "Private" in a stat cell and again in
  * the strip is the same duplication that got the old signals strip
  * deleted. What survives is the holding requirement, because it's the
- * one gate the access word can't express — "Public" and "Requires 1 NFT"
- * are both true of a holder group at the same time.
+ * one gate the access word can't express: an NFT collection is joined by
+ * owning, "Own 1 NFT to join".
  */
 function resolveBarrier(card: Card): StandingRow | null {
   const dossier = card.community_dossier;

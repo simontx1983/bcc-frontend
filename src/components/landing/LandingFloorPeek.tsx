@@ -21,27 +21,16 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { FlameIcon, ReplyIcon } from "@/components/feed/actionIcons";
-import { deriveBodySummary, readString } from "@/components/feed/postBody";
+import { postPreviewText } from "@/components/feed/postBody";
 import { RankChip } from "@/components/profile/RankChip";
 import { useHotFeedPeek, type HotFeedPeekSeed } from "@/hooks/useFeed";
 import { formatRelativeTime } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
 
-function peekBodyText(item: FeedItem): string {
-  const summary = deriveBodySummary(item);
-  if (summary !== "") return summary;
-  return (
-    readString(item.body, "text") ??
-    readString(item.body, "excerpt") ??
-    readString(item.body, "caption") ??
-    ""
-  );
-}
-
 function PeekCard({ item }: { item: FeedItem }) {
   const name = item.author.display_name ?? item.author.handle;
   const initial = name.trim().charAt(0).toUpperCase() || "?";
-  const body = peekBodyText(item);
+  const body = postPreviewText(item);
   const stokeCount = item.reactions.stoke_count ?? 0;
 
   return (

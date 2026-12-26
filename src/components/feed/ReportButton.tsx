@@ -11,8 +11,7 @@
  *
  * Clicking the menu's "Report" item opens a modal with a reason picker
  * + optional comment + submit. After a successful submit (or "existing"
- * idempotent reply) the modal shows a thank-you state for ~1.4s then
- * auto-closes.
+ * idempotent reply) the modal shows a thank-you until the reader closes it.
  *
  * Permissions: caller hides the menu item when
  * `permissions.can_report.allowed === false`. Server is the source of
@@ -24,10 +23,13 @@
  * keeps its own panel surface, padding and CLOSE control unchanged.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { ReportThanks } from "@/components/feed/ReportThanks";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Dialog } from "@/components/ui/Dialog";
+import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 import { useReportContent } from "@/hooks/useReportContent";
 import { humanizeCode } from "@/lib/api/errors";
 import {
@@ -118,13 +120,6 @@ export function ReportModal({
     },
   });
 
-  // Auto-close after the thank-you state.
-  useEffect(() => {
-    if (submittedState === null) return;
-    const t = window.setTimeout(onClose, 1_400);
-    return () => window.clearTimeout(t);
-  }, [submittedState, onClose]);
-
   const reasonSpec = reason !== null ? REASONS.find((r) => r.code === reason) : null;
   const commentRequired = reasonSpec?.requiresComment === true;
   const trimmedComment = comment.trim();
@@ -135,6 +130,14 @@ export function ReportModal({
     !mutation.isPending &&
     submittedState === null &&
     (!commentRequired || trimmedComment !== "");
+
+  const { requestClose, question } = useDiscardGuard({
+    title: "Discard this report?",
+    // Once it is sent there is nothing left to lose.
+    hasText: submittedState === null && trimmedComment !== "",
+    sending: mutation.isPending,
+    onClose,
+  });
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -158,21 +161,14 @@ export function ReportModal({
     // spilling off-screen.
     <Dialog
       title={`Report this ${subjectLabel}`}
-      onClose={onClose}
+      onClose={requestClose}
       center
       bare
       backdropClassName="bg-ink/70"
       panelClassName="bcc-panel flex max-h-[90vh] max-w-md flex-col overflow-y-auto p-4 sm:p-6"
     >
       {submittedState !== null ? (
-        <div className="flex flex-col items-center gap-2 py-4 text-center">
-          <h2 className="bcc-stencil text-2xl text-bcc-text">Thank you.</h2>
-          <p className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text-secondary">
-            {submittedState === "existing"
-              ? "ALREADY REPORTED"
-              : "REPORT SUBMITTED"}
-          </p>
-        </div>
+        <ReportThanks status={submittedState} onClose={onClose} />
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <header className="flex items-baseline justify-between gap-3">
@@ -181,8 +177,9 @@ export function ReportModal({
             </h2>
             <button
               type="button"
-              onClick={onClose}
-              className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text"
+              onClick={requestClose}
+              disabled={mutation.isPending}
+              className={`bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary hover:text-bcc-text disabled:cursor-not-allowed disabled:opacity-50 ${HIT_AREA_44}`}
             >
               CLOSE
             </button>
@@ -261,7 +258,8 @@ export function ReportModal({
           <div className="flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
+              disabled={mutation.isPending}
               className={BUTTON_ROLE.quiet}
             >
               CANCEL
@@ -277,6 +275,7 @@ export function ReportModal({
           </div>
       </form>
     )}
+      {question}
     </Dialog>
   );
 }

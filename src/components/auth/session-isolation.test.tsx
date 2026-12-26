@@ -31,6 +31,10 @@ const sessionState = vi.hoisted(() => ({
 }));
 
 const routerRefresh = vi.fn();
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }));
@@ -224,6 +228,8 @@ describe("a viewer change arriving from another tab", () => {
     await waitFor(() => {
       expect(qc.getQueryData(A_PROFILE)).toBeUndefined();
     });
+    // Home keeps its lists for ten minutes; a switch ends that at once.
+    expect(qc.getQueryData(A_FEED)).toBeUndefined();
     expect(signOut).not.toHaveBeenCalled();
   });
 

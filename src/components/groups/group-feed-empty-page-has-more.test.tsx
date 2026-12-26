@@ -196,6 +196,17 @@ describe("a group wall whose pages came back empty while more exist", () => {
     expect(fetchNextPage).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["nft", "No public posts yet.", "Posts here are for members, unless they’re shared with everyone."],
+    ["user", "Quiet inside", "Members will write the first chapter here."],
+    ["hall", "Quiet inside", "Members will write the first chapter here."],
+  ])("an empty %s wall in a visitor's words", (type, title, body) => {
+    state.groupFeed = feed({ pages: 1, hasNextPage: false });
+    render(tree(type, false));
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByText(body)).toBeInTheDocument();
+  });
+
   it("the ordinary Load more under the rows keeps its place, name and focus while it fetches", () => {
     state.groupFeed = feed({ pages: 1, hasNextPage: true, rows: [{ id: "post_1" }] });
     const view = render(tree());

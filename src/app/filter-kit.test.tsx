@@ -209,12 +209,6 @@ describe("the group lists take the kit (/communities and Explore's group tabs)",
     expect(picker).not.toMatch(CREAM);
   });
 
-  it("NFT Collections' views use the shared chip look", () => {
-    const views = read("src/app/(main)/(app)/explore/NftCollectionsViews.tsx");
-    expect(views).toContain("className={`${HIT_AREA_44} inline-flex min-h-[36px] items-center ${filterChipClass(active)}`}");
-    expect(views).not.toMatch(CREAM);
-  });
-
   it("uses the shared panel, a labelled chain select and the common search input", () => {
     expect(picker).toContain('<DirectoryFilterPanel label="Community filters">');
     expect(picker.match(/className=\{FILTER_SELECT_CLASS\}/g)).toHaveLength(1);

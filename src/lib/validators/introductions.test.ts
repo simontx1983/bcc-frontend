@@ -9,7 +9,7 @@ const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_
 );
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
-const { STAKING_CHAIN_SLUGS } = await import("@/lib/staking/chain-pages");
+const { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS } = await import("@/lib/staking/chain-pages");
 const { META_DESCRIPTION_MAX } = await import("@/lib/seo/meta-description");
 
 const entry = (path: string) => {
@@ -24,6 +24,7 @@ const CROSNEST = "/v/crosnest-cosmos-ujp9wv";
 const ALLNODES = "/v/allnodes-cosmos-3vp77d";
 const KEPLR = "/v/keplr-osmosis-khr3rs";
 const FIGMENT = "/v/figment-cryptoorgchain-4sr32t";
+const COSMOS_SPACES = "/v/cosmos-spaces-☮️💜⚛️-osmosis-2gvyaa";
 
 interface Over {
   signals?: Record<string, unknown> | null;
@@ -54,10 +55,27 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has twenty entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(20);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(20);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(20);
+  it("has forty entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(40);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(40);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(40);
+  });
+
+  it("shows the day each text's facts were read, also on the text that replaces one", () => {
+    const shown = (path: string, status: string) => validatorIntroduction(card(path, { signals: { status } }))?.byline;
+    const on = (day: string) =>
+      `Written by Blue Collar Crypto from public records, ${day}. The operator didn't write or check it.`;
+    for (const status of ["active", "inactive"]) {
+      expect(ENTRIES.map((e) => shown(e.path, status))).toEqual([
+        ...Array<string>(20).fill(on("16 December 2026")),
+        ...Array<string>(20).fill(on("25 December 2026")),
+      ]);
+    }
+  });
+
+  it("says nothing twice: no two pages share a paragraph, a record sentence apart", () => {
+    const paragraphs = ENTRIES.flatMap((e) => e.paragraphs.map((p) => p.text));
+    expect(new Set(paragraphs).size).toBe(paragraphs.length);
   });
 
   it.each(ENTRIES.map((e) => [e.path, e] as const))("%s is the page of its operator address", (path, e) => {
@@ -153,7 +171,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on six pages only, and never in the replacement text", () => {
+  it("says something about the record on fifteen pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -162,12 +180,29 @@ describe("what depends on a figure", () => {
       "POSTHUMAN",
       "Lavender.Five Nodes",
       "The_Cybernetics",
+      "Blockdaemon",
+      "Binance Node",
+      "SG-1",
+      "OKXEarn",
+      "Informal Systems",
+      "Everstake",
+      "Binance Staking",
+      "Imperator.co",
+      "Allnodes",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
       const stopped = validatorIntroduction(card(e.path, { signals: { status: "inactive" } }));
       expect(stopped?.paragraphs.join(" ")).not.toContain("chain's record shows");
     }
+  });
+
+  it("gives the same lowest Osmosis commission as the staking page, with the day it was read", () => {
+    const [intro, guide] = [entry(COSMOS_SPACES), STAKING_CHAIN_PAGES.osmosis].map((words) => JSON.stringify(words));
+    expect(intro).toContain("charged 10% commission on Osmosis when we checked on 25 December 2026");
+    expect(questions(COSMOS_SPACES)).toEqual(["Could Cosmos Spaces ever charge more than 10% on Osmosis?"]);
+    expect(guide).toContain("On 25 December 2026, the lowest Osmosis allowed was 10%");
+    expect(guide).not.toContain("at least 5%");
   });
 
   it("fills the served commission, and drops the answer without one", () => {

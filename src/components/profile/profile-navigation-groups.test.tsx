@@ -220,7 +220,7 @@ describe("the top level", () => {
     const labels = groupLabels();
     for (const gone of [
       "My Standing", "Supporters", "Vouches", "Reviews Received", "Reviews Written",
-      "Roster", "Photos", "Disputes", "Groups", "Blog", "Setup", "Watching",
+      "Roster", "Photos", "Disputes", "Groups", "Articles", "Setup", "Watching",
     ]) {
       expect(labels, `${gone} must live under a group, not beside them`).not.toContain(gone);
     }
@@ -264,9 +264,9 @@ describe("exact group contents, in order", () => {
     ]);
   });
 
-  it("Content — Blog then Photos", () => {
+  it("Content — Articles then Photos", () => {
     renderTabs({ isOwner: false, tab: "blog" });
-    expect(labelsIn(leafStrip()!)).toEqual(["BLOG", "PHOTOS"]);
+    expect(labelsIn(leafStrip()!)).toEqual(["ARTICLES", "PHOTOS"]);
   });
 
   it("the label GROUPS is gone from profile navigation", () => {
@@ -320,7 +320,7 @@ describe("defaults when a group is activated", () => {
     }
   });
 
-  it("Content opens on Blog", () => {
+  it("Content opens on Articles", () => {
     renderTabs({ isOwner: false, tab: "activity" });
     clickGroup("Content");
     expect(window.location.search).toContain("tab=blog");
@@ -365,7 +365,7 @@ const URL_MAP: ReadonlyArray<[string, string, string, string]> = [
   ["Watching",         "following",     "Network",    "panel-watching"],
   ["Communities",      "groups",        "Network",    "panel-groups"],
   ["Activity",         "activity",      "Activity",   "panel-activity"],
-  ["Blog",             "blog",          "Content",    "lazy-panel"],
+  ["Articles",         "blog",          "Content",    "lazy-panel"],
   ["Photos",           "photos",        "Content",    "panel-photos"],
 ];
 

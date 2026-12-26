@@ -38,14 +38,21 @@
  * Reactivity: reads the post back through `useFeedItem` (seeded by the
  * `item` passed in) so the in-frame Stoke rail is live and stays in sync
  * with the feed row and the detail view — the same cache all three share.
+ *
+ * A comment that is written but not sent goes with the viewer, so every way
+ * out (Escape, a click beside it, ✕) asks first. A comment being sent has
+ * already left the box and doesn't hold the viewer open.
  */
 
 import Image from "next/image";
+import { useRef, useState } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 import { isWpMediaUrl } from "@/lib/media";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { CommentDrawer } from "@/components/feed/CommentDrawer";
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { readString } from "@/components/feed/postBody";
 import { useFeedItem } from "@/hooks/useFeed";
@@ -78,11 +85,29 @@ export function Lightbox({
   // Same jump-to-composer behavior on both surfaces — there's only ever
   // one CommentDrawer mount, CSS just repositions it (see doc comment).
   // Under reduced motion it jumps instead of gliding (F-426).
+  //
+  // Looked up inside this viewer only: opened from the post's own page, that
+  // page has a comment field with the same id, and it comes first in the
+  // document.
+  const commentsRef = useRef<HTMLDivElement>(null);
   const scrollToComments = () => {
-    const el = document.getElementById(`comment-${item.id}`);
-    el?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
-    (el as HTMLTextAreaElement | null)?.focus();
+    const field = commentsRef.current?.querySelector("textarea");
+    field?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+    field?.focus();
   };
+
+  const [hasDraft, setHasDraft] = useState(false);
+  const discardedRef = useRef(false);
+  const { requestClose, question } = useDiscardGuard({
+    title: "Discard this comment?",
+    body: "What you've written and any photo or GIF you attached will be lost.",
+    hasText: hasDraft,
+    sending: false,
+    onClose: () => {
+      discardedRef.current = true;
+      onClose();
+    },
+  });
 
   return (
     <Dialog
@@ -91,7 +116,7 @@ export function Lightbox({
       center
       mobileSheet
       backdropClassName="bg-ink/90 backdrop-blur-md"
-      onClose={onClose}
+      onClose={requestClose}
       panelClassName="flex h-[100dvh] w-full max-w-none flex-col overflow-y-auto rounded-none md:h-[92vh] md:max-h-none md:max-w-6xl md:flex-row md:overflow-hidden md:rounded-2xl"
     >
       {/* ── Image pane ─────────────────────────────────────────────── */}
@@ -100,14 +125,16 @@ export function Lightbox({
             user has scrolled up into the comments sheet; absolute (desktop)
             matches the pre-existing pane-relative placement, unchanged
             there since desktop never scrolls the image out of view. */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="fixed right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink/60 text-lg text-paper backdrop-blur-sm transition-colors hover:bg-ink md:absolute"
-        >
-          ✕
-        </button>
+        <div className="fixed right-3 top-3 z-10 md:absolute">
+          <button
+            type="button"
+            onClick={requestClose}
+            aria-label="Close"
+            className={`${HIT_AREA_44} inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink/60 text-lg text-paper backdrop-blur-sm transition-colors hover:bg-ink`}
+          >
+            ✕
+          </button>
+        </div>
 
         {isWpMediaUrl(src) ? (
           <Image
@@ -185,10 +212,11 @@ export function Lightbox({
             Mobile: natural flow — the outer dialog panel is the one
             scroll container. CommentDrawer owns its own loading skeleton
             so the image never waits on the thread. */}
-        <div className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
-          <CommentDrawer feedId={item.id} isOpen topDivider={false} />
+        <div ref={commentsRef} className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
+          <CommentDrawer feedId={item.id} isOpen topDivider={false} onDraftChange={setHasDraft} discardedRef={discardedRef} />
         </div>
       </div>
+      {question}
     </Dialog>
   );
 }

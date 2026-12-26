@@ -34,8 +34,7 @@
  * Active = exact pathname match, so `/explore` is not also active on
  * `/explore/projects`. Tabs keyed by a query (Communities ▸ All · My
  * communities, `/communities?mine=1`) can't be told apart by pathname, so
- * their page passes `current`: the href of the tab it is showing. So does
- * a page under a tab (NFT Collections ▸ Groups, /explore/creators/groups).
+ * their page passes `current`: the href of the tab it is showing.
  */
 
 import type { Route } from "next";
@@ -120,10 +119,12 @@ function SectionTabsMenu({
   const currentTab = tabs.find((tab) => tab.href === activeHref);
 
   // A link takes Enter by itself; Space, which a menu item also takes,
-  // would scroll the page instead.
+  // would scroll the page instead. Not while it is still down from opening
+  // the menu.
   function onItemKeyDown(e: KeyboardEvent<HTMLAnchorElement>) {
     if (e.key === " ") {
       e.preventDefault();
+      if (e.repeat) return;
       e.currentTarget.click();
     }
   }

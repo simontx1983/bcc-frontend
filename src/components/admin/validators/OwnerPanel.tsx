@@ -56,12 +56,14 @@ import { formatAbsoluteDateTime } from "@/lib/format";
 export const OWNER_COPY = {
   conflictNote: "A page with a proof-verified claim can't be changed here.",
   revokeHeading: "Revoke",
-  revokeIntro: "Removes this owner from the page.",
+  revokeIntro:
+    "Removes this owner from the page. The history says “revoked” and shows your reason.",
   reasonRequired: "Pick a reason.",
   noReasons: "The server sent no revoke reasons, so this owner can't be revoked here.",
   revoked: "Owner revoked.",
   cancelHeading: "Cancel this link",
-  cancelIntro: "Removes this staff-approved owner link.",
+  cancelIntro:
+    "For a link made by mistake. This removes the owner too, but the history says “cancelled”.",
   cancelled: "Link cancelled.",
   rejected: "The server didn't accept this. Check it and try again.",
 } as const;
@@ -86,6 +88,9 @@ export interface OwnerPanelProps {
 
 export function OwnerPanel({ data, onNotice }: OwnerPanelProps) {
   const pageId = data.page.page_id;
+  // With the chain: one operator can have pages of the same name on several.
+  const chain = data.page.chain.name.trim();
+  const pageName = chain === "" ? data.page.title : `${data.page.title} (${chain})`;
   const owner = data.owner;
   const headingId = useId();
 
@@ -93,11 +98,12 @@ export function OwnerPanel({ data, onNotice }: OwnerPanelProps) {
   if (data.conflict_users.length > 0) {
     body = <ConflictState data={data} />;
   } else if (owner === null) {
-    body = <LinkOwnerForm pageId={pageId} onNotice={onNotice} />;
+    body = <LinkOwnerForm pageId={pageId} pageName={pageName} onNotice={onNotice} />;
   } else if (staffMayAct(owner)) {
     body = (
       <StaffOwnerState
         pageId={pageId}
+        pageName={pageName}
         owner={owner}
         reasons={data.revoke_reasons}
         onNotice={onNotice}
@@ -173,12 +179,13 @@ function ConflictState({ data }: { data: AdminValidatorPageRelationships }) {
 
 interface StaffOwnerStateProps {
   pageId: number;
+  pageName: string;
   owner: AdminValidatorPageOwner;
   reasons: AdminValidatorRevokeReason[];
   onNotice: (notice: OwnerPanelNotice | null) => void;
 }
 
-function StaffOwnerState({ pageId, owner, reasons, onNotice }: StaffOwnerStateProps) {
+function StaffOwnerState({ pageId, pageName, owner, reasons, onNotice }: StaffOwnerStateProps) {
   const { outcome, copyRef } = useEvidenceRefCopy<"owner">();
   const note = owner.evidence_note ?? "";
   const ref = owner.evidence_ref ?? "";
@@ -222,13 +229,21 @@ function StaffOwnerState({ pageId, owner, reasons, onNotice }: StaffOwnerStatePr
             : "Couldn't copy the evidence reference."}
       </p>
 
-      <RevokeOwner pageId={pageId} owner={owner} reasons={reasons} onNotice={onNotice} />
-      {owner.cancellable === true && <CancelLink pageId={pageId} owner={owner} onNotice={onNotice} />}
+      <RevokeOwner
+        pageId={pageId}
+        pageName={pageName}
+        owner={owner}
+        reasons={reasons}
+        onNotice={onNotice}
+      />
+      {owner.cancellable === true && (
+        <CancelLink pageId={pageId} pageName={pageName} owner={owner} onNotice={onNotice} />
+      )}
     </div>
   );
 }
 
-function RevokeOwner({ pageId, owner, reasons, onNotice }: StaffOwnerStateProps) {
+function RevokeOwner({ pageId, pageName, owner, reasons, onNotice }: StaffOwnerStateProps) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<{ reason?: string | undefined; note?: string | undefined }>({});
@@ -329,7 +344,7 @@ function RevokeOwner({ pageId, owner, reasons, onNotice }: StaffOwnerStateProps)
           pageId={pageId}
           action="revoke_owner"
           targetUserId={owner.user.user_id}
-          title="Revoke owner"
+          title={`Revoke @${owner.user.handle} as the owner of ${pageName}`}
           write={{
             isPending: revoke.isPending,
             reset: revoke.reset,
@@ -365,6 +380,7 @@ function RevokeOwner({ pageId, owner, reasons, onNotice }: StaffOwnerStateProps)
 
 function CancelLink({
   pageId,
+  pageName,
   owner,
   onNotice,
 }: Omit<StaffOwnerStateProps, "reasons">) {
@@ -421,7 +437,7 @@ function CancelLink({
           pageId={pageId}
           action="cancel_link"
           targetUserId={owner.user.user_id}
-          title="Cancel this link"
+          title={`Cancel the link of @${owner.user.handle} to ${pageName}`}
           write={{
             isPending: cancel.isPending,
             reset: cancel.reset,

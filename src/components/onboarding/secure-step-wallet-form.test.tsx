@@ -17,10 +17,19 @@ vi.mock("next-auth/react", () => ({
   getSession: vi.fn(),
 }));
 
-const h = vi.hoisted(() => ({ request: vi.fn(), verify: vi.fn() }));
+const h = vi.hoisted(() => ({
+  request: vi.fn(),
+  verify: vi.fn(),
+  refetch: vi.fn(),
+  requestError: null as unknown,
+}));
 vi.mock("@/hooks/useRecoveryEmail", () => ({
-  useRequestRecoveryEmail: () => ({
-    mutate: h.request, isPending: false, error: null, reset: vi.fn(),
+  useRequestRecoveryEmail: (o: { onError?: (e: unknown) => void }) => ({
+    mutate: (vars: unknown) => {
+      h.request(vars);
+      if (h.requestError !== null) o.onError?.(h.requestError);
+    },
+    isPending: false, error: null, reset: vi.fn(),
   }),
   useVerifyRecoveryEmail: () => ({ mutate: h.verify, isPending: false, reset: vi.fn() }),
 }));
@@ -28,7 +37,7 @@ vi.mock("@/hooks/useWallets", () => ({
   MY_WALLETS_QUERY_KEY: ["me", "wallets"],
   useMyWallets: () => ({
     isPending: false,
-    refetch: vi.fn(),
+    refetch: h.refetch,
     data: {
       items: [
         {
@@ -55,6 +64,7 @@ vi.mock("@/hooks/useWallets", () => ({
   }),
 }));
 
+const { BccApiError } = await import("@/lib/api/types");
 const { SecureAccountStep } = await import("@/components/onboarding/SecureAccountStep");
 
 beforeAll(() => {
@@ -67,6 +77,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.requestError = null;
+  h.refetch.mockResolvedValue({ data: undefined });
   window.sessionStorage.clear();
   window.localStorage.clear();
   render(
@@ -104,5 +116,19 @@ describe("a wallet member with no email", () => {
     expect(h.request).toHaveBeenCalledWith(
       expect.objectContaining({ chainSlug: "ethereum", email: "me@example.com" }),
     );
+  });
+
+  // E-249: added in another tab. The step reads the account again, and then
+  // shows "Recovery email confirmed" and Continue (secure-account-step.test).
+  it.each([
+    ["the account has an email already", "bcc_recovery_email_exists", 1],
+    ["another account has the address", "bcc_conflict", 0],
+  ])("%s (%s): the account is read again %i time(s)", (_label, code, reads) => {
+    h.requestError = new BccApiError(code, "raw", 409, null);
+    fireEvent.change(screen.getByLabelText("Recovery email"), {
+      target: { value: "me@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    expect(h.refetch).toHaveBeenCalledTimes(reads);
   });
 });

@@ -11,6 +11,11 @@ import { cleanup, fireEvent, render as rtlRender, screen } from "@testing-librar
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -99,7 +104,7 @@ const sent = (name: string) => capture.mock.calls.filter((c) => c[0] === name).m
 describe("ClaimFlow analytics", () => {
   it("sends claim_started then claim_completed, each with { chain } only", async () => {
     await runToSign();
-    await screen.findByText(/is yours\./);
+    await screen.findByText(/is claimed\./);
 
     expect(sent("claim_started")).toEqual([{ chain: "cosmos" }]);
     expect(sent("claim_completed")).toEqual([{ chain: "cosmos" }]);

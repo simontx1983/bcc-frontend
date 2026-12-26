@@ -8,7 +8,7 @@
  * Two registers, dispatched on `collection_stats`:
  *   - NFT holder groups → "COLLECTION" header + token-standard chip,
  *     holders and supply rows over the server's `*_display` strings (§A2,
- *     verbatim), a "Requires N NFT" footer, and an external marketplace
+ *     verbatim), an "Own N NFT to join" footer, and an external marketplace
  *     link. Never price or market data: no floor, volume, listings or
  *     royalty (collection-facts.ts; BCC never puts price forward).
  *   - Halls / plain groups → "THE FLOOR" header with Members /
@@ -115,7 +115,7 @@ function CollectionBlock({
       </dl>
 
       <div className="mt-3 flex flex-col gap-1">
-        {/* The holding requirement ("Requires 1 NFT") is said exactly once: by
+        {/* The holding requirement ("Own 1 NFT to join") is said exactly once: by
             the standing strip (T3 barrier) when it leads there, here when it
             does not (an alarm or tier warning outranks it, or the viewer is a
             member). */}
@@ -157,11 +157,13 @@ function FloorBlock({ dossier }: { dossier: CardCommunityDossier }) {
     <DossierSection label="THE FLOOR">
       <Row label="MEMBERS" value={dossier.member_count.toLocaleString()} />
       {/* The one access rule (community-access.ts), shared with the detail page. */}
-      <Row label="ACCESS" value={communityAccessLabel(dossier)} />
+      {/* An NFT collection has no access word: the wallet decides, and its
+          strip says what to own. */}
+      {dossier.type !== "nft" && <Row label="ACCESS" value={communityAccessLabel(dossier)} />}
       {chainLabel !== null && <Row label="CHAIN" value={chainLabel} />}
       {/* Verification has to live here as well as on the standing strip.
           The strip is first-match-wins, so a GATED community shows its
-          barrier row ("Requires 1 NFT") and never reaches the identity
+          barrier row ("Own 1 NFT to join") and never reaches the identity
           row — which meant on-chain verification was invisible on
           exactly the communities where it matters most. */}
       {dossier.verification !== null && (

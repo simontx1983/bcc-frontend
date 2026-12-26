@@ -32,6 +32,7 @@ import { useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { Dialog } from "@/components/ui/Dialog";
+import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 
 import {
   DISPUTABLE_VOTES_QUERY_KEY_ROOT,
@@ -87,6 +88,13 @@ export function OpenDisputeModal({
     !reasonTooLong &&
     !submit.isPending;
 
+  const { requestClose, question } = useDiscardGuard({
+    title: "Discard this dispute?",
+    hasText: reasonTrimmed !== "" || evidenceTrimmed !== "",
+    sending: submit.isPending,
+    onClose,
+  });
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canSubmit || selectedVote === null) return;
@@ -117,9 +125,8 @@ export function OpenDisputeModal({
   return (
     <Dialog
       title={`Open a dispute on ${pageName}`}
-      onClose={() => {
-        if (!submit.isPending) onClose();
-      }}
+      onClose={requestClose}
+      closeDisabled={submit.isPending}
     >
       <header className="mb-5">
         <p className="bcc-mono text-bcc-text-safety">OPEN A DISPUTE //</p>
@@ -284,7 +291,7 @@ export function OpenDisputeModal({
           <div className="flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submit.isPending}
               className={`${BUTTON_ROLE.quiet} disabled:cursor-not-allowed disabled:opacity-50`}
             >
@@ -301,6 +308,7 @@ export function OpenDisputeModal({
           </div>
         </form>
       )}
+      {question}
     </Dialog>
   );
 }

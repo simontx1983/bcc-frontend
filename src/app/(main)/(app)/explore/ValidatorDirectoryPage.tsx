@@ -108,7 +108,9 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
 
   return (
     <div className="bcc-page-wide pb-24">
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={"FILE INDEX \u00a0//\u00a0 ALL VALIDATORS"} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR \u00a0//\u00a0 EXPLORE"} label={"FILE INDEX \u00a0//\u00a0 ALL VALIDATORS"} />
+      </div>
 
       <SectionHeader
         eyebrow={EXPLORE_SECTION.eyebrow}

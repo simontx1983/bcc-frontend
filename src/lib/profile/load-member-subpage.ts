@@ -1,5 +1,5 @@
 /**
- * Shared server-side read for the /u/[handle] sub-pages (/about, /blogs,
+ * Shared server-side read for the /u/[handle] sub-pages (/about, /articles,
  * /reviews). Mirrors the profile page's read-failure split exactly, so a
  * hidden, private, suspended or blocked member behaves the same on every
  * URL under /u/[handle]:
@@ -30,7 +30,7 @@ import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 import { memberSubpageDescription } from "@/lib/profile/member-search-text";
 
 /** "about/edit" is owner-only; its page does the gating (see that page). */
-export type MemberSubpage = "about" | "about/edit" | "blogs" | "reviews";
+export type MemberSubpage = "about" | "about/edit" | "articles" | "reviews";
 
 export type MemberSubpageLoad =
   | {
@@ -88,14 +88,14 @@ export async function loadMemberSubpage(
  */
 function isEmptySubpage(profile: MemberProfile, subpage: MemberSubpage): boolean {
   if (subpage === "reviews") return profile.counts?.reviews_received === 0;
-  if (subpage === "blogs") return profile.counts?.blog_posts_written === 0;
+  if (subpage === "articles") return profile.counts?.blog_posts_written === 0;
   return false;
 }
 
 /**
  * Metadata for a sub-page, on the same anon read and the same two
  * fail-closed index gates as the profile page. A member who may be indexed
- * still keeps an empty Reviews or Blogs page out of search.
+ * still keeps an empty Reviews or Articles page out of search.
  */
 export async function memberSubpageMetadata(
   handle: string,

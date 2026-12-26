@@ -456,6 +456,31 @@ describe("an indeterminate outcome is not called a failure", () => {
 });
 
 describe("definite-ness, not a list of codes", () => {
+  it("our own 503 comes before the password is stored: not changed, try again, fields kept", async () => {
+    const { BccApiError } = await import("@/lib/api/types");
+    patchAccountPassword.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null));
+    mount();
+    submitPasswordChange();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn't save — Your password wasn't changed. Try again in a moment.",
+    );
+    const card = screen.getByRole("heading", { name: /change password/i }).closest("section");
+    const typed = [...(card?.querySelectorAll<HTMLInputElement>('input[type="password"]') ?? [])];
+    expect(typed.map((box) => box.value)).toEqual(["old-password", "a-new-password-10", "a-new-password-10"]);
+  });
+
+  it("a 503 without our code stays indeterminate", async () => {
+    const { BccApiError } = await import("@/lib/api/types");
+    patchAccountPassword.mockRejectedValue(
+      new BccApiError("bcc_unexpected_status", "Unexpected 503", 503, null),
+    );
+    mount();
+    submitPasswordChange();
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /couldn't confirm whether the change went through/i,
+    );
+  });
+
   it("treats a post-commit 500 as indeterminate", async () => {
     // wp_set_password commits first and the controller has no catch, so a
     // fatal in token revocation / the audit write / the mailer returns

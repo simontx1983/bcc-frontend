@@ -15,8 +15,10 @@
  * `useGiphyIntegration`); it never embeds an API key in the bundle.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGiphySearch } from "@/hooks/useGiphySearch";
 import type { GiphyIntegrationConfig, GiphySearchResult } from "@/lib/api/types";
 
@@ -28,13 +30,22 @@ export interface CommentGifPickerProps {
 
 export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPickerProps) {
   const [query, setQuery] = useState("");
+  const regionRef = useRef<HTMLDivElement>(null);
   const search = useGiphySearch({ query, config, enabled: true });
 
   const items = search.data ?? [];
   const isEmpty = !search.isLoading && !search.isError && items.length === 0;
 
+  const retry = () => {
+    // The button goes while the search runs; the picker keeps the focus.
+    regionRef.current?.focus();
+    void search.refetch();
+  };
+
   return (
     <div
+      ref={regionRef}
+      tabIndex={-1}
       role="region"
       aria-label="GIF picker"
       className="mt-2 flex flex-col gap-2 rounded-xl border border-[var(--bcc-border)] bg-[var(--bcc-surface)] px-3 py-3"
@@ -52,7 +63,7 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
           type="button"
           onClick={onClose}
           aria-label="Close GIF picker"
-          className="bcc-mono shrink-0 px-2 text-[10px] tracking-[0.24em] text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]"
+          className={`${HIT_AREA_44} bcc-mono shrink-0 px-2 text-[10px] tracking-[0.24em] text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]`}
         >
           CLOSE
         </button>
@@ -68,9 +79,7 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
           </p>
         )}
         {search.isError && (
-          <p className="bcc-mono py-6 text-center text-[11px] text-[var(--bcc-danger)]">
-            Couldn&apos;t load GIFs. Try again.
-          </p>
+          <LoadFailure message="Couldn't load GIFs. Try again." onRetry={retry} />
         )}
         {isEmpty && (
           <p className="bcc-mono py-6 text-center text-[11px] text-[var(--bcc-text-secondary)]">

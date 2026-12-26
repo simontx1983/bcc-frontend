@@ -19,6 +19,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GroupDetailShellProps } from "@/components/groups/GroupDetailShell";
+import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { BccApiError } from "@/lib/api/types";
 
 const api = vi.hoisted(() => ({
@@ -113,7 +114,7 @@ describe("1. a plain group renders as before", () => {
   // The groups BCC creates are on Explore (the owner, 2026-12-18): their
   // back link goes to the list they're in.
   it.each([
-    ["nft", "/explore/creators/groups", "NFT holder groups"],
+    ["nft", "/explore/creators", "NFT Collections"],
     ["validator", "/explore/validator-communities", "Validators Communities"],
     ["system", "/communities", "Communities"],
   ] as const)("a %s group goes back to %s", async (type, backHref, backLabel) => {
@@ -185,7 +186,7 @@ describe("2b. the breadcrumb trail names the list the group is in", () => {
 
   it.each([
     ["hall", "Chain Halls", "/explore"],
-    ["nft", "NFT holder groups", "/explore/creators/groups"],
+    ["nft", "NFT Collections", "/explore/creators"],
     ["validator", "Validators Communities", "/explore/validator-communities"],
     ["user", "Communities", "/communities"],
     ["system", "Communities", "/communities"],
@@ -231,18 +232,42 @@ describe("3. failure paths kept from the old Hall page", () => {
 });
 
 describe("4. stream vs sub-routes", () => {
-  it("stream: anonymous read cached, Share offered", async () => {
+  it("Share only on the stream", async () => {
     api.getGroup.mockResolvedValue(group("user"));
     await renderDetail("stream");
-    expect(api.getGroup.mock.calls[0]?.[2]).toEqual({ revalidate: expect.any(Number) });
     expect(lastShell().sharePath).toBe("/communities/akash-hall");
+    await renderDetail("about");
+    expect(lastShell().sharePath).toBeUndefined();
   });
 
-  it("about: no cached read, no Share (as before the move)", async () => {
-    api.getGroup.mockResolvedValue(group("user"));
-    await renderDetail("about");
-    expect(api.getGroup.mock.calls[0]?.[2]).toBeUndefined();
-    expect(lastShell().sharePath).toBeUndefined();
+  const COPY = { revalidate: ANON_SSR_REVALIDATE_SECONDS };
+
+  it.each(["stream", "about", "members"] as const)("%s, signed out: both reads ask for the shared copy", async (tab) => {
+    api.getGroup.mockResolvedValue(group("hall"));
+    api.getHall.mockResolvedValue(hall());
+    await renderDetail(tab);
+    expect(api.getGroup.mock.calls).toEqual([["akash-hall", null, COPY]]);
+    expect(api.getHall.mock.calls).toEqual([["akash-hall", null, COPY]]);
+  });
+
+  it.each(["stream", "about", "members"] as const)("%s, signed in: neither read does", async (tab) => {
+    api.session = { user: { handle: "me" } };
+    api.getGroup.mockResolvedValue(group("hall"));
+    api.getHall.mockResolvedValue(hall());
+    await renderDetail(tab);
+    expect(api.getGroup.mock.calls).toEqual([["akash-hall", "tok", undefined]]);
+    expect(api.getHall.mock.calls).toEqual([["akash-hall", "tok", undefined]]);
+  });
+
+  it.each([
+    ["signed out", null, null, COPY],
+    ["signed in", { user: { handle: "me" } }, "tok", undefined],
+  ])("the Hall read that stands in for a failed group read, %s", async (_who, session, token, copy) => {
+    api.session = session;
+    api.getGroup.mockRejectedValue(err(503));
+    api.getHall.mockResolvedValue(hall());
+    await renderDetail();
+    expect(api.getHall.mock.calls).toEqual([["akash-hall", token, copy]]);
   });
 });
 

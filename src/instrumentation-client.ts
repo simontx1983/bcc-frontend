@@ -5,6 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 
 import { initAnalytics } from "@/lib/analytics/posthog";
+import { sentryEnvironment } from "@/lib/sentry/environment";
 import { filterErrorEvent, filterSpan, filterTransaction, scrubTraceHeader } from "@/lib/sentry/scrub";
 import { BROWSER_TRACE_PROPAGATION_TARGETS } from "@/lib/sentry/trace-targets";
 
@@ -17,7 +18,7 @@ const client = Sentry.init({
   dsn: process.env['NEXT_PUBLIC_SENTRY_DSN'],
 
   // See sentry.server.config.ts for rationale.
-  environment: process.env['NODE_ENV'],
+  environment: sentryEnvironment(),
 
   // Stitch browser fetches to this site into the Next.js call chain.
   // Same-origin only: on the cross-origin WordPress API these headers

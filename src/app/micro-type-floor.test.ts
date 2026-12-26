@@ -214,7 +214,6 @@ function declaredVars(files: ReadonlyArray<{ rel: string; code: string }>): Map<
 
 /** Files under src with type below 10px today, and how many sites. */
 const SUB_FLOOR: Record<string, number> = {
-  "src/app/(main)/(app)/communities/new/page.tsx": 4,
   "src/app/(main)/(app)/members/page.tsx": 1,
   "src/app/globals.css": 4,
   "src/components/admin/ModerationQueue.tsx": 1,
@@ -239,10 +238,7 @@ const SUB_FLOOR: Record<string, number> = {
   "src/components/onchain/NotYetActiveBadge.tsx": 1,
   "src/components/profile/RankChip.tsx": 1,
   "src/components/profile/SubTabNav.tsx": 1,
-  "src/components/profile/panels/DisputesPanel.tsx": 2,
-  "src/components/profile/panels/GroupsPanel.tsx": 2,
   "src/components/profile/panels/PhotosPanel.tsx": 1,
-  "src/components/profile/panels/ReviewsPanel.tsx": 2,
   "src/components/profile/panels/WatchingPanel.tsx": 1,
   "src/components/search/GlobalSearch.tsx": 3,
   "src/components/settings/WalletsSection.tsx": 2,

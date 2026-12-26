@@ -14,6 +14,10 @@
  * recovers from races where a 429 fires AFTER the row was written).
  * Any active `useWatching()` consumer refetches automatically.
  *
+ * On SUCCESS both also mark Home's Watching tab for a fresh read: the
+ * server fills it from who the viewer watches, and useFeed keeps it for ten
+ * minutes. A refused toggle changes nothing there, so it reads nothing.
+ *
  * No in-mutation optimistic update — the consumer applies its own
  * optimistic state because the FOLLOW_ID it needs back for unwatch only
  * exists after the server responds. The wizard's `useWizardPulls`
@@ -28,11 +32,14 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import { watchCard, unwatchCard, type WatchCardRequest } from "@/lib/api/watching-endpoints";
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
+import { writeFeedListKeepingAge } from "@/hooks/writeFeedListKeepingAge";
 import { FOLLOW_COPY } from "@/lib/copy";
 import type {
   BccApiError,
   CardKind,
+  FeedScope,
   ViewerWatch,
   WatchingFollowSource,
   WatchCardResponse,
@@ -119,8 +126,25 @@ export function patchViewerWatchInCache(
     const data = query.state.data;
     if (data === undefined) continue;
     const patched = walk(data, 0);
-    if (patched !== data) queryClient.setQueryData(query.queryKey, patched);
+    if (patched === data) continue;
+    if (query.queryKey[0] === FEED_QUERY_KEY_ROOT[0]) {
+      // A card attached to a post: the list keeps its age and its mark.
+      writeFeedListKeepingAge(queryClient, query, patched);
+    } else {
+      queryClient.setQueryData(query.queryKey, patched);
+    }
   }
+}
+
+const WATCHING_TAB: FeedScope = "following";
+
+/**
+ * That tab only, not the `["feed"]` root: For You, Signals and the other
+ * feeds hold the same posts whoever the viewer watches, and reading them
+ * again would move the posts being read.
+ */
+function refreshWatchingTab(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: [...FEED_QUERY_KEY_ROOT, WATCHING_TAB] });
 }
 
 export function useWatchMutation() {
@@ -132,6 +156,7 @@ export function useWatchMutation() {
         follow_id: res.item.follow_id,
         source: res.item.follow_source ?? "peepso",
       });
+      refreshWatchingTab(queryClient);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
@@ -161,6 +186,7 @@ export function useUnwatchMutation() {
       if (input.target !== undefined) {
         patchViewerWatchInCache(queryClient, input.target.card_kind, input.target.id, null);
       }
+      refreshWatchingTab(queryClient);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });

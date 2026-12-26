@@ -82,11 +82,11 @@ function primaryNavLabels(): string[] {
 }
 
 describe("4. the nav hides signed-in-only pages from guests", () => {
-  it("navGroupsFor: both groups for a member; the five public sections for a guest", () => {
+  it("navGroupsFor: both groups for a member; the six public sections for a guest", () => {
     expect(navGroupsFor(true)).toEqual([PRIMARY_NAV, MEMBER_NAV]);
     const guest = navGroupsFor(false).flat().map((item) => item.label);
     for (const label of SIGNED_IN_ONLY) expect(guest).not.toContain(label);
-    expect(guest).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
+    expect(guest).toEqual(["Home", "Explore", "Members", "Communities", "Articles", "Education"]);
     // Disputes is no primary item for anyone now; members reach it as My cases.
     expect(navGroupsFor(true).flat().map((item) => item.label)).not.toContain("Disputes");
   });
@@ -126,9 +126,9 @@ describe("3. filter chips print the option labels", () => {
     expect(screen.queryByRole("button", { name: /VALIDATOR$|ENDORSEMENTS/ })).toBeNull();
   });
 
-  it("/explore/creators: the followers sort reads Watchers", () => {
+  it("/explore/projects: the followers sort reads Watchers", () => {
     search.params = new URLSearchParams("sort=followers");
-    withQuery(<KindDirectoryPage kind="creator" />);
+    withQuery(<KindDirectoryPage kind="project" />);
     expect(screen.getByRole("button", { name: "Clear filter SORT · WATCHERS" })).toBeInTheDocument();
   });
 

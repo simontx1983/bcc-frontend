@@ -226,6 +226,17 @@ describe("Case 1 — a code was mailed at signup", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it("takes a pasted code with a space whole: no cap that cuts it before the space is removed", async () => {
+    renderStep();
+    const input = await screen.findByLabelText<HTMLInputElement>("Verification code");
+    // A browser cuts a paste at maxLength before the change event.
+    const pasted = "123 456";
+    fireEvent.change(input, {
+      target: { value: input.maxLength >= 0 ? pasted.slice(0, input.maxLength) : pasted },
+    });
+    expect(input.value).toBe("123456");
+  });
+
   it("does not fail the step when the session write does not land", async () => {
     h.verifyEmail.mockResolvedValue(verifiedAs(7));
     h.updateSessionBearer.mockResolvedValue(false);

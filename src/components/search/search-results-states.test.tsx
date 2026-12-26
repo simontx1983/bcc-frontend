@@ -208,7 +208,7 @@ describe("/search failures (F-260 M11)", () => {
     renderPage("cosmos");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't load projects, members and communities. Try again in a moment.",
+      "Couldn't load pages, members and communities. Try again in a moment.",
     );
   });
 
@@ -259,7 +259,7 @@ describe("/search failures (F-260 M11)", () => {
     await waitFor(() => expect(api.getSearchUsers.mock.calls.length).toBe(before + 1));
   });
 
-  it("the trending landing's failure offers Retry", async () => {
+  it("the page without a search: a failure offers Retry", async () => {
     api.getTrendingSearches.mockRejectedValueOnce(failure());
     renderPage("");
 

@@ -1,11 +1,12 @@
 /**
- * A blog cover that can't be loaded leaves no picture area behind.
+ * A blog cover that can't be loaded leaves no picture area behind, and the
+ * article's text and sources follow the rules for what a member wrote.
  */
 
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const post = vi.hoisted(() => ({ cover: "https://wp.example/one.jpg" }));
+const post = vi.hoisted(() => ({ cover: "https://wp.example/one.jpg", text: "Words.", sources: [] as string[] }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useUserBlog", () => ({
@@ -25,7 +26,7 @@ vi.mock("@/hooks/useUserBlog", () => ({
               posted_at: "2026-12-01T10:00:00Z",
               author: { handle: "ada" },
               links: { self: "/u/ada/post/abc" },
-              body: { title: "A post", full_text: "Words.", cover_image_url: post.cover },
+              body: { title: "A post", full_text: post.text, cover_image_url: post.cover, sources: post.sources },
             },
           ],
         },
@@ -63,4 +64,14 @@ describe("UserBlogList cover picture", () => {
 
     expect(view.container.querySelector("article img")?.getAttribute("src")).toContain("two.jpg");
   });
+});
+
+it("loads no picture from another site, and vouches for no link the member wrote", () => {
+  post.text = "![A chart](https://example.com/chart.png)";
+  post.sources = ["https://example.com/report"];
+  const { container } = render(<UserBlogList handle="ada" />);
+  expect(container.querySelector('img[src*="example.com"]')).toBeNull();
+  const links = [...container.querySelectorAll('a[href^="https://example.com/"]')];
+  expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://example.com/chart.png", "https://example.com/report"]);
+  for (const link of links) expect(link.getAttribute("rel")?.split(" ")).toEqual(expect.arrayContaining(["ugc", "nofollow"]));
 });

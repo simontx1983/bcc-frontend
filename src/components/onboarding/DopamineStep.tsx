@@ -43,6 +43,7 @@ import { StepFooter } from "@/components/onboarding/StepFooter";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { useCompleteOnboarding } from "@/hooks/useCompleteOnboarding";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useTakingLong } from "@/hooks/useTakingLong";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { humanizeCode } from "@/lib/api/errors";
 import { clearOnboardingProgress } from "@/lib/onboarding/storage";
@@ -77,6 +78,7 @@ export function DopamineStep({
   const scope = useViewerScope();
   const [save, setSave] = useState<SaveState>({ status: "saving" });
   const [holdElapsed, setHoldElapsed] = useState(false);
+  const takingLong = useTakingLong(save.status === "saving");
 
   // Guards against a second /complete going out while one is still in
   // flight — a double-tap on "Try again", or a rapid Enter-repeat on the
@@ -181,7 +183,9 @@ export function DopamineStep({
   // the server has confirmed completion. Errors abort the redirect so
   // the user can see + retry.
   useEffect(() => {
-    if (!holdElapsed) return;
+    // Someone who pressed "Continue to the Floor" goes there, also when the
+    // save finishes before the page has changed.
+    if (!holdElapsed || leftRef.current) return;
     if (save.status === "saved") {
       // A deep link the visitor signed up from (F-332), else the Floor.
       // Read under the viewer's own scope: another member's stored target
@@ -302,10 +306,23 @@ export function DopamineStep({
               )}
             </p>
           )}
-          {save.status === "saving" && (
+          {save.status === "saving" && !takingLong && (
             <p className="bcc-onb-note" style={{ marginTop: "12px", opacity: 0.7 }}>
               Saving…
             </p>
+          )}
+          {/* A save that neither succeeds nor fails still leaves a way out.
+              If it finishes first, the redirect above runs as usual. */}
+          {takingLong && (
+            <>
+              <p className="bcc-onb-note" style={{ marginTop: "12px" }}>
+                This is taking longer than usual. Your setup may not be saved yet. You can finish
+                it any time from the Floor.
+              </p>
+              <button type="button" onClick={leaveForFloor} className="bcc-onb-link" style={{ marginTop: "8px" }}>
+                Continue to the Floor →
+              </button>
+            </>
           )}
         </div>
       </div>

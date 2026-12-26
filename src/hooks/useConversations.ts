@@ -10,10 +10,11 @@
  * mutation invalidation.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { listConversations } from "@/lib/api/messages-endpoints";
 import type { BccApiError, ConversationListResponse } from "@/lib/api/types";
+import { readOrForget } from "@/lib/messages/refused-read";
 
 const DEFAULT_PER_PAGE = 20;
 
@@ -26,13 +27,15 @@ export interface UseConversationsOptions {
 }
 
 export function useConversations(options: UseConversationsOptions = {}) {
+  const queryClient = useQueryClient();
   const page = options.page ?? 1;
   const perPage = options.perPage ?? DEFAULT_PER_PAGE;
   const enabled = options.enabled ?? true;
 
   return useQuery<ConversationListResponse, BccApiError>({
     queryKey: [...CONVERSATIONS_QUERY_KEY_ROOT, page, perPage],
-    queryFn: ({ signal }) => listConversations({ page, perPage }, signal),
+    queryFn: ({ signal, queryKey }) =>
+      readOrForget(queryClient, queryKey, () => listConversations({ page, perPage }, signal)),
     enabled,
     staleTime: 10_000,
   });

@@ -14,6 +14,12 @@
  *     Conflict) with counts from the selected chain's facet entry;
  *   - a search box, debounced 200ms (the ModerationQueue beat).
  *
+ * The filters live in the URL (`?chain=&state=&q=`), so opening a page and
+ * going back, a reload and a shared link all keep them. They are written
+ * with `history.replaceState`, which `useSearchParams` follows: no round
+ * trip to the server, no extra step for Back. The page must render this
+ * inside <Suspense>.
+ *
  * The facet is remembered from the last answer, so the tabs and counts
  * stay on screen while a new filter set loads; the rows below show
  * skeletons until it lands.
@@ -26,7 +32,8 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { AdminField } from "@/components/admin/validators/AdminField";
 import {
@@ -73,7 +80,29 @@ const SUBJECT = "The validator directory";
 /** Tab key for "no chain filter". `*` is never a chain slug. */
 const ALL_CHAINS = "*";
 
-const DEFAULT_FILTERS: AdminValidatorDirectoryFilters = { chain: null, state: null, q: "" };
+/** The longest search word the server takes. */
+const MAX_Q = 200;
+
+/** The filters in the address. A value the server would refuse is no filter. */
+function filtersFrom(params: Pick<URLSearchParams, "get">): AdminValidatorDirectoryFilters {
+  const chain = params.get("chain") ?? "";
+  const state = params.get("state");
+  const q = (params.get("q") ?? "").trim();
+  return {
+    chain: /^[a-z0-9-]{1,100}$/.test(chain) ? chain : null,
+    state: STATE_ORDER.find((known) => known === state) ?? null,
+    q: q.length <= MAX_Q ? q : "",
+  };
+}
+
+function writeFilters(patch: Partial<AdminValidatorDirectoryFilters>): void {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null || value === "") url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
 
 const ZERO_COUNTS: AdminValidatorStateCounts = {
   unclaimed: 0,
@@ -99,13 +128,23 @@ function countsFor(facet: DirectoryFacet, chain: string | null): AdminValidatorS
 }
 
 export function ValidatorDirectory() {
-  const [filters, setFilters] = useState<AdminValidatorDirectoryFilters>(DEFAULT_FILTERS);
+  const filters = filtersFrom(useSearchParams());
 
-  const [qDraft, setQDraft] = useState("");
+  const [qDraft, setQDraft] = useState(filters.q);
+  // The search word this box last put in the address. Any other word there
+  // came from outside (the menu link, Back) and replaces the draft.
+  const writtenQ = useRef(filters.q);
+  useEffect(() => {
+    if (filters.q === writtenQ.current) return;
+    writtenQ.current = filters.q;
+    setQDraft(filters.q);
+  }, [filters.q]);
   useEffect(() => {
     const id = window.setTimeout(() => {
       const next = qDraft.trim();
-      setFilters((prev) => (prev.q === next ? prev : { ...prev, q: next }));
+      if (next === writtenQ.current) return;
+      writtenQ.current = next;
+      writeFilters({ q: next });
     }, 200);
     return () => window.clearTimeout(id);
   }, [qDraft]);
@@ -122,13 +161,15 @@ export function ValidatorDirectory() {
   const facet: DirectoryFacet | null = freshFacet ?? lastFacet;
 
   const selectChain = useCallback((key: string) => {
-    setFilters((prev) => ({ ...prev, chain: key === ALL_CHAINS ? null : key }));
+    writeFilters({ chain: key === ALL_CHAINS ? null : key });
   }, []);
   const selectState = useCallback((state: AdminValidatorPageState | null) => {
-    setFilters((prev) => ({ ...prev, state }));
+    writeFilters({ state });
   }, []);
   const clearFilters = useCallback(() => {
-    setFilters(DEFAULT_FILTERS);
+    writeFilters({ chain: null, state: null, q: "" });
+    // Also a word still too fresh to be in the address: its timer would
+    // bring it back.
     setQDraft("");
   }, []);
 
@@ -264,7 +305,9 @@ export function ValidatorDirectory() {
                   id={`${idPrefix}-tab-${index}`}
                   aria-selected={active}
                   {...(active ? { "aria-controls": panelId } : {})}
-                  tabIndex={active ? 0 : -1}
+                  // A chain from an old link may have no tab: Tab still
+                  // has to reach the row.
+                  tabIndex={active || (activeIndex < 0 && index === 0) ? 0 : -1}
                   onClick={() => selectChain(tab.key)}
                   onKeyDown={(e) => onKeyDown(e, index)}
                   className="bcc-tab shrink-0"
@@ -308,6 +351,7 @@ export function ValidatorDirectory() {
               id={searchId}
               type="search"
               value={qDraft}
+              maxLength={MAX_Q}
               onChange={(e) => setQDraft(e.target.value)}
               placeholder="Search validator pages…"
               className="bcc-mono min-h-[44px] w-full bg-bcc-input-bg px-3 py-2 text-sm text-bcc-text placeholder:text-bcc-text-placeholder focus:outline-none ring-1 ring-bcc-input-border focus:ring-2 focus:ring-bcc-accent"

@@ -44,13 +44,27 @@ interface OnchainCell {
  */
 export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commission", "rank", "delegators"]);
 
-export function entityFacts(card: Card): Array<{ label: string; value: string }> {
+/** Under "Status: Unknown": what that means. */
+export const STATUS_UNKNOWN_NOTE = "We couldn't read this validator's current state from its chain.";
+
+export interface EntityFact {
+  label: string;
+  value: string;
+  /** A sentence right below the fact. */
+  note?: string;
+}
+
+export function entityFacts(card: Card): EntityFact[] {
   if (card.onchain_signals == null) return [];
   // On a stopped network "Status: Unknown" says nothing the page's own line does not.
   const dropStatus = card.chain_stopped != null && card.onchain_signals.status === "unknown";
   return onchainCells(card.onchain_signals, figuresChainSlug(card))
     .filter((cell) => FACT_CELL_KEYS.has(cell.key) && !(dropStatus && cell.key === "status"))
-    .map((cell) => ({ label: cell.label, value: cell.value }));
+    .map((cell) => ({
+      label: cell.label,
+      value: cell.value,
+      ...(cell.key === "status" && card.onchain_signals?.status === "unknown" ? { note: STATUS_UNKNOWN_NOTE } : {}),
+    }));
 }
 
 /** The On-chain tab's cells: every cell Facts does not show. `chainSlug` picks the chain's own words for the counts. */

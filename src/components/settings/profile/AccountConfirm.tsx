@@ -149,7 +149,7 @@ export function humanizeConfirmError(err: unknown, mode: ConfirmMode): string | 
     // that is not linked or not verified, or an unknown chain.
     return "That confirmation didn't go through. Check the wallet is linked and verified on your account, then try again to sign a new one.";
   }
-  if (err.code === "bcc_unavailable") return "Confirming with a wallet isn't available right now. Try again later.";
+  if (err.code === "bcc_unavailable") return "We couldn't confirm this right now. Try again in a moment.";
   return null;
 }
 

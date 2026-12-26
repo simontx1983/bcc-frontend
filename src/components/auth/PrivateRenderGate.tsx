@@ -37,7 +37,7 @@
  * to nobody.
  */
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { forceSignOutNavigation } from "@/lib/auth/force-signout";
 import type { SessionTeardownResult } from "@/lib/auth/session-boundary";
@@ -199,10 +199,15 @@ function RecoveryPanel({ failed }: { failed: SessionTeardownResult }) {
   // for those 3s on exactly the wedged host that produced this panel.
   const [finishing, setFinishing] = useState(false);
 
+  // The page that had the focus is gone. The heading and not the button, so
+  // a key that is still held down doesn't press it.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus(), []);
+
   return (
       <div className="flex min-h-screen items-center justify-center p-8">
         <div className="bcc-panel w-[min(460px,100%)] p-6 text-center">
-          <h1 className="bcc-stencil text-lg text-bcc-text">
+          <h1 ref={headingRef} tabIndex={-1} className="bcc-stencil text-lg text-bcc-text outline-none">
             Almost signed out
           </h1>
           <p role="alert" className="mt-3 font-serif text-sm text-bcc-text-secondary">

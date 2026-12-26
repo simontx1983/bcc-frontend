@@ -12,20 +12,20 @@
  */
 
 import type { BlogCategory } from "@/lib/api/types";
+import { BLOG_CATEGORY_LABELS } from "@/lib/blog/categories";
 
 interface CategoryOption {
   key: BlogCategory;
-  label: string;
   detail: string;
 }
 
 const OPTIONS: ReadonlyArray<CategoryOption> = [
-  { key: "news",     label: "News",     detail: "Time-sensitive — what just happened." },
-  { key: "analysis", label: "Analysis", detail: "Long-form research / deep dive." },
-  { key: "guide",    label: "Guide",    detail: "How-to / actionable evergreen." },
-  { key: "opinion",  label: "Opinion",  detail: "Author POV / commentary." },
-  { key: "tools",    label: "Tools",    detail: "Product / tooling reviews." },
-  { key: "events",   label: "Events",   detail: "Conference / hackathon coverage." },
+  { key: "news",     detail: "Time-sensitive — what just happened." },
+  { key: "analysis", detail: "Long-form research / deep dive." },
+  { key: "guide",    detail: "Step by step / actionable evergreen." },
+  { key: "opinion",  detail: "Author POV / commentary." },
+  { key: "tools",    detail: "Product / tooling reviews." },
+  { key: "events",   detail: "Conference / hackathon coverage." },
 ];
 
 export interface CategoryPickerProps {
@@ -46,7 +46,7 @@ export function CategoryPicker({ value, onChange, disabled = false }: CategoryPi
       </legend>
       <div
         role="radiogroup"
-        aria-label="Post category"
+        aria-label="Article category"
         className="flex flex-wrap gap-2"
       >
         {OPTIONS.map((opt) => {
@@ -66,7 +66,7 @@ export function CategoryPicker({ value, onChange, disabled = false }: CategoryPi
                   : "border-bcc-border text-bcc-text-secondary hover:border-bcc-border-strong hover:text-bcc-text")
               }
             >
-              {opt.label.toUpperCase()}
+              {BLOG_CATEGORY_LABELS[opt.key].toUpperCase()}
             </button>
           );
         })}

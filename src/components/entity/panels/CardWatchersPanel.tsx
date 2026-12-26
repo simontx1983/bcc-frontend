@@ -7,10 +7,12 @@
  * WatchingPanel's list+grid toggle (same localStorage key shared across
  * roster surfaces — picking GRID on /u sticks for /v too).
  *
- * Unclaimed cards return `pagination.total = 0` from the backend (no
- * graph anchor — see CardWatchersService). The panel renders a
- * tab-specific empty state in that case: "Claim this {kind} to anchor
- * watchers."
+ * The card's number and this list can differ. A page without an owner gets
+ * an empty list whoever watches it (the list is the owner's followers), and
+ * a member with a private profile is counted but not listed. So "no one is
+ * watching" is said only when the card counts 0; where names are missing the
+ * panel says how many there are, and gives a reason only without an owner,
+ * the one case it can tell apart. A card without a number: no number here.
  *
  * Pagination is `useInfiniteQuery`. The previous version accumulated rows in
  * this component while `Body` decided during ITS render that a new page had
@@ -40,15 +42,19 @@ import {
 } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { Card, EntityCardKind } from "@/lib/api/types";
-import { displayHandle } from "@/lib/format";
+import { displayHandle, pluralize } from "@/lib/format";
 
 interface CardWatchersPanelProps {
   kind: EntityCardKind;
   cardId: number;
   cardName: string;
   isClaimed: boolean;
-  /** Nobody can ever claim this page (a stopped network): promise no operator. */
-  noOperator?: boolean;
+  /** The page can be claimed. No other page may read as if it could. */
+  claimable?: boolean;
+  /** The card's own watcher count. Undefined when the card carries none. */
+  watcherCount?: number | undefined;
+  /** The page has no owner, so its list is empty whoever watches it. */
+  ownerless?: boolean;
 }
 
 type RosterView = "list" | "grid";
@@ -107,7 +113,9 @@ function CardWatchersPanelData({
   cardId,
   cardName,
   isClaimed,
-  noOperator = false,
+  claimable = false,
+  watcherCount,
+  ownerless = false,
   onDenied,
 }: CardWatchersPanelProps & { onDenied: (cause?: unknown) => void }) {
   const [view, setView] = useState<RosterView>("list");
@@ -141,8 +149,11 @@ function CardWatchersPanelData({
   );
   const lastPage = query.data?.pages[query.data.pages.length - 1];
   const total = lastPage?.pagination.total ?? watchers.length;
+  const count = watcherCount === undefined ? undefined : Math.max(watcherCount, total);
   const title =
-    watchers.length === 0 ? "Watchers" : `${total} ${total === 1 ? "Watcher" : "Watchers"}`;
+    watchers.length === 0 || count === undefined
+      ? "Watchers"
+      : `${count} ${pluralize(count, "Watcher", "Watchers")}`;
 
   /**
    * Retry the request that FAILED, not the ones that succeeded. `refetch()`
@@ -163,7 +174,7 @@ function CardWatchersPanelData({
     <article className="bcc-panel">
       <div className="flex items-center justify-between gap-3">
         <PanelTitle>{title}</PanelTitle>
-        <ViewToggle view={view} onChange={setView} />
+        {watchers.length > 0 && <ViewToggle view={view} onChange={setView} />}
       </div>
 
       <Body
@@ -176,7 +187,9 @@ function CardWatchersPanelData({
         view={view}
         cardName={cardName}
         isClaimed={isClaimed}
-        noOperator={noOperator}
+        claimable={claimable}
+        count={count}
+        ownerless={ownerless}
         onLoadMore={() => void query.fetchNextPage()}
         onRetry={retry}
       />
@@ -200,7 +213,10 @@ interface BodyProps {
   view: RosterView;
   cardName: string;
   isClaimed: boolean;
-  noOperator: boolean;
+  claimable: boolean;
+  /** How many watch the page, listed or not. Undefined when that isn't known. */
+  count: number | undefined;
+  ownerless: boolean;
   /** Narrow callbacks rather than the whole query result, so the child
    *  cannot reach any other query — and, now, cannot write any state. */
   onLoadMore: () => void;
@@ -208,7 +224,7 @@ interface BodyProps {
 }
 
 function Body(props: BodyProps) {
-  const { watchers, view, cardName, isClaimed } = props;
+  const { watchers, view, cardName, isClaimed, count } = props;
 
   const failed = props.isError && props.error !== null;
   // §γ — copy is keyed on err.code; never render err.message.
@@ -264,15 +280,27 @@ function Body(props: BodyProps) {
   }
 
   if (!failed && watchers.length === 0) {
+    if (count === undefined) {
+      return <PanelEmpty heading="No watchers to show." hint={null} />;
+    }
+    if (count > 0) {
+      const names = pluralize(count, "Their name isn't shown", "Their names aren't shown");
+      return (
+        <PanelEmpty
+          heading={`${count} ${pluralize(count, "person is", "people are")} watching ${cardName}.`}
+          hint={props.ownerless ? `${names}, because nobody runs this page.` : `${names} here.`}
+        />
+      );
+    }
     return (
       <PanelEmpty
         heading={`No one is watching ${cardName} yet.`}
         hint={
           isClaimed
             ? `Watchers light up once members start watching this card.`
-            : props.noOperator
-              ? null
-              : `${cardName} hasn't been claimed yet — claim anchors the page so members can pull it into their roster.`
+            : props.claimable
+              ? "Members can watch a page before anyone claims it."
+              : null
         }
       />
     );
@@ -314,6 +342,11 @@ function Body(props: BodyProps) {
             </button>
           </div>
         )
+      )}
+      {!failed && !props.hasMore && count !== undefined && watchers.length < count && (
+        <p className="mt-6 text-center font-serif text-bcc-text-secondary">
+          {watchers.length} of {count} {pluralize(watchers.length, "is", "are")} listed here.
+        </p>
       )}
     </div>
   );

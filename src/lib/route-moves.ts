@@ -137,18 +137,20 @@ const OLD_WORDPRESS_MOVES: RouteMove[] = [
 ];
 
 /**
- * Profile addresses with no page behind them. The server's profile
+ * Profile addresses with no page behind them any more. The server's profile
  * view-model lists them in `links`, so crawlers found them and met a 404.
  * Nothing in the app links to them.
  *
- *   - `/blog` was the member's blog list until 2026-05-14. That list is now
- *     at `/blogs`.
+ *   - `/blog` was the member's article list until 2026-05-14, and `/blogs`
+ *     until December 2026, when Blogs became Articles. Both go straight to
+ *     `/articles`, one hop each.
  *   - The other four never had a page, so they go to the profile.
  *     `/watching` and `/disputes` without `/u/:handle` are the signed-in
  *     member's own pages and are not touched.
  */
 const PROFILE_ADDRESS_MOVES: RouteMove[] = [
-  { source: "/u/:handle/blog", destination: "/u/:handle/blogs", permanent: true },
+  { source: "/u/:handle/blog", destination: "/u/:handle/articles", permanent: true },
+  { source: "/u/:handle/blogs", destination: "/u/:handle/articles", permanent: true },
   { source: "/u/:handle/watching", destination: "/u/:handle", permanent: true },
   { source: "/u/:handle/disputes", destination: "/u/:handle", permanent: true },
   { source: "/u/:handle/network", destination: "/u/:handle", permanent: true },

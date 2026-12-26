@@ -16,6 +16,11 @@ import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testi
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -95,7 +100,7 @@ async function runToSign() {
 describe("ClaimFlow — the Cosmos link request", () => {
   it("sends the public key in extra.pub_key (with chain_id), never at the top level", async () => {
     await runToSign();
-    await screen.findByText(/is yours\./);
+    await screen.findByText(/is claimed\./);
 
     expect(linkWallet).toHaveBeenCalledTimes(1);
     const body = linkWallet.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -120,7 +125,7 @@ describe("ClaimFlow — a wallet already linked to this account", () => {
     await runToSign();
 
     await waitFor(() => expect(claimPage).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByText(/is yours\./)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/is claimed\./)).toBeInTheDocument());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

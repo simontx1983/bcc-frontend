@@ -27,6 +27,7 @@ import {
   DirectoryGrid,
   DirectoryThrottleNotice,
   isDirectoryThrottled,
+  type DirectoryEmptyCopy,
 } from "@/components/directory/DirectoryGrid";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import {
@@ -50,6 +51,8 @@ interface DirectoryResultsProps {
   seed?: DirectorySeed;
   /** The URL of a page of this list, where its pages are URLs. */
   pageHref?: (page: number) => Route;
+  /** What an empty list says; the grid's own words when absent. */
+  empty?: DirectoryEmptyCopy;
 }
 
 export function DirectoryResults(props: DirectoryResultsProps) {
@@ -73,6 +76,7 @@ function DirectoryResultsData({
   filters,
   seed,
   pageHref,
+  empty,
   onDenied,
 }: DirectoryResultsProps & { onDenied: () => void }) {
   const query = useDirectory(filters, seed);
@@ -88,7 +92,7 @@ function DirectoryResultsData({
   return (
     <>
       <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
-      <DirectoryGrid query={query} searchQuery={filters.q} {...(pageHref !== undefined ? { pageHref } : {})} />
+      <DirectoryGrid query={query} searchQuery={filters.q} {...(pageHref !== undefined ? { pageHref } : {})} {...(empty !== undefined ? { empty } : {})} />
     </>
   );
 }

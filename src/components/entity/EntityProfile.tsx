@@ -44,6 +44,7 @@ import { ValidatorSummaryBlock } from "@/components/entity/ValidatorSummaryBlock
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
+import { claimabilityOf } from "@/components/claim/claimability";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
@@ -76,7 +77,7 @@ import type {
   CardKind,
   EntityCardKind,
 } from "@/lib/api/types";
-import { isAllowed, unlockHint } from "@/lib/permissions";
+import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator, isOwnerlessValidator } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
@@ -86,6 +87,19 @@ import { stoppedNetworkLine } from "@/components/entity/stopped-network-line";
 
 /** The Vouches tab's empty line on a stopped network: it invites no message and no claim. */
 const STOPPED_NO_VOUCHES = "No vouches yet.";
+
+/**
+ * Why a page nobody owns takes no reviews (the server refuses every one).
+ * Undefined: it takes them. Null: it takes none and gives no reason, because
+ * on a stopped network nobody will claim it.
+ */
+function noReviewsReason(card: Card): string | null | undefined {
+  if (!isOwnerlessValidator(card)) return undefined;
+  if (card.chain_stopped != null) return null;
+  return isNeverClaimedValidator(card)
+    ? ATTESTATION_COPY.unclaimed_validator_no_reviews
+    : ATTESTATION_COPY.unclaimed_page_no_reviews;
+}
 
 /**
  * Map the FE's CardKind to the §J entity tab namespace
@@ -331,18 +345,27 @@ export function EntityProfile({
             reviewsPanel={
               entityCardKind !== null ? (
                 <div className="flex flex-col gap-6">
-                  {/* One item of the column, so the note stays under its button. */}
-                  <div>
-                    <ReviewCallout
-                      target={{ kind: "entity", pageId: card.id }}
-                      pageName={card.name}
-                      canReview={isAllowed(card.permissions, "can_review")}
-                      unlockHint={unlockHint(card.permissions, "can_review")}
-                      hasReviewed={card.viewer_has_reviewed}
-                      viewerAuthed={viewerAuthed}
-                    />
-                  </div>
-                  <CardReviewsPanel kind={entityCardKind} cardId={card.id} cardName={card.name} />
+                  {/* A page nobody owns takes no reviews; a review written
+                      before keeps its REMOVE YOUR REVIEW. */}
+                  {(!ownerless || card.viewer_has_reviewed) && (
+                    // One item of the column, so the note stays under its button.
+                    <div>
+                      <ReviewCallout
+                        target={{ kind: "entity", pageId: card.id }}
+                        pageName={card.name}
+                        canReview={isAllowed(card.permissions, "can_review")}
+                        unlockHint={unlockHint(card.permissions, "can_review")}
+                        hasReviewed={card.viewer_has_reviewed}
+                        viewerAuthed={viewerAuthed}
+                      />
+                    </div>
+                  )}
+                  <CardReviewsPanel
+                    kind={entityCardKind}
+                    cardId={card.id}
+                    cardName={card.name}
+                    noReviewsReason={noReviewsReason(card)}
+                  />
                 </div>
               ) : null
             }
@@ -373,7 +396,14 @@ export function EntityProfile({
                   cardId={card.id}
                   cardName={card.name}
                   isClaimed={card.is_claimed === true}
-                  noOperator={noOperator}
+                  claimable={
+                    showClaim &&
+                    card.claim_target !== null &&
+                    claimabilityOf(card.claim_target, card.permissions.can_claim).claimable
+                  }
+                  watcherCount={card.stats.find((stat) => stat.key === "followers")?.raw}
+                  // `unclaimed` is the server's word for "no owner", on every kind of page.
+                  ownerless={reasonCode(card.permissions, "can_vouch") === "unclaimed"}
                 />
               ) : null
             }
@@ -436,6 +466,9 @@ export function EntityProfile({
                     <div key={fact.label} className="contents">
                       <dt className="text-bcc-text-secondary">{fact.label}</dt>
                       <dd>{fact.value}</dd>
+                      {fact.note !== undefined && (
+                        <dd className="col-span-2 mb-1 text-[13px] leading-snug text-bcc-text-secondary">{fact.note}</dd>
+                      )}
                     </div>
                   ))}
                 </dl>

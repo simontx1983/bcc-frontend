@@ -34,6 +34,7 @@ import { CardGrid } from "@/components/cards/CardGrid";
 import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
+import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
 import { useMembers } from "@/hooks/useMembers";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -115,7 +116,10 @@ function MentorsPageContent() {
     }
   }, [query.data]);
 
+  const { topRef, pageTurned } = useListTop<HTMLDivElement>(urlPage, !query.isPending);
+
   const goToPage = (next: number) => {
+    pageTurned();
     replaceUrl(mentorsHref(next, urlQ));
   };
 
@@ -129,7 +133,9 @@ function MentorsPageContent() {
 
   return (
     <div className="bcc-page-wide pb-24">
-      <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 LISTED MENTORS"} />
+      <div className="max-sm:hidden">
+        <RouteRail kicker={"FLOOR \u00a0//\u00a0 MEMBERS"} label={"FILE INDEX \u00a0//\u00a0 LISTED MENTORS"} />
+      </div>
 
       <SectionHeader
         eyebrow={MEMBERS_SECTION.eyebrow}
@@ -167,60 +173,68 @@ function MentorsPageContent() {
           </DirectoryFilterPanel>
         </div>
 
-        {query.isPending && (
-          <p className="bcc-mono text-bcc-text-secondary">Loading mentors…</p>
-        )}
+        <div
+          ref={topRef}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby="mentors-results-heading"
+          className={LIST_TOP}
+        >
+          {query.isPending && (
+            <p className="bcc-mono text-bcc-text-secondary">Loading mentors…</p>
+          )}
 
-        {query.isError && (
-          <>
-            <div className="bcc-panel p-6">
-              <LoadFailure
-                /* §γ — copy is keyed on err.code; never render err.message. */
-                message={humanizeCode(
-                  query.error,
-                  {
-                    bcc_unauthorized: "Sign in to browse mentors.",
-                    bcc_rate_limited:
-                      "Loading too fast — give it a moment and try again.",
-                    bcc_unavailable:
-                      "The mentor list is temporarily unavailable. Try again shortly.",
-                  },
-                  "Couldn't load the mentor list. Try again in a moment.",
-                )}
-                onRetry={() => void query.refetch()}
-              />
-            </div>
+          {query.isError && (
+            <>
+              <div className="bcc-panel p-6">
+                <LoadFailure
+                  /* §γ — copy is keyed on err.code; never render err.message. */
+                  message={humanizeCode(
+                    query.error,
+                    {
+                      bcc_unauthorized: "Sign in to browse mentors.",
+                      bcc_rate_limited:
+                        "Loading too fast — give it a moment and try again.",
+                      bcc_unavailable:
+                        "The mentor list is temporarily unavailable. Try again shortly.",
+                    },
+                    "Couldn't load the mentor list. Try again in a moment.",
+                  )}
+                  onRetry={() => void query.refetch()}
+                />
+              </div>
 
-            {/* A failed page must not strand the operator — see /members.
-                Rendered at the requested page against the last good total,
-                so PREV steps back to a page that worked. */}
-            {lastPagination !== undefined && (
+              {/* A failed page must not strand the operator — see /members.
+                  Rendered at the requested page against the last good total,
+                  so PREV steps back to a page that worked. */}
+              {lastPagination !== undefined && (
+                <PagerNav
+                  page={urlPage}
+                  totalPages={lastPagination.total_pages}
+                  onPageChange={goToPage}
+                />
+              )}
+            </>
+          )}
+
+          {query.isSuccess && mentorCards.length === 0 &&
+            (urlQ !== "" ? <MentorsNoMatch query={urlQ} /> : <MentorsEmpty />)}
+
+          {query.isSuccess && mentorCards.length > 0 && (
+            <>
+              <p className="bcc-mono mb-4 text-bcc-text-secondary">
+                {mentorCards.length} MENTOR{mentorCards.length === 1 ? "" : "S"}
+                {query.data.pagination.total_pages > 1 && " ON THIS PAGE"}
+              </p>
+              <CardGrid cards={mentorCards} />
               <PagerNav
-                page={urlPage}
-                totalPages={lastPagination.total_pages}
+                page={query.data.pagination.page}
+                totalPages={query.data.pagination.total_pages}
                 onPageChange={goToPage}
               />
-            )}
-          </>
-        )}
-
-        {query.isSuccess && mentorCards.length === 0 &&
-          (urlQ !== "" ? <MentorsNoMatch query={urlQ} /> : <MentorsEmpty />)}
-
-        {query.isSuccess && mentorCards.length > 0 && (
-          <>
-            <p className="bcc-mono mb-4 text-bcc-text-secondary">
-              {mentorCards.length} MENTOR{mentorCards.length === 1 ? "" : "S"}
-              {query.data.pagination.total_pages > 1 && " ON THIS PAGE"}
-            </p>
-            <CardGrid cards={mentorCards} />
-            <PagerNav
-              page={query.data.pagination.page}
-              totalPages={query.data.pagination.total_pages}
-              onPageChange={goToPage}
-            />
-          </>
-        )}
+            </>
+          )}
+        </div>
       </section>
     </div>
   );

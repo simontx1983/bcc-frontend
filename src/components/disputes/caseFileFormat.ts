@@ -1,17 +1,13 @@
 /**
- * formatRelativeUTC / formatAbsoluteUTC — case-file timestamp helpers.
- * The relative version is intentionally duplicated in MyDisputesList
- * per the comment there — exporting across surfaces would couple two
- * modules that don't otherwise depend on each other. Same UTC-stable
- * semantics so SSR matches client.
- *
- * Extracted from DisputeDetail.tsx (Phase 3.3 god-component split) so
- * the CaseHeader / CaseBody siblings can share them without importing
- * each other; logic unchanged.
+ * formatRelativeUTC / formatAbsoluteUTC: the times on a dispute, for the
+ * case file and the list of disputes. Always UTC, so the server's render
+ * and the browser's agree.
  */
 
+import { parseServerTime } from "@/lib/format";
+
 export function formatRelativeUTC(iso: string): string {
-  const t = Date.parse(iso);
+  const t = parseServerTime(iso);
   if (Number.isNaN(t)) return "—";
   const diffSec = Math.floor((Date.now() - t) / 1000);
   if (diffSec < 60) return "JUST NOW";
@@ -28,7 +24,7 @@ export function formatRelativeUTC(iso: string): string {
 }
 
 export function formatAbsoluteUTC(iso: string): string {
-  const t = Date.parse(iso);
+  const t = parseServerTime(iso);
   if (Number.isNaN(t)) return "—";
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
@@ -36,7 +32,8 @@ export function formatAbsoluteUTC(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "UTC",
-    hour12: false,
+    // Not `hour12: false`, which writes the hour after midnight as 24.
+    hourCycle: "h23",
   })
     .format(new Date(t))
     .toUpperCase()

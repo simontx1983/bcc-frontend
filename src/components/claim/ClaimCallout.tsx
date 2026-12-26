@@ -15,10 +15,14 @@
  *      §N8 four-step modal. Anonymous viewers get SIGN IN TO CLAIM
  *      instead, back to this page, and chains that can't be claimed get
  *      the reason up front, so nobody makes an account to hit a dead end.
- *      One control per state: the line for newcomers under SIGN IN TO
+ *      One claim control per state: the line for newcomers under SIGN IN TO
  *      CLAIM is text, not a second link (a sign-up link there read as a
  *      second claim button, blind review 2026-12-08). The sign-in page
  *      has its own "Create an account".
+ *
+ * The box also says that the page and the member's account are two separate
+ * things, and names the account that would run the page, with a way to use
+ * another one: the claim ties the page to whoever is signed in.
  *
  * Auth state crosses the RSC boundary as a boolean — the IdentityBlock
  * doesn't know about sessions, so we pass `viewerAuthed` from the
@@ -36,18 +40,24 @@
  * (`offersGroup`); absent means no promise.
  */
 
-import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 
 import { ClaimFlow } from "@/components/claim/ClaimFlow";
 import { claimabilityOf, NO_WALLET_FOR_CHAIN_COPY } from "@/components/claim/claimability";
+import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
+import { LINK_CLASS } from "@/components/long-page/frame";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import type { CardClaimTarget, CardPermissionEntry } from "@/lib/api/types";
+import { endSession } from "@/lib/auth/session-boundary";
+import { signInHref } from "@/lib/auth/sign-in-link";
 import { stripUnshowable } from "@/lib/format";
 import { LEGAL } from "@/lib/legal/config";
 import { findWalletChain } from "@/lib/wallet/chain-catalog";
+
+const WORDS_CLASS = "max-w-3xl break-words font-serif text-[15px] leading-relaxed text-bcc-text-secondary";
 
 interface ClaimCalloutProps {
   pageId: number;
@@ -70,6 +80,7 @@ export function ClaimCallout({
 }: ClaimCalloutProps) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const viewerHandle = useSession().data?.user?.handle ?? null;
   const { claimable, hint } = claimabilityOf(target, canClaim);
   // The server can say "claimable" for a chain this frontend has no wallet
   // for (kujira): then no button that can only dead-end, and an honest line.
@@ -100,7 +111,7 @@ export function ClaimCallout({
 
         {claimableHere ? (
           <>
-            <p className="max-w-3xl break-words font-serif text-[15px] leading-relaxed text-bcc-text-secondary">
+            <p className={WORDS_CLASS}>
               The operator hasn&apos;t verified this page yet. Do you run{" "}
               {operatorName}?{" "}
               {offersGroup
@@ -111,18 +122,34 @@ export function ClaimCallout({
             {refusal !== null ? (
               <p className="max-w-3xl font-serif text-sm text-bcc-text-secondary">{refusal}</p>
             ) : viewerAuthed ? (
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                title="Open the four-step claim flow."
-                className={BUTTON_ROLE.primary}
-              >
-                CLAIM THIS PAGE →
-              </button>
+              <>
+                <p className={WORDS_CLASS}>
+                  You&apos;re signed in
+                  {viewerHandle !== null && (
+                    <>
+                      {" "}as <strong className="font-semibold text-bcc-text">@{viewerHandle}</strong>
+                    </>
+                  )}
+                  . If you claim {operatorName}, this account runs the page.
+                  The page and your account stay two separate things.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOpen(true)}
+                  title="Open the four-step claim flow."
+                  className={BUTTON_ROLE.primary}
+                >
+                  CLAIM THIS PAGE →
+                </button>
+              </>
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-3">
+                <p className={WORDS_CLASS}>
+                  This page is about the validator. To run it, you also need a
+                  member account of your own. They stay two separate things.
+                </p>
                 <Link
-                  href={`/login?callbackUrl=${encodeURIComponent(pathname)}` as Route}
+                  href={signInHref(pathname)}
                   className={BUTTON_ROLE.primary}
                 >
                   SIGN IN TO CLAIM →
@@ -141,7 +168,7 @@ export function ClaimCallout({
           <>
             <p className="max-w-3xl font-serif text-[15px] leading-relaxed text-bcc-text-secondary">{claimable ? NO_WALLET_FOR_CHAIN_COPY : hint}</p>
             <p className="max-w-3xl font-serif text-sm text-bcc-text-secondary">
-              Your page stays up and you don&apos;t need to do anything.
+              You don&apos;t have to claim it. Your page stays up either way.
               Questions?{" "}
               <a href={`mailto:${LEGAL.legalEmail}`} className="underline">
                 {LEGAL.legalEmail}
@@ -149,12 +176,25 @@ export function ClaimCallout({
             </p>
           </>
         )}
+        <div className="-my-2 flex flex-wrap gap-x-6">
+          {claimableHere && viewerAuthed && refusal === null && (
+            <button
+              type="button"
+              className={LINK_CLASS}
+              onClick={() => { void endSession("user", { callbackUrl: signInHref(pathname) }); }}
+            >
+              Not you? Switch account
+            </button>
+          )}
+          <LearnMoreAboutClaiming />
+        </div>
       </div>
 
       {open && (
         <ClaimFlow
           pageId={pageId}
           pageName={pageName}
+          viewerHandle={viewerHandle}
           target={target}
           onClose={() => setOpen(false)}
         />

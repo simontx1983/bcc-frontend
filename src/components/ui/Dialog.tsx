@@ -14,6 +14,8 @@
 //   • ESC closes (only Composer's copy had this)
 //   • focus trap — Tab/Shift+Tab cycle within the panel
 //   • focus return — restore focus to the trigger on close
+//   • focus kept — a control that is disabled while something is sent gets
+//     the focus back afterwards, and a held key doesn't press it again
 //   • body scroll lock while open
 //
 // Presentational only: no data, no fetch, no business logic.
@@ -23,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { keepFocus, keepPlaceOf } from "@/lib/dom/keep-focus-place";
 
 type DialogProps = {
   /** Accessible name for the dialog (also fed to aria-label). */
@@ -121,9 +124,23 @@ const isTopmost = (seq: number): boolean => {
   return top === seq;
 };
 
+/**
+ * Key presses a dialog has answered. The topmost one may be off the page
+ * before the listener of the one below runs for the same press, and that one
+ * would then count as topmost.
+ */
+const answeredPresses = new WeakSet<KeyboardEvent>();
+
 /** What Tab can reach. Shared with PostedNotice's focus bridge (F-514). */
 export const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/** `a` starts before `b` on the page. */
+const isBefore = (a: Node, b: Node): boolean =>
+  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+/** How long what replaced a pressed button has to take the focus itself. */
+const GONE_WAIT_MS = 100;
 
 export function Dialog({
   title,
@@ -139,6 +156,8 @@ export function Dialog({
   glass = false,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Did the current press start or end on the panel? See the backdrop below.
+  const pressTouchedPanel = useRef(false);
   const seqRef = useRef(0);
   if (seqRef.current === 0) seqRef.current = ++dialogSeq;
   const reducedMotion = usePrefersReducedMotion();
@@ -163,12 +182,19 @@ export function Dialog({
     };
   }, []);
 
+  // Knows the control that lost the focus because it was disabled (see below).
+  const keeperRef = useRef<ReturnType<typeof keepFocus> | null>(null);
+  // The control that has or had the focus, then those before it, the nearest
+  // first: what is left of them says where it was once it is gone.
+  const trailRef = useRef<Element[]>([]);
+
   // ESC to close + Tab focus trap, scoped to this dialog's lifetime, and
   // only while this dialog is the topmost one.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!isTopmost(seqRef.current)) return;
+      if (answeredPresses.has(e) || !isTopmost(seqRef.current)) return;
       if (e.key === "Escape") {
+        answeredPresses.add(e);
         onClose();
         return;
       }
@@ -178,7 +204,7 @@ export function Dialog({
       if (!panel) return;
       const focusable = Array.from(
         panel.querySelectorAll<HTMLElement>(FOCUSABLE),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      ).filter((el) => (el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden") || el === document.activeElement);
       if (focusable.length === 0) {
         e.preventDefault();
         panel.focus();
@@ -188,6 +214,27 @@ export function Dialog({
       const last = focusable[focusable.length - 1];
       if (!first || !last) return;
       const active = document.activeElement;
+      // The control that had the focus is still disabled. From here the
+      // browser would go to the page behind the window.
+      if (keeperRef.current?.lost() != null && !panel.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      // Or it went away with the focus on it. A browser goes on from where it
+      // was, and so does this, but never to the page behind the window.
+      if (active === document.body) {
+        e.preventDefault();
+        const near = trailRef.current.find((el) => panel.contains(el));
+        const next =
+          near === undefined
+            ? undefined
+            : e.shiftKey
+              ? focusable.filter((el) => el === near || isBefore(el, near)).pop()
+              : focusable.find((el) => isBefore(near, el));
+        (next ?? (e.shiftKey ? last : first)).focus();
+        return;
+      }
       if (e.shiftKey && (active === first || active === panel)) {
         e.preventDefault();
         last.focus();
@@ -208,15 +255,58 @@ export function Dialog({
   // went to that unmounted element and fell to <body> (F-494).
   const [returnFocusTo] = useState(() => document.activeElement as HTMLElement | null);
 
-  // Focus the panel on open; restore focus to the trigger on close.
+  // Move the focus into the window on open; restore it to the trigger on
+  // close. Leave it alone when it is already inside: a field that focuses
+  // itself has run before this, and in a window that opens without a press
+  // (or loads its code first) this runs a moment after the window is on the
+  // page, when the member may already be on one of its buttons.
   useEffect(() => {
     const panel = panelRef.current;
-    const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
-    (firstFocusable ?? panel)?.focus();
+    if (panel !== null && !panel.contains(document.activeElement)) {
+      (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
+    }
     return () => {
       returnFocusTo?.focus?.();
+      // It may be disabled just now, while what was confirmed here is done.
+      if (returnFocusTo !== null) keepPlaceOf(returnFocusTo);
     };
   }, [returnFocusTo]);
+
+  // A browser takes the focus off a control that gets disabled, for example
+  // "Send" while it sends, and doesn't give it back: the next Tab went to the
+  // page behind the window. So the control gets it back when it is enabled
+  // again, or the window does when the control is gone. Only if the focus was
+  // on it, and not once the member has moved to another control.
+  //
+  // When the control is gone, what replaced it may want the focus itself, in
+  // an effect that runs a little later. So the window waits a moment for that.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (panel === null) return;
+    const keeper = keepFocus({
+      within: panel,
+      covers: (el) => panel.contains(el),
+      stillLost: (at, target) => at !== target && at.contains(target),
+      give: (target) => {
+        target.focus({ preventScroll: true });
+        return true;
+      },
+      waitMs: { enabled: 0, gone: GONE_WAIT_MS },
+    });
+    keeperRef.current = keeper;
+    const remember = (el: Element | null) => {
+      if (el === null || !panel.contains(el)) return;
+      const before = Array.from(panel.querySelectorAll(FOCUSABLE)).filter((other) => isBefore(other, el));
+      trailRef.current = [el, ...before.reverse()];
+    };
+    remember(document.activeElement);
+    const movedOn = (e: FocusEvent) => remember(e.target as Element);
+    document.addEventListener("focusin", movedOn);
+    return () => {
+      keeper.stop();
+      document.removeEventListener("focusin", movedOn);
+    };
+  }, []);
 
   // Lock body scroll while the dialog is open.
   useEffect(() => {
@@ -255,13 +345,36 @@ export function Dialog({
         (mobileSheet ? "p-0 md:p-4 " : "p-4 ") +
         (fade ? "transition-opacity duration-200 " + (shown ? "opacity-100" : "opacity-0") : "")
       }
+      // A click beside the panel closes. Selecting text and letting go
+      // outside is not that: the browser still sends a click, to the element
+      // that holds both ends of the press, which is this backdrop. Capture,
+      // so a child that stops the event can't hide it.
+      onMouseDownCapture={(e) => {
+        pressTouchedPanel.current = e.target !== e.currentTarget;
+        // Pressing beside the panel would take the focus off the field in it.
+        // A window that asks first, and stays, then had nothing to go back to.
+        if (!pressTouchedPanel.current) e.preventDefault();
+      }}
+      onMouseUpCapture={(e) => {
+        if (e.target !== e.currentTarget) pressTouchedPanel.current = true;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !pressTouchedPanel.current) onClose();
       }}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
+        // A held Enter presses a button again and again. With the focus back
+        // on it after a refusal, each press would send once more. In a text
+        // field of several lines it is a new line. A held Space presses once,
+        // on letting go, but on a button that got the focus back meanwhile
+        // that is a press nobody aimed at it.
+        onKeyDown={(e) => {
+          if (!e.repeat) return;
+          const { key, target } = e;
+          if (key === "Enter" ? !(target instanceof HTMLTextAreaElement) : key === " " && target instanceof HTMLButtonElement) e.preventDefault();
+        }}
         className={
           (bare
             ? "relative w-full outline-none "

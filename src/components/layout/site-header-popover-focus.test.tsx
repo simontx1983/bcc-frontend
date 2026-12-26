@@ -29,7 +29,6 @@ vi.mock("next/dynamic", () => ({
   default: () => () => <div role="dialog" aria-label="Sign out" />,
 }));
 vi.mock("next/image", () => ({ default: () => null }));
-vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { unread_count: 0 } }) }));
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
 // MainOffcanvas / SiteHeader read the open-case count from /me/badges.

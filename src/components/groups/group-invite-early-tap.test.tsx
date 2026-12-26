@@ -108,7 +108,7 @@ describe("inviting, when the tap beats the row's subscription", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Invite Kim Welder" }, SLOW));
 
     await waitFor(() => expect(api.inviteToGroup).toHaveBeenCalledWith(52, 150), SLOW);
-    expect(await screen.findByRole("button", { name: "Invited Kim Welder" }, SLOW)).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Invited Kim Welder" }, SLOW)).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Invitation sent to Kim Welder.")).toHaveAttribute("role", "status");
     expect(await screen.findByRole("button", { name: "Revoke the invitation to Kim Welder" }, SLOW)).toBeInTheDocument();
     client.clear();
