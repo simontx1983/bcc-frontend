@@ -695,7 +695,7 @@ const POLKADOT: StakingChainPage = {
     {
       question: "Why are my Polkadot rewards smaller than before?",
       answer:
-        "Since March 2026, Polkadot has created less than half as much new DOT as before. A vote in June also set how that's divided. Today about 45% goes to people who stake, 12% to validators for the DOT they stake themselves, and the rest to a reserve.",
+        "Since March 2026, Polkadot has created less than half as much new DOT as before. A vote in June set how that's divided, and votes in November changed it. Today about 45% goes to people who stake, 12% to validators for the DOT they stake themselves, and the rest to a reserve.",
     },
     {
       question: "Why does my app still say 28 days?",
@@ -1032,7 +1032,7 @@ const SOLANA: StakingChainPage = {
   description:
     "Unstaking SOL usually takes up to about 26 hours now, not two or three days. See how moving validators works, and the second commission that's easy to miss.",
   intro: [
-    "Unstaking SOL usually takes up to about 26 hours. Many guides still say two or three days, because Solana's periods were nearly twice as long until August 2026.",
+    "Unstaking SOL usually takes up to about 26 hours. Many guides still say two or three days, because Solana's periods used to be nearly twice as long. They were shortened in steps between August and early October 2026.",
   ],
   introMore: [
     [
