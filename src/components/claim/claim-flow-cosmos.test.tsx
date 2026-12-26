@@ -16,6 +16,11 @@ import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testi
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
