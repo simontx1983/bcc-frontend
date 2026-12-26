@@ -17,7 +17,7 @@
  * move it.
  */
 
-import { cardHeaderWord, figuresChainSlug, handleIsMachineMade, machineHandleChainLabel } from "@/components/cards/card-face-stats";
+import { cardHeaderWord, cardNameLines, figuresChainSlug, handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { OnchainStatsList } from "@/components/cards/CardOnchainSignals";
 import { CardStandingStrip, standingStripShowsRequirement } from "@/components/cards/CardStandingStrip";
@@ -43,7 +43,7 @@ export function CardBackFace({
   // hid: a handle the indexer generated is a URL, not a name (contract
   // §3.2), and the page's chain stands in its place, or nothing does.
   const showHandle = card.handle !== "" && !handleIsMachineMade(card) && !card.handle.includes("@");
-  const chainLine = machineHandleChainLabel(card);
+  const { name, below } = cardNameLines(card);
 
   return (
     // `inert` while the front is showing: hidden by backface-visibility, its
@@ -79,7 +79,7 @@ export function CardBackFace({
               className="bcc-stencil truncate"
               style={{ fontSize: 16, lineHeight: 1.15, color: "var(--bcc-text)" }}
             >
-              {card.name}
+              {name}
             </span>
             {showHandle && (
               <span
@@ -89,12 +89,13 @@ export function CardBackFace({
                 @{displayHandle(card.handle)}
               </span>
             )}
-            {chainLine !== null && (
+            {/* Wraps: beside the avatar, a phone has no room for the words and the chain. */}
+            {below !== null && (
               <span
-                className="bcc-mono truncate"
+                className="bcc-mono"
                 style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
               >
-                {chainLine}
+                {below}
               </span>
             )}
           </span>
