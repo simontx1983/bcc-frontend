@@ -68,6 +68,21 @@ describe("wallet mutations refresh the useUser cache", () => {
     expect(userInvalidated()).toBe(true);
   });
 
+  // Removing a wallet ends the claims that rest on it (server side).
+  it("useUnlinkWallet refreshes the pages the member runs", async () => {
+    unlinkWallet.mockResolvedValue({ ok: true });
+    const { qc, wrapper } = setup();
+    const key = ["me", "validator-pages", "claims"];
+    qc.setQueryData(key, { items: [{ claim_role: "operator", page_id: 7 }], total: 1 });
+    const { result } = renderHook(() => useUnlinkWallet(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(5);
+    });
+
+    expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   it("useLinkWalletMutation invalidates ['user', handle]", async () => {
     runLinkFlow.mockResolvedValue({ address: "0xabc", signature: "sig", walletType: "evm", extra: {} });
     linkWallet.mockResolvedValue({ chain_slug: "ethereum", chain_name: "Ethereum" });

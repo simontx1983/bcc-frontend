@@ -71,6 +71,7 @@ import {
 import { linkOrConfirmOwnWallet, signLinkChallenge } from "@/lib/wallet/linkFlow";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { Dialog } from "@/components/ui/Dialog";
+import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 
 /**
@@ -304,6 +305,9 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
         entity_type: target.entity_type,
         entity_id:   target.entity_id,
       });
+      // The menu's "Validator teams" and the page's own-words block read this
+      // list. Also for a run closed meanwhile: the claim landed.
+      void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
       if (run !== runRef.current) return;
 
       buttonGoesRef.current = true;
