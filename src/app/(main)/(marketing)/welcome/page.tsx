@@ -19,7 +19,7 @@ export const metadata = staticPageMetadata({
   // The page's own heading, word for word (Phillip, 2026-12-16).
   title: "Reputation you can’t buy · Blue Collar Crypto",
   description:
-    "Look up crypto validators and see their public chain records, such as rank and commission. Then add your own review. Nobody here can buy a better score.",
+    "Look up crypto validators and their public rank and commission. Once an operator claims a page, members can review it. Nobody here can buy a better score.",
   path: "/",
   absoluteTitle: true,
 });
