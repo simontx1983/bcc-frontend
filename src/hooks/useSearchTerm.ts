@@ -8,7 +8,7 @@
  * useGlobalSearch) and the three /search verticals, which each carried
  * their own copy of this debounce before F-260.
  *
- * Returns the trimmed input once typing has settled for DEBOUNCE_MS, or ""
+ * Returns the trimmed input once typing has settled for `pauseMs`, or ""
  * while the input is shorter than SEARCH_MIN_LENGTH ("" keeps the query
  * disabled: the server enforces the same floor, so this gate is a
  * courtesy, not a contract).
@@ -25,14 +25,22 @@ import { useEffect, useState } from "react";
 /** Shortest term any search surface sends. Mirrors bcc-search's floor. */
 export const SEARCH_MIN_LENGTH = 2;
 
+/** The /search verticals: their term is a submitted one, nobody types it. */
 const DEBOUNCE_MS = 200;
+
+/**
+ * The header box, where every pause in typing is a request. 300 ms as in the
+ * site's other search fields: at 200 ms an ordinary typist sends several per
+ * word, most of them for half a word.
+ */
+export const TYPING_PAUSE_MS = 300;
 
 function settled(raw: string): string {
   const trimmed = raw.trim();
   return trimmed.length >= SEARCH_MIN_LENGTH ? trimmed : "";
 }
 
-export function useSearchTerm(raw: string): string {
+export function useSearchTerm(raw: string, pauseMs: number = DEBOUNCE_MS): string {
   const [term, setTerm] = useState<string>(() => settled(raw));
 
   useEffect(() => {
@@ -43,9 +51,9 @@ export function useSearchTerm(raw: string): string {
       setTerm("");
       return;
     }
-    const t = window.setTimeout(() => setTerm(next), DEBOUNCE_MS);
+    const t = window.setTimeout(() => setTerm(next), pauseMs);
     return () => window.clearTimeout(t);
-  }, [raw]);
+  }, [raw, pauseMs]);
 
   return term;
 }
