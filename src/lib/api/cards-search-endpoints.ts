@@ -44,6 +44,7 @@ export function getSearchSuggestions(
   if (params.kind !== undefined) {
     search.set("kind", params.kind);
   }
+  search.set("group", "name");
   return bccFetchAsClient<SearchSuggestionsResponse>(
     `cards/search?${search.toString()}`,
     {
@@ -80,6 +81,7 @@ export function getSearchProjects(
   if (params.kind !== undefined) {
     search.set("kind", params.kind);
   }
+  search.set("group", "name");
   return bccSearchFetchAsClient<ProjectSearchResponse>(
     `search?${search.toString()}`,
     signal !== undefined ? { signal } : {}

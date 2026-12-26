@@ -56,6 +56,7 @@ const hub: SearchSuggestion = {
 };
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   hoisted.pushMock.mockReset();
   hoisted.getSearchSuggestions.mockReset();
   hoisted.getSearchSuggestions.mockResolvedValue({ items: [hub] });

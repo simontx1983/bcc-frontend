@@ -24,7 +24,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type {
   GroupSearchResponse,
-  ProjectSearchResponse,
+  TrendingResponse,
   UserSearchResponse,
 } from "@/lib/api/types";
 import { BccApiError } from "@/lib/api/types";
@@ -49,7 +49,7 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-jso
 import { SearchResultsPage } from "@/components/search/SearchResultsPage";
 import { ProjectRow } from "@/components/search/SearchResultsTab";
 
-const projects = (names: string[]): ProjectSearchResponse => ({
+const projects = (names: string[]): TrendingResponse => ({
   results: names.map((name, i) => ({
     page_id: i + 1,
     page_name: name,
@@ -333,6 +333,25 @@ describe("search tabs and page identity", () => {
     expect(await screen.findByText("@node-cosmos")).toBeInTheDocument();
     expect(screen.getByText("@node-osmosis")).toBeInTheDocument();
     expect(screen.queryByText(/TIER ·/)).not.toBeInTheDocument();
+  });
+
+  it("puts a validator's chain in front of its handle, and nothing when the chain isn't known", async () => {
+    const response = projects(["Node", "Node", "Node", "Node"]);
+    const [first, second, third, fourth] = response.results;
+    response.results = [
+      { ...first!, handle: "node-cosmos", chain_name: "Cosmos Hub" },
+      { ...second!, handle: "node-osmosis", chain_name: null },
+      { ...third!, handle: "node-juno" }, // a server or a cached answer without the field
+      { ...fourth!, chain_name: "Akash" },
+    ];
+    api.getSearchProjects.mockResolvedValue(response);
+    api.getSearchUsers.mockResolvedValue(users([]));
+    api.getSearchGroups.mockResolvedValue(groups([]));
+    renderPage("node");
+    expect(await screen.findByText("Cosmos Hub · @node-cosmos")).toHaveAttribute("title", "Cosmos Hub · @node-cosmos");
+    expect(screen.getByText("@node-osmosis")).toBeInTheDocument();
+    expect(screen.getByText("@node-juno")).toBeInTheDocument();
+    expect(screen.getByText("Akash")).toBeInTheDocument();
   });
 });
 

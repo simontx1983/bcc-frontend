@@ -15,20 +15,32 @@
  * single homogeneous list.
  */
 
+import { ChevronDown, ChevronUp, Layers } from "lucide-react";
 import NextImage from "next/image";
 import Link from "next/link";
-import { memo, useMemo, useState } from "react";
+import { memo, useId, useMemo, useState } from "react";
 
 import { LoadFailure, LOAD_FAILURE_TOKENS } from "@/components/ui/LoadFailure";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
+import { useOpenName } from "@/hooks/useOpenName";
 import { SEARCH_MIN_LENGTH } from "@/hooks/useSearchTerm";
 import { toInternalHref } from "@/lib/internal-route";
 import { isWpMediaUrl } from "@/lib/media";
+import {
+  isNameGroup,
+  PAGE_KIND_WORDS,
+  pageKindOf,
+  pagesWithThisName,
+  restOfName,
+  SAME_NAME_NOTE,
+} from "@/lib/search/name-groups";
 
 import type {
+  DirectoryKind,
   GroupSearchResult,
+  ProjectNameGroup,
   ProjectSearchResult,
   UserSearchResult,
 } from "@/lib/api/types";
@@ -54,7 +66,9 @@ export const VERTICAL_NOUN = {
 
 interface ProjectsTabProps extends BaseTabProps {
   kind: "projects";
-  results: ProjectSearchResult[];
+  results: Array<ProjectSearchResult | ProjectNameGroup>;
+  /** The kind of page chosen above the list; null or omitted for every kind. */
+  pageKind?: DirectoryKind | null;
 }
 
 interface UsersTabProps extends BaseTabProps {
@@ -122,8 +136,8 @@ function ResultRows(props: SearchResultsTabProps) {
     return (
       <ul className="flex flex-col gap-2">
         {props.results.map((row) => (
-          <li key={`project-${row.page_id}`}>
-            <ProjectRow row={row} />
+          <li key={pageEntryKey(row)}>
+            <PageEntry entry={row} query={props.query} kind={props.pageKind ?? null} />
           </li>
         ))}
       </ul>
@@ -268,7 +282,103 @@ function EmptyTile({
 // without a benefit). Otherwise render a single-letter initial tile.
 // ─────────────────────────────────────────────────────────────────────
 
+/** A page's id, or the name of an entry for several (unique in one answer). */
+export const pageEntryKey = (entry: ProjectSearchResult | ProjectNameGroup): string =>
+  isNameGroup(entry) ? `name-${entry.page_name}` : `project-${entry.page_id}`;
+
+/** One page, or a name that several pages share. */
+export function PageEntry({
+  entry,
+  query,
+  kind,
+}: {
+  entry: ProjectSearchResult | ProjectNameGroup;
+  query: string;
+  kind: DirectoryKind | null;
+}) {
+  return isNameGroup(entry) ? <NameGroupRow group={entry} query={query} kind={kind} /> : <ProjectRow row={entry} />;
+}
+
+/**
+ * Closed, it shows the name and how many pages have it, and nothing that
+ * belongs to one of them. Its pages are drawn only while it is open.
+ */
+function NameGroupRow({ group, query, kind }: { group: ProjectNameGroup; query: string; kind: DirectoryKind | null }) {
+  const { open, toggle } = useOpenName(group.page_name);
+  const listId = useId();
+  const rest = restOfName(group, group.page_name, query, kind);
+  const Arrow = open ? ChevronUp : ChevronDown;
+  return (
+    <div className="bcc-panel overflow-hidden p-0">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-offset-[-2px] hover:bg-bcc-surface-hover motion-safe:transition motion-safe:duration-bcc-fast"
+      >
+        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bcc-surface-active text-bcc-text-secondary">
+          <Layers className="h-4 w-4" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">{group.page_name}</span>
+          <span className="bcc-mono text-xs text-bcc-text-secondary">{pagesWithThisName(group, kind)}</span>
+        </span>
+        <Arrow aria-hidden className="h-4 w-4 shrink-0 text-bcc-text-secondary" />
+      </button>
+      {open && (
+        <div id={listId}>
+          <ul aria-label={group.page_name}>
+            {group.pages.map((row) => (
+              <li key={row.page_id} className="border-t border-bcc-border">
+                <NamePageRow row={row} />
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-bcc-border px-4 py-3 pl-6 font-serif text-sm text-bcc-text-secondary">{SAME_NAME_NOTE}</p>
+          {rest !== null && (
+            <Link
+              href={rest.href}
+              className="bcc-mono flex min-h-[44px] items-center border-t border-bcc-border px-4 pl-6 text-xs text-bcc-accent-text focus-visible:outline-offset-[-2px] hover:bg-bcc-surface-hover"
+            >
+              {rest.label}
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A page under its name: what tells it apart comes first. */
+function NamePageRow({ row }: { row: ProjectSearchResult }) {
+  return (
+    <Link
+      href={toInternalHref(row.page_url)}
+      className="flex items-center gap-3 py-3 pl-6 pr-4 focus-visible:outline-offset-[-2px] hover:bg-bcc-surface-hover motion-safe:transition motion-safe:duration-bcc-fast"
+    >
+      <Avatar src={row.avatar_url} name={row.page_name} shape="circle" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {/* Never cut off: it is what tells the pages apart. */}
+          <span className="min-w-0 break-words font-serif text-[15px] font-semibold leading-snug text-bcc-text">
+            {row.chain_name || PAGE_KIND_WORDS[pageKindOf(row.page_url)].one}
+          </span>
+          {row.is_claim_verified && <VerifiedBadge />}
+        </span>
+        {row.handle && (
+          <span className="bcc-mono truncate text-xs text-bcc-text-secondary" title={`@${row.handle}`}>@{row.handle}</span>
+        )}
+      </span>
+      {row.tier !== null && row.tier !== "" && <TierBadge tier={row.tier} />}
+    </Link>
+  );
+}
+
 export const ProjectRow = memo(function ProjectRow({ row }: { row: ProjectSearchResult }) {
+  // The chain first: on a phone the end of the line is cut off, and one
+  // operator's pages on several chains share a name.
+  const identity = [row.chain_name, row.handle ? `@${row.handle}` : ""].filter(Boolean).join(" · ");
   return (
     <Link
       href={toInternalHref(row.page_url)}
@@ -284,9 +394,9 @@ export const ProjectRow = memo(function ProjectRow({ row }: { row: ProjectSearch
               boolean, distinct from email verification. */}
           {row.is_claim_verified && <VerifiedBadge />}
         </span>
-        {row.handle !== undefined && row.handle !== "" && (
-          <span className="bcc-mono truncate text-xs text-bcc-text-secondary" title={`@${row.handle}`}>
-            @{row.handle}
+        {identity !== "" && (
+          <span className="bcc-mono truncate text-xs text-bcc-text-secondary" title={identity}>
+            {identity}
           </span>
         )}
         {row.category !== null && row.category !== "" && (

@@ -100,6 +100,7 @@ async function typeAndSettle(input: HTMLElement, value: string, rows: number) {
 }
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   hoisted.push.mockReset();
   hoisted.getSearchSuggestions.mockReset();
   window.localStorage.clear();
