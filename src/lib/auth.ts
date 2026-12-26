@@ -32,7 +32,7 @@
 
 import { createHmac, randomBytes } from "node:crypto";
 
-import type { NextAuthOptions } from "next-auth";
+import type { NextAuthOptions, SignInStanding } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import TwitterProvider from "next-auth/providers/twitter";
@@ -41,7 +41,11 @@ import { cookies } from "next/headers";
 import { analyticsIdFor } from "@/lib/analytics/analytics-id";
 import { appOrigin } from "@/lib/app-origin";
 import { githubSignInConfigured, githubSignInProvider } from "@/lib/auth/github-signin";
-import { bearerFailsConsistencyCheck, readBearerConsistencyClaims } from "@/lib/auth/bearer-claims";
+import {
+  bearerFailsConsistencyCheck,
+  readBearerConsistencyClaims,
+  readBearerTimes,
+} from "@/lib/auth/bearer-claims";
 import { parseSuspendedCredential } from "@/lib/auth/auth-flags";
 import { parseCanModerateCredential } from "@/lib/auth/can-moderate";
 import {
@@ -367,6 +371,33 @@ function bearerMayReplaceSessionBearer(candidate: string, sessionUserId: unknown
   return true;
 }
 
+/** How long after its end the server still renews a token (JwtToken::REFRESH_GRACE_SECONDS). */
+const RENEWAL_GRACE_MS = 24 * 60 * 60 * 1000;
+/** A token this old is renewed in the background, so an active member never reaches its end. */
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How this sign-in stands now. Decided here, on every session read, so a
+ * browser with a wrong clock cannot end or stretch anybody's sign-in.
+ *
+ * The times come from the token itself where they can be read, else from
+ * what was stored at sign-in. A token whose life is short is renewed at
+ * half of it.
+ */
+function signInStanding(bearer: unknown, storedEnd: unknown, now: number): SignInStanding {
+  if (typeof bearer !== "string" || bearer === "") return "over";
+  const times = readBearerTimes(bearer);
+  const endsAt = times?.endsAt ?? (typeof storedEnd === "number" ? storedEnd : null);
+  if (endsAt === null) return "over";
+  if (now >= endsAt + RENEWAL_GRACE_MS) return "over";
+  if (now >= endsAt) return "renew-now";
+  const renewAt =
+    times === null
+      ? endsAt - RENEW_AFTER_MS
+      : times.madeAt + Math.min(RENEW_AFTER_MS, (times.endsAt - times.madeAt) / 2);
+  return now >= renewAt ? "renew-soon" : "live";
+}
+
 export const authOptions: NextAuthOptions = {
   // JWT-strategy sessions — required for headless deploys where the
   // Next.js host doesn't share cookies with the WP origin.
@@ -624,8 +655,11 @@ export const authOptions: NextAuthOptions = {
           bearerMayReplaceSessionBearer(next.bccToken, token.id, token.bccToken)
         ) {
           token.bccToken = next.bccToken;
-          if (typeof next.bccTokenExpiresAt === "number") {
-            token.bccTokenExpiresAt = next.bccTokenExpiresAt;
+          // The token's own end, before the browser's reckoning of it: the
+          // browser's clock may be wrong.
+          const endsAt = readBearerTimes(next.bccToken)?.endsAt ?? next.bccTokenExpiresAt;
+          if (typeof endsAt === "number") {
+            token.bccTokenExpiresAt = endsAt;
           }
         }
         // F-333: after a handle change the session keeps the old handle
@@ -634,7 +668,10 @@ export const authOptions: NextAuthOptions = {
         // read with this session's own token, and is adopted only when it
         // belongs to this session's user. A client-supplied `handle` is
         // still ignored, so this seam cannot forge identity.
-        if (next.refreshHandle === true && typeof token.bccToken === "string" && token.bccToken !== "") {
+        // An ended token is only ever renewed, never used for a read.
+        const standing = signInStanding(token.bccToken, token.bccTokenExpiresAt, Date.now());
+        const usable = standing === "live" || standing === "renew-soon";
+        if (next.refreshHandle === true && usable) {
           const current = await fetchCurrentSession(token.bccToken);
           if (current !== null && current.userId === String(token.id)) {
             token.handle = current.handle;
@@ -646,7 +683,7 @@ export const authOptions: NextAuthOptions = {
         // adopted only for this session's user; a client-supplied
         // `suspended` is ignored. A failed read changes nothing, so an
         // unknown standing stays unknown (no notice).
-        if (next.refreshStanding === true && typeof token.bccToken === "string" && token.bccToken !== "") {
+        if (next.refreshStanding === true && usable) {
           const current = await fetchCurrentSession(token.bccToken);
           if (current !== null && current.userId === String(token.id) && current.suspended !== undefined) {
             token.suspended = current.suspended;
@@ -654,21 +691,11 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
-      // Subsequent calls — when the BCC JWT has expired, blank the
-      // bccToken on the session so client code stops sending a stale
-      // Bearer (every request would 401 otherwise). The NextAuth
-      // session JWT may still be valid; emptying `bccToken` causes
-      // bccFetchAsClient to send unauth'd, and protected endpoints
-      // 401 with a typed error the route boundaries can redirect on.
-      //
-      // Note: this still runs after a successful refresh-merge above
-      // because the new bccTokenExpiresAt is way in the future, so
-      // the predicate evaluates false. The blanking only fires when
-      // a refresh wasn't attempted OR the refresh failed.
-      if (
-        typeof token.bccTokenExpiresAt === "number" &&
-        Date.now() >= token.bccTokenExpiresAt
-      ) {
+      // Past the renewal window nothing can use the token any more, so the
+      // cookie stops carrying it. NOT at its end: it is what the renewal is
+      // made with. The `session` callback below keeps an ended token out of
+      // `bccToken`, which is what every ordinary read uses.
+      if (signInStanding(token.bccToken, token.bccTokenExpiresAt, Date.now()) === "over") {
         token.bccToken = "";
       }
 
@@ -690,7 +717,10 @@ export const authOptions: NextAuthOptions = {
         // when ANALYTICS_ID_SECRET is unset.
         analyticsId: typeof token.id === "string" ? analyticsIdFor(token.id) : null,
       };
-      session.bccToken = token.bccToken;
+      const standing = signInStanding(token.bccToken, token.bccTokenExpiresAt, Date.now());
+      session.bccSignIn = standing;
+      session.bccToken = standing === "live" || standing === "renew-soon" ? token.bccToken : "";
+      if (standing === "renew-now") session.bccEndedToken = token.bccToken;
       session.bccTokenExpiresAt = token.bccTokenExpiresAt;
       return session;
     },

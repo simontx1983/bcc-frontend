@@ -541,6 +541,7 @@ function InlineStatusComposer({
     selectedGif,
     gifPickerOpen,
     setGifPickerOpen,
+    closeGifPicker,
     clearGif,
     handleGifSelect,
     giphyConfig,
@@ -557,6 +558,7 @@ function InlineStatusComposer({
     containerRef,
     textareaRef,
     fileInputRef,
+    gifButtonRef,
     handleSubmit,
     dismiss,
     hasPhoto,
@@ -901,7 +903,7 @@ function InlineStatusComposer({
               <GifPicker
                 config={giphyConfig.data}
                 onSelect={handleGifSelect}
-                onClose={() => setGifPickerOpen(false)}
+                onClose={closeGifPicker}
               />
             )}
 
@@ -954,6 +956,7 @@ function InlineStatusComposer({
                     text badge — there's no widely-recognized glyph for it. */}
                 {giphyEnabled && (
                   <button
+                    ref={gifButtonRef}
                     type="button"
                     onClick={() => setGifPickerOpen((open) => !open)}
                     disabled={isPending}

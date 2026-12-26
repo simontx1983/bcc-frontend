@@ -9,6 +9,7 @@
 import type { Card, CardStat } from "@/lib/api/types";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
 import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
+import { UNNAMED_VALIDATOR, unnamedValidatorAddress } from "@/lib/validators/unnamed-validator";
 
 /**
  * Whether nothing has ever moved the card's trust score: the server's
@@ -197,6 +198,19 @@ export function handleIsMachineMade(card: Pick<Card, "handle_is_machine_made">):
  */
 export function machineHandleChainLabel(card: Card): string | null {
   return handleIsMachineMade(card) ? cardChainLabel(card) : null;
+}
+
+/**
+ * The name on a card and the line under its handle, for both faces. The
+ * name has one line there, so a validator without a name shows its address
+ * in it, the part that tells two of them apart, and the words go below,
+ * before the chain: "Unnamed validator · Solana".
+ */
+export function cardNameLines(card: Card): { name: string; below: string | null } {
+  const chain = machineHandleChainLabel(card);
+  const address = unnamedValidatorAddress(card.name);
+  if (address === null) return { name: card.name, below: chain };
+  return { name: address, below: chain === null ? UNNAMED_VALIDATOR : `${UNNAMED_VALIDATOR} · ${chain}` };
 }
 
 /**

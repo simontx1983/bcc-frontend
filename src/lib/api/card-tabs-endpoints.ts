@@ -73,9 +73,8 @@ export function getCardReviews(
 
 /**
  * GET /entities/{kind}/{id}/watchers — paginated list of users
- * watching/pulling this card. Empty for unclaimed cards (no graph
- * anchor); the panel renders a tab-specific "claim to anchor watchers"
- * empty state in that case.
+ * watching/pulling this card. Empty for a page without an owner, whoever
+ * watches it; the panel then goes by the card's own count.
  */
 export function getCardWatchers(
   kind: EntityCardKind,

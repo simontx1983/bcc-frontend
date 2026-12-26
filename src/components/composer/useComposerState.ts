@@ -42,6 +42,7 @@ import {
   MENTION_TOKEN_RE,
 } from "@/lib/api/types";
 
+import { backToField } from "@/lib/dom/back-to-field";
 import { prepareImage, UnusableImageError } from "@/lib/images/prepare-image";
 
 import { useInlineComposerSubmit } from "./useComposerSubmit";
@@ -161,6 +162,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const gifButtonRef = useRef<HTMLButtonElement>(null);
   // The collapsed "What's the…" button: focus returns here when it closes.
   const triggerRef   = useRef<HTMLButtonElement>(null);
 
@@ -394,11 +396,11 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     clearAttachment();
     setError(null);
     setSelectedGif(gif);
+    closeGifPicker();
+  };
+  const closeGifPicker = () => {
     setGifPickerOpen(false);
-    // Return focus to the textarea so the user can immediately type
-    // a caption (or skip and post). Matches the "selection instantly
-    // returns focus to composition" UX call.
-    textareaRef.current?.focus();
+    backToField(textareaRef.current, gifButtonRef.current);
   };
 
   // §3.3.12 — handle a candidate selection from the mention popover.
@@ -533,6 +535,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     selectedGif,
     gifPickerOpen,
     setGifPickerOpen,
+    closeGifPicker,
     clearGif,
     handleGifSelect,
     giphyConfig,
@@ -551,6 +554,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     containerRef,
     textareaRef,
     fileInputRef,
+    gifButtonRef,
     // submit + lifecycle
     handleSubmit,
     dismiss,
