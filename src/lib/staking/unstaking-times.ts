@@ -6,8 +6,10 @@
  * date in the text when the whole table has been re-read. UNSTAKING_WAITS is
  * the table. The same waits are also said in prose: the description, the
  * opening paragraph and the notes below the table here, and on the "Staking
- * on ..." pages (lib/staking/chain-pages). Every three months: THORChain's
- * three days, and the exchange example in the answers.
+ * on ..." pages (lib/staking/chain-pages). THORChain's sentence below the
+ * table carries its own date: every month, read again whether its node
+ * changes are paused and when the last one was. Every three months: the
+ * exchange example in the answers.
  */
 
 import type { LongPage } from "@/lib/long-page";
