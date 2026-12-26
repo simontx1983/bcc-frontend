@@ -24,6 +24,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
 import { delegatorCountLabel } from "@/lib/validators/onchain-count-labels";
+import { UNNAMED_VALIDATOR, unnamedValidatorAddress } from "@/lib/validators/unnamed-validator";
 
 import type {
   HallCollectionPreview,
@@ -162,12 +163,18 @@ export function HallValidatorsPanel({
       <ul className="flex flex-col gap-3">
         {validators.map((validator) => {
           const stake = formatStake(validator.total_stake);
+          const address = unnamedValidatorAddress(validator.moniker);
           return (
             <li key={validator.id} className="flex items-center gap-3">
-              <Thumb src={validator.logo_url} label={validator.moniker} />
+              {/* The letter from the address, or every unnamed one shows "U". */}
+              <Thumb
+                src={validator.logo_url}
+                label={address ?? validator.moniker}
+              />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-serif text-bcc-text">
-                  {validator.moniker === "" ? "Unnamed validator" : validator.moniker}
+                {/* The address at the end is what tells them apart, so it is never cut. */}
+                <span className={`block font-serif text-bcc-text${address === null ? " truncate" : ""}`}>
+                  {validator.moniker === "" ? UNNAMED_VALIDATOR : validator.moniker}
                 </span>
                 <span className="bcc-mono block text-xs text-bcc-text-secondary">
                   {[

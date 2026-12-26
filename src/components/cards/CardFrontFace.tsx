@@ -33,8 +33,8 @@ import {
   cardHeaderWord,
   chainPillLabel,
   chainSlug,
+  cardNameLines,
   handleIsMachineMade,
-  machineHandleChainLabel,
   splitStats,
   STATS_ROW_MAX,
 } from "@/components/cards/card-face-stats";
@@ -450,7 +450,7 @@ function Nameplate({
   // A handle the indexer generated is a URL, not a name (contract §3.2):
   // the page's chain stands in its place, or nothing does.
   const showHandle = card.handle !== "" && !handleIsMachineMade(card) && !card.handle.includes("@");
-  const chainLine = machineHandleChainLabel(card);
+  const { name, below } = cardNameLines(card);
 
   // `watchers` is normalised to the floor's word (the server still says
   // "Followers" on entity cards for the same PeepSo graph). `members` and
@@ -467,7 +467,7 @@ function Nameplate({
         className="bcc-stencil w-full truncate"
         style={{ fontSize: 17, lineHeight: 1.15, color: "var(--bcc-text)" }}
       >
-        {card.name}
+        {name}
       </h3>
 
       {showHandle && (
@@ -479,12 +479,12 @@ function Nameplate({
         </p>
       )}
 
-      {chainLine !== null && (
+      {below !== null && (
         <p
           className="bcc-mono w-full truncate"
           style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
         >
-          {chainLine}
+          {below}
         </p>
       )}
 
