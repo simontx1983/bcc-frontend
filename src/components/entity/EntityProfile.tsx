@@ -88,6 +88,19 @@ import { stoppedNetworkLine } from "@/components/entity/stopped-network-line";
 const STOPPED_NO_VOUCHES = "No vouches yet.";
 
 /**
+ * Why a page nobody owns takes no reviews (the server refuses every one).
+ * Undefined: it takes them. Null: it takes none and gives no reason, because
+ * on a stopped network nobody will claim it.
+ */
+function noReviewsReason(card: Card): string | null | undefined {
+  if (!isOwnerlessValidator(card)) return undefined;
+  if (card.chain_stopped != null) return null;
+  return isNeverClaimedValidator(card)
+    ? ATTESTATION_COPY.unclaimed_validator_no_reviews
+    : ATTESTATION_COPY.unclaimed_page_no_reviews;
+}
+
+/**
  * Map the FE's CardKind to the §J entity tab namespace
  * (`{kind}_card`) used by the new /entities/{kind}/{id}/{tab}
  * endpoints. Returns null for `member` since those cards don't
@@ -331,18 +344,27 @@ export function EntityProfile({
             reviewsPanel={
               entityCardKind !== null ? (
                 <div className="flex flex-col gap-6">
-                  {/* One item of the column, so the note stays under its button. */}
-                  <div>
-                    <ReviewCallout
-                      target={{ kind: "entity", pageId: card.id }}
-                      pageName={card.name}
-                      canReview={isAllowed(card.permissions, "can_review")}
-                      unlockHint={unlockHint(card.permissions, "can_review")}
-                      hasReviewed={card.viewer_has_reviewed}
-                      viewerAuthed={viewerAuthed}
-                    />
-                  </div>
-                  <CardReviewsPanel kind={entityCardKind} cardId={card.id} cardName={card.name} />
+                  {/* A page nobody owns takes no reviews; a review written
+                      before keeps its REMOVE YOUR REVIEW. */}
+                  {(!ownerless || card.viewer_has_reviewed) && (
+                    // One item of the column, so the note stays under its button.
+                    <div>
+                      <ReviewCallout
+                        target={{ kind: "entity", pageId: card.id }}
+                        pageName={card.name}
+                        canReview={isAllowed(card.permissions, "can_review")}
+                        unlockHint={unlockHint(card.permissions, "can_review")}
+                        hasReviewed={card.viewer_has_reviewed}
+                        viewerAuthed={viewerAuthed}
+                      />
+                    </div>
+                  )}
+                  <CardReviewsPanel
+                    kind={entityCardKind}
+                    cardId={card.id}
+                    cardName={card.name}
+                    noReviewsReason={noReviewsReason(card)}
+                  />
                 </div>
               ) : null
             }
