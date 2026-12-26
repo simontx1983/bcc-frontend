@@ -14,6 +14,7 @@
  * The sentences are the project owner's (2026-12-26).
  */
 
+import { withinDeadline } from "@/lib/api/anon-seed";
 import type { LinkedWallet, MyWalletsResponse } from "@/lib/api/types";
 import { UNNAMED_VALIDATOR } from "@/lib/validators/unnamed-validator";
 
@@ -71,13 +72,7 @@ export async function checkEndingPages(
     return withoutAnswer;
   };
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const tooLong = new Promise<EndingPages>((resolve) => {
-    timer = setTimeout(() => resolve(withoutAnswer), CHECK_WAIT_MS);
-  });
-  try {
-    return await Promise.race([ask(), tooLong]);
-  } finally {
-    clearTimeout(timer);
-  }
+  // `undefined`: too long, or a read that threw.
+  const answer = await withinDeadline(ask, CHECK_WAIT_MS);
+  return answer === undefined ? withoutAnswer : answer;
 }

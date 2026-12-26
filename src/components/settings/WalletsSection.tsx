@@ -538,10 +538,10 @@ function WalletRow({ wallet, registerTrigger, onCopy, checking, onAskConfirm }: 
         <button
           type="button"
           ref={registerTrigger}
-          onClick={onAskConfirm}
           // Never `disabled` while it checks: that would drop the focus the
           // question gives back when it closes.
           aria-busy={checking}
+          onClick={onAskConfirm}
           // Quiet, with a safety-orange hover that warns before the click
           // (the owner's call, 2026-12-03): the text-safe safety token, AA
           // on the quiet hover fill in both themes.
