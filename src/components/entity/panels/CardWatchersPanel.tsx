@@ -7,10 +7,10 @@
  * WatchingPanel's list+grid toggle (same localStorage key shared across
  * roster surfaces — picking GRID on /u sticks for /v too).
  *
- * Unclaimed cards return `pagination.total = 0` from the backend (no
- * graph anchor — see CardWatchersService). The panel renders a
- * tab-specific empty state in that case: "Claim this {kind} to anchor
- * watchers."
+ * A page without an owner gets an empty list from the backend whoever
+ * watches it: the list is the owner's followers (CardWatchersService). The
+ * card's own number still counts those watchers, so the panel then says how
+ * many there are instead of "no one".
  *
  * Pagination is `useInfiniteQuery`. The previous version accumulated rows in
  * this component while `Body` decided during ITS render that a new page had
@@ -39,8 +39,8 @@ import {
   type PrivateNoticeCopy,
 } from "@/components/profile/ProfilePrivateNotice";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
-import type { Card, EntityCardKind } from "@/lib/api/types";
-import { displayHandle } from "@/lib/format";
+import type { Card, CardStat, EntityCardKind } from "@/lib/api/types";
+import { displayHandle, pluralize } from "@/lib/format";
 
 interface CardWatchersPanelProps {
   kind: EntityCardKind;
@@ -49,6 +49,11 @@ interface CardWatchersPanelProps {
   isClaimed: boolean;
   /** Nobody can ever claim this page (a stopped network): promise no operator. */
   noOperator?: boolean;
+  /**
+   * The card's watcher count on a page without an owner. Undefined on a
+   * page that has one, and when the card carries no count.
+   */
+  ownerlessCount?: CardStat | undefined;
 }
 
 type RosterView = "list" | "grid";
@@ -108,6 +113,7 @@ function CardWatchersPanelData({
   cardName,
   isClaimed,
   noOperator = false,
+  ownerlessCount,
   onDenied,
 }: CardWatchersPanelProps & { onDenied: (cause?: unknown) => void }) {
   const [view, setView] = useState<RosterView>("list");
@@ -177,6 +183,7 @@ function CardWatchersPanelData({
         cardName={cardName}
         isClaimed={isClaimed}
         noOperator={noOperator}
+        ownerlessCount={ownerlessCount}
         onLoadMore={() => void query.fetchNextPage()}
         onRetry={retry}
       />
@@ -201,6 +208,7 @@ interface BodyProps {
   cardName: string;
   isClaimed: boolean;
   noOperator: boolean;
+  ownerlessCount: CardStat | undefined;
   /** Narrow callbacks rather than the whole query result, so the child
    *  cannot reach any other query — and, now, cannot write any state. */
   onLoadMore: () => void;
@@ -264,6 +272,15 @@ function Body(props: BodyProps) {
   }
 
   if (!failed && watchers.length === 0) {
+    const unnamed = props.ownerlessCount?.raw ?? 0;
+    if (props.ownerlessCount !== undefined && unnamed > 0) {
+      return (
+        <PanelEmpty
+          heading={`${props.ownerlessCount.value} ${pluralize(unnamed, "person is", "people are")} watching ${cardName}.`}
+          hint="Their names aren't shown, because nobody runs this page."
+        />
+      );
+    }
     return (
       <PanelEmpty
         heading={`No one is watching ${cardName} yet.`}

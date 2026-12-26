@@ -76,7 +76,7 @@ import type {
   CardKind,
   EntityCardKind,
 } from "@/lib/api/types";
-import { isAllowed, unlockHint } from "@/lib/permissions";
+import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { isNeverClaimedValidator, isOwnerlessValidator } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
@@ -396,6 +396,12 @@ export function EntityProfile({
                   cardName={card.name}
                   isClaimed={card.is_claimed === true}
                   noOperator={noOperator}
+                  // `unclaimed` is the server's word for "no owner", on every kind of page.
+                  ownerlessCount={
+                    reasonCode(card.permissions, "can_vouch") === "unclaimed"
+                      ? card.stats.find((stat) => stat.key === "followers")
+                      : undefined
+                  }
                 />
               ) : null
             }
