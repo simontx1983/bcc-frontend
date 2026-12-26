@@ -213,7 +213,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     shortName: "SG-1",
     written: "25 December 2026",
     title: "SG-1: Cosmos Hub validator commission and rank",
-    description: "SG-1's homepage promises to repay stakers after a stake cut. Its terms say it won't. See both, its commission limits and the chain's record.",
+    description: "SG-1's homepage and its terms both talk about stake cuts. See what each one says, its commission limits and the chain's own record.",
     paragraphs: [
       { text: "SG-1 says two different things about paying you back. Its homepage promises \"100% soft slash protection\" on the networks it supports, and says stakers are fully repaid if their stake is cut. A soft slash usually means the small cut for being offline. Its terms of service say cuts won't be refunded. We read both on 25 December 2026. Ask SG-1 which one counts before you rely on it." },
       { text: "The terms name the company behind it, Hubto GmbH. SG-1 also runs public connection points that other people's apps can use. Its commission on Cosmos Hub can go up to 20%, by up to two points a day. We didn't find this validator's address, which ends in vrj90c, on the SG-1 pages we read." },
@@ -437,7 +437,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     shortName: "Imperator.co",
     written: "25 December 2026",
     title: "Imperator.co: Injective validator commission and rank",
-    description: "Imperator.co was bought by Hyperdash in 2026, and we couldn't open its staking pages. See what we could still check about this Injective validator.",
+    description: "Imperator.co was bought by Hyperdash in 2026. See what we could check about this Injective validator, its commission limits and its record.",
     paragraphs: [
       { text: "Imperator.co has a new owner, and we couldn't open any of its staking pages. Hyperdash, which makes software for traders, bought it in 2026. The old web address now opens Hyperdash's own site, and the staking pages we tried are gone." },
       { text: "The validator itself was still active on 25 December 2026. Its record promises a \"100% refund on downtime slashing\", but we found nothing that says whether Hyperdash stands by that. The commission can go up to 20%, by up to ten points a day. ECO Stake's open list of validators gives this address, ending in cgmd3w, as Imperator.co's." },
@@ -474,7 +474,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     questions: [
       {
         question: "Will Forbole really charge 100%?",
-        answer: "The ceiling only shows how far it could go. Right now it takes {commission}. Nobody has to warn you about a rise, so look at this page again from time to time.",
+        answer: "The ceiling only shows how far it could go. Right now it takes {commission}. Nobody has to warn you about a rise.",
       },
       {
         question: "What is Big Dipper?",
