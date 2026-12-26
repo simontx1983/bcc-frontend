@@ -33,7 +33,7 @@ interface Over {
 
 /** The card the server sends for an unclaimed, active validator in the list. */
 function card(path: string, { signals, ...over }: Over = {}) {
-  const chain = /-(cosmos|osmosis|akash|juno|cryptoorgchain|injective|dungeon)-[a-z0-9]+$/.exec(path)?.[1];
+  const chain = /-(cosmos|osmosis|akash|juno|cryptoorgchain|injective|dungeon|solana)-[a-z0-9]+$/.exec(path)?.[1];
   return {
     card_kind: "validator",
     name: entry(path).name,
@@ -55,10 +55,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has forty entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(40);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(40);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(40);
+  it("has sixty entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(60);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(60);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(60);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -69,6 +69,7 @@ describe("the record", () => {
       expect(ENTRIES.map((e) => shown(e.path, status))).toEqual([
         ...Array<string>(20).fill(on("16 December 2026")),
         ...Array<string>(20).fill(on("25 December 2026")),
+        ...Array<string | undefined>(20).fill(status === "active" ? on("25 December 2026") : undefined),
       ]);
     }
   });
@@ -79,7 +80,12 @@ describe("the record", () => {
   });
 
   it.each(ENTRIES.map((e) => [e.path, e] as const))("%s is the page of its operator address", (path, e) => {
-    expect(path.endsWith(`-${e.operatorAddress.slice(-6)}`)).toBe(true);
+    expect(path.endsWith(`-${e.operatorAddress.slice(-6).toLowerCase()}`)).toBe(true);
+  });
+
+  it("asks nobody to keep coming back, and puts no commission that can change in a Solana description", () => {
+    expect(JSON.stringify(ENTRIES)).not.toMatch(/from time to time|look at this page/);
+    for (const e of ENTRIES.filter((it) => it.path.includes("-solana-"))) expect(e.description).not.toMatch(/%|nothing/);
   });
 
   it("carries no unfilled figure marks, and links only to pages the site has", () => {
@@ -119,6 +125,12 @@ describe("which pages get one", () => {
       "ECO Stake isn't in the active group on Juno, so stake placed with it earns no rewards. That happens when a validator is locked out, shuts down or has less stake than the others in the group.",
       "If you have stake here, it's still yours. You can leave it where it is, switch to another validator or unstake.",
     ]);
+  });
+
+  it.each(["inactive", "jailed"])("shows nothing for a Solana validator that is %s: there is no active group", (status) => {
+    const helius = "/v/hel1us-e2tu-solana-v1e2tu";
+    expect(validatorIntroduction(card(helius))?.shortName).toBe("Helius");
+    expect(validatorIntroduction(card(helius, { signals: { status } }))).toBeNull();
   });
 
   it("gives the closing Kraken validator its own text, which keeps the pointer", () => {
@@ -193,7 +205,7 @@ describe("what depends on a figure", () => {
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
       const stopped = validatorIntroduction(card(e.path, { signals: { status: "inactive" } }));
-      expect(stopped?.paragraphs.join(" ")).not.toContain("chain's record shows");
+      expect((stopped?.paragraphs ?? []).join(" ")).not.toContain("chain's record shows");
     }
   });
 
