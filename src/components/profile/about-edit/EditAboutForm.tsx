@@ -416,7 +416,8 @@ export function EditAboutForm({
 
         {/* show_operator_on_profile (v1.151, F-341): off zeroes
             owned_pages_count / owned_pages_by_type, the badges on the
-            member card that count the pages the member runs. It hides no
+            member card that count the pages the member runs, and leaves
+            the member out of the member filter by those pages. It hides no
             About card, so the card is named for what it hides, never
             "Operator / Projects" (the About groups card's title). */}
         <EditSectionCard
@@ -430,7 +431,9 @@ export function EditAboutForm({
               SLOT — "+ ADD A NODE" → the nodes search page, once one exists. */}
           <p className={NOTE_CLASS}>
             This switch covers the badges on your member card that count the pages you run:
-            validators, projects, NFT collections and DAOs.
+            validators, projects, NFT collections and DAOs. When it&apos;s off, you also don&apos;t
+            show up when someone filters members by those pages. If you run a validator page,
+            people who message it still see your @name.
           </p>
           <Link href={"/explore/validators" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
             + Add a validator
