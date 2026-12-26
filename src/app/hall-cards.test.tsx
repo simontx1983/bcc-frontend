@@ -282,6 +282,14 @@ describe("4. topic Halls 2b (bcc-trust #908): the server names the Hall's kind",
     expect(link).toHaveTextContent("327 validators");
     expect(link).not.toHaveTextContent(/collection/);
     expect(link).not.toHaveTextContent("28");
+    cleanup();
+
+    render(<HallsList items={[{ ...hall(9), validator_count: 1, collection_count: 0 }]} />);
+    expect(screen.getByRole("link", { name: /Hall 9/ })).toHaveTextContent(/1 validator(?!s)/);
+    cleanup();
+
+    render(<HallsList items={[{ ...hall(10), validator_count: 0, collection_count: 5 }]} />);
+    expect(screen.getByRole("link", { name: /Hall 10/ })).not.toHaveTextContent(/validator|collection/);
   });
 
   it("GET /halls items with the v1.260 hall_kind / topic fields draw exactly as before", () => {
