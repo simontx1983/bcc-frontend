@@ -102,7 +102,6 @@ import {
 import { useCommentStoke } from "@/hooks/useCommentStoke";
 import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
 import { useMenuButton } from "@/hooks/useMenuButton";
-import { readTouchOnly } from "@/hooks/useTouchOnly";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { uploadBlogCoverImage } from "@/lib/api/blog-endpoints";
 import { imageAccept, prepareImage } from "@/lib/images/prepare-image";
@@ -112,6 +111,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
+import { backToField } from "@/lib/dom/back-to-field";
 import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { formatRelativeTime } from "@/lib/format";
@@ -1861,14 +1861,9 @@ function CommentComposer({
     setGif(picked);
     closeGifPicker();
   };
-  // The pressed button goes with the picker, and the focus with it. On a phone
-  // the field would open the keyboard, so there the GIF button gets it, unless
-  // the member is still in the field.
   const closeGifPicker = () => {
     setGifPickerOpen(false);
-    const field = textareaRef.current;
-    const target = readTouchOnly() && document.activeElement !== field ? gifButtonRef.current : field;
-    target?.focus();
+    backToField(textareaRef.current, gifButtonRef.current);
   };
 
   // Grow-with-text: size the textarea to its content up to the cap while
