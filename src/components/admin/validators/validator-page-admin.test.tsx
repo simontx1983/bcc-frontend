@@ -596,13 +596,18 @@ async function openStaffRevokeDialog() {
 }
 
 describe("Step-up — errors keyed on code and reason", () => {
-  it("a wrong password stays on step 1, says so, and clears the field", async () => {
+  // The project owner approved these words.
+  it.each([
+    ["password", "That password isn't right."],
+    ["password_unknown", 'That password isn\'t right. If you never set one, use "Forgot password" on the sign-in page.'],
+    ["password_not_set", 'Your account has no password yet. Set one in Settings, or with "Forgot password" on the sign-in page, then try again.'],
+  ])("a refused password (%s) stays on step 1, says so, and clears the field", async (reason, sentence) => {
     await openStaffRevokeDialog();
-    api.start.mockRejectedValue(apiError("bcc_step_up_failed", 403, { reason: "password" }));
+    api.start.mockRejectedValue(apiError("bcc_step_up_failed", 403, { reason }));
     fireEvent.change(screen.getByLabelText("CURRENT PASSWORD"), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText(STEP_UP_COPY.wrongPassword)).toBeInTheDocument();
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: STEP_UP_COPY.passwordHeading })).toBeInTheDocument();
     expect(screen.queryByLabelText("CODE")).toBeNull();
     expect(screen.getByLabelText("CURRENT PASSWORD")).toHaveValue("");
@@ -872,7 +877,7 @@ describe("Step-up — secrets and focus", () => {
     api.start.mockRejectedValueOnce(apiError("bcc_step_up_failed", 403, { reason: "password" }));
     fireEvent.change(screen.getByLabelText("CURRENT PASSWORD"), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByText(STEP_UP_COPY.wrongPassword);
+    await screen.findByText("That password isn't right.");
 
     // The dialog is still open: the reset happens on the failure, not on close.
     expect(screen.getByRole("dialog")).toBeInTheDocument();
