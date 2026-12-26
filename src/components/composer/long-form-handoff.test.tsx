@@ -428,6 +428,31 @@ describe("Post | Article", () => {
     expect(readHandoff()).toEqual({ cover: COVER, notice: "none", text: "none" });
   });
 
+  it("a GIF without text: the editor says that it couldn't come along", () => {
+    signedIn();
+    renderInline();
+    fireEvent.click(screen.getByRole("button", { name: "Attach a GIF" }));
+    fireEvent.click(screen.getByRole("button", { name: "pick test gif" }));
+    fireEvent.click(article());
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(readHandoff()).toEqual({ cover: null, notice: "gif_dropped", text: "none" });
+  });
+
+  it("asks once: a second press while the photo is on its way does nothing", async () => {
+    signedIn();
+    window.localStorage.setItem(DRAFT_KEY, "an older draft");
+    const finish = holdUpload();
+    renderInline();
+    fireEvent.change(inlineTextarea(), { target: { value: post } });
+    await attachPhoto(new File(["png"], "shot.png", { type: "image/png" }));
+    fireEvent.click(article());
+    fireEvent.click(screen.getByRole("button", { name: "ADD TO MY DRAFT" }));
+    fireEvent.click(screen.getByRole("button", { name: "MOVING…" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await finish(COVER);
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBe(`an older draft\n\n${post}`);
+  });
+
   it("locks the post while the photo is on its way, and keeps the focus", async () => {
     signedIn();
     const finish = holdUpload();
@@ -497,6 +522,18 @@ describe("Post | Article", () => {
     expect(inlineTextarea()).toHaveValue(post);
     expect(inlineTextarea()).toBeEnabled();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("empty: the editor opens even when nothing can be saved", () => {
+    signedIn();
+    renderInline();
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    fireEvent.click(article());
+    full.mockRestore();
+    expect(push).toHaveBeenCalledWith(BLOG_CREATE_URL);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -607,6 +644,7 @@ describe("BlogComposer consumes the handoff once", () => {
   });
 
   it.each([
+    [{ text: "moved", notice: "none", cover: COVER }, "Your post text moved here."],
     [{ text: "added", notice: "none", cover: null }, "Your post text is at the end of your draft."],
     [
       { text: "added", notice: "gif_dropped", cover: null },
