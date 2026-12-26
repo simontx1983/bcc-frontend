@@ -272,7 +272,7 @@ describe("a stopped network's page promises no operator", () => {
   it("tells Activity, Watchers and Announcements nobody will claim it", () => {
     render(profile(card(tabs)));
     expect(panelProps["pstream"]?.["unclaimed"]).toBe(false);
-    expect(panelProps["watchers"]?.["noOperator"]).toBe(true);
+    expect(panelProps["watchers"]?.["claimable"]).toBe(false);
     expect(panelProps["announcements"]?.["noOperator"]).toBe(true);
   });
 
@@ -287,7 +287,6 @@ describe("a stopped network's page promises no operator", () => {
   ])("leaves %s as it was", (_name, overrides, unclaimed) => {
     render(profile(card({ ...tabs, ...overrides })));
     expect(panelProps["pstream"]?.["unclaimed"]).toBe(unclaimed);
-    expect(panelProps["watchers"]?.["noOperator"]).toBe(false);
     expect(panelProps["announcements"]?.["noOperator"]).toBe(false);
   });
 
