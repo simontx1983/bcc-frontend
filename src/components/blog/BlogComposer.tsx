@@ -54,9 +54,10 @@ import { humanizeCode } from "@/lib/api/errors";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { scopedKey } from "@/lib/auth/viewer-scope";
 import {
+  ARTICLE_HANDOFF_EVENT,
   BLOG_DRAFT_KEY_BASE,
   consumeLongFormHandoff,
-  type LongFormHandoffNotice,
+  type LongFormHandoff,
 } from "@/lib/blog/long-form-handoff";
 import { FEED_ITEM_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { USER_BLOG_QUERY_KEY_ROOT } from "@/hooks/useUserBlog";
@@ -92,12 +93,20 @@ export interface BlogComposerProps {
   initialValues?: BlogComposerInitialValues;
 }
 
-/** Factual, one line each. Shown once, after a status post moves here. */
-const HANDOFF_NOTICE_COPY: Record<LongFormHandoffNotice, string> = {
-  none:         "Your post text moved here.",
-  photo_failed: "Your post text moved here. The photo couldn't be used as a cover; you can add one below.",
-  gif_dropped:  "Your post text moved here. A GIF can't be used as a cover; you can add an image below.",
-};
+/**
+ * Factual, shown once after a post moves here: what became of its text, then
+ * of its picture. Null when nothing came along.
+ */
+function handoffCopy({ text, notice, cover }: LongFormHandoff): string | null {
+  const lines = [
+    text === "moved" && "Your post text moved here.",
+    text === "added" && "Your post text is at the end of your draft.",
+    text === "none" && cover !== null && "Your photo is the cover now.",
+    notice === "photo_failed" && "The photo couldn't be used as a cover; you can add one below.",
+    notice === "gif_dropped" && "A GIF can't be used as a cover; you can add an image below.",
+  ];
+  return lines.filter((line) => line !== false).join(" ") || null;
+}
 
 const COMPOSER_COPY: Record<string, string> = {
   bcc_unauthorized:   "Sign in to publish.",
@@ -142,6 +151,7 @@ export function BlogComposer({
   const [picturePending, setPicturePending] = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const draft = useBodyDraft(autosaveKey, body);
 
   /**
@@ -171,20 +181,49 @@ export function BlogComposer({
    * Consume a long-form handoff once, in create mode, once the viewer is
    * known. The record is deleted on read, so a second mount finds nothing.
    * The body itself arrives through the draft restore above.
+   *
+   * A post can also move here while this editor is open: the New Post window
+   * opens over any page. `arrivals` counts those; the body is then read again.
    */
-  const handoffConsumedRef = useRef(false);
+  const [arrivals, setArrivals] = useState(0);
+  const isNewArticle = initialValues === undefined && editingPostId === undefined;
   useEffect(() => {
-    if (handoffConsumedRef.current) return;
+    if (!isNewArticle || scope === null) return;
+    const onHandoff = (e: Event) => {
+      e.preventDefault();
+      setArrivals((n) => n + 1);
+    };
+    window.addEventListener(ARTICLE_HANDOFF_EVENT, onHandoff);
+    return () => window.removeEventListener(ARTICLE_HANDOFF_EVENT, onHandoff);
+  }, [isNewArticle, scope]);
+
+  const consumedRef = useRef(-1);
+  useEffect(() => {
+    if (consumedRef.current === arrivals) return;
     if (initialValues !== undefined || scope === null) return;
-    handoffConsumedRef.current = true;
+    consumedRef.current = arrivals;
     const handoff = consumeLongFormHandoff(scope);
     if (handoff === null) return;
-    if (handoff.cover !== null) setCover(handoff.cover);
-    setHandoffNotice(HANDOFF_NOTICE_COPY[handoff.notice]);
-    // `initialValues` is read, not tracked — same one-shot rule as the
-    // draft restore.
+    if (arrivals > 0) {
+      const saved = draft.restore();
+      if (saved !== null) setBody(saved);
+    }
+    // A cover that was chosen here stays; the sentence says so.
+    const coverKept = handoff.cover !== null && cover !== null;
+    if (handoff.cover !== null && !coverKept) setCover(handoff.cover);
+    setHandoffNotice(handoffCopy(coverKept ? { ...handoff, cover: null, notice: "photo_failed" } : handoff));
+    // Whoever chose "Article" in the composer came for this form, not for the
+    // top of their profile. The form, not a field: a field would open the
+    // phone's keyboard over it. A frame later, because the window that closes
+    // gives the focus back to the button that opened it.
+    requestAnimationFrame(() => {
+      formRef.current?.focus({ preventScroll: true });
+      formRef.current?.scrollIntoView({ block: "start" });
+    });
+    // The rest is read, not tracked — same one-shot rule as the draft
+    // restore.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope]);
+  }, [scope, arrivals]);
 
   const lockReasonId = useId();
   const excerptTrimmed = excerpt.trim();
@@ -284,10 +323,13 @@ export function BlogComposer({
 
   return (
     <form
+      ref={formRef}
+      tabIndex={-1}
       onSubmit={(e) => {
         void handleSubmit(e);
       }}
-      className="flex flex-col gap-5"
+      // scroll-mt clears the fixed site header.
+      className="flex scroll-mt-24 flex-col gap-5"
       aria-label="Compose an article"
     >
       {handoffNotice !== null && (
