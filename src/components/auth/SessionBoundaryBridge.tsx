@@ -44,7 +44,7 @@ import {
 } from "@/lib/auth/viewer-storage";
 import { revokeTokenForSessionEnd } from "@/lib/auth/revoke-token";
 import { acquireSessionLock, noteSignOutStarted } from "@/lib/auth/session-lock";
-import { onSignInRenewed } from "@/lib/auth/sign-in-renewal";
+import { mayLoadAgain, onSignInRenewed } from "@/lib/auth/sign-in-renewal";
 import { revokePushForSessionEnd } from "@/lib/push/revoke";
 import {
   resetAnalyticsIdentity,
@@ -266,9 +266,10 @@ export function SessionBoundaryBridge() {
   //    on it asks the API for anything.
   // 2. A page our server built while the token had ended was built without
   //    one, so it is the guest's page. Renew at once, then load it again.
-  //    Not when the member has started to type or change something, and not
-  //    on a page that has been open for a while: then only what the browser
-  //    read itself is read again, and nothing they entered is lost.
+  //    Not when the member has started to do something (a press may be
+  //    waiting for the new token), not on a page that has been open for a
+  //    while, and not on one that takes something only once. Then only what
+  //    the browser read itself is read again, and nothing is lost.
   const standing = session?.bccSignIn;
   const builtAsGuest = useRef(standing === "renew-now");
   const touched = useRef(false);
@@ -277,11 +278,10 @@ export function SessionBoundaryBridge() {
     const note = (): void => {
       touched.current = true;
     };
-    document.addEventListener("input", note, true);
-    document.addEventListener("change", note, true);
+    const signs = ["input", "change", "click"] as const;
+    for (const sign of signs) document.addEventListener(sign, note, true);
     return () => {
-      document.removeEventListener("input", note, true);
-      document.removeEventListener("change", note, true);
+      for (const sign of signs) document.removeEventListener(sign, note, true);
     };
   }, []);
   useEffect(() => {
@@ -289,11 +289,16 @@ export function SessionBoundaryBridge() {
       endSignIn("signed-out");
       return;
     }
-    if (!builtAsGuest.current || standing === undefined) return;
+    if (standing === undefined) return;
     const showOwnPage = (): void => {
       if (!builtAsGuest.current) return;
       builtAsGuest.current = false;
-      if (!touched.current && performance.now() < RELOAD_WITHIN_MS && claimReload()) {
+      if (
+        !touched.current &&
+        performance.now() < RELOAD_WITHIN_MS &&
+        mayLoadAgain(window.location.pathname) &&
+        claimReload()
+      ) {
         window.location.reload();
         return;
       }

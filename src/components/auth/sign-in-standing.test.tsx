@@ -41,7 +41,7 @@ import { SessionBoundaryBridge } from "@/components/auth/SessionBoundaryBridge";
 import { __resetPendingBearerForTests } from "@/lib/auth/current-bearer";
 import { __resetSessionBoundaryForTests, endSession } from "@/lib/auth/session-boundary";
 import { __resetSessionIdentityForTests } from "@/lib/auth/session-identity";
-import { __resetSessionLockForTests } from "@/lib/auth/session-lock";
+import { __resetSessionLockForTests, acquireSessionLock } from "@/lib/auth/session-lock";
 import { __resetSignInRenewalForTests } from "@/lib/auth/sign-in-renewal";
 import { DAY, HOUR, makeToken, sharedLocks, SignInWorld } from "@/test-support/sign-in-world";
 
@@ -57,7 +57,14 @@ function List() {
       return listReads;
     },
   });
-  return <input aria-label="Reply" />;
+  return (
+    <>
+      <input aria-label="Reply" />
+      <button type="button" onClick={() => void bccFetchAsClient("groups/1/join", { method: "POST" })}>
+        Join
+      </button>
+    </>
+  );
 }
 
 const settle = () =>
@@ -65,15 +72,24 @@ const settle = () =>
     for (let i = 0; i < 40; i += 1) await new Promise((done) => setTimeout(done, 0));
   });
 
-/** Open a page: the session it was built with comes along, as on the site. */
-async function openPage(): Promise<void> {
+/**
+ * Open a page: the session it was built with comes along, as on the site.
+ * Returns how the page hears of the session as it is by then.
+ */
+async function openPage(): Promise<() => Promise<void>> {
   env.current = await world.session();
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient();
+  const page = () => (
+    <QueryClientProvider client={client}>
       <SessionBoundaryBridge />
       <List />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(page());
+  return async () => {
+    env.current = await world.session();
+    rerender(page());
+  };
 }
 
 function signedInFor(age: number): string {
@@ -147,6 +163,56 @@ describe("a page built while the token had ended", () => {
     expect(listReads).toBe(before + 1);
   });
 
+  it("a button pressed while the renewal runs: it is sent, and the page stays", async () => {
+    signedInFor(7 * DAY + HOUR);
+    let goOn = (): void => undefined;
+    world.duringRenewal = () => new Promise<void>((done) => (goOn = done));
+    await openPage();
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+    await settle();
+    expect(world.sent).toEqual([]);
+    goOn();
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
+    expect(world.sent).toEqual([world.cookie?.bccToken]);
+  });
+
+  it.each([
+    "/reset-password",
+    "/verify-email",
+    "/signup/complete-profile",
+    "/login",
+    "/connect/return",
+  ])("not %s, which takes something out of its address once", async (path) => {
+    at(path, "?key=k");
+    const old = signedInFor(7 * DAY + HOUR);
+    await openPage();
+    await settle();
+    expect(world.renewedWith).toEqual([old]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("nor when the new token could not be saved: the next page would be a guest's again", async () => {
+    signedInFor(7 * DAY + HOUR);
+    world.failWrites = 1_000;
+    await openPage();
+    await settle();
+    expect(world.renewedWith).toHaveLength(1);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("another tab renewed it: loaded again too", async () => {
+    signedInFor(7 * DAY + HOUR);
+    world.renewalAnswers = [() => Promise.reject(new TypeError("offline"))];
+    const hear = await openPage();
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
+    signedInFor(0);
+    await hear();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it("not when the page has been open for a while: its lists are read again", async () => {
     vi.spyOn(performance, "now").mockReturnValue(15_001);
     signedInFor(7 * DAY + HOUR);
@@ -173,6 +239,18 @@ it("a page built with a working token is never loaded again", async () => {
   await settle();
   expect(reload).not.toHaveBeenCalled();
   expect(world.landings).toEqual([]);
+});
+
+it("a page left open until its token ended renews by itself, and is not loaded again", async () => {
+  signedInFor(5 * HOUR);
+  const hear = await openPage();
+  await settle();
+  expect(world.renewedWith).toEqual([]);
+  const old = signedInFor(7 * DAY + HOUR);
+  await hear();
+  await settle();
+  expect(world.renewedWith).toEqual([old]);
+  expect(reload).not.toHaveBeenCalled();
 });
 
 describe("a sign-in that is over", () => {
@@ -251,6 +329,15 @@ describe("a sign-out while the session is being written", () => {
     expect(world.writes).toBe(0);
     expect(world.off.has(old)).toBe(true);
     expect(world.off.size).toBe(2);
+  });
+
+  it("keeps the lock until the page is gone", async () => {
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { locks: sharedLocks() }));
+    signedInFor(HOUR);
+    await openPage();
+    await signOut();
+    expect(world.landings).toHaveLength(1);
+    await expect(acquireSessionLock(50)).resolves.toBeNull();
   });
 
   it("a renewal that answers after the sign-out saves nothing", async () => {

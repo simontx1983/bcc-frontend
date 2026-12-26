@@ -366,6 +366,33 @@ describe("somebody else writes the session", () => {
     expect(world.renewedWith).toEqual([]);
   });
 
+  it("a member who leaves while the session is read: nothing is sent for them", async () => {
+    signedInFor(HOUR);
+    const tab = await openTab();
+    env.session = () => {
+      tab.boundary.purgeViewerState();
+      return world.session();
+    };
+    await expect(tab.read()).rejects.toThrow();
+    expect(world.sent).toEqual([]);
+  });
+
+  it("somebody else signs in while the new token cannot be saved: it is given up", async () => {
+    signedInFor(7 * DAY + HOUR);
+    const tab = await openTab();
+    const theirs = makeToken(2, START);
+    world.failWrites = 2;
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      const answer = await world.fetch(input, init);
+      if (world.writes === 2 && world.cookie?.id === "1") world.signIn(2, theirs);
+      return answer;
+    });
+    await expect(tab.read()).rejects.toMatchObject({ status: 503 });
+    expect(world.sent).toEqual([]);
+    expect(world.off.size).toBe(1);
+    expect(cookieToken()).toBe(theirs);
+  });
+
   it("somebody holds the session for more than 10 seconds: no renewal, no sign-out", async () => {
     signedInFor(7 * DAY + HOUR);
     const tab = await openTab();
@@ -501,6 +528,23 @@ describe("somebody else writes the session", () => {
     expect(world.sent[0]).toBe(world.sent[1]);
     expect(cookieToken()).toBe(world.sent[0]);
   });
+});
+
+it("a new token that could not be saved, and that the server then refuses: the sign-in ends", async () => {
+  signedInFor(2 * DAY);
+  world.failWrites = 1_000;
+  const tab = await openTab();
+  await tab.read();
+  await settle();
+  await expect(tab.read()).resolves.toEqual({ as: 1 });
+  await settle();
+  // Another device changed the password. The old one is retired by now too.
+  world.versions.set(1, 1);
+  vi.setSystemTime(START + 200_000);
+  await expect(tab.read()).rejects.toMatchObject({ status: 401 });
+  await settle();
+  expect(world.landings).toHaveLength(1);
+  expect(world.landings[0]).toContain("signed-out");
 });
 
 describe("a browser with a wrong clock", () => {

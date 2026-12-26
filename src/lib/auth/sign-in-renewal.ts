@@ -164,7 +164,7 @@ export function onSignInRenewed(listener: () => void): () => void {
 /** First path segments that are open to signed-out visitors. */
 const OPEN_TO_GUESTS = new Set([
   "articles", "c", "communities", "contact", "cookies", "education", "explore",
-  "for-validators", "how-to-choose-a-validator", "p", "post", "privacy", "search", "staking",
+  "for-validators", "how-to-choose-a-validator", "members", "p", "post", "privacy", "search", "staking",
   "staking-risks", "t", "terms", "u", "unstaking-times", "v", "what-is-a-validator",
   "who-we-are",
 ]);
@@ -193,6 +193,16 @@ export function landingAfterSignInEnded(pathname: string, search: string): strin
     (first === "communities" && second === "new") ||
     (first === "u" && (second === "me" || (third === "about" && fourth === "edit")));
   return forMembers ? "/" : `${pathname}${search}`;
+}
+
+/**
+ * Whether a page may be loaded again by itself. Not a sign-in page or one
+ * opened from an email, nor the one a connected account comes back to: they
+ * take a key or a ticket out of their address, once.
+ */
+export function mayLoadAgain(pathname: string): boolean {
+  const first = pathname.split("/")[1] ?? "";
+  return !SIGN_IN_PAGES.has(first) && first !== "connect";
 }
 
 /** Test seam. */

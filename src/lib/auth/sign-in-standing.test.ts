@@ -11,6 +11,7 @@ vi.mock("next-auth/react", () => ({ getSession: vi.fn() }));
 
 import { readBearerTimes } from "@/lib/auth/bearer-claims";
 import { landingAfterSignInEnded } from "@/lib/auth/sign-in-renewal";
+import { STATIC_PATHS } from "@/lib/seo/public-index";
 import { readSession } from "@/test-support/real-session";
 import { DAY, HOUR, makeToken } from "@/test-support/sign-in-world";
 
@@ -110,5 +111,10 @@ describe("where a member lands when the sign-in is over", () => {
     ["/login/two-factor", "", null],
   ])("%s%s → %s", (path, search, landing) => {
     expect(landingAfterSignInEnded(path, search)).toBe(landing);
+  });
+
+  it("every fixed public page is one a member can stay on", () => {
+    expect(STATIC_PATHS).toContain("/members/mentors");
+    expect(STATIC_PATHS.filter((path) => landingAfterSignInEnded(path, "") !== path)).toEqual([]);
   });
 });
