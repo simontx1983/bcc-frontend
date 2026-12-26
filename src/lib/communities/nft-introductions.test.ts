@@ -9,6 +9,8 @@ import { META_DESCRIPTION_MAX } from "@/lib/seo/meta-description";
 
 const BAD_KIDS = NFT_INTRODUCTIONS.find((e) => e.name === "Bad Kids")!;
 const BABY_BEARS = NFT_INTRODUCTIONS.find((e) => e.name === "Baby Bears")!;
+/** The collections whose contract the server doesn't send. */
+const WITHOUT_CONTRACT = NFT_INTRODUCTIONS.filter((e) => e.contract === null);
 
 /** The group the server sends for a collection nobody wrote a description for. */
 function group(entry: NftIntroductionEntry, over: Record<string, unknown> = {}) {
@@ -19,7 +21,7 @@ function group(entry: NftIntroductionEntry, over: Record<string, unknown> = {}) 
     name: `Holders: ${entry.name}`,
     description: `On-chain verified holders of ${entry.name}. Auto-managed.`,
     chain_tag: entry.chain,
-    collection_stats: { marketplace: { url: `${market}${entry.contract}`, label: "Market" } },
+    collection_stats: { marketplace: entry.contract === null ? null : { url: `${market}${entry.contract}`, label: "Market" } },
     card: { card_kind: "community", community_dossier: { type: "nft" }, name: entry.name, bio: "", crest: {} },
     ...over,
   } as unknown as GroupDetailResponse;
@@ -28,11 +30,11 @@ function group(entry: NftIntroductionEntry, over: Record<string, unknown> = {}) 
 const marketplace = (url: string) => ({ collection_stats: { marketplace: { url, label: "Market" } } });
 
 describe("the record", () => {
-  it("has fourteen collections, and says nothing twice", () => {
-    expect(NFT_INTRODUCTIONS).toHaveLength(14);
+  it("has twenty collections, and says nothing twice", () => {
+    expect(NFT_INTRODUCTIONS).toHaveLength(20);
     const lists: ReadonlyArray<ReadonlyArray<string | number>> = [
       NFT_INTRODUCTIONS.map((e) => e.groupId),
-      NFT_INTRODUCTIONS.map((e) => e.contract),
+      NFT_INTRODUCTIONS.flatMap((e) => e.contract ?? []),
       NFT_INTRODUCTIONS.map((e) => e.name),
       NFT_INTRODUCTIONS.map((e) => e.title),
       NFT_INTRODUCTIONS.map((e) => e.description),
@@ -43,7 +45,8 @@ describe("the record", () => {
   });
 
   it.each(NFT_INTRODUCTIONS.map((e) => [e.name, e] as const))("%s: a contract of its chain, and texts that fit", (name, e) => {
-    expect(e.contract).toMatch(e.chain === "ethereum" ? /^0x[0-9a-f]{40}$/ : /^cosmos1[0-9a-z]{58}$/);
+    if (e.contract === null) expect(["solana", "injective"]).toContain(e.chain);
+    else expect(e.contract).toMatch(e.chain === "ethereum" ? /^0x[0-9a-f]{40}$/ : /^cosmos1[0-9a-z]{58}$/);
     expect(e.title.length).toBeLessThanOrEqual(60);
     expect(e.description.length).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
     // The page's title names the collection; "PudgyPenguins" is written as its owners write it.
@@ -96,5 +99,19 @@ describe("which pages get one", () => {
   ])("none for %s", (_what, over) => {
     expect(nftIntroduction(group(BAD_KIDS, over))).toBeNull();
     expect(nftIntroduction(asNftCollectionGroup(group(BAD_KIDS, over)))).toBeNull();
+  });
+
+  // Without a contract to check, the number, the chain and the name must all fit.
+  it.each(WITHOUT_CONTRACT.map((e) => [e.name, e] as const))("%s: none when one of the three differs", (_name, e) => {
+    for (const over of [
+      { id: BAD_KIDS.groupId },
+      { chain_tag: e.chain === "solana" ? "injective" : "solana" },
+      { chain_tag: null },
+      { name: "Holders: Another Collection" },
+      { name: `Holders: ${e.name} 2` },
+      { description: "We wrote this ourselves." },
+    ]) {
+      expect(nftIntroduction(group(e, over))).toBeNull();
+    }
   });
 });

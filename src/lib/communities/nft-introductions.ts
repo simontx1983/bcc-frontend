@@ -1,13 +1,15 @@
 /**
  * Introductions for the pages of NFT collections, written by Blue Collar
  * Crypto from public sources and approved by the project owner
- * (2026-12-25).
+ * (2026-12-25 and 2026-12-26).
  *
  * A page gets its introduction when ALL of these hold:
  *   - it is an NFT collection's page, with the group number, chain, contract
  *     and name recorded here. The contract is read from the marketplace link
- *     the server sends. The number alone is not enough: another database (a
- *     test site) can give it to another collection.
+ *     the server sends. It sends none for Solana and Injective: those records
+ *     hold `contract: null`, and number, chain and name decide. The number
+ *     alone is not enough: another database (a test site) can give it to
+ *     another collection.
  *   - nobody wrote a description for it. Someone's own words always win, and
  *     then nothing of ours shows.
  *
@@ -27,7 +29,8 @@ export interface NftIntroductionEntry {
   readonly groupId: number;
   /** The chain's slug, as the server's `chain_tag` has it. */
   readonly chain: string;
-  readonly contract: string;
+  /** Null when the server sends no marketplace link for the collection to check it with. */
+  readonly contract: string | null;
   /** The collection's name, without the "Holders: " a stored name may carry. */
   readonly name: string;
   /** The page's title and description in search results and pasted links. */
@@ -364,6 +367,159 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
       { links: [{ href: "https://nftbridge.berachain.com/FAQ/", text: "Berachain's bridge questions" }] },
     ],
   },
+  {
+    groupId: 8153,
+    chain: "ethereum",
+    contract: "0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d",
+    name: "BoredApeYachtClub",
+    title: "Bored Ape Yacht Club: why the 10,000 apes look bored",
+    description: "Bored Ape Yacht Club is a set of 10,000 ape NFTs on Ethereum. Read why they look bored, how the license works and what became of the clubhouse.",
+    paragraphs: [
+      "The year is 2031. The first people in crypto have everything they want, so they hang out in a swamp club with a bunch of apes. The founders told that story to The New Yorker in 2021, and it's why the apes look so bored. The real beginning was a text message between four friends: \"Let's make an NFT.\" In April 2021 it became 10,000 apes on Ethereum, each one also a pass to the club.",
+    ],
+    questions: [
+      {
+        question: "Can I use my ape on products?",
+        answer: "The license allows it, with some limits. Yuga Labs, the company behind the apes, keeps the copyright and lets each owner use their own ape commercially. Read its current terms before you start.",
+      },
+      {
+        question: "Is there a real Bored Ape clubhouse?",
+        answer: "One was announced for Miami in October 2025. On 25 December 2026 the club's website still said \"Coming Soon\".",
+      },
+      {
+        question: "Can I join with a Mutant Ape?",
+        answer: "No. Mutant Ape Yacht Club is a separate collection, and so are the Kennel Club dogs. This community asks for one of the 10,000 Bored Apes.",
+      },
+    ],
+    links: [
+      { links: [{ href: "/communities/ethereum-hall", text: "Ethereum Hall" }] },
+      { links: [{ href: "https://yuga.com/about", text: "The history on Yuga Labs' website" }] },
+    ],
+  },
+  {
+    groupId: 6504,
+    chain: "solana",
+    contract: null,
+    name: "Claynosaurz: The Call of Saga",
+    title: "Claynosaurz: The Call of Saga, dinosaurs from a phone",
+    description: "The Call of Saga is the Claynosaurz set that owners of the Solana Saga phone could claim. Meet the Para and the Spino, its two new species.",
+    paragraphs: [
+      "These clay dinosaurs came with a phone. Early buyers of the Saga, an Android phone made for Solana, could claim one for free in 2023. The set added two species to the animated world of Claynosaurz: the Para and the Spino. The makers announced 2,000 of them, and the collection's page on their site counted 1,999 in December 2026.",
+    ],
+    questions: [
+      {
+        question: "Is this the same as the original Claynosaurz?",
+        answer: "No. The original set has 10,222 dinosaurs of other species and came out in November 2022. This community asks for one from The Call of Saga.",
+      },
+      {
+        question: "Can I use my dinosaur in a project of my own?",
+        answer: "Only if the team agrees, says the project's own question page. That page is about two years old, so ask the team before you plan anything.",
+      },
+    ],
+    links: [
+      { links: [{ href: "/communities/solana-hall", text: "Solana Hall" }] },
+      { links: [{ href: "https://www.claynosaurz.com/news/call-of-saga", text: "The Call of Saga on the Claynosaurz website" }] },
+    ],
+  },
+  {
+    groupId: 6505,
+    chain: "solana",
+    contract: null,
+    name: "Drifella 2",
+    title: "Drifella 2: crowded collages by Evil Biscuit on Solana",
+    description: "Drifella 2 is a 2024 set of collages on Solana by the artist Evil Biscuit. Read what a Drifella is and how the three sets differ from each other.",
+    paragraphs: [
+      "Somewhere under the paint marks, ripped denim and leather there's a figure. The artist, known as Evil Biscuit, released thousands of these collages on Solana in February 2024. They wanted to \"max out this collage aesthetic\" after a first, smaller Drifella set. The layers often split or hide the character, so a picture in the shape of a profile photo ends up closer to a painting.",
+    ],
+    questions: [
+      {
+        question: "What is a Drifella?",
+        answer: "In the story around the art, it's the soul of Mifella in the body of a Dratini that has died. Mifella is a character from an earlier NFT set, and Dratini is a dragon from Pokémon.",
+      },
+      {
+        question: "How do the three Drifella sets differ?",
+        answer: "The first came out on Ethereum in 2023. Drifella 2 moved to Solana. Drifella III, from 2025, shows 1,333 rooms with three paintings in each. This community asks for a Drifella 2.",
+      },
+    ],
+    links: [
+      { links: [{ href: "/communities/solana-hall", text: "Solana Hall" }] },
+      { links: [{ href: "https://automat.art/profiles/evil-biscuit/", text: "Evil Biscuit's profile at Automat" }] },
+    ],
+  },
+  {
+    groupId: 6503,
+    chain: "solana",
+    contract: null,
+    name: "Fidelion",
+    title: "Fidelion: Solana characters from the year 2080",
+    description: "Fidelion is a set of characters on Solana from a studio in South Korea. Read about its ruined world, nine factions and the phone game that closed.",
+    paragraphs: [
+      "It's 2080. A nuclear war has destroyed most computer chips, and an empire called Fidelia has grown up around a giant oil rig. That's the world of Fidelion, a set of Solana characters from Tidal Flats Studio in South Korea. Each belongs to one of nine factions, such as orphans who live by scavenging or gladiators who escaped the arena. The studio released 9,000 of them in 2023.",
+    ],
+    questions: [
+      {
+        question: "Is there a Fidelion game?",
+        answer: "There was one for phones, Mega Road. It opened in October 2023 and closed a year later. The studio also made Black Market, an online game for holders, and a second version of it. Check with the project what runs today.",
+      },
+      {
+        question: "What are Harriers and Citizens?",
+        answer: "Harriers are the characters from 2023, spread over the nine factions. Citizens is a later and smaller set about people inside the empire. The studio planned 3,000 of those.",
+      },
+    ],
+    links: [
+      { links: [{ href: "/communities/solana-hall", text: "Solana Hall" }] },
+      { links: [{ href: "https://tidal-flats.gitbook.io/tidal-flats-whitepaper-en/whitepaper/project-fidelion/story", text: "The Fidelion story, told by the studio" }] },
+    ],
+  },
+  {
+    groupId: 6507,
+    chain: "solana",
+    contract: null,
+    name: "Cyber Frogs",
+    title: "Cyber Frogs: masked frogs on Solana since 2021",
+    description: "Cyber Frogs came out on Solana in October 2021. Read what the frogs look like, what Police, Ronin and Yakuza mean and what still runs.",
+    paragraphs: [
+      "A blue frog in a police vest and a red demon mask holds up a lantern. The Chinese characters on it say \"frog\". It's the picture the collection uses for itself, and a fair taste of Cyber Frogs. The frogs are put together from more than 130 traits, and they came out on Solana in early October 2021.",
+    ],
+    questions: [
+      {
+        question: "What are Police, Ronin and Yakuza?",
+        answer: "They're three groups an owner could choose between, each a community of its own. The news site SolanaFloor described them in 2023.",
+      },
+      {
+        question: "Is the project still running?",
+        answer: "Its website is. In December 2026 it showed a page for upgrading frogs. We couldn't confirm which of the older features, such as the raffles and the machine that fuses two frogs, still work.",
+      },
+    ],
+    links: [
+      { links: [{ href: "/communities/solana-hall", text: "Solana Hall" }] },
+    ],
+  },
+  {
+    groupId: 6853,
+    chain: "injective",
+    contract: null,
+    name: "Injective Kings",
+    title: "Injective Kings: the kings are pixel bears",
+    description: "Injective Kings is a set of 1,503 pixel bears on Injective, released in January 2024. Read what the team planned and what we could confirm about it since.",
+    paragraphs: [
+      "The kings in Injective Kings are bears. They're small pixel drawings with round ears: one wears sunglasses and a white vest, another has a black shirt and fire in its eyes. The set came out on 11 January 2024 on Talis, a marketplace for NFTs on Injective. We counted 1,503 pieces on the chain in December 2026.",
+    ],
+    questions: [
+      {
+        question: "Did the lending service open?",
+        answer: "We found no sign that it did. The team planned a way to borrow against NFTs, but its own list of dates marks the first version as not done. That list is about two years old.",
+      },
+      {
+        question: "What happened at Talis in October 2026?",
+        answer: "Talis reported that someone used a flaw in its contracts on Injective to take about 5,700 NFTs held there. It paused new listings and said it was working on a plan to return them. We found no list of the collections involved, so we don't know if Kings were among them.",
+      },
+    ],
+    links: [
+      { links: [{ href: "/communities/injective-hall", text: "Injective Hall" }] },
+      { links: [{ href: "https://injective-kings.gitbook.io/injective", text: "The team's own guide" }] },
+    ],
+  },
 ];
 
 /** What the rule reads. A page's record has it, and so does a list's item, whose number is called `group_id`. */
@@ -394,7 +550,7 @@ export function nftIntroduction(group: CollectionRecord): NftIntroductionEntry |
     entry === undefined ||
     entry.chain !== group.chain_tag ||
     entry.name !== nftCollectionName(group.name) ||
-    !linksToContract(group.collection_stats?.marketplace?.url, entry.contract) ||
+    (entry.contract !== null && !linksToContract(group.collection_stats?.marketplace?.url, entry.contract)) ||
     hasOwnWords(group.description, entry.name)
   ) {
     return null;
