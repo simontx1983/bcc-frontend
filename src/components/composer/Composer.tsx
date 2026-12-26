@@ -529,7 +529,7 @@ function InlineStatusComposer({
     contentAsPlainText,
     error,
     length,
-    canSubmit,
+    canSubmit: canPost,
     isPending: isPosting,
     visibility,
     setVisibility,
@@ -596,6 +596,7 @@ function InlineStatusComposer({
   // Locked while it posts and while it moves: what is typed after the click
   // would be in neither the post nor the article.
   const isPending = isPosting || toArticle.moving;
+  const canSubmit = canPost && !isPending;
   const discard = () => {
     toArticle.cancel();
     dismiss();
@@ -1028,9 +1029,9 @@ function InlineStatusComposer({
 
               <button
                 type="submit"
-                disabled={!canSubmit || isPending}
-                aria-disabled={!canSubmit || isPending}
-                className={`${buttonRoleClass("primary", !canSubmit || isPending)} shrink-0`}
+                disabled={!canSubmit}
+                aria-disabled={!canSubmit}
+                className={`${buttonRoleClass("primary", !canSubmit)} shrink-0`}
               >
                 {isPosting ? "POSTING…" : "POST"}
                 {!isPosting && (
