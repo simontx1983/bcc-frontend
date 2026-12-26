@@ -79,7 +79,7 @@ describe("which pages get one", () => {
   });
 
   it("reads the contract in any case, with something after it", () => {
-    const url = `https://opensea.io/assets/ethereum/${BABY_BEARS.contract.toUpperCase()}?tab=items`;
+    const url = `https://opensea.io/assets/ethereum/${BABY_BEARS.contract!.toUpperCase()}?tab=items`;
     expect(nftIntroduction(group(BABY_BEARS, marketplace(url)))).toBe(BABY_BEARS);
   });
 
