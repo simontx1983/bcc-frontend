@@ -8,6 +8,9 @@
  *   while the next filter set or page loads.
  * - `useCreateAdminHall()` — create a topic Hall.
  * - `useUpdateAdminHall()` — edit a Hall (only the changed fields).
+ * - `useOwnerlessCommunities()` — communities without an owner, cursor-paged.
+ * - `useAppointCommunityOwner()` — give one an owner. Never sent twice by
+ *   itself, and it leaves the mutation cache at once: it carries a password.
  *
  * Retry: the validator admin rule (`retryAdminRead`) — an admin denial or
  * a route the server doesn't have yet is never retried, a rate limit
@@ -22,17 +25,21 @@
 
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
 
 import { retryAdminRead } from "@/hooks/useAdminValidators";
 import {
+  appointCommunityOwner,
   createAdminHall,
   listAdminHalls,
+  listOwnerlessCommunities,
   updateAdminHall,
   type AdminHallListParams,
 } from "@/lib/api/admin-halls-endpoints";
@@ -41,9 +48,12 @@ import { isCode, rateLimitedRetryDelay } from "@/lib/api/errors";
 import type {
   AdminHallKind,
   AdminHallListResponse,
+  AppointCommunityOwnerRequest,
+  AppointCommunityOwnerResponse,
   BccApiError,
   CreateAdminHallRequest,
   CreateAdminHallResponse,
+  OwnerlessCommunitiesResponse,
   UpdateAdminHallRequest,
   UpdateAdminHallResponse,
 } from "@/lib/api/types";
@@ -126,4 +136,47 @@ export function useUpdateAdminHall() {
       }
     },
   });
+}
+
+const OWNERLESS_QUERY_KEY: QueryKey = [...ADMIN_HALLS_QUERY_KEY_ROOT, "without-owner"];
+
+export function useOwnerlessCommunities() {
+  return useInfiniteQuery<
+    OwnerlessCommunitiesResponse,
+    BccApiError,
+    InfiniteData<OwnerlessCommunitiesResponse>,
+    QueryKey,
+    number | null
+  >({
+    queryKey: OWNERLESS_QUERY_KEY,
+    initialPageParam: null,
+    queryFn: ({ pageParam, signal }) => listOwnerlessCommunities(pageParam, signal),
+    getNextPageParam: (page) =>
+      page.pagination.has_more ? (page.pagination.next_cursor ?? undefined) : undefined,
+    staleTime: 30_000,
+    retry: retryAdminRead,
+    retryDelay: rateLimitedRetryDelay,
+  });
+}
+
+export interface AppointCommunityOwnerVariables {
+  id: number;
+  body: AppointCommunityOwnerRequest;
+}
+
+/** Whether both lists refresh is the caller's: it knows which failures mean "look again". */
+export function useAppointCommunityOwner() {
+  return useMutation<AppointCommunityOwnerResponse, BccApiError, AppointCommunityOwnerVariables>({
+    mutationFn: ({ id, body }) => appointCommunityOwner(id, body),
+    gcTime: 0,
+  });
+}
+
+/** The communities without an owner, and the Halls list with its owners. */
+export function useRefreshCommunityOwners(): () => void {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: OWNERLESS_QUERY_KEY });
+    refreshHallList(queryClient);
+  };
 }

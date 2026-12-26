@@ -81,6 +81,10 @@ export const HALL_COPY = {
   notEditable: "This can't be changed for this Hall.",
   gone: "That Hall no longer exists.",
 
+  // Owner
+  noOwner: "No owner",
+  ownerUnknown: "Couldn't be read just now",
+
   // Write failures
   fieldRejected: "The server didn't accept this value. Check it and try again.",
   formRejected: "The server didn't accept this. Check the form and try again.",
