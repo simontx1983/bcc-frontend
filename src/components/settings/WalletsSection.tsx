@@ -480,7 +480,9 @@ function WalletRow({ wallet, registerTrigger, onCopy, checking, onAskConfirm }: 
       : null;
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 border border-bcc-border bg-bcc-surface-hover p-4">
+    // One line from sm up, whatever the button says: a wrapping row moved both
+    // buttons below the address while Unlink said "Checking…".
+    <li className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap border border-bcc-border bg-bcc-surface-hover p-4">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="bcc-stencil text-sm uppercase text-bcc-text">

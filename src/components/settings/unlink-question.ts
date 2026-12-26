@@ -27,7 +27,8 @@ export const CHECK_WAIT_MS = 6_000;
 const NOT_KNOWN =
   "We couldn't check whether this wallet proves a page you run. If it does, you no longer own that page without it.";
 
-export function unlinkQuestion(chain: string, pages: EndingPages): string {
+/** One paragraph per item: what always happens, each page, the way back. */
+export function unlinkQuestion(chain: string, pages: EndingPages): string[] {
   const consequences =
     pages === null
       ? [NOT_KNOWN]
@@ -41,7 +42,7 @@ export function unlinkQuestion(chain: string, pages: EndingPages): string {
     `${chain} will no longer be linked to your account. On-chain credentials it unlocked stop showing on your profile, and you won't be able to sign disputes with it.`,
     ...consequences,
     "You can link it again later.",
-  ].join(" ");
+  ];
 }
 
 /** The part of React Query's `refetch()` answer that is read here. */

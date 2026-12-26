@@ -501,9 +501,12 @@ describe("unlink", () => {
     walletsRefetch.mockResolvedValue(freshList([PAGE]));
     renderSection();
     const dialog = await ask(0);
-    expect(dialog.textContent).toContain(
-      "This wallet proves that you run North Node. Without it you no longer own that page. You can link it again later.",
-    );
+    // Each in its own paragraph, the page before the way back.
+    const paragraphs = [...dialog.querySelectorAll("p")].map((p) => p.textContent);
+    expect(paragraphs.slice(-2)).toEqual([
+      "This wallet proves that you run North Node. Without it you no longer own that page.",
+      "You can link it again later.",
+    ]);
   });
 
   it("can't check: it says so, and the member can still unlink", async () => {

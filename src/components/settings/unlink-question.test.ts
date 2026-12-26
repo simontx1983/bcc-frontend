@@ -16,19 +16,23 @@ const NOT_KNOWN =
 
 describe("the question", () => {
   it("says nothing about pages when none rests on the wallet", () => {
-    expect(unlinkQuestion("Cosmos Hub", [])).toBe(`${START} ${END}`);
+    expect(unlinkQuestion("Cosmos Hub", [])).toEqual([START, END]);
   });
 
   it("names a page, and what happens to its team", () => {
-    expect(unlinkQuestion("Cosmos Hub", [{ name: "North Node", team_ends: true }])).toBe(
-      `${START} This wallet proves that you run North Node. Without it you no longer own that page, and its team ends: if you claim it again, you invite them again. ${END}`,
-    );
+    expect(unlinkQuestion("Cosmos Hub", [{ name: "North Node", team_ends: true }])).toEqual([
+      START,
+      "This wallet proves that you run North Node. Without it you no longer own that page, and its team ends: if you claim it again, you invite them again.",
+      END,
+    ]);
   });
 
   it("says nothing about a team the page doesn't have", () => {
-    expect(unlinkQuestion("Cosmos Hub", [{ name: "North Node", team_ends: false }])).toBe(
-      `${START} This wallet proves that you run North Node. Without it you no longer own that page. ${END}`,
-    );
+    expect(unlinkQuestion("Cosmos Hub", [{ name: "North Node", team_ends: false }])).toEqual([
+      START,
+      "This wallet proves that you run North Node. Without it you no longer own that page.",
+      END,
+    ]);
   });
 
   it("says it once per page, each with its own team", () => {
@@ -37,17 +41,20 @@ describe("the question", () => {
         { name: "North Node", team_ends: false },
         { name: "South Node", team_ends: true },
       ]),
-    ).toBe(
-      `${START} This wallet proves that you run North Node. Without it you no longer own that page. This wallet proves that you run South Node. Without it you no longer own that page, and its team ends: if you claim it again, you invite them again. ${END}`,
-    );
+    ).toEqual([
+      START,
+      "This wallet proves that you run North Node. Without it you no longer own that page.",
+      "This wallet proves that you run South Node. Without it you no longer own that page, and its team ends: if you claim it again, you invite them again.",
+      END,
+    ]);
   });
 
   it("says so when it isn't known", () => {
-    expect(unlinkQuestion("Cosmos Hub", null)).toBe(`${START} ${NOT_KNOWN} ${END}`);
+    expect(unlinkQuestion("Cosmos Hub", null)).toEqual([START, NOT_KNOWN, END]);
   });
 
   it("a page without a name still gets its sentence", () => {
-    expect(unlinkQuestion("Cosmos Hub", [{ name: "  ", team_ends: false }])).toMatch(
+    expect(unlinkQuestion("Cosmos Hub", [{ name: "  ", team_ends: false }])[1]).toMatch(
       /This wallet proves that you run \S[^.]*\. Without it/,
     );
   });

@@ -32,6 +32,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 interface Overrides {
+  body?: readonly string[];
   pending?: boolean;
   errorMessage?: string | null;
   onConfirm?: () => void;
@@ -44,7 +45,7 @@ function renderDialog(o: Overrides = {}) {
   render(
     <ConfirmDialog
       title="Remove your avatar?"
-      body="Your profile will show your initial instead."
+      body={o.body ?? "Your profile will show your initial instead."}
       confirmLabel="Remove photo"
       cancelLabel="Keep photo"
       retryLabel="Try again"
@@ -67,6 +68,13 @@ describe("layout at phone width", () => {
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toHaveClass("absolute", "right-3", "top-3", "h-11", "w-11");
     expect(screen.getByText("Your profile will show your initial instead.")).toHaveClass("pr-10");
+  });
+
+  it("a list of sentences is one paragraph each; only the first shares a line with the ×", () => {
+    renderDialog({ body: ["What happens.", "The way back."] });
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual(["What happens.", "The way back."]);
+    expect(paragraphs.map((p) => p.classList.contains("pr-10"))).toEqual([true, false]);
   });
 });
 
