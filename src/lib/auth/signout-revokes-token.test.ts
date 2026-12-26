@@ -10,6 +10,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 import type { SessionTeardownHandlers } from "@/lib/auth/session-boundary";
 
 const session = vi.hoisted(() => ({ value: null as null | { bccToken?: string } }));

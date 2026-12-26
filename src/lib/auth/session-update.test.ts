@@ -19,6 +19,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 import { updateSessionBearer } from "@/lib/auth/session-update";
 
 /**

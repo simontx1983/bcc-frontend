@@ -31,6 +31,10 @@ const sessionState = vi.hoisted(() => ({
 }));
 
 const routerRefresh = vi.fn();
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }));

@@ -42,6 +42,7 @@ import {
   rememberSessionBearer,
 } from "@/lib/auth/current-bearer";
 import { BccApiError } from "@/lib/api/types";
+import { __resetSignInRenewalForTests } from "@/lib/auth/sign-in-renewal";
 
 /** A JWT-shaped bearer whose payload the claims check can read. */
 const jwt = (claims: { sub: string; user_id: number; tv: number }) =>
@@ -96,6 +97,7 @@ beforeEach(() => {
   endSession.mockClear();
   getSession.mockReset();
   __resetPendingBearerForTests();
+  __resetSignInRenewalForTests();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -181,14 +183,17 @@ describe("bccTrustFetch — bearer swapped mid-flight", () => {
 
 
 describe("a swap-retry never crosses to another viewer (review M1/L1/L2)", () => {
-  it("bccFetchAsClient: another user's token in the session is NOT used; the normal 401 path runs", async () => {
+  it("bccFetchAsClient: another user's token in the session is NOT used, and their session is not ended", async () => {
     const s = server();
     getSession.mockResolvedValueOnce(session(OLD)).mockResolvedValue(session(OTHER));
 
     await expect(bccFetchAsClient("me/badges")).rejects.toBeInstanceOf(BccApiError);
     expect(s.seen).toEqual([OLD]);
     expect(s.seen).not.toContain(OTHER);
-    expect(s.refreshedWith).toEqual([OLD]);
+    // The session is the other member's now. A refusal of the old token
+    // says nothing about it, and ending it would sign THEM out.
+    expect(s.refreshedWith).toEqual([]);
+    expect(endSession).not.toHaveBeenCalled();
   });
 
   it("bccTrustFetch: another user's token in the session is NOT used", async () => {

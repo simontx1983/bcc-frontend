@@ -23,6 +23,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useRef } from "react";
 
+import { bearerForRequest, endSignIn } from "@/lib/api/client";
 import {
   isEndingSession,
   registerSessionRecheck,
@@ -42,6 +43,8 @@ import {
   clearViewerStorage,
 } from "@/lib/auth/viewer-storage";
 import { revokeTokenForSessionEnd } from "@/lib/auth/revoke-token";
+import { acquireSessionLock, noteSignOutStarted } from "@/lib/auth/session-lock";
+import { mayLoadAgain, onSignInRenewed } from "@/lib/auth/sign-in-renewal";
 import { revokePushForSessionEnd } from "@/lib/push/revoke";
 import {
   resetAnalyticsIdentity,
@@ -90,6 +93,32 @@ const SESSION_CONFIRM_ATTEMPTS = 3;
 /** Gap between attempts. */
 const SESSION_CONFIRM_RETRY_MS = 5_000;
 
+/**
+ * How long a sign-out waits for a renewal (or another write of the session)
+ * to finish. Inside the teardown's own budget for switching the token off.
+ */
+const SIGN_OUT_LOCK_WAIT_MS = 1_200;
+/** How long it keeps the lock after a sign-out that worked; the page goes sooner. */
+const SIGN_OUT_LOCK_HOLD_MS = 10_000;
+
+/** A page younger than this is loaded again after a renewal; see below. */
+const RELOAD_WITHIN_MS = 15_000;
+/** And never twice within this time. */
+const RELOAD_AGAIN_AFTER_MS = 60_000;
+const RELOADED_AT_KEY = "bcc-sign-in-renewal-reload";
+
+/** Whether this tab may reload now. Notes that it did. No storage, no reload. */
+function claimReload(): boolean {
+  try {
+    const last = Number(window.sessionStorage.getItem(RELOADED_AT_KEY) ?? "0");
+    if (Math.abs(Date.now() - last) < RELOAD_AGAIN_AFTER_MS) return false;
+    window.sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function SessionBoundaryBridge() {
   const queryClient = useQueryClient();
   const { data: session, status } = useSession();
@@ -135,6 +164,9 @@ export function SessionBoundaryBridge() {
   }, [analyticsId, status]);
 
   useEffect(() => {
+    // Held from before the token is read until the page is gone, so that no
+    // tab can put a session back that is being signed out.
+    let lock: Promise<(() => void) | null> = Promise.resolve(null);
     return registerSessionTeardown({
       purgeQueryCache: () => {
         // Cancel BEFORE clearing. `cancelQueries` aborts the in-flight
@@ -200,18 +232,92 @@ export function SessionBoundaryBridge() {
           // Refetch failures are the queries' own business.
         });
       },
-      revokePush: revokePushForSessionEnd,
-      revokeToken: revokeTokenForSessionEnd,
+      revokePush: () => {
+        noteSignOutStarted();
+        lock = acquireSessionLock(SIGN_OUT_LOCK_WAIT_MS);
+        return revokePushForSessionEnd();
+      },
+      revokeToken: async () => {
+        await lock;
+        return revokeTokenForSessionEnd();
+      },
       // `redirect: true` is load-bearing: the document load re-runs the
       // RSC tree, so server-computed owner gating (`isOwner` and the
       // owner's email on /u/[handle]) is recomputed rather than lingering
       // from the authed render.
       signOut: async (callbackUrl: string) => {
         resetAnalyticsIdentity();
-        await signOut({ redirect: true, callbackUrl });
+        const release = await lock;
+        try {
+          await signOut({ redirect: true, callbackUrl });
+          if (release !== null) window.setTimeout(release, SIGN_OUT_LOCK_HOLD_MS);
+        } catch (err) {
+          release?.();
+          throw err;
+        }
       },
     });
   }, [queryClient]);
+
+  // How the sign-in stands. The API client renews and ends sign-ins on its
+  // own; two things only a page can do are here.
+  //
+  // 1. "over": end the session as soon as the page is open, even if nothing
+  //    on it asks the API for anything.
+  // 2. A page our server built while the token had ended was built without
+  //    one, so it is the guest's page. Renew at once, then load it again.
+  //    Not when the member has started to do something (a press may be
+  //    waiting for the new token), not on a page that has been open for a
+  //    while, and not on one that takes something only once. Then only what
+  //    the browser read itself is read again, and nothing is lost.
+  const standing = session?.bccSignIn;
+  const builtAsGuest = useRef(standing === "renew-now");
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!builtAsGuest.current) return;
+    const note = (): void => {
+      touched.current = true;
+    };
+    const signs = ["input", "change", "click"] as const;
+    for (const sign of signs) document.addEventListener(sign, note, true);
+    return () => {
+      for (const sign of signs) document.removeEventListener(sign, note, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (standing === "over") {
+      endSignIn("signed-out");
+      return;
+    }
+    if (standing === undefined) return;
+    const showOwnPage = (): void => {
+      if (!builtAsGuest.current) return;
+      builtAsGuest.current = false;
+      if (
+        !touched.current &&
+        performance.now() < RELOAD_WITHIN_MS &&
+        mayLoadAgain(window.location.pathname) &&
+        claimReload()
+      ) {
+        window.location.reload();
+        return;
+      }
+      void queryClient.invalidateQueries().catch(() => {
+        // Refetch failures are the queries' own business.
+      });
+    };
+    if (standing !== "renew-now") {
+      // Another tab renewed it.
+      showOwnPage();
+      return;
+    }
+    const stop = onSignInRenewed(showOwnPage);
+    void bearerForRequest().catch(() => {
+      // No answer yet: the next request tries again. A refusal has ended
+      // the session already.
+    });
+    return stop;
+  }, [standing, queryClient]);
 
   useEffect(() => {
     if (status === "loading") {

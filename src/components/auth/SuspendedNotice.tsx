@@ -25,6 +25,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { BottomSlot } from "@/components/ui/BottomSlot";
 import { sessionSuspended } from "@/lib/auth/auth-flags";
+import { withSessionLock } from "@/lib/auth/session-lock";
 
 /**
  * The panel is fixed and persistent, so the scroll areas reserve its height
@@ -34,6 +35,8 @@ import { sessionSuspended } from "@/lib/auth/auth-flags";
 export const BOTTOM_RESERVE_VAR = "--bcc-bottom-reserve";
 /** The slot's gap above the panel's own height. */
 const RESERVE_GAP_PX = 16;
+
+const LOCK_WAIT_MS = 10_000;
 
 /** Bearers (by expiry) whose standing this page load has already asked about. */
 const askedForBearer = new Set<string>();
@@ -67,8 +70,13 @@ export function SuspendedNotice() {
     const refreshedHere = bearer !== firstBearer.current;
     if (!unknown && !refreshedHere) return;
     if (askedForBearer.has(bearer)) return;
-    askedForBearer.add(bearer);
-    void Promise.resolve(update({ refreshStanding: true })).catch(() => undefined);
+    // This rewrites the session cookie, so not while somebody else does.
+    // Counted as asked only once it really is.
+    void withSessionLock(LOCK_WAIT_MS, async (held) => {
+      if (!held || askedForBearer.has(bearer)) return;
+      askedForBearer.add(bearer);
+      await update({ refreshStanding: true });
+    }).catch(() => undefined);
   }, [status, session, update]);
 
   // Publish the panel's height while it is shown; clear it when it goes.

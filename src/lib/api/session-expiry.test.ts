@@ -21,7 +21,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // missing NEXT_PUBLIC_BCC_API_URL, which vitest has no reason to supply.
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
 }));
+vi.mock("@/lib/analytics/analytics-id", () => ({ analyticsIdFor: () => null }));
 
 const getSession = vi.fn();
 vi.mock("next-auth/react", () => ({
@@ -42,31 +44,34 @@ vi.mock("@/lib/auth/session-boundary", () => ({
 
 import { bccFetchAsClient, StaleViewerError } from "@/lib/api/client";
 import { BccApiError } from "@/lib/api/types";
+import { __resetPendingBearerForTests } from "@/lib/auth/current-bearer";
+import { __resetSignInRenewalForTests } from "@/lib/auth/sign-in-renewal";
+import { sessionFromCookie } from "@/test-support/real-session";
 
 const LIVE_TOKEN = "live-token";
 
-/** A session whose bearer NextAuth already believes is past expiry. */
-function expiredSession() {
-  return {
-    bccToken: LIVE_TOKEN,
-    bccTokenExpiresAt: Date.now() - 1_000,
-    user: { id: "1", handle: "a" },
-  };
-}
-/** A session NextAuth still believes in. */
-function liveSession() {
-  return {
-    bccToken: LIVE_TOKEN,
-    bccTokenExpiresAt: Date.now() + 60_000,
-    user: { id: "1", handle: "a" },
-  };
-}
+/**
+ * Both sessions come out of the REAL callbacks in lib/auth. A hand-made one
+ * can hold combinations the real code never hands out.
+ */
+const cookie = (msToEnd: number) => ({
+  id: "1",
+  handle: "a",
+  inGoodStanding: true,
+  bccToken: LIVE_TOKEN,
+  bccTokenExpiresAt: Date.now() + msToEnd,
+});
+/** The bearer has just ended; the server would still exchange it. */
+const endedSession = () => sessionFromCookie(cookie(-1_000));
+/** A bearer with days to go. */
+const liveSession = () => sessionFromCookie(cookie(6 * 24 * 60 * 60 * 1000));
 
 /** Bodies keyed by URL fragment, so order of calls doesn't matter. */
 function routeFetch(routes: {
   refresh: () => Response | Promise<Response>;
   protectedCall?: (authHeader: string | null) => Response | Promise<Response>;
 }) {
+  let written: unknown = {};
   return vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = typeof input === "string" ? input : String(input);
     if (url.includes("/auth/refresh")) {
@@ -76,7 +81,11 @@ function routeFetch(routes: {
       return new Response(JSON.stringify({ csrfToken: "c" }), { status: 200 });
     }
     if (url.includes("/api/auth/session")) {
-      return new Response("{}", { status: 200 });
+      // A write is echoed, and a read after it finds it.
+      if (init?.method === "POST") {
+        written = (JSON.parse(String(init.body)) as { data: unknown }).data;
+      }
+      return new Response(JSON.stringify(written), { status: 200 });
     }
     const headers = new Headers(init?.headers ?? {});
     const auth = headers.get("Authorization");
@@ -104,6 +113,8 @@ beforeEach(() => {
   endSession.mockClear();
   getSession.mockReset();
   vi.stubGlobal("fetch", vi.fn());
+  __resetPendingBearerForTests();
+  __resetSignInRenewalForTests();
 });
 
 afterEach(() => {
@@ -117,7 +128,7 @@ afterEach(() => {
 
 describe("a definitive rejection ends the session", () => {
   it("401 from /auth/refresh after a 401 on the call → endSession('expired')", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({ refresh: () => unauthorized(), protectedCall: () => unauthorized() }),
@@ -130,7 +141,7 @@ describe("a definitive rejection ends the session", () => {
 
 describe("a transient refresh failure RETAINS the session", () => {
   it("429 rate limit does not sign the viewer out", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -145,7 +156,7 @@ describe("a transient refresh failure RETAINS the session", () => {
   });
 
   it("500 from the refresh endpoint does not sign the viewer out", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -158,7 +169,7 @@ describe("a transient refresh failure RETAINS the session", () => {
   });
 
   it("a network failure reaching /auth/refresh does not sign the viewer out", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -173,7 +184,7 @@ describe("a transient refresh failure RETAINS the session", () => {
   });
 
   it("a 200 refresh with an unusable body does not sign the viewer out", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -192,7 +203,7 @@ describe("a VERIFIED standing refusal ends the session", () => {
     // viewer is pushed through sign-out and re-login, where the suspension
     // is surfaced (SessionController.php:180-182). Honour that, and carry
     // a notice slug so the explanation survives the navigation.
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -209,7 +220,7 @@ describe("a VERIFIED standing refusal ends the session", () => {
   });
 
   it("does NOT reuse the refused token on the protected request", async () => {
-    getSession.mockResolvedValue(expiredSession());
+    getSession.mockResolvedValue(await endedSession());
     const seen: (string | null)[] = [];
     vi.stubGlobal(
       "fetch",
@@ -221,8 +232,9 @@ describe("a VERIFIED standing refusal ends the session", () => {
         },
       }),
     );
-    await bccFetchAsClient("me/thing").catch(() => undefined);
-    expect(seen).toEqual([null]);
+    await expect(bccFetchAsClient("me/thing")).rejects.toMatchObject({ status: 401 });
+    // Not sent at all: without a bearer it would be answered as a guest's.
+    expect(seen).toEqual([]);
   });
 });
 
@@ -230,7 +242,7 @@ describe("an ARBITRARY 403 is not a session event", () => {
   it("a 403 with a different code retains the session", async () => {
     // A proxy, a WAF, or some future unrelated refusal. Only the verified
     // standing-refusal code may end a session.
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -244,7 +256,7 @@ describe("an ARBITRARY 403 is not a session event", () => {
   });
 
   it("a 403 with no parseable body retains the session", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -257,7 +269,7 @@ describe("an ARBITRARY 403 is not a session event", () => {
   });
 
   it("a 403 with an empty JSON object retains the session", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -293,8 +305,8 @@ describe("an ANONYMOUS 401 is an endpoint denial, never a session event", () => 
 // ─────────────────────────────────────────────────────────────────────
 
 describe("a refused token is never reused on a protected request", () => {
-  it("pre-emptive refresh rejected → the request goes out with NO bearer", async () => {
-    getSession.mockResolvedValue(expiredSession());
+  it("renewal of an ended bearer refused → the request is not sent, the session ends", async () => {
+    getSession.mockResolvedValue(await endedSession());
     const seen: (string | null)[] = [];
     vi.stubGlobal(
       "fetch",
@@ -307,14 +319,13 @@ describe("a refused token is never reused on a protected request", () => {
       }),
     );
 
-    await bccFetchAsClient("me/thing").catch(() => undefined);
-    expect(seen).toEqual([null]);
-    expect(seen).not.toContain(`Bearer ${LIVE_TOKEN}`);
+    await expect(bccFetchAsClient("me/thing")).rejects.toMatchObject({ status: 401 });
+    expect(seen).toEqual([]);
     expect(endSession).toHaveBeenCalledWith("expired", { notice: "signed-out" });
   });
 
-  it("pre-emptive refresh rate-limited → still no bearer, and session retained", async () => {
-    getSession.mockResolvedValue(expiredSession());
+  it("renewal of an ended bearer rate-limited → not sent as a guest, and session retained", async () => {
+    getSession.mockResolvedValue(await endedSession());
     const seen: (string | null)[] = [];
     vi.stubGlobal(
       "fetch",
@@ -327,13 +338,16 @@ describe("a refused token is never reused on a protected request", () => {
       }),
     );
 
-    await bccFetchAsClient("me/thing").catch(() => undefined);
-    expect(seen).toEqual([null]);
+    await expect(bccFetchAsClient("me/thing")).rejects.toMatchObject({
+      code: "bcc_unavailable",
+      status: 503,
+    });
+    expect(seen).toEqual([]);
     expect(endSession).not.toHaveBeenCalled();
   });
 
   it("a successful refresh DOES retry, with the new token", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     const seen: (string | null)[] = [];
     let call = 0;
     vi.stubGlobal(
@@ -360,7 +374,7 @@ describe("a refused token is never reused on a protected request", () => {
 
 describe("late responses cannot reach the caller", () => {
   it("an authed read that resolves after the boundary throws StaleViewerError", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -397,7 +411,7 @@ describe("late responses cannot reach the caller", () => {
   });
 
   it("an authed read that resolves BEFORE any boundary move is returned", async () => {
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -414,7 +428,7 @@ describe("the PRE-EMPTIVE path classifies the same way", () => {
   // bearer is past expiry, so the refresh happens BEFORE the request. A
   // mutation run found this path untested for the notice slug.
   it("a verified standing refusal ends the session with the standing notice", async () => {
-    getSession.mockResolvedValue(expiredSession());
+    getSession.mockResolvedValue(await endedSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -427,7 +441,7 @@ describe("the PRE-EMPTIVE path classifies the same way", () => {
   });
 
   it("a definitive rejection ends the session with the signed-out notice", async () => {
-    getSession.mockResolvedValue(expiredSession());
+    getSession.mockResolvedValue(await endedSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -440,7 +454,7 @@ describe("the PRE-EMPTIVE path classifies the same way", () => {
   });
 
   it("an arbitrary 403 on the pre-emptive path retains the session", async () => {
-    getSession.mockResolvedValue(expiredSession());
+    getSession.mockResolvedValue(await endedSession());
     vi.stubGlobal(
       "fetch",
       routeFetch({
@@ -463,7 +477,7 @@ describe("a call spends at most ONE refresh attempt", () => {
     // refresh had set effectiveToken to null. That is the token /auth/refresh
     // had already refused, so the same bearer was sent twice to a
     // rate-limited endpoint — able to turn one 429 into two.
-    getSession.mockResolvedValue(expiredSession());
+    getSession.mockResolvedValue(await endedSession());
     const f = routeFetch({
       refresh: () => json({ error: { code: "bcc_rate_limited" } }, 429),
       protectedCall: () => unauthorized(),
@@ -483,7 +497,7 @@ describe("a call spends at most ONE refresh attempt", () => {
   it("still refreshes once on the reactive path when no pre-emptive attempt ran", async () => {
     // Guards the fix from over-reaching: an unexpired bearer that gets a
     // 401 must still get its one attempt.
-    getSession.mockResolvedValue(liveSession());
+    getSession.mockResolvedValue(await liveSession());
     const f = routeFetch({
       refresh: () => json({ error: { code: "bcc_rate_limited" } }, 429),
       protectedCall: () => unauthorized(),
@@ -505,7 +519,7 @@ describe("one refresh attempt even when the pre-emptive one SUCCEEDED", () => {
     // successful pre-emptive refresh left effectiveToken set and this
     // refreshed a second time in the same call. With retry: 1 on queries
     // that is up to four /auth/refresh POSTs for one read.
-    getSession.mockResolvedValue(expiredSession());
+    getSession.mockResolvedValue(await endedSession());
     let refreshes = 0;
     const f = routeFetch({
       refresh: () => {

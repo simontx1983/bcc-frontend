@@ -70,7 +70,23 @@ declare module "next-auth" {
     bccToken: string;
     /** Epoch milliseconds at which `bccToken` expires. */
     bccTokenExpiresAt: number;
+    /**
+     * How the sign-in stands, by the server's clock (`signInStanding` in
+     * lib/auth). Only "live" and "renew-soon" carry a `bccToken`.
+     */
+    bccSignIn?: SignInStanding;
+    /**
+     * Only in "renew-now": the token that has ended but can still be
+     * exchanged. For /auth/refresh and /auth/logout, never another route.
+     */
+    bccEndedToken?: string;
   }
+
+  /**
+   * live: use it. renew-soon: use it, and renew in the background.
+   * renew-now: ended, still renewable. over: nothing left to renew.
+   */
+  type SignInStanding = "live" | "renew-soon" | "renew-now" | "over";
 }
 
 declare module "next-auth/jwt" {

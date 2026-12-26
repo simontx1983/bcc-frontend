@@ -39,10 +39,12 @@ vi.mock("@/lib/auth/session-boundary", () => ({
 const updateSessionBearer = vi.fn();
 vi.mock("@/lib/auth/session-update", () => ({
   updateSessionBearer: (u: unknown) => updateSessionBearer(u),
+  updateSessionBearerUnderLock: (u: unknown) => updateSessionBearer(u),
 }));
 
 import { bccFetchAsClient, resolveAuthFailure } from "@/lib/api/client";
 import { __resetPendingBearerForTests } from "@/lib/auth/current-bearer";
+import { __resetSignInRenewalForTests } from "@/lib/auth/sign-in-renewal";
 
 const jwt = (claims: { sub: string; user_id: number; tv: number }, sig = "s") =>
   `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.${sig}`;
@@ -53,9 +55,12 @@ const OLD = jwt({ sub: "1", user_id: 1, tv: 1 }, "old");
 const NEW = jwt({ sub: "1", user_id: 1, tv: 1 }, "new");
 const OTHER_ACCOUNT = jwt({ sub: "2", user_id: 2, tv: 0 }, "other");
 
-const session = (token: string, expired = false) => ({
-  bccToken: token,
-  bccTokenExpiresAt: expired ? Date.now() - 1_000 : Date.now() + 60_000,
+/** As lib/auth hands it out: an ended token is never in `bccToken`. */
+const session = (token: string, ended = false) => ({
+  ...(ended
+    ? { bccToken: "", bccEndedToken: token, bccSignIn: "renew-now" }
+    : { bccToken: token, bccSignIn: "live" }),
+  bccTokenExpiresAt: ended ? Date.now() - 1_000 : Date.now() + 60_000,
   user: { id: "1", handle: "a" },
 });
 
@@ -90,15 +95,18 @@ beforeEach(() => {
   getSession.mockReset();
   updateSessionBearer.mockReset();
   __resetPendingBearerForTests();
+  __resetSignInRenewalForTests();
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a rejected refresh re-reads the session before signing out", () => {
   it("(b) an old-token 401, a rejected refresh, a newer bearer in the cookie: retried, no sign-out", async () => {
     const s = server([NEW]);
-    // Dispatch and the in-flight swap check still see OLD; by the time the
-    // refresh is refused the cookie holds the other tab's NEW.
+    // Dispatch, the in-flight swap check and the look right before the
+    // refresh still see OLD; by the time the refresh is refused the cookie
+    // holds the other tab's NEW.
     getSession
+      .mockResolvedValueOnce(session(OLD))
       .mockResolvedValueOnce(session(OLD))
       .mockResolvedValueOnce(session(OLD))
       .mockResolvedValue(session(NEW));
@@ -106,6 +114,19 @@ describe("a rejected refresh re-reads the session before signing out", () => {
     await expect(bccFetchAsClient("me/badges")).resolves.toEqual({ ok: true });
     expect(s.seen).toEqual([OLD, NEW]);
     expect(s.refreshedWith).toEqual([OLD]);
+    expect(endSession).not.toHaveBeenCalled();
+  });
+
+  it("the other tab's bearer is there just before the refresh: taken over, no second refresh", async () => {
+    const s = server([NEW]);
+    getSession
+      .mockResolvedValueOnce(session(OLD))
+      .mockResolvedValueOnce(session(OLD))
+      .mockResolvedValue(session(NEW));
+
+    await expect(bccFetchAsClient("me/badges")).resolves.toEqual({ ok: true });
+    expect(s.seen).toEqual([OLD, NEW]);
+    expect(s.refreshedWith).toEqual([]);
     expect(endSession).not.toHaveBeenCalled();
   });
 
@@ -124,6 +145,7 @@ describe("a rejected refresh re-reads the session before signing out", () => {
     getSession
       .mockResolvedValueOnce(session(OLD))
       .mockResolvedValueOnce(session(OLD))
+      .mockResolvedValueOnce(session(OLD))
       .mockResolvedValue(session(NEW));
 
     await expect(bccFetchAsClient("me/badges")).rejects.toMatchObject({ status: 401 });
@@ -131,7 +153,7 @@ describe("a rejected refresh re-reads the session before signing out", () => {
     expect(endSession).toHaveBeenCalledTimes(1);
   });
 
-  it("another account's bearer in the cookie is never used", async () => {
+  it("another account's bearer in the cookie is never used, nor their session ended", async () => {
     const s = server([OTHER_ACCOUNT]);
     getSession
       .mockResolvedValueOnce(session(OLD))
@@ -140,14 +162,18 @@ describe("a rejected refresh re-reads the session before signing out", () => {
 
     await expect(bccFetchAsClient("me/badges")).rejects.toMatchObject({ status: 401 });
     expect(s.seen).toEqual([OLD]);
-    expect(endSession).toHaveBeenCalledTimes(1);
+    expect(s.refreshedWith).toEqual([]);
+    expect(endSession).not.toHaveBeenCalled();
   });
 
-  it("the pre-emptive refresh path also carries on with the cookie's newer bearer", async () => {
+  it("an ended sign-in whose refresh is refused also carries on with the cookie's newer bearer", async () => {
     const s = server([NEW]);
-    // The session says the bearer expired; the refresh of it is refused;
-    // the cookie now holds a newer one.
-    getSession.mockResolvedValueOnce(session(OLD, true)).mockResolvedValue(session(NEW));
+    // The bearer has ended; the refresh of it is refused; the cookie now
+    // holds a newer one.
+    getSession
+      .mockResolvedValueOnce(session(OLD, true))
+      .mockResolvedValueOnce(session(OLD, true))
+      .mockResolvedValue(session(NEW));
 
     await expect(bccFetchAsClient("me/badges")).resolves.toEqual({ ok: true });
     expect(s.refreshedWith).toEqual([OLD]);
@@ -165,6 +191,8 @@ describe("a rejected refresh re-reads the session before signing out", () => {
 });
 
 describe("a successful refresh's session write", () => {
+  beforeEach(() => getSession.mockResolvedValue(session(OLD)));
+
   it("is retried once when it fails", async () => {
     vi.stubGlobal(
       "fetch",

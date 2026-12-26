@@ -23,6 +23,7 @@ import {
   SUSPENDED_NOTICE_DETAILS,
   SuspendedNotice,
 } from "@/components/auth/SuspendedNotice";
+import { acquireSessionLock } from "@/lib/auth/session-lock";
 
 function signedIn(user: Record<string, unknown>, bccTokenExpiresAt = 1_000) {
   auth.value = {
@@ -103,21 +104,27 @@ describe("the panel never hides the end of a page", () => {
 });
 
 describe("asking the server to re-read the standing (bounded)", () => {
-  it("a known standing on page load asks nothing", () => {
+  /** The ask waits for the session lock, so it comes a moment later. */
+  const settle = () => act(async () => {});
+
+  it("a known standing on page load asks nothing", async () => {
     signedIn({ suspended: false });
     render(<SuspendedNotice />);
+    await settle();
     expect(auth.update).not.toHaveBeenCalled();
   });
 
-  it("an unknown standing asks once, with refreshStanding only (never a value)", () => {
+  it("an unknown standing asks once, with refreshStanding only (never a value)", async () => {
     signedIn({});
     const { rerender } = render(<SuspendedNotice />);
+    await settle();
     expect(auth.update).toHaveBeenCalledTimes(1);
     expect(auth.update).toHaveBeenCalledWith({ refreshStanding: true });
     // The re-read failed and the standing is still unknown: no second ask.
     signedIn({});
     rerender(<SuspendedNotice />);
     rerender(<SuspendedNotice />);
+    await settle();
     expect(auth.update).toHaveBeenCalledTimes(1);
   });
 
@@ -131,14 +138,50 @@ describe("asking the server to re-read the standing (bounded)", () => {
     expect(auth.update).toHaveBeenCalledTimes(1);
   });
 
-  it("a refresh (a new bearer) asks once more, so a lifted suspension can clear", () => {
+  it("a refresh (a new bearer) asks once more, so a lifted suspension can clear", async () => {
     signedIn({ suspended: true }, 1_000);
     const { rerender } = render(<SuspendedNotice />);
+    await settle();
     expect(auth.update).not.toHaveBeenCalled();
     signedIn({ suspended: true }, 2_000);
     rerender(<SuspendedNotice />);
+    await settle();
     expect(auth.update).toHaveBeenCalledTimes(1);
     rerender(<SuspendedNotice />);
+    await settle();
+    expect(auth.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again later when it could not get its turn", async () => {
+    vi.useFakeTimers();
+    try {
+      const release = await acquireSessionLock(1_000);
+      signedIn({});
+      const { rerender } = render(<SuspendedNotice />);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+      release?.();
+      expect(auth.update).not.toHaveBeenCalled();
+      signedIn({});
+      rerender(<SuspendedNotice />);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      expect(auth.update).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not ask while a renewal or a sign-out writes the session", async () => {
+    const release = await acquireSessionLock(1_000);
+    signedIn({});
+    const { rerender } = render(<SuspendedNotice />);
+    await settle();
+    // The session was read again meanwhile: still one ask, not two.
+    signedIn({});
+    rerender(<SuspendedNotice />);
+    await settle();
+    expect(auth.update).not.toHaveBeenCalled();
+    release?.();
+    await settle();
     expect(auth.update).toHaveBeenCalledTimes(1);
   });
 });
