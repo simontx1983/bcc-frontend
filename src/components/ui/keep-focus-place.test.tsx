@@ -283,6 +283,14 @@ describe("Tab goes on from where the control was", () => {
     expect(at.isConnected).toBe(false);
   });
 
+  it("once: where nothing comes after it, the next Tab is the browser's own", async () => {
+    await save();
+    start();
+    await pass(0);
+    focusLeaves();
+    expect(start().at).toBe(document.body);
+  });
+
   it("when it is gone: the nearest that is left of what was around it", async () => {
     const show = await save();
     await show({ gone: true });
@@ -300,7 +308,10 @@ describe("Tab goes on from where the control was", () => {
     expect(start().at).toBe(document.body);
   });
 
-  it("when a window closes and the button that opened it is disabled by then", async () => {
+  it.each([
+    ["Tab goes on from there", true],
+    ["it gets the focus once it is enabled", false],
+  ])("when a window closes and the button that opened it is disabled by then: %s", async (_name, tab) => {
     const { rerender } = render(<Page />);
     act(() => button("Save").focus());
     rerender(<Page confirm />);
@@ -309,9 +320,10 @@ describe("Tab goes on from where the control was", () => {
     rerender(<Page saving />);
     focusLeaves();
     await pass(0);
-    expect(start().next).toBe(button("Save"));
-    await pass(0);
-    focusLeaves();
+    if (tab) {
+      expect(start().next).toBe(button("Save"));
+      return;
+    }
     rerender(<Page />);
     await pass(100);
     expect(button("Save")).toHaveFocus();

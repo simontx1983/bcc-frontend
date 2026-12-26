@@ -187,6 +187,9 @@ export function keepFocusPlace(): () => void {
     setTimeout(() => {
       place.remove();
       helper = null;
+      // One press uses the place up, also where nothing comes after it: the
+      // next Tab would start here again, and the member couldn't leave.
+      keeper.forget();
     }, 0);
   };
   const released = () => {
