@@ -83,8 +83,8 @@ function type(input: HTMLElement, value: string) {
 }
 
 /**
- * Waits until the request has been made AND answered. Before the 200 ms
- * debounce fires there is no request in flight; the dropdown used to read
+ * Waits until the request has been made AND answered. Before the typing
+ * pause is over there is no request in flight; the dropdown used to read
  * "No matches for …" then (F-264: it now reads "Searching…" until this
  * term's own answer lands), so a bare findByText could pass without ever
  * seeing the server's answer.
@@ -184,7 +184,7 @@ describe("GlobalSearch — an incomplete answer (F-421)", () => {
     await screen.findByText("No matches for “cosmo”.", VISIBLE);
     type(input, "cosmos");
     await screen.findByText("Blacksmith Node");
-    // Past the 200 ms debounce, with room for a request to land.
+    // Past the 300 ms typing pause, with room for a request to land.
     await new Promise((r) => setTimeout(r, 400));
 
     expect(callsFor("cosmos")).toBe(1);
