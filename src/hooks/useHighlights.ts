@@ -28,6 +28,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import {
   dismissHighlight,
   getHighlights,
@@ -49,15 +50,10 @@ export function useHighlights() {
   });
 }
 
-interface DismissContext {
-  /** Snapshot of the previous strip — restored on error. */
-  previous: HighlightsResponse | undefined;
-}
-
 export function useDismissHighlightMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<DismissHighlightResponse, BccApiError, string, DismissContext>({
+  return useMutation<DismissHighlightResponse, BccApiError, string, UndoContext>({
     mutationFn: (id) => dismissHighlight(id),
 
     onMutate: async (id) => {
@@ -71,13 +67,15 @@ export function useDismissHighlightMutation() {
         });
       }
 
-      return { previous };
+      return {
+        undo: undoForThisViewer(() => {
+          if (previous !== undefined) queryClient.setQueryData(HIGHLIGHTS_QUERY_KEY, previous);
+        }),
+      };
     },
 
     onError: (_err, _id, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(HIGHLIGHTS_QUERY_KEY, context.previous);
-      }
+      context?.undo();
     },
   });
 }
