@@ -26,8 +26,19 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
+const giphy = vi.hoisted(() => ({ enabled: false }));
 vi.mock("@/hooks/useGiphyIntegration", () => ({
-  useGiphyIntegration: () => ({ data: { enabled: false }, isLoading: false, error: null }),
+  useGiphyIntegration: () => ({ data: { enabled: giphy.enabled }, isLoading: false, error: null }),
+}));
+vi.mock("@/components/composer/GifPicker", () => ({
+  GifPicker: ({ onSelect, onClose }: { onSelect: (gif: unknown) => void; onClose: () => void }) => (
+    <>
+      <button type="button" onClick={() => onSelect({ id: "g1", title: "", preview_url: "https://media.example/g1.gif", url: "https://media.example/g1.gif" })}>
+        pick test gif
+      </button>
+      <button type="button" onClick={onClose}>close picker</button>
+    </>
+  ),
 }));
 vi.mock("@/hooks/useMentionSearch", () => ({
   useMentionSearch: () => ({ data: [], isLoading: false, isError: false }),
@@ -54,6 +65,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   touchOnly = false;
+  giphy.enabled = false;
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
@@ -116,6 +128,26 @@ describe("New Post dialog — the first focus", () => {
       </QueryClientProvider>,
     );
     expect(container.querySelector("textarea")).toHaveFocus();
+  });
+});
+
+describe("New Post dialog — the focus after the GIF picker", () => {
+  it.each([
+    ["a computer", "pick test gif", "the text field"],
+    ["a computer", "close picker", "the text field"],
+    ["a phone", "pick test gif", "the GIF button"],
+    ["a phone", "close picker", "the GIF button"],
+  ])("on %s, %s: %s", (device, button, place) => {
+    giphy.enabled = true;
+    touchOnly = device === "a phone";
+    const { dialog, textarea } = openComposer();
+    const gifButton = within(dialog).getByRole("button", { name: "Attach a GIF" });
+    fireEvent.click(gifButton);
+    const pressed = within(dialog).getByRole("button", { name: button });
+    pressed.focus();
+    fireEvent.click(pressed);
+    expect(pressed).not.toBeInTheDocument();
+    expect(place === "the text field" ? textarea : gifButton).toHaveFocus();
   });
 });
 

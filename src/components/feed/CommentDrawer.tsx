@@ -111,6 +111,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
+import { backToField } from "@/lib/dom/back-to-field";
 import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { formatRelativeTime } from "@/lib/format";
@@ -1683,6 +1684,7 @@ function CommentComposer({
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const gifButtonRef = useRef<HTMLButtonElement>(null);
 
   // §3.5 attachment — one photo XOR gif. `photo` holds the uploaded
   // attachment (id for the wire + url/dims for the preview & optimistic
@@ -1859,10 +1861,9 @@ function CommentComposer({
     setGif(picked);
     closeGifPicker();
   };
-  // The pressed button goes with the picker, and the focus with it.
   const closeGifPicker = () => {
     setGifPickerOpen(false);
-    textareaRef.current?.focus();
+    backToField(textareaRef.current, gifButtonRef.current);
   };
 
   // Grow-with-text: size the textarea to its content up to the cap while
@@ -2222,6 +2223,7 @@ function CommentComposer({
 
                 {gifEnabled && (
                   <MediaIconButton
+                    buttonRef={gifButtonRef}
                     onClick={() => setGifPickerOpen((o) => !o)}
                     active={gif !== null || gifPickerOpen}
                     disabled={uploading}
@@ -2328,12 +2330,14 @@ function SendIcon() {
 
 /** Composer attach button (photo / gif) — accent-tinted when its media is selected. */
 function MediaIconButton({
+  buttonRef,
   onClick,
   active,
   disabled,
   label,
   children,
 }: {
+  buttonRef?: RefObject<HTMLButtonElement | null>;
   onClick: () => void;
   active: boolean;
   disabled: boolean;
@@ -2342,6 +2346,7 @@ function MediaIconButton({
 }) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
       disabled={disabled}
