@@ -49,8 +49,8 @@ interface CardWatchersPanelProps {
   cardId: number;
   cardName: string;
   isClaimed: boolean;
-  /** Nobody can ever claim this page (a stopped network): promise no operator. */
-  noOperator?: boolean;
+  /** The page can be claimed. No other page may read as if it could. */
+  claimable?: boolean;
   /** The card's own watcher count. Undefined when the card carries none. */
   watcherCount?: number | undefined;
   /** The page has no owner, so its list is empty whoever watches it. */
@@ -113,7 +113,7 @@ function CardWatchersPanelData({
   cardId,
   cardName,
   isClaimed,
-  noOperator = false,
+  claimable = false,
   watcherCount,
   ownerless = false,
   onDenied,
@@ -187,7 +187,7 @@ function CardWatchersPanelData({
         view={view}
         cardName={cardName}
         isClaimed={isClaimed}
-        noOperator={noOperator}
+        claimable={claimable}
         count={count}
         ownerless={ownerless}
         onLoadMore={() => void query.fetchNextPage()}
@@ -213,7 +213,7 @@ interface BodyProps {
   view: RosterView;
   cardName: string;
   isClaimed: boolean;
-  noOperator: boolean;
+  claimable: boolean;
   /** How many watch the page, listed or not. Undefined when that isn't known. */
   count: number | undefined;
   ownerless: boolean;
@@ -298,9 +298,9 @@ function Body(props: BodyProps) {
         hint={
           isClaimed
             ? `Watchers light up once members start watching this card.`
-            : props.noOperator
-              ? null
-              : "Members can watch a page before anyone claims it."
+            : props.claimable
+              ? "Members can watch a page before anyone claims it."
+              : null
         }
       />
     );

@@ -86,6 +86,8 @@ const REASON = "Their names aren't shown, because nobody runs this page.";
 const BEFORE_CLAIM = "Members can watch a page before anyone claims it.";
 
 const ownerless = { is_claimed: false, permissions: { can_vouch: UNCLAIMED } };
+const TARGET = { entity_type: "validator", entity_id: 9, chain_slug: "cosmos", claimable: true };
+const toClaim = { ...ownerless, claim_target: TARGET };
 const stopped = { chain_stopped: { reason: "stopped_by_team", year: 2026 } };
 
 const count = (raw: number | undefined) => ({
@@ -164,16 +166,21 @@ describe("a page nobody owns", () => {
     expect(tab()).not.toHaveTextContent(/operator|claim|yet/i);
   });
 
-  it("0 on the card: no one yet, and that watching needs no claim", () => {
-    show({ ...ownerless, stats: [TRUST, count(0)] });
+  it("0 on a page that can be claimed: no one yet, and that watching needs no claim", () => {
+    show({ ...toClaim, stats: [TRUST, count(0)] });
     expect(heading()).toBe(NOBODY);
     expect(tab()).toHaveTextContent(BEFORE_CLAIM);
   });
 
-  it("0 on a stopped network: no one yet, and no word of a claim", () => {
-    show({ ...ownerless, ...stopped, stats: [TRUST, count(0)] });
+  it.each([
+    ["a project", { card_kind: "project" }],
+    ["a creator", { card_kind: "creator" }],
+    ["a validator on a stopped network", stopped],
+    ["a validator the server can't prove an operator for", { claim_target: { ...TARGET, claimable: false } }],
+  ])("0 on a page nobody can claim, %s: no one yet, and nothing below it", (_name, page) => {
+    show({ ...ownerless, ...page, stats: [TRUST, count(0)] });
     expect(heading()).toBe(NOBODY);
-    expect(tab()).not.toHaveTextContent(/claim/i);
+    expect(tab()).toHaveTextContent(/^WatchersNo one is watching Anvil yet\.$/);
   });
 });
 
@@ -186,6 +193,12 @@ describe("a page with an owner", () => {
     expect(heading()).toBe(says);
     expect(tab()).toHaveTextContent(line);
     expect(tab()).not.toHaveTextContent(/no one|because|private|runs/i);
+  });
+
+  it("not claimed, but somebody runs it: still no reason", () => {
+    show({ is_claimed: false, claim_target: TARGET });
+    expect(tab()).toHaveTextContent("Their names aren't shown here.");
+    expect(tab()).not.toHaveTextContent(/because|claim/i);
   });
 
   it("0 on the card: as before", () => {

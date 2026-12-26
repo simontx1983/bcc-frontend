@@ -44,6 +44,7 @@ import { ValidatorSummaryBlock } from "@/components/entity/ValidatorSummaryBlock
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
+import { claimabilityOf } from "@/components/claim/claimability";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
@@ -395,7 +396,11 @@ export function EntityProfile({
                   cardId={card.id}
                   cardName={card.name}
                   isClaimed={card.is_claimed === true}
-                  noOperator={noOperator}
+                  claimable={
+                    showClaim &&
+                    card.claim_target !== null &&
+                    claimabilityOf(card.claim_target, card.permissions.can_claim).claimable
+                  }
                   watcherCount={card.stats.find((stat) => stat.key === "followers")?.raw}
                   // `unclaimed` is the server's word for "no owner", on every kind of page.
                   ownerless={reasonCode(card.permissions, "can_vouch") === "unclaimed"}
