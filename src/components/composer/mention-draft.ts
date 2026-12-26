@@ -172,9 +172,12 @@ function writeMentions({ text, mentions }: MentionDraft, write: (mention: DraftM
   return out + text.slice(cursor);
 }
 
-/** The text as it is sent. The server's 500 characters count this text, tokens included. */
+/**
+ * The text as it is sent. The server's 500 characters count this text, tokens
+ * included. A token carries the handle, not the member's name.
+ */
 export function draftToWire(draft: MentionDraft): string {
-  return writeMentions(draft, (m) => buildMentionToken(m.userId, m.displayName));
+  return writeMentions(draft, (m) => buildMentionToken(m.userId, m.handle));
 }
 
 /**

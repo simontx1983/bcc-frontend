@@ -36,11 +36,11 @@ const maraEnd = mara + "@Mara Quinn".length;
 const marc = HI.indexOf("@Marc");
 
 describe("writing", () => {
-  it("the box shows names, the post carries the tokens", () => {
+  it("the box shows names, the post carries the tokens with the handles", () => {
     const draft = sample();
     expect(draft.text).toBe(HI);
     expect(labels(draft)).toEqual(["@Mara Quinn", "@Marc (CEO) Duval"]);
-    expect(draftToWire(draft)).toBe("Hi @peepso_user_42(Mara Quinn) and @peepso_user_43(Marc CEO Duval) bye");
+    expect(draftToWire(draft)).toBe("Hi @peepso_user_42(mara) and @peepso_user_43(marc) bye");
     expect(draftToProse(draft)).toBe("Hi @mara and @marc bye");
   });
 
@@ -166,7 +166,7 @@ describe("a name that comes back whole", () => {
   it("one mention cut and pasted somewhere else is still that member", () => {
     const cut = change(sample(), mara, maraEnd).draft;
     const pasted = change(cut, cut.text.length, cut.text.length, " @Mara Quinn").draft;
-    expect(wire(pasted)).toBe("Hi  and @peepso_user_43(Marc CEO Duval) bye @peepso_user_42(Mara Quinn)");
+    expect(wire(pasted)).toBe("Hi  and @peepso_user_43(marc) bye @peepso_user_42(mara)");
   });
 
   it("copied twice, both are mentions, and the first one stays", () => {
@@ -185,12 +185,12 @@ describe("a name that comes back whole", () => {
 
   it.each(["b", "bby", "1", "_x", "é"])("%s right behind a name makes it another name, and taking it away brings the member back", (letters) => {
     const bo = change(pickInto(EMPTY_DRAFT, BO), 3, 4).draft;
-    expect(wire(bo)).toBe("@peepso_user_7(Bo)");
+    expect(wire(bo)).toBe("@peepso_user_7(bo)");
     const longer = typeAll(bo, letters);
     expect(wire(longer)).toBe(`@Bo${letters}`);
     expect(wire(change(bo, 3, 3, letters).draft)).toBe(`@Bo${letters}`);
     const back = [...letters].reduce((d) => change(d, d.text.length - 1, d.text.length).draft, longer);
-    expect(wire(back)).toBe("@peepso_user_7(Bo)");
+    expect(wire(back)).toBe("@peepso_user_7(bo)");
   });
 
   it("typing a name by hand never makes a mention, nor does shortening a longer one", () => {
@@ -223,13 +223,13 @@ describe("a name that comes back whole", () => {
   it("the longest name wins", () => {
     const both = pickInto(pickInto(EMPTY_DRAFT, BO), { user_id: 8, handle: "bod", display_name: "Bo Diddley" });
     const cleared = change(both, 0, both.text.length).draft;
-    expect(wire(change(cleared, 0, 0, "yo @Bo Diddley, @Bo").draft)).toBe("yo @peepso_user_8(Bo Diddley), @peepso_user_7(Bo)");
+    expect(wire(change(cleared, 0, 0, "yo @Bo Diddley, @Bo").draft)).toBe("yo @peepso_user_8(bod), @peepso_user_7(bo)");
   });
 
   it("a mention that is there stays, whatever is pasted behind it", () => {
     const both = pickInto(pickInto(EMPTY_DRAFT, { user_id: 8, handle: "bod", display_name: "Bo Diddley" }), BO);
     const onlyBo = change(both, 0, "@Bo Diddley ".length).draft;
-    expect(wire(change(onlyBo, 3, 4, " Diddley").draft)).toBe("@peepso_user_7(Bo) Diddley");
+    expect(wire(change(onlyBo, 3, 4, " Diddley").draft)).toBe("@peepso_user_7(bo) Diddley");
   });
 
   it("a name typed by hand further on stays text when something is pasted before it", () => {
@@ -240,12 +240,12 @@ describe("a name that comes back whole", () => {
   it("a member picked twice is still one member", () => {
     const twice = pickInto(pickInto(EMPTY_DRAFT, BO), BO);
     const cut = change(twice, 0, 4).draft;
-    expect(wire(change(cut, 4, 4, "and @Bo").draft)).toBe("@peepso_user_7(Bo) and @peepso_user_7(Bo)");
+    expect(wire(change(cut, 4, 4, "and @Bo").draft)).toBe("@peepso_user_7(bo) and @peepso_user_7(bo)");
   });
 
   describe("two members with the same name", () => {
     const twins = pickInto(pickInto(EMPTY_DRAFT, BO), { ...BO, user_id: 9, handle: "bo2" });
-    const TOKENS = "@peepso_user_7(Bo) @peepso_user_9(Bo) ";
+    const TOKENS = "@peepso_user_7(bo) @peepso_user_9(bo2) ";
 
     it("are told apart when exactly the same text comes back", () => {
       expect(wire(change(change(twins, 0, 8).draft, 0, 0, "@Bo @Bo ").draft)).toBe(TOKENS);
@@ -264,7 +264,7 @@ describe("a name that comes back whole", () => {
       draft = insertMention(draft, 0, 1, { ...BO, user_id: 9, handle: "bo2" }).draft;
       expect(draft.text).toBe("@Bo ok");
       const cut = change(draft, 3, 6).draft;
-      expect(wire(change(cut, 3, 3, " ok").draft)).toBe("@peepso_user_9(Bo) ok");
+      expect(wire(change(cut, 3, 3, " ok").draft)).toBe("@peepso_user_9(bo2) ok");
     });
 
     it("are not guessed at when it is another text", () => {
