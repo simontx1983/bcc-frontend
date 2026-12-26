@@ -57,7 +57,7 @@ import type {
 } from "@/lib/api/types";
 import { joinBoxHref } from "@/components/groups/nft-join";
 import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { signInHref, useSignInLink } from "@/lib/auth/sign-in-link";
@@ -872,7 +872,7 @@ const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
   not_eligible: "You can't join this community.",
   // bcc-trust #908: every join door refuses a suspended account. The pill
   // keeps its "Join" label (locked); the reason is the server's hint.
-  suspended: "Your account is suspended.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   unavailable: JOIN_UNKNOWN_COPY,
 };
 
