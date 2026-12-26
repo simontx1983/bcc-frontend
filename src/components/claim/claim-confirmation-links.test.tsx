@@ -11,6 +11,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useMyValidatorClaims } from "@/hooks/useValidatorTeamsEntry";
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
 const refresh = vi.fn();
@@ -49,7 +50,6 @@ vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({
 }));
 
 import { ClaimFlow } from "@/components/claim/ClaimFlow";
-import { useMyValidatorClaims } from "@/hooks/useValidatorTeamsEntry";
 
 const TARGET = { entity_type: "validator" as const, entity_id: 42, chain_slug: "cosmos" };
 const onClose = vi.fn();
