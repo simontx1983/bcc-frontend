@@ -30,6 +30,7 @@ import {
 } from "@/components/settings/SettingsDirtyProvider";
 import { SubTabNav } from "@/components/profile/SubTabNav";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
+import { __resetSessionBoundaryForTests, purgeViewerState } from "@/lib/auth/session-boundary";
 
 /**
  * jsdom implements no layout engine, so `Element.prototype.scrollIntoView`
@@ -221,6 +222,18 @@ describe("clean navigation is untouched", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("panel two")).toBeInTheDocument();
   });
+});
+
+it("closing the tab asks first, but not when the session has ended", () => {
+  const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  render(<Harness navigate={vi.fn()} />);
+  expect(closingAsks()).toBe(false);
+  dirtyTheForm();
+  expect(closingAsks()).toBe(true);
+  // What a sign-out in another tab does just before it reloads this one.
+  purgeViewerState();
+  expect(closingAsks()).toBe(false);
+  __resetSessionBoundaryForTests();
 });
 
 describe("dirty navigation is intercepted", () => {

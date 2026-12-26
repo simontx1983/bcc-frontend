@@ -15,7 +15,7 @@ import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/re
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MemberHall, MemberProfile } from "@/lib/api/types";
+import { BccApiError, type MemberHall, type MemberProfile } from "@/lib/api/types";
 import { __resetSessionBoundaryForTests, purgeViewerState, setSessionUnknown } from "@/lib/auth/session-boundary";
 
 vi.mock("@/lib/env", () => ({
@@ -340,6 +340,8 @@ describe("leaving with unsaved edits", () => {
     expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
     const line = within(container).getByText(BACK);
     expect(line.closest('[role="status"]')).not.toBeNull();
+    // In the bar that stays on the screen, not at the top of the page.
+    expect(line.closest(".fixed")).toContainElement(saveButton(container));
 
     fireEvent.click(saveButton(container));
     await waitFor(() => expect(api.patchProfile).toHaveBeenCalledWith({ bio: "Half a sentence" }));
@@ -590,6 +592,33 @@ describe("leaving with unsaved edits", () => {
     const { container } = await comeBack();
     expect(bio(container)).toHaveValue("Original bio");
     expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("says nothing about Save while Save is still off", async () => {
+    const first = renderForm();
+    await loaded(first.container);
+    fireEvent.click(pill(first.container, "Verifications"));
+    first.unmount();
+    client.clear();
+    const { container } = renderForm();
+    // The settings are still being read.
+    expect(saveButton(container)).toBeDisabled();
+    expect(container).not.toHaveTextContent(BACK);
+    await waitFor(() => expect(container).toHaveTextContent(BACK));
+    expect(saveButton(container)).toBeEnabled();
+  });
+
+  it("a refused save says why, in place of that line, and keeps the edits", async () => {
+    await editAndLeave();
+    const { container } = await comeBack();
+    type(container, "Original bio");
+    expect(container).toHaveTextContent(BACK);
+    api.patchProfilePrefs.mockRejectedValue(new BccApiError("bcc_unauthorized", "For the log.", 401, null));
+    fireEvent.click(saveButton(container));
+    expect(await within(container).findByRole("alert")).toHaveTextContent("Couldn't save — Sign in first.");
+    expect(container).not.toHaveTextContent(BACK);
+    expect(pill(container, "Verifications")).toHaveAttribute("aria-checked", "false");
+    expect(saveButton(container)).toBeEnabled();
   });
 
   it("a save that lands after leaving clears what it saved", async () => {

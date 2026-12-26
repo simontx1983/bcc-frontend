@@ -45,7 +45,7 @@
  *
  * The staged buffer is also kept in this tab (`lib/profile/kept-about-edits`),
  * so a member who follows a link and comes back finds their edits, with a
- * line that says so. Closing or reloading the tab still asks first
+ * line above Save that says so, in sight wherever the page opens. Closing or reloading the tab still asks first
  * (`beforeunload`).
  */
 
@@ -92,7 +92,7 @@ const ACCOUNT_HREF = "/u/me?tab=account" as Route;
 const BLOG_HREF = "/u/me?tab=blog" as Route;
 
 const PREFS_ERROR_COPY: Record<string, string> = {
-  bcc_unauthorized: "Sign in required.",
+  bcc_unauthorized: "Sign in first.",
 };
 
 export interface EditAboutFormProps {
@@ -282,18 +282,14 @@ export function EditAboutForm({
         ? humanizeCode(prefsMutation.error, PREFS_ERROR_COPY, "Your section settings didn't save. Try again.")
         : undefined;
 
+  // A save has its own line in the same bar.
+  const saysCameBack = cameBack && dirty && status === "idle";
+
   const verifiedRows = verificationRows(verifications);
   const encodedHandle = encodeURIComponent(handle);
 
   return (
     <div>
-      <div role="status">
-        {cameBack && dirty && (
-          <p className="font-serif mb-4 border-l-2 border-bcc-accent pl-3 text-[15px] text-bcc-text">
-            Your unsaved changes are back. Press Save changes to keep them.
-          </p>
-        )}
-      </div>
       {prefsQuery.isError && prefs === undefined && (
         <div className="mb-4">
           <LoadFailure
@@ -303,7 +299,8 @@ export function EditAboutForm({
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
+      {/* On a phone the bar is two lines taller with that sentence in it. */}
+      <div className={`flex flex-col gap-4 ${saysCameBack ? "pb-14 md:pb-0" : ""}`}>
         {/* YOUR BIO. The Figma frame also shows DETAILS (trade, location,
             website) here, sharing this same switch: show_about_on_profile
             is ONE server setting for the whole About section. DETAILS is
@@ -497,6 +494,13 @@ export function EditAboutForm({
           (z under its 200), offset by the bar's TOTAL height incl. the
           iPhone home-indicator inset. md+: sticky to the column's bottom. */}
       <div className="fixed inset-x-0 bottom-[var(--bcc-mobile-nav-total-h)] z-[150] border-t border-bcc-border bg-bcc-surface px-4 py-3 md:sticky md:inset-x-auto md:bottom-0 md:z-10 md:mt-6">
+        <div role="status" className="mx-auto w-full max-w-[640px]">
+          {saysCameBack && (
+            <p className="font-serif mb-3 border-l-2 border-bcc-accent pl-3 text-[15px] leading-snug text-bcc-text">
+              Your unsaved changes are back. Press Save changes to keep them.
+            </p>
+          )}
+        </div>
         <div className="mx-auto flex w-full max-w-[640px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <SettingsSaveStatus status={status} errorMessage={errorMessage} minWidthClass="min-w-0" />
           <div className="ml-auto flex items-center gap-2">
