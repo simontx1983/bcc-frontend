@@ -21,7 +21,7 @@
  */
 
 import type * as nextCache from "next/cache";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Next's server sets this global at startup, before any of its modules load.
 await vi.hoisted(async () => {
@@ -54,18 +54,22 @@ import { BccApiError } from "@/lib/api/types";
 
 // ── The counting origin ───────────────────────────────────────────────
 
-/** `hang-direct`: a direct read (it carries a signal) hangs until aborted;
- * Next's refresh (it never does) fails at once, as a network error. */
-type Answer = { status: number; body: unknown } | "network-error" | "html" | "hang-direct";
+type Answer = { status: number; body: unknown } | "network-error" | "html";
 
 const origin = {
-  answers: new Map<string, Answer>(),
-  /** `direct`: the read carried an abort signal, which only a direct read
-   * does (Next drops the signal from its own refresh). */
-  reads: [] as Array<{ url: string; authorization: string | null; direct: boolean }>,
-  /** While set, direct reads wait for it before answering. */
-  hold: null as Promise<void> | null,
+  /** What a URL answers, or a promise of it for an answer the test holds back. */
+  answers: new Map<string, Answer | Promise<Answer>>(),
+  reads: [] as Array<{ url: string; authorization: string | null }>,
 };
+
+/** An answer the origin gives only when the test says so. */
+function heldAnswer(): { answer: Promise<Answer>; give: (answer: Answer) => void } {
+  let give: (answer: Answer) => void = () => {};
+  const answer = new Promise<Answer>((resolve) => {
+    give = resolve;
+  });
+  return { answer, give };
+}
 
 function ok(data: unknown): Answer {
   return { status: 200, body: { data, _meta: {} } };
@@ -77,17 +81,14 @@ function fail(status: number, code = "bcc_not_found"): Answer {
 async function originFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
   const auth = new Headers(init?.headers).get("authorization");
-  const signal = init?.signal ?? null;
-  origin.reads.push({ url, authorization: auth, direct: signal !== null });
-  if (signal !== null && origin.hold !== null) await origin.hold;
-  const answer = origin.answers.get(url);
+  origin.reads.push({ url, authorization: auth });
+  // A real request ends when its signal aborts, so this one does too.
+  const signal = init?.signal;
+  const aborted = new Promise<never>((_resolve, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
+  const answer = await Promise.race([origin.answers.get(url), aborted]);
   if (answer === undefined) throw new Error(`origin has no answer for ${url}`);
-  if (answer === "hang-direct") {
-    if (signal === null) throw new TypeError("fetch failed");
-    return new Promise<Response>((_resolve, reject) => {
-      signal.addEventListener("abort", () => reject(signal.reason));
-    });
-  }
   if (answer === "network-error") return Promise.reject(new TypeError("fetch failed"));
   if (answer === "html") {
     return Promise.resolve(
@@ -140,15 +141,24 @@ const requestStore = {
 };
 
 /**
- * One request, as the server runs it: the work, then (like the platform's
- * `waitUntil`) the refreshes it started in the background.
+ * One request, as the server runs it: `served` is what its reader gets, and
+ * `done` ends when the refreshes it started in the background have ended too
+ * (the platform's `waitUntil`).
  */
-async function request<T>(work: () => Promise<T>, store: WorkStore = newWorkStore()): Promise<T> {
-  const result = await workAsyncStorage.run(store as never, () =>
+function visit<T>(work: () => Promise<T>, store: WorkStore = newWorkStore()): { served: Promise<T>; done: Promise<T> } {
+  const served = workAsyncStorage.run(store as never, () =>
     workUnitAsyncStorage.run({ ...requestStore } as never, work),
   );
-  await Promise.allSettled(Object.values(store.pendingRevalidates ?? {}));
-  return result;
+  const done = served.then(async (result) => {
+    await Promise.allSettled(Object.values(store.pendingRevalidates ?? {}));
+    return result;
+  });
+  return { served, done };
+}
+
+/** One request, refreshes included. */
+function request<T>(work: () => Promise<T>, store?: WorkStore): Promise<T> {
+  return visit(work, store).done;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -156,7 +166,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const PAST_THE_WINDOW = 1150;
 /** Longer than two one-second windows: the most a served copy may age. */
 const PAST_TWO_WINDOWS = 2300;
-/** Tests that wait past two windows and for a direct read's timeout. */
+/** Tests that wait past two windows and for a reader's time limit. */
 const SLOW_TEST_MS = 15_000;
 
 const WINDOW = 1;
@@ -213,10 +223,7 @@ beforeEach(() => {
   url = `${URL_}-${slug}`;
   origin.answers.clear();
   origin.reads.length = 0;
-  origin.hold = null;
 });
-
-const directReads = () => origin.reads.filter((r) => r.direct).length;
 
 /** Any `bccFetch` options, with the usual window unless one is given. */
 async function readWith(options: Record<string, unknown>) {
@@ -414,11 +421,9 @@ describe("only token-less reads are cached, and the number of reads is the same"
 
   it("concurrent first reads inside one request are one origin read", async () => {
     origin.answers.set(url, ok({ name: "Anvil" }));
-    // Not required to dedupe (the old cache did not either); pinned so a
-    // change in either direction is seen.
     const both = await request(() => Promise.all([outcomeOf(read()), outcomeOf(read())]));
     expect(both).toEqual([{ name: "Anvil" }, { name: "Anvil" }]);
-    expect(origin.reads.length).toBeLessThanOrEqual(2);
+    expect(origin.reads).toHaveLength(1);
   });
 });
 
@@ -448,23 +453,21 @@ describe("a copy more than two windows old is not served while the API answers",
 
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
     expect(origin.reads).toHaveLength(2);
-    expect(directReads()).toBe(0);
   });
 
-  it("past two windows: the reader is served a direct read, and the URL is read twice", async () => {
+  it("past two windows: the reader is served the new answer, and the URL is read once", async () => {
     origin.answers.set(url, ok({ name: "Anvil" }));
     await request(() => outcomeOf(read()));
     await sleep(PAST_TWO_WINDOWS);
     origin.answers.set(url, ok({ name: "Anvil v2" }));
 
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
-    // The cost after a quiet spell: the direct read, and Next's refresh.
-    expect(origin.reads).toHaveLength(3);
-    expect(directReads()).toBe(1);
+    // The reader waited for the read Next's refresh had started.
+    expect(origin.reads).toHaveLength(2);
     expect(origin.reads.every((r) => r.authorization === null)).toBe(true);
     // The refresh rewrote the entry: the next reader is served from it.
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
-    expect(origin.reads).toHaveLength(3);
+    expect(origin.reads).toHaveLength(2);
   }, SLOW_TEST_MS);
 
   it.each([404, 403])("past two windows, a %i: not-found at once, and never a pause", async (status: number) => {
@@ -475,7 +478,7 @@ describe("a copy more than two windows old is not served while the API answers",
     origin.answers.set(url, fail(status, "bcc_forbidden"));
 
     expect(await request(() => outcomeOf(read()))).toEqual({ gone: status });
-    expect(directReads()).toBe(1);
+    expect(origin.reads).toHaveLength(2);
     expect(directReadsPaused(JSON.stringify([path, [], WINDOW]), Date.now())).toBe(false);
   }, SLOW_TEST_MS);
 
@@ -504,32 +507,49 @@ describe("a copy more than two windows old is not served while the API answers",
       expect(await read_(p)).toEqual({ name: `Copy ${i}` });
       expect(directReadsPaused(JSON.stringify([p, [], WINDOW]), Date.now())).toBe(true);
     }
-    expect(directReads()).toBe(failures.length);
+    expect(origin.reads).toHaveLength(2 * failures.length);
   }, SLOW_TEST_MS);
 
-  it("a hanging API: the first reader waits out the timeout, the rest of the window is served at once", async () => {
+  it("a slow API: readers stop waiting after three seconds, and the read goes on and rewrites the copy", async () => {
     origin.answers.set(url, ok({ name: "Anvil" }));
     await request(() => outcomeOf(read()));
     await sleep(PAST_TWO_WINDOWS);
-    origin.answers.set(url, "hang-direct");
+    const slow = heldAnswer();
+    origin.answers.set(url, slow.answer);
 
     let started = Date.now();
-    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    const first = visit(() => outcomeOf(read()));
+    expect(await first.served).toEqual({ name: "Anvil" });
     const firstWait = Date.now() - started;
     expect(firstWait).toBeGreaterThanOrEqual(2_900);
     expect(firstWait).toBeLessThan(5_000);
 
+    // The rest of the window is served at once, without another read.
     started = Date.now();
-    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    const second = visit(() => outcomeOf(read()));
+    expect(await second.served).toEqual({ name: "Anvil" });
     expect(Date.now() - started).toBeLessThan(500);
-    expect(directReads()).toBe(1);
+    expect(origin.reads).toHaveLength(2);
 
-    // After one window the pause is over: the next reader tries again, and
-    // an answer ends it.
+    // The API answers at last, after every reader has left. The read was not
+    // given up with them: its answer is the copy from now on.
+    slow.give(ok({ name: "Anvil v2" }));
+    await Promise.all([first.done, second.done]);
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
+    expect(origin.reads).toHaveLength(2);
+  }, SLOW_TEST_MS);
+
+  it("after one window the pause is over: the next reader waits for a new answer again", async () => {
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    await request(() => outcomeOf(read()));
+    await sleep(PAST_TWO_WINDOWS);
+    origin.answers.set(url, "network-error");
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+
     await sleep(PAST_THE_WINDOW);
     origin.answers.set(url, ok({ name: "Anvil v2" }));
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
-    expect(directReads()).toBe(2);
+    expect(origin.reads).toHaveLength(3);
   }, SLOW_TEST_MS);
 
   it("a paused key recovers with the API: the first request's refresh rewrites the copy", async () => {
@@ -538,33 +558,168 @@ describe("a copy more than two windows old is not served while the API answers",
     await sleep(PAST_TWO_WINDOWS);
     origin.answers.set(url, "network-error");
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
-    expect(directReads()).toBe(1);
+    expect(origin.reads).toHaveLength(2);
 
     // Back inside the pause: this reader gets the old copy at once, and the
     // refresh it starts brings the new one ...
     origin.answers.set(url, ok({ name: "Anvil v2" }));
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
-    // ... which the next reader is served, with no direct read.
+    // ... which the next reader is served, with no read of its own.
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
-    expect(directReads()).toBe(1);
+    expect(origin.reads).toHaveLength(3);
   }, SLOW_TEST_MS);
 
-  it("concurrent requests for a copy that is too old share one direct read", async () => {
+  it("requests at once for a copy that is too old are one read", async () => {
     origin.answers.set(url, ok({ name: "Anvil" }));
     await request(() => outcomeOf(read()));
     await sleep(PAST_TWO_WINDOWS);
-    origin.answers.set(url, ok({ name: "Anvil v2" }));
+    const held = heldAnswer();
+    origin.answers.set(url, held.answer);
 
-    let release: () => void = () => {};
-    origin.hold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
     const readers = [1, 2, 3].map(() => request(() => outcomeOf(read())));
     await sleep(100);
-    release();
+    held.give(ok({ name: "Anvil v2" }));
     expect(await Promise.all(readers)).toEqual([{ name: "Anvil v2" }, { name: "Anvil v2" }, { name: "Anvil v2" }]);
-    expect(directReads()).toBe(1);
+    expect(origin.reads).toHaveLength(2);
   }, SLOW_TEST_MS);
+});
+
+// ── One read per URL at a time ────────────────────────────────────────
+
+describe("whoever needs a URL while it is being read gets that read's answer", () => {
+  /** Three requests at once, all waiting for one held answer. */
+  async function threeAtOnce(answer: Answer) {
+    const held = heldAnswer();
+    origin.answers.set(url, held.answer);
+    const readers = [1, 2, 3].map(() => request(() => outcomeOf(read())));
+    await sleep(50);
+    held.give(answer);
+    return Promise.all(readers);
+  }
+
+  it("no copy yet: several requests at once are one read, and the copy is kept", async () => {
+    expect(await threeAtOnce(ok({ name: "Anvil" }))).toEqual([{ name: "Anvil" }, { name: "Anvil" }, { name: "Anvil" }]);
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(1);
+  });
+
+  it("no copy yet, a gone answer: not-found for everyone, and kept", async () => {
+    expect(await threeAtOnce(fail(404))).toEqual([{ gone: 404 }, { gone: 404 }, { gone: 404 }]);
+    expect(await request(() => outcomeOf(read()))).toEqual({ gone: 404 });
+    expect(origin.reads).toHaveLength(1);
+  });
+
+  it("no copy yet, a failure: everyone sees it, nothing is kept, and the next reader asks again", async () => {
+    for (const outcome of await threeAtOnce(fail(500, "bcc_internal"))) {
+      expect(outcome).toEqual({ threw: "bcc_internal (500)" });
+    }
+    expect(origin.reads).toHaveLength(1);
+    origin.answers.set(url, ok({ name: "Anvil" }));
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it("the copy's age counts from the start of the read, also for those who joined later", async () => {
+    const { readAnonCachedWithAge } = await import("@/lib/api/anon-read-cache");
+    const held = heldAnswer();
+    origin.answers.set(url, held.answer);
+    const aged = () => request(() => readAnonCachedWithAge<{ name: string }>(path, undefined, WINDOW));
+    const first = aged();
+    await sleep(50);
+    const firstReadBy = Date.now();
+    await sleep(200);
+    const second = aged();
+    await sleep(50);
+    held.give(ok({ name: "Anvil" }));
+
+    expect((await first).fetchedAt).toBeLessThanOrEqual(firstReadBy);
+    expect((await second).fetchedAt).toBe((await first).fetchedAt);
+    expect(origin.reads).toHaveLength(1);
+  });
+
+  it("other headers are another read", async () => {
+    const held = heldAnswer();
+    origin.answers.set(url, held.answer);
+    const readers = ["en", "fr", "en"].map((language) =>
+      request(() => outcomeOf(readWith({ headers: { "Accept-Language": language } }))),
+    );
+    await sleep(50);
+    held.give(ok({ name: "Anvil" }));
+    await Promise.all(readers);
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it("a read with a token neither joins an open read nor is joined", async () => {
+    // Each read is answered by itself, so an answer that reached the wrong
+    // reader would show.
+    const held = { first: heldAnswer(), anonymous: heldAnswer(), second: heldAnswer() };
+    const start = async (answer: Promise<Answer>, token: string | null) => {
+      origin.answers.set(url, answer);
+      const reader = request(() => outcomeOf(read({ token })));
+      await sleep(50);
+      return { reader };
+    };
+    const first = await start(held.first.answer, "token-1");
+    const anonymous = await start(held.anonymous.answer, null);
+    const second = await start(held.second.answer, "token-2");
+    expect(origin.reads.map((r) => r.authorization)).toEqual(["Bearer token-1", null, "Bearer token-2"]);
+
+    held.first.give(ok({ name: "For viewer 1" }));
+    held.second.give(ok({ name: "For viewer 2" }));
+    held.anonymous.give(ok({ name: "For everyone" }));
+    expect(await first.reader).toEqual({ name: "For viewer 1" });
+    expect(await second.reader).toEqual({ name: "For viewer 2" });
+    expect(await anonymous.reader).toEqual({ name: "For everyone" });
+    // And the copy that was kept is the anonymous one.
+    expect(await request(() => outcomeOf(read()))).toEqual({ name: "For everyone" });
+    expect(origin.reads).toHaveLength(3);
+  });
+});
+
+describe("a read that never ends blocks its URL for ten seconds, not for good", () => {
+  let ahead = 0;
+  beforeEach(() => {
+    // Only this block moves the clock: the real one, a set time ahead. No
+    // copy exists here, so Next judges no staleness by it.
+    ahead = 0;
+    const realNow = Date.now.bind(Date);
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + ahead);
+  });
+  afterEach(() => {
+    vi.mocked(Date.now).mockRestore();
+  });
+
+  it("is joined just before ten seconds, and replaced after; ending late, it leaves the newer read alone", async () => {
+    const stuck = heldAnswer();
+    const newer = heldAnswer();
+    const start = async () => {
+      const reader = request(() => outcomeOf(read({ window: 60 })));
+      await sleep(50);
+      return { reader };
+    };
+    origin.answers.set(url, stuck.answer);
+    const first = await start();
+    ahead = 9_000;
+    const joined = await start();
+    expect(origin.reads).toHaveLength(1);
+
+    ahead = 10_000;
+    origin.answers.set(url, newer.answer);
+    const third = await start();
+    expect(origin.reads).toHaveLength(2);
+
+    // The stuck read ends after all, for those who waited for it. The newer
+    // read is still there to join.
+    stuck.give(fail(500, "bcc_internal"));
+    expect(await first.reader).toEqual({ threw: "bcc_internal (500)" });
+    expect(await joined.reader).toEqual({ threw: "bcc_internal (500)" });
+    const fourth = await start();
+    expect(origin.reads).toHaveLength(2);
+
+    newer.give(ok({ name: "Newer" }));
+    expect(await third.reader).toEqual({ name: "Newer" });
+    expect(await fourth.reader).toEqual({ name: "Newer" });
+  });
 });
 
 describe("each window pauses on its own (a page and its share image read one key)", () => {
@@ -582,15 +737,15 @@ describe("each window pauses on its own (a page and its share image read one key
 
     origin.answers.set(url, "network-error");
     expect(await request(() => outcomeOf(read({ window: LONG_WINDOW })))).toEqual({ name: "Anvil" });
-    expect(directReads()).toBe(1);
+    expect(origin.reads).toHaveLength(2);
     expect(directReadsPaused(pauseKeyFor(LONG_WINDOW), Date.now())).toBe(true);
     expect(directReadsPaused(pauseKeyFor(WINDOW), Date.now())).toBe(false);
 
-    // The API is back: the page's reader still reads directly, and is served
+    // The API is back: the page's reader still waits for a new answer, and is served
     // the new answer, not the copy from before the quiet spell.
     origin.answers.set(url, ok({ name: "Anvil v2" }));
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
-    expect(directReads()).toBe(2);
+    expect(origin.reads).toHaveLength(3);
   }, SLOW_TEST_MS);
 
   it("a page reader that joined the long window's failing read pauses for its own window only", async () => {
@@ -599,28 +754,27 @@ describe("each window pauses on its own (a page and its share image read one key
     await request(() => outcomeOf(read()));
     await sleep(PAST_TWO_LONG_WINDOWS);
 
-    // One direct read, started under the long window, and the page's reader
-    // waits on it with it. Both give up at the timeout.
-    origin.answers.set(url, "hang-direct");
+    // One read, started under the long window, and the page's reader waits
+    // for it too. It fails for both.
+    const held = heldAnswer();
+    origin.answers.set(url, held.answer);
     const long = request(() => outcomeOf(read({ window: LONG_WINDOW })));
     const page = request(() => outcomeOf(read()));
+    await sleep(50);
+    held.give("network-error");
     expect(await Promise.all([long, page])).toEqual([{ name: "Anvil" }, { name: "Anvil" }]);
-    expect(directReads()).toBe(1);
-
-    // Both windows are paused: the next page reader is served at once.
+    expect(origin.reads).toHaveLength(2);
     expect(directReadsPaused(pauseKeyFor(LONG_WINDOW), Date.now())).toBe(true);
-    const started = Date.now();
-    expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil" });
-    expect(Date.now() - started).toBeLessThan(500);
-    expect(directReads()).toBe(1);
+    expect(directReadsPaused(pauseKeyFor(WINDOW), Date.now())).toBe(true);
 
     // One page window later the page's pause is over and the long one is
-    // not: the page's reader reads directly again.
+    // not: the page's reader waits for a new answer again.
     await sleep(PAST_THE_WINDOW);
     expect(directReadsPaused(pauseKeyFor(LONG_WINDOW), Date.now())).toBe(true);
+    expect(directReadsPaused(pauseKeyFor(WINDOW), Date.now())).toBe(false);
     origin.answers.set(url, ok({ name: "Anvil v2" }));
     expect(await request(() => outcomeOf(read()))).toEqual({ name: "Anvil v2" });
-    expect(directReads()).toBe(2);
+    expect(origin.reads).toHaveLength(3);
   }, SLOW_TEST_MS);
 });
 

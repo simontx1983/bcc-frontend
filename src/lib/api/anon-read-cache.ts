@@ -27,7 +27,7 @@
  *     `unstable_cache` keeps the last good copy when its background refresh
  *     throws, and a first read that throws stores nothing.
  *
- * ## Same reads as before
+ * ## One read per URL at a time
  *
  * The window, the shared entry per URL and the stale-while-revalidate
  * refresh are the same as the fetch cache gave: one origin read per URL per
@@ -35,6 +35,19 @@
  * image's 1 h) still share one entry, each judging staleness by its own
  * window. Inside a share image's own scheduled refresh Next waits for the
  * fresh read instead of serving the stale one.
+ *
+ * Next shares a refresh only inside one request, and a first read not at
+ * all. So every origin read here goes through `sharedRead`: whoever needs
+ * the same path with the same headers while a read of it is under way (a
+ * first reader, Next's refresh, a direct read, in this request or another)
+ * gets that read's answer.
+ *
+ *   - Only within one server instance. Two instances read twice.
+ *   - Everyone who joined gets the same answer, a "gone" one or a failure
+ *     included, with the read's own start as `fetchedAt`.
+ *   - A read is joined for its first `JOINABLE_MS` only. One that never
+ *     ends (an instance paused in the middle of it) blocks its URL no
+ *     longer than that; the next reader starts a new one.
  *
  * ## How old a served copy can be
  *
@@ -44,21 +57,23 @@
  * copy is at least that old), and a copy older than `MAX_AGE_WINDOWS` of
  * the caller's window is not served. That reader asks the origin directly
  * instead (`readNow`) and is served that answer, a "gone" one included.
- * Next's own background refresh, already started by then, still rewrites
- * the entry for the readers after it.
+ * Next's own background refresh, already started by then, is the read it
+ * waits for, and rewrites the entry for the readers after it.
  *
  *   - Two windows, not one. Next marks an entry stale once its age passes
  *     the window, and the request that starts each refresh is always
  *     served a copy older than the window. A limit of one window would
  *     turn every refresh into a second, foreground read.
  *   - The cost. Under steady traffic, none. After a quiet spell, the first
- *     reader waits for one origin read, and that URL is read twice (this
- *     read and Next's refresh). A request that reads the same URL twice in
- *     a row can make it three, if Next's refresh has not been written in
- *     between: a profile's metadata and then its page, which run one after
- *     the other when the metadata blocks (as it does for crawlers).
- *   - Bounded. Concurrent readers in one server instance share one direct
- *     read, and it gives up after `FRESH_READ_TIMEOUT_MS`.
+ *     reader waits for one origin read, the one Next's refresh has just
+ *     started, so that URL is read once. A request that reads the same URL
+ *     twice in a row can make it two, if the refreshed copy has not been
+ *     written in between: a profile's metadata and then its page, which run
+ *     one after the other when the metadata blocks (as it does for
+ *     crawlers).
+ *   - Bounded. A reader stops waiting after `FRESH_READ_TIMEOUT_MS`. Only
+ *     the waiting stops: the read goes on, so a slow API's answer still
+ *     rewrites the entry.
  *   - It fails open. If the direct read fails or times out, for any reason
  *     other than a "gone" answer, the old copy is served, exactly as
  *     before: an API outage does not take the signed-out pages down.
@@ -93,6 +108,7 @@
 import { unstable_cache } from "next/cache";
 
 import { clientEnv } from "@/lib/env";
+import { withinDeadline } from "./anon-seed";
 import { bccFetch } from "./client";
 import { BccApiError, type ApiErrorBody } from "./types";
 
@@ -104,6 +120,9 @@ const MAX_AGE_WINDOWS = 2;
 
 /** How long a reader waits for a direct read before serving the old copy. */
 const FRESH_READ_TIMEOUT_MS = 3_000;
+
+/** A read under way is joined until it is this old; after that, a new one starts. */
+const JOINABLE_MS = 10_000;
 
 /** At most this many keys are remembered as paused (see `pauseDirectReads`). */
 const MAX_PAUSED_KEYS = 500;
@@ -120,17 +139,14 @@ type HeaderPairs = Array<[string, string]>;
 
 /**
  * One origin read, as an outcome. Throws for every answer that must not be
- * stored. Its source text and arguments are part of the cache key: the
- * cached reader calls it with two arguments, and only `readNow` passes a
- * signal.
+ * stored. Called only by `sharedRead`.
  */
-async function readOutcome(path: string, headerPairs: HeaderPairs, signal?: AbortSignal): Promise<Outcome> {
+async function readOutcome(path: string, headerPairs: HeaderPairs): Promise<Outcome> {
   const fetchedAt = Date.now();
   try {
     const data = await bccFetch<unknown>(path, {
       method: "GET",
       headers: Object.fromEntries(headerPairs),
-      signal,
     });
     return { kind: "ok", data, fetchedAt };
   } catch (err) {
@@ -150,6 +166,43 @@ async function readOutcome(path: string, headerPairs: HeaderPairs, signal?: Abor
   }
 }
 
+interface OpenRead {
+  startedAt: number;
+  outcome: Promise<Outcome>;
+}
+
+// Origin reads under way in this server instance, one per path and headers,
+// oldest first.
+const openReads = new Map<string, OpenRead>();
+
+/**
+ * The origin read under way for this path and headers, or a new one. It has
+ * no time limit of its own, because Next's refresh may be waiting for it: a
+ * reader that can't wait limits its own waiting. Its source text and
+ * arguments are part of the cache key.
+ */
+function sharedRead(path: string, headerPairs: HeaderPairs): Promise<Outcome> {
+  const key = JSON.stringify([path, headerPairs]);
+  const now = Date.now();
+  // Reads too old to join leave the map, whichever key they are for.
+  for (const [openKey, open] of openReads) {
+    if (now - open.startedAt < JOINABLE_MS) break;
+    openReads.delete(openKey);
+  }
+  const underWay = openReads.get(key);
+  if (underWay !== undefined) return underWay.outcome;
+
+  const started: OpenRead = {
+    startedAt: now,
+    outcome: readOutcome(path, headerPairs).finally(() => {
+      // A read that ends late leaves the newer read of its key alone.
+      if (openReads.get(key) === started) openReads.delete(key);
+    }),
+  };
+  openReads.set(key, started);
+  return started.outcome;
+}
+
 // One cached reader per window: `revalidate` is fixed when the reader is
 // made, but it is not part of the key, so every window shares one entry.
 const readers = new Map<number, (path: string, headerPairs: HeaderPairs) => Promise<Outcome>>();
@@ -157,7 +210,7 @@ const readers = new Map<number, (path: string, headerPairs: HeaderPairs) => Prom
 function readerFor(revalidate: number) {
   let reader = readers.get(revalidate);
   if (reader === undefined) {
-    reader = unstable_cache(readOutcome, [CACHE_VERSION, clientEnv.BCC_API_URL], { revalidate });
+    reader = unstable_cache(sharedRead, [CACHE_VERSION, clientEnv.BCC_API_URL], { revalidate });
     readers.set(revalidate, reader);
   }
   return reader;
@@ -175,9 +228,6 @@ export function withinMaxAge(outcome: { fetchedAt?: unknown }, revalidate: numbe
     now - fetchedAt <= revalidate * MAX_AGE_WINDOWS * 1000
   );
 }
-
-// Direct reads under way in this server instance, one per path and headers.
-const directReads = new Map<string, Promise<Outcome>>();
 
 // Pause keys (path, headers and window) whose last direct read failed, and
 // until when (ms) their readers skip the direct read. In insertion order,
@@ -213,54 +263,22 @@ export function pauseDirectReads(key: string, revalidate: number, now: number): 
 }
 
 /**
- * One direct origin read per key at a time, whatever the window, given up
- * after the timeout. A failure pauses the window of the reader that started
- * it, before the slot is released; an answer, "gone" included, pauses
- * nothing.
- */
-function readNow(
-  key: string,
-  pauseKey: string,
-  path: string,
-  headerPairs: HeaderPairs,
-  revalidate: number,
-): Promise<Outcome> {
-  let read = directReads.get(key);
-  if (read === undefined) {
-    read = readOutcome(path, headerPairs, AbortSignal.timeout(FRESH_READ_TIMEOUT_MS))
-      .catch((err: unknown) => {
-        pauseDirectReads(pauseKey, revalidate, Date.now());
-        throw err;
-      })
-      .finally(() => {
-        directReads.delete(key);
-      });
-    directReads.set(key, read);
-  }
-  return read;
-}
-
-/**
  * The copy to serve: the shared one while it is young enough, otherwise a
- * direct read, and the shared one again if that read does not answer or a
- * direct read under the same window failed within that window.
+ * direct read, and the shared one again if that read fails or takes too
+ * long, or if a direct read under the same window did so within that window.
  */
 async function servedOutcome(path: string, headerPairs: HeaderPairs, revalidate: number): Promise<Outcome> {
   const shared = await readerFor(revalidate)(path, headerPairs);
   const now = Date.now();
   if (withinMaxAge(shared, revalidate, now)) return shared;
-  const key = JSON.stringify([path, headerPairs]);
   const pauseKey = JSON.stringify([path, headerPairs, revalidate]);
   if (directReadsPaused(pauseKey, now)) return shared;
-  try {
-    return await readNow(key, pauseKey, path, headerPairs, revalidate);
-  } catch {
-    // The API failed or did not answer in time: the last good copy, as
-    // before this limit existed. A reader that joined a read started under
-    // another window pauses its own window too.
-    if (!directReadsPaused(pauseKey, Date.now())) pauseDirectReads(pauseKey, revalidate, Date.now());
-    return shared;
-  }
+  const fresh = await withinDeadline(() => sharedRead(path, headerPairs), FRESH_READ_TIMEOUT_MS);
+  if (fresh !== undefined) return fresh;
+  // The API failed or did not answer in time: the last good copy, as before
+  // this limit existed. Every reader pauses its own window, once.
+  if (!directReadsPaused(pauseKey, Date.now())) pauseDirectReads(pauseKey, revalidate, Date.now());
+  return shared;
 }
 
 /**
