@@ -725,8 +725,11 @@ const REFRESH_TIMEOUT_MS = 10_000;
  * Always through `renewOnce`: calls and tabs share one renewal, and it runs
  * under the session lock.
  */
-async function tryRefresh(currentToken: string, epoch: number): Promise<RefreshResult> {
-  const startedAt = Date.now();
+async function tryRefresh(
+  currentToken: string,
+  epoch: number,
+  startedAt: number,
+): Promise<RefreshResult> {
   // The member has left this tab, or is signing out in any.
   const leaving = (): boolean => isStaleEpoch(epoch) || signOutStartedSince(startedAt);
   let r: Response;

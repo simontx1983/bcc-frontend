@@ -413,6 +413,29 @@ describe("somebody else writes the session", () => {
     expect(world.off.has(token)).toBe(true);
   });
 
+  it("a sign-out that begins while a renewal reads the session: nothing is saved", async () => {
+    const old = signedInFor(2 * DAY);
+    const tab = await openTab();
+    let reads = 0;
+    env.session = async () => {
+      reads += 1;
+      if (reads === 2) {
+        // Under the lock, before the renewal is sent.
+        tab.lock.noteSignOutStarted();
+        await new Promise((done) => setTimeout(done, 50));
+      }
+      return world.session();
+    };
+    await tab.read();
+    await vi.advanceTimersByTimeAsync(100);
+    await settle();
+    expect(reads).toBeGreaterThan(1);
+    expect(world.writes).toBe(0);
+    expect(cookieToken()).toBe(old);
+    // The one it was given is switched off.
+    expect(world.off.size).toBe(world.renewedWith.length);
+  });
+
   it("the session holds another ended token by now: the next call renews that one", async () => {
     signedInFor(7 * DAY + 2 * HOUR);
     const tab = await openTab();

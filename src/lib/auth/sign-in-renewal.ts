@@ -41,7 +41,8 @@ const LATER_LIVE_MS = 5 * 60_000;
 /** ...and once it has ended, when calls are waiting for it. */
 const LATER_ENDED_MS = 60_000;
 
-type Refresh = (token: string, epoch: number) => Promise<RefreshResult>;
+/** `startedAt`: a sign-out since then means the new token is not wanted. */
+type Refresh = (token: string, epoch: number, startedAt: number) => Promise<RefreshResult>;
 
 let running: { token: string; epoch: number; promise: Promise<RefreshResult> } | null = null;
 let misses: { token: string; count: number; until: number } | null = null;
@@ -87,6 +88,8 @@ export function renewOnce(
 }
 
 function underTheLock(used: string, epoch: number, refresh: Refresh): Promise<RefreshResult> {
+  // Before the lock and the read below, so that neither hides a sign-out.
+  const startedAt = Date.now();
   return withSessionLock(LOCK_WAIT_MS, async (held): Promise<RefreshResult> => {
     if (!held || isStaleEpoch(epoch)) return { kind: "indeterminate" };
     // Read again: while this one waited, another tab may have renewed,
@@ -110,7 +113,7 @@ function underTheLock(used: string, epoch: number, refresh: Refresh): Promise<Re
         return { kind: "refreshed", token: now, saved: replacing === null };
       }
     }
-    return refresh(used, epoch);
+    return refresh(used, epoch, startedAt);
   }).catch((): RefreshResult => ({ kind: "indeterminate" }));
 }
 
