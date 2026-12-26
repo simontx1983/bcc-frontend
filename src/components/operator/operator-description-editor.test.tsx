@@ -72,7 +72,7 @@ it("sends only the description and shows what the server kept", async () => {
   await type("Hello <b></b>");
   fireEvent.click(save());
   expect(await screen.findByText(/^Saved\./)).toBeInTheDocument();
-  expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "Hello <b></b>" } });
+  expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "Hello <b></b>" }, onlyAsShownMember: true });
   expect(await box()).toHaveValue("Hello");
   expect(save()).toBeDisabled();
 });
@@ -83,7 +83,7 @@ it("clearing the text can be saved", async () => {
   await type("");
   fireEvent.click(save());
   await screen.findByText(/^Saved\./);
-  expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "" } });
+  expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "" }, onlyAsShownMember: true });
 });
 
 it("keeps what was typed when the save fails, without the server's words", async () => {
@@ -234,7 +234,7 @@ it("brings unsaved text back after another page, says so, and saves it", async (
   api.mockResolvedValueOnce(answer("Half a description"));
   fireEvent.click(save());
   await screen.findByText(/^Saved\./);
-  expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "Half a description" } });
+  expect(api).toHaveBeenLastCalledWith("me/operator-profile", { method: "PATCH", body: { bio: "Half a description" }, onlyAsShownMember: true });
   expect(screen.queryByText(BACK)).toBeNull();
   expect(kept()).toBeNull();
   // What is typed next is new, and didn't come back from anywhere.

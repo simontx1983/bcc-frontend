@@ -295,6 +295,7 @@ import {
   sessionBearerAfterRejectedRefresh,
   supersedingBearer,
 } from "@/lib/auth/current-bearer";
+import { getEstablishedViewer } from "@/lib/auth/session-identity";
 import { updateSessionBearer } from "@/lib/auth/session-update";
 
 /**
@@ -325,10 +326,15 @@ import { updateSessionBearer } from "@/lib/auth/session-update";
  * A 401 on a request that carried NO token is an endpoint-specific
  * denial and never touches the session. And a protected request is never
  * retried with a token the server has already refused.
+ *
+ * `onlyAsShownMember` is for text a member typed: it is sent only when the
+ * sign-in read for this request belongs to the member this tab shows. The
+ * browser can be signed in as somebody else before this tab is told; then
+ * nothing goes out and the call ends with `StaleViewerError`.
  */
 export async function bccFetchAsClient<T>(
   path: string,
-  options: Omit<RequestOptions, "token"> = {}
+  options: Omit<RequestOptions, "token"> & { onlyAsShownMember?: true } = {}
 ): Promise<T> {
   if (typeof window === "undefined") {
     throw new Error(
@@ -337,7 +343,17 @@ export async function bccFetchAsClient<T>(
     );
   }
 
+  // Read before the wait: the tab may be told of the new member during it.
+  const shownMember = getEstablishedViewer();
   const session = await getSession();
+  if (
+    options.onlyAsShownMember === true &&
+    session !== null &&
+    shownMember !== null &&
+    session.user.id !== shownMember
+  ) {
+    throw new StaleViewerError(path);
+  }
   const sessionBearer =
     session !== null && typeof session.bccToken === "string" && session.bccToken !== ""
       ? session.bccToken

@@ -166,9 +166,13 @@ export class UnclearSendError extends Error {
   }
 }
 
-/** A refusal is an answer. A server error can come after the comment was stored. */
+/**
+ * A refusal is an answer. A server error can come after the comment was
+ * stored. The API client's own refusal concerns another member: nothing to ask.
+ */
 const isAnswer = (err: unknown): boolean =>
-  err instanceof BccApiError && err.status >= 400 && err.status < 500;
+  err instanceof StaleViewerError ||
+  (err instanceof BccApiError && err.status >= 400 && err.status < 500);
 
 /** The clocks of the device and the server can differ. */
 const SENT_AROUND_MS = 60 * 60 * 1000;

@@ -95,6 +95,7 @@ export function createPlainGroup(
   return bccFetchAsClient<CreatePlainGroupResponse>("me/groups", {
     method: "POST",
     body: input,
+    onlyAsShownMember: true,
   });
 }
 

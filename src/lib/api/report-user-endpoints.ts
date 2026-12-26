@@ -24,5 +24,6 @@ export function reportUser(
   return bccFetchAsClient<CreateUserReportResponse>("report-user", {
     method: "POST",
     body: request,
+    onlyAsShownMember: true,
   });
 }
