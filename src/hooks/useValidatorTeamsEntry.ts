@@ -42,6 +42,7 @@ import { useEffect } from "react";
 
 import { getMeValidatorPagesAsClient, type MeValidatorPagesResponse } from "@/lib/api/me-validator-pages-endpoints";
 import type { BccApiError } from "@/lib/api/types";
+import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 import { useMyTeamInvites, useMyValidatorTeams } from "@/hooks/useValidatorTeam";
 
 const CLAIMS_STALE_MS = 5 * 60_000;
@@ -69,7 +70,7 @@ function useFollowEmptyPages(query: UseInfiniteQueryResult<InfiniteData<RowPage>
 /** The signed-in member's claimed validator pages, for the questions a client asks. */
 export function useMyValidatorClaims(enabled: boolean) {
   return useQuery<MeValidatorPagesResponse, BccApiError>({
-    queryKey: ["me", "validator-pages", "claims"],
+    queryKey: MY_PAGES_QUERY_KEY,
     queryFn: ({ signal }) => getMeValidatorPagesAsClient(signal),
     enabled,
     staleTime: CLAIMS_STALE_MS,

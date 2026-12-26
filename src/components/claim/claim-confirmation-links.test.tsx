@@ -42,8 +42,14 @@ const claimPage = vi.fn();
 vi.mock("@/lib/api/pages-endpoints", () => ({
   claimPage: (...a: unknown[]) => claimPage(...a),
 }));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+const getMyPages = vi.fn();
+vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({
+  getMeValidatorPagesAsClient: (...a: unknown[]) => getMyPages(...a),
+}));
 
 import { ClaimFlow } from "@/components/claim/ClaimFlow";
+import { useMyValidatorClaims } from "@/hooks/useValidatorTeamsEntry";
 
 const TARGET = { entity_type: "validator" as const, entity_id: 42, chain_slug: "cosmos" };
 const onClose = vi.fn();
@@ -64,7 +70,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  for (const m of [connectKeplr, signKeplrChallenge, getWalletNonce, linkWallet, getMyWallets, claimPage, refresh, onClose]) {
+  for (const m of [connectKeplr, signKeplrChallenge, getWalletNonce, linkWallet, getMyWallets, claimPage, getMyPages, refresh, onClose]) {
     m.mockReset();
   }
   connectKeplr.mockResolvedValue({ address: "cosmos1abc", chainId: "cosmoshub-4", chainSlug: "cosmos" });
@@ -90,6 +96,63 @@ async function toSignStep() {
   return screen.findByRole("button", { name: "SIGN MESSAGE" });
 }
 
+
+describe("the pages this member runs", () => {
+  const pages = (ids: number[]) => ({
+    items: ids.map((id) => ({ claim_role: "operator", claim_status: "verified", relationship: "owner", page_id: id })),
+    total: ids.length,
+  });
+  /** Stands in for the menu and the page's own-words block: both ask this list. */
+  function MyPages() {
+    const list = useMyValidatorClaims(true);
+    return <p>pages I run: {list.data?.items.map((row) => row.page_id).join(", ") ?? "?"}</p>;
+  }
+  const menu = () => render(<QueryClientProvider client={client}><MyPages /></QueryClientProvider>);
+
+  /** The list was read (a menu was opened) before the claim, and is still fresh. */
+  async function readBeforeTheClaim() {
+    getMyPages.mockResolvedValue(pages([]));
+    const before = menu();
+    await waitFor(() => expect(getMyPages).toHaveBeenCalledTimes(1));
+    await screen.findByText("pages I run:");
+    before.unmount();
+    getMyPages.mockResolvedValue(pages([7]));
+  }
+
+  it("a claimed page is in the list at once, though the list was read just before", async () => {
+    await readBeforeTheClaim();
+    renderFlow();
+    fireEvent.click(await toSignStep());
+    await screen.findByText("✓ VERIFIED");
+    menu();
+    expect(await screen.findByText("pages I run: 7")).toBeInTheDocument();
+  });
+
+  it("also when the window was gone before the server answered", async () => {
+    await readBeforeTheClaim();
+    let answer: (v: unknown) => void = () => undefined;
+    claimPage.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const flow = renderFlow();
+    fireEvent.click(await toSignStep());
+    await waitFor(() => expect(claimPage).toHaveBeenCalledTimes(1));
+    flow.unmount();
+    answer({ ok: true });
+    await waitFor(() => expect(client.getQueryState(["me", "validator-pages", "claims"])?.isInvalidated).toBe(true));
+    menu();
+    expect(await screen.findByText("pages I run: 7")).toBeInTheDocument();
+  });
+
+  it("a refused claim changes nothing: the list isn't read again", async () => {
+    await readBeforeTheClaim();
+    claimPage.mockRejectedValue({ code: "bcc_forbidden", data: { reason: "not_operator" } });
+    renderFlow();
+    fireEvent.click(await toSignStep());
+    await screen.findByRole("alert");
+    menu();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(getMyPages).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("claim confirmation — what's next", () => {
   it("links to your profile and says where to post the first announcement", async () => {
