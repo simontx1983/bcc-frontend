@@ -1,29 +1,33 @@
 /**
- * Introductions for forty validator pages, written by Blue Collar Crypto
+ * Introductions for sixty validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first twenty
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission); the second
- * twenty are in `introductions-2.ts` (2026-12-25).
+ * twenty are in `introductions-2.ts` and twenty for Solana in
+ * `introductions-3.ts` (both 2026-12-25).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
  *     card never sends the operator address, so the address is kept as the
  *     record of who was written about (its last six characters end the
- *     path). A renamed validator shows nothing until it is read again.
+ *     path, in small letters). A renamed validator shows nothing until it
+ *     is read again.
  *   - nobody has claimed the page.
  *   - the chain's record says the validator is active. Any other status
- *     shows the replacement text; an unknown status shows neither.
+ *     shows the replacement text, except on Solana; an unknown status shows
+ *     neither.
  *
  * The texts name no live figure the server does not send, and nothing here
  * counts or compares anything (§A2). Don't reword a text here: the wording
  * is approved as it stands. A new figure needs a new reading of the record.
  */
 
-import { cardChainLabel } from "@/components/cards/card-face-stats";
+import { cardChainLabel, cardChainSlug } from "@/components/cards/card-face-stats";
 import type { IntroductionLinkRow } from "@/components/common/PageIntroduction";
 import { decodeSafely } from "@/lib/format";
 import type { LongQuestion } from "@/lib/long-page";
 import { VALIDATOR_INTRODUCTIONS_2 } from "@/lib/validators/introductions-2";
+import { VALIDATOR_INTRODUCTIONS_3 } from "@/lib/validators/introductions-3";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -605,6 +609,7 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
 export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...FIRST.map((entry) => ({ ...entry, written: "16 December 2026" })),
   ...VALIDATOR_INTRODUCTIONS_2,
+  ...VALIDATOR_INTRODUCTIONS_3,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
@@ -679,6 +684,8 @@ function inactive(entry: ValidatorIntroductionEntry, card: Card): IntroductionVi
   const chain = cardChainLabel(card);
   const own = entry.closedParagraphs;
   if (own === undefined && chain === null) return null;
+  // Solana has no active group to drop out of: "inactive" there means it isn't voting now.
+  if (own === undefined && cardChainSlug(card) === "solana") return null;
   return {
     state: "inactive",
     shortName: entry.shortName,
