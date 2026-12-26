@@ -78,6 +78,9 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // written by the status composer and consumed by BlogComposer on mount
   // (`lib/blog/long-form-handoff`).
   "bcc.blog.handoff",
+  // Unsaved Edit About changes: a bio draft and the switches
+  // (`lib/profile/kept-about-edits`), in sessionStorage.
+  "bcc.about.edits",
   // The server-side push-subscription row id for this viewer+device.
   "bcc-push-subscription-id",
   // The pre-auth 2FA challenge token, handed from /login to

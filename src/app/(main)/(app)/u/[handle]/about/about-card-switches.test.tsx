@@ -72,6 +72,7 @@ vi.mock("@/lib/api/profile-endpoints", () => ({
   deleteCover: vi.fn(),
   patchCoverPosition: vi.fn(),
 }));
+vi.mock("@/hooks/useViewerScope", () => ({ useViewerScope: () => "1" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => null,
