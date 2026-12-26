@@ -50,6 +50,7 @@ export const STATIC_PATHS: readonly Route[] = [
   "/for-validators",
   "/education",
   ...STAKING_CHAIN_SLUGS.map((slug) => stakingPagePath(STAKING_CHAIN_PAGES[slug])),
+  "/what-is-staking",
   "/what-is-a-validator",
   "/unstaking-times",
   "/how-to-choose-a-validator",

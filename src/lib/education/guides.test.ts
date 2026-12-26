@@ -16,6 +16,14 @@ describe("the guide list", () => {
     }
   });
 
+  it("starts with what staking is, then what a validator is", () => {
+    expect(GUIDE_GROUPS[0]?.guides.map((g) => g.href)).toEqual([
+      "/what-is-staking",
+      "/what-is-a-validator",
+      "/how-to-choose-a-validator",
+    ]);
+  });
+
   it("puts Solana first among the chains, as approved, and NEAR after Injective", () => {
     const chains = GUIDE_GROUPS.find((group) => group.heading === "Staking on each chain")?.guides.map((g) => g.href) ?? [];
     expect(chains[0]).toBe("/staking/solana");
@@ -23,7 +31,7 @@ describe("the guide list", () => {
   });
 
   it("marks Education on the page and its guides, and nowhere else", () => {
-    for (const path of ["/education", "/what-is-a-validator", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
+    for (const path of ["/education", "/what-is-staking", "/what-is-a-validator", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
       expect(isEducationPath(path), path).toBe(true);
       expect(isNavActive("/education", path), path).toBe(true);
     }

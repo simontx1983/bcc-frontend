@@ -44,6 +44,7 @@ export const UNSTAKING_TIMES: LongPage = {
   intro: [
     "It depends on the chain, not on your wallet or your validator. Solana usually takes about a day. Cosmos Hub takes 21 days. This wait is also called the unstaking period or unbonding period.",
   ],
+  introMore: [["New to staking? See ", { label: "what staking is and how it works", href: "/what-is-staking" }, "."]],
   sections: [
     {
       heading: "Unstaking times by chain",
