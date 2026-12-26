@@ -14,7 +14,8 @@
  * Empty state: explains where wallets come from + reminds the user
  * the link form above is the easiest way to add one.
  *
- * Unlink confirmation: a single-click "Unlink" with a confirm dialog.
+ * Unlink confirmation: "Unlink" first checks which pages rest on the wallet
+ * (unlink-question.ts), then opens a confirm dialog that says so.
  * The mutation is idempotent on the server, so a stale row in the UI
  * after an unlink-from-another-tab is self-healing on the next refetch.
  */
@@ -50,11 +51,19 @@ import {
 // onboarding can reuse the form.
 import { RecoveryEmailPanel } from "@/components/settings/RecoveryEmail";
 import { RefreshHoldingsControl } from "@/components/settings/RefreshHoldingsControl";
+import { checkEndingPages, unlinkQuestion, type EndingPages } from "@/components/settings/unlink-question";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
   const wallets = useMyWallets();
-  const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  // The question keeps the answer it opened with: a later read of the list
+  // must not change its words while somebody is reading them.
+  const [confirming, setConfirming] = useState<{ id: number; pages: EndingPages } | null>(null);
+  // The row whose Unlink was pressed, while its pages are being checked.
+  const [checkingId, setCheckingId] = useState<number | null>(null);
+  // Only the last press opens the question, and none after the section left.
+  const askRef = useRef(0);
+  useEffect(() => () => void askRef.current++, []);
   const [errorText, setErrorText] = useState<string | null>(null);
   // The unlink worked but its replacement bearer didn't reach the session.
   const [unlinkSessionDoubt, setUnlinkSessionDoubt] = useState(false);
@@ -116,7 +125,7 @@ export function WalletsSection() {
     onSuccess: (outcome) => {
       captureAnalyticsEvent("wallet_unlinked");
       setUnlinkSessionDoubt(outcome.sessionRestored === false);
-      setConfirmingId(null);
+      setConfirming(null);
       setErrorText(null);
       // Drop any copy status: it names a wallet that is about to vanish.
       setCopyOutcome(null);
@@ -131,17 +140,33 @@ export function WalletsSection() {
     },
   });
 
+  async function askToUnlink(wallet: LinkedWallet) {
+    if (checkingId === wallet.id) return;
+    const ask = ++askRef.current;
+    setErrorText(null);
+    setCheckingId(wallet.id);
+    const pages = await checkEndingPages(wallet, () => wallets.refetch());
+    if (askRef.current !== ask) return;
+    setCheckingId(null);
+    if (pages === "gone") {
+      // Its row went with the fresh list, and the pressed button with it.
+      setFocusAfterUnlink(true);
+      return;
+    }
+    setConfirming({ id: wallet.id, pages });
+  }
+
   function closeConfirm() {
-    const id = confirmingId;
-    setConfirmingId(null);
+    const id = confirming?.id ?? null;
+    setConfirming(null);
     setErrorText(null);
     if (id !== null) unlinkTriggerRefs.current.get(id)?.focus();
   }
 
   const confirmingWallet =
-    confirmingId === null
+    confirming === null
       ? undefined
-      : wallets.data?.items.find((w) => w.id === confirmingId);
+      : wallets.data?.items.find((w) => w.id === confirming.id);
 
   const verifiedWallets =
     wallets.data?.items.filter((w) => w.verified) ?? [];
@@ -214,10 +239,8 @@ export function WalletsSection() {
                   unlinkTriggerRefs.current.set(wallet.id, el);
                 }}
                 onCopy={() => void copyAddress(wallet.id, wallet.wallet_address)}
-                onAskConfirm={() => {
-                  setErrorText(null);
-                  setConfirmingId(wallet.id);
-                }}
+                checking={checkingId === wallet.id}
+                onAskConfirm={() => void askToUnlink(wallet)}
               />
             ))}
           </ul>
@@ -247,10 +270,10 @@ export function WalletsSection() {
           Escape and no double-submit guard. ConfirmDialog supplies all
           four. Naming the chain rather than the address keeps the
           announcement from reading out a full wallet address. */}
-      {confirmingWallet !== undefined && (
+      {confirming !== null && confirmingWallet !== undefined && (
         <ConfirmDialog
           title="Unlink this wallet?"
-          body={`${confirmingWallet.chain_name || confirmingWallet.chain_slug} will no longer be linked to your account. On-chain credentials it unlocked stop showing on your profile, and you won't be able to sign disputes with it. You can link it again later.`}
+          body={unlinkQuestion(confirmingWallet.chain_name || confirmingWallet.chain_slug, confirming.pages)}
           confirmLabel="Unlink wallet"
           cancelLabel="Keep wallet"
           retryLabel="Try again"
@@ -444,10 +467,12 @@ interface WalletRowProps {
   registerTrigger: (el: HTMLButtonElement | null) => void;
   /** Copy outcome is announced once, by the section. */
   onCopy: () => void;
+  /** Its Unlink was pressed and the pages resting on it are being checked. */
+  checking: boolean;
   onAskConfirm: () => void;
 }
 
-function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowProps) {
+function WalletRow({ wallet, registerTrigger, onCopy, checking, onAskConfirm }: WalletRowProps) {
   const chainLabel = wallet.chain_name || wallet.chain_slug;
   const explorerHref =
     wallet.explorer_url !== ""
@@ -514,12 +539,15 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
           type="button"
           ref={registerTrigger}
           onClick={onAskConfirm}
+          // Never `disabled` while it checks: that would drop the focus the
+          // question gives back when it closes.
+          aria-busy={checking}
           // Quiet, with a safety-orange hover that warns before the click
           // (the owner's call, 2026-12-03): the text-safe safety token, AA
           // on the quiet hover fill in both themes.
           className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}
         >
-          Unlink
+          {checking ? "Checking…" : "Unlink"}
         </button>
       </div>
 
