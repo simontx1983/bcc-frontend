@@ -10,7 +10,7 @@
  * Flow:
  *   1. User enters the 6-digit OTP sent to their email.
  *   2. POST /auth/2fa/verify (challenge_token + code) → JWT.
- *   3. signIn("bcc-verified", JWT fields) → NextAuth session.
+ *   3. signIn("bcc-verified", token) → NextAuth session.
  *   4. router.replace(callbackUrl ?? "/"). Returning users only reach this
  *      page, so the default is the Floor; new signups route to /onboarding
  *      via their own flows (verify-email / complete-profile / wallet).
@@ -29,8 +29,6 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { OneTimeCodeInput } from "@/components/auth/OneTimeCodeInput";
 import { resend2faCode, verify2fa } from "@/lib/api/auth-endpoints";
 import { BccApiError } from "@/lib/api/types";
-import { suspendedCredential } from "@/lib/auth/auth-flags";
-import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
 import {
   clearChallengeToken,
@@ -121,16 +119,8 @@ function TwoFactorContent() {
     try {
       const tokenResp = await verify2fa(ct, code);
       setSigningIn(true);
-      const result = await signIn("bcc-verified", {
-        user_id:          String(tokenResp.user_id),
-        handle:           tokenResp.handle,
-        token:            tokenResp.token,
-        expires_in:       String(tokenResp.expires_in),
-        in_good_standing: String(tokenResp.in_good_standing),
-        ...canModerateCredential(tokenResp),
-        ...suspendedCredential(tokenResp),
-        redirect:         false,
-      });
+      // A lost request rejects; that is a failed sign-in like any other.
+      const result = await signIn("bcc-verified", { token: tokenResp.token, redirect: false }).catch(() => undefined);
       if (result?.ok) {
         clearChallengeToken();
         router.replace(targetAfterLogin());

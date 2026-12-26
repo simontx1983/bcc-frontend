@@ -17,7 +17,7 @@
  *      it's required so the account is recoverable and gets a welcome
  *      email.
  *   2. POST /auth/oauth-complete (provider_token + handle [+ email]) → JWT.
- *   3. signIn("bcc-verified", JWT fields) → NextAuth session.
+ *   3. signIn("bcc-verified", token) → NextAuth session.
  *   4. When an email was collected, hand it to onboarding's "Secure your
  *      account" step, which asks for the code the server mailed to it. In
  *      this tab's storage, never in the URL.
@@ -44,8 +44,6 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { noteSignupCompleted, signupMethodForProvider } from "@/lib/analytics/posthog";
 import { oauthComplete } from "@/lib/api/auth-endpoints";
 import { BccApiError } from "@/lib/api/types";
-import { suspendedCredential } from "@/lib/auth/auth-flags";
-import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { type ProviderHandoff, takeProviderHandoffCookie } from "@/lib/auth/provider-token-handoff";
@@ -178,16 +176,8 @@ function CompleteProfileContent() {
       if (needsEmail) mailedTo.current ??= email.trim();
 
       setSigningIn(true);
-      const result = await signIn("bcc-verified", {
-        user_id:          String(jwt.user_id),
-        handle:           jwt.handle,
-        token:            jwt.token,
-        expires_in:       String(jwt.expires_in),
-        in_good_standing: String(jwt.in_good_standing),
-        ...canModerateCredential(jwt),
-        ...suspendedCredential(jwt),
-        redirect:         false,
-      });
+      // A lost request rejects; that is a failed sign-in like any other.
+      const result = await signIn("bcc-verified", { token: jwt.token, redirect: false }).catch(() => undefined);
 
       if (result?.ok) {
         // The OAuth account now exists. Owed to the next allowed pageview:

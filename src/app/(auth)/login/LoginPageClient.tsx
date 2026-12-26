@@ -34,8 +34,6 @@ import { WalletSignupPrompt } from "@/components/auth/WalletSignupPrompt";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { loginWithIdentifier, resendVerification } from "@/lib/api/auth-endpoints";
 import { BccApiError, type AuthTokenResponse } from "@/lib/api/types";
-import { suspendedCredential } from "@/lib/auth/auth-flags";
-import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
@@ -188,16 +186,7 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
 
       // Fallback: backend returned a JWT directly (future: 2FA disabled).
       const jwtResp = resp as AuthTokenResponse;
-      const result = await signIn("bcc-verified", {
-        user_id:          String(jwtResp.user_id),
-        handle:           jwtResp.handle,
-        token:            jwtResp.token,
-        expires_in:       String(jwtResp.expires_in),
-        in_good_standing: String(jwtResp.in_good_standing),
-        ...canModerateCredential(jwtResp),
-        ...suspendedCredential(jwtResp),
-        redirect:         false,
-      });
+      const result = await signIn("bcc-verified", { token: jwtResp.token, redirect: false });
       if (result?.ok) {
         router.replace(targetAfterLogin());
         navigating = true;

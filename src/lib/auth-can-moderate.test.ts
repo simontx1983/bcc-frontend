@@ -3,8 +3,8 @@
  * `canModerate` boolean, display only, for the avatar menu's Admin group.
  *
  *   - every sign-in path carries it when the auth response has a boolean:
- *     the bcc-verified bridge (credential string), the wallet provider and
- *     the OAuth first sign-in;
+ *     the bcc-verified bridge (from GET /auth/session, never the posted
+ *     value), the wallet provider and the OAuth first sign-in;
  *   - absent stays ABSENT (not false) all the way to the session;
  *   - the client `update()` seam cannot set it;
  *   - the menu gate is `=== true`.
@@ -18,9 +18,7 @@ vi.mock("@/lib/env", () => ({
 }));
 
 const { authOptions } = await import("@/lib/auth");
-const { canModerateCredential, parseCanModerateCredential, sessionCanModerate } = await import(
-  "@/lib/auth/can-moderate"
-);
+const { sessionCanModerate } = await import("@/lib/auth/can-moderate");
 
 type Authorize = (credentials: Record<string, string>) => Promise<Record<string, unknown>>;
 function authorize(id: string): Authorize {
@@ -34,11 +32,10 @@ type Cb = (a: Record<string, unknown>) => Promise<Record<string, unknown>>;
 const jwt = () => authOptions.callbacks?.jwt as unknown as Cb;
 const session = () => authOptions.callbacks?.session as unknown as Cb;
 
-const BRIDGE = { user_id: "7", handle: "welder", token: "tok", expires_in: "3600", in_good_standing: "true" };
-
 const fetchMock = vi.fn();
 const authReply = (data: Record<string, unknown>) =>
   new Response(JSON.stringify({ data, _meta: { version: "v1" } }), { status: 200 });
+const SESSION_ANSWER = { user_id: 7, handle: "welder", in_good_standing: true, expires_at: Math.floor(Date.now() / 1000) + 3600 };
 const TOKEN_RESPONSE = { user_id: 7, handle: "welder", token: "tok", expires_in: 3600, token_type: "Bearer", in_good_standing: true };
 
 beforeEach(() => {
@@ -48,30 +45,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the bcc-verified bridge", () => {
-  it.each([
-    ["true", true],
-    ["false", false],
-  ])('can_moderate "%s" → canModerate %s', async (raw, flag) => {
-    const user = await authorize("bcc-verified")({ ...BRIDGE, can_moderate: raw });
+  it.each([[true], [false]])("the server's %s decides, whatever the page posts", async (flag) => {
+    fetchMock.mockResolvedValue(authReply({ ...SESSION_ANSWER, can_moderate: flag }));
+    const user = await authorize("bcc-verified")({ token: "tok", can_moderate: String(!flag) });
     expect(user["canModerate"]).toBe(flag);
   });
 
-  it.each([["absent", undefined], ["undefined", "undefined"], ["garbage", "yes"], ["empty", ""]])(
-    "%s → no canModerate key at all",
-    async (_label, raw) => {
-      const creds: Record<string, string> = { ...BRIDGE };
-      if (raw !== undefined) creds["can_moderate"] = raw;
-      const user = await authorize("bcc-verified")(creds);
-      expect("canModerate" in user).toBe(false);
-    },
-  );
-
-  it("the client pages send it only when the response has a boolean", () => {
-    expect(canModerateCredential({ can_moderate: true })).toEqual({ can_moderate: "true" });
-    expect(canModerateCredential({ can_moderate: false })).toEqual({ can_moderate: "false" });
-    expect(canModerateCredential({})).toEqual({});
-    expect(canModerateCredential({ can_moderate: "true" })).toEqual({});
-    expect(parseCanModerateCredential("TRUE")).toBeUndefined();
+  it.each([["absent", undefined], ["a string", "true"], ["null", null]])("%s → no canModerate key at all", async (_label, value) => {
+    const data: Record<string, unknown> = { ...SESSION_ANSWER };
+    if (value !== undefined) data["can_moderate"] = value;
+    fetchMock.mockResolvedValue(authReply(data));
+    const user = await authorize("bcc-verified")({ token: "tok", can_moderate: "true" });
+    expect("canModerate" in user).toBe(false);
   });
 });
 

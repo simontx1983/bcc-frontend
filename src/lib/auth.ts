@@ -42,8 +42,6 @@ import { analyticsIdFor } from "@/lib/analytics/analytics-id";
 import { appOrigin } from "@/lib/app-origin";
 import { githubSignInConfigured, githubSignInProvider } from "@/lib/auth/github-signin";
 import { bearerFailsConsistencyCheck, readBearerConsistencyClaims } from "@/lib/auth/bearer-claims";
-import { parseSuspendedCredential } from "@/lib/auth/auth-flags";
-import { parseCanModerateCredential } from "@/lib/auth/can-moderate";
 import {
   PROVIDER_TOKEN_COOKIE,
   PROVIDER_TOKEN_COOKIE_MAX_AGE_S,
@@ -104,44 +102,129 @@ export function oauthBridgeEmail(
   return verified === "" ? { email: "" } : { email: verified, email_verified: true };
 }
 
+/** What a credentials sign-in puts on the session. */
+interface SignedInUser {
+  id: string;
+  handle: string;
+  bccToken: string;
+  bccTokenExpiresAt: number;
+  inGoodStanding: boolean;
+  canModerate?: boolean;
+  suspended?: boolean;
+}
+
 /**
- * F-333 / F-582: read the account's CURRENT handle and standing for a
- * session token, server-side.
+ * The session fields of a server answer whose identity was checked: an auth
+ * response, or GET /auth/session.
  *
- * `GET /auth/session` validates the presented bearer and answers
- * `{ user_id, handle, suspended, ... }` with the handle read from user
- * meta, so it is correct straight after a rename (the token's own claim is
- * not). `suspended` is included only when it is a boolean. Returns null on
+ * The three flags are display only; the server decides on every request.
+ * `in_good_standing` defaults to false, so a backend without the field
+ * shows nothing. The other two stay ABSENT, not false, when the answer has
+ * no boolean (bcc-trust #876; contract v1.136, F-582).
+ */
+function signedInUser(
+  data: { user_id: number; handle: string; in_good_standing?: unknown; can_moderate?: unknown; suspended?: unknown },
+  bccToken: string,
+  bccTokenExpiresAt: number,
+): SignedInUser {
+  return {
+    id: String(data.user_id),
+    handle: data.handle,
+    bccToken,
+    bccTokenExpiresAt,
+    inGoodStanding: data.in_good_standing === true,
+    ...(typeof data.can_moderate === "boolean" ? { canModerate: data.can_moderate } : {}),
+    ...(typeof data.suspended === "boolean" ? { suspended: data.suspended } : {}),
+  };
+}
+
+/** GET /auth/session's `data`: the identity checked, the rest as it came. */
+interface BccSessionData {
+  user_id: number;
+  handle: string;
+  /** Unix seconds: the token's own `exp`. */
+  expires_at?: unknown;
+  in_good_standing?: unknown;
+  can_moderate?: unknown;
+  suspended?: unknown;
+}
+
+/**
+ * Ask the server whose session a BCC token is.
+ *
+ * `GET /auth/session` validates the presented bearer (signature, version,
+ * revocation, expiry) and answers with the CURRENT handle and standing, so
+ * it is right straight after a rename, when the token's own claim is not.
+ * Throws the server's `bcc_*` code, `bcc_network_error` or
+ * `bcc_invalid_envelope`.
+ */
+async function readBccSession(bccToken: string, timeoutMs: number): Promise<BccSessionData> {
+  let response: Response;
+  try {
+    response = await fetch(`${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/session`, {
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: `Bearer ${bccToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new Error("bcc_network_error");
+  }
+
+  const parsed = (await response.json().catch(() => null)) as
+    | { data?: Partial<BccSessionData> | null; error?: { code?: unknown } }
+    | null;
+  if (!response.ok) {
+    const code = parsed?.error?.code;
+    throw new Error(typeof code === "string" && code !== "" ? code : "bcc_unknown");
+  }
+
+  const data = parsed?.data;
+  const userId = data?.user_id;
+  const handle = data?.handle;
+  if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 || typeof handle !== "string" || handle === "") {
+    throw new Error("bcc_invalid_envelope");
+  }
+  return { ...data, user_id: userId, handle };
+}
+
+/**
+ * F-333 / F-582: the account's CURRENT handle and standing for a session
+ * token. `suspended` is included only when it is a boolean. Returns null on
  * any failure; the caller then keeps what it had.
  */
 async function fetchCurrentSession(
   bccToken: string,
 ): Promise<{ userId: string; handle: string; suspended?: boolean } | null> {
   try {
-    const response = await fetch(`${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/session`, {
-      method: "GET",
-      headers: { Accept: "application/json", Authorization: `Bearer ${bccToken}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return null;
-    const parsed = (await response.json().catch(() => null)) as
-      | { data?: { user_id?: unknown; handle?: unknown; suspended?: unknown } }
-      | null;
-    const userId = parsed?.data?.user_id;
-    const handle = parsed?.data?.handle;
-    if ((typeof userId !== "number" && typeof userId !== "string") || typeof handle !== "string" || handle === "") {
-      return null;
-    }
-    const suspended = parsed?.data?.suspended;
+    const { user_id, handle, suspended } = await readBccSession(bccToken, 5_000);
     return {
-      userId: String(userId),
+      userId: String(user_id),
       handle,
       ...(typeof suspended === "boolean" ? { suspended } : {}),
     };
   } catch {
     return null;
   }
+}
+
+/**
+ * The "bcc-verified" sign-in: the session for a token the server just
+ * minted, built from the server's answer alone.
+ *
+ * Throws on any failure, so there is either a whole session or none. That
+ * includes an expiry that is missing or already past: it would be a session
+ * that names the member but can't make a request.
+ */
+export async function resolveBccSession(token: string): Promise<SignedInUser> {
+  // Longer than a background re-read: the step before it (a code, a link)
+  // is spent, so giving up early costs the member a new one.
+  const data = await readBccSession(token, 10_000);
+  const expiresAt = data.expires_at;
+  if (typeof expiresAt !== "number" || !Number.isInteger(expiresAt) || expiresAt * 1000 <= Date.now()) {
+    throw new Error("bcc_invalid_envelope");
+  }
+  return signedInUser(data, token, expiresAt * 1000);
 }
 
 /**
@@ -158,15 +241,7 @@ async function fetchCurrentSession(
 async function callBccAuth(
   url: string,
   body: Record<string, unknown>
-): Promise<{
-  id: string;
-  handle: string;
-  bccToken: string;
-  bccTokenExpiresAt: number;
-  inGoodStanding: boolean;
-  canModerate?: boolean;
-  suspended?: boolean;
-}> {
+): Promise<SignedInUser> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -207,32 +282,7 @@ async function callBccAuth(
     throw new Error("bcc_invalid_envelope");
   }
 
-  // `in_good_standing` is required on the backend response shape per
-  // AuthTokenResponse, but be defensive about absence so a backend that
-  // hasn't deployed the field yet doesn't blow up the frontend during
-  // a rolling deploy. Default to false (the more conservative default —
-  // the SiteFooter stamp shows only when truthy).
-  const inGoodStanding =
-    typeof parsed.data.in_good_standing === "boolean"
-      ? parsed.data.in_good_standing
-      : false;
-
-  // Display only (bcc-trust #876). Kept absent, not false, when the
-  // backend did not send a boolean.
-  const canModerate: unknown = parsed.data.can_moderate;
-  // Display only (contract v1.136, F-582): the suspension notice. Absent
-  // stays absent.
-  const suspended: unknown = parsed.data.suspended;
-
-  return {
-    id: String(parsed.data.user_id),
-    handle: parsed.data.handle,
-    bccToken: parsed.data.token,
-    bccTokenExpiresAt: Date.now() + parsed.data.expires_in * 1000,
-    inGoodStanding,
-    ...(typeof canModerate === "boolean" ? { canModerate } : {}),
-    ...(typeof suspended === "boolean" ? { suspended } : {}),
-  };
+  return signedInUser(parsed.data, parsed.data.token, Date.now() + parsed.data.expires_in * 1000);
 }
 
 /**
@@ -423,48 +473,25 @@ export const authOptions: NextAuthOptions = {
     // reachable, letting anyone drive /auth/login from the server's IP:
     // a brute-force path that skipped the per-client throttle.
 
-    // Post-verification bridge — accepts a BCC JWT that was just minted by
-    // /auth/verify-email (or /auth/wallet-signup) and already validated
-    // server-side. No second backend call; the token will be validated on
-    // every subsequent API call via Bearer. Used by the verify-email page
-    // so the user is signed in immediately after OTP confirmation.
+    // Post-verification bridge: signs in with a BCC token the browser just
+    // got from /auth/login, /auth/2fa/verify, /auth/verify-email or
+    // /auth/oauth-complete.
+    //
+    // ONLY the token is read. Who it belongs to, its expiry and the display
+    // flags come from GET /auth/session. A page from an earlier deployment
+    // may still send them; they are ignored.
     Credentials({
       id: "bcc-verified",
       name: "BCC Verified",
       credentials: {
-        user_id:          { label: "User ID",       type: "text" },
-        handle:           { label: "Handle",        type: "text" },
-        token:            { label: "Token",         type: "text" },
-        expires_in:       { label: "Expires In",    type: "text" },
-        in_good_standing: { label: "Good Standing", type: "text" },
-        can_moderate:     { label: "Can Moderate",  type: "text" },
-        suspended:        { label: "Suspended",     type: "text" },
+        token: { label: "Token", type: "text" },
       },
       async authorize(credentials) {
-        const userId      = credentials?.user_id?.trim()  ?? "";
-        const handle      = credentials?.handle?.trim()   ?? "";
-        const token       = credentials?.token            ?? "";
-        const expiresIn   = parseInt(credentials?.expires_in ?? "0", 10);
-        const inGoodStanding = credentials?.in_good_standing === "true";
-        // Display only, like in_good_standing: it shows the Admin menu
-        // group and nothing else; the server re-checks every admin call.
-        const canModerate = parseCanModerateCredential(credentials?.can_moderate);
-        // Display only: the suspension notice (F-582). Writes stay server-gated.
-        const suspended = parseSuspendedCredential(credentials?.suspended);
-
-        if (userId === "" || handle === "" || token === "") {
+        const token = credentials?.token ?? "";
+        if (token === "") {
           throw new Error("bcc_invalid_request");
         }
-
-        return {
-          id: userId,
-          handle,
-          bccToken: token,
-          bccTokenExpiresAt: Date.now() + expiresIn * 1000,
-          inGoodStanding,
-          ...(canModerate !== undefined ? { canModerate } : {}),
-          ...(suspended !== undefined ? { suspended } : {}),
-        };
+        return await resolveBccSession(token);
       },
     }),
 
