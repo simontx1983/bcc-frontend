@@ -777,3 +777,23 @@ it.each(["pick test gif", "close picker"])("the focus goes back to the box: %s",
   fireEvent.click(screen.getByRole("button", { name: button }));
   expect(box()).toHaveFocus();
 });
+
+// The field would open the keyboard.
+it.each(["pick test gif", "close picker"])("on a phone it goes to the GIF button: %s", async (button) => {
+  const noPointer = window.matchMedia;
+  window.matchMedia = (q: string) => ({ ...noPointer(q), matches: q === "(any-pointer: coarse)" });
+  open("feed_1");
+  await screen.findByText("first words");
+  fireEvent.focus(box());
+  const gifButton = screen.getByRole("button", { name: "Attach GIF" });
+  fireEvent.click(gifButton);
+  screen.getByRole("button", { name: button }).focus();
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  expect(gifButton).toHaveFocus();
+  // A tap on a button leaves the focus in the field on an iPhone: the
+  // keyboard is open, and stays so.
+  fireEvent.click(gifButton);
+  box().focus();
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  expect(box()).toHaveFocus();
+});

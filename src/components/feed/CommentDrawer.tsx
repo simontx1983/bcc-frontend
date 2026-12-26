@@ -102,6 +102,7 @@ import {
 import { useCommentStoke } from "@/hooks/useCommentStoke";
 import { useGiphyIntegration } from "@/hooks/useGiphyIntegration";
 import { useMenuButton } from "@/hooks/useMenuButton";
+import { readTouchOnly } from "@/hooks/useTouchOnly";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { uploadBlogCoverImage } from "@/lib/api/blog-endpoints";
 import { imageAccept, prepareImage } from "@/lib/images/prepare-image";
@@ -1683,6 +1684,7 @@ function CommentComposer({
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const gifButtonRef = useRef<HTMLButtonElement>(null);
 
   // §3.5 attachment — one photo XOR gif. `photo` holds the uploaded
   // attachment (id for the wire + url/dims for the preview & optimistic
@@ -1859,10 +1861,14 @@ function CommentComposer({
     setGif(picked);
     closeGifPicker();
   };
-  // The pressed button goes with the picker, and the focus with it.
+  // The pressed button goes with the picker, and the focus with it. On a phone
+  // the field would open the keyboard, so there the GIF button gets it, unless
+  // the member is still in the field.
   const closeGifPicker = () => {
     setGifPickerOpen(false);
-    textareaRef.current?.focus();
+    const field = textareaRef.current;
+    const target = readTouchOnly() && document.activeElement !== field ? gifButtonRef.current : field;
+    target?.focus();
   };
 
   // Grow-with-text: size the textarea to its content up to the cap while
@@ -2222,6 +2228,7 @@ function CommentComposer({
 
                 {gifEnabled && (
                   <MediaIconButton
+                    buttonRef={gifButtonRef}
                     onClick={() => setGifPickerOpen((o) => !o)}
                     active={gif !== null || gifPickerOpen}
                     disabled={uploading}
@@ -2328,12 +2335,14 @@ function SendIcon() {
 
 /** Composer attach button (photo / gif) — accent-tinted when its media is selected. */
 function MediaIconButton({
+  buttonRef,
   onClick,
   active,
   disabled,
   label,
   children,
 }: {
+  buttonRef?: RefObject<HTMLButtonElement | null>;
   onClick: () => void;
   active: boolean;
   disabled: boolean;
@@ -2342,6 +2351,7 @@ function MediaIconButton({
 }) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
       disabled={disabled}
