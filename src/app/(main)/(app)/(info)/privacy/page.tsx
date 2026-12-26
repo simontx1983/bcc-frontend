@@ -159,10 +159,15 @@ export default function PrivacyPage() {
         <LegalP>
           <strong>IP addresses.</strong> We keep your full IP address in our
           security log, with actions such as changing your password or linking a
-          wallet, to protect accounts and look into abuse. We keep it with each
+          wallet, to protect accounts and look into abuse. We delete these log
+          entries after 12 months. Entries about staff and moderation actions,
+          owners of pages and communities, reviews, vouches and disputes stay
+          without a time limit, so that a disagreement can still be settled
+          later. After 12 months we remove the IP address from them. They also
+          stay if you delete your account. We keep your IP address with each
           review you give a page, to notice when many reviews come from one
-          place. It is also stored with each post, comment and private message
-          you write. Many emails about your account&rsquo;s security include the
+          place. We do not store it with your posts, comments or private
+          messages. Many emails about your account&rsquo;s security include the
           address the request came from. The companies that host our site or
           receive our error reports see it when your browser connects to them,
           and may keep it in their own logs. The device check described in
