@@ -10,7 +10,8 @@
  * adds what only Halls have:
  *   - HallMembershipControls (set / clear primary) in the actions slot,
  *     in place of the plain join strip;
- *   - the chain identity block inside the About tab;
+ *   - the chain identity block inside the About tab, and under it the line
+ *     that says who runs the Hall;
  *   - the NFT Collections and Validators tabs, each only when it has
  *     something in it. They stay in-page tabs: there are no sub-routes
  *     for them (GroupTabs).
@@ -49,6 +50,7 @@ import {
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { HallChainProfile } from "@/components/halls/HallChainProfile";
 import { HallMembershipControls } from "@/components/halls/HallMembershipControls";
+import { HallRunBy } from "@/components/halls/HallRunBy";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -58,6 +60,7 @@ import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
+import { hallLogo, isHallLogo } from "@/lib/communities/hall-logos";
 import { asHallGroup } from "@/lib/communities/hall-words";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
@@ -124,6 +127,8 @@ export async function CommunityDetail({
         ])
       : null;
 
+  const logoInHeader = isHallLogo(group.image_url || group.card.crest.image_url);
+
   if (hall === null) {
     return (
       <>
@@ -135,6 +140,13 @@ export async function CommunityDetail({
           {...(sharePath !== undefined ? { sharePath } : {})}
           backHref={back.href}
           backLabel={back.label}
+          {...(group.type === "hall"
+            ? {
+                aboutSupplement: (
+                  <HallRunBy hall={{ slug: group.slug, name: group.name, chain: group.chain_tag }} showsLogo={logoInHeader} />
+                ),
+              }
+            : {})}
         />
       </>
     );
@@ -154,9 +166,7 @@ export async function CommunityDetail({
         // additive) lives INSIDE the About tab. Self-hides when the Hall
         // has no chain_profile. The empty containerClassName lets it fill
         // the About panel column (the shell already applies the gutter).
-        aboutSupplement={
-          <HallChainProfile chainProfile={hall.chain_profile} containerClassName="" />
-        }
+        aboutSupplement={<HallChain hall={hall} logoInHeader={logoInHeader} containerClassName="" />}
         // The detail header carries the controls themselves (join, primary
         // set / clear); what they mean sits in the side column.
         actions={<HallMembershipControls groupId={hall.id} membership={hall.viewer_membership} />}
@@ -191,6 +201,27 @@ export async function CommunityDetail({
             }
           : {})}
       />
+    </>
+  );
+}
+
+/** What is said about a Hall's network: its facts, then who runs the Hall. */
+function HallChain({
+  hall,
+  logoInHeader,
+  containerClassName,
+}: {
+  hall: HallDetailResponse;
+  logoInHeader: boolean;
+  containerClassName: string;
+}) {
+  const logo = hallLogo(hall.slug);
+  const profile = hall.chain_profile ?? null;
+  const logoInProfile = logo !== null && profile !== null && !profile.icon_url;
+  return (
+    <>
+      <HallChainProfile chainProfile={profile} logo={logo} containerClassName={containerClassName} />
+      <HallRunBy hall={hall} showsLogo={logoInHeader || logoInProfile} className={containerClassName} />
     </>
   );
 }
@@ -255,11 +286,8 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
       {/* Chain identity hero (contract v1.73, additive) — the group read
           failed but the hall (with chain_profile) succeeded, so the identity
           block still renders. Self-hides when chain_profile is absent/null. */}
-      <div className="mt-8">
-        <HallChainProfile
-          chainProfile={hall.chain_profile}
-          containerClassName="mx-auto max-w-3xl px-2 sm:px-3"
-        />
+      <div className="mt-8 flex flex-col gap-6">
+        <HallChain hall={hall} logoInHeader={false} containerClassName="mx-auto w-full max-w-3xl px-2 sm:px-3" />
       </div>
 
       <section className="mx-auto mt-8 max-w-3xl px-2 sm:px-3">

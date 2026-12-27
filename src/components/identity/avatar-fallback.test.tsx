@@ -30,6 +30,32 @@ afterEach(() => {
   cleanup();
 });
 
+describe("which picture is somebody's own", () => {
+  const shown = (avatarUrl: string) => {
+    render(<Avatar avatarUrl={avatarUrl} handle="atlas" displayName="Atlas Node" size="md" />);
+    return img() !== null;
+  };
+
+  it.each([
+    "https://wp.example/wp-content/peepso/users/7/abc-avatar-full.jpg",
+    "https://wp.example/wp-content/peepso/groups/7/abc-avatar-full.jpg",
+    "https://www.gravatar.com/avatar/group",
+  ])("%s is shown", (url) => {
+    expect(shown(url)).toBe(true);
+  });
+
+  it.each([
+    "https://wp.example/wp-content/peepso/avatars-svg/u.svg",
+    "https://wp.example/wp-content/plugins/peepso/assets/images/avatar/user-neutral.png",
+    "https://wp.example/wp-content/plugins/peepso/assets/images/avatar/user-female-thumb.png",
+    "https://wp.example/wp-content/plugins/peepso/assets/images/avatar/group.png",
+    "https://wp.example/wp-content/plugins/peepso/assets/images/avatar/group-thumb.png",
+  ])("%s is PeepSo's standard one: the initials", (url) => {
+    expect(shown(url)).toBe(false);
+    expect(screen.getByText("AN")).toBeInTheDocument();
+  });
+});
+
 describe.each(["rounded", "hex"] as const)("variant %s", (variant) => {
   it("gateway → ipfs.io → initials", () => {
     render(
