@@ -43,6 +43,7 @@ export const STAKING_RISKS: LongPage = {
   intro: [
     "Yes, on some chains. If your validator, the operator you stake with, breaks the rules there, the chain can take part of your stake. This is called slashing. On other chains, that can't happen to you today. But penalties aren't the only way to lose coins.",
   ],
+  introMore: [["New to staking? See ", { label: "what staking is and how it works", href: "/what-is-staking" }, "."]],
   sections: [
     {
       heading: "What each chain can take from you",

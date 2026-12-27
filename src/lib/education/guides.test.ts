@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isNavActive, MENU_FOOT_LINKS, PHONE_BAR_GUEST, PHONE_BAR_SIGNED_IN } from "@/components/layout/nav-items";
+import { landingAfterSignInEnded } from "@/lib/auth/sign-in-renewal";
 import { GUIDE_GROUPS, GUIDE_PATHS, isEducationPath } from "@/lib/education/guides";
 import { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS, stakingPagePath } from "@/lib/staking/chain-pages";
 
@@ -16,6 +17,18 @@ describe("the guide list", () => {
     }
   });
 
+  it("lets a member whose sign-in ends on a guide stay on it, as every guide is open to everyone", () => {
+    for (const path of GUIDE_PATHS) expect(landingAfterSignInEnded(path, ""), path).toBe(path);
+  });
+
+  it("starts with what staking is, then what a validator is", () => {
+    expect(GUIDE_GROUPS[0]?.guides.map((g) => g.href)).toEqual([
+      "/what-is-staking",
+      "/what-is-a-validator",
+      "/how-to-choose-a-validator",
+    ]);
+  });
+
   it("puts Solana first among the chains, as approved, and NEAR after Injective", () => {
     const chains = GUIDE_GROUPS.find((group) => group.heading === "Staking on each chain")?.guides.map((g) => g.href) ?? [];
     expect(chains[0]).toBe("/staking/solana");
@@ -23,7 +36,7 @@ describe("the guide list", () => {
   });
 
   it("marks Education on the page and its guides, and nowhere else", () => {
-    for (const path of ["/education", "/what-is-a-validator", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
+    for (const path of ["/education", "/what-is-staking", "/what-is-a-validator", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
       expect(isEducationPath(path), path).toBe(true);
       expect(isNavActive("/education", path), path).toBe(true);
     }

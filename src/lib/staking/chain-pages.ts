@@ -83,6 +83,7 @@ export const STAKING_BYLINE =
   "Written by Blue Collar Crypto from public records, 16 December 2026. This is information, not advice.";
 
 const FOR_VALIDATORS: LongNextLink = { href: "/for-validators", label: "Do you run a validator?" };
+const WHAT_IS_STAKING: LongNextLink = { href: "/what-is-staking", label: "What is staking?" };
 const WHAT_IS_A_VALIDATOR: LongNextLink = { href: "/what-is-a-validator", label: "What is a validator?" };
 
 /** Beside each page's own wait. */
@@ -202,6 +203,7 @@ const COSMOS: StakingChainPage = {
     { href: "/explore/validators?chain=cosmos", label: "See all Cosmos Hub validators" },
     { href: "/staking/osmosis", label: "Staking OSMO on Osmosis" },
     { href: "/staking/akash", label: "Staking AKT on Akash" },
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -300,6 +302,7 @@ const OSMOSIS: StakingChainPage = {
     { href: "/explore/validators?chain=osmosis", label: "See all Osmosis validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
     HOW_TO_CHOOSE,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -408,6 +411,7 @@ const AKASH: StakingChainPage = {
   next: [
     { href: "/explore/validators?chain=akash", label: "See all Akash validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -559,6 +563,7 @@ const CRONOS_POS: StakingChainPage = {
     { href: "/explore/validators?chain=cryptoorgchain", label: "See all Cronos POS validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    WHAT_IS_STAKING,
     FOR_VALIDATORS,
   ],
 };
@@ -707,6 +712,7 @@ const POLKADOT: StakingChainPage = {
     // The list without a status shows every validator, not the active ones the words promise.
     { href: "/explore/validators?chain=polkadot&status=active", label: "See all active Polkadot validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -857,6 +863,7 @@ const INJECTIVE: StakingChainPage = {
     { href: "/explore/validators?chain=injective", label: "See all Injective validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -1019,6 +1026,7 @@ const NEAR: StakingChainPage = {
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
     STAKING_RISKS_NEXT,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -1224,6 +1232,7 @@ const SOLANA: StakingChainPage = {
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
     STAKING_RISKS_NEXT,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
