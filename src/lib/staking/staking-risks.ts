@@ -90,7 +90,7 @@ export const STAKING_RISKS: LongPage = {
           items: [
             [
               { strong: "Stake cuts:" },
-              " 131 of the 484 active validators had at least one on record. The largest was 0.1%. All 131 are on Akash, Cosmos Hub, Injective, Jackal and Juno.",
+              " 131 of the 484 active validators had at least one on record. The largest single cut was 0.1%, but cuts can add up. All 131 are on Akash, Cosmos Hub, Injective, Jackal and Juno.",
             ],
             [
               { strong: "Shut out for good:" },
