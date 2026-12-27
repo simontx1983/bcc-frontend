@@ -106,6 +106,7 @@ describe("/how-to-choose-a-validator", () => {
       "/staking/near",
       "/staking/solana",
       "/unstaking-times",
+      "/what-is-staking",
       "/what-is-a-validator",
     ]);
   });

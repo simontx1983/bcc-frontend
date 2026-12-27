@@ -27,7 +27,6 @@ vi.mock("@/components/claim/ClaimCallout", () => ({
   },
 }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
-vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
   DelegatorGroupPanel: stub("delegators"),
 }));

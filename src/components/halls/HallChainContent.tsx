@@ -23,6 +23,8 @@ import { FallbackImg } from "@/components/ui/FallbackImg";
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
+import type { ReactNode } from "react";
+import { isWpMediaUrl } from "@/lib/media";
 import { delegatorCountLabel } from "@/lib/validators/onchain-count-labels";
 import { UNNAMED_VALIDATOR, unnamedValidatorAddress } from "@/lib/validators/unnamed-validator";
 
@@ -77,26 +79,9 @@ function Thumb({
       {initialOf(label)}
     </span>
   );
-  // F-187: an IPFS cover (the only kind that carries a fallback) is a plain
-  // image walking gateway → ipfs.io → initial, never next/image (no proxy,
-  // per the contract; no IPFS host is in remotePatterns either). Every
-  // other cover keeps the next/image path it had.
-  if (src !== null && fallbackSrc !== null && fallbackSrc !== undefined) {
-    return (
-      <FallbackImg
-        src={src}
-        fallbackSrc={fallbackSrc}
-        alt=""
-        width={40}
-        height={40}
-        loading="lazy"
-        decoding="async"
-        className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
-        placeholder={initial}
-      />
-    );
-  }
-  if (src !== null) {
+  // Only our own uploads go through next/image; it refuses every other host
+  // (see lib/media.ts).
+  if (src !== null && isWpMediaUrl(src)) {
     return (
       <Image
         src={src}
@@ -107,29 +92,42 @@ function Thumb({
       />
     );
   }
-  return initial;
+  // Marketplace, IPFS and other outside pictures load directly: the picture,
+  // then its fallback copy if it has one, then the initial.
+  return (
+    <FallbackImg
+      src={src}
+      fallbackSrc={fallbackSrc}
+      alt=""
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+      className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
+      placeholder={initial}
+    />
+  );
 }
 
-function PanelHeader({
-  heading,
-  href,
-  linkLabel,
-}: {
-  heading: string;
-  href: string | null;
-  linkLabel: string;
-}) {
+/** "All N →" at a panel's top right: the whole list, on its own page. */
+export function AllLink({ href, total, what }: { href: Route; total: number; what: string }) {
+  return (
+    <Link
+      href={href}
+      // One small line of text, with a 44px area to press.
+      className="bcc-mono relative shrink-0 text-xs text-bcc-text-secondary before:absolute before:-inset-x-3 before:-inset-y-3.5 before:content-[''] hover:underline"
+    >
+      All {total.toLocaleString()} <span className="sr-only">{what}</span>{" "}
+      <span aria-hidden="true">→</span>
+    </Link>
+  );
+}
+
+function PanelHeader({ heading, link }: { heading: string; link: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <h2 className="bcc-stencil text-xl text-bcc-text">{heading}</h2>
-      {href !== null && (
-        <Link
-          href={href as Route}
-          className="bcc-mono shrink-0 text-xs text-bcc-text-secondary hover:underline"
-        >
-          {linkLabel}
-        </Link>
-      )}
+      {link}
     </div>
   );
 }
@@ -156,8 +154,15 @@ export function HallValidatorsPanel({
     <section className="bcc-panel flex flex-col gap-4 p-6">
       <PanelHeader
         heading={`Who secures ${chainLabel}`}
-        href={chain !== null ? `/explore/validators?chain=${encodeURIComponent(chain)}` : null}
-        linkLabel={`All ${validatorCount.toLocaleString()} →`}
+        link={
+          chain !== null && (
+            <AllLink
+              href={`/explore/validators?chain=${encodeURIComponent(chain)}` as Route}
+              total={validatorCount}
+              what="validators"
+            />
+          )
+        }
       />
 
       <ul className="flex flex-col gap-3">
@@ -208,14 +213,14 @@ export function HallValidatorsPanel({
 export interface HallCollectionsPanelProps {
   chain: string | null;
   collections: HallCollectionPreview[];
-  /** Total on this chain, not the previewed count. */
-  collectionCount: number;
+  /** The way to the whole list (HallAllCollectionsLink); it may draw nothing. */
+  allLink: ReactNode;
 }
 
 export function HallCollectionsPanel({
   chain,
   collections,
-  collectionCount,
+  allLink,
 }: HallCollectionsPanelProps) {
   if (collections.length === 0) {
     return null;
@@ -225,14 +230,7 @@ export function HallCollectionsPanel({
 
   return (
     <section className="bcc-panel flex flex-col gap-4 p-6">
-      {/* No "All N →" link: there is no list of a chain's collections to
-          open (/cards never existed, and the directory's `chain` filter
-          is a no-op outside validators, contract §directory). */}
-      <PanelHeader
-        heading={`Collections on ${chainLabel}`}
-        href={null}
-        linkLabel={`All ${collectionCount.toLocaleString()} →`}
-      />
+      <PanelHeader heading={`Collections on ${chainLabel}`} link={allLink} />
 
       <ul className="flex flex-col gap-3">
         {collections.map((collection) => (

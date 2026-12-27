@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HallChainProfile } from "@/components/halls/HallChainProfile";
@@ -116,6 +116,23 @@ describe("HallChainProfile", () => {
     expect(screen.getByText("C")).toBeDefined();
   });
 
+  it("shows our logo of the network when the server sends no icon, and the letter when that fails", () => {
+    for (const icon_url of [null, ""]) {
+      const { container } = render(<HallChainProfile chainProfile={{ ...base, icon_url }} logo="/logo/cosmos.png" />);
+      expect(container.querySelector("img")?.getAttribute("src")).toBe("/logo/cosmos.png");
+      fireEvent.error(container.querySelector("img")!);
+      expect(container.querySelector("img")).toBeNull();
+      expect(screen.getByText("C")).toBeDefined();
+      cleanup();
+    }
+  });
+
+  it("the server's icon wins over our logo", () => {
+    const own = "https://ipfs.io/ipfs/QmExample/cosmos.png";
+    const { container } = render(<HallChainProfile chainProfile={{ ...base, icon_url: own }} logo="/logo/cosmos.png" />);
+    expect([...container.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([own]);
+  });
+
   it("routes a WP-hosted icon through next/image", () => {
     const wpIcon = "https://bluecollarcrypto.io/wp-content/uploads/chains/cosmos.png";
     render(<HallChainProfile chainProfile={{ ...base, icon_url: wpIcon }} />);
@@ -144,5 +161,29 @@ describe("HallChainProfile", () => {
       />,
     );
     expect(container.innerHTML).not.toContain("expression");
+  });
+
+  // REMOVE with OUTDATED_JUNO_TEXT, once the server sends Juno's new words.
+  describe("Juno's outdated text", () => {
+    const OLD =
+      "Juno is a blockchain where anyone can publish and use apps. People who stake its token, JUNO, vote on changes to the network. This Hall is for people who use Juno.";
+    const juno = { ...base, slug: "juno", name: "Juno", native_token: "JUNO" };
+
+    it("isn't shown, and the rest of the block is", () => {
+      render(<HallChainProfile chainProfile={{ ...juno, description: OLD }} />);
+      expect(screen.queryByText(OLD)).toBeNull();
+      expect(screen.queryByText("ABOUT THIS CHAIN")).toBeNull();
+      expect(screen.getByRole("heading", { name: "Juno" })).toBeInTheDocument();
+      expect(screen.getByText("JUNO")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Block explorer/ })).toBeInTheDocument();
+    });
+
+    it.each([
+      ["any other text for Juno", { ...juno, description: "Juno is a blockchain that runs apps." }],
+      ["the same text on another chain", { ...base, description: OLD }],
+    ])("%s is shown", (_what, profile) => {
+      render(<HallChainProfile chainProfile={profile} />);
+      expect(screen.getByText(profile.description)).toBeInTheDocument();
+    });
   });
 });

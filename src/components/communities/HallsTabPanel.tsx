@@ -36,7 +36,7 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
 import type { Card, HallItem, HallsResponse } from "@/lib/api/types";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { communityChainLabel, hallKicker } from "@/lib/communities/chain-catalog";
 
 /** One read of the Halls list. The page holds it so the tab can show the total. */
 export interface HallsLoad {
@@ -188,7 +188,7 @@ function HallCard({ item }: { item: HallItem }) {
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-          {item.chain !== null ? item.chain.toUpperCase() : "GENERAL"}
+          {hallKicker(item.chain)}
         </span>
       </div>
 
@@ -196,22 +196,14 @@ function HallCard({ item }: { item: HallItem }) {
 
       {/*
         Indexed chain content, shown alongside membership. A Hall with one
-        member reads as dead; "261 validators · 95 collections" reads as
-        somewhere worth opening — and that is true on day one, because the
-        on-chain indexers already populated it.
+        member reads as dead; "261 validators" reads as somewhere worth
+        opening — and that is true on day one, because the on-chain indexers
+        already populated it. No collections figure: `collection_count` also
+        counts collections with no page to open (HallAllCollectionsLink).
       */}
-      {((item.validator_count ?? 0) > 0 || item.collection_count > 0) && (
+      {item.validator_count !== null && item.validator_count > 0 && (
         <p className="bcc-mono mt-2 text-[10px] text-bcc-text-secondary">
-          {[
-            item.validator_count !== null && item.validator_count > 0
-              ? `${item.validator_count.toLocaleString()} validator${item.validator_count === 1 ? "" : "s"}`
-              : null,
-            item.collection_count > 0
-              ? `${item.collection_count.toLocaleString()} collection${item.collection_count === 1 ? "" : "s"}`
-              : null,
-          ]
-            .filter((part): part is string => part !== null)
-            .join(" · ")}
+          {`${item.validator_count.toLocaleString()} validator${item.validator_count === 1 ? "" : "s"}`}
         </p>
       )}
 

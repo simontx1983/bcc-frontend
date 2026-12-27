@@ -627,7 +627,6 @@ describe("the semantics under the paint are unchanged", () => {
     expect(TSX).toContain("aria-busy={isPending}");
     expect(TSX).toContain("`Remove your vouch for ${displayName}`");
     expect(TSX).toContain("`Vouch for ${displayName}`");
-    expect(TSX).toContain('"REVOKING…"');
     expect(TSX).toContain('"VOUCHING…"');
     expect(TSX).toContain('"VOUCHED"');
     expect(TSX).toContain("disabled={isPending}");
@@ -636,9 +635,11 @@ describe("the semantics under the paint are unchanged", () => {
   it("the action semantics still go through the attestation hooks", () => {
     expect(TSX).toContain('kind: "vouch"');
     expect(TSX).toContain('target_kind: "user_profile"');
-    expect(TSX).toContain("revokeMutation.mutate(viewerAttestation.vouch.id)");
+    // A removal is asked about and sent by the shared question.
+    expect(TSX).toContain("<RevokeVouchDialog");
     // One vouch per person: cast is only reachable when there is no vouch id.
-    expect(TSX).toContain("if (hasVouched && viewerAttestation?.vouch?.id != null)");
+    expect(TSX).toContain("const hasVouched = vouchId !== null;");
+    expect(TSX).toMatch(/if \(hasVouched\) \{\s*setAskingRevoke\(true\);\s*return;\s*\}\s*castMutation\.mutate\(/);
   });
 
   it("focus stays on the global ring — no per-component override was added", () => {

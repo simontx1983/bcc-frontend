@@ -17,7 +17,7 @@
  *
  * Response types are declared locally rather than in the shared
  * `types.ts` — the established alternative convention (see
- * account-endpoints, auth-endpoints, endorse-endpoints).
+ * account-endpoints, auth-endpoints).
  */
 
 import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
