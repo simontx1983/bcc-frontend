@@ -1,13 +1,14 @@
 /**
- * Introductions for ninety-nine validator pages, written by Blue Collar Crypto
+ * Introductions for 115 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
  * Akash taken out 2026-12-27, when it shut down); the second twenty are in
  * `introductions-2.ts`, twenty for Solana in `introductions-3.ts`, eleven for
  * NEAR with nine more for Cosmos Hub in `introductions-4.ts` (facts read
- * 2026-12-25), and twenty for five other chains in `introductions-5.ts`
- * (facts read 2026-12-27).
+ * 2026-12-25), twenty for five other chains in `introductions-5.ts` and
+ * sixteen for Polkadot, Jackal, Dungeon Chain and Juno in
+ * `introductions-6.ts` (facts read 2026-12-27).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -17,8 +18,8 @@
  *     is read again.
  *   - nobody has claimed the page.
  *   - the chain's record says the validator is active. Any other status
- *     shows the replacement text, except on Solana and NEAR; an unknown status shows
- *     neither.
+ *     shows the replacement text, except on Solana, NEAR and Polkadot; an
+ *     unknown status shows neither.
  *
  * The texts name no live figure the server does not send, and nothing here
  * counts or compares anything (§A2). Don't reword a text here: the wording
@@ -33,6 +34,7 @@ import { VALIDATOR_INTRODUCTIONS_2 } from "@/lib/validators/introductions-2";
 import { VALIDATOR_INTRODUCTIONS_3 } from "@/lib/validators/introductions-3";
 import { VALIDATOR_INTRODUCTIONS_4 } from "@/lib/validators/introductions-4";
 import { VALIDATOR_INTRODUCTIONS_5 } from "@/lib/validators/introductions-5";
+import { VALIDATOR_INTRODUCTIONS_6 } from "@/lib/validators/introductions-6";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -604,6 +606,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_3,
   ...VALIDATOR_INTRODUCTIONS_4,
   ...VALIDATOR_INTRODUCTIONS_5,
+  ...VALIDATOR_INTRODUCTIONS_6,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
@@ -680,8 +683,10 @@ function inactive(entry: ValidatorIntroductionEntry, card: Card): IntroductionVi
   if (own === undefined && chain === null) return null;
   // Solana has no active group to drop out of: "inactive" there means it isn't voting now.
   // On NEAR nobody can switch validators, so the standard advice below would be wrong.
+  // On Polkadot validators move in and out of the active group, and people back several at
+  // once: one that is out now is no reason to switch.
   const slug = cardChainSlug(card);
-  if (own === undefined && (slug === "solana" || slug === "near")) return null;
+  if (own === undefined && (slug === "solana" || slug === "near" || slug === "polkadot")) return null;
   return {
     state: "inactive",
     shortName: entry.shortName,
