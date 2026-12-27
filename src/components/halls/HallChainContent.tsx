@@ -24,6 +24,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
+import { isWpMediaUrl } from "@/lib/media";
 import { delegatorCountLabel } from "@/lib/validators/onchain-count-labels";
 import { UNNAMED_VALIDATOR, unnamedValidatorAddress } from "@/lib/validators/unnamed-validator";
 
@@ -78,26 +79,9 @@ function Thumb({
       {initialOf(label)}
     </span>
   );
-  // F-187: an IPFS cover (the only kind that carries a fallback) is a plain
-  // image walking gateway → ipfs.io → initial, never next/image (no proxy,
-  // per the contract; no IPFS host is in remotePatterns either). Every
-  // other cover keeps the next/image path it had.
-  if (src !== null && fallbackSrc !== null && fallbackSrc !== undefined) {
-    return (
-      <FallbackImg
-        src={src}
-        fallbackSrc={fallbackSrc}
-        alt=""
-        width={40}
-        height={40}
-        loading="lazy"
-        decoding="async"
-        className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
-        placeholder={initial}
-      />
-    );
-  }
-  if (src !== null) {
+  // Only our own uploads go through next/image; it refuses every other host
+  // (see lib/media.ts).
+  if (src !== null && isWpMediaUrl(src)) {
     return (
       <Image
         src={src}
@@ -108,7 +92,21 @@ function Thumb({
       />
     );
   }
-  return initial;
+  // Marketplace, IPFS and other outside pictures load directly: the picture,
+  // then its fallback copy if it has one, then the initial.
+  return (
+    <FallbackImg
+      src={src}
+      fallbackSrc={fallbackSrc}
+      alt=""
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+      className="h-10 w-10 shrink-0 rounded-bcc-md object-cover"
+      placeholder={initial}
+    />
+  );
 }
 
 /** "All N →" at a panel's top right: the whole list, on its own page. */
