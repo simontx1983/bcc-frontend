@@ -1,3 +1,6 @@
+// What an imported picture is. Named here too: next-env.d.ts is only written by a build.
+/// <reference types="next/image-types/global" />
+
 /**
  * One line per logo: the name is the Hall's address without "-hall".
  *
