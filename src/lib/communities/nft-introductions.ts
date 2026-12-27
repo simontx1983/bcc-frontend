@@ -22,7 +22,8 @@
 
 import type { PageIntroductionProps } from "@/components/common/PageIntroduction";
 import type { GroupDetailResponse } from "@/lib/api/types";
-import { isGeneratedDescription, nftCollectionName } from "@/lib/communities/nft-collection";
+import { isGeneratedDescription } from "@/lib/communities/generated-description";
+import { nftCollectionName } from "@/lib/communities/nft-collection";
 import { oneLine } from "@/lib/seo/meta-description";
 
 export interface NftIntroductionEntry {

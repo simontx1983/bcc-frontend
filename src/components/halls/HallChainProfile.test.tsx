@@ -145,4 +145,28 @@ describe("HallChainProfile", () => {
     );
     expect(container.innerHTML).not.toContain("expression");
   });
+
+  // REMOVE with OUTDATED_JUNO_TEXT, once the server sends Juno's new words.
+  describe("Juno's outdated text", () => {
+    const OLD =
+      "Juno is a blockchain where anyone can publish and use apps. People who stake its token, JUNO, vote on changes to the network. This Hall is for people who use Juno.";
+    const juno = { ...base, slug: "juno", name: "Juno", native_token: "JUNO" };
+
+    it("isn't shown, and the rest of the block is", () => {
+      render(<HallChainProfile chainProfile={{ ...juno, description: OLD }} />);
+      expect(screen.queryByText(OLD)).toBeNull();
+      expect(screen.queryByText("ABOUT THIS CHAIN")).toBeNull();
+      expect(screen.getByRole("heading", { name: "Juno" })).toBeInTheDocument();
+      expect(screen.getByText("JUNO")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Block explorer/ })).toBeInTheDocument();
+    });
+
+    it.each([
+      ["any other text for Juno", { ...juno, description: "Juno is a blockchain that runs apps." }],
+      ["the same text on another chain", { ...base, description: OLD }],
+    ])("%s is shown", (_what, profile) => {
+      render(<HallChainProfile chainProfile={profile} />);
+      expect(screen.getByText(profile.description)).toBeInTheDocument();
+    });
+  });
 });
