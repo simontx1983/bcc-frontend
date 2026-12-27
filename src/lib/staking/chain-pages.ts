@@ -18,6 +18,11 @@
  * votes Cronos POS stakers have held to destroy CRO. If that chain stops
  * creating new CRO, "new CRO" comes out of its "Who gets what". How its
  * locks count down is re-read after each major upgrade.
+ * Akash: monthly, its votes and its blog, for two things. The smallest amount
+ * that can be moved to Solana: once a vote lowers it, look at the sentence about
+ * small amounts again. And the day of the cutover: once a vote sets that day, the
+ * section about the move and every page that says how staking works on Akash need
+ * new words (staking rewards end then).
  * Polkadot votes changed most of its rules in 2026, so re-read them all
  * monthly: the two minimums in DOT (the one token amount allowed on these
  * pages), the active places, the wait, commission, the pool limit, the 45% and
@@ -319,6 +324,45 @@ const AKASH: StakingChainPage = {
     "On Akash, a shared fund gets paid first. It's called the community pool, and stakers vote on how to spend it. 70% of staking rewards goes there before anything reaches stakers or validators, the operators that run the chain.",
   ],
   sections: [
+    {
+      heading: "Akash is moving to Solana",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Akash's stakers passed a vote on 2 November 2026 to move the network to Solana, another blockchain. The step that ends staking on today's chain is called the cutover. It has no date yet and needs a vote of its own.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Until then, staking works as this page describes, and rewards go on. Under the plan, staking rewards end at the cutover, and today's chain stops 90 days later.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "AKT itself can already be moved, in one direction only. Staked AKT can be moved too, but it comes out of staking first, which takes 21 days. Small amounts can't be moved for now, so check the limit before you unstake. Akash says it will be lowered again. AKT can't be staked on Solana today.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Some things are still open, such as how staking will work on Solana, and what happens to AKT that isn't moved within two years.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "We read this on 26 December 2026, in ",
+            { label: "the vote on the chain", href: "https://www.mintscan.io/akash/proposals/346" },
+            " and ",
+            { label: "Akash's report for November", href: "https://akash.network/blog/november-2026-at-akash/" },
+            ".",
+          ],
+        },
+      ],
+    },
     {
       heading: "An example",
       blocks: [
