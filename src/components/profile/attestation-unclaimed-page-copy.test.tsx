@@ -105,7 +105,7 @@ describe("AttestationActionCluster — a failed VOUCH says 'vouch' (F-264 / F-57
 
   it("the cluster is named in the words its buttons use", () => {
     renderCluster("user_profile");
-    expect(screen.getByRole("region", { name: "Vouch, back and report" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Vouch and back" })).toBeInTheDocument();
   });
 
   it.each([

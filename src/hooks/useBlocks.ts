@@ -17,7 +17,7 @@
  * every cached copy of that member (patchViewerWatchInCache) and re-reads
  * the watching list. The server-rendered profile (its Message pill comes
  * from the server's permissions) is refreshed by the caller on that page,
- * BlockToggle, with router.refresh(): a hook here stays router-free, since
+ * useBlockMember, with router.refresh(): a hook here stays router-free, since
  * the settings list uses it too.
  *
  * No optimistic state on the mutation itself — blocks are infrequent +

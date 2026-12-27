@@ -43,7 +43,6 @@
 
 import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
-import Link from "next/link";
 import type { Route } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 
@@ -252,10 +251,6 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
       ? { handle: session.user.handle, profile, readAt }
       : null;
 
-  // The member's About page, from the viewed handle. (The owner's Edit
-  // profile link is built the same way, in MemberDetailHeader.)
-  const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
-
   // Preserve direct Reliability links' server render. Other profile visits
   // do not wait for an inactive tab: it reads through the session client
   // only if the owner opens it later.
@@ -402,24 +397,16 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
       <div data-bcc-tour="profile.header">
         <MemberDetailHeader profile={profile} isOwner={isOwner} viewerAuthed={session !== null} />
       </div>
-      <div className={`${DETAIL_CONTAINER} mt-3`}>
-        {titleFallbackUsed && profile.display_name.trim() !== "" && (
+      {titleFallbackUsed && profile.display_name.trim() !== "" && (
+        <div className={`${DETAIL_CONTAINER} mt-3`}>
           <p
             className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
             LISTED AS {profile.display_name}
           </p>
-        )}
-        {/* Note 36 (supersedes note 26): no expand-in-place bio here — the
-            bio lives on the About page. */}
-        <Link
-          href={aboutHref}
-          className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
-        >
-          More about {title} →
-        </Link>
-      </div>
+        </div>
+      )}
 
       {/* Sections previously sitting above the tab strip have moved
           INSIDE tabs per the 2026-05-14 reorganization:
@@ -434,12 +421,11 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
           reputation chips. */}
 
       <>
-          {/* Tab strip — Backing / Reviews / Activity / Watching /
-              Photos / Disputes / Groups / (Setup for owner) + Blog
-              link. The previously-above-tabs FILE sections (BACKING,
-              GETTING STARTED, LIVE SHIFT) now live inside the
-              corresponding tabs per the 2026-05-14 reorganization. */}
-          <section className="mx-auto mt-16 max-w-[1440px] px-4 sm:px-7">
+          {/* The groups of tabs, About among them (project owner,
+              2026-12-26: a tab instead of a link to a page). The sections
+              that stood above the strip (BACKING, GETTING STARTED, LIVE
+              SHIFT) live inside their tabs since 2026-05-14. */}
+          <section className="mx-auto mt-8 max-w-[1440px] px-4 sm:px-7">
             <ProfileTabs
               handle={profile.handle}
               displayName={profile.display_name}

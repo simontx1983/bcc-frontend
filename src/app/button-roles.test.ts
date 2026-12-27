@@ -314,7 +314,7 @@ describe("2c. phase 2's surfaces use the roles", () => {
     );
   });
 
-  it("the member header: Watch, Write a review and Block are on the roles", () => {
+  it("the member header's Watch and a page's Write a review are on the roles", () => {
     // Watch: the header's "button" look. The author card keeps its compact one.
     const follow = read("src/components/identity/MemberFollowButton.tsx");
     expect(follow).toContain('buttonRoleClass(watch.watching ? "quiet" : "secondary", showReason)');
@@ -325,12 +325,8 @@ describe("2c. phase 2's surfaces use the roles", () => {
     // Remove your review: quiet. Both were cream cardstock slabs.
     const review = read("src/components/review/ReviewCallout.tsx");
     expect(review).toContain("className={enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`}");
-    expect(review).toContain('className={buttonRoleClass("quiet", removing)}');
+    expect(review).toContain('className={buttonRoleClass("quiet", review.busy)}');
     expect(review).not.toMatch(/\bbg-cardstock\b|ring-cardstock-edge|inset 0 -3px 0 var\(--safety\)/);
-    // Block / Unblock: quiet, dimmed while working.
-    const block = read("src/components/profile/BlockToggle.tsx");
-    expect(block).toContain('className={buttonRoleClass("quiet", pending)}');
-    expect(block).not.toMatch(/border-safety\/60|border-2/);
   });
 });
 

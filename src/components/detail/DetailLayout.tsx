@@ -91,6 +91,9 @@ const STATS_SM_COLS = [
  */
 const STENCIL_CHAR_EM = 0.66;
 
+/** What `nameAction` takes beside the name: its 44px and the gap before it. */
+const NAME_ACTION_REM = 3.5;
+
 /**
  * Scripts written without spaces between words (Chinese, Japanese, Thai,
  * Lao, Khmer, Myanmar). A word in one of these is NOT a no-wrap box: the
@@ -111,12 +114,14 @@ function nameWords(name: string): string[] {
  * even at that size ends in an ellipsis (HeaderName); it never splits
  * mid-word. Unspaced-script words wrap on their own, so they don't count.
  * The heading's class carries the old size as the fallback for a browser
- * without container units, which drops this declaration.
+ * without container units, which drops this declaration. `besideRem` is the
+ * width a control beside the name takes from the column.
  */
-export function headerNameFontSize(name: string): string {
+export function headerNameFontSize(name: string, besideRem = 0): string {
   const spaced = nameWords(name).filter((word) => !UNSPACED_SCRIPT.test(word));
   const longest = Math.max(6, ...spaced.map((word) => Array.from(word).length));
-  return `clamp(1.5rem, min(calc(100cqi / ${(longest * STENCIL_CHAR_EM).toFixed(2)}), 7.5vw), 3.25rem)`;
+  const column = besideRem > 0 ? `(100cqi - ${besideRem}rem)` : "100cqi";
+  return `clamp(1.5rem, min(calc(${column} / ${(longest * STENCIL_CHAR_EM).toFixed(2)}), 7.5vw), 3.25rem)`;
 }
 
 /**
@@ -167,6 +172,7 @@ export function DetailHeader({
   kind,
   kindColor,
   name,
+  nameAction,
   handle,
   subline,
   note,
@@ -186,6 +192,13 @@ export function DetailHeader({
   /** The kind's colour token, the same one the card family uses. */
   kindColor: string;
   name: string;
+  /**
+   * One 44px control beside the name, on its right: a menu of the page's
+   * further actions (HeaderMoreMenu). At the line's right end on a phone,
+   * directly after the name on a wider screen. A long name wraps or is
+   * shortened beside it.
+   */
+  nameAction?: ReactNode;
   /** Shown under the name as "@handle"; empty leaves the line out. */
   handle: string;
   /**
@@ -231,6 +244,15 @@ export function DetailHeader({
   backHref?: Route;
   backLabel?: string;
 }) {
+  const besideName = nameAction !== undefined ? NAME_ACTION_REM : 0;
+  const heading = (
+    <h1
+      className={`bcc-stencil text-[length:clamp(1.75rem,4.5vw,3.25rem)] text-bcc-text leading-[0.92]${nameAction !== undefined ? " min-w-0 max-sm:grow" : ""}`}
+      style={{ fontSize: headerNameFontSize(name, besideName) }}
+    >
+      <HeaderName name={name} />
+    </h1>
+  );
   const shownStats = (stats ?? []).filter(
     (stat) =>
       stat.format !== "text" &&
@@ -259,20 +281,26 @@ export function DetailHeader({
           <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
             <div className="shrink-0">{avatar}</div>
 
-            {/* A size container: the name's size follows this column's width. */}
-            <div className="min-w-0 flex-1 basis-[14rem]" style={{ containerType: "inline-size" }}>
+            {/* A size container: the name's size follows this column's width.
+                With a menu beside the name it lies above the rows after it:
+                a size container can be a stacking context of its own. */}
+            <div className={`min-w-0 flex-1 basis-[14rem]${nameAction !== undefined ? " relative z-20" : ""}`} style={{ containerType: "inline-size" }}>
               <p
                 className="bcc-mono mb-1.5 min-w-0"
                 style={{ fontSize: "11px", letterSpacing: "0.24em", textTransform: "uppercase", color: kindColor }}
               >
                 {kind}
               </p>
-              <h1
-                className="bcc-stencil text-[length:clamp(1.75rem,4.5vw,3.25rem)] text-bcc-text leading-[0.92]"
-                style={{ fontSize: headerNameFontSize(name) }}
-              >
-                <HeaderName name={name} />
-              </h1>
+              {nameAction !== undefined ? (
+                // The control is taller than a phone's name: its negative
+                // margins keep the lines around it where they are.
+                <div className="flex items-center gap-3 [&>:last-child]:-my-2">
+                  {heading}
+                  {nameAction}
+                </div>
+              ) : (
+                heading
+              )}
               {handle !== "" ? (
                 <p className="bcc-mono mt-1 truncate text-bcc-text-secondary" style={{ fontSize: "12px" }}>
                   @{displayHandle(handle)}
