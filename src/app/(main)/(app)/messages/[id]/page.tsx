@@ -268,9 +268,10 @@ function Title({ conversation, viewerId }: { conversation: ConversationDetail; v
       <Fragment key={person.id}>
         {index > 0 && ", "}
         {route === null ? nameOf(person) : (
-          // One name alone gets about 44px to tap; the padding of an inline
-          // link moves nothing. Several names can wrap, and would overlap.
-          <Link href={route} className={`hover:underline ${people.length === 1 ? "py-2.5" : ""}`}>
+          // One name alone gets about 44px to tap (large type has it already);
+          // the padding of an inline link moves nothing. Several names can
+          // wrap, and would overlap.
+          <Link href={route} className={`hover:underline ${people.length === 1 ? "py-2 lg:py-0" : ""}`}>
             {nameOf(person)}
           </Link>
         )}
