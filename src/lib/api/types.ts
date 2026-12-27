@@ -2412,10 +2412,15 @@ export interface HallItem {
   member_count: number;
   /**
    * Indexed on-chain content for this Hall's chain. A Hall with one
-   * member reads as dead; "261 validators · 95 collections" reads as
-   * somewhere worth opening — and that is true on day one because the
-   * indexers already populated it. `0` when the Hall has no chain or
-   * nothing is indexed for it.
+   * member reads as dead; "261 validators" reads as somewhere worth
+   * opening — and that is true on day one because the indexers already
+   * populated it. `0` when the Hall has no chain or nothing is indexed
+   * for it.
+   *
+   * ⚠ `collection_count` is not for display: it counts every collection
+   * known on the chain, checked or not, also those with no page to open.
+   * A number a visitor sees is the NFT group list's own total
+   * (HallAllCollectionsLink).
    *
    * v1.NEXT (stopped networks): `validator_count` is `null` on the Hall of
    * a network that has stopped: show no figure, never a 0.
