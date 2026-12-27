@@ -17,6 +17,7 @@ const { readSection, SITEMAP_CACHE_SECONDS, STATIC_PATHS } = await import("@/lib
 
 const BAD_KIDS = NFT_INTRODUCTIONS.find((e) => e.name === "Bad Kids")!;
 const BIT_KIDS = NFT_INTRODUCTIONS.find((e) => e.name === "Bit Kids")!;
+const FIDELION = NFT_INTRODUCTIONS.find((e) => e.name === "Fidelion")!;
 
 /** The public list's item for a collection with an introduction. */
 const item = (e: typeof BAD_KIDS, over: Record<string, unknown> = {}) => ({
@@ -63,6 +64,11 @@ describe("listed", () => {
       "groups?kind=nft&page=1&page_size=50",
       "groups?kind=nft&page=2&page_size=50",
     ]);
+  });
+
+  it("a collection the server sends no contract for", async () => {
+    h.list.mockResolvedValue(answer([item(FIDELION, { collection_stats: { marketplace: null } })]));
+    expect(await listed()).toEqual(["/communities/holders-fidelion"]);
   });
 
   it("a saved copy up to the sections' own window old", async () => {

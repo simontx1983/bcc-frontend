@@ -166,7 +166,7 @@ const OPEN_TO_GUESTS = new Set([
   "articles", "c", "communities", "contact", "cookies", "education", "explore",
   "for-validators", "how-to-choose-a-validator", "members", "p", "post", "privacy", "search", "staking",
   "staking-risks", "t", "terms", "u", "unstaking-times", "v", "what-is-a-validator",
-  "who-we-are",
+  "what-is-staking", "who-we-are",
 ]);
 
 /** Pages for signing in, up and out, and the ones a link in an email opens. */
