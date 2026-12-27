@@ -674,6 +674,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6710,
+    path: "/communities/rujira-hall",
+    changed: "2026-12-27",
     chain: "kujira",
     name: "Rujira Hall",
     title: "Rujira Hall: from Kujira to THORChain, open to everyone",
