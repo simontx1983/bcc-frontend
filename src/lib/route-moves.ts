@@ -93,6 +93,19 @@ const STRUCTURE_A_MOVES: RouteMove[] = [
 ];
 
 /**
+ * A Hall that got another name and address. These rows stand above the
+ * general ones, so an old link takes one hop whichever way it was written.
+ *
+ *   - Kujira Hall → Rujira Hall (the owner, 2026-12-26): the chain stopped,
+ *     and its team went on as Rujira.
+ */
+const RENAMED_HALL_MOVES: RouteMove[] = [
+  { source: "/communities/kujira-hall/:path*", destination: "/communities/rujira-hall/:path*", permanent: true },
+  { source: "/halls/kujira-hall/:path*", destination: "/communities/rujira-hall", permanent: true },
+  { source: "/groups/kujira-hall/:path*", destination: "/communities/rujira-hall", permanent: true },
+];
+
+/**
  * The WordPress + PeepSo site's public pages, each to the page that
  * replaced it. `/members`, `/login`, `/messages` and `/notifications` kept
  * their address and need no row.
@@ -167,6 +180,7 @@ const STAKING_MOVES: RouteMove[] = [
 
 export const ROUTE_MOVES: readonly RouteMove[] = [
   ...SETTINGS_MOVES,
+  ...RENAMED_HALL_MOVES,
   ...STRUCTURE_A_MOVES,
   ...OLD_WORDPRESS_MOVES,
   ...PROFILE_ADDRESS_MOVES,

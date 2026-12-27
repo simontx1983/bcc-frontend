@@ -26,6 +26,14 @@ export const SITE_LOGO_PATH = "/images/Blue_Collar_Crypto_Logo.png";
 export const SEARCH_PATH = "/search";
 export const SEARCH_QUERY_PARAM = "q";
 
+/**
+ * What BCC is, for search engines and AI assistants: the Organization's
+ * description here and the opening of /llms.txt. Approved by the owner word
+ * for word (2026-12-27); it is on no page.
+ */
+export const SITE_DESCRIPTION =
+  "Blue Collar Crypto is a social platform with education first, for the people who run crypto networks (validators) and the members who rely on them. Members read free staking guides, look up validators and join communities. It's free to join, it has no token, and it doesn't buy or sell anything. Reputation here can't be bought.";
+
 const CONTEXT = "https://schema.org";
 
 /** `path` resolved against `origin`; an absolute URL passes through. */
@@ -44,6 +52,7 @@ export function buildSiteGraph(origin: string): Record<string, unknown> {
         "@type": "Organization",
         "@id": organizationId,
         name: SITE_NAME,
+        description: SITE_DESCRIPTION,
         url: home,
         logo: absolute(origin, SITE_LOGO_PATH),
         sameAs: SOCIAL_ACCOUNTS.filter((account) => account.profile).map((account) => account.href),

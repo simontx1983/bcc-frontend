@@ -36,7 +36,7 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { humanizeCode } from "@/lib/api/errors";
 import { getHalls } from "@/lib/api/halls-endpoints";
 import type { Card, HallItem, HallsResponse } from "@/lib/api/types";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { communityChainLabel, hallKicker } from "@/lib/communities/chain-catalog";
 
 /** One read of the Halls list. The page holds it so the tab can show the total. */
 export interface HallsLoad {
@@ -188,7 +188,7 @@ function HallCard({ item }: { item: HallItem }) {
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-          {item.chain !== null ? item.chain.toUpperCase() : "GENERAL"}
+          {hallKicker(item.chain)}
         </span>
       </div>
 
