@@ -478,7 +478,7 @@ function Bubble({
         avatar
       ) : (
         // The name beside it is the same link, said and reached once.
-        <Link href={profile} tabIndex={-1} aria-hidden className={`${HIT_AREA_44} flex shrink-0 self-start`}>
+        <Link href={profile} prefetch={false} tabIndex={-1} aria-hidden className={`${HIT_AREA_44} flex shrink-0 self-start`}>
           {avatar}
         </Link>
       )}
@@ -497,6 +497,7 @@ function Bubble({
               // no further than the bubble's edge below.
               <Link
                 href={profile}
+                prefetch={false}
                 tabIndex={follows ? -1 : undefined}
                 className="-mb-1 -mt-3 block pb-1 pt-3 hover:underline"
               >

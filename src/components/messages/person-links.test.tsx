@@ -5,6 +5,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -21,6 +22,10 @@ vi.mock("@/hooks/useConversationThread", () => ({
 }));
 vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
 vi.mock("@/components/messages/MessageComposer", () => ({ MessageComposer: () => null }));
+// Shows whether a link loads its page ahead, which the real one doesn't write down.
+vi.mock("next/link", () => ({
+  default: ({ prefetch, ...rest }: ComponentProps<"a"> & { prefetch?: boolean }) => <a data-prefetch={prefetch} {...rest} />,
+}));
 vi.mock("@/lib/auth/sign-in-link", () => ({ useSignInLink: () => ({ href: "/login", onClick: () => undefined }) }));
 
 import ConversationPage from "@/app/(main)/(app)/messages/[id]/page";
@@ -67,7 +72,11 @@ const stops = (container: HTMLElement) =>
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(cleanup);
+afterEach(() => {
+  // No profile is read from the server before somebody goes there.
+  for (const a of document.querySelectorAll('a[href^="/u/"]')) expect(a).toHaveAttribute("data-prefetch", "false");
+  cleanup();
+});
 
 describe("the other person", () => {
   it("name and picture go to their profile, said once", () => {

@@ -255,7 +255,11 @@ function NotFound() {
   );
 }
 
-/** The other person's name, or everybody's in a group, with a comma between. */
+/**
+ * The other person's name, or everybody's in a group, with a comma between.
+ * No prefetch, here and in the thread: each link on screen would have the
+ * server read that profile for its page title.
+ */
 function Title({ conversation, viewerId }: { conversation: ConversationDetail; viewerId: number | null }) {
   const nameOf = (p: MessageUserMini) => (p.display_name !== "" ? p.display_name : p.handle);
   const people = !conversation.is_group && conversation.peer !== null
@@ -271,7 +275,7 @@ function Title({ conversation, viewerId }: { conversation: ConversationDetail; v
           // One name alone gets about 44px to tap (large type has it already);
           // the padding of an inline link moves nothing. Several names can
           // wrap, and would overlap.
-          <Link href={route} className={`hover:underline ${people.length === 1 ? "py-2 lg:py-0" : ""}`}>
+          <Link href={route} prefetch={false} className={`hover:underline ${people.length === 1 ? "py-2 lg:py-0" : ""}`}>
             {nameOf(person)}
           </Link>
         )}
