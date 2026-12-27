@@ -8,6 +8,7 @@ import { asHallGroup } from "@/lib/communities/hall-words";
 import { NFT_INTRODUCTIONS } from "@/lib/communities/nft-introductions";
 import { META_DESCRIPTION_MAX } from "@/lib/seo/meta-description";
 
+const RUJIRA = HALL_INTRODUCTIONS.find((e) => e.name === "Rujira Hall")!;
 const COSMOS_HUB = HALL_INTRODUCTIONS.find((e) => e.name === "Cosmos Hub Hall")!;
 
 /** The group the server sends for a Hall nobody wrote a description for. */
@@ -26,8 +27,8 @@ function group(entry: HallIntroductionEntry, over: Record<string, unknown> = {})
 }
 
 describe("the record", () => {
-  it("has twenty Halls, and says nothing twice", () => {
-    expect(HALL_INTRODUCTIONS).toHaveLength(20);
+  it("has twenty-one Halls, and says nothing twice", () => {
+    expect(HALL_INTRODUCTIONS).toHaveLength(21);
     const all = [...HALL_INTRODUCTIONS, ...NFT_INTRODUCTIONS];
     const lists: ReadonlyArray<ReadonlyArray<string | number>> = [
       HALL_INTRODUCTIONS.map((e) => e.chain),
@@ -63,12 +64,22 @@ describe("the record", () => {
 });
 
 describe("which Halls get one", () => {
-  it.each(HALL_INTRODUCTIONS.map((e) => [e.name, e] as const))("%s, as the server sends it and as the page shows it", (_name, e) => {
+  it.each(HALL_INTRODUCTIONS.filter((e) => e !== RUJIRA).map((e) => [e.name, e] as const))("%s, as the server sends it and as the page shows it", (_name, e) => {
     expect(hallIntroduction(group(e))).toBe(e);
     // community-detail.tsx puts the plain sentence in first.
     const shown = asHallGroup(group(e));
     expect(shown.description).toBe(`The open community for everyone on ${e.name.replace(/ Hall$/u, "")}.`);
     expect(hallIntroduction(shown)).toBe(e);
+  });
+
+  it("Rujira Hall, with the sentence stored for it, which the page shows as it is", () => {
+    const stored = group(RUJIRA, { description: "The open community for everyone who uses Rujira." });
+    expect(hallIntroduction(stored)).toBe(RUJIRA);
+    expect(asHallGroup(stored)).toBe(stored);
+    // Its text waits for the Hall's new name, and one Hall's stored sentence is no other Hall's.
+    expect(hallIntroduction(group(RUJIRA, { name: "Kujira Hall" }))).toBeNull();
+    expect(hallIntroduction(group(RUJIRA, { description: "The open community for everyone who uses Rujira" }))).toBeNull();
+    expect(hallIntroduction(group(COSMOS_HUB, { description: "The open community for everyone who uses Rujira." }))).toBeNull();
   });
 
   it.each([null, "", "  ", "\u200b"])("a description of %j is nobody's words", (description) => {

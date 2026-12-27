@@ -38,6 +38,11 @@ export interface HallIntroductionEntry {
   readonly paragraphs: PageIntroductionProps["paragraphs"];
   readonly questions: PageIntroductionProps["questions"];
   readonly links: PageIntroductionProps["links"];
+  /**
+   * The description staff stored for this Hall on the owner's word. It counts
+   * as ours, character for character, not as somebody's own.
+   */
+  readonly storedSentence?: string;
 }
 
 /** Shown under every introduction. */
@@ -667,6 +672,38 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
       { links: [{ href: "https://github.com/Crypto-Dungeon/dungeonchain-releases/releases", text: "Each repair, in the developers' words" }] },
     ],
   },
+  {
+    groupId: 6710,
+    path: "/communities/rujira-hall",
+    changed: "2026-12-27",
+    chain: "kujira",
+    name: "Rujira Hall",
+    title: "Rujira Hall: from Kujira to THORChain, open to everyone",
+    description: "Kujira's team stopped its chain and now builds Rujira on THORChain. Read what became of Kujira and its KUJI token, then join the open community.",
+    paragraphs: [
+      "Kujira lives on as Rujira. The old Kujira chain was already due to close when an attacker found a way to create coins on it that weren't theirs to make. The team then stopped the chain for good, as THORChain's blog reported in August 2026. The team and its products carry on as Rujira, a set of trading and lending apps that runs on THORChain. You can ask about it in this Hall, BCC's open community for Rujira.",
+    ],
+    questions: [
+      {
+        question: "Is the Kujira chain still running?",
+        answer: "No. On 26 December 2026 we asked the 32 public nodes we found for the latest block, and none of them sent one.",
+      },
+      {
+        question: "Can I still turn KUJI into RUJI?",
+        answer: "No. Holders had a year to do that, and it ended on 5 April 2026. RUJI is the token of Rujira.",
+      },
+      {
+        question: "Is Rujira a blockchain of its own?",
+        answer: "No. It runs on THORChain, which calls it the App Layer. That's why Rujira has no list of validators here.",
+      },
+    ],
+    links: [
+      { lead: "The chain Rujira runs on: ", links: [{ href: "/communities/thorchain-hall", text: "THORChain Hall" }] },
+      { links: [{ href: "https://docs.rujira.network/understanding-rujira-history/rujira-and-kujira", text: "Rujira and Kujira, in the Rujira docs" }] },
+      { links: [{ href: "https://blog.thorchain.org/rujira-and-thorchain-align-on-the-app-layer-adr31-ccl-and-the-road-to-perps", text: "The end of the Kujira chain, on THORChain's blog" }] },
+    ],
+    storedSentence: "The open community for everyone who uses Rujira.",
+  },
 ];
 
 /** What the rule reads. */
@@ -674,19 +711,24 @@ export type HallRecord = Pick<GroupDetailResponse, "id" | "type" | "name" | "des
 
 /**
  * Whether the description is somebody's own: not empty, not the server's
- * generated one, and not the sentence `asHallGroup` puts in its place before
- * the page is drawn.
+ * generated one, not the sentence `asHallGroup` puts in its place before the
+ * page is drawn, and not the one stored on the owner's word.
  */
-function hasOwnWords(hall: HallRecord): boolean {
+function hasOwnWords(hall: HallRecord, storedSentence: string | undefined): boolean {
   const words = oneLine(hall.description ?? "");
-  return words !== "" && !isGeneratedDescription(words) && words !== hallSentence(hall.name, hall.chain_tag);
+  return (
+    words !== "" &&
+    !isGeneratedDescription(words) &&
+    words !== storedSentence &&
+    words !== hallSentence(hall.name, hall.chain_tag)
+  );
 }
 
 /** The introduction for this Hall's page, or null: see the rules at the top. */
 export function hallIntroduction(group: HallRecord): HallIntroductionEntry | null {
   if (group.type !== "hall") return null;
   const entry = HALL_INTRODUCTIONS.find((candidate) => candidate.groupId === group.id);
-  if (entry === undefined || entry.chain !== group.chain_tag || entry.name !== group.name || hasOwnWords(group)) {
+  if (entry === undefined || entry.chain !== group.chain_tag || entry.name !== group.name || hasOwnWords(group, entry.storedSentence)) {
     return null;
   }
   return entry;

@@ -60,6 +60,7 @@ import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
+import { hallKicker } from "@/lib/communities/chain-catalog";
 import { hallLogo, isHallLogo } from "@/lib/communities/hall-logos";
 import { asHallGroup } from "@/lib/communities/hall-words";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
@@ -272,7 +273,7 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
             className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.24em" }}
           >
-            {hall.chain !== null ? hall.chain.toUpperCase() : "GENERAL"}
+            {hallKicker(hall.chain)}
           </span>
           <h1 className="bcc-stencil mt-2 text-4xl text-bcc-text md:text-5xl">
             {hall.name}
