@@ -64,6 +64,12 @@ export interface ValidatorIntroductionEntry {
   readonly shortName: string;
   /** The day its facts were read, as the byline shows it. It moves only when every fact was read again. */
   readonly written: string;
+  /**
+   * The day the page's words last changed on the live site, YYYY-MM-DD, for
+   * the sitemap (lib/seo/text-dates). A new reading of the same words doesn't
+   * move it; a changed word does, and a test asks for it.
+   */
+  readonly changed: string;
   readonly title: string;
   /**
    * Set only where every figure in the approved description is one the
@@ -86,8 +92,8 @@ export interface ValidatorIntroductionEntry {
   readonly noGroupOffer?: true;
 }
 
-/** The first twenty, all read on one day. */
-const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
+/** The first twenty, all read on one day, and changed on it unless an entry says otherwise. */
+const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> & { readonly changed?: string })[] = [
   {
     path: "/v/polkachu-com-cosmos-qeemx8",
     operatorAddress: "cosmosvaloper1gp957czryfgyvxwn3tfnyy2f0t9g2p4pqeemx8",
@@ -119,6 +125,7 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
     operatorAddress: "osmovaloper1gp957czryfgyvxwn3tfnyy2f0t9g2p4phpkatp",
     name: "polkachu.com",
     shortName: "polkachu.com",
+    changed: "2026-12-25",
     title: "polkachu.com: Osmosis validator commission and rank",
     paragraphs: [
       { text: "This validator's commission is capped at 10%. On 25 December 2026, that was also the lowest rate Osmosis allowed, so it couldn't go up or down. You may know the operator as Polkachu. Its public address file lists this validator, the one ending in hpkatp." },
@@ -295,6 +302,7 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
     operatorAddress: "osmovaloper1t48236ajss9wswamwll4nj7up2gqdns52gvyaa",
     name: "Cosmos Spaces ☮️💜⚛️",
     shortName: "Cosmos Spaces",
+    changed: "2026-12-25",
     title: "Cosmos Spaces: Osmosis validator commission and rank",
     paragraphs: [
       { text: "Cosmos Spaces charged 10% commission on Osmosis when we checked on 25 December 2026. It couldn't go lower or higher: 10% was the least the chain allowed, and also this validator's own ceiling. The team started out hosting audio chats on Twitter, and its website lists this validator, which ends in 2gvyaa." },
@@ -591,7 +599,7 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
 ];
 
 export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
-  ...FIRST.map((entry) => ({ ...entry, written: "16 December 2026" })),
+  ...FIRST.map((entry) => ({ changed: "2026-12-16", ...entry, written: "16 December 2026" })),
   ...VALIDATOR_INTRODUCTIONS_2,
   ...VALIDATOR_INTRODUCTIONS_3,
   ...VALIDATOR_INTRODUCTIONS_4,

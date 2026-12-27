@@ -14,6 +14,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "FP Validated",
     shortName: "FP Validated",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "FP Validated: Injective validator commission and rank",
     description: "The company behind FP Validated writes reports about crypto networks and also runs validators on them. See the rules it set itself for that.",
     paragraphs: [
@@ -41,6 +42,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Informal Systems",
     shortName: "Informal Systems",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Informal Systems: Injective validator commission and rank",
     description: "Informal Systems gave its name to this Injective validator, and OZ21 now runs it. See how the two are linked and how the commission can move.",
     paragraphs: [
@@ -66,6 +68,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Solva (CryptoCrew)",
     shortName: "Solva (CryptoCrew)",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Solva (CryptoCrew): Injective validator commission and rank",
     description: "Solva used to be called CryptoCrew Validators. See what the company does on Injective, how far its commission can go and what the record shows.",
     paragraphs: [
@@ -95,6 +98,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "🌲 Finland",
     shortName: "Cronos Finland",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Cronos Finland: Cronos POS validator commission and rank",
     description: "Two friends from Finland run this Cronos POS validator. See why their commission can't go up, and what their raffle makes public about stakers.",
     paragraphs: [
@@ -118,6 +122,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "GalaxyStaking - Uranus 🌑",
     shortName: "GalaxyStaking Uranus",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "GalaxyStaking Uranus: Cronos POS validator commission and rank",
     description: "GalaxyStaking runs several Cronos POS validators, each named after a planet. See what that means if you want to spread your CRO.",
     paragraphs: [
@@ -142,6 +147,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "CROnquerorsNode (cronosstaking.com)",
     shortName: "CROnquerorsNode",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "CROnquerorsNode: Cronos POS validator commission and rank",
     description: "CROnquerorsNode holds a lottery for the people who stake CRO with it. See how the tickets work, and which risk the draw has nothing to do with.",
     paragraphs: [
@@ -169,6 +175,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "☕ staking.cafe",
     shortName: "staking.cafe",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "staking.cafe: Cronos POS validator commission and rank",
     description: "staking.cafe keeps a public log of Cronos POS validators in trouble. See how to use it for your own validator, whoever you stake with.",
     paragraphs: [
@@ -198,6 +205,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Lastation",
     shortName: "Lastation",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Lastation: Cronos POS validator commission and rank",
     description: "Lastation promises a month's notice before its commission changes. See which of its promises Cronos POS enforces, and which rest on its word.",
     paragraphs: [
@@ -221,6 +229,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "🇫🇷 Crypto.bzh",
     shortName: "Crypto.bzh",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Crypto.bzh: Cronos POS validator commission and rank",
     description: "Crypto.bzh is a Cronos POS validator for people who speak French. See what its site offers, and how its own score for validators works.",
     paragraphs: [
@@ -248,6 +257,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Ubik Capital",
     shortName: "Ubik Capital",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Ubik Capital: Cronos POS validator commission and rank",
     description: "Ubik Capital says you accept its terms by staking with it. See what those terms say, and how high its commission can go on Cronos POS.",
     paragraphs: [
@@ -276,6 +286,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Mad Scientists",
     shortName: "Mad Scientists",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Mad Scientists: Osmosis validator commission and rank",
     description: "Mad Scientists is an NFT collection that has its own Osmosis validator. See whether you need an NFT to stake here, and how the commission works.",
     paragraphs: [
@@ -305,6 +316,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Inotel",
     shortName: "Inotel",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Inotel: Osmosis validator commission and rank",
     description: "Inotel, from Romania, also helps run Wormhole, a bridge between blockchains. See its commission limits on Osmosis and how to check its address.",
     paragraphs: [
@@ -332,6 +344,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Stakely.io",
     shortName: "Stakely.io",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Stakely.io: Osmosis validator commission and rank",
     description: "Stakely gives a little OSMO to people who can't pay a network fee. See how its faucet works, who pays for it and what Stakely can charge here.",
     paragraphs: [
@@ -356,6 +369,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "bitszn | valopers.com",
     shortName: "bitszn | valopers.com",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "bitszn | valopers.com: Osmosis validator commission and rank",
     description: "bitszn built Valopers, a website for looking up networks and their validators. See what you can check there, and its commission limits on Osmosis.",
     paragraphs: [
@@ -383,6 +397,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Praetor App",
     shortName: "Praetor App",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Praetor App: Akash validator commission and rank",
     description: "Praetor App helped people rent out their computers on Akash, until Akash took it over. See what we found about the validator it left behind.",
     paragraphs: [
@@ -407,6 +422,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Cloudmos",
     shortName: "Cloudmos",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Cloudmos: Akash validator commission and rank",
     description: "Cloudmos was a website for renting computers on Akash, and it lives on as Akash Console. See what became of the validator with the old name.",
     paragraphs: [
@@ -434,6 +450,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Coinage x DAIC",
     shortName: "Coinage x DAIC",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Coinage x DAIC: Akash validator commission and rank",
     description: "A crypto news outlet and an Austrian company share this Akash validator. See who does what, and when its insurance fund would pay you.",
     paragraphs: [
@@ -462,6 +479,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Cerebro 🚀",
     shortName: "Cerebro",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Cerebro: Akash validator commission and rank",
     description: "Cerebro rents out computers on Akash and runs a validator there as well. See its commission limits and what the chain's record says about it.",
     paragraphs: [
@@ -491,6 +509,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Kintsugi Nodes",
     shortName: "Kintsugi Nodes",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Kintsugi Nodes: Juno validator commission and rank",
     description: "One of the founders of Kintsugi also helped start Juno itself. See what else the company does, and how far its commission can go.",
     paragraphs: [
@@ -518,6 +537,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Cogwheel ⚙️",
     shortName: "Cogwheel",
     written: "27 December 2026",
+    changed: "2026-12-27",
     title: "Cogwheel: Juno validator commission and rank",
     description: "Cogwheel builds Spectra, a set of tools for looking things up and moving coins. See who can use them, and Cogwheel's commission limits on Juno.",
     paragraphs: [

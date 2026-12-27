@@ -16,6 +16,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Helius",
     shortName: "Helius",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Helius: Solana validator commission and rank",
     description: "Helius makes tools for Solana developers and also runs a validator. See why it wants people's stake, and how to find its address in your wallet.",
     paragraphs: [
@@ -43,6 +44,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Figment",
     shortName: "Figment",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Figment: Solana validator commission and rank",
     description: "Figment runs two Solana validators: its own, and one with Ledger's name. See what each one takes and which address belongs to which.",
     paragraphs: [
@@ -72,6 +74,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Ledger by Figment",
     shortName: "Ledger by Figment",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Ledger by Figment: Solana validator commission and rank",
     description: "Ledger's name is on this Solana validator, but Figment runs it. See what it takes from your rewards and why Ledger's name isn't always the same operator.",
     paragraphs: [
@@ -100,6 +103,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Jupiter",
     shortName: "Jupiter",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Jupiter: Solana validator commission and rank",
     description: "You can stake SOL with Jupiter directly or through its JupSOL token. See how the two differ, what each one costs and which address to look for.",
     paragraphs: [
@@ -123,6 +127,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Everstake",
     shortName: "Everstake",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Everstake: Solana validator commission and rank",
     description: "A Solana validator can take a share of two kinds of rewards. See what Everstake says about each one, and how to check its address on Solana.",
     paragraphs: [
@@ -147,6 +152,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Kiln1",
     shortName: "Kiln1",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Kiln1: Solana validator commission and rank",
     description: "Kiln has two Solana validators, Kiln1 and Kiln2. See how they differ, what Kiln says about tips, and what happened to a customer's SOL in 2025.",
     paragraphs: [
@@ -171,6 +177,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "P2P.org",
     shortName: "P2P.org",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "P2P.org: Solana validator commission and rank",
     description: "P2P.org says it was an early investor in Solana. See what its validator takes from new SOL and from tips, and where its address is published.",
     paragraphs: [
@@ -195,6 +202,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Coinbase 02",
     shortName: "Coinbase 02",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Coinbase 02: Solana validator commission and rank",
     description: "Coinbase 02 is one of several Solana validators run by Coinbase. See how to check you have the right address, and how it differs from the app.",
     paragraphs: [
@@ -219,6 +227,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Luganodes",
     shortName: "Luganodes",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Luganodes: Solana validator commission and rank",
     description: "Luganodes mainly works for institutions, but you can also stake SOL with it from your own wallet. See both commissions and which address to use.",
     paragraphs: [
@@ -242,6 +251,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Nansen | Stake to Stack Points",
     shortName: "Nansen",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Nansen: Solana validator commission and rank",
     description: "Nansen came to Solana by buying StakeWithUs in 2024. See what this validator takes, what its points are and where its address is published.",
     paragraphs: [
@@ -266,6 +276,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Bitwise Onchain Solutions 02",
     shortName: "Bitwise Onchain 02",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Bitwise Onchain 02: Solana validator commission and rank",
     description: "This validator's address starts with Chorus, but Bitwise lists it as its own. See where that comes from and how it differs from Bitwise's other one.",
     paragraphs: [
@@ -290,6 +301,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Shinobi Systems 🚀 stakeview.app",
     shortName: "Shinobi Systems",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Shinobi Systems: Solana validator commission and rank",
     description: "Shinobi Systems is the Solana validator behind stakeview.app. See what it says about its software and commission, and what the network showed.",
     paragraphs: [
@@ -317,6 +329,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Pumpkin's Pool ❤",
     shortName: "Pumpkin's Pool",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Pumpkin's Pool: Solana validator commission and rank",
     description: "Pumpkin's Pool gives part of its own income to animal rescue, and its stakers vote on who gets it. See how that works and what it takes from you.",
     paragraphs: [
@@ -340,6 +353,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Laine ❤ by SOL Strategies",
     shortName: "Laine",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Laine: Solana validator commission and rank",
     description: "Laine's owner also runs Stakewiz, a site that compares Solana validators. See who owns both, what Laine takes and which address to look for.",
     paragraphs: [
@@ -364,6 +378,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "stakefish 🐟",
     shortName: "stakefish",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "stakefish: Solana validator commission and rank",
     description: "stakefish works on many networks, and Solana is one of them. See both of its commissions here, and which address on its page is this validator's.",
     paragraphs: [
@@ -388,6 +403,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Chainflow",
     shortName: "Chainflow",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Chainflow: Solana validator commission and rank",
     description: "Chainflow was there before Solana opened to the public, and pays its own way. See what it takes from stakers and what its chainSOL token does.",
     paragraphs: [
@@ -411,6 +427,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Quicknode",
     shortName: "Quicknode",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Quicknode: Solana validator commission and rank",
     description: "Quicknode sells apps their connection to blockchains and also runs a Solana validator. See why it does, and how to view any stake without a wallet.",
     paragraphs: [
@@ -434,6 +451,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "StakeCraft",
     shortName: "StakeCraft",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "StakeCraft: Solana validator commission and rank",
     description: "StakeCraft has made a promise about its Solana commission. See what that promise covers, what it doesn't, and how long it has been running.",
     paragraphs: [
@@ -457,6 +475,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Fidelity Center for Applied Technology (FCAT®)",
     shortName: "Fidelity FCAT",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Fidelity FCAT: Solana validator commission and rank",
     description: "A research unit of Fidelity runs this Solana validator, and its page sets conditions. See who they apply to and what the validator takes.",
     paragraphs: [
@@ -484,6 +503,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Neodyme",
     shortName: "Neodyme",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Neodyme: Solana validator commission and rank",
     description: "Neodyme looks for security holes for a living and runs a free checking tool for Solana. See how it runs its own validator and what it takes.",
     paragraphs: [
