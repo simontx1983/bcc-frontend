@@ -18,11 +18,11 @@
  * votes Cronos POS stakers have held to destroy CRO. If that chain stops
  * creating new CRO, "new CRO" comes out of its "Who gets what". How its
  * locks count down is re-read after each major upgrade.
- * Akash: monthly, its votes and its blog, for the day of the cutover to Solana
- * and for the smallest amount that can be moved there: once a vote lowers it, the
- * sentence about small amounts needs another look.
- * Once a vote sets it, the section about the move and every page that says how
- * staking works on Akash need new words (staking rewards end that day).
+ * Akash: monthly, its votes and its blog, for two things. The smallest amount
+ * that can be moved to Solana: once a vote lowers it, look at the sentence about
+ * small amounts again. And the day of the cutover: once a vote sets that day, the
+ * section about the move and every page that says how staking works on Akash need
+ * new words (staking rewards end then).
  * Polkadot votes changed most of its rules in 2026, so re-read them all
  * monthly: the two minimums in DOT (the one token amount allowed on these
  * pages), the active places, the wait, commission, the pool limit, the 45% and
