@@ -44,6 +44,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CardBackFace } from "@/components/cards/CardBackFace";
 import { CardFrontFace } from "@/components/cards/CardFrontFace";
 import type { Card, CardKind } from "@/lib/api/types";
+import { asHallCard } from "@/lib/communities/hall-words";
 import { asNftCollectionCard } from "@/lib/communities/nft-collection";
 
 /**
@@ -143,8 +144,9 @@ export function CardFactory({
   suppressBodyLink = false,
   messagePermissions,
 }: CardFactoryProps) {
-  // An NFT collection's card says the collection's own name and kind.
-  const card = useMemo(() => asNftCollectionCard(received), [received]);
+  // An NFT collection's card says the collection's own name and kind, a chain
+  // Hall's card one plain sentence. Every other card comes out as it came.
+  const card = useMemo(() => asHallCard(asNftCollectionCard(received)), [received]);
   const [flipped, setFlipped] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();

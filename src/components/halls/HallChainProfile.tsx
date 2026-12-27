@@ -59,6 +59,15 @@ function safeExternalUrl(raw: string | null): string | null {
   }
 }
 
+/**
+ * Juno's stored text, out of date since the network's emergency fix of 18
+ * December 2026: code for a new app now takes a vote. Exactly this text is
+ * not shown, so the corrected one appears by itself when the server has it.
+ * REMOVE this and its tests once `GET /halls/juno-hall` sends other words.
+ */
+const OUTDATED_JUNO_TEXT =
+  "Juno is a blockchain where anyone can publish and use apps. People who stake its token, JUNO, vote on changes to the network. This Hall is for people who use Juno.";
+
 function monogram(label: string): string {
   const trimmed = label.trim();
   return trimmed === "" ? "?" : trimmed.slice(0, 1).toUpperCase();
@@ -98,7 +107,9 @@ export function HallChainProfile({
       ? chainProfile.native_token
       : null;
   const about =
-    chainProfile.description !== null && chainProfile.description.trim() !== ""
+    chainProfile.description !== null &&
+    chainProfile.description.trim() !== "" &&
+    !(chainProfile.slug === "juno" && chainProfile.description.trim() === OUTDATED_JUNO_TEXT)
       ? chainProfile.description
       : null;
 
