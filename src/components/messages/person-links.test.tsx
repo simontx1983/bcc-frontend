@@ -9,7 +9,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => false }));
+const page = vi.hoisted(() => ({ conversation: {} as unknown }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ id: "3" }), usePathname: () => "/messages/3" }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: { user: { id: "1" } } }) }));
+vi.mock("@/hooks/useConversationThread", () => ({
+  useConversationThread: () => ({
+    query: { isPending: false, isError: false, data: { conversation: page.conversation, items: [] }, refetch: vi.fn() },
+    items: [],
+    hasEarlier: false,
+  }),
+}));
+vi.mock("@/components/layout/RouteRail", () => ({ RouteRail: () => null }));
+vi.mock("@/components/messages/MessageComposer", () => ({ MessageComposer: () => null }));
+vi.mock("@/lib/auth/sign-in-link", () => ({ useSignInLink: () => ({ href: "/login", onClick: () => undefined }) }));
 
+import ConversationPage from "@/app/(main)/(app)/messages/[id]/page";
 import { ThreadView } from "@/components/messages/ThreadView";
 import type { MessageItem, MessageUserMini } from "@/lib/api/types";
 import { personRoute } from "@/lib/messages/person-route";
@@ -101,6 +115,43 @@ describe("nobody to go to", () => {
     expect(personRoute(null)).toBeNull();
     expect(personRoute({ handle: "" })).toBeNull();
     expect(personRoute({ handle: "a b/c" })).toBe("/u/a%20b%2Fc");
+  });
+});
+
+describe("the name at the top of the conversation", () => {
+  const top = (conversation: { is_group: boolean; peer: MessageUserMini | null; participants: MessageUserMini[] }) => {
+    page.conversation = { id: 3, ...conversation };
+    render(<ConversationPage />);
+    const heading = screen.getByRole("heading", { level: 1 });
+    return { text: heading.textContent, hrefs: hrefs(heading), stops: stops(heading) };
+  };
+
+  it("goes to the other person, also when nobody has written yet", () => {
+    expect(top({ is_group: false, peer: DANA, participants: [ME, DANA] })).toEqual({
+      text: "Dana Fields",
+      hrefs: ["/u/dana"],
+      stops: ["Dana Fields"],
+    });
+  });
+
+  it("a group: each to their own profile, the viewer's own name stays text", () => {
+    expect(top({ is_group: true, peer: null, participants: [ME, DANA, LEO] })).toEqual({
+      text: "Ada, Dana Fields, Leo",
+      hrefs: ["/u/dana", "/u/leo"],
+      stops: ["Dana Fields", "Leo"],
+    });
+  });
+
+  it("a deleted account leaves the heading as it was: no link", () => {
+    expect(top({ is_group: false, peer: null, participants: [ME] })).toMatchObject({ text: "Ada", hrefs: [] });
+    cleanup();
+    expect(top({ is_group: false, peer: null, participants: [] })).toMatchObject({ text: "Conversation", hrefs: [] });
+  });
+
+  it("no display name: the handle; no handle: no link", () => {
+    expect(top({ is_group: false, peer: person(5, "dana", ""), participants: [] })).toMatchObject({ text: "dana", hrefs: ["/u/dana"] });
+    cleanup();
+    expect(top({ is_group: false, peer: person(5, "", "Dana"), participants: [] })).toMatchObject({ text: "Dana", hrefs: [] });
   });
 });
 

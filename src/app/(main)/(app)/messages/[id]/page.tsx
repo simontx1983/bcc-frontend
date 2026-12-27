@@ -12,13 +12,17 @@
  * load is now the house Skeleton (busy, with a screen-reader line), a
  * signed-out visitor gets a link to sign in and come back to this thread,
  * and the heading says "Loading…" only while something is loading.
+ *
+ * Each name in the heading goes to that person's profile, except the
+ * viewer's own (project owner, 2026-12-27). It is the only way there from a
+ * conversation nobody else has written in yet.
  */
 
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { MessageComposer } from "@/components/messages/MessageComposer";
@@ -30,8 +34,9 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
-import type { BccApiError, ConversationThreadResponse } from "@/lib/api/types";
+import type { BccApiError, ConversationDetail, ConversationThreadResponse, MessageUserMini } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
+import { personRoute } from "@/lib/messages/person-route";
 
 export default function ConversationPage() {
   const params = useParams<{ id: string }>();
@@ -98,11 +103,13 @@ function Conversation() {
           className="bcc-stencil mt-3 text-bcc-text leading-[0.95]"
           style={{ fontSize: "clamp(1.5rem, 4vw, 2.5rem)" }}
         >
-          {data !== undefined
-            ? resolveTitle(data.conversation)
-            : loading
-              ? "Loading…"
-              : "Conversation"}
+          {data !== undefined ? (
+            <Title conversation={data.conversation} viewerId={viewerId} />
+          ) : loading ? (
+            "Loading…"
+          ) : (
+            "Conversation"
+          )}
         </h1>
         {data !== undefined && data.conversation.is_group && (
           <p className="mt-2 bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
@@ -248,16 +255,28 @@ function NotFound() {
   );
 }
 
-function resolveTitle(conversation: { is_group: boolean; peer: { display_name: string; handle: string } | null; participants: { display_name: string; handle: string }[] }): string {
-  if (!conversation.is_group && conversation.peer !== null) {
-    return conversation.peer.display_name !== ""
-      ? conversation.peer.display_name
-      : conversation.peer.handle;
-  }
-  const handles = conversation.participants
-    .map((p) => p.display_name !== "" ? p.display_name : p.handle)
-    .filter((s) => s !== "");
-  return handles.length > 0 ? handles.join(", ") : "Conversation";
+/** The other person's name, or everybody's in a group, with a comma between. */
+function Title({ conversation, viewerId }: { conversation: ConversationDetail; viewerId: number | null }) {
+  const nameOf = (p: MessageUserMini) => (p.display_name !== "" ? p.display_name : p.handle);
+  const people = !conversation.is_group && conversation.peer !== null
+    ? [conversation.peer]
+    : conversation.participants.filter((p) => nameOf(p) !== "");
+  if (people.length === 0) return "Conversation";
+  return people.map((person, index) => {
+    const route = person.id === viewerId ? null : personRoute(person);
+    return (
+      <Fragment key={person.id}>
+        {index > 0 && ", "}
+        {route === null ? nameOf(person) : (
+          // One name alone gets about 44px to tap; the padding of an inline
+          // link moves nothing. Several names can wrap, and would overlap.
+          <Link href={route} className={`hover:underline ${people.length === 1 ? "py-2.5" : ""}`}>
+            {nameOf(person)}
+          </Link>
+        )}
+      </Fragment>
+    );
+  });
 }
 
 function resolveRailTitle({ data }: { data?: ConversationThreadResponse | undefined }): string {
