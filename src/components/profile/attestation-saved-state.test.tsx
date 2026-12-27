@@ -252,6 +252,48 @@ describe("taking a vouch back", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("the page has no vouch any more before the answer is here: the question waits, then closes", async () => {
+    show();
+    press("VOUCHED");
+    let answer!: (error?: Error) => void;
+    server.revoke.mockImplementation(
+      () => new Promise((resolve, reject) => (answer = (error) => (error ? reject(error) : resolve({ id: 41 })))),
+    );
+    const readAgain = () => act(async () => router.refresh());
+    delete mine.vouch;
+
+    press("Remove vouch");
+    await waitFor(() => expect(button("Working…")).toBeDisabled());
+    await readAgain();
+    expect(button("Working…")).toBeDisabled();
+    // A failure still belongs to the question, and trying again has nothing left to do.
+    await act(async () => answer(down()));
+    expect(within(question()).getByRole("alert")).toHaveTextContent("Couldn't update your vouch. Try again.");
+    press("Try again");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    mine.vouch = 41;
+    await readAgain();
+    press("VOUCHED");
+    delete mine.vouch;
+    press("Remove vouch");
+    await waitFor(() => expect(server.revoke).toHaveBeenCalledTimes(2));
+    await readAgain();
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("another vouch stands there meanwhile: yes only closes the question", async () => {
+    show();
+    press("VOUCHED");
+    mine.vouch = 77;
+    await act(async () => router.refresh());
+    press("Remove vouch");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(server.revoke).not.toHaveBeenCalled();
+    expect(button("VOUCHED")).toBeEnabled();
+  });
+
   it.each(["Reach Neutral standing to vouch.", null])(
     "stays possible for a member who may no longer vouch (%s)",
     async (unlock_hint) => {

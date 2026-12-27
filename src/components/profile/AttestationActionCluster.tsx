@@ -187,7 +187,9 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
     targetKind !== undefined && targetId !== undefined && targetId > 0;
 
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [askingRevoke, setAskingRevoke] = useState(false);
+  // The vouch the question is about. Kept by its id: the page can be read
+  // again without that vouch before the answer to its removal is here.
+  const [askedVouchId, setAskedVouchId] = useState<number | null>(null);
   // Its own line, so a Back that fails meanwhile is not shown in the question.
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerState>(INITIAL_PICKER);
@@ -274,7 +276,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
     onSuccess: (_data, attestationId) => {
       if (!inPickerFlow.current) {
         setErrorText(null);
-        if (kindOf(attestationId) === "vouch") closeQuestion();
+        if (attestationId === askedVouchId) closeQuestion();
         refreshPage(kindOf(attestationId) ?? null);
       }
     },
@@ -285,7 +287,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       const kind = kindOf(attestationId);
       const reason = humanizeAttestationError(err, { pageTargetCast: false, kind });
       // A vouch is removed from its question, which stays open and says why.
-      if (kind === "vouch") setRevokeError(reason);
+      if (attestationId === askedVouchId) setRevokeError(reason);
       else setErrorText(reason);
     },
   });
@@ -368,12 +370,12 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const backingId = props.viewerAttestation?.stand_behind?.id ?? null;
 
   const closeQuestion = () => {
-    setAskingRevoke(false);
+    setAskedVouchId(null);
     setRevokeError(null);
   };
   const confirmRevoke = () => {
     // Gone meanwhile (taken back in another tab, and the page read again).
-    if (vouchId === null) return closeQuestion();
+    if (vouchId === null || vouchId !== askedVouchId) return closeQuestion();
     setRevokeError(null);
     revokeMutation.mutate(vouchId);
   };
@@ -383,7 +385,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
     setErrorText(null);
     if (vouchId !== null) {
       // Only asks. Nothing is sent until the question is answered.
-      setAskingRevoke(true);
+      setAskedVouchId(vouchId);
       return;
     }
     castMutation.mutate({
@@ -419,11 +421,11 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   // Backing cast pending = vouch button stays interactive (they
   // are independent kinds); same for revoke. Each tracks its own
   // kind by looking at the mutation variables.
-  const isVouchRevoking =
-    revokeMutation.isPending && vouchId !== null && revokeMutation.variables === vouchId;
+  const isRevoking = (id: number | null) =>
+    id !== null && revokeMutation.isPending && revokeMutation.variables === id;
   const isVouchPending =
     (castMutation.isPending && castMutation.variables?.kind === "vouch") ||
-    isVouchRevoking ||
+    isRevoking(vouchId) ||
     (refreshing && refreshingKind === "vouch");
   const isStandBehindPending =
     (castMutation.isPending &&
@@ -527,7 +529,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         </p>
       )}
 
-      {askingRevoke && (
+      {askedVouchId !== null && (
         <ConfirmDialog
           title={REVOKE_VOUCH_COPY.title}
           body={REVOKE_VOUCH_COPY.body(props.targetName, targetKind === "user_profile" ? "their" : "its")}
@@ -535,7 +537,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
           cancelLabel={REVOKE_VOUCH_COPY.cancel}
           retryLabel={REVOKE_VOUCH_COPY.retry}
           errorMessage={revokeError}
-          pending={isVouchRevoking}
+          pending={isRevoking(askedVouchId)}
           onConfirm={confirmRevoke}
           onCancel={closeQuestion}
         />
