@@ -44,7 +44,7 @@ export const VALIDATOR_INTRODUCTIONS_6: readonly ValidatorIntroductionEntry[] = 
     description: "ANODE.TEAM is helping to test the next version of Jackal. See what else this validator does, how its commission can move and what the record shows.",
     paragraphs: [
       { text: "This validator is helping to try out Jackal's next version. It was one of the first four on the test network that started in December 2026. Another Jackal validator, Orbital Alchemists, set that network up." },
-      { text: "Much of ANODE.TEAM's website is meant for other operators. It has setup guides and ready-made copies of the chain's data for dozens of networks, and its own explorer, where you can look up validators. On Jackal, the commission can't go above 20%, and a rise can't be more than one point a day. The site links to this validator, ending in ymkegk." },
+      { text: "Much of ANODE.TEAM's website is meant for other operators. It has setup guides for dozens of networks, and its own explorer, where you can look up validators. On Jackal, the commission can't go above 20%, and a rise can't be more than one point a day. The site links to this validator, ending in ymkegk." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 13 November 2026. It also shows two stake cuts, each of 0.01%.",
     questions: [
