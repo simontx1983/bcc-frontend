@@ -9,7 +9,8 @@ const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_
 );
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
-const { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS } = await import("@/lib/staking/chain-pages");
+const { STAKING_CHAIN_PAGES, stakingPageAt } = await import("@/lib/staking/chain-pages");
+const { GUIDE_PATHS } = await import("@/lib/education/guides");
 const { META_DESCRIPTION_MAX } = await import("@/lib/seo/meta-description");
 
 const entry = (path: string) => {
@@ -55,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has eighty entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(80);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(80);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(80);
+  it("has ninety-nine entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(99);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(99);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(99);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -67,11 +68,12 @@ describe("the record", () => {
       `Written by Blue Collar Crypto from public records, ${day}. The operator didn't write or check it.`;
     for (const status of ["active", "inactive"]) {
       expect(ENTRIES.map((e) => shown(e.path, status))).toEqual([
-        ...Array<string>(20).fill(on("16 December 2026")),
+        ...Array<string>(19).fill(on("16 December 2026")),
         ...Array<string>(20).fill(on("25 December 2026")),
         ...Array<string | undefined>(20).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string | undefined>(11).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string>(9).fill(on("25 December 2026")),
+        ...Array<string>(20).fill(on("27 December 2026")),
       ]);
     }
   });
@@ -99,7 +101,8 @@ describe("the record", () => {
     expect(JSON.stringify(ENTRIES)).not.toMatch(/[⟨⟩]/u);
     for (const { href } of ENTRIES.flatMap((e) => e.links.flatMap((row) => row.links))) {
       if (href.startsWith("/explore/validators?chain=")) expect(validatorChainLabel(href.split("=")[1] ?? "")).not.toBeNull();
-      else if (href.startsWith("/staking/")) expect(STAKING_CHAIN_SLUGS).toContain(href.slice("/staking/".length));
+      else if (href === "/what-is-staking") expect(GUIDE_PATHS).toContain(href);
+      else if (href.startsWith("/staking/")) expect(stakingPageAt(href.slice("/staking/".length))).not.toBeNull();
       else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }
   });
@@ -196,7 +199,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on nineteen pages only, and never in the replacement text", () => {
+  it("says something about the record on twenty-five pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -218,6 +221,12 @@ describe("what depends on a figure", () => {
       "Sikka",
       "POSTHUMAN",
       "HighStakes.ch",
+      "Informal Systems",
+      "Solva (CryptoCrew)",
+      "staking.cafe",
+      "Mad Scientists",
+      "Praetor App",
+      "Cerebro",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
