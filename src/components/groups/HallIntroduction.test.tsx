@@ -17,16 +17,21 @@ vi.mock("@/components/groups/GroupFeedSection", () => ({ GroupFeedSection: () =>
 vi.mock("@/components/groups/GroupMembershipAdmin", () => ({ GroupMembershipAdmin: () => null }));
 vi.mock("@/components/groups/GroupMembersStrip", () => ({ GroupMembersStrip: () => null }));
 vi.mock("@/components/groups/GroupMembershipStrip", () => ({ GroupMembershipStrip: () => null }));
-// The open tab only, as the real strip draws it.
+// The open tab, as the real strip draws it. A press on About shows its panel
+// before the new address has loaded: `h.pressed` stands for that moment.
+const h = vi.hoisted(() => ({ pressed: false }));
 vi.mock("@/components/groups/GroupTabs", () => ({
   GroupTabs: ({ initialTab, streamPanel, aboutPanel }: { initialTab: GroupTabKey; streamPanel: ReactNode; aboutPanel: ReactNode }) => (
-    <div data-testid="tabs">{initialTab === "about" ? aboutPanel : initialTab === "stream" ? streamPanel : null}</div>
+    <div data-testid="tabs">{h.pressed || initialTab === "about" ? aboutPanel : initialTab === "stream" ? streamPanel : null}</div>
   ),
 }));
 
 const { GroupDetailShell } = await import("@/components/groups/GroupDetailShell");
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  h.pressed = false;
+});
 
 const AKASH = HALL_INTRODUCTIONS.find((e) => e.name === "Akash Hall")!;
 const SENTENCE = "The open community for everyone on Akash.";
@@ -111,6 +116,22 @@ describe("a Hall's introduction", () => {
     rerender(page(member));
     expect(boxes()).toHaveLength(0);
     rerender(page(member, "about"));
+    expect(inTabs()).toHaveLength(1);
+  });
+
+  it("is on the page once in the moment a visitor has pressed About, and a member has it there at once", () => {
+    h.pressed = true;
+    render(page({}));
+    expect(boxes()).toHaveLength(1);
+    expect(inTabs()).toHaveLength(0);
+    cleanup();
+    render(page(member));
+    expect(boxes()).toHaveLength(1);
+    expect(inTabs()).toHaveLength(1);
+  });
+
+  it("is on the About tab of a Hall without a chain block too", () => {
+    render(<GroupDetailShell group={shown(member)} initialTab="about" />);
     expect(inTabs()).toHaveLength(1);
   });
 

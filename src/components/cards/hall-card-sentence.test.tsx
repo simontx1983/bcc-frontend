@@ -1,4 +1,4 @@
-/** A chain Hall's card, drawn by CardFactory as every list draws it, says one plain sentence. */
+/** CardFactory draws every list's cards: a chain Hall's says one plain sentence, an NFT collection's its own name. */
 
 import { cleanup, render } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
@@ -40,6 +40,14 @@ function hallCard(chainName: string, chain: string, bio = generated(chainName)):
     },
   } as unknown as Card;
 }
+/** The card of an NFT collection's community, as the server sends it. */
+function collectionCard(): Card {
+  const hall = hallCard("Sample Apes", "cosmos");
+  return {
+    ...hall, name: "Holders: Sample Apes", handle: "holders-sample-apes", kicker: "HOLDER GROUP", bio: "On-chain verified holders of Sample Apes. Auto-managed.",
+    community_dossier: { ...hall.community_dossier, type: "nft" },
+  } as unknown as Card;
+}
 const text = (card: Card) => render(<CardFactory card={card} />).container.textContent ?? "";
 
 describe("a chain Hall's card", () => {
@@ -51,6 +59,12 @@ describe("a chain Hall's card", () => {
 
   it("keeps a description someone wrote", () => {
     expect(text(hallCard("Akash", "akash", "Ask us about deployments."))).toContain("Ask us about deployments.");
+  });
+
+  it("an NFT collection's card keeps its own step: the collection's name, and nothing generated", () => {
+    const shown = text(collectionCard());
+    expect(shown).toContain("Sample Apes");
+    expect(shown).not.toMatch(/Holders:|HOLDER GROUP|Auto-managed|open community for/);
   });
 
   it("keeps what it has when the chain is switched off", () => {
