@@ -60,7 +60,9 @@ vi.mock("@/components/layout/FileRail", () => ({
 }));
 vi.mock("@/components/common/ShareButton", () => ({ ShareButton: () => <button type="button">Share</button> }));
 vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: () => <button type="button">Watch</button> }));
-vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: stub("attestation-cluster") }));
+vi.mock("@/components/profile/AttestationActionCluster", () => ({
+  AttestationActionCluster: (p: { targetName: string }) => <div data-testid="attestation-cluster" data-name={p.targetName} />,
+}));
 vi.mock("@/components/messages/MessageValidatorButton", async (original) => ({
   ...(await original<object>()),
   MessageValidatorButton: stub("message-validator"),
@@ -322,7 +324,8 @@ describe("2b. the menu beside the name (project owner, 2026-12-26)", () => {
     renderPage(card({ messaging: OPERATOR, ...may({ can_message: ALLOW }) }));
     expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toContainElement(dots());
     expect(within(row()).getByRole("button", { name: "Watch" })).toBeInTheDocument();
-    expect(within(row()).getByTestId("attestation-cluster")).toBeInTheDocument();
+    // The page's name, for the question before a vouch is removed.
+    expect(within(row()).getByTestId("attestation-cluster")).toHaveAttribute("data-name", "Anvil Validator");
     expect(within(row()).queryByTestId("message-validator")).toBeNull();
     expect(within(header()).queryByRole("button", { name: "Share" })).toBeNull();
     expect(open()).toEqual(["MESSAGE OPERATOR", "SHARE"]);
@@ -357,7 +360,7 @@ describe("2b. the menu beside the name (project owner, 2026-12-26)", () => {
   });
 
   it.each(["project", "creator"])("a %s page has no messages: only Share", (kind) => {
-    renderPage(card({ card_kind: kind }));
+    renderPage(card({ card_kind: kind, messaging: OPERATOR, ...may({ can_message: ALLOW }) }));
     expect(open()).toEqual(["SHARE"]);
   });
 
