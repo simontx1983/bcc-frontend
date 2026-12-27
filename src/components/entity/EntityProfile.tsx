@@ -5,15 +5,16 @@
  *   FileRail        FLOOR // {KIND} · @handle … FILE NNNN // OPEN
  *   DetailHeader    the card's crest (the claimer's page-image editor, as
  *                   on the hero card it replaces) · kind word · name · @handle ·
- *                   chips (UNCLAIMED) · one row of buttons (Share · Watch ·
- *                   Message · Vouch · Back · Report) · announcements
- *                   (validator pages) · the card's counts
+ *                   chips (UNCLAIMED) · one row of buttons (Watch · Vouch ·
+ *                   Back, with Message and Share in the menu beside the
+ *                   name; both in the row for whoever is offered no vouch) ·
+ *                   announcements (validator pages) · the card's counts
  *   ClaimCallout    unclaimed pages only, full width above the tabs, so a
  *                   claimer finds it on a phone without scrolling the feed
  *   DetailBody      EntityTabs beside the side column:
  *                     Standing (the trust panel) · About · Facts ·
  *                     the page's own blocks (`side`, e.g. a validator's
- *                     team) · Act on this page (endorse, dispute; not on a never-claimed validator)
+ *                     team) · Act on this page (the owner's dispute)
  *
  * The trading card is not in the header (option B); it stays on every list.
  * Delegators and the creator's Gallery are tabs. Tab order and the default
@@ -48,7 +49,6 @@ import { claimabilityOf } from "@/components/claim/claimability";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, HEADER_PHONE_LINES, SideBlock } from "@/components/detail/DetailLayout";
 import { HeaderMoreMenu, type HeaderMenuItem } from "@/components/detail/HeaderMoreMenu";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
-import { EndorseButton } from "@/components/endorse/EndorseButton";
 import { AnnouncementsSection } from "@/components/announcements/AnnouncementsSection";
 import {
   delegatorGroupHasContent,
@@ -216,9 +216,8 @@ export function EntityProfile({
   // `can_vouch.reason_code === "unclaimed"`). Vouch, Back and Report are
   // not offered on any surface of such a page.
   const ownerless      = isOwnerlessValidator(card);
-  // The owner-only vote-dispute gate: the sole dispute entry point. A page
-  // nobody owns never has it, so for a never-claimed validator the "Act on
-  // this page" block below would hold nothing once Vouch is withheld.
+  // The owner-only vote-dispute gate: the sole dispute entry point, and all
+  // the "Act on this page" block holds.
   const canDispute     = isAllowed(card.permissions, "can_open_dispute");
   const warning        = standingWarning(card);
   // PR C1: the owner's public verification label (server copy). Null when
@@ -314,6 +313,7 @@ export function EntityProfile({
               <AttestationActionCluster
                 targetKind={targetKind}
                 targetId={card.id}
+                targetName={card.name}
                 canVouch={card.permissions.can_vouch}
                 canStandBehind={card.permissions.can_stand_behind}
                 viewerAttestation={card.viewer_attestation}
@@ -527,26 +527,12 @@ export function EntityProfile({
             {/* Below the page's own facts, not first: the same words are on thousands of pages. */}
             <ValidatorSummaryBlock card={card} />
             {side}
-            {/* A never-claimed validator has no operator, so Vouch is not
-                offered anywhere on its page (the header cluster and the card
-                already say so). The block goes with it unless something is
-                left to act on: no empty titled box. */}
-            {(!ownerless || canDispute) && (
+            {/* Vouch is in the header only (project owner, 2026-12-27), so
+                the block is there just for the owner's dispute: no empty
+                titled box. */}
+            {canDispute && (
               <SideBlock title="Act on this page">
-                <div className="flex flex-col gap-3 pt-1">
-                  {/* One item, so the note stays under its button. */}
-                  {!ownerless && (
-                    <div>
-                      <EndorseButton
-                        pageId={card.id}
-                        pageName={card.name}
-                        canEndorse={isAllowed(card.permissions, "can_endorse")}
-                        unlockHint={card.endorse_unlock_hint}
-                        hasEndorsed={card.viewer_has_endorsed}
-                        viewerAuthed={viewerAuthed}
-                      />
-                    </div>
-                  )}
+                <div className="pt-1">
                   <DisputeCallout
                     pageId={card.id}
                     pageName={card.name}

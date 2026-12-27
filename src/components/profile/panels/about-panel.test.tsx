@@ -18,8 +18,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MemberProfile, MemberProfileSections } from "@/lib/api/types";
 
+/** Cards with nothing of their own to show. */
+const nothingIn = new Set<string>();
 function stub(testId: string) {
   return function Stub({ aside }: { aside?: ReactNode }) {
+    if (nothingIn.has(testId)) return null;
     return <section data-testid={testId}>{aside}</section>;
   };
 }
@@ -43,7 +46,10 @@ vi.mock("@/components/profile/about/HiddenFromProfileMarker", () => ({
 
 const { AboutPanel } = await import("./AboutPanel");
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  nothingIn.clear();
+});
 
 const ALL = [
   "about-card-bio",
@@ -114,6 +120,19 @@ describe("the About tab: SHOW ON PROFILE", () => {
   it("nothing written and nobody's review: no card for either", () => {
     const { container } = show({ ...profile(), counts: { blog_posts_written: 0, reviews_received: 0 } });
     expect(rendered(container)).toEqual(ALL.slice(0, 4));
+  });
+
+  it("no card at all: the tab says so, once every card has settled on nothing", () => {
+    for (const id of ALL) nothingIn.add(id);
+    const { getByText, rerender } = show(profile());
+    const line = getByText("Nothing to show here yet.");
+    // Shown by the style sheet while the element before it is empty (jsdom loads no styles).
+    expect(line).toHaveClass("hidden", "peer-empty:block");
+    expect(line.previousElementSibling).toHaveClass("peer");
+    expect(line.previousElementSibling?.matches(":empty")).toBe(true);
+    nothingIn.delete("about-card-reviews");
+    rerender(<AboutPanel profile={{ ...profile() } as unknown as MemberProfile} isOwner={false} />);
+    expect(line.previousElementSibling?.matches(":empty")).toBe(false);
   });
 
   it("the halls flag hides GROUPS only: Halls stay, as the server keeps them", () => {

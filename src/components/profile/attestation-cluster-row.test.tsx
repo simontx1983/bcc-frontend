@@ -1,13 +1,9 @@
 /**
- * The Vouch / Back / Report cluster in the header's one row of buttons
- * (project owner, 2026-12-17): the three are the same size and lettering as
- * Share, Watch and Message, in reading order VOUCH → BACK → REPORT, and what
- * explains them comes after them, for the row to put underneath. REPORT
- * stays the quieter action by tone (§J trust-not-adversarial weighting).
- *
- * It was a grid of three columns of its own, each with its note under its
- * button, beside differently sized buttons. Entity and member pages render
- * the same cluster; on a member page REPORT is in the menu beside the name.
+ * The Vouch / Back cluster in the header's one row of buttons (project
+ * owner, 2026-12-17): both are the same size and lettering as Watch beside
+ * them, in reading order VOUCH → BACK, and what explains them comes after
+ * them, for the row to put underneath. Entity and member pages render the
+ * same cluster.
  */
 
 import { cleanup, render, screen } from "@testing-library/react";
@@ -29,7 +25,7 @@ afterEach(cleanup);
 const allow = { allowed: true, unlock_hint: null };
 const locked = (unlock_hint: string) => ({ allowed: false, unlock_hint });
 
-const group = () => screen.getByRole("region", { name: "Vouch, back and report" });
+const group = () => screen.getByRole("region", { name: "Vouch and back" });
 const names = () => screen.getAllByRole("button").map((b) => b.textContent);
 
 describe("AttestationActionCluster in the header's row", () => {
@@ -40,12 +36,12 @@ describe("AttestationActionCluster in the header's row", () => {
         targetId={7}
         canVouch={allow}
         canStandBehind={allow}
-        canReport={allow}
+        targetName="Anvil"
       />,
     );
     expect(group().className).toBe("contents");
-    expect(names()).toEqual(["VOUCH", "BACK", "REPORT"]);
-    expect([...group().children].map((el) => el.tagName)).toEqual(["BUTTON", "BUTTON", "BUTTON", "P", "P"]);
+    expect(names()).toEqual(["VOUCH", "BACK"]);
+    expect([...group().children].map((el) => el.tagName)).toEqual(["BUTTON", "BUTTON", "P", "P"]);
   });
 
   it("every button is the roles' one size, usable or locked", () => {
@@ -55,7 +51,7 @@ describe("AttestationActionCluster in the header's row", () => {
         targetId={7}
         canVouch={allow}
         canStandBehind={locked("Reach Trusted to back a page.")}
-        canReport={allow}
+        targetName="Anvil"
       />,
     );
     for (const button of screen.getAllByRole("button")) {
@@ -72,7 +68,7 @@ describe("AttestationActionCluster in the header's row", () => {
         targetId={7}
         canVouch={allow}
         canStandBehind={locked("Reach Trusted to back a page.")}
-        canReport={allow}
+        targetName="Anvil"
       />,
     );
     expect(screen.getByRole("button", { name: "VOUCH" })).toHaveAccessibleDescription("Trust signal. Not a like.");
@@ -88,7 +84,7 @@ describe("AttestationActionCluster in the header's row", () => {
         targetId={7}
         canVouch={locked(hint)}
         canStandBehind={locked(hint)}
-        canReport={allow}
+        targetName="Anvil"
       />,
     );
     expect(screen.getAllByText(hint)).toHaveLength(1);
@@ -96,13 +92,8 @@ describe("AttestationActionCluster in the header's row", () => {
     expect(screen.getByRole("button", { name: "BACK" })).toHaveAccessibleDescription(hint);
   });
 
-  it("BACK without VOUCH, and REPORT alone: only what is offered, nothing in its place", () => {
-    render(
-      <AttestationActionCluster targetKind="validator_card" targetId={7} canStandBehind={allow} canReport={allow} />,
-    );
-    expect(names()).toEqual(["BACK", "REPORT"]);
-    cleanup();
-    render(<AttestationActionCluster targetKind="validator_card" targetId={7} canReport={allow} />);
-    expect(names()).toEqual(["REPORT"]);
+  it("BACK without VOUCH: only what is offered, nothing in its place", () => {
+    render(<AttestationActionCluster targetKind="validator_card" targetId={7} targetName="Anvil" canStandBehind={allow} />);
+    expect(names()).toEqual(["BACK"]);
   });
 });

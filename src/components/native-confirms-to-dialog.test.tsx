@@ -2,7 +2,7 @@
  * The three confirms that were the browser's `window.confirm` now ask in the
  * app's own ConfirmDialog:
  *
- *   - REMOVE VOUCH            (EndorseButton)
+ *   - VOUCHED, pressed again  (AttestationActionCluster)
  *   - REMOVE YOUR REVIEW      (ReviewCallout)
  *   - Request review → on a finding (FindingsSection)
  *
@@ -25,24 +25,22 @@ import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { removeComments } from "@/app/source-comments.testing";
-import { BccApiError, type RankFinding } from "@/lib/api/types";
+import { BccApiError, type RankFinding, type ViewerAttestation } from "@/lib/api/types";
 
 /** A call to the browser's own prompts: `window.confirm(`, a bare `confirm(`, or alert / prompt. */
 const NATIVE_PROMPT = /\b(?:window\s*\.\s*)?(?:confirm|alert|prompt)\s*\(|\bwindow\s*\.\s*(?:confirm|alert|prompt)\b/;
 
 const api = vi.hoisted(() => ({
-  revokeEndorsement: vi.fn(),
-  endorsePage: vi.fn(),
+  revokeAttestation: vi.fn(),
   removeReview: vi.fn(),
   requestFindingAppeal: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
-vi.mock("@/lib/api/endorse-endpoints", async (importOriginal) => ({
+vi.mock("@/lib/api/attestations-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  revokeEndorsement: api.revokeEndorsement,
-  endorsePage: api.endorsePage,
+  revokeAttestation: api.revokeAttestation,
 }));
 vi.mock("@/lib/api/posts-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -71,9 +69,10 @@ vi.mock("@/components/composer/Composer", () => ({ Composer: () => null }));
 // when CI (or a full local run) has every core busy.
 configure({ asyncUtilTimeout: 4000 });
 
-import { EndorseButton, REVOKE_VOUCH_COPY } from "@/components/endorse/EndorseButton";
+import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
 import { FindingsSection, REQUEST_REVIEW_COPY } from "@/components/profile/FindingsSection";
 import { REMOVE_REVIEW_COPY, ReviewCallout } from "@/components/review/ReviewCallout";
+import { REVOKE_VOUCH_COPY } from "@/lib/copy/trust-layer";
 
 beforeAll(() => {
   // The Dialog reads reduced motion.
@@ -111,21 +110,27 @@ const noDialog = () => expect(screen.queryByRole("dialog")).toBeNull();
 const serverDown = () => new BccApiError("bcc_unavailable", "raw server prose", 503, null);
 
 // ─────────────────────────────────────────────────────────────────────────
-// REMOVE VOUCH
+// VOUCHED, pressed again
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("REMOVE VOUCH confirms in the app's dialog", () => {
+describe("removing a vouch confirms in the app's dialog", () => {
   const vouch = () => (
-    <EndorseButton pageId={7} pageName="Example Validator" canEndorse hasEndorsed unlockHint={null} viewerAuthed />
+    <AttestationActionCluster
+      targetKind="validator_card"
+      targetId={7}
+      targetName="Example Validator"
+      canVouch={{ allowed: true, unlock_hint: null }}
+      viewerAttestation={{ vouch: { id: 31 }, stand_behind: null } as unknown as ViewerAttestation}
+    />
   );
-  const open = () => fireEvent.click(button("REMOVE VOUCH"));
-  const body = REVOKE_VOUCH_COPY.body("Example Validator");
+  const open = () => fireEvent.click(button("VOUCHED"));
+  const body = REVOKE_VOUCH_COPY.body("Example Validator", "its");
 
   it("opens the dialog and sends nothing yet", () => {
     render(wrap(vouch()));
     open();
     expect(dialog(REVOKE_VOUCH_COPY.title)).toHaveTextContent(body);
-    expect(api.revokeEndorsement).not.toHaveBeenCalled();
+    expect(api.revokeAttestation).not.toHaveBeenCalled();
   });
 
   it("Keep vouch and Escape close it and send nothing", async () => {
@@ -136,24 +141,24 @@ describe("REMOVE VOUCH confirms in the app's dialog", () => {
     open();
     fireEvent.keyDown(dialog(REVOKE_VOUCH_COPY.title), { key: "Escape" });
     await waitFor(noDialog);
-    expect(api.revokeEndorsement).not.toHaveBeenCalled();
+    expect(api.revokeAttestation).not.toHaveBeenCalled();
   });
 
   it("Remove vouch sends once (even on a double click), closes and refreshes", async () => {
-    api.revokeEndorsement.mockResolvedValue({ ok: true });
+    api.revokeAttestation.mockResolvedValue({ ok: true });
     render(wrap(vouch()));
     open();
     const confirm = within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-    expect(api.revokeEndorsement).toHaveBeenCalledTimes(1);
-    expect(api.revokeEndorsement).toHaveBeenCalledWith({ page_id: 7, context: "general" });
+    expect(api.revokeAttestation).toHaveBeenCalledTimes(1);
+    expect(api.revokeAttestation).toHaveBeenCalledWith(31);
     await waitFor(noDialog);
   });
 
   it("a failure shows inside the dialog, which stays open with the retry label; nothing repeats behind it", async () => {
-    api.revokeEndorsement.mockRejectedValue(serverDown());
+    api.revokeAttestation.mockRejectedValue(serverDown());
     render(wrap(vouch()));
     open();
     fireEvent.click(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm }));
@@ -168,7 +173,7 @@ describe("REMOVE VOUCH confirms in the app's dialog", () => {
   });
 
   it("after a failure, Keep vouch closes it and the inline line is the one place the reason shows", async () => {
-    api.revokeEndorsement.mockRejectedValue(serverDown());
+    api.revokeAttestation.mockRejectedValue(serverDown());
     render(wrap(vouch()));
     open();
     fireEvent.click(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm }));
@@ -375,8 +380,11 @@ describe("no browser confirm / alert / prompt under src (comments aside)", () =>
 describe("the dialogs' approved wording", () => {
   it("vouch", () => {
     expect(REVOKE_VOUCH_COPY.title).toBe("Remove your vouch?");
-    expect(REVOKE_VOUCH_COPY.body("{page}")).toBe(
+    expect(REVOKE_VOUCH_COPY.body("{page}", "its")).toBe(
       "Your vouch for {page} will be removed and will stop counting toward its trust.",
+    );
+    expect(REVOKE_VOUCH_COPY.body("{member}", "their")).toBe(
+      "Your vouch for {member} will be removed and will stop counting toward their trust.",
     );
     expect([REVOKE_VOUCH_COPY.cancel, REVOKE_VOUCH_COPY.confirm, REVOKE_VOUCH_COPY.retry]).toEqual([
       "Keep vouch",

@@ -41,6 +41,9 @@ import { resolveProfileSections, type SectionPrefKey } from "@/lib/profile/profi
  * decision 2026-11-12) both cover only reviews the member WROTE. So neither
  * gates this card and it has no marker. It is left out when the count is
  * absent (an older backend) or zero.
+ *
+ * With no card at all the tab says so. Each card decides for itself, two of
+ * them only once their read is in, so the line looks at the result.
  */
 export function AboutPanel({ profile, isOwner }: { profile: MemberProfile; isOwner: boolean }) {
   const blogTotal = profile.counts.blog_posts_written;
@@ -48,19 +51,24 @@ export function AboutPanel({ profile, isOwner }: { profile: MemberProfile; isOwn
   const sections = resolveProfileSections(profile);
   const marker = (keys: SectionPrefKey[]) => (isOwner ? <HiddenFromProfileMarker prefKeys={keys} /> : undefined);
   return (
-    <div className="flex max-w-[640px] flex-col gap-4">
-      {(isOwner || sections.about) && <AboutBioCard profile={profile} aside={marker(["show_about_on_profile"])} />}
-      {(isOwner || sections.verifications) && (
-        <AboutVerificationsCard profile={profile} aside={marker(["show_verifications_on_profile"])} />
-      )}
-      <AboutHallsCard profile={profile} />
-      {(isOwner || sections.halls) && <AboutGroupsCard profile={profile} aside={marker(["show_groups_on_profile"])} />}
-      {(isOwner || sections.blogs) && blogTotal > 0 && (
-        <AboutBlogsCard handle={profile.handle} total={blogTotal} aside={marker(["show_blogs_on_profile"])} />
-      )}
-      {reviewTotal !== undefined && reviewTotal > 0 && (
-        <AboutReviewsCard handle={profile.handle} userId={profile.user_id} total={reviewTotal} />
-      )}
-    </div>
+    <>
+      <div className="peer flex max-w-[640px] flex-col gap-4">
+        {(isOwner || sections.about) && <AboutBioCard profile={profile} aside={marker(["show_about_on_profile"])} />}
+        {(isOwner || sections.verifications) && (
+          <AboutVerificationsCard profile={profile} aside={marker(["show_verifications_on_profile"])} />
+        )}
+        <AboutHallsCard profile={profile} />
+        {(isOwner || sections.halls) && <AboutGroupsCard profile={profile} aside={marker(["show_groups_on_profile"])} />}
+        {(isOwner || sections.blogs) && blogTotal > 0 && (
+          <AboutBlogsCard handle={profile.handle} total={blogTotal} aside={marker(["show_blogs_on_profile"])} />
+        )}
+        {reviewTotal !== undefined && reviewTotal > 0 && (
+          <AboutReviewsCard handle={profile.handle} userId={profile.user_id} total={reviewTotal} />
+        )}
+      </div>
+      <p className="hidden py-8 text-center font-serif text-bcc-text-secondary peer-empty:block">
+        Nothing to show here yet.
+      </p>
+    </>
   );
 }

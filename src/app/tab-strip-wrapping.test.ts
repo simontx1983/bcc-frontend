@@ -160,13 +160,8 @@ describe("every scrolling tab strip also wraps", () => {
     }
   });
 
-  it("the two that were already correct still are", () => {
-    for (const f of [
-      "src/components/entity/EntityTabs.tsx",
-      "src/components/groups/GroupTabs.tsx",
-    ]) {
-      expect(read(f)).toMatch(/sm:flex-wrap/);
-    }
+  it("the one that was already correct still is", () => {
+    expect(read("src/components/groups/GroupTabs.tsx")).toMatch(/sm:flex-wrap/);
   });
 
   it("the mobile swipe is preserved — wrapping did not replace scrolling", () => {
@@ -274,14 +269,13 @@ describe("every scrolling navigation strip has a rail", () => {
     ).toHaveLength(0);
   });
 
-  it("names the five wired strips explicitly", () => {
+  it("names the four wired strips explicitly", () => {
     // The generic rule above would pass if a file stopped scrolling; this
     // pins the actual coverage so a silent regression is visible.
     for (const f of [
       "src/components/profile/SubTabNav.tsx",
       "src/components/watching/WatchingTabs.tsx",
       "src/components/search/SearchResultsPage.tsx",
-      "src/components/entity/EntityTabs.tsx",
       "src/components/groups/GroupTabs.tsx",
     ]) {
       expect(read(f), `${f} lost its TabRail`).toContain("<TabRail");
@@ -300,6 +294,8 @@ describe("every scrolling navigation strip has a rail", () => {
       "src/components/profile/panels/PhotosPanel.tsx",
       // Since About joined it (project owner, 2026-12-26): two lines on a phone.
       "src/components/profile/ProfileTabs.tsx",
+      // The same, on validator, project and creator pages (2026-12-27).
+      "src/components/entity/EntityTabs.tsx",
     ]) {
       const src = read(f);
       const classes = tablistClassNames(src);

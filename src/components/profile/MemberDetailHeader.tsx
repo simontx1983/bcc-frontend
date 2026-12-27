@@ -110,7 +110,7 @@ export function MemberDetailHeader({
         isOwner ? (
           <OwnerActions handle={profile.handle} />
         ) : visiting ? (
-          <VisitorActions profile={profile} />
+          <VisitorActions profile={profile} name={name} />
         ) : (
           <SignedOutProfileActions handle={profile.handle} />
         )
@@ -163,7 +163,7 @@ function OwnerActions({ handle }: { handle: string }) {
 }
 
 /** A signed-in visitor's buttons. The other actions are in the menu beside the name. */
-function VisitorActions({ profile }: { profile: MemberProfile }) {
+function VisitorActions({ profile, name }: { profile: MemberProfile; name: string }) {
   return (
     <div className={HEADER_PHONE_LINES}>
       {/* Its "button" look is the button roles, 44px tall like its neighbours. */}
@@ -176,6 +176,7 @@ function VisitorActions({ profile }: { profile: MemberProfile }) {
       <AttestationActionCluster
         targetKind="user_profile"
         targetId={profile.user_id}
+        targetName={name}
         canVouch={profile.permissions.can_vouch}
         canStandBehind={profile.permissions.can_stand_behind}
         viewerAttestation={profile.viewer_attestation}

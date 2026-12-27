@@ -61,9 +61,11 @@ vi.mock("@/components/layout/FileRail", () => ({
 vi.mock("@/components/common/ShareButton", () => ({ ShareButton: () => <button type="button">Share</button> }));
 vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: () => <button type="button">Watch</button> }));
 vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: stub("attestation-cluster") }));
-vi.mock("@/components/messages/MessageValidatorButton", () => ({ MessageValidatorButton: stub("message-validator") }));
+vi.mock("@/components/messages/MessageValidatorButton", async (original) => ({
+  ...(await original<object>()),
+  MessageValidatorButton: stub("message-validator"),
+}));
 vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: stub("standing") }));
-vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("review-callout") }));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: stub("claim") }));
@@ -159,7 +161,7 @@ function card(overrides: Record<string, unknown> = {}): Card {
   } as unknown as Card;
 }
 
-function renderPage(c: Card, extra: { galleryPanel?: ReactNode; side?: ReactNode } = {}) {
+function renderPage(c: Card, extra: { galleryPanel?: ReactNode; side?: ReactNode; viewerAuthed?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -213,7 +215,7 @@ describe("2. the header", () => {
     expect(container.textContent).not.toMatch(/%[0-9a-f]{2}/i);
   });
 
-  it("kind word, Watch / Vouch / Message, Share; no chain chip on a real page card", () => {
+  it("kind word, Watch, the Vouch cluster, the dots; no chain chip on a real page card", () => {
     renderPage(card({ chains: null, claim_target: null }));
     const header = screen.getByRole("banner");
     expect(within(header).getByRole("heading", { level: 1, name: "Anvil Validator" })).toBeInTheDocument();
@@ -222,13 +224,12 @@ describe("2. the header", () => {
     expect(within(header).queryByText(/trusted|cosmos/i)).toBeNull();
     expect(within(header).getByRole("button", { name: "Watch" })).toBeInTheDocument();
     expect(within(header).getByTestId("attestation-cluster")).toBeInTheDocument();
-    expect(within(header).getByTestId("message-validator")).toBeInTheDocument();
-    expect(within(header).getByRole("button", { name: "Share" })).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "More actions" })).toBeInTheDocument();
     expect(within(header).queryByText("Unclaimed")).toBeNull();
   });
 
-  it("Watch, Message and the Vouch cluster share the header's one row, in that order", () => {
-    renderPage(card());
+  it("signed out, Watch, Message and the Vouch cluster share the header's one row, in that order", () => {
+    renderPage(card(), { viewerAuthed: false });
     const header = screen.getByRole("banner");
     const watch = within(header).getByRole("button", { name: "Watch" });
     const message = within(header).getByTestId("message-validator");
@@ -237,7 +238,7 @@ describe("2. the header", () => {
     expect(message.compareDocumentPosition(cluster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const row = watch.closest("[data-header-actions]");
     expect(row).not.toBeNull();
-    for (const item of [watch, message, cluster]) expect(item.parentElement).toBe(row);
+    for (const item of [watch, message, cluster]) expect(item.closest("[data-header-actions]")).toBe(row);
   });
 
   it("the card's four counts, two across on a phone", () => {
@@ -304,26 +305,92 @@ describe("3. the claim callout", () => {
   });
 });
 
+describe("2b. the menu beside the name (project owner, 2026-12-26)", () => {
+  const HIDDEN = { allowed: false, unlock_hint: null, reason_code: null };
+  const LOCKED = { allowed: false, unlock_hint: "Reach Neutral standing to vouch.", reason_code: "tier" };
+  const OPERATOR = { destination: "operator", operator: null };
+  const may = (permissions: Record<string, unknown>) => ({ permissions: { ...card().permissions, ...permissions } });
+  const header = () => screen.getByRole("banner");
+  const dots = () => within(header()).queryByRole("button", { name: "More actions" });
+  const row = () => header().querySelector("[data-header-actions]") as HTMLElement;
+  const open = () => {
+    fireEvent.click(dots()!);
+    return screen.getAllByRole("menuitem").map((item) => item.textContent);
+  };
+
+  it("a visitor who can vouch: Watch and the cluster in the row, Message and Share in the menu", () => {
+    renderPage(card({ messaging: OPERATOR, ...may({ can_message: ALLOW }) }));
+    expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toContainElement(dots());
+    expect(within(row()).getByRole("button", { name: "Watch" })).toBeInTheDocument();
+    expect(within(row()).getByTestId("attestation-cluster")).toBeInTheDocument();
+    expect(within(row()).queryByTestId("message-validator")).toBeNull();
+    expect(within(header()).queryByRole("button", { name: "Share" })).toBeNull();
+    expect(open()).toEqual(["MESSAGE OPERATOR", "SHARE"]);
+    expect(screen.getByRole("menuitem", { name: "MESSAGE OPERATOR" })).toHaveAttribute(
+      "href",
+      "/messages/new?to_page=77&to_kind=validator",
+    );
+  });
+
+  it("the same with a locked Vouch, which is still shown", () => {
+    renderPage(card(may({ can_vouch: LOCKED, can_stand_behind: LOCKED })));
+    expect(dots()).toBeInTheDocument();
+  });
+
+  it("a message that can't be sent says why in the menu; one that is not offered is not there", () => {
+    const off = { allowed: false, unlock_hint: "Turn messages on in Settings.", reason_code: "sender_chat_disabled" };
+    renderPage(card({ messaging: OPERATOR, ...may({ can_message: off }) }));
+    expect(open()).toHaveLength(2);
+    const message = screen.getAllByRole("menuitem")[0]!;
+    expect(message).toHaveAttribute("aria-disabled", "true");
+    expect(message).toHaveTextContent("MESSAGE OPERATOR");
+    expect(screen.getByRole("menu")).toHaveTextContent("Turn messages on in Settings.");
+    cleanup();
+
+    renderPage(card({ messaging: { destination: "unavailable", operator: null } }));
+    open();
+    expect(screen.getByRole("menu")).toHaveTextContent("Messaging temporarily unavailable");
+    cleanup();
+
+    renderPage(card({ messaging: OPERATOR, ...may({ can_message: DENY }) }));
+    expect(open()).toEqual(["SHARE"]);
+  });
+
+  it.each(["project", "creator"])("a %s page has no messages: only Share", (kind) => {
+    renderPage(card({ card_kind: kind }));
+    expect(open()).toEqual(["SHARE"]);
+  });
+
+  it.each([
+    ["signed out", {}, false],
+    ["the page's own people", may({ can_vouch: HIDDEN, can_stand_behind: HIDDEN }), true],
+    ["nobody owns the page", { messaging: { destination: "queue", operator: null } }, true],
+  ])("%s: few buttons, so no menu, and Share and Message stay in the row", (_who, overrides, viewerAuthed) => {
+    renderPage(card(overrides), { viewerAuthed });
+    expect(dots()).toBeNull();
+    expect(within(header()).getByRole("button", { name: "Share" })).toBeInTheDocument();
+    expect(within(row()).getByTestId("message-validator")).toBeInTheDocument();
+  });
+});
+
 describe("4. the side column", () => {
-  it("Standing, About, Facts, the page's own blocks, Act on this page", () => {
-    renderPage(card(), { side: <section aria-label="Team">team</section> });
+  it("Standing, About, Facts, the page's own blocks, and the owner's Act on this page", () => {
+    renderPage(card({ permissions: { ...card().permissions, can_open_dispute: { allowed: true, unlock_hint: null } } }), { side: <section aria-label="Team">team</section> });
     const aside = screen.getByRole("complementary");
     const blocks = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(blocks).toEqual(["Standing", "About", "Facts", "Team", "Act on this page"]);
     expect(within(aside).getByTestId("standing")).toBeInTheDocument();
     const act = within(aside).getByRole("region", { name: "Act on this page" });
-    expect(within(act).getByTestId("endorse")).toBeInTheDocument();
     expect(within(act).getByTestId("dispute")).toBeInTheDocument();
   });
 
-  it("a never-claimed validator has no Act on this page block (no Vouch to offer, no empty box)", () => {
-    renderPage(card({ is_claimed: false, messaging: { destination: "queue", operator: null } }), {
+  it("no Act on this page without a dispute to open (Vouch is in the header only)", () => {
+    renderPage(card(), {
       side: <section aria-label="Team">team</section>,
     });
     const aside = screen.getByRole("complementary");
     const blocks = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(blocks).toEqual(["Standing", "About", "Facts", "Team"]);
-    expect(within(aside).queryByTestId("endorse")).toBeNull();
   });
 
   it("Facts: status, commission, rank and delegators; never stake amounts, dates or a chain row", () => {
@@ -339,7 +406,7 @@ describe("4. the side column", () => {
     const blocks = within(screen.getByRole("complementary"))
       .getAllByRole("region")
       .map((r) => r.getAttribute("aria-label"));
-    expect(blocks).toEqual(["Standing", "Act on this page"]);
+    expect(blocks).toEqual(["Standing"]);
   });
 });
 

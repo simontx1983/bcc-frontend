@@ -884,16 +884,15 @@ export interface Card {
    */
   review_target_id?: number;
   /**
-   * §V1.5 — true when the current viewer has already endorsed this
-   * page. Drives EndorseButton's "ENDORSE" → "REMOVE ENDORSEMENT"
-   * CTA swap. Always false for anonymous viewers and for member cards.
+   * §V1.5 — true when the current viewer has already vouched for this
+   * page. AttestationActionCluster falls back on it when
+   * `viewer_attestation` is absent. Always false for anonymous viewers and for member cards.
    */
   viewer_has_endorsed: boolean;
   /**
    * §V1.5 — server-rendered tooltip copy for when can_endorse.allowed
    * is false. Null when allowed. Mirrors the can_endorse.unlock_hint
-   * value so the EndorseButton can render the hover hint without
-   * reaching into the permission object.
+   * value. Nothing reads it since the second Vouch button went.
    */
   endorse_unlock_hint: string | null;
   crest: CardCrest;
