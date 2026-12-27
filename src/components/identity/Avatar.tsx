@@ -109,7 +109,7 @@ interface SizeSpec {
 
 // PeepSo never returns null/"" for a user without a photo — it hands back
 // one of its own placeholder URLs, which we treat as "no avatar set" so
-// our initials monogram renders instead. Two flavors:
+// our initials monogram renders instead. Three flavors:
 //
 //   1. /peepso/avatars-svg/...  — the "name-based" generated avatar (a
 //      flat square with the WP *username's* first letter; seed accounts
@@ -120,11 +120,15 @@ interface SizeSpec {
 //      request — a heavy query source) precisely because we render
 //      initials anyway; this marker keeps that swap visually invisible.
 //
-// Real uploads live under /peepso/users/{id}/...; they match neither
-// marker and render as the image.
+//   3. /assets/images/avatar/group{,-thumb}.png — the same for a group
+//      nobody gave a picture (site search sends it).
+//
+// Real uploads live under /peepso/users/{id}/... and /peepso/groups/{id}/...;
+// they match no marker and render as the image.
 const PEEPSO_PLACEHOLDER_MARKERS = [
   "/peepso/avatars-svg/",
   "/assets/images/avatar/user-",
+  "/assets/images/avatar/group",
 ];
 
 /** Exported so callers that render an avatar outside this component (e.g. a

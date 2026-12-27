@@ -1,6 +1,6 @@
 /**
  * /u/[handle]/articles — the member's full article list ("SEE ALL N
- * ARTICLES" from the About page). Reuses UserBlogList, the read-only list
+ * ARTICLES" from the profile's About tab). Reuses UserBlogList, the read-only list
  * the profile's Articles tab (`?tab=blog`) shows under VIEW. Writing stays
  * on that tab. It was /u/[handle]/blogs until December 2026; the old
  * address forwards here (lib/route-moves).
@@ -31,7 +31,7 @@ export default async function MemberArticlesPage({ params }: PageProps) {
   }
   const { profile } = load;
   const name = presentationName(profile);
-  const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
+  const aboutHref = `/u/${encodeURIComponent(profile.handle)}?tab=about` as Route;
 
   return (
     <div className="mx-auto w-full max-w-[640px] px-4 pb-24 pt-4">

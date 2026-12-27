@@ -1,6 +1,6 @@
 /**
- * The Message link identifies the member by handle, end to end: the link the
- * button renders, the address /messages/new then requests, and the id the
+ * The Message link identifies the member by handle, end to end: the link a
+ * member's page and card render, the address /messages/new then requests, and the id the
  * message is sent to.
  *
  * Only the transport (`bccFetchAsClient`) is a double. useCardEntity and
@@ -42,7 +42,7 @@ vi.mock("@/lib/api/client", async (orig) => ({
 }));
 
 import NewMessagePage from "@/app/(main)/(app)/messages/new/page";
-import { ProfileMessageButton } from "@/components/profile/ProfileMessageButton";
+import { resolveMemberMessageAction } from "@/lib/messages/member-message";
 
 const member = (id: number, handle: string, name: string) => ({
   id, handle, name, card_kind: "member",
@@ -77,21 +77,10 @@ function openPage(search: string) {
   );
 }
 
-/** Render the profile's Message button and return its link's query string. */
+/** The query string of the member's Message link. */
 function messageLinkFor(card: typeof DANA): string {
-  const { unmount } = render(
-    <ProfileMessageButton
-      permissions={{ can_message: { allowed: true } }}
-      recipientId={card.id}
-      recipientHandle={card.handle}
-      recipientName={card.name}
-    />,
-  );
-  const url = new URL(
-    screen.getByRole("link", { name: `Message ${card.name}` }).getAttribute("href") ?? "",
-    "http://localhost",
-  );
-  unmount();
+  const action = resolveMemberMessageAction({ can_message: { allowed: true } }, card.handle);
+  const url = new URL(action.kind === "link" ? action.href : "", "http://localhost");
   expect(url.pathname).toBe("/messages/new");
   return url.search;
 }

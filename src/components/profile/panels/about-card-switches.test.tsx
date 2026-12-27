@@ -7,7 +7,7 @@
  * Projects" (gated by show_groups_on_profile), so an owner who switched it
  * off still showed that card. Nothing pinned titles against prefs.
  *
- *   - The About side is read off the page itself, as its owner sees it: each
+ *   - The About side is read off the tab itself, as its owner sees it: each
  *     card element it renders, the title from rendering that card, and the
  *     pref from the HIDDEN FROM YOUR PROFILE marker it is given.
  *   - The Edit side: each switch, clicked and saved, and the one pref the
@@ -48,10 +48,6 @@ const profile = {
   sections: { about: true, verifications: true, halls: true, operator: true, blogs: true, reviews: true, disputes: true },
 } as unknown as MemberProfile;
 
-vi.mock("@/lib/profile/load-member-subpage", () => ({
-  loadMemberSubpage: async () => ({ kind: "ok", profile, session: { user: { handle: "alice" } }, isOwner: true }),
-  memberSubpageMetadata: async () => ({}),
-}));
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
 }));
@@ -78,7 +74,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => null,
 }));
 
-const { default: MemberAboutPage } = await import("./page");
+const { AboutPanel } = await import("./AboutPanel");
 const { AboutBioCard, AboutGroupsCard, AboutHallsCard, AboutVerificationsCard } = await import(
   "@/components/profile/about/AboutSections"
 );
@@ -107,9 +103,10 @@ function withClient(node: ReactNode) {
   return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
 
-/** Every About card the page renders for its owner: its title, and the pref its HIDDEN marker reads (null: none). */
-async function aboutCards(): Promise<Array<{ title: string; pref: string | null }>> {
-  const tree = await MemberAboutPage({ params: Promise.resolve({ handle: "alice" }) });
+/** Every About card the tab renders for its owner: its title, and the pref its HIDDEN marker reads (null: none). */
+function aboutCards(): Array<{ title: string; pref: string | null }> {
+  // No hooks of its own, so the elements it returns can be read directly.
+  const tree = AboutPanel({ profile, isOwner: true });
   const cards: ReactElement<{ aside?: ReactNode }>[] = [];
   const walk = (n: unknown): void => {
     if (Array.isArray(n)) {
@@ -185,10 +182,10 @@ async function editSwitches(): Promise<Array<{ title: string; pref: string }>> {
 
 describe("About card titles and the switches that hide them", () => {
   it("an About card's title leads to the Edit switch that hides it, and nothing else shares a gated card's title", async () => {
-    const about = await aboutCards();
+    const about = aboutCards();
     const edit = await editSwitches();
 
-    // The page as its owner sees it (a typed backend).
+    // The tab as its owner sees it (a typed backend).
     expect(about).toEqual([
       { title: "About", pref: "show_about_on_profile" },
       { title: "Verifications", pref: "show_verifications_on_profile" },

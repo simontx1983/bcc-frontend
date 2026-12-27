@@ -10,7 +10,8 @@
  * adds what only Halls have:
  *   - HallMembershipControls (set / clear primary) in the actions slot,
  *     in place of the plain join strip;
- *   - the chain identity block inside the About tab;
+ *   - the chain identity block inside the About tab, and under it the line
+ *     that says who runs the Hall;
  *   - the NFT Collections and Validators tabs, each only when it has
  *     something in it. They stay in-page tabs: there are no sub-routes
  *     for them (GroupTabs).
@@ -37,9 +38,11 @@ import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { SideBlock } from "@/components/detail/DetailLayout";
 import { GroupDetailShell } from "@/components/groups/GroupDetailShell";
+import { HallAllCollectionsLink } from "@/components/halls/HallAllCollectionsLink";
 import {
   HallCollectionsPanel,
   HallValidatorsPanel,
@@ -47,6 +50,7 @@ import {
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { HallChainProfile } from "@/components/halls/HallChainProfile";
 import { HallMembershipControls } from "@/components/halls/HallMembershipControls";
+import { HallRunBy } from "@/components/halls/HallRunBy";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
@@ -56,6 +60,9 @@ import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
+import { hallKicker } from "@/lib/communities/chain-catalog";
+import { hallLogo, isHallLogo } from "@/lib/communities/hall-logos";
+import { asHallGroup } from "@/lib/communities/hall-words";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { EXPLORE_GROUP_LISTS } from "@/components/communities/explore-group-lists";
@@ -91,8 +98,9 @@ export async function CommunityDetail({
 
   let group: GroupDetailResponse;
   try {
-    // An NFT collection's group in the collection's own words, for all below.
-    group = asNftCollectionGroup(await getGroup(slug, token, guestCopy));
+    // An NFT collection's group in the collection's own words, and a chain
+    // Hall's with its plain sentence, for all below.
+    group = asHallGroup(asNftCollectionGroup(await getGroup(slug, token, guestCopy)));
   } catch (groupErr) {
     // A Hall can still render from its own read.
     const hall = await getHall(slug, token, guestCopy).catch(() => null);
@@ -120,6 +128,8 @@ export async function CommunityDetail({
         ])
       : null;
 
+  const logoInHeader = isHallLogo(group.image_url || group.card.crest.image_url);
+
   if (hall === null) {
     return (
       <>
@@ -131,6 +141,13 @@ export async function CommunityDetail({
           {...(sharePath !== undefined ? { sharePath } : {})}
           backHref={back.href}
           backLabel={back.label}
+          {...(group.type === "hall"
+            ? {
+                aboutSupplement: (
+                  <HallRunBy hall={{ slug: group.slug, name: group.name, chain: group.chain_tag }} showsLogo={logoInHeader} />
+                ),
+              }
+            : {})}
         />
       </>
     );
@@ -150,9 +167,7 @@ export async function CommunityDetail({
         // additive) lives INSIDE the About tab. Self-hides when the Hall
         // has no chain_profile. The empty containerClassName lets it fill
         // the About panel column (the shell already applies the gutter).
-        aboutSupplement={
-          <HallChainProfile chainProfile={hall.chain_profile} containerClassName="" />
-        }
+        aboutSupplement={<HallChain hall={hall} logoInHeader={logoInHeader} containerClassName="" />}
         // The detail header carries the controls themselves (join, primary
         // set / clear); what they mean sits in the side column.
         actions={<HallMembershipControls groupId={hall.id} membership={hall.viewer_membership} />}
@@ -170,7 +185,7 @@ export async function CommunityDetail({
                 <HallCollectionsPanel
                   chain={hall.chain}
                   collections={hall.collections}
-                  collectionCount={hall.collection_count}
+                  allLink={<AllCollections hall={hall} />}
                 />
               ),
             }
@@ -188,6 +203,36 @@ export async function CommunityDetail({
           : {})}
       />
     </>
+  );
+}
+
+/** What is said about a Hall's network: its facts, then who runs the Hall. */
+function HallChain({
+  hall,
+  logoInHeader,
+  containerClassName,
+}: {
+  hall: HallDetailResponse;
+  logoInHeader: boolean;
+  containerClassName: string;
+}) {
+  const logo = hallLogo(hall.slug);
+  const profile = hall.chain_profile ?? null;
+  const logoInProfile = logo !== null && profile !== null && !profile.icon_url;
+  return (
+    <>
+      <HallChainProfile chainProfile={profile} logo={logo} containerClassName={containerClassName} />
+      <HallRunBy hall={hall} showsLogo={logoInHeader || logoInProfile} className={containerClassName} />
+    </>
+  );
+}
+
+/** The link to all of a Hall's collections. It comes in late: its number is a read of its own. */
+function AllCollections({ hall }: { hall: HallDetailResponse }) {
+  return (
+    <Suspense fallback={null}>
+      <HallAllCollectionsLink chain={hall.chain} shown={hall.collections.length} />
+    </Suspense>
   );
 }
 
@@ -228,7 +273,7 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
             className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.24em" }}
           >
-            {hall.chain !== null ? hall.chain.toUpperCase() : "GENERAL"}
+            {hallKicker(hall.chain)}
           </span>
           <h1 className="bcc-stencil mt-2 text-4xl text-bcc-text md:text-5xl">
             {hall.name}
@@ -242,11 +287,8 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
       {/* Chain identity hero (contract v1.73, additive) — the group read
           failed but the hall (with chain_profile) succeeded, so the identity
           block still renders. Self-hides when chain_profile is absent/null. */}
-      <div className="mt-8">
-        <HallChainProfile
-          chainProfile={hall.chain_profile}
-          containerClassName="mx-auto max-w-3xl px-2 sm:px-3"
-        />
+      <div className="mt-8 flex flex-col gap-6">
+        <HallChain hall={hall} logoInHeader={false} containerClassName="mx-auto w-full max-w-3xl px-2 sm:px-3" />
       </div>
 
       <section className="mx-auto mt-8 max-w-3xl px-2 sm:px-3">
@@ -268,7 +310,7 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
         <HallCollectionsPanel
           chain={hall.chain}
           collections={hall.collections}
-          collectionCount={hall.collection_count}
+          allLink={<AllCollections hall={hall} />}
         />
       </section>
 
