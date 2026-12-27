@@ -173,7 +173,7 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
     questions: [
       {
         question: "Who can start a vote on Cronos POS?",
-        answer: "Anyone who puts up a deposit. A proposal needs 10,000 CRO before voting begins, and other people can add to it. If it isn't there within 14 days, the deposits are destroyed.",
+        answer: "Anyone who puts up a deposit. A proposal needs 10,000 CRO before voting begins, and other people can add to it. If it isn't there within 14 days, the proposal is dropped without a vote.",
       },
       {
         question: "Does CRO that isn't staked count?",
