@@ -242,8 +242,8 @@ describe("MemberDetailHeader: actions", () => {
     const p = cluster.props[0]!;
     expect(p["targetKind"]).toBe("user_profile");
     expect(p["targetId"]).toBe(7);
+    expect(p["targetName"]).toBe("Alice");
     expect(Object.keys(p)).toEqual(expect.arrayContaining(["canVouch", "canStandBehind"]));
-    expect(p).not.toHaveProperty("canReport");
     expect(screen.queryByRole("link", { name: "Edit profile" })).toBeNull();
     expect(screen.queryByTestId("recovery-nudge")).toBeNull();
   });

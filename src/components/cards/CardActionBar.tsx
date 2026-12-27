@@ -56,7 +56,6 @@ import type {
   CardKind,
 } from "@/lib/api/types";
 import { joinBoxHref } from "@/components/groups/nft-join";
-import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
@@ -324,32 +323,12 @@ function SignInPill({
   );
 }
 
-/**
- * How the Message control looks: "pill" on a card's action row, "button"
- * (the secondary button role, like a validator page's Message) in a detail
- * header, where a pill's `flex: 1` collapsed it beside the 44px Watch.
- */
-export type MessageLook = "pill" | "button";
-
-const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: string; style?: CSSProperties }> = {
-  pill: {
-    className: "bcc-card-pill bcc-card-pill-message",
-    lockedClassName: "bcc-card-pill bcc-card-pill-message",
-    style: pillStyle(PILL_ACCENT),
-  },
-  // Locked, the shared gated look (readable text, a solid edge on a grey fill), as on the
-  // Vouch / Back / Report cluster beside it in the header. It was the
-  // allowed button's accent outline, which read as live.
-  button: { className: BUTTON_ROLE.secondary, lockedClassName: `${BUTTON_SIZE} ${BUTTON_GATED}` },
-};
-
-export function MessagePill({
+function MessagePill({
   permissions,
   recipientId,
   recipientHandle,
   recipientName,
   onLocked,
-  look = "pill",
 }: {
   permissions: unknown;
   /** Names this control's hint element only; the link carries the handle. */
@@ -357,7 +336,6 @@ export function MessagePill({
   recipientHandle: string;
   recipientName: string;
   onLocked: (reason: string) => void;
-  look?: MessageLook;
 }) {
   const action = resolveMemberMessageAction(permissions, recipientHandle);
   if (action.kind === "hidden") return null;
@@ -367,7 +345,6 @@ export function MessagePill({
         hint={action.hint}
         hintId={`card-message-hint-${recipientId}`}
         onLocked={onLocked}
-        look={look}
       />
     );
   }
@@ -376,7 +353,6 @@ export function MessagePill({
     <MessageLinkPill
       href={action.href}
       ariaLabel={`Message ${recipientName}`}
-      look={look}
     />
   );
 }
@@ -435,12 +411,10 @@ function MessageLinkPill({
   href,
   ariaLabel,
   title,
-  look = "pill",
 }: {
   href: string;
   ariaLabel: string;
   title?: string | undefined;
-  look?: MessageLook;
 }) {
   return (
     <Link
@@ -450,8 +424,8 @@ function MessageLinkPill({
       // The card body is a link on grid surfaces; an action must never
       // navigate it. Harmless where suppressBodyLink is set.
       onClick={(e: MouseEvent) => e.stopPropagation()}
-      className={MESSAGE_LOOK[look].className}
-      style={MESSAGE_LOOK[look].style}
+      className="bcc-card-pill bcc-card-pill-message"
+      style={pillStyle(PILL_ACCENT)}
     >
       <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
       <span>Message</span>
@@ -464,14 +438,12 @@ function DisabledMessagePill({
   hintId,
   ariaLabel,
   onLocked,
-  look = "pill",
 }: {
   hint: string;
   hintId: string;
   ariaLabel?: string | undefined;
   /** F-321: a tap shows the reason under the pills (no hover on a phone). */
   onLocked: (reason: string) => void;
-  look?: MessageLook;
 }) {
   return (
     <>
@@ -489,8 +461,8 @@ function DisabledMessagePill({
           e.stopPropagation();
           onLocked(hint);
         }}
-        className={MESSAGE_LOOK[look].lockedClassName}
-        style={MESSAGE_LOOK[look].style}
+        className="bcc-card-pill bcc-card-pill-message"
+        style={pillStyle(PILL_ACCENT)}
       >
         <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
         <span>Message</span>
@@ -662,8 +634,8 @@ export function ActionBar({
   const showMessage =
     messagePermissions !== undefined && card.card_kind === "member";
 
-  // Never-claimed validator: Message takes the Vouch slot. Back and
-  // Report never render on the card row; EntityProfile applies the same
+  // Never-claimed validator: Message takes the Vouch slot. Back never
+  // renders on the card row; EntityProfile applies the same
   // predicate to AttestationActionCluster.
   const neverClaimedValidator = isNeverClaimedValidator(card);
   // Also a validator claimed once and released: no Vouch for it either. (Only

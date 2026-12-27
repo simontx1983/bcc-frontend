@@ -135,10 +135,10 @@ describe("1. the roles stay on the button system", () => {
     expect(css).not.toMatch(/\.bcc-btn-ghost:hover\s*\{/);
     expect(css).not.toMatch(/\.bcc-btn-vouch:hover\s*\{/);
     expect(css).toMatch(/:focus-visible\s*\{[^}]*outline: 2px solid var\(--bcc-accent\)/);
-    // The cluster's working tones (Back, Report, Vouch): the same edge, no hover fill.
+    // The cluster's working tones (Back, Vouch): the same edge, no hover fill.
     const cluster = stripComments(read("src/components/profile/AttestationActionCluster.tsx"), "AttestationActionCluster.tsx");
     const tones = /case "conviction":[\s\S]*?case "positive":[\s\S]*?return `[^`]*`;/.exec(cluster)?.[0] ?? "";
-    expect(tones.match(/hover:border-bcc-text hover:shadow-\[inset_0_0_0_1px_var\(--bcc-text\)\]/g)).toHaveLength(3);
+    expect(tones.match(/hover:border-bcc-text hover:shadow-\[inset_0_0_0_1px_var\(--bcc-text\)\]/g)).toHaveLength(2);
     expect(tones).not.toMatch(/hover:bg-/);
     // What keeps its hover: a given (green) vouch, and the filled primary.
     expect(cluster).toContain("text-verified hover:bg-bcc-surface-raised");
@@ -194,27 +194,19 @@ describe("2. phase 1a's surfaces use the roles", () => {
 });
 
 describe("2b. phase 1b's surfaces use the roles", () => {
-  it("the Vouch / Back / Report cluster: on .bcc-btn, gated when locked, with its own hover gone", () => {
+  it("the Vouch / Back cluster: on .bcc-btn, gated when locked, with its own hover gone", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    // The roles' own size, so the three sit in one row with Share, Watch
+    // The roles' own size, so both sit in one row with Share, Watch
     // and Message.
     expect(src).toContain("const BASE_BUTTON_CLASS = BUTTON_SIZE;");
     expect(src).toContain("return `${BASE_BUTTON_CLASS} ${BUTTON_GATED}`;");
     // `.bcc-btn` sets `border: none`: each tone's 1px edge sets its style, or
-    // Vouch, Back and Report would lose their outlines.
+    // Vouch and Back would lose their outlines.
     expect(src).toContain('const SOLID_EDGE = "border-solid";');
     expect(src).toContain("const base = `${BASE_BUTTON_CLASS} ${SOLID_EDGE}`;");
-    expect(src.match(/return `\$\{base\} border /g)).toHaveLength(4); // cast, Back, Report, Vouch
+    expect(src.match(/return `\$\{base\} border /g)).toHaveLength(3); // cast, Back, Vouch
     // The cluster's own square mono box and safety-orange hover shadow.
     expect(src).not.toMatch(/shadow-\[3px_3px|hover:tracking-|"bcc-mono inline-flex w-full/);
-  });
-
-  it("a page's VOUCH: the vouch pair, gated when locked, no cardstock slab", () => {
-    const src = read("src/components/endorse/EndorseButton.tsx");
-    expect(src).toContain("className={`${BUTTON_SIZE} bcc-btn-vouch-on`}"); // REMOVE VOUCH
-    expect(src).toContain("`${BUTTON_SIZE} ` +"); // VOUCH
-    expect(src).toMatch(/\(enabled \|\| pending\s*\?\s*"bcc-btn-vouch"[\s\S]*?: BUTTON_GATED\)/);
-    expect(src).not.toMatch(/\bbg-cardstock\b|\bring-cardstock-edge\b|inset 0 -3px 0 var\(--verified\)/);
   });
 
   it("the claim CTA: the primary role, both ways in", () => {

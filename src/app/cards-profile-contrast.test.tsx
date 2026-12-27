@@ -339,15 +339,6 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     expect(read("src/components/ui/DisabledReason.tsx")).toContain('"text-bcc-text-secondary"');
   });
 
-  it("EndorseButton's locked VOUCH (a page's \"Act on this page\") is the same readable locked button", () => {
-    const src = read("src/components/endorse/EndorseButton.tsx");
-    expect(src).toMatch(/: BUTTON_GATED\)/);
-    expect(src).not.toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
-    // Pending ("VOUCHING…") is busy, not locked: it keeps the vouch plate
-    // (dimmed by `.bcc-btn:disabled`), never the gated look.
-    expect(src).toMatch(/\(enabled \|\| pending\s*\?\s*"bcc-btn-vouch"/);
-  });
-
   // Where the locked buttons actually sit: the `.bcc-panel` of the trust card
   // and of a page's "Act on this page" block (--bcc-surface), and the page
   // background (a member's header with Back and Report, and an entity's

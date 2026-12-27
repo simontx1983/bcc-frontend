@@ -58,7 +58,6 @@ vi.mock("@/components/cards/Crest", () => none("Crest"));
 vi.mock("@/components/claim/ClaimCallout", () => none("ClaimCallout"));
 vi.mock("@/components/common/ShareButton", () => none("ShareButton"));
 vi.mock("@/components/disputes/DisputeCallout", () => none("DisputeCallout"));
-vi.mock("@/components/endorse/EndorseButton", () => none("EndorseButton"));
 vi.mock("@/components/entity/EntityWatchButton", () => none("EntityWatchButton"));
 vi.mock("@/components/entity/OperatorDescription", () => none("OperatorDescription"));
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => none("CardReviewsPanel"));

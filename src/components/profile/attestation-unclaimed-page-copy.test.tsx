@@ -42,6 +42,7 @@ vi.mock("@/hooks/useAttestations", () => ({
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("@/components/profile/SlotHoldersPicker", () => ({
   SlotHoldersPicker: () => null,
 }));
@@ -66,6 +67,7 @@ function renderCluster(targetKind: "validator_card" | "project_card" | "user_pro
     <AttestationActionCluster
       targetKind={targetKind}
       targetId={77}
+      targetName="Alice"
       canVouch={allow}
       canStandBehind={allow}
     />,
@@ -156,6 +158,7 @@ describe("AttestationActionCluster — a failed BACK says 'back' / 'backing', ne
       <AttestationActionCluster
         targetKind="user_profile"
         targetId={77}
+        targetName="Alice"
         canVouch={allow}
         canStandBehind={allow}
         viewerAttestation={viewerAttestation}
@@ -170,11 +173,14 @@ describe("AttestationActionCluster — a failed BACK says 'back' / 'backing', ne
       <AttestationActionCluster
         targetKind="user_profile"
         targetId={77}
+        targetName="Alice"
         canVouch={allow}
         canStandBehind={allow}
         viewerAttestation={viewerAttestation}
       />,
     );
+    // A vouch is removed from its question, and the reason stands there.
+    fireEvent.click(screen.getByRole("button", { name: "VOUCHED" }));
     revokeVars.current = 501;
     act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked"), revokeVars.current));
     expect(screen.getByRole("alert").textContent).toBe("That vouch was already revoked.");

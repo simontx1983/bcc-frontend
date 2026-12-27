@@ -9,7 +9,7 @@
  * Both gate on the server's `can_edit_image` permission (the calling
  * component only mounts the affordance when `.allowed`). On success they
  * invalidate the shared `["card"]` query root — same convention as
- * useEndorse / useAttestations — so any client-mounted card panel
+ * useAttestations — so any client-mounted card panel
  * refetches, and call `router.refresh()` so the server-rendered hero
  * (which fetches the card view-model during SSR, not via React Query)
  * rehydrates with the recomputed crest. The upload is stored as the
