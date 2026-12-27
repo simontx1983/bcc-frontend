@@ -104,6 +104,17 @@ describe.each([false, true])("while it asks (inside another window: %s)", (inWin
     expect(api.revoke).not.toHaveBeenCalled();
   });
 
+  it("also when Vouched is pressed the moment the pointer reaches the card", async () => {
+    await openCard({ inWindow });
+    fireEvent.mouseEnter(card() as HTMLElement);
+    fireEvent.click(vouched());
+    await wait(300);
+    fireEvent.scroll(window);
+    escape();
+    expect(question()).toBeNull();
+    expect(card()).not.toBeNull();
+  });
+
   it("scrolling and the pointer leaving close nothing", async () => {
     await ask({ inWindow });
     fireEvent.scroll(window);

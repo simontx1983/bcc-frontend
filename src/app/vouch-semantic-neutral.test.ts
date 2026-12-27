@@ -638,7 +638,8 @@ describe("the semantics under the paint are unchanged", () => {
     // A removal is asked about and sent by the shared question.
     expect(TSX).toContain("<RevokeVouchDialog");
     // One vouch per person: cast is only reachable when there is no vouch id.
-    expect(TSX).toContain("if (hasVouched && viewerAttestation?.vouch?.id != null)");
+    expect(TSX).toContain("const hasVouched = vouchId !== null;");
+    expect(TSX).toMatch(/if \(hasVouched\) \{\s*setAskingRevoke\(true\);\s*return;\s*\}\s*castMutation\.mutate\(/);
   });
 
   it("focus stays on the global ring — no per-component override was added", () => {

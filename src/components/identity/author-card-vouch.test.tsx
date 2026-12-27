@@ -81,6 +81,21 @@ it("a vouch given and taken back is still right after the card was closed", asyn
   expect(api.user).toHaveBeenCalledTimes(3);
 });
 
+it("two cards of one author: given in the first, taken back in the second", async () => {
+  openCard(null);
+  await screen.findByText("hello");
+  fireEvent.click(screen.getByRole("button", { name: OFF }));
+  await profileRead(2);
+  openCard(null);
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  const [, second] = screen.getAllByRole("button", { name: ON });
+  fireEvent.click(second as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Remove vouch" }));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: OFF })).toHaveLength(2));
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(screen.queryByRole("button", { name: ON })).toBeNull();
+});
+
 it("shows the byline's vouch while the profile loads, and when it can't be read", async () => {
   api.user.mockRejectedValue(new Error("down"));
   openCard(31);

@@ -88,11 +88,13 @@ function AuthorVouchButtonImpl({
 }: AuthorVouchButtonProps) {
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  // What this button saved last, and the server's vouch it replaces. It counts
-  // only until the server's changes: the same author can be on screen twice.
+  // What this button saved last, and the server's vouch it replaces. It is
+  // dropped as soon as the server's changes: the same author can be on screen
+  // twice, and the vouch taken back in the other card.
   const serverVouchId = viewerAttestation?.vouch?.id ?? null;
   const [saved, setSaved] = useState<{ over: number | null; id: number | null } | null>(null);
-  const vouchId = saved !== null && saved.over === serverVouchId ? saved.id : serverVouchId;
+  if (saved !== null && saved.over !== serverVouchId) setSaved(null);
+  const vouchId = saved === null ? serverVouchId : saved.id;
 
   const castMutation = useCastAttestation({
     onSuccess: (data) => {
