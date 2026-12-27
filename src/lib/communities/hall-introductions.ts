@@ -25,6 +25,9 @@ import { oneLine } from "@/lib/seo/meta-description";
 
 export interface HallIntroductionEntry {
   readonly groupId: number;
+  /** The page's address and the day its words last changed on the live site (YYYY-MM-DD), for the sitemap (lib/seo/text-dates). */
+  readonly path: string;
+  readonly changed: string;
   /** The chain's slug, as the server's `chain_tag` has it. */
   readonly chain: string;
   /** The Hall's name, as the server has it. */
@@ -44,6 +47,8 @@ export const HALL_INTRODUCTION_BYLINE =
 export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   {
     groupId: 6704,
+    path: "/communities/cosmos-hub-hall",
+    changed: "2026-12-27",
     chain: "cosmos",
     name: "Cosmos Hub Hall",
     title: "Cosmos Hub Hall: votes, staking and an open community",
@@ -74,6 +79,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6716,
+    path: "/communities/ethereum-hall",
+    changed: "2026-12-27",
     chain: "ethereum",
     name: "Ethereum Hall",
     title: "Ethereum Hall: no miners, no CEO, and open to everyone",
@@ -103,6 +110,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6711,
+    path: "/communities/osmosis-hall",
+    changed: "2026-12-27",
     chain: "osmosis",
     name: "Osmosis Hall",
     title: "Osmosis Hall: pools, votes and an open community",
@@ -133,6 +142,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6703,
+    path: "/communities/akash-hall",
+    changed: "2026-12-27",
     chain: "akash",
     name: "Akash Hall",
     title: "Akash Hall: the move to Solana and an open community",
@@ -163,6 +174,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6705,
+    path: "/communities/cronos-pos-hall",
+    changed: "2026-12-27",
     chain: "cryptoorgchain",
     name: "Cronos POS Hall",
     title: "Cronos POS Hall: who votes, and an open community",
@@ -192,6 +205,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6720,
+    path: "/communities/polkadot-hall",
+    changed: "2026-12-27",
     chain: "polkadot",
     name: "Polkadot Hall",
     title: "Polkadot Hall: anyone can start a vote, anyone can join",
@@ -221,6 +236,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6707,
+    path: "/communities/injective-hall",
+    changed: "2026-12-27",
     chain: "injective",
     name: "Injective Hall",
     title: "Injective Hall: Ethereum apps, votes and open to everyone",
@@ -251,6 +268,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6719,
+    path: "/communities/near-protocol-hall",
+    changed: "2026-12-27",
     chain: "near",
     name: "NEAR Protocol Hall",
     title: "NEAR Protocol Hall: names, votes and an open community",
@@ -280,6 +299,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6721,
+    path: "/communities/solana-hall",
+    changed: "2026-12-27",
     chain: "solana",
     name: "Solana Hall",
     title: "Solana Hall: named after a beach, open to everyone",
@@ -310,6 +331,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6723,
+    path: "/communities/bitcoin-hall",
+    changed: "2026-12-27",
     chain: "bitcoin",
     name: "Bitcoin Hall",
     title: "Bitcoin Hall: nobody owns it, and everyone can join",
@@ -339,6 +362,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6713,
+    path: "/communities/avalanche-c-chain-hall",
+    changed: "2026-12-27",
     chain: "avalanche",
     name: "Avalanche C-Chain Hall",
     title: "Avalanche C-Chain Hall: one of three, open to everyone",
@@ -367,6 +392,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6712,
+    path: "/communities/arbitrum-one-hall",
+    changed: "2026-12-27",
     chain: "arbitrum",
     name: "Arbitrum One Hall",
     title: "Arbitrum One Hall: elections and an open community",
@@ -395,6 +422,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6717,
+    path: "/communities/optimism-hall",
+    changed: "2026-12-27",
     chain: "optimism",
     name: "Optimism Hall",
     title: "Optimism Hall: who can say no, and an open community",
@@ -423,6 +452,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6714,
+    path: "/communities/base-hall",
+    changed: "2026-12-27",
     chain: "base",
     name: "Base Hall",
     title: "Base Hall: software of its own, and an open community",
@@ -451,6 +482,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6718,
+    path: "/communities/polygon-hall",
+    changed: "2026-12-27",
     chain: "polygon",
     name: "Polygon Hall",
     title: "Polygon Hall: tied to Ethereum, open to everyone",
@@ -480,6 +513,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6715,
+    path: "/communities/bnb-smart-chain-hall",
+    changed: "2026-12-27",
     chain: "bsc",
     name: "BNB Smart Chain Hall",
     title: "BNB Smart Chain Hall: 45 validators, open to everyone",
@@ -509,6 +544,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6722,
+    path: "/communities/thorchain-hall",
+    changed: "2026-12-27",
     chain: "thorchain",
     name: "THORChain Hall",
     title: "THORChain Hall: the May theft and an open community",
@@ -538,6 +575,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6709,
+    path: "/communities/juno-hall",
+    changed: "2026-12-27",
     chain: "juno",
     name: "Juno Hall",
     title: "Juno Hall: the December stop and an open community",
@@ -568,6 +607,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6708,
+    path: "/communities/jackal-hall",
+    changed: "2026-12-27",
     chain: "jackal",
     name: "Jackal Hall",
     title: "Jackal Hall: who keeps your files, and open to everyone",
@@ -597,6 +638,8 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   },
   {
     groupId: 6706,
+    path: "/communities/dungeon-chain-hall",
+    changed: "2026-12-27",
     chain: "dungeon",
     name: "Dungeon Chain Hall",
     title: "Dungeon Chain Hall: games, repairs, open to everyone",
