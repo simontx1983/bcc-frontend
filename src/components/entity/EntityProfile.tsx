@@ -213,8 +213,8 @@ export function EntityProfile({
   const entityCardKind = cardKindToEntityCardKind(card.card_kind);
   const neverClaimed   = isNeverClaimedValidator(card);
   // No owner: never claimed, or claimed once and released (the server's
-  // `can_vouch.reason_code === "unclaimed"`). Vouch, Back and Report are
-  // not offered on any surface of such a page.
+  // `can_vouch.reason_code === "unclaimed"`). Vouch and Back are not
+  // offered on any surface of such a page.
   const ownerless      = isOwnerlessValidator(card);
   // The owner-only vote-dispute gate: the sole dispute entry point, and all
   // the "Act on this page" block holds.

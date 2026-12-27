@@ -193,12 +193,17 @@ describe("a Hall's CHAIN row names the chain", () => {
     ["thorchain", "THORChain"],
     ["cryptoorgchain", "Cronos POS"],
     ["arbitrum", "Arbitrum One"],
-    ["kujira", "Kujira"],
     ["cosmos", "Cosmos Hub"],
   ])("%s reads as %s, not the bare code", (slug, name) => {
     render(<CardFactory card={hall(slug)} />);
     const row = within(back()).getByText("CHAIN").parentElement as HTMLElement;
     expect(row.textContent).toBe(`CHAIN${name}`);
+  });
+
+  it("a Hall whose chain is switched off has no CHAIN row", () => {
+    render(<CardFactory card={hall("kujira")} />);
+    expect(within(back()).queryByText("CHAIN")).toBeNull();
+    expect(back().textContent).not.toMatch(/kujira/i);
   });
 
   it("Bitcoin reads as a name too", () => {
