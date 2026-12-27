@@ -45,7 +45,8 @@ import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
 import { ClaimCallout } from "@/components/claim/ClaimCallout";
 import { claimabilityOf } from "@/components/claim/claimability";
-import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
+import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, HEADER_PHONE_LINES, SideBlock } from "@/components/detail/DetailLayout";
+import { HeaderMoreMenu, type HeaderMenuItem } from "@/components/detail/HeaderMoreMenu";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
 import { EndorseButton } from "@/components/endorse/EndorseButton";
 import { AnnouncementsSection } from "@/components/announcements/AnnouncementsSection";
@@ -63,7 +64,7 @@ import { DelegatorGroupPanel } from "@/components/entity/panels/DelegatorGroupPa
 import { PageStreamPanel } from "@/components/entity/panels/PageStreamPanel";
 import { LockedStreamPanel } from "@/components/entity/LockedStreamPanel";
 import { FileRail } from "@/components/layout/FileRail";
-import { MessageValidatorButton } from "@/components/messages/MessageValidatorButton";
+import { MESSAGING_UNAVAILABLE_LINE, MessageValidatorButton } from "@/components/messages/MessageValidatorButton";
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
 import { AttestationRoster } from "@/components/profile/AttestationRoster";
 import { ReputationSummaryPanel } from "@/components/profile/ReputationSummaryPanel";
@@ -79,7 +80,7 @@ import type {
 } from "@/lib/api/types";
 import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
-import { isNeverClaimedValidator, isOwnerlessValidator } from "@/lib/validators/messaging";
+import { isNeverClaimedValidator, isOwnerlessValidator, resolveValidatorMessageAction } from "@/lib/validators/messaging";
 import { displayHandle, shortenName, stripUnshowable } from "@/lib/format";
 import { entityFileStatus, fileNumber } from "@/lib/format/file-rail";
 import { entityFacts, OnchainSignalsBlock, onchainTabCells } from "@/components/entity/onchain-signals";
@@ -137,6 +138,25 @@ function cardKindToAttestationTargetKind(
     case "member":
     default:
       return undefined;
+  }
+}
+
+/** Message, as the menu shows it: the same decision as MessageValidatorButton's. */
+function messageItems(card: Card): HeaderMenuItem[] {
+  const action = resolveValidatorMessageAction({
+    pageId: card.id,
+    permissions: card.permissions,
+    messaging: card.messaging,
+  });
+  switch (action.kind) {
+    case "hidden":
+      return [];
+    case "unavailable":
+      return [{ id: "message", label: "MESSAGE", locked: true, line: MESSAGING_UNAVAILABLE_LINE }];
+    case "disabled":
+      return [{ id: "message", label: action.label.toUpperCase(), locked: true, line: action.hint }];
+    case "link":
+      return [{ id: "message", label: action.label.toUpperCase(), href: action.href }];
   }
 }
 
@@ -213,6 +233,14 @@ export function EntityProfile({
   const noOperator     = stopped && card.is_claimed === false;
   const awaitsClaim    = card.is_claimed === false && !noOperator;
   const canMessage     = card.card_kind === "validator" && !noOperator;
+  // Watch, Vouch and Back in view, Message and Share in the menu beside the
+  // name (project owner, 2026-12-26): for a signed-in visitor who is offered a
+  // vouch or a back. The page's own people, a page nobody owns and a
+  // signed-out visitor have few buttons and keep them in the row.
+  const inMenu         =
+    viewerAuthed &&
+    !ownerless &&
+    [card.permissions.can_vouch, card.permissions.can_stand_behind].some((p) => p?.allowed === true || (p?.unlock_hint ?? null) !== null);
   // A stopped network sends no current figures, so the On-chain tab stays
   // only while it still has a past one to show (lockouts).
   const signals        = card.onchain_signals ?? null;
@@ -241,6 +269,16 @@ export function EntityProfile({
         kind={cardHeaderWord(card)}
         kindColor={kindTextColor(card.card_kind)}
         name={card.name}
+        {...(inMenu
+          ? {
+              nameAction: (
+                <HeaderMoreMenu
+                  groups={[canMessage ? messageItems(card) : []]}
+                  share={{ path: card.links.self, title: card.name, ariaLabel: `Share ${card.name}` }}
+                />
+              ),
+            }
+          : {})}
         handle={handleIsMachineMade(card) ? "" : card.handle}
         subline={machineHandleChainLabel(card)}
         note={stoppedNetworkLine(card)}
@@ -257,12 +295,12 @@ export function EntityProfile({
           ) : undefined
         }
         actions={
-          <>
+          <div className={inMenu ? HEADER_PHONE_LINES : "contents"}>
             <EntityWatchButton card={card} />
             {/* Validator pages only. Visibility past this kind check is the
                 server's call (messaging.destination + can_message); never
                 card.is_claimed. */}
-            {canMessage && (
+            {canMessage && !inMenu && (
               <MessageValidatorButton
                 pageId={card.id}
                 permissions={card.permissions}
@@ -270,24 +308,25 @@ export function EntityProfile({
               />
             )}
             {/* Never-claimed validator (messaging.destination "queue", NOT
-                is_claimed): no operator behind the page, so Vouch, Back and
-                Report are not offered. Watch and Message stay. */}
+                is_claimed): no operator behind the page, so Vouch and Back
+                are not offered. Watch and Message stay. */}
             {!ownerless && (
               <AttestationActionCluster
                 targetKind={targetKind}
                 targetId={card.id}
                 canVouch={card.permissions.can_vouch}
                 canStandBehind={card.permissions.can_stand_behind}
-                canReport={card.permissions.can_report}
                 viewerAttestation={card.viewer_attestation}
                 viewerHasEndorsed={card.viewer_has_endorsed}
               />
             )}
-          </>
+          </div>
         }
         // Entity pages are PUBLIC: Share for every viewer, on the server's
         // own route (`card.links.self`, §A2).
-        share={<ShareButton path={card.links.self} title={card.name} ariaLabel={`Share ${card.name}`} />}
+        {...(inMenu
+          ? {}
+          : { share: <ShareButton path={card.links.self} title={card.name} ariaLabel={`Share ${card.name}`} /> })}
         // §4.32 — the capability block IS the gate. Absent → no section and
         // nothing fetches. Directly above the counts; nothing to show → no gap.
         section={

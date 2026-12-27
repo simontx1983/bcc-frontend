@@ -135,6 +135,15 @@ describe("SHARE", () => {
     expect(document.activeElement).toBe(items()[0]);
   });
 
+  it("a place outside opens in a new tab: the menu closes and the dots have the focus", () => {
+    open([[]]);
+    press();
+    items()[1]!.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(items()[1]!);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(dots());
+  });
+
   it("a copied link says so, and the menu stays", async () => {
     open([[]]);
     press();
@@ -175,5 +184,22 @@ describe("where it opens", () => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(WIDE);
     open([[{ id: "a", label: "MESSAGE" }]]);
     expect(screen.getByRole("menu")).toHaveStyle({ left: "-248px" });
+  });
+  it("never sticks out on the right while it takes the focus: the page would slide after it", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 315, right: 359 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(WIDE);
+    const seen: string[] = [];
+    const watch = () => {
+      const { left, right } = screen.getByRole("menu").style;
+      seen.push(`${left}|${right}`);
+    };
+    document.addEventListener("focusin", watch);
+    open([[{ id: "a", label: "MESSAGE" }]]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    document.removeEventListener("focusin", watch);
+    document.addEventListener("focusin", watch, { once: true });
+    fireEvent.click(dots());
+    expect(seen.length).toBeGreaterThan(1);
+    for (const at of seen) expect(["|0px", "-248px|"]).toContain(at);
   });
 });

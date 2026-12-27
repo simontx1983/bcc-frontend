@@ -125,9 +125,15 @@ export function HeaderMoreMenu({ groups, share }: HeaderMoreMenuProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharing]);
 
-  const [left, setLeft] = useState(0);
+  // Until it has been measured the menu hangs from the dots' right edge. From
+  // their left edge it would stick out on the right for a moment, and the
+  // focus, which comes at once, would scroll the page sideways after it.
+  const [left, setLeft] = useState<number | null>(null);
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setLeft(null);
+      return;
+    }
     const place = () => {
       if (triggerRef.current === null || menuRef.current === null) return;
       setLeft(menuOffset(triggerRef.current.getBoundingClientRect(), menuRef.current.offsetWidth));
@@ -168,7 +174,7 @@ export function HeaderMoreMenu({ groups, share }: HeaderMoreMenuProps) {
           aria-label={sharing ? share.ariaLabel : MENU_LABEL}
           onKeyDown={menu.onMenuKeyDown}
           className="bcc-panel absolute top-full z-30 mt-1 w-[292px] max-w-[calc(100vw-2rem)] scroll-mb-28 p-1 shadow-lg"
-          style={{ left }}
+          style={left === null ? { right: 0 } : { left }}
         >
           {shown.map((group, g) => (
             <Fragment key={group[0]?.id ?? g}>
@@ -227,7 +233,9 @@ function MenuRow({
   if (item.href !== undefined && !inert) {
     const link = {
       ...shared,
-      onClick: () => menu.close(false),
+      // A place outside opens in a new tab, so this page stays and the focus
+      // goes back to the dots; a page of ours takes the focus with it.
+      onClick: () => menu.close(item.external === true),
       // A link answers Enter by itself; a menu's item answers Space too.
       onKeyDown: (e: KeyboardEvent<HTMLAnchorElement>) => {
         if (e.key !== " " || e.repeat) return;

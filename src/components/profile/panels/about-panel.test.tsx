@@ -106,6 +106,11 @@ describe("the About tab: SHOW ON PROFILE", () => {
     ]);
   });
 
+  it("a visitor gets no verifications card once it is switched off", () => {
+    const { container } = show(profile({ verifications: false }));
+    expect(rendered(container)).toEqual(ALL.filter((id) => id !== "about-card-verifications"));
+  });
+
   it("nothing written and nobody's review: no card for either", () => {
     const { container } = show({ ...profile(), counts: { blog_posts_written: 0, reviews_received: 0 } });
     expect(rendered(container)).toEqual(ALL.slice(0, 4));

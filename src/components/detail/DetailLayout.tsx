@@ -59,6 +59,16 @@ const HEADER_ACTIONS =
   "[&_p]:order-2 [&_p]:mt-0 [&_p]:max-w-full [&_p]:pr-3 " +
   "[&>[data-control-row]]:contents max-sm:[&>div:not(:only-child)]:grow max-sm:[&_.bcc-btn]:grow";
 
+/**
+ * Around Watch and the attestation cluster in that row. On a phone Watch and
+ * Vouch share the first line and Back has the second (project owner,
+ * 2026-12-26). The bases only place the buttons; the row lets them grow, so a
+ * missing one leaves no hole.
+ */
+export const HEADER_PHONE_LINES =
+  "contents max-sm:[&>button]:basis-[calc(50%-0.25rem)] max-sm:[&>section>button]:basis-[calc(50%-0.25rem)] " +
+  "max-sm:[&>section>button:nth-of-type(2)]:basis-full";
+
 /*
  * The header's counts strip, as static class strings so Tailwind generates
  * them. Every count is the same fixed width (8.75rem, 140px) and the box is

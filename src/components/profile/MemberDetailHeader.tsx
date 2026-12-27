@@ -38,7 +38,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { ShareButton } from "@/components/common/ShareButton";
-import { DetailChip, DetailHeader } from "@/components/detail/DetailLayout";
+import { DetailChip, DetailHeader, HEADER_PHONE_LINES } from "@/components/detail/DetailLayout";
 import { Avatar } from "@/components/identity/Avatar";
 import { MemberFollowButton } from "@/components/identity/MemberFollowButton";
 import { NewMemberChip } from "@/components/identity/NewMemberChip";
@@ -162,19 +162,10 @@ function OwnerActions({ handle }: { handle: string }) {
   );
 }
 
-/**
- * On a phone: Watch and Vouch share the first line, Back has the second
- * (project owner, 2026-12-26). The bases only place the buttons; the row lets
- * them grow, so a missing one leaves no hole.
- */
-const PHONE_LINES =
-  "contents max-sm:[&>button]:basis-[calc(50%-0.25rem)] max-sm:[&>section>button]:basis-[calc(50%-0.25rem)] " +
-  "max-sm:[&>section>button:nth-of-type(2)]:basis-full";
-
 /** A signed-in visitor's buttons. The other actions are in the menu beside the name. */
 function VisitorActions({ profile }: { profile: MemberProfile }) {
   return (
-    <div className={PHONE_LINES}>
+    <div className={HEADER_PHONE_LINES}>
       {/* Its "button" look is the button roles, 44px tall like its neighbours. */}
       <MemberFollowButton
         userId={profile.user_id}
