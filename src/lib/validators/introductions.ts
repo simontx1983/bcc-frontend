@@ -1,10 +1,11 @@
 /**
- * Introductions for sixty validator pages, written by Blue Collar Crypto
+ * Introductions for eighty validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first twenty
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission); the second
- * twenty are in `introductions-2.ts` and twenty for Solana in
- * `introductions-3.ts` (both 2026-12-25).
+ * twenty are in `introductions-2.ts`, twenty for Solana in
+ * `introductions-3.ts`, and eleven for NEAR with nine more for Cosmos Hub in
+ * `introductions-4.ts` (facts read 2026-12-25).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -14,7 +15,7 @@
  *     is read again.
  *   - nobody has claimed the page.
  *   - the chain's record says the validator is active. Any other status
- *     shows the replacement text, except on Solana; an unknown status shows
+ *     shows the replacement text, except on Solana and NEAR; an unknown status shows
  *     neither.
  *
  * The texts name no live figure the server does not send, and nothing here
@@ -28,6 +29,7 @@ import { decodeSafely } from "@/lib/format";
 import type { LongQuestion } from "@/lib/long-page";
 import { VALIDATOR_INTRODUCTIONS_2 } from "@/lib/validators/introductions-2";
 import { VALIDATOR_INTRODUCTIONS_3 } from "@/lib/validators/introductions-3";
+import { VALIDATOR_INTRODUCTIONS_4 } from "@/lib/validators/introductions-4";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -610,6 +612,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...FIRST.map((entry) => ({ ...entry, written: "16 December 2026" })),
   ...VALIDATOR_INTRODUCTIONS_2,
   ...VALIDATOR_INTRODUCTIONS_3,
+  ...VALIDATOR_INTRODUCTIONS_4,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
@@ -685,7 +688,9 @@ function inactive(entry: ValidatorIntroductionEntry, card: Card): IntroductionVi
   const own = entry.closedParagraphs;
   if (own === undefined && chain === null) return null;
   // Solana has no active group to drop out of: "inactive" there means it isn't voting now.
-  if (own === undefined && cardChainSlug(card) === "solana") return null;
+  // On NEAR nobody can switch validators, so the standard advice below would be wrong.
+  const slug = cardChainSlug(card);
+  if (own === undefined && (slug === "solana" || slug === "near")) return null;
   return {
     state: "inactive",
     shortName: entry.shortName,
