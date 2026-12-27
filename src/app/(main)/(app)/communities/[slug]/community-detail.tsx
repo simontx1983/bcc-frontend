@@ -58,7 +58,7 @@ import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
-import { shownChain } from "@/lib/communities/chain-catalog";
+import { hallKicker } from "@/lib/communities/chain-catalog";
 import { asHallGroup } from "@/lib/communities/hall-words";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
@@ -227,7 +227,6 @@ function HallStatusPanel({ hall }: { hall: HallDetailResponse }) {
  * and controls, suppress the feed.
  */
 function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
-  const chain = shownChain({ type: "hall", chain_tag: hall.chain });
   return (
     <div className="min-h-screen pb-24">
       <section className="mx-auto max-w-3xl px-2 pt-12 sm:px-3">
@@ -243,7 +242,7 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
             className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.24em" }}
           >
-            {chain !== null ? chain.toUpperCase() : hall.chain === null ? "GENERAL" : "HALL"}
+            {hallKicker(hall.chain)}
           </span>
           <h1 className="bcc-stencil mt-2 text-4xl text-bcc-text md:text-5xl">
             {hall.name}

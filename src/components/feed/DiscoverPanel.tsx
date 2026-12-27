@@ -73,6 +73,7 @@ import type {
   ColdStartOperator,
   ColdStartResponse,
 } from "@/lib/api/types";
+import { hallKicker, shownChain } from "@/lib/communities/chain-catalog";
 
 interface DiscoverPanelProps {
   /** Parent passes `feed.items.length === 0` — gate mounting here. */
@@ -283,8 +284,9 @@ function BlockSection({ label, viewAllHref, children }: BlockSectionProps) {
 function HallCard({ hall }: { hall: ColdStartHall }) {
   // A chainless Hall has no chain_slug: no chain accent, and the same
   // "GENERAL" label Explore ▸ Chain Halls gives it (HallsTabPanel).
-  const chain =
+  const slug =
     typeof hall.chain_slug === "string" && hall.chain_slug.trim() !== "" ? hall.chain_slug : null;
+  const chain = shownChain({ type: "hall", chain_tag: slug });
   return (
     <li>
       <Link
@@ -301,7 +303,7 @@ function HallCard({ hall }: { hall: ColdStartHall }) {
           {hall.name}
         </span>
         <span className="bcc-mono mt-1 block text-[10px] tracking-[0.14em] text-bcc-text-secondary">
-          {chain !== null ? chain.toUpperCase() : "GENERAL"} · {hall.member_count}{" "}
+          {hallKicker(slug)} · {hall.member_count}{" "}
           {hall.member_count === 1 ? "member" : "members"}
         </span>
       </Link>

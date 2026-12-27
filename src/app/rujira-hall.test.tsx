@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GroupTabKey } from "@/components/groups/GroupTabs";
-import type { Card, GroupDetailResponse } from "@/lib/api/types";
+import type { Card, GroupDetailResponse, HallItem } from "@/lib/api/types";
 
 const api = vi.hoisted(() => ({ getGroup: vi.fn(), getHall: vi.fn() }));
 
@@ -19,7 +19,7 @@ vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "unauthenticate
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams(), notFound: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/api/client", () => ({ tokenFromSession: () => null }));
-vi.mock("@/lib/api/groups-detail-endpoints", () => ({ getGroup: api.getGroup, getGroupFeed: vi.fn(), getGroupMembers: vi.fn() }));
+vi.mock("@/lib/api/groups-detail-endpoints", () => ({ getGroup: api.getGroup, getGroupFeed: vi.fn() }));
 vi.mock("@/lib/api/halls-endpoints", () => ({ getHall: api.getHall }));
 vi.mock("@/components/cards/CardActionBar", () => ({ ActionBar: () => null, CommunityActionBar: () => null }));
 vi.mock("@/components/cards/Crest", () => ({ Crest: () => null }));
@@ -38,6 +38,7 @@ vi.mock("@/components/groups/GroupTabs", () => ({
 const { CommunityDetail } = await import("@/app/(main)/(app)/communities/[slug]/community-detail");
 const { CardFactory } = await import("@/components/cards/CardFactory");
 const { CommunityFilters } = await import("@/components/communities/CommunityFilters");
+const { HallsList } = await import("@/components/communities/HallsTabPanel");
 const { chainOptions } = await import("@/lib/communities/chain-catalog");
 const { groupCardData } = await import("@/lib/og/group-card-data");
 
@@ -67,6 +68,13 @@ const RUJIRA = hall("Rujira Hall", "kujira", STORED);
 const AKASH = hall("Akash Hall", "akash", "Ask us about deployments.");
 
 describe("the Rujira Hall", () => {
+  it("the plain list of Halls, drawn when one comes without its card, doesn't name the stopped chain", () => {
+    const item = (id: number, name: string, chain: string | null) =>
+      ({ id, slug: `hall-${id}`, name, chain, member_count: 1, validator_count: null, viewer_membership: null, links: { self: `/halls/hall-${id}` }, card: null }) as unknown as HallItem;
+    render(<HallsList items={[item(1, "Rujira Hall", "kujira"), item(2, "Akash Hall", "akash"), item(3, "Builders Hall", null)]} />);
+    expect(screen.getAllByRole("link").map((link) => link.querySelector("span")?.textContent)).toEqual(["HALL", "AKASH", "GENERAL"]);
+  });
+
   it.each(["stream", "about"] as const)("its page (%s) shows our text and its sentence, and no chain", async (initialTab) => {
     api.getGroup.mockResolvedValue(RUJIRA);
     const { container } = render(<>{(await CommunityDetail({ slug: "rujira-hall", initialTab })) as ReactNode}</>);

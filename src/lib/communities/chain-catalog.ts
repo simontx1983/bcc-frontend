@@ -77,6 +77,15 @@ export function shownChain(community: { readonly type: string; readonly chain_ta
 }
 
 /**
+ * The small line over a Hall's name in a plain list: its chain's code,
+ * "GENERAL" for a Hall without a chain, "HALL" when the chain isn't shown.
+ */
+export function hallKicker(chain: string | null): string {
+  if (chain === null || chain === "") return "GENERAL";
+  return shownChain({ type: "hall", chain_tag: chain })?.toUpperCase() ?? "HALL";
+}
+
+/**
  * A chain slug's display label ("cosmos" → "Cosmos Hub"), or null when
  * none of the site's chain lists has it. The ONE lookup; each caller picks
  * its own fallback (the slug as sent, or upper-cased).
