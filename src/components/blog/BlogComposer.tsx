@@ -183,7 +183,8 @@ export function BlogComposer({
    * The body itself arrives through the draft restore above.
    *
    * A post can also move here while this editor is open: the New Post window
-   * opens over any page. `arrivals` counts those; the body is then read again.
+   * opens over any page. `arrivals` counts those. The body is read again only
+   * when the post brought text; otherwise what is on screen is the newest.
    */
   const [arrivals, setArrivals] = useState(0);
   const isNewArticle = initialValues === undefined && editingPostId === undefined;
@@ -204,7 +205,7 @@ export function BlogComposer({
     consumedRef.current = arrivals;
     const handoff = consumeLongFormHandoff(scope);
     if (handoff === null) return;
-    if (arrivals > 0) {
+    if (arrivals > 0 && handoff.text !== "none") {
       const saved = draft.restore();
       if (saved !== null) setBody(saved);
     }

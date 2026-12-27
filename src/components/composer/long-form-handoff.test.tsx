@@ -574,6 +574,35 @@ describe("an article editor that is already open", () => {
     }
   });
 
+  it.each(["an empty post", "a photo alone", "a GIF alone"])(
+    "keeps the words it hasn't saved yet when %s comes",
+    async (what) => {
+      signedIn();
+      window.localStorage.setItem(DRAFT_KEY, "Saved.");
+      both();
+      expect(body()).toHaveValue("Saved.");
+      if (what === "a photo alone") {
+        uploadBlogCoverImage.mockResolvedValue(COVER);
+        await attachPhoto(new File(["png"], "shot.png", { type: "image/png" }));
+      }
+      if (what === "a GIF alone") {
+        fireEvent.click(screen.getByRole("button", { name: "Attach a GIF" }));
+        fireEvent.click(screen.getByRole("button", { name: "pick test gif" }));
+      }
+      fireEvent.change(body(), { target: { value: "Saved. And more." } });
+      fireEvent.click(article());
+
+      // The editor takes the focus once the post has arrived.
+      await waitFor(() =>
+        expect(screen.getByRole("form", { name: "Compose an article" })).toHaveFocus(),
+      );
+      expect(readHandoff()).toBeNull();
+      expect(body()).toHaveValue("Saved. And more.");
+      cleanup();
+      expect(window.localStorage.getItem(DRAFT_KEY)).toBe("Saved. And more.");
+    },
+  );
+
   it("keeps the cover it has", async () => {
     signedIn();
     window.localStorage.setItem(HANDOFF_KEY, JSON.stringify({ cover: COVER, notice: "none", text: "none" }));
