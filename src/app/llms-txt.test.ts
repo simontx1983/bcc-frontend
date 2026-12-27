@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GET } from "@/app/llms.txt/route";
+import { dynamic, GET } from "@/app/llms.txt/route";
 import { GUIDE_GROUPS } from "@/lib/education/guides";
 import { LLMS_LISTS } from "@/lib/seo/llms-txt";
 import { STATIC_PATHS } from "@/lib/seo/public-index";
@@ -36,6 +36,10 @@ async function links(): Promise<Array<[string, string]>> {
 }
 
 describe("where it answers", () => {
+  it("is asked for on every request, never prerendered by the build", () => {
+    expect(dynamic).toBe("force-dynamic");
+  });
+
   it.each([
     ["staging", "production", "https://stage.bluecollarcrypto.io"],
     ["a preview", "preview", ORIGIN],
@@ -110,5 +114,6 @@ describe("names that stand here are the pages' own titles", () => {
     const words = title.absolute ?? title.default;
     expect(words).toMatch(/\w/);
     expect((await links()).find(([, url]) => url === `${ORIGIN}${path}`)?.[0]).toBe(words);
-  });
+    // The first load of a whole page can take longer than the usual 5 s.
+  }, 30_000);
 });
