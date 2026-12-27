@@ -1,11 +1,13 @@
 /**
- * Introductions for eighty validator pages, written by Blue Collar Crypto
- * from public records and approved by the project owner. The first twenty
+ * Introductions for ninety-nine validator pages, written by Blue Collar Crypto
+ * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
- * 2026-12-25, after Osmosis raised its lowest commission); the second
- * twenty are in `introductions-2.ts`, twenty for Solana in
- * `introductions-3.ts`, and eleven for NEAR with nine more for Cosmos Hub in
- * `introductions-4.ts` (facts read 2026-12-25).
+ * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
+ * Akash taken out 2026-12-27, when it shut down); the second twenty are in
+ * `introductions-2.ts`, twenty for Solana in `introductions-3.ts`, eleven for
+ * NEAR with nine more for Cosmos Hub in `introductions-4.ts` (facts read
+ * 2026-12-25), and twenty for five other chains in `introductions-5.ts`
+ * (facts read 2026-12-27).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -30,6 +32,7 @@ import type { LongQuestion } from "@/lib/long-page";
 import { VALIDATOR_INTRODUCTIONS_2 } from "@/lib/validators/introductions-2";
 import { VALIDATOR_INTRODUCTIONS_3 } from "@/lib/validators/introductions-3";
 import { VALIDATOR_INTRODUCTIONS_4 } from "@/lib/validators/introductions-4";
+import { VALIDATOR_INTRODUCTIONS_5 } from "@/lib/validators/introductions-5";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -265,27 +268,6 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
       { lead: "Also listed under this name: Crosnest on ", links: [{ href: "/v/crosnest-osmosis-05lk04", text: "Osmosis" }, { href: "/v/crosnest-juno-ak38wz", text: "Juno" }] },
       { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
       { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
-    ],
-  },
-  {
-    path: "/v/smart-stake-akash-ezgznj",
-    operatorAddress: "akashvaloper1uckq4fddrwftu6pv4stsm9ffthxkgathezgznj",
-    name: "Smart Stake",
-    shortName: "Smart Stake",
-    title: "Smart Stake: Akash validator commission and rank",
-    paragraphs: [
-      { text: "Smart Stake's commission on Akash can't go above 10%, and an increase can't add more than one point a day. Its website says it also builds dashboards that show how validators and networks are doing. The address here ends in ezgznj, and Smart Stake's public address file includes it." },
-    ],
-    questions: [
-      {
-        question: "Can Smart Stake raise its commission on Akash?",
-        answer: "Not above 10%. Akash's rules don't let anyone raise a validator's ceiling once the validator exists.",
-      },
-    ],
-    links: [
-      { links: [{ href: "/explore/validators?chain=akash", text: "All Akash validators" }] },
-      { lead: "Also listed under this name: Smart Stake on ", links: [{ href: "/v/smart-stake-cosmos-90fj3y", text: "Cosmos Hub" }, { href: "/v/smart-stake-injective-93u755", text: "Injective" }] },
-      { links: [{ href: "/staking/akash", text: "Staking on Akash" }] },
     ],
   },
   {
@@ -613,6 +595,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_2,
   ...VALIDATOR_INTRODUCTIONS_3,
   ...VALIDATOR_INTRODUCTIONS_4,
+  ...VALIDATOR_INTRODUCTIONS_5,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
