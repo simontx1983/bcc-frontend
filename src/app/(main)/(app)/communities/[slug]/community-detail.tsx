@@ -37,9 +37,11 @@ import type { Route } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { SideBlock } from "@/components/detail/DetailLayout";
 import { GroupDetailShell } from "@/components/groups/GroupDetailShell";
+import { HallAllCollectionsLink } from "@/components/halls/HallAllCollectionsLink";
 import {
   HallCollectionsPanel,
   HallValidatorsPanel,
@@ -170,7 +172,7 @@ export async function CommunityDetail({
                 <HallCollectionsPanel
                   chain={hall.chain}
                   collections={hall.collections}
-                  collectionCount={hall.collection_count}
+                  allLink={<AllCollections hall={hall} />}
                 />
               ),
             }
@@ -188,6 +190,15 @@ export async function CommunityDetail({
           : {})}
       />
     </>
+  );
+}
+
+/** The link to all of a Hall's collections. It comes in late: its number is a read of its own. */
+function AllCollections({ hall }: { hall: HallDetailResponse }) {
+  return (
+    <Suspense fallback={null}>
+      <HallAllCollectionsLink chain={hall.chain} shown={hall.collections.length} />
+    </Suspense>
   );
 }
 
@@ -268,7 +279,7 @@ function DegradedHallView({ hall }: { hall: HallDetailResponse }) {
         <HallCollectionsPanel
           chain={hall.chain}
           collections={hall.collections}
-          collectionCount={hall.collection_count}
+          allLink={<AllCollections hall={hall} />}
         />
       </section>
 
