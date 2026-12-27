@@ -12,6 +12,10 @@
  * at `coords`, spreading `popoverHandlers` so moving onto the card keeps
  * it open. Portaling is why the card can't be clipped by an ancestor's
  * `overflow: hidden` (e.g. the sidebar widget cards).
+ *
+ * A window that opens from the card (the question before a vouch is removed)
+ * lives inside it. While one is open, nothing closes the card: that would
+ * take the question away, and the button the focus goes back to.
  */
 
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -66,12 +70,19 @@ function computePosition(rect: DOMRect): HovercardCoords {
   return roomAbove > roomBelow ? above : below;
 }
 
+const openWindows = () => Array.from(document.querySelectorAll('[aria-modal="true"]'));
+
 export function useHovercard(): Hovercard {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<HovercardCoords | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardRef = useRef<EventTarget | null>(null);
+  // The windows that were open before the card: a post's own window has author
+  // cards in it, and Escape and scrolling close those as anywhere else.
+  const windowsBefore = useRef<Element[]>([]);
+  const isAsking = () => openWindows().some((w) => !windowsBefore.current.includes(w));
 
   const clearTimers = () => {
     if (openTimer.current !== null) {
@@ -93,26 +104,52 @@ export function useHovercard(): Hovercard {
     openTimer.current = setTimeout(() => {
       const rect = triggerRef.current?.getBoundingClientRect();
       if (rect !== undefined) setCoords(computePosition(rect));
+      if (!open) windowsBefore.current = openWindows();
       setOpen(true);
     }, OPEN_DELAY_MS);
   };
 
+  // React passes the event; the optional type keeps the handlers' plain shape.
+  const handleCardEnter = (e?: { currentTarget: EventTarget }) => {
+    cardRef.current = e?.currentTarget ?? null;
+    handleEnter();
+  };
+
   const handleLeave = () => {
     clearTimers();
-    closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
+    closeTimer.current = setTimeout(() => {
+      if (!isAsking()) setOpen(false);
+    }, CLOSE_DELAY_MS);
   };
 
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" && !isAsking()) setOpen(false);
     };
     // A fixed popover would detach from a scrolled trigger — close instead.
     // Capture phase so inner scroll containers (the feed column) count.
-    const onScroll = () => setOpen(false);
+    const onScroll = () => {
+      if (!isAsking()) setOpen(false);
+    };
+    // The pointer may be anywhere when the window has gone, and no leave is
+    // sent for that: the first move after it decides whether the card stays.
+    let asked = false;
+    const onMove = (e: MouseEvent) => {
+      if (isAsking()) {
+        asked = true;
+        return;
+      }
+      if (!asked) return;
+      asked = false;
+      const on = (el: EventTarget | null) => el instanceof Node && el.contains(e.target as Node);
+      if (!on(cardRef.current) && !on(triggerRef.current)) setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("mousemove", onMove);
     return () => {
+      window.removeEventListener("mousemove", onMove);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll, true);
     };
@@ -135,6 +172,6 @@ export function useHovercard(): Hovercard {
     triggerRef,
     close,
     triggerHandlers: { onMouseEnter: handleEnter, onMouseLeave: handleLeave },
-    popoverHandlers: { onMouseEnter: handleEnter, onMouseLeave: handleLeave },
+    popoverHandlers: { onMouseEnter: handleCardEnter, onMouseLeave: handleLeave },
   };
 }

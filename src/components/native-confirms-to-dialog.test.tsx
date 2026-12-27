@@ -2,7 +2,8 @@
  * The three confirms that were the browser's `window.confirm` now ask in the
  * app's own ConfirmDialog:
  *
- *   - VOUCHED, pressed again  (AttestationActionCluster)
+ *   - VOUCHED, pressed again  (AttestationActionCluster, a card's Vouch pill,
+ *     the author card: all three through RevokeVouchDialog)
  *   - REMOVE YOUR REVIEW      (ReviewCallout)
  *   - Request review → on a finding (FindingsSection)
  *
@@ -69,6 +70,8 @@ vi.mock("@/components/composer/Composer", () => ({ Composer: () => null }));
 // when CI (or a full local run) has every core busy.
 configure({ asyncUtilTimeout: 4000 });
 
+import { ActionBar } from "@/components/cards/CardActionBar";
+import { AuthorVouchButton } from "@/components/identity/AuthorVouchButton";
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
 import { FindingsSection, REQUEST_REVIEW_COPY } from "@/components/profile/FindingsSection";
 import { REMOVE_REVIEW_COPY, ReviewCallout } from "@/components/review/ReviewCallout";
@@ -113,18 +116,42 @@ const serverDown = () => new BccApiError("bcc_unavailable", "raw server prose", 
 // VOUCHED, pressed again
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("removing a vouch confirms in the app's dialog", () => {
-  const vouch = () => (
-    <AttestationActionCluster
-      targetKind="validator_card"
-      targetId={7}
-      targetName="Example Validator"
-      canVouch={{ allowed: true, unlock_hint: null }}
-      viewerAttestation={{ vouch: { id: 31 }, stand_behind: null } as unknown as ViewerAttestation}
-    />
-  );
-  const open = () => fireEvent.click(button("VOUCHED"));
-  const body = REVOKE_VOUCH_COPY.body("Example Validator", "its");
+const mine = { vouch: { id: 31 }, stand_behind: null } as unknown as ViewerAttestation;
+const may = { allowed: true, unlock_hint: null };
+const NAME = "Example Validator";
+const pill = (card_kind: string) => (
+  <ActionBar
+    isPulled={false}
+    card={
+      {
+        id: 7, name: NAME, card_kind, handle: "example", is_claimed: true, links: { self: "/v/example" },
+        permissions: { can_watch: may, can_vouch: may }, viewer_attestation: mine, viewer_is_watching: false, viewer_watch: null,
+      } as never
+    }
+  />
+);
+
+describe.each([
+  {
+    where: "a page's row of buttons",
+    vouch: () => (
+      <AttestationActionCluster
+        targetKind="validator_card" targetId={7} targetName={NAME} canVouch={{ allowed: true, unlock_hint: null }}
+        viewerAttestation={mine}
+      />
+    ),
+    trigger: "VOUCHED", whose: "its", refreshes: 1,
+  },
+  { where: "a validator's card", vouch: () => pill("validator"), trigger: `Withdraw your vouch for ${NAME}`, whose: "its", refreshes: 0 },
+  { where: "a member's card", vouch: () => pill("member"), trigger: `Withdraw your vouch for ${NAME}`, whose: "their", refreshes: 0 },
+  {
+    where: "the author card",
+    vouch: () => <AuthorVouchButton targetUserId={7} displayName={NAME} viewerAttestation={mine} canVouch={may as never} size="card" />,
+    trigger: `Remove your vouch for ${NAME}`, whose: "their", refreshes: 0,
+  },
+] as const)("removing a vouch confirms in the app's dialog: $where", ({ vouch, trigger, whose, refreshes }) => {
+  const open = () => fireEvent.click(button(trigger));
+  const body = REVOKE_VOUCH_COPY.body(NAME, whose);
 
   it("opens the dialog and sends nothing yet", () => {
     render(wrap(vouch()));
@@ -151,10 +178,11 @@ describe("removing a vouch confirms in the app's dialog", () => {
     const confirm = within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
-    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await waitFor(noDialog);
+    // A page is read again; a card and the author card show it by themselves.
+    expect(refresh).toHaveBeenCalledTimes(refreshes);
     expect(api.revokeAttestation).toHaveBeenCalledTimes(1);
     expect(api.revokeAttestation).toHaveBeenCalledWith(31);
-    await waitFor(noDialog);
   });
 
   it("a failure shows inside the dialog, which stays open with the retry label; nothing repeats behind it", async () => {

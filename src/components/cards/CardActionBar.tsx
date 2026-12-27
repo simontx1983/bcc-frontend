@@ -47,7 +47,8 @@ import {
   JoinIcon,
   MessageIcon,
 } from "@/components/icons/registry";
-import { useCastAttestation, useRevokeAttestation } from "@/hooks/useAttestations";
+import { RevokeVouchDialog } from "@/components/profile/RevokeVouchDialog";
+import { useCastAttestation } from "@/hooks/useAttestations";
 import { useViewerWatch, WATCH_UNKNOWN_COPY } from "@/hooks/useViewerWatch";
 import type {
   AttestationTargetKind,
@@ -545,13 +546,8 @@ export function ActionBar({
     },
     onError: (err) => setVouchError(humanizeCardCastError(err, targetKind)),
   });
-  const revokeVouch = useRevokeAttestation({
-    onSuccess: () => {
-      setVouchError(null);
-      setLocalVouch({ active: false });
-    },
-    onError: () => setVouchError("Couldn't update your vouch. Try again."),
-  });
+  // Taking a vouch back asks first; the question sends it and says why not.
+  const [askingRevoke, setAskingRevoke] = useState(false);
 
   const serverVouch = card.viewer_attestation?.vouch ?? null;
   // Local mutation result beats the card snapshot; the snapshot beats
@@ -565,14 +561,14 @@ export function ActionBar({
         ? localVouch.id
         : null
       : (serverVouch?.id ?? null);
-  const vouchPending = castVouch.isPending || revokeVouch.isPending;
+  const vouchPending = castVouch.isPending;
   const canVouch = isAllowed(card.permissions, "can_vouch");
 
   const handleVouchClick = () => {
     if (vouchPending || targetKind === undefined) return;
     setVouchError(null);
     if (activeVouchId !== null) {
-      revokeVouch.mutate(activeVouchId);
+      setAskingRevoke(true);
       return;
     }
     castVouch.mutate({ kind: "vouch", target_kind: targetKind, target_id: card.id });
@@ -753,6 +749,16 @@ export function ActionBar({
           recipientHandle={card.handle}
           recipientName={card.name}
           onLocked={explainMessage}
+        />
+      )}
+
+      {askingRevoke && (
+        <RevokeVouchDialog
+          vouchId={activeVouchId}
+          name={card.name}
+          whose={targetKind === "user_profile" ? "their" : "its"}
+          onRemoved={() => setLocalVouch({ active: false })}
+          onClose={() => setAskingRevoke(false)}
         />
       )}
     </div>

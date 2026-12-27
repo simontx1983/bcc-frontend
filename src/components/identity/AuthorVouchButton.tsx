@@ -8,7 +8,7 @@
  * appears: vouch them from one post's byline and every other surface that
  * shows their name reads VOUCHED. It mirrors the profile
  * `AttestationActionCluster` Vouch button exactly (cast when not vouched,
- * revoke when vouched), just in a byline-sized pill.
+ * the question before a removal when vouched), just in a byline-sized pill.
  *
  * State is server-driven (the author block carries `viewer_attestation` +
  * `can_vouch`); the broad cache invalidation in `useCastAttestation` /
@@ -25,10 +25,8 @@
 
 import { memo, useState } from "react";
 
-import {
-  useCastAttestation,
-  useRevokeAttestation,
-} from "@/hooks/useAttestations";
+import { RevokeVouchDialog } from "@/components/profile/RevokeVouchDialog";
+import { useCastAttestation } from "@/hooks/useAttestations";
 import { humanizeCode } from "@/lib/api/errors";
 import type {
   AuthorVouchPermission,
@@ -95,10 +93,7 @@ function AuthorVouchButtonImpl({
     onSuccess: () => setErrorText(null),
     onError: (err) => setErrorText(humanizeVouchError(err)),
   });
-  const revokeMutation = useRevokeAttestation({
-    onSuccess: () => setErrorText(null),
-    onError: (err) => setErrorText(humanizeVouchError(err)),
-  });
+  const [askingRevoke, setAskingRevoke] = useState(false);
 
   const hasVouched = viewerAttestation?.vouch != null;
   const allowed = canVouch?.allowed === true;
@@ -107,11 +102,11 @@ function AuthorVouchButtonImpl({
   // vouched (so a legacy light-voucher still sees VOUCHED and can revoke).
   // Self / anon / below-Neutral with no prior vouch → nothing on the
   // byline (the aspirational sign-in CTA lives on the profile cluster).
-  if (targetUserId <= 0 || (!allowed && !hasVouched)) {
+  if (targetUserId <= 0 || (!allowed && !hasVouched && !askingRevoke)) {
     return null;
   }
 
-  const isPending = castMutation.isPending || revokeMutation.isPending;
+  const isPending = castMutation.isPending;
 
   const handleClick = () => {
     if (isPending) {
@@ -119,7 +114,7 @@ function AuthorVouchButtonImpl({
     }
     setErrorText(null);
     if (hasVouched && viewerAttestation?.vouch?.id != null) {
-      revokeMutation.mutate(viewerAttestation.vouch.id);
+      setAskingRevoke(true);
       return;
     }
     castMutation.mutate({
@@ -129,13 +124,7 @@ function AuthorVouchButtonImpl({
     });
   };
 
-  const label = isPending
-    ? hasVouched
-      ? "REVOKING…"
-      : "VOUCHING…"
-    : hasVouched
-      ? "VOUCHED"
-      : "VOUCH";
+  const label = isPending ? "VOUCHING…" : hasVouched ? "VOUCHED" : "VOUCH";
 
   // Same semantic as the card variant in `.bcc-btn-vouch[-on]`, at byline
   // scale (1px border instead of 1.5px — the card's 1.5px exists only to
@@ -197,6 +186,15 @@ function AuthorVouchButtonImpl({
     </button>
   );
 
+  const question = askingRevoke && (
+    <RevokeVouchDialog
+      vouchId={viewerAttestation?.vouch?.id ?? null}
+      name={displayName}
+      whose="their"
+      onClose={() => setAskingRevoke(false)}
+    />
+  );
+
   // Card variant is a full-width block (it lives in a flex-1 slot beside
   // Follow); byline variant is an inline chip that rides next to a name.
   if (isCard) {
@@ -211,6 +209,7 @@ function AuthorVouchButtonImpl({
             {errorText}
           </span>
         )}
+        {question}
       </span>
     );
   }
@@ -226,6 +225,7 @@ function AuthorVouchButtonImpl({
           {errorText}
         </span>
       )}
+      {question}
     </span>
   );
 }

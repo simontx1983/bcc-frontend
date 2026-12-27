@@ -163,6 +163,9 @@ export function CardFactory({
   //    from touch would stick. `pointerType` tells a mouse from a finger.
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (reducedMotion || flipped || event.pointerType !== "mouse" || cardRef.current === null) return;
+    // In a window opened from the card. It is beside the card on the page, but
+    // React sends its moves here too, and no leave when the pointer goes there.
+    if (!cardRef.current.contains(event.target as Node)) return clearTilt();
     const rect = cardRef.current.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;  // 0 → 1
     const y = (event.clientY - rect.top) / rect.height;  // 0 → 1

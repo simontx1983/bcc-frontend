@@ -11,9 +11,14 @@
 
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/cards/CardActionBar", () => ({ ActionBar: () => null, CommunityActionBar: () => null }));
+// The bar opens a window (the question before a vouch is removed): beside the card on the page, inside it in React.
+vi.mock("@/components/cards/CardActionBar", () => ({
+  ActionBar: () => createPortal(<div data-testid="window" />, document.body),
+  CommunityActionBar: () => null,
+}));
 vi.mock("@/components/cards/Crest", () => ({ Crest: () => <span data-testid="crest" /> }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({
@@ -168,6 +173,19 @@ describe("hover tilt: a mouse on the front only", () => {
     fireEvent.click(back().querySelector(".bcc-card-flip-chip") as HTMLElement);
     fireEvent.pointerMove(frame(), { pointerType: "mouse", clientX: 300, clientY: 20 });
     expect(tilt()[1]).not.toBe("0deg");
+  });
+
+  it("a mouse over a window opened from the card straightens it, and it leans again on the card", () => {
+    const { getByTestId } = render(<CardFactory card={makeCard()} />);
+    sized();
+    const move = (on: Element, clientX: number) => fireEvent.pointerMove(on, { pointerType: "mouse", clientX, clientY: 20 });
+    move(frame(), 300);
+    expect(tilt()[1]).not.toBe("0deg");
+    move(getByTestId("window"), 1200);
+    expect(tilt()).toEqual(["0deg", "0deg"]);
+    // Also from a part of the card, not only its frame.
+    move(front().firstElementChild as Element, 300);
+    expect(parseFloat(tilt()[1] ?? "0")).toBeGreaterThan(0);
   });
 
   it("leaving the card clears the tilt", () => {

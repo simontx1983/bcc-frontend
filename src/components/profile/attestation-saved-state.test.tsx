@@ -264,7 +264,6 @@ describe("taking a vouch back", () => {
 
     press("Remove vouch");
     await waitFor(() => expect(button("Working…")).toBeDisabled());
-    expect(button("REVOKING…")).toBeDisabled();
     await readAgain();
     expect(button("Working…")).toBeDisabled();
     // A failure still belongs to the question, and trying again has nothing left to do.
