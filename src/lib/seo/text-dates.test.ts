@@ -125,10 +125,17 @@ describe("in the sitemap", () => {
     expect(xml.match(/<lastmod>/gu)).toHaveLength(2);
   });
 
-  it("an address with an emoji finds its day, plain or encoded", () => {
-    const entry = VALIDATOR_INTRODUCTIONS.find(({ path }) => /[^\x20-\x7e]/u.test(path))!;
-    expect(textChangedOn(`${SITE}${entry.path}`)).toBe(entry.changed);
-    expect(textChangedOn(`${SITE}${encodeURI(entry.path)}`)).toBe(entry.changed);
+  it("every address with an emoji finds its day, as the server sends it (codes in small letters), in capitals or plain", () => {
+    // Copied from the live sitemap.
+    expect(textChangedOn(`${SITE}/v/%f0%9f%90%a0stake-fish-cosmos-2lcnj0`)).toBe("2026-12-27");
+    const entries = VALIDATOR_INTRODUCTIONS.filter(({ path }) => /[^\x20-\x7e]/u.test(path));
+    expect(entries.length).toBeGreaterThan(10);
+    for (const { path, changed } of entries) {
+      const capitals = encodeURI(path);
+      const small = capitals.replace(/%[0-9A-F]{2}/gu, (code) => code.toLowerCase());
+      expect(small).not.toBe(capitals);
+      expect([small, capitals, path].map((spelling) => textChangedOn(`${SITE}${spelling}`)), path).toEqual([changed, changed, changed]);
+    }
   });
 
   it("the list of sitemap files has no days: we don't know them", () => {

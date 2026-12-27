@@ -15,6 +15,7 @@
 
 import { HALL_INTRODUCTIONS } from "@/lib/communities/hall-introductions";
 import { NFT_INTRODUCTIONS } from "@/lib/communities/nft-introductions";
+import { decodeSafely } from "@/lib/format";
 import { VALIDATOR_INTRODUCTIONS } from "@/lib/validators/introductions";
 
 /** The guides: the day their words last changed on the live site. */
@@ -34,19 +35,23 @@ export const GUIDE_DATES: Readonly<Record<string, string>> = {
   "/staking/solana": "2026-12-27",
 };
 
-/** As it stands in a web address: a validator's path can hold an emoji. */
-function asInUrl(path: string): string {
-  return new URL(path, "https://bluecollarcrypto.io").pathname;
+/**
+ * One spelling for a path. A validator's can hold an emoji: it is plain in our
+ * lists, and the server sends it as codes in small letters (`%f0%9f`), where
+ * `new URL()` writes capitals.
+ */
+function plainPath(url: string): string {
+  return decodeSafely(new URL(url, "https://bluecollarcrypto.io").pathname);
 }
 
 const DATES: ReadonlyMap<string, string> = new Map([
-  ...Object.entries(GUIDE_DATES).map(([path, day]): [string, string] => [asInUrl(path), day]),
+  ...Object.entries(GUIDE_DATES).map(([path, day]): [string, string] => [plainPath(path), day]),
   ...[...VALIDATOR_INTRODUCTIONS, ...HALL_INTRODUCTIONS, ...NFT_INTRODUCTIONS].map(
-    ({ path, changed }): [string, string] => [asInUrl(path), changed],
+    ({ path, changed }): [string, string] => [plainPath(path), changed],
   ),
 ]);
 
 /** The day (YYYY-MM-DD) our words on the page at `url` last changed, or null when we don't know one. */
 export function textChangedOn(url: string): string | null {
-  return DATES.get(asInUrl(url)) ?? null;
+  return DATES.get(plainPath(url)) ?? null;
 }
