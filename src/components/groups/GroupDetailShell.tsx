@@ -28,7 +28,7 @@
  * is in The collection block, so nothing is lost with it.
  *
  * A Hall's introduction stands above the posts for people who haven't
- * joined. A member finds it on the About tab instead (Phillip, 2026-12-26):
+ * joined. A member finds it on the About tab instead (the owner, 2026-12-26):
  * they come back for the posts. It is never on one page twice.
  *
  * Server component: the card rules it shares come from the hook-free
