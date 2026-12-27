@@ -170,6 +170,17 @@ describe("the buttons show what the server has", () => {
     expect(button("VOUCH")).toBeEnabled();
   });
 
+  it("a backing taken back is busy until then too", async () => {
+    mine = { stand_behind: 42 };
+    show({ slow: true });
+    press("BACKING");
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(button("REVOKING…")).toBeDisabled();
+    expect(button("VOUCH")).toBeEnabled();
+    await arrive();
+    expect(button("BACK")).toBeEnabled();
+  });
+
   it("a failed vouch says so and refreshes nothing", async () => {
     castErrors = [down()];
     show();
@@ -281,6 +292,23 @@ describe("taking a vouch back", () => {
     await readAgain();
     await act(async () => answer());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("the button isn't busy again for a vouch the page has already lost", async () => {
+    show({ slow: true });
+    press("VOUCHED");
+    let answer!: () => void;
+    server.revoke.mockImplementation(() => new Promise((resolve) => (answer = () => resolve({ id: 41 }))));
+    press("Remove vouch");
+    await waitFor(() => expect(server.revoke).toHaveBeenCalledTimes(1));
+    delete mine.vouch;
+    void router.refresh();
+    await arrive();
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    expect(button("VOUCH")).toBeEnabled();
+    await arrive();
   });
 
   it("another vouch stands there meanwhile: yes only closes the question", async () => {

@@ -49,9 +49,10 @@ import type {
  * Every card-bearing React Query surface must be on this list, or its
  * Vouch pill silently never reflects the mutation: `["directory"]`
  * (useDirectory — /directory + /validators grids), `["members"]`
- * (useMembers — /members grid) and `["watching"]` (useWatching — the
- * watchlist tiles AND CardActionBar's own watch-fallback query) were
- * exactly that gap. The /communities and /halls grids are server
+ * (useMembers — /members grid), `["watching"]` (useWatching — the
+ * watchlist tiles AND CardActionBar's own watch-fallback query) and
+ * `["user"]` (useUser — the author card over an avatar) were exactly
+ * that gap. The /communities and /halls grids are server
  * components with no query root to invalidate — the pill's local
  * optimistic state in CardActionBar covers those (and the RSC-supplied
  * profile-hero card).
@@ -63,6 +64,7 @@ export const QUERY_ROOTS_TO_INVALIDATE = [
   ["card"],
   ["cards-list"],
   ["member"],
+  ["user"],
   ["user-profile"],
   ["attestation-roster"],
   ["directory"],

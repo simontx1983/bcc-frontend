@@ -11,10 +11,9 @@
  * the question before a removal when vouched), just in a byline-sized pill.
  *
  * State is server-driven (the author block carries `viewer_attestation` +
- * `can_vouch`); the broad cache invalidation in `useCastAttestation` /
- * `useRevokeAttestation` (incl. `["user-profile"]`) refreshes every byline
- * for that author together. No business logic here — the server owns
- * eligibility; this only renders + dispatches.
+ * `can_vouch`). A byline isn't read again after a vouch, so the button keeps
+ * its own last answer until the server's changes. No business logic here —
+ * the server owns eligibility; this only renders + dispatches.
  *
  * Self-contained (owns its own mutation hooks) so it can drop into the
  * memoized AuthorBadge sub-tree without threading a per-render closure
@@ -89,13 +88,22 @@ function AuthorVouchButtonImpl({
 }: AuthorVouchButtonProps) {
   const [errorText, setErrorText] = useState<string | null>(null);
 
+  // What this button saved last, and the server's vouch it replaces. It counts
+  // only until the server's changes: the same author can be on screen twice.
+  const serverVouchId = viewerAttestation?.vouch?.id ?? null;
+  const [saved, setSaved] = useState<{ over: number | null; id: number | null } | null>(null);
+  const vouchId = saved !== null && saved.over === serverVouchId ? saved.id : serverVouchId;
+
   const castMutation = useCastAttestation({
-    onSuccess: () => setErrorText(null),
+    onSuccess: (data) => {
+      setErrorText(null);
+      setSaved({ over: serverVouchId, id: data.id });
+    },
     onError: (err) => setErrorText(humanizeVouchError(err)),
   });
   const [askingRevoke, setAskingRevoke] = useState(false);
 
-  const hasVouched = viewerAttestation?.vouch != null;
+  const hasVouched = vouchId !== null;
   const allowed = canVouch?.allowed === true;
 
   // Surface the toggle to eligible viewers, OR to anyone who already
@@ -113,7 +121,7 @@ function AuthorVouchButtonImpl({
       return;
     }
     setErrorText(null);
-    if (hasVouched && viewerAttestation?.vouch?.id != null) {
+    if (hasVouched) {
       setAskingRevoke(true);
       return;
     }
@@ -188,9 +196,10 @@ function AuthorVouchButtonImpl({
 
   const question = askingRevoke && (
     <RevokeVouchDialog
-      vouchId={viewerAttestation?.vouch?.id ?? null}
+      vouchId={vouchId}
       name={displayName}
       whose="their"
+      onRemoved={() => setSaved({ over: serverVouchId, id: null })}
       onClose={() => setAskingRevoke(false)}
     />
   );

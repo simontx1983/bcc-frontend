@@ -32,6 +32,7 @@ import { BccApiError, type RankFinding, type ViewerAttestation } from "@/lib/api
 const NATIVE_PROMPT = /\b(?:window\s*\.\s*)?(?:confirm|alert|prompt)\s*\(|\bwindow\s*\.\s*(?:confirm|alert|prompt)\b/;
 
 const api = vi.hoisted(() => ({
+  castAttestation: vi.fn(),
   revokeAttestation: vi.fn(),
   removeReview: vi.fn(),
   requestFindingAppeal: vi.fn(),
@@ -41,6 +42,7 @@ const refresh = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/api/attestations-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  castAttestation: api.castAttestation,
   revokeAttestation: api.revokeAttestation,
 }));
 vi.mock("@/lib/api/posts-endpoints", async (importOriginal) => ({
@@ -119,13 +121,16 @@ const serverDown = () => new BccApiError("bcc_unavailable", "raw server prose", 
 const mine = { vouch: { id: 31 }, stand_behind: null } as unknown as ViewerAttestation;
 const may = { allowed: true, unlock_hint: null };
 const NAME = "Example Validator";
-const pill = (card_kind: string) => (
+const authorButton = (size: "byline" | "card", vouch: ViewerAttestation = mine, canVouch: object = may) => (
+  <AuthorVouchButton targetUserId={7} displayName={NAME} viewerAttestation={vouch} canVouch={canVouch as never} size={size} />
+);
+const pill = (card_kind: string, vouch: ViewerAttestation = mine) => (
   <ActionBar
     isPulled={false}
     card={
       {
         id: 7, name: NAME, card_kind, handle: "example", is_claimed: true, links: { self: "/v/example" },
-        permissions: { can_watch: may, can_vouch: may }, viewer_attestation: mine, viewer_is_watching: false, viewer_watch: null,
+        permissions: { can_watch: may, can_vouch: may }, viewer_attestation: vouch, viewer_is_watching: false, viewer_watch: null,
       } as never
     }
   />
@@ -144,11 +149,8 @@ describe.each([
   },
   { where: "a validator's card", vouch: () => pill("validator"), trigger: `Withdraw your vouch for ${NAME}`, whose: "its", refreshes: 0 },
   { where: "a member's card", vouch: () => pill("member"), trigger: `Withdraw your vouch for ${NAME}`, whose: "their", refreshes: 0 },
-  {
-    where: "the author card",
-    vouch: () => <AuthorVouchButton targetUserId={7} displayName={NAME} viewerAttestation={mine} canVouch={may as never} size="card" />,
-    trigger: `Remove your vouch for ${NAME}`, whose: "their", refreshes: 0,
-  },
+  { where: "the author card", vouch: () => authorButton("card"), trigger: `Remove your vouch for ${NAME}`, whose: "their", refreshes: 0 },
+  { where: "a byline", vouch: () => authorButton("byline"), trigger: `Remove your vouch for ${NAME}`, whose: "their", refreshes: 0 },
 ] as const)("removing a vouch confirms in the app's dialog: $where", ({ vouch, trigger, whose, refreshes }) => {
   const open = () => fireEvent.click(button(trigger));
   const body = REVOKE_VOUCH_COPY.body(NAME, whose);
@@ -206,6 +208,13 @@ describe.each([
     open();
     fireEvent.click(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm }));
     await within(dialog(REVOKE_VOUCH_COPY.title)).findByRole("button", { name: REVOKE_VOUCH_COPY.retry });
+    // The old reason is gone while it tries again.
+    let fail = () => {};
+    api.revokeAttestation.mockReturnValue(new Promise((_ok, no) => (fail = () => no(serverDown()))));
+    fireEvent.click(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.retry }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await act(async () => fail());
+    await within(dialog(REVOKE_VOUCH_COPY.title)).findByRole("button", { name: REVOKE_VOUCH_COPY.retry });
     fireEvent.click(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.cancel }));
     await waitFor(noDialog);
     // Cancel clears the error: nothing is left over from the abandoned attempt.
@@ -227,6 +236,59 @@ describe.each([
     fireEvent.keyDown(dialog(REVOKE_VOUCH_COPY.title), { key: "Escape" });
     await act(async () => fail());
     expect(await within(dialog(REVOKE_VOUCH_COPY.title)).findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+const none = { vouch: null, stand_behind: null } as unknown as ViewerAttestation;
+const yes = () =>
+  fireEvent.click(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm }));
+
+// Neither of them is read again by itself after a vouch.
+describe.each([
+  { where: "a card", ui: (vouch: ViewerAttestation) => pill("member", vouch), on: `Withdraw your vouch for ${NAME}` },
+  { where: "the author card", ui: (vouch: ViewerAttestation) => authorButton("card", vouch), on: `Remove your vouch for ${NAME}` },
+])("$where shows at once what was saved", ({ ui, on }) => {
+  const off = `Vouch for ${NAME}`;
+
+  it("a vouch just given can be taken back, and given again", async () => {
+    api.castAttestation.mockResolvedValue({ status: "created", id: 88, kind: "vouch" });
+    api.revokeAttestation.mockResolvedValue({ id: 88 });
+    render(wrap(ui(none)));
+    fireEvent.click(button(off));
+    fireEvent.click(await screen.findByRole("button", { name: on }));
+    yes();
+    await waitFor(() => expect(button(off)).toBeEnabled());
+    expect(api.revokeAttestation).toHaveBeenCalledExactlyOnceWith(88);
+    fireEvent.click(button(off));
+    await screen.findByRole("button", { name: on });
+    expect(api.castAttestation).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the author card's button", () => {
+  it("follows the server again once its answer changes", async () => {
+    api.revokeAttestation.mockResolvedValue({ id: 31 });
+    const { rerender } = render(wrap(authorButton("card")));
+    fireEvent.click(button(`Remove your vouch for ${NAME}`));
+    yes();
+    await screen.findByRole("button", { name: `Vouch for ${NAME}` });
+    rerender(wrap(authorButton("card", none)));
+    expect(button(`Vouch for ${NAME}`)).toBeEnabled();
+    // Vouched again from another place on the page.
+    rerender(wrap(authorButton("card", { ...mine, vouch: { id: 99 } } as never)));
+    expect(button(`Remove your vouch for ${NAME}`)).toBeEnabled();
+  });
+
+  it("keeps the question while it is open, for a member who may no longer vouch", () => {
+    const no = { allowed: false, unlock_hint: null };
+    const { rerender } = render(wrap(authorButton("card", mine, no)));
+    fireEvent.click(button(`Remove your vouch for ${NAME}`));
+    rerender(wrap(authorButton("card", none, no)));
+    expect(dialog(REVOKE_VOUCH_COPY.title)).toBeInTheDocument();
+    yes();
+    noDialog();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(api.revokeAttestation).not.toHaveBeenCalled();
   });
 });
 

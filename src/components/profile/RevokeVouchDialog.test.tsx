@@ -134,7 +134,7 @@ describe("after the answer", () => {
     await wait(0);
     expect(question()).toBeNull();
     expect(api.revoke.mock.calls.map(([id]) => id)).toEqual([31, 31]);
-    expect(vouched()).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Vouch for Bo" })).toHaveFocus();
   });
 
   it("the card goes with the first move of the pointer elsewhere", async () => {

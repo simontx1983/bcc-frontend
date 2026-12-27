@@ -110,6 +110,11 @@ export function AuthorCard({
     effectiveRankLabel === "" && profile?.member_state === "new_member";
   const effectiveIsOperator = isOperator === true;
 
+  // A byline isn't read again after a vouch, the profile is. A card without a
+  // byline (a bare @mention) offers no vouch, whatever the profile says.
+  const effectiveAttestation =
+    viewerAttestation === undefined ? undefined : profile?.viewer_attestation ?? viewerAttestation;
+
   const bio = profile?.bio ?? "";
   const isSelf = profile?.is_self ?? false;
   const coverUrl = profile?.cover_photo_url ?? null;
@@ -245,7 +250,7 @@ export function AuthorCard({
             <AuthorVouchButton
               targetUserId={userId}
               displayName={nameText}
-              viewerAttestation={viewerAttestation}
+              viewerAttestation={effectiveAttestation}
               canVouch={canVouch}
               size="card"
               className="flex-1"
