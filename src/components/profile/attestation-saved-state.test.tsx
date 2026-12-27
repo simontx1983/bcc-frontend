@@ -237,6 +237,21 @@ describe("taking a vouch back", () => {
     expect(button("Remove vouch")).toBeEnabled();
   });
 
+  it("already taken back elsewhere while it asks: yes only closes it", async () => {
+    show();
+    press("BACKING");
+    press("VOUCHED");
+    delete mine.vouch;
+    await waitFor(() => expect(button("VOUCH")).toBeEnabled());
+    press("Remove vouch");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Only the backing's removal was sent, and a new vouch doesn't open the question.
+    expect(server.revoke).toHaveBeenCalledExactlyOnceWith(42);
+    press("VOUCH");
+    await waitFor(() => expect(button("VOUCHED")).toBeEnabled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it.each(["Reach Neutral standing to vouch.", null])(
     "stays possible for a member who may no longer vouch (%s)",
     async (unlock_hint) => {

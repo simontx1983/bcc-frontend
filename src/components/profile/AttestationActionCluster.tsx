@@ -372,7 +372,8 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
     setRevokeError(null);
   };
   const confirmRevoke = () => {
-    if (vouchId === null) return;
+    // Gone meanwhile (taken back in another tab, and the page read again).
+    if (vouchId === null) return closeQuestion();
     setRevokeError(null);
     revokeMutation.mutate(vouchId);
   };
