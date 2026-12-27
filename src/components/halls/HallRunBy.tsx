@@ -44,7 +44,7 @@ export function HallRunBy({ hall, showsLogo, className = "" }: HallRunByProps) {
       </p>
       {credit !== undefined && (
         <p>
-          Logo: <Credit {...credit.source} />, <Credit {...credit.licence} />
+          Logo: <Credit {...credit.source} />, <Credit {...credit.licence} />, resized
         </p>
       )}
     </div>
