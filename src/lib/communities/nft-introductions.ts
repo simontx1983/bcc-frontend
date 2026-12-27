@@ -455,7 +455,7 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
     title: "Fidelion: Solana characters from the year 2080",
     description: "Fidelion is a set of characters on Solana from a studio in South Korea. Read about its ruined world, nine factions and the phone game that closed.",
     paragraphs: [
-      "It's 2080. A nuclear war has destroyed most computer chips, and an empire called Fidelia has grown up around a giant oil rig. That's the world of Fidelion, a set of Solana characters from Tidal Flats Studio in South Korea. Each belongs to one of nine factions, such as orphans who live by scavenging or gladiators who escaped the arena. The studio released 9,000 of them in 2023.",
+      "It's 2080. A nuclear war has wiped out nearly all chip equipment in the United States, and an empire called Fidelia has grown up around a giant oil rig. That's the world of Fidelion, a set of Solana characters from Tidal Flats Studio in South Korea. Each belongs to one of nine factions, such as orphans who live by scavenging or gladiators who escaped the arena. The studio released 9,000 of them in 2023.",
     ],
     questions: [
       {
