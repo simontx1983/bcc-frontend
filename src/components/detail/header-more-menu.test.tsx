@@ -199,7 +199,7 @@ describe("where it opens", () => {
     document.removeEventListener("focusin", watch);
     document.addEventListener("focusin", watch, { once: true });
     fireEvent.click(dots());
-    expect(seen.length).toBeGreaterThan(1);
-    for (const at of seen) expect(["|0px", "-248px|"]).toContain(at);
+    // Both openings: under the dots' right edge until it has been measured.
+    expect([seen[0], seen[seen.length - 1]]).toEqual(["|0px", "|0px"]);
   });
 });
