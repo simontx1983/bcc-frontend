@@ -93,6 +93,29 @@ describe("profile addresses with no page behind them", () => {
   );
 });
 
+describe("Kujira Hall, now Rujira Hall", () => {
+  const HALL = "/communities/rujira-hall";
+  it.each([
+    ["/communities/kujira-hall", HALL],
+    ["/communities/kujira-hall/about", `${HALL}/about`],
+    ["/communities/kujira-hall/members", `${HALL}/members`],
+    ["/halls/kujira-hall", HALL],
+    ["/groups/kujira-hall", HALL],
+    ["/groups/kujira-hall/members", HALL],
+  ])("%s → %s, for good and in one hop", (from, to) => {
+    expect(forward(from)).toMatchObject({ pathname: to, query: {} });
+    expect(ROUTE_MOVES.find((move) => getPathMatch(move.source)(from) !== false)?.permanent).toBe(true);
+    expect(forward(to)).toBeNull();
+  });
+
+  it("keeps what follows the address, and touches no other Hall", () => {
+    expect(forward("/communities/kujira-hall", { utm: "x" })).toMatchObject({ pathname: HALL });
+    expect(forward("/halls/akash-hall")).toMatchObject({ pathname: "/communities/akash-hall" });
+    expect(forward("/communities/kujira-hall-2")).toBeNull();
+    expect(forward("/communities/akash-hall/about")).toBeNull();
+  });
+});
+
 describe("old WordPress addresses", () => {
   it.each([
     ["/activity", "/"],

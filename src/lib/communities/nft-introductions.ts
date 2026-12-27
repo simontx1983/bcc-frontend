@@ -270,7 +270,7 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/communities/kujira-hall", text: "Kujira Hall" }, { href: "/communities/cosmos-hub-hall", text: "Cosmos Hub Hall" }] },
+      { links: [{ href: "/communities/rujira-hall", text: "Rujira Hall" }, { href: "/communities/cosmos-hub-hall", text: "Cosmos Hub Hall" }] },
     ],
   },
   {

@@ -54,7 +54,7 @@ import { NftIntroduction } from "@/components/groups/NftIntroduction";
 import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { communityChainLabel, shownChain } from "@/lib/communities/chain-catalog";
 import { hallIntroduction } from "@/lib/communities/hall-introductions";
 import { ownNfts } from "@/lib/communities/nft-collection";
 import { fileNumber, groupFileStatus } from "@/lib/format/file-rail";
@@ -151,10 +151,8 @@ export function GroupDetailShell({
   const access = communityAccessLabel(group);
   // The chain's name from the catalog ("Cosmos Hub"), the slug only when
   // the catalog has none — as the card back says it.
-  const chain =
-    group.chain_tag !== null && group.chain_tag !== ""
-      ? (communityChainLabel(group.chain_tag) ?? group.chain_tag)
-      : null;
+  const chainSlug = shownChain(group);
+  const chain = chainSlug !== null ? (communityChainLabel(chainSlug) ?? chainSlug) : null;
   // An NFT collection: the join box and "How joining works" say how to get
   // in, so no access word or chip repeats it, and its address isn't a name.
   const isCollection = group.type === "nft";

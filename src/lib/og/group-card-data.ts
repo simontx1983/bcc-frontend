@@ -28,6 +28,7 @@
  * member/entity card output is therefore byte-identical — no shape change.
  */
 
+import { shownChain } from "@/lib/communities/chain-catalog";
 import { nftCollectionName } from "@/lib/communities/nft-collection";
 import { fileLine, groupFileStatus } from "@/lib/format/file-rail";
 import { deriveInitials } from "@/lib/format/initials";
@@ -82,8 +83,9 @@ export function groupCardData(group: GroupDetailResponse): OgCardData {
     if (label !== "") chips.push({ text: label, accent: true });
   }
 
-  if (group.chain_tag !== null && group.chain_tag.trim() !== "") {
-    chips.push({ text: group.chain_tag.toUpperCase(), accent: false });
+  const chain = shownChain(group)?.trim() ?? "";
+  if (chain !== "") {
+    chips.push({ text: chain.toUpperCase(), accent: false });
   }
 
   return {
