@@ -182,6 +182,23 @@ describe("removing a vouch confirms in the app's dialog", () => {
     await waitFor(noDialog);
     // Cancel clears the error: nothing is left over from the abandoned attempt.
     expect(screen.queryByRole("alert")).toBeNull();
+    open();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm })).toBeEnabled();
+  });
+
+  it("while it is being removed the dialog can't be left, so the outcome is always told", async () => {
+    let fail = () => {};
+    api.revokeAttestation.mockReturnValue(new Promise((_ok, no) => (fail = () => no(serverDown()))));
+    render(wrap(vouch()));
+    open();
+    fireEvent.click(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.confirm }));
+    await waitFor(() =>
+      expect(within(dialog(REVOKE_VOUCH_COPY.title)).getByRole("button", { name: REVOKE_VOUCH_COPY.cancel })).toBeDisabled(),
+    );
+    fireEvent.keyDown(dialog(REVOKE_VOUCH_COPY.title), { key: "Escape" });
+    await act(async () => fail());
+    expect(await within(dialog(REVOKE_VOUCH_COPY.title)).findByRole("alert")).toBeInTheDocument();
   });
 });
 
