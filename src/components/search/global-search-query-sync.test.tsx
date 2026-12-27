@@ -88,8 +88,9 @@ describe("GlobalSearch keeps its query (F-260 M12)", () => {
     renderBox();
 
     await waitFor(() => expect(box().value).toBe("cosmos"));
+    // Past the 300 ms typing pause.
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 450));
     });
     expect(hoisted.getSearchSuggestions).not.toHaveBeenCalled();
   });

@@ -118,6 +118,19 @@ export const ATTESTATION_COPY = {
 } as const;
 
 /**
+ * What taking a vouch back asks, in the app's own dialog. "its" for a page,
+ * "their" for a member.
+ */
+export const REVOKE_VOUCH_COPY = {
+  title: "Remove your vouch?",
+  body: (name: string, whose: "its" | "their") =>
+    `Your vouch for ${name} will be removed and will stop counting toward ${whose} trust.`,
+  confirm: "Remove vouch",
+  cancel: "Keep vouch",
+  retry: "Try again",
+} as const;
+
+/**
  * The two review tabs on a member profile, and the counts-strip tile that
  * mirrors one of them.
  *

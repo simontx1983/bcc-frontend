@@ -1,8 +1,8 @@
 /**
  * `bcc_not_found` on an attestation CAST against a page target means the
  * page has no claimed operator to attest to; the cluster says so. Member
- * targets and revokes keep "We couldn't find that vouch." — there the
- * missing thing really is the attestation row.
+ * targets and removals keep "We couldn't find that vouch." (or backing):
+ * there the missing thing really is the attestation row.
  */
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -42,6 +42,7 @@ vi.mock("@/hooks/useAttestations", () => ({
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("@/components/profile/SlotHoldersPicker", () => ({
   SlotHoldersPicker: () => null,
 }));
@@ -66,6 +67,7 @@ function renderCluster(targetKind: "validator_card" | "project_card" | "user_pro
     <AttestationActionCluster
       targetKind={targetKind}
       targetId={77}
+      targetName="Alice"
       canVouch={allow}
       canStandBehind={allow}
     />,
@@ -93,10 +95,10 @@ describe("AttestationActionCluster — bcc_not_found copy", () => {
     expect(screen.getByRole("alert").textContent).toBe("We couldn't find that vouch.");
   });
 
-  it("a revoke on a page target keeps the original copy", () => {
+  it("a removed backing on a page target keeps the original copy", () => {
     renderCluster("validator_card");
     act(() => hookOpts.revoke?.onError?.(notFound(), revokeVars.current));
-    expect(screen.getByRole("alert").textContent).toBe("We couldn't find that vouch.");
+    expect(screen.getByRole("alert").textContent).toBe("We couldn't find that backing.");
   });
 });
 
@@ -105,7 +107,7 @@ describe("AttestationActionCluster — a failed VOUCH says 'vouch' (F-264 / F-57
 
   it("the cluster is named in the words its buttons use", () => {
     renderCluster("user_profile");
-    expect(screen.getByRole("region", { name: "Vouch, back and report" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Vouch and back" })).toBeInTheDocument();
   });
 
   it.each([
@@ -147,36 +149,45 @@ describe("AttestationActionCluster — a failed BACK says 'back' / 'backing', ne
     expect(alert.textContent).not.toMatch(/vouch|attest/i);
   });
 
-  it("a failed revoke of the viewer's BACKING says backing; of their VOUCH says vouch", () => {
+  describe("taking it back", () => {
     const viewerAttestation = {
       vouch: { id: 501 },
       stand_behind: { id: 502 },
     } as unknown as NonNullable<Parameters<typeof AttestationActionCluster>[0]["viewerAttestation"]>;
-    const view = render(
-      <AttestationActionCluster
-        targetKind="user_profile"
-        targetId={77}
-        canVouch={allow}
-        canStandBehind={allow}
-        viewerAttestation={viewerAttestation}
-      />,
-    );
-    revokeVars.current = 502;
-    act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked"), revokeVars.current));
-    expect(screen.getByRole("alert").textContent).toBe("That backing was already revoked.");
-    view.unmount();
+    const show = () =>
+      render(
+        <AttestationActionCluster
+          targetKind="user_profile"
+          targetId={77}
+          targetName="Alice"
+          canVouch={allow}
+          canStandBehind={allow}
+          viewerAttestation={viewerAttestation}
+        />,
+      );
 
-    render(
-      <AttestationActionCluster
-        targetKind="user_profile"
-        targetId={77}
-        canVouch={allow}
-        canStandBehind={allow}
-        viewerAttestation={viewerAttestation}
-      />,
-    );
-    revokeVars.current = 501;
-    act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked"), revokeVars.current));
-    expect(screen.getByRole("alert").textContent).toBe("That vouch was already revoked.");
+    it("a backing says backing", () => {
+      show();
+      revokeVars.current = 502;
+      act(() => hookOpts.revoke?.onError?.(fail("bcc_attestation_revoked"), revokeVars.current));
+      expect(screen.getByRole("alert").textContent).toBe("That backing was already revoked.");
+    });
+
+    it.each([
+      ["bcc_unauthorized", "Sign in to vouch."],
+      ["bcc_rate_limited", "Too many actions just now. Wait a moment."],
+      ["bcc_invalid_request", "We couldn't record that vouch."],
+      ["bcc_attestation_revoked", "That vouch was already revoked."],
+      ["bcc_not_found", "We couldn't find that vouch."],
+      ["bcc_forbidden", "You can only change your own vouches."],
+      ["bcc_something_new", "Couldn't update your vouch. Try again."],
+    ])("a vouch, in its question: %s reads %s", (code, copy) => {
+      show();
+      fireEvent.click(screen.getByRole("button", { name: "VOUCHED" }));
+      act(() => hookOpts.revoke?.onError?.(fail(code), 501));
+      const alert = screen.getByRole("alert");
+      expect(screen.getByRole("dialog")).toContainElement(alert);
+      expect(alert.textContent).toBe(copy);
+    });
   });
 });

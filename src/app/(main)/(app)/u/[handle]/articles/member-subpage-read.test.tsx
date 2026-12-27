@@ -1,8 +1,8 @@
 /**
- * /u/[handle]/about shares the profile page's read-failure split (via
- * loadMemberSubpage): private → calm private state, other 403 → denied,
+ * /u/[handle]/articles and /reviews share the profile page's read-failure
+ * split (via loadMemberSubpage): private → calm private state, other 403 → denied,
  * 404 → notFound, anything else → the segment boundary, and a retired
- * handle 308s to the current one WITH the /about sub-path kept.
+ * handle 308s to the current one WITH the sub-path kept.
  */
 
 import { cleanup, render, screen } from "@testing-library/react";
@@ -31,7 +31,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 
-import MemberAboutPage, { generateMetadata } from "./page";
+import MemberArticlesPage, { generateMetadata } from "./page";
 
 afterEach(() => {
   cleanup();
@@ -49,31 +49,31 @@ function apiError(code: string, status: number, data?: Record<string, unknown>):
 
 const params = Promise.resolve({ handle: "alice" });
 
-describe("about page — read failures", () => {
+describe("member sub-pages: read failures", () => {
   it("profile_private renders the calm private state", async () => {
     getUser.mockRejectedValue(apiError("bcc_forbidden", 403, { reason: "profile_private" }));
-    render(await MemberAboutPage({ params }));
+    render(await MemberArticlesPage({ params }));
     expect(screen.getByRole("status").textContent).toContain("This profile is private.");
   });
 
   it("bcc_permission_denied renders the denied state", async () => {
     getUser.mockRejectedValue(apiError("bcc_permission_denied", 403));
-    render(await MemberAboutPage({ params }));
+    render(await MemberArticlesPage({ params }));
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   it("a 404 is notFound(); anything else throws to the boundary", async () => {
     getUser.mockRejectedValue(apiError("bcc_not_found", 404));
-    await expect(MemberAboutPage({ params })).rejects.toBe(NOT_FOUND);
+    await expect(MemberArticlesPage({ params })).rejects.toBe(NOT_FOUND);
     const outage = apiError("bcc_unavailable", 503);
     getUser.mockRejectedValue(outage);
-    await expect(MemberAboutPage({ params })).rejects.toBe(outage);
+    await expect(MemberArticlesPage({ params })).rejects.toBe(outage);
   });
 
-  it("a retired handle redirects to the current handle's /about", async () => {
+  it("a retired handle redirects to the current handle's page", async () => {
     getUser.mockResolvedValue({ handle: "alice-new" });
-    await expect(MemberAboutPage({ params })).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirectTo).toHaveBeenCalledWith("/u/alice-new/about");
+    await expect(MemberArticlesPage({ params })).rejects.toThrow("NEXT_REDIRECT");
+    expect(redirectTo).toHaveBeenCalledWith("/u/alice-new/articles");
   });
 
   it("metadata titles a private profile as private", async () => {

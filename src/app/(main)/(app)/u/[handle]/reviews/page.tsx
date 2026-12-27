@@ -1,6 +1,6 @@
 /**
  * /u/[handle]/reviews — every review filed ABOUT the member ("SEE ALL N
- * REVIEWS" from the About page). Reuses CardReviewsPanel in its
+ * REVIEWS" from the profile's About tab). Reuses CardReviewsPanel in its
  * `user_profile` mode — the same panel the profile's Reviews Received tab
  * mounts. Each row carries id="review-{id}" so About's links land on it.
  */
@@ -32,7 +32,7 @@ export default async function MemberReviewsPage({ params }: PageProps) {
   }
   const { profile } = load;
   const name = presentationName(profile);
-  const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
+  const aboutHref = `/u/${encodeURIComponent(profile.handle)}?tab=about` as Route;
 
   return (
     <div className="mx-auto w-full max-w-[640px] px-4 pb-24 pt-4">

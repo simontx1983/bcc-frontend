@@ -7,7 +7,7 @@
  */
 
 import type { Card, CardStat } from "@/lib/api/types";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { communityChainLabel, shownChain } from "@/lib/communities/chain-catalog";
 import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
 import { UNNAMED_VALIDATOR, unnamedValidatorAddress } from "@/lib/validators/unnamed-validator";
 
@@ -153,8 +153,8 @@ export function cardHeaderWord(card: Card): string {
  */
 export function chainSlug(card: Card): string | null {
   if (card.card_kind === "community") {
-    const tag = card.community_dossier?.chain_tag ?? null;
-    return tag !== null && tag !== "" ? tag : null;
+    const dossier = card.community_dossier ?? null;
+    return dossier === null ? null : shownChain(dossier);
   }
   if (card.crest.background_kind === "chain" && card.crest.background_value !== "") {
     return card.crest.background_value;

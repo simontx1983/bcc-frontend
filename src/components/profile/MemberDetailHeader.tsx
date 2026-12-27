@@ -4,7 +4,7 @@
  * same DetailHeader the validator, project, community and Hall pages use.
  * It replaces the boxed "trust summary" panel (TrustHeader, Figma Handoff
  * v1), which Phillip retired on 2026-12-03 ("member page match the other
- * pages"). The profile and its About page both render it.
+ * pages").
  *
  * Every value is the server's, as the old panel read it; nothing here is
  * derived on the client:
@@ -18,12 +18,13 @@
  *   - the stats strip: Trust only, `reputation_score ?? trust_score`. No
  *     follower or watcher count (dev note 22), so it is not the card's
  *     face stats the entity pages show;
- *   - actions, one row of buttons as on entity pages, their notes under it:
- *     Share, Watch (signed in), Message (signed in), Vouch / Back / Report,
- *     Review (signed in) and Block (self-hiding). Signed out, one SIGN IN TO VOUCH link
- *     stands in for the cluster (SignedOutProfileActions): three locked
+ *   - actions, one row of buttons as on entity pages, their notes under it.
+ *     A signed-in visitor gets Watch, Vouch and Back, and the rest (Message,
+ *     Review, Share, Report, Block) in the menu beside the name
+ *     (MemberMoreActions; project owner, 2026-12-26). Signed out: Share and
+ *     one SIGN IN TO VOUCH link (SignedOutProfileActions), because locked
  *     buttons each saying "Sign in to…" read as broken (credibility audit
- *     2026-12-03, #4). The owner gets Edit profile and Edit About instead,
+ *     2026-12-03, #4). The owner gets Share, Edit profile and Edit About,
  *     and the recovery-email nudge under the row.
  *
  * Never shown: wallet addresses or usernames (only the non-identifying
@@ -37,38 +38,30 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { ShareButton } from "@/components/common/ShareButton";
-import { DetailChip, DetailHeader } from "@/components/detail/DetailLayout";
+import { DetailChip, DetailHeader, HEADER_PHONE_LINES } from "@/components/detail/DetailLayout";
 import { Avatar } from "@/components/identity/Avatar";
 import { MemberFollowButton } from "@/components/identity/MemberFollowButton";
 import { NewMemberChip } from "@/components/identity/NewMemberChip";
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
-import { BlockToggle } from "@/components/profile/BlockToggle";
-import { ProfileMessageButton } from "@/components/profile/ProfileMessageButton";
+import { MemberMoreActions, MemberMoreLines, MemberMoreMenu } from "@/components/profile/MemberMoreActions";
 import { RankChip, TrustChip } from "@/components/profile/RankChip";
 import { SignedOutProfileActions } from "@/components/profile/SignedOutProfileActions";
-import { ReviewCallout } from "@/components/review/ReviewCallout";
 import { RecoveryEmailNudge } from "@/components/settings/RecoveryEmailNudge";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { kindTextColor } from "@/components/cards/kind-text-color";
 import type { CardStat, MemberProfile } from "@/lib/api/types";
 import { presentationName } from "@/lib/format";
-import { isAllowed, unlockHint } from "@/lib/permissions";
 
 export interface MemberDetailHeaderProps {
   profile: MemberProfile;
   isOwner: boolean;
   viewerAuthed: boolean;
-  /** A sub-page's way back (About → the profile). */
-  backHref?: Route;
-  backLabel?: string;
 }
 
 export function MemberDetailHeader({
   profile,
   isOwner,
   viewerAuthed,
-  backHref,
-  backLabel,
 }: MemberDetailHeaderProps) {
   const name = presentationName(profile);
   const profilePath = `/u/${encodeURIComponent(profile.handle)}`;
@@ -78,7 +71,8 @@ export function MemberDetailHeader({
   const compact = profile.viewer_is_watching === true;
   const trust: CardStat = { key: "trust", label: "Trust", value: String(score), raw: score, format: "score" };
 
-  return (
+  const visiting = viewerAuthed && !isOwner;
+  const header = (
     <DetailHeader
       avatar={
         <Avatar
@@ -91,6 +85,7 @@ export function MemberDetailHeader({
       kind="member"
       kindColor={kindTextColor("member")}
       name={name}
+      {...(visiting ? { nameAction: <MemberMoreMenu /> } : {})}
       handle={profile.handle.includes("@") ? "" : profile.handle}
       chips={
         <>
@@ -114,11 +109,16 @@ export function MemberDetailHeader({
       actions={
         isOwner ? (
           <OwnerActions handle={profile.handle} />
+        ) : visiting ? (
+          <VisitorActions profile={profile} name={name} />
         ) : (
-          <VisitorActions profile={profile} name={name} viewerAuthed={viewerAuthed} />
+          <SignedOutProfileActions handle={profile.handle} />
         )
       }
-      share={<ShareButton path={profilePath} title={name} ariaLabel={`Share ${name}'s profile`} />}
+      // A visitor's Share is in the menu.
+      {...(visiting
+        ? {}
+        : { share: <ShareButton path={profilePath} title={name} ariaLabel={`Share ${name}'s profile`} /> })}
       // F-332 (D): renders nothing unless GET /wallets says this account has
       // no recovery email. A panel, not a button, so it sits under the row.
       section={
@@ -130,8 +130,14 @@ export function MemberDetailHeader({
         ) : undefined
       }
       stats={[trust]}
-      {...(backHref !== undefined && backLabel !== undefined ? { backHref, backLabel } : {})}
     />
+  );
+  return visiting ? (
+    <MemberMoreActions profile={profile} name={name}>
+      {header}
+    </MemberMoreActions>
+  ) : (
+    header
   );
 }
 
@@ -139,7 +145,7 @@ export function MemberDetailHeader({
  * Edit profile and Edit About. Edit profile opens the profile-editor TAB on this
  * same page, built from the viewed handle rather than /u/me, so the owner
  * takes no redirect hop. Edit About opens /u/[handle]/about/edit, the
- * About page's sections and their SHOW ON PROFILE switches (Figma dev
+ * About tab's sections and their SHOW ON PROFILE switches (Figma dev
  * note 39: the owner's header slot holds it, where a visitor's has Watch).
  */
 function OwnerActions({ handle }: { handle: string }) {
@@ -156,68 +162,27 @@ function OwnerActions({ handle }: { handle: string }) {
   );
 }
 
-function VisitorActions({
-  profile,
-  name,
-  viewerAuthed,
-}: {
-  profile: MemberProfile;
-  name: string;
-  viewerAuthed: boolean;
-}) {
+/** A signed-in visitor's buttons. The other actions are in the menu beside the name. */
+function VisitorActions({ profile, name }: { profile: MemberProfile; name: string }) {
   return (
-    <>
-      {/* MemberFollowButton self-hides for anonymous viewers; gating here
-          keeps the slot out of the SSR markup. Its "button" look is the
-          button roles, 44px tall like the Message beside it. */}
-      {viewerAuthed && (
-        <MemberFollowButton
-          userId={profile.user_id}
-          viewerIsWatching={profile.viewer_is_watching}
-          viewerWatch={profile.viewer_watch}
-          look="button"
-        />
-      )}
-      {/* Signed-in visitors only; the server's can_message gates it. */}
-      {viewerAuthed && (
-        <ProfileMessageButton
-          permissions={profile.permissions}
-          // The card's own id and handle, as the card's MessagePill gets them.
-          recipientId={profile.card.id}
-          recipientHandle={profile.card.handle}
-          recipientName={name}
-        />
-      )}
-      {/* Signed out, Vouch, Back and Report would all be locked for the one
-          same reason, so one sign-in link stands in for the three (the
-          F-321 / M-gr4 shape the Hall and community controls use). */}
-      {viewerAuthed ? (
-        <AttestationActionCluster
-          targetKind="user_profile"
-          targetId={profile.user_id}
-          canVouch={profile.permissions.can_vouch}
-          canStandBehind={profile.permissions.can_stand_behind}
-          canReport={profile.permissions.can_report}
-          viewerAttestation={profile.viewer_attestation}
-        />
-      ) : (
-        <SignedOutProfileActions handle={profile.handle} />
-      )}
-      {/* v1.49: a direct person-review, fed from the member card's
-          server-resolved gates. */}
-      {viewerAuthed && (
-        <ReviewCallout
-          target={{ kind: "member", userId: profile.user_id, removePageId: profile.card.review_target_id }}
-          pageName={name}
-          canReview={isAllowed(profile.card.permissions, "can_review")}
-          unlockHint={unlockHint(profile.card.permissions, "can_review")}
-          hasReviewed={profile.card.viewer_has_reviewed}
-          viewerAuthed
-        />
-      )}
-      {/* §K1: self-hides via permissions.can_block. */}
-      <BlockToggle profile={profile} />
-    </>
+    <div className={HEADER_PHONE_LINES}>
+      {/* Its "button" look is the button roles, 44px tall like its neighbours. */}
+      <MemberFollowButton
+        userId={profile.user_id}
+        viewerIsWatching={profile.viewer_is_watching}
+        viewerWatch={profile.viewer_watch}
+        look="button"
+      />
+      <AttestationActionCluster
+        targetKind="user_profile"
+        targetId={profile.user_id}
+        targetName={name}
+        canVouch={profile.permissions.can_vouch}
+        canStandBehind={profile.permissions.can_stand_behind}
+        viewerAttestation={profile.viewer_attestation}
+      />
+      <MemberMoreLines />
+    </div>
   );
 }
 

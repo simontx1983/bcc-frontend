@@ -18,6 +18,11 @@
  * votes Cronos POS stakers have held to destroy CRO. If that chain stops
  * creating new CRO, "new CRO" comes out of its "Who gets what". How its
  * locks count down is re-read after each major upgrade.
+ * Akash: monthly, its votes and its blog, for two things. The smallest amount
+ * that can be moved to Solana: once a vote lowers it, look at the sentence about
+ * small amounts again. And the day of the cutover: once a vote sets that day, the
+ * section about the move and every page that says how staking works on Akash need
+ * new words (staking rewards end then).
  * Polkadot votes changed most of its rules in 2026, so re-read them all
  * monthly: the two minimums in DOT (the one token amount allowed on these
  * pages), the active places, the wait, commission, the pool limit, the 45% and
@@ -83,6 +88,7 @@ export const STAKING_BYLINE =
   "Written by Blue Collar Crypto from public records, 16 December 2026. This is information, not advice.";
 
 const FOR_VALIDATORS: LongNextLink = { href: "/for-validators", label: "Do you run a validator?" };
+const WHAT_IS_STAKING: LongNextLink = { href: "/what-is-staking", label: "What is staking?" };
 const WHAT_IS_A_VALIDATOR: LongNextLink = { href: "/what-is-a-validator", label: "What is a validator?" };
 
 /** Beside each page's own wait. */
@@ -202,6 +208,7 @@ const COSMOS: StakingChainPage = {
     { href: "/explore/validators?chain=cosmos", label: "See all Cosmos Hub validators" },
     { href: "/staking/osmosis", label: "Staking OSMO on Osmosis" },
     { href: "/staking/akash", label: "Staking AKT on Akash" },
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -300,6 +307,7 @@ const OSMOSIS: StakingChainPage = {
     { href: "/explore/validators?chain=osmosis", label: "See all Osmosis validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
     HOW_TO_CHOOSE,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -316,6 +324,45 @@ const AKASH: StakingChainPage = {
     "On Akash, a shared fund gets paid first. It's called the community pool, and stakers vote on how to spend it. 70% of staking rewards goes there before anything reaches stakers or validators, the operators that run the chain.",
   ],
   sections: [
+    {
+      heading: "Akash is moving to Solana",
+      blocks: [
+        {
+          kind: "p",
+          text: [
+            "Akash's stakers passed a vote on 2 November 2026 to move the network to Solana, another blockchain. The step that ends staking on today's chain is called the cutover. It has no date yet and needs a vote of its own.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Until then, staking works as this page describes, and rewards go on. Under the plan, staking rewards end at the cutover, and today's chain stops 90 days later.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "AKT itself can already be moved, in one direction only. Staked AKT can be moved too, but it comes out of staking first, which takes 21 days. Small amounts can't be moved for now, so check the limit before you unstake. Akash says it will be lowered again. AKT can't be staked on Solana today.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Some things are still open, such as how staking will work on Solana, and what happens to AKT that isn't moved within two years.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "We read this on 26 December 2026, in ",
+            { label: "the vote on the chain", href: "https://www.mintscan.io/akash/proposals/346" },
+            " and ",
+            { label: "Akash's report for November", href: "https://akash.network/blog/november-2026-at-akash/" },
+            ".",
+          ],
+        },
+      ],
+    },
     {
       heading: "An example",
       blocks: [
@@ -408,6 +455,7 @@ const AKASH: StakingChainPage = {
   next: [
     { href: "/explore/validators?chain=akash", label: "See all Akash validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -559,6 +607,7 @@ const CRONOS_POS: StakingChainPage = {
     { href: "/explore/validators?chain=cryptoorgchain", label: "See all Cronos POS validators" },
     { href: "/staking/cosmos", label: "Staking ATOM on Cosmos Hub" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    WHAT_IS_STAKING,
     FOR_VALIDATORS,
   ],
 };
@@ -695,7 +744,7 @@ const POLKADOT: StakingChainPage = {
     {
       question: "Why are my Polkadot rewards smaller than before?",
       answer:
-        "Since March 2026, Polkadot has created less than half as much new DOT as before. A vote in June also set how that's divided. Today about 45% goes to people who stake, 12% to validators for the DOT they stake themselves, and the rest to a reserve.",
+        "Since March 2026, Polkadot has created less than half as much new DOT as before. A vote in June set how that's divided, and votes in November changed it. Today about 45% goes to people who stake, 12% to validators for the DOT they stake themselves, and the rest to a reserve.",
     },
     {
       question: "Why does my app still say 28 days?",
@@ -707,6 +756,7 @@ const POLKADOT: StakingChainPage = {
     // The list without a status shows every validator, not the active ones the words promise.
     { href: "/explore/validators?chain=polkadot&status=active", label: "See all active Polkadot validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -857,6 +907,7 @@ const INJECTIVE: StakingChainPage = {
     { href: "/explore/validators?chain=injective", label: "See all Injective validators" },
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -1019,6 +1070,7 @@ const NEAR: StakingChainPage = {
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
     STAKING_RISKS_NEXT,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],
@@ -1032,7 +1084,7 @@ const SOLANA: StakingChainPage = {
   description:
     "Unstaking SOL usually takes up to about 26 hours now, not two or three days. See how moving validators works, and the second commission that's easy to miss.",
   intro: [
-    "Unstaking SOL usually takes up to about 26 hours. Many guides still say two or three days, because Solana's periods were nearly twice as long until August 2026.",
+    "Unstaking SOL usually takes up to about 26 hours. Many guides still say two or three days, because Solana's periods used to be nearly twice as long. They were shortened in steps between August and early October 2026.",
   ],
   introMore: [
     [
@@ -1224,6 +1276,7 @@ const SOLANA: StakingChainPage = {
     { href: "/unstaking-times", label: UNSTAKING_TIMES_LINK_LABEL },
     HOW_TO_CHOOSE,
     STAKING_RISKS_NEXT,
+    WHAT_IS_STAKING,
     WHAT_IS_A_VALIDATOR,
     FOR_VALIDATORS,
   ],

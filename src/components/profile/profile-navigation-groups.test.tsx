@@ -1,5 +1,5 @@
 /**
- * The profile-level regrouping: eleven top-level tabs become five.
+ * The profile-level regrouping: eleven top-level tabs become five (six since About joined them).
  *
  * The hierarchy itself is the contract here, so it is asserted as EXACT
  * ordered lists and exact counts rather than as "contains". The first cut of
@@ -57,6 +57,7 @@ vi.mock("./panels/BackingPanel", () => ({ BackingPanel: stub("panel-backing") })
 vi.mock("./panels/DisputesPanel", () => ({ DisputesPanel: stub("panel-disputes") }));
 vi.mock("./panels/GroupsPanel", () => ({ GroupsPanel: stub("panel-groups") }));
 vi.mock("./panels/PhotosPanel", () => ({ PhotosPanel: stub("panel-photos") }));
+vi.mock("./panels/AboutPanel", () => ({ AboutPanel: stub("panel-about") }));
 vi.mock("./panels/ProfileEditPanel", () => ({ ProfileEditPanel: stub("panel-profile") }));
 vi.mock("./panels/ReviewsPanel", () => ({ ReviewsPanel: stub("panel-written") }));
 
@@ -164,7 +165,7 @@ afterEach(cleanup);
 describe("exact tab counts per named tablist", () => {
   /** [strip, tab that opens it, owner count, visitor count | null = absent] */
   const MATRIX: ReadonlyArray<[string, string, number, number | null]> = [
-    ["top-level groups",          "activity", 5, 4],
+    ["top-level groups",          "activity", 6, 5],
     ["Reputation children",       "reviews",  5, 3],
     ["Network children",          "backing",  4, 4],
     ["Content children",          "blog",     2, 2],
@@ -203,16 +204,16 @@ describe("exact tab counts per named tablist", () => {
 // ─────────────────────────────────────────────────────────────────────
 
 describe("the top level", () => {
-  it("an owner sees exactly these five, in this order", () => {
+  it("an owner sees exactly these six, in this order", () => {
     renderTabs({ isOwner: true });
     expect(groupLabels()).toEqual([
-      "Activity", "Reputation", "Network", "Content", "My Profile",
+      "Activity", "About", "Reputation", "Network", "Content", "My Profile",
     ]);
   });
 
-  it("a visitor sees exactly these four, in this order", () => {
+  it("a visitor sees exactly these five, in this order", () => {
     renderTabs({ isOwner: false });
-    expect(groupLabels()).toEqual(["Activity", "Reputation", "Network", "Content"]);
+    expect(groupLabels()).toEqual(["Activity", "About", "Reputation", "Network", "Content"]);
   });
 
   it("NO retired top-level destination survives as a group", () => {
@@ -365,6 +366,7 @@ const URL_MAP: ReadonlyArray<[string, string, string, string]> = [
   ["Watching",         "following",     "Network",    "panel-watching"],
   ["Communities",      "groups",        "Network",    "panel-groups"],
   ["Activity",         "activity",      "Activity",   "panel-activity"],
+  ["About",            "about",         "About",      "panel-about"],
   ["Articles",         "blog",          "Content",    "lazy-panel"],
   ["Photos",           "photos",        "Content",    "panel-photos"],
 ];
@@ -388,6 +390,7 @@ describe("the URL mapping, proved behaviourally", () => {
       }
     }
     seen.add("activity");
+    seen.add("about");
     cleanup();
     renderTabs({ isOwner: true, tab: "profile" });
     const settingsGroups = within(settingsGroupStrip()!).getAllByRole("tab").length;
@@ -684,7 +687,7 @@ describe("the optional `tabs` metadata decorates, it does not restructure", () =
     expect(labelsIn(leafStrip()!)).toEqual([
       "REVIEWS RECEIVED", "REVIEWS WRITTEN", "DISPUTES",
     ]);
-    expect(groupLabels()).toEqual(["Activity", "Reputation", "Network", "Content"]);
+    expect(groupLabels()).toEqual(["Activity", "About", "Reputation", "Network", "Content"]);
   });
 
   it("duplicate keys resolve to the LAST entry, deterministically", () => {

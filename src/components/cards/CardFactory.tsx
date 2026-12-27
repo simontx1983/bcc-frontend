@@ -44,6 +44,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { CardBackFace } from "@/components/cards/CardBackFace";
 import { CardFrontFace } from "@/components/cards/CardFrontFace";
 import type { Card, CardKind } from "@/lib/api/types";
+import { asHallCard } from "@/lib/communities/hall-words";
 import { asNftCollectionCard } from "@/lib/communities/nft-collection";
 
 /**
@@ -143,8 +144,9 @@ export function CardFactory({
   suppressBodyLink = false,
   messagePermissions,
 }: CardFactoryProps) {
-  // An NFT collection's card says the collection's own name and kind.
-  const card = useMemo(() => asNftCollectionCard(received), [received]);
+  // An NFT collection's card says the collection's own name and kind, a chain
+  // Hall's card one plain sentence. Every other card comes out as it came.
+  const card = useMemo(() => asHallCard(asNftCollectionCard(received)), [received]);
   const [flipped, setFlipped] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -163,6 +165,9 @@ export function CardFactory({
   //    from touch would stick. `pointerType` tells a mouse from a finger.
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (reducedMotion || flipped || event.pointerType !== "mouse" || cardRef.current === null) return;
+    // In a window opened from the card. It is beside the card on the page, but
+    // React sends its moves here too, and no leave when the pointer goes there.
+    if (!cardRef.current.contains(event.target as Node)) return clearTilt();
     const rect = cardRef.current.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;  // 0 → 1
     const y = (event.clientY - rect.top) / rect.height;  // 0 → 1

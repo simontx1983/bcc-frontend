@@ -3,9 +3,9 @@
 /**
  * ProfileTabs — the bottom-of-profile navigation with the active panel.
  *
- * Five groups for an owner, four for a visitor:
+ * Six groups for an owner, five for a visitor:
  *
- *   My Profile (owner-only) · Reputation · Network · Activity · Content
+ *   Activity · About · Reputation · Network · Content · My Profile (owner-only)
  *
  * Each group opens a strip of its own leaves; the leaf is what the URL
  * carries. See PROFILE_GROUPS below for the manifest and the URL contract.
@@ -42,7 +42,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { Skeleton } from "@/components/ui/Skeleton";
-import { TabRail } from "@/components/ui/TabRail";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
@@ -61,6 +60,7 @@ import type { MeReliabilityResponse, MemberLiving, MemberProfile, MemberProgress
 
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 
+import { AboutPanel } from "./panels/AboutPanel";
 import { ActivityPanel } from "./panels/ActivityPanel";
 import { BackingPanel } from "./panels/BackingPanel";
 import { DisputesPanel } from "./panels/DisputesPanel";
@@ -139,6 +139,7 @@ const AccountSettingsPanel = dynamic(
 type TabKey =
   | MemberTabCount["key"]
   | "photos"
+  | "about"
   | "backing"
   | "setup"
   | "profile"
@@ -162,6 +163,7 @@ type TabKey =
   | "blocks";
 
 const TAB_KEYS: ReadonlyArray<TabKey> = [
+  "about",
   "activity",
   "reviews",
   "written",
@@ -316,7 +318,7 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
 }
 
 /**
- * PROFILE_GROUPS — the five top-level destinations on a profile.
+ * PROFILE_GROUPS — the six top-level destinations on a profile.
  *
  * The strip this replaces held ELEVEN tabs for an owner and nine for a
  * visitor, in one row, ordered by the history of when each shipped rather
@@ -328,11 +330,12 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
  * Grouping is by the QUESTION being asked, not by which endpoint answers it:
  *
  *   Activity     what they are doing right now (every viewer's default)
+ *   About        who they are: bio, verified accounts, Halls, communities
  *   Reputation   can this operator be trusted, and on what evidence
  *   Network      who they are connected to, in both directions
  *   Content      what they have published
  *   My Profile   my own settings — owner-only, the one group a visitor
- *                never sees, which is why a visitor's strip is four
+ *                never sees, which is why a visitor's strip is five
  *
  * Two of these hold sections that were previously LOCKED INSIDE a panel's
  * local state — Reliability inside SetupPanel and Watching inside
@@ -361,9 +364,9 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
  * has to be remembered: `?tab=reputation` cannot resolve, because
  * `"reputation"` is not a member of TabKey at all.
  *
- * `activity` is the single overlap, and it is not an exception to the rule —
- * that group holds exactly one leaf whose key IS `activity`, so the URL value
- * is the leaf's, not the group's. `PROFILE_GROUP_KEYS_ARE_NOT_LEAVES` in the
+ * `activity` and `about` overlap, and are no exception to the rule: each of
+ * those groups holds exactly one leaf with the same key, so the URL value is
+ * the leaf's, not the group's. `PROFILE_GROUP_KEYS_ARE_NOT_LEAVES` in the
  * tests states the invariant precisely.
  *
  * The Network group is keyed `network` internally. That is a group key, so it
@@ -372,6 +375,7 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
  */
 type ProfileGroupKey =
   | "my-profile"
+  | "about"
   | "reputation"
   | "network"
   | "activity"
@@ -396,6 +400,8 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
   // Content, with the owner-only My Profile group after them.
   // One leaf, so no second row: Activity is a destination, not a choice.
   { key: "activity", label: "Activity", children: [{ key: "activity", label: "Activity" }] },
+  // The member's About page until 2026-12-26 (project owner: a tab).
+  { key: "about", label: "About", children: [{ key: "about", label: "About" }] },
   {
     key: "reputation",
     label: "Reputation",
@@ -679,7 +685,7 @@ export function ProfileTabs({
   const dirtyGuard = useSettingsDirtyGuard(handleTabChange);
   const { requestNavigation } = dirtyGuard;
 
-  // The five (or four) top-level groups this viewer sees.
+  // The six (or five) top-level groups this viewer sees.
   const groups = useMemo(() => visibleGroups(isOwner), [isOwner]);
 
   /**
@@ -815,21 +821,18 @@ export function ProfileTabs({
           the guard state itself lives in this component because the strips
           above need requestNavigation. */}
       <SettingsDirtyProvider registry={dirtyGuard.registry}>
-      {/* The top strip carries GROUPS — five for an owner, four for a
+      {/* The top strip carries GROUPS — six for an owner, five for a
           visitor. No counts and no chips up here: a count on "Reputation"
           would have to aggregate four different quantities into one number
           that answers no question. Counts belong beside the leaf they count,
           which is where they now render.
-          Below `sm` the row scrolls rather than shrinking below readable
-          width; from `sm` up it wraps so nothing hides past the right edge.
-          TabRail scrolls the selected group into view on mount and on every
-          selection change — useRovingTabs follows FOCUS, not selection, so a
-          deep link would otherwise land with its tab off-screen. */}
-      <TabRail activeKey={activeGroupKey}>
+          The row wraps at every width, so nothing hides past the right edge:
+          on a phone the tabs stand on two lines (project owner, 2026-12-26;
+          it used to scroll sideways there, which cut the last one off). */}
       <div
         role="tablist"
         aria-label="Member sections"
-        className="-mx-4 flex items-center gap-x-1 overflow-x-auto border-b border-bcc-border px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="flex flex-wrap items-center gap-x-1 border-b border-bcc-border max-sm:[&>.bcc-tab]:px-3"
       >
         {groups.map((group, index) => (
           <button
@@ -857,7 +860,6 @@ export function ProfileTabs({
           </button>
         ))}
       </div>
-      </TabRail>
 
       {/* Active-tab → panel relationship — the dashed rule integrates
           with the tab strip's bottom border (the strip itself draws the
@@ -1013,6 +1015,7 @@ export function ProfileTabs({
                 {...(progression !== undefined ? { progression } : {})}
               />
             )}
+            {effectiveActive === "about" && <AboutPanel profile={profile} isOwner={isOwner} />}
             {effectiveActive === "photos"   && <PhotosPanel handle={handle} isOwner={isOwner} />}
             {effectiveActive === "groups"   && <GroupsPanel handle={handle} />}
             {effectiveActive === "blog" && (

@@ -431,7 +431,6 @@ const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 2,
-  "src/components/endorse/EndorseButton.tsx": 2,
   "src/components/feed/ReportButton.tsx": 2,
   "src/components/groups/GroupActionButton.tsx": 1,
   "src/components/groups/GroupPostPolicyToggle.tsx": 1,
@@ -442,10 +441,10 @@ const ERROR_LINES: Readonly<Record<string, number>> = {
   "src/components/onchain/NftPickerModal.tsx": 2,
   "src/components/onchain/NftShowcaseSettings.tsx": 2,
   "src/components/profile/AttestationActionCluster.tsx": 1,
-  "src/components/profile/BlockToggle.tsx": 1,
   "src/components/profile/FindingsSection.tsx": 1,
   "src/components/profile/ReportMemberModal.tsx": 2,
   "src/components/profile/SlotHoldersPicker.tsx": 2,
+  "src/components/profile/useBlockMember.tsx": 1,
   "src/components/review/ReviewCallout.tsx": 1,
   "src/components/settings/BlocksList.tsx": 1,
   "src/components/settings/CommunitiesList.tsx": 1,
@@ -476,8 +475,8 @@ const countIn = (re: RegExp, src: string, file: string) =>
   uncommented(src, file).split(/\r?\n/).filter((l) => re.test(l)).length;
 
 describe("#205 — error-line inventory", () => {
-  it("73 error lines in total", () => {
-    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(73);
+  it("71 error lines in total", () => {
+    expect(Object.values(ERROR_LINES).reduce((a, b) => a + b, 0)).toBe(71);
   });
 
   for (const [file, n] of Object.entries(ERROR_LINES)) {

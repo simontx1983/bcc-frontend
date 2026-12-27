@@ -4,7 +4,10 @@
  * it out. Words only: no page computes anything from it.
  */
 
-/** Text, text set off in bold or italics, or a link to a page on this site inside a sentence. */
+/**
+ * Text, text set off in bold or italics, or a link inside a sentence: to a page on
+ * this site, or to a full https:// address, which opens in a new tab.
+ */
 export type LongInline =
   | string
   | { readonly strong: string }
@@ -65,6 +68,13 @@ export interface LongPage {
   /** Further opening paragraphs, when there is more than one. */
   readonly introMore?: readonly (readonly LongInline[])[];
   readonly sections: readonly LongSection[];
+  /** The heading over the questions; "Questions" when a page names none. */
+  readonly questionsHeading?: string;
   readonly questions: readonly LongQuestion[];
+  /** One line in italics under the questions, when a page has one. */
+  readonly note?: string;
+  /** "Where to go next"; left out when empty. */
   readonly next: readonly LongNextLink[];
+  /** Where the facts come from, last on the page, when it says so. */
+  readonly sources?: LongSection;
 }

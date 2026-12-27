@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -144,7 +144,6 @@ describe("on the screen", () => {
   it.each([
     ["a vouch for a page", {}, "Vouch for Atlas"],
     ["a vouch for a member", { card_kind: "member" }, "Vouch for Atlas"],
-    ["taking back a vouch", { viewer_attestation: { vouch: { id: 3 } } }, /vouch.*Atlas/i],
   ])("%s from a card", async (_what, over, button) => {
     request.mockRejectedValue(suspended());
     show(<ActionBar card={pillCard(over)} isPulled={false} />);
@@ -152,18 +151,44 @@ describe("on the screen", () => {
     expect(await screen.findByText(SENTENCE)).toBeInTheDocument();
   });
 
+  // Taking a vouch back asks first, wherever it starts. The question sends it
+  // and is where the answer belongs.
+  const askToTakeBack = async () => {
+    show(<ActionBar card={pillCard({ viewer_attestation: { vouch: { id: 3 } } })} isPulled={false} />);
+    press(/vouch.*Atlas/i);
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove vouch" }));
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toBeInTheDocument();
+    return within(screen.getByRole("dialog"));
+  };
+
+  it("taking back a vouch: the question says the sentence and doesn't ask to try again", async () => {
+    request.mockRejectedValue(suspended());
+    const question = await askToTakeBack();
+    expect(question.getByRole("alert")).toHaveTextContent(SENTENCE);
+    expect(question.getByRole("button", { name: "Remove vouch" })).toBeEnabled();
+    expect(question.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it.each([
+    ["signed out", 401, "Sign in to vouch."],
+    ["signed in, but not allowed", 403, "Couldn't update your vouch. Try again."],
+  ])("taking back a vouch, refused by WordPress itself, %s", async (_what, status, sentence) => {
+    request.mockRejectedValue(new BccApiError("rest_forbidden", "For the log.", status, null));
+    expect((await askToTakeBack()).getByRole("alert")).toHaveTextContent(sentence);
+  });
+
   // These routes let WordPress turn a signed-out caller away.
   it.each([
     ["signed out", 401, "Sign in first."],
     ["signed in, but not allowed", 403, "Try again."],
-  ])("refused by WordPress itself, %s: vouching, taking it back and the post on X", async (_what, status, sentence) => {
+  ])("refused by WordPress itself, %s: vouching and the post on X", async (_what, status, sentence) => {
     request.mockRejectedValue(new BccApiError("rest_forbidden", "For the log.", status, null));
     vi.stubGlobal("open", vi.fn());
     for (const [ui, buttons] of [
       [<ActionBar key="a" card={pillCard({})} isPulled={false} />, ["Vouch for Atlas"]],
       [<ActionBar key="b" card={pillCard({ card_kind: "member" })} isPulled={false} />, ["Vouch for Atlas"]],
-      [<ActionBar key="c" card={pillCard({ viewer_attestation: { vouch: { id: 3 } } })} isPulled={false} />, [/vouch.*Atlas/i]],
-      [<TrustQuestShareAction key="d" handle="alice" xVerified />, [/Share on X/, /verify/]],
+      [<TrustQuestShareAction key="c" handle="alice" xVerified />, [/Share on X/, /verify/]],
     ] as const) {
       show(ui);
       for (const button of buttons) press(button);
@@ -273,7 +298,7 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/admin/halls/AddHallForm.tsx": STAFF,
   "src/components/admin/halls/EditHallPanel.tsx": STAFF,
   "src/components/admin/validators/StepUpDialog.tsx": STAFF,
-  "src/components/profile/BlockToggle.tsx": OPEN,
+  "src/components/profile/useBlockMember.tsx": OPEN,
   "src/components/settings/SessionsRevokeSection.tsx": OPEN,
   "src/components/celebration/CelebrationGate.tsx": SILENT,
   "src/components/feed/HighlightStrip.tsx": SILENT,
