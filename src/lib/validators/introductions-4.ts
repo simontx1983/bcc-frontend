@@ -17,6 +17,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "figment",
     shortName: "Figment",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Figment: NEAR validator commission and rank",
     description: "Figment runs two NEAR validators, and they don't charge the same. See how to tell them apart, and what to know before you move between them.",
     paragraphs: [
@@ -46,6 +47,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "ledgerbyfigment",
     shortName: "Ledger by Figment",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Ledger by Figment: NEAR validator commission and rank",
     description: "Ledger's name is on this NEAR validator, but Figment runs it. See why Ledger's app points to it, and whether you can choose a different one.",
     paragraphs: [
@@ -75,6 +77,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "bitwise_1",
     shortName: "Bitwise 1",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Bitwise 1: NEAR validator commission and rank",
     description: "NEAR has a bitwise_1 and a bitwise_2. See which of them Bitwise lists on its staking page, and where Chorus One's validator fits in.",
     paragraphs: [
@@ -104,6 +107,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "p2p-org",
     shortName: "P2P.org",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "P2P.org: NEAR validator commission and rank",
     description: "P2P.org works on about 40 networks, and NEAR is one of them. See how rewards reach you here, and who its special offer for large stakes is meant for.",
     paragraphs: [
@@ -128,6 +132,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "kiln-1",
     shortName: "Kiln-1",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Kiln-1: NEAR validator commission and rank",
     description: "Kiln has two NEAR validators with nearly the same name, and they work very differently for stakers. See which is which before you choose.",
     paragraphs: [
@@ -156,6 +161,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "everstake",
     shortName: "Everstake",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Everstake: NEAR validator commission and rank",
     description: "Everstake's NEAR page covers rewards, risks and unstaking. See where your NEAR goes when you stake, and what to do when the wait is over.",
     paragraphs: [
@@ -184,6 +190,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "zavodil",
     shortName: "Zavodil",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Zavodil: NEAR validator commission and rank",
     description: "Zavodil gives the people who stake with it an NFT badge. See what the badge is for, and what this NEAR validator says about who is behind it.",
     paragraphs: [
@@ -211,6 +218,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "npro",
     shortName: "NPRO",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "NPRO: NEAR validator commission and rank",
     description: "Stake NEAR here and your rewards come in another token, NPRO. See who makes it, how you collect it and why the commission looks so high.",
     paragraphs: [
@@ -238,6 +246,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "meteor",
     shortName: "Meteor",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Meteor: NEAR validator commission and rank",
     description: "Meteor is a NEAR wallet that also has its own validator. See what staking with it adds inside the app, and what stays the same with any other.",
     paragraphs: [
@@ -265,6 +274,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "lunanova",
     shortName: "LunaNova",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "LunaNova: NEAR validator commission and rank",
     description: "LunaNova is a small British operator that says it gives part of its NEAR profits to charity. See what it says about that and about its servers.",
     paragraphs: [
@@ -288,6 +298,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "blockdaemon",
     shortName: "Blockdaemon",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Blockdaemon: NEAR validator commission and rank",
     description: "You can stake NEAR with Blockdaemon in its own app or from a wallet, and the rules aren't the same. See what differs, and which address is right.",
     paragraphs: [
@@ -312,6 +323,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Keplr",
     shortName: "Keplr",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Keplr: Cosmos Hub validator commission and rank",
     description: "The Keplr wallet and the Keplr validator are two separate things. See how fast this validator's commission can move and where to check it.",
     paragraphs: [
@@ -336,6 +348,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Bitwise Onchain Solutions",
     shortName: "Bitwise Onchain",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Bitwise Onchain: Cosmos Hub validator commission and rank",
     description: "Bitwise runs two Cosmos Hub validators: this one, and one with Ledger's name. See how far each commission can go, and what became of Chorus One.",
     paragraphs: [
@@ -360,6 +373,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "🐠stake.fish",
     shortName: "stake.fish",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "stake.fish: Cosmos Hub validator commission and rank",
     description: "stake.fish competed in Game of Stakes, the contest held before Cosmos Hub opened. See its commission limits and when it paid stakers back.",
     paragraphs: [
@@ -389,6 +403,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Meria",
     shortName: "Meria",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Meria: Cosmos Hub validator commission and rank",
     description: "Meria is a French crypto company with its own Cosmos Hub validator. See what its licence is about, its commission limits and the chain's record.",
     paragraphs: [
@@ -414,6 +429,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Sikka",
     shortName: "Sikka",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Sikka: Cosmos Hub validator commission and rank",
     description: "Sikka's record names two developers, one of whom helped build Cosmos itself. See how its commission can move and how to check its address.",
     paragraphs: [
@@ -439,6 +455,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Provalidator",
     shortName: "Provalidator",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Provalidator: Cosmos Hub validator commission and rank",
     description: "Provalidator's Cosmos page spells out what a validator's mistakes can cost you. See those figures, its commission limits and its private offer.",
     paragraphs: [
@@ -466,6 +483,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Stakecito Labs",
     shortName: "Stakecito",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "Stakecito: Cosmos Hub validator commission and rank",
     description: "Stakecito has a page on how it votes for the people who stake with it. See why that matters on Cosmos Hub, and how far its commission can go.",
     paragraphs: [
@@ -489,6 +507,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "POSTHUMAN 🧬 StakeDrop",
     shortName: "POSTHUMAN",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "POSTHUMAN: Cosmos Hub validator commission and rank",
     description: "POSTHUMAN promises to pay back more than a stake cut takes. See what that covers, what the chain's record shows and what its PHMN token is.",
     paragraphs: [
@@ -515,6 +534,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "HighStakes.ch | Daily Airdrops",
     shortName: "HighStakes.ch",
     written: "25 December 2026",
+    changed: "2026-12-27",
     title: "HighStakes.ch: Cosmos Hub validator commission and rank",
     description: "HighStakes.ch says it keeps a reserve to pay back one kind of stake cut. See which one, what its daily points are and how its commission can move.",
     paragraphs: [
