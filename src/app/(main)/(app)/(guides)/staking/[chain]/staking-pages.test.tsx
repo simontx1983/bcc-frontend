@@ -239,6 +239,8 @@ describe("Akash's move to Solana", () => {
     expect(words).toContain("It has no date yet and needs a vote of its own.");
     expect(words).toContain("Until then, staking works as this page describes, and rewards go on.");
     expect(words).toContain("AKT can't be staked on Solana today.");
+    // Before anybody waits 21 days for nothing.
+    expect(words).toContain("Small amounts can't be moved for now, so check the limit before you unstake.");
     // The wait named here is the page's own.
     expect(words).toContain("which takes 21 days");
 

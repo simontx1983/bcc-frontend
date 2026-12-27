@@ -18,7 +18,9 @@
  * votes Cronos POS stakers have held to destroy CRO. If that chain stops
  * creating new CRO, "new CRO" comes out of its "Who gets what". How its
  * locks count down is re-read after each major upgrade.
- * Akash: monthly, its votes and its blog, for the day of the cutover to Solana.
+ * Akash: monthly, its votes and its blog, for the day of the cutover to Solana
+ * and for the smallest amount that can be moved there: once a vote lowers it, the
+ * sentence about small amounts needs another look.
  * Once a vote sets it, the section about the move and every page that says how
  * staking works on Akash need new words (staking rewards end that day).
  * Polkadot votes changed most of its rules in 2026, so re-read them all
@@ -340,13 +342,13 @@ const AKASH: StakingChainPage = {
         {
           kind: "p",
           text: [
-            "AKT itself can already be moved, in one direction only. Staked AKT can be moved too, but it comes out of staking first, which takes 21 days. AKT can't be staked on Solana today.",
+            "AKT itself can already be moved, in one direction only. Staked AKT can be moved too, but it comes out of staking first, which takes 21 days. Small amounts can't be moved for now, so check the limit before you unstake. Akash says it will be lowered again. AKT can't be staked on Solana today.",
           ],
         },
         {
           kind: "p",
           text: [
-            "Two things are still open: how staking will work on Solana, and what happens to AKT that isn't moved within two years.",
+            "Some things are still open, such as how staking will work on Solana, and what happens to AKT that isn't moved within two years.",
           ],
         },
         {
