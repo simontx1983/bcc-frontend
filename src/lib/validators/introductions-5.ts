@@ -279,7 +279,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     title: "Mad Scientists: Osmosis validator commission and rank",
     description: "Mad Scientists is an NFT collection that has its own Osmosis validator. See whether you need an NFT to stake here, and how the commission works.",
     paragraphs: [
-      { text: "Behind this validator is an NFT collection: 10,000 pictures of mad scientists, kept on the Osmosis and Stargaze networks. People who own one can start a science club around something their scientists share, such as a mouse." },
+      { text: "Behind this validator is an NFT collection: 10,000 pictures of mad scientists, kept on Osmosis and Cosmos Hub. People who own one can start a science club around something their scientists share, such as a mouse." },
       { text: "The commission has no room to move. On 27 December 2026 it was 10%, the lowest Osmosis allows, and that's also this validator's ceiling. The collection's site links to the validator, which ends in e86syc." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 11 December 2026.",
@@ -393,7 +393,7 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     questions: [
       {
         question: "Can I still use Praetor App to rent out my computer?",
-        answer: "Its site sends you to Akash's Provider Console for that. You don't need to stake with this validator to use it.",
+        answer: "Its site sends you to Akash's Provider Console for that. It still has a button for the old app too, and its FAQ says that app asks for your seed phrase, which is another name for your recovery phrase. Never type that phrase into a website or app you were sent to. You don't need to stake with this validator to use the console.",
       },
     ],
     links: [
