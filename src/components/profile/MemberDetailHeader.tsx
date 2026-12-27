@@ -4,7 +4,7 @@
  * same DetailHeader the validator, project, community and Hall pages use.
  * It replaces the boxed "trust summary" panel (TrustHeader, Figma Handoff
  * v1), which Phillip retired on 2026-12-03 ("member page match the other
- * pages"). The profile and its About page both render it.
+ * pages").
  *
  * Every value is the server's, as the old panel read it; nothing here is
  * derived on the client:
@@ -56,17 +56,12 @@ export interface MemberDetailHeaderProps {
   profile: MemberProfile;
   isOwner: boolean;
   viewerAuthed: boolean;
-  /** A sub-page's way back (About → the profile). */
-  backHref?: Route;
-  backLabel?: string;
 }
 
 export function MemberDetailHeader({
   profile,
   isOwner,
   viewerAuthed,
-  backHref,
-  backLabel,
 }: MemberDetailHeaderProps) {
   const name = presentationName(profile);
   const profilePath = `/u/${encodeURIComponent(profile.handle)}`;
@@ -135,7 +130,6 @@ export function MemberDetailHeader({
         ) : undefined
       }
       stats={[trust]}
-      {...(backHref !== undefined && backLabel !== undefined ? { backHref, backLabel } : {})}
     />
   );
   return visiting ? (
@@ -151,7 +145,7 @@ export function MemberDetailHeader({
  * Edit profile and Edit About. Edit profile opens the profile-editor TAB on this
  * same page, built from the viewed handle rather than /u/me, so the owner
  * takes no redirect hop. Edit About opens /u/[handle]/about/edit, the
- * About page's sections and their SHOW ON PROFILE switches (Figma dev
+ * About tab's sections and their SHOW ON PROFILE switches (Figma dev
  * note 39: the owner's header slot holds it, where a visitor's has Watch).
  */
 function OwnerActions({ handle }: { handle: string }) {

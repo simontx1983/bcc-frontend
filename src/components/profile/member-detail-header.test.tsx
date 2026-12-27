@@ -208,19 +208,6 @@ describe("MemberDetailHeader: what it shows", () => {
     expect(screen.queryByText("NEW MEMBER")).toBeNull();
     expect(screen.queryByText("JOURNEYMAN")).toBeNull();
   });
-
-  it("a sub-page's back link (About → the profile)", () => {
-    render(
-      <MemberDetailHeader
-        profile={makeProfile()}
-        isOwner={false}
-        viewerAuthed={false}
-        backHref={"/u/alice" as never}
-        backLabel="Back to profile"
-      />,
-    );
-    expect(screen.getByRole("link", { name: /BACK TO PROFILE/ })).toHaveAttribute("href", "/u/alice");
-  });
 });
 
 describe("MemberDetailHeader: what it never shows", () => {

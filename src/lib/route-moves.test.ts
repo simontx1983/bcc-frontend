@@ -76,9 +76,14 @@ describe("profile addresses with no page behind them", () => {
     }
   });
 
+  it("opens the old About page as the profile's tab, for good", () => {
+    expect(forward("/u/anvil/about")).toMatchObject({ pathname: "/u/anvil", query: { tab: "about" } });
+    expect(ROUTE_MOVES.find((move) => move.source === "/u/:handle/about")?.permanent).toBe(true);
+  });
+
   it("leaves the real profile pages and the member's own pages alone", () => {
     for (const path of [
-      "/u/anvil", "/u/anvil/articles", "/u/anvil/reviews", "/u/anvil/about", "/u/anvil/about/edit",
+      "/u/anvil", "/u/anvil/articles", "/u/anvil/reviews", "/u/anvil/about/edit",
       "/u/anvil/post/abc", "/u/blog", "/u/activity", "/u/blogs", "/articles", "/watching", "/disputes",
     ]) {
       expect(forward(path), path).toBeNull();

@@ -8,7 +8,7 @@
  * dates, and the validator/node claim subsections of OPERATOR / PROJECTS.
  *
  * Section visibility (SHOW ON PROFILE) is the CALLER's decision — see the
- * About page. `aside` is passed through to the card header (the owner's
+ * About tab. `aside` is passed through to the card header (the owner's
  * HIDDEN FROM YOUR PROFILE marker).
  */
 
