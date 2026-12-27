@@ -7,7 +7,7 @@
  *
  * Vouch + Backing toggle cast / revoke based on
  * `viewer_attestation`. Taking a vouch back asks first (project owner,
- * 2026-12-27; REVOKE_VOUCH_COPY). It is always possible, also for a member
+ * 2026-12-27; RevokeVouchDialog). It is always possible, also for a member
  * whose standing no longer lets them give one: the server asks for no
  * standing to take one's own vouch or backing back.
  * No report here: a member is reported from the menu beside their name
@@ -63,9 +63,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
+import { RevokeVouchDialog } from "@/components/profile/RevokeVouchDialog";
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
 import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_SIZE } from "@/components/ui/button-roles";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 
 import {
@@ -73,7 +73,7 @@ import {
   useRevokeAttestation,
 } from "@/hooks/useAttestations";
 import { humanizeCode } from "@/lib/api/errors";
-import { ATTESTATION_COPY, formatBackLabel, REVOKE_VOUCH_COPY } from "@/lib/copy/trust-layer";
+import { ATTESTATION_COPY, formatBackLabel } from "@/lib/copy/trust-layer";
 import type {
   AttestationKind,
   AttestationCastRequest,
@@ -187,11 +187,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
     targetKind !== undefined && targetId !== undefined && targetId > 0;
 
   const [errorText, setErrorText] = useState<string | null>(null);
-  // The vouch the question is about. Kept by its id: the page can be read
-  // again without that vouch before the answer to its removal is here.
-  const [askedVouchId, setAskedVouchId] = useState<number | null>(null);
-  // Its own line, so a Back that fails meanwhile is not shown in the question.
-  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [askingRevoke, setAskingRevoke] = useState(false);
   const [picker, setPicker] = useState<PickerState>(INITIAL_PICKER);
   const noteId = useId();
 
@@ -264,31 +260,19 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       );
     },
   });
-  const kindOf = (attestationId: number | undefined): AttestationKind | undefined =>
-    attestationId === undefined
-      ? undefined
-      : attestationId === props.viewerAttestation?.stand_behind?.id
-        ? "stand_behind"
-        : attestationId === props.viewerAttestation?.vouch?.id
-          ? "vouch"
-          : undefined;
+  // Takes back a backing. A vouch is removed by its question (RevokeVouchDialog).
   const revokeMutation = useRevokeAttestation({
-    onSuccess: (_data, attestationId) => {
+    onSuccess: () => {
       if (!inPickerFlow.current) {
         setErrorText(null);
-        if (attestationId === askedVouchId) closeQuestion();
-        refreshPage(kindOf(attestationId) ?? null);
+        refreshPage(backingId === null ? null : "stand_behind");
       }
     },
-    onError: (err, attestationId) => {
+    onError: (err) => {
       if (inPickerFlow.current) {
         return;
       }
-      const kind = kindOf(attestationId);
-      const reason = humanizeAttestationError(err, { pageTargetCast: false, kind });
-      // A vouch is removed from its question, which stays open and says why.
-      if (attestationId === askedVouchId) setRevokeError(reason);
-      else setErrorText(reason);
+      setErrorText(humanizeAttestationError(err, { pageTargetCast: false, kind: "stand_behind" }));
     },
   });
 
@@ -369,23 +353,12 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const vouchId = props.viewerAttestation?.vouch?.id ?? null;
   const backingId = props.viewerAttestation?.stand_behind?.id ?? null;
 
-  const closeQuestion = () => {
-    setAskedVouchId(null);
-    setRevokeError(null);
-  };
-  const confirmRevoke = () => {
-    // Gone meanwhile (taken back in another tab, and the page read again).
-    if (vouchId === null || vouchId !== askedVouchId) return closeQuestion();
-    setRevokeError(null);
-    revokeMutation.mutate(vouchId);
-  };
-
   const handleVouchClick = () => {
     if (!canMutate || !targetKind || !targetId) return;
     setErrorText(null);
     if (vouchId !== null) {
       // Only asks. Nothing is sent until the question is answered.
-      setAskedVouchId(vouchId);
+      setAskingRevoke(true);
       return;
     }
     castMutation.mutate({
@@ -421,11 +394,8 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   // Backing cast pending = vouch button stays interactive (they
   // are independent kinds); same for revoke. Each tracks its own
   // kind by looking at the mutation variables.
-  const isRevoking = (id: number | null) =>
-    id !== null && revokeMutation.isPending && revokeMutation.variables === id;
   const isVouchPending =
     (castMutation.isPending && castMutation.variables?.kind === "vouch") ||
-    isRevoking(vouchId) ||
     (refreshing && refreshingKind === "vouch");
   const isStandBehindPending =
     (castMutation.isPending &&
@@ -529,17 +499,13 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         </p>
       )}
 
-      {askedVouchId !== null && (
-        <ConfirmDialog
-          title={REVOKE_VOUCH_COPY.title}
-          body={REVOKE_VOUCH_COPY.body(props.targetName, targetKind === "user_profile" ? "their" : "its")}
-          confirmLabel={REVOKE_VOUCH_COPY.confirm}
-          cancelLabel={REVOKE_VOUCH_COPY.cancel}
-          retryLabel={REVOKE_VOUCH_COPY.retry}
-          errorMessage={revokeError}
-          pending={isRevoking(askedVouchId)}
-          onConfirm={confirmRevoke}
-          onCancel={closeQuestion}
+      {askingRevoke && (
+        <RevokeVouchDialog
+          vouchId={vouchId}
+          name={props.targetName}
+          whose={targetKind === "user_profile" ? "their" : "its"}
+          onRemoved={() => refreshPage(vouchId === null ? null : "vouch")}
+          onClose={() => setAskingRevoke(false)}
         />
       )}
 
