@@ -34,7 +34,7 @@ interface Over {
 
 /** The card the server sends for an unclaimed, active validator in the list. */
 function card(path: string, { signals, ...over }: Over = {}) {
-  const chain = /-(cosmos|osmosis|akash|juno|cryptoorgchain|injective|dungeon|solana|near)-[a-z0-9]+$/.exec(path)?.[1];
+  const chain = /-(cosmos|osmosis|akash|juno|cryptoorgchain|injective|dungeon|jackal|polkadot|solana|near)-[a-z0-9]+$/.exec(path)?.[1];
   return {
     card_kind: "validator",
     name: entry(path).name,
@@ -56,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has ninety-nine entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(99);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(99);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(99);
+  it("has 115 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(115);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(115);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(115);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -73,7 +73,8 @@ describe("the record", () => {
         ...Array<string | undefined>(20).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string | undefined>(11).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string>(9).fill(on("25 December 2026")),
-        ...Array<string>(20).fill(on("27 December 2026")),
+        ...Array<string>(29).fill(on("27 December 2026")),
+        ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
       ]);
     }
   });
@@ -149,6 +150,12 @@ describe("which pages get one", () => {
     expect(validatorIntroduction(card(meteor, { signals: { status } }))).toBeNull();
   });
 
+  it.each(["inactive", "jailed"])("shows nothing for a Polkadot validator that is %s: they move in and out there", (status) => {
+    const gokun = "/v/16bevx-u5dk-polkadot-12u5dk";
+    expect(validatorIntroduction(card(gokun))?.state).toBe("introduction");
+    expect(validatorIntroduction(card(gokun, { signals: { status } }))).toBeNull();
+  });
+
   it("gives the closing Kraken validator its own text, which keeps the pointer", () => {
     const view = validatorIntroduction(card(KRAKEN, { signals: { status: "inactive" } }));
     expect(view?.paragraphs[0]).toMatch(/^This validator is no longer active on Cosmos Hub/);
@@ -199,7 +206,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on twenty-five pages only, and never in the replacement text", () => {
+  it("says something about the record on thirty-one pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -227,6 +234,12 @@ describe("what depends on a figure", () => {
       "Mad Scientists",
       "Praetor App",
       "Cerebro",
+      "Orbital Alchemists",
+      "ANODE.TEAM",
+      "OtterSync",
+      "NodeStake",
+      "Crypto Lab Tech",
+      "GATA HUB",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
