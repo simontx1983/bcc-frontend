@@ -135,7 +135,8 @@ describe("the name at the top of the conversation", () => {
   });
 
   it("a group: each to their own profile, the viewer's own name stays text", () => {
-    expect(top({ is_group: true, peer: null, participants: [ME, DANA, LEO] })).toEqual({
+    // Also when one of them comes as `peer`; somebody without any name is left out.
+    expect(top({ is_group: true, peer: DANA, participants: [ME, DANA, person(8, "", ""), LEO] })).toEqual({
       text: "Ada, Dana Fields, Leo",
       hrefs: ["/u/dana", "/u/leo"],
       stops: ["Dana Fields", "Leo"],
