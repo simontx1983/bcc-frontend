@@ -30,7 +30,7 @@ it("the page's description, and its card's", async () => {
   const generated = "The Akash union hall — an open floor for everyone on Akash. Auto-managed.";
   h.getGroup.mockResolvedValue({
     id: 7, slug: "akash-hall", name: "Akash Hall", type: "hall", description: generated, privacy: "open", chain_tag: "akash", collection_stats: null,
-    card: { card_kind: "community", name: "Akash Hall", bio: generated, stats: [], community_dossier: { type: "hall", chain_tag: "akash" } },
+    card: { card_kind: "community", name: "Akash Hall", bio: generated, crest: { image_url: null, initials: "AK" }, stats: [], community_dossier: { type: "hall", chain_tag: "akash" } },
   });
   render(<>{(await CommunityDetail({ slug: "akash-hall", initialTab: "stream" })) as ReactNode}</>);
   expect(h.props.at(-1)?.group?.description).toBe("The open community for everyone on Akash.");

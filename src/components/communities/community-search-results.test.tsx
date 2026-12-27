@@ -195,11 +195,11 @@ describe("a group search", () => {
 describe("a Hall search", () => {
   it("reads GET /halls from the browser and shows the Hall list with its count", async () => {
     api.halls.mockResolvedValue(hallsPage(["Osmosis Hall"]));
-    show({ hallsListing: true, path: "/explore", kind: "hall", q: "osmo", chain: "osmosis", lede: <p>Official communities.</p> });
+    show({ hallsListing: true, path: "/explore", kind: "hall", q: "osmo", chain: "osmosis", lede: <p>Communities run by us.</p> });
     await advance(250);
     expect(api.groups).not.toHaveBeenCalled();
     expect(api.halls.mock.calls[0]?.[0]).toEqual({ q: "osmo", chain: "osmosis", page: 1, page_size: 24 });
-    expect(screen.getByText("Official communities.")).toBeInTheDocument();
+    expect(screen.getByText("Communities run by us.")).toBeInTheDocument();
     expect(screen.getByText('1 COMMUNITY MATCHING "OSMO"')).toBeInTheDocument();
     // Every Hall carries a card, so HallsList draws the shared community grid.
     expect(within(screen.getByRole("region", { name: "Hall results" })).getByText("Osmosis Hall")).toBeInTheDocument();

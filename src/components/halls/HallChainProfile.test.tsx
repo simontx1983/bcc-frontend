@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HallChainProfile } from "@/components/halls/HallChainProfile";
@@ -114,6 +114,23 @@ describe("HallChainProfile", () => {
     );
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText("C")).toBeDefined();
+  });
+
+  it("shows our logo of the network when the server sends no icon, and the letter when that fails", () => {
+    for (const icon_url of [null, ""]) {
+      const { container } = render(<HallChainProfile chainProfile={{ ...base, icon_url }} logo="/logo/cosmos.png" />);
+      expect(container.querySelector("img")?.getAttribute("src")).toBe("/logo/cosmos.png");
+      fireEvent.error(container.querySelector("img")!);
+      expect(container.querySelector("img")).toBeNull();
+      expect(screen.getByText("C")).toBeDefined();
+      cleanup();
+    }
+  });
+
+  it("the server's icon wins over our logo", () => {
+    const own = "https://ipfs.io/ipfs/QmExample/cosmos.png";
+    const { container } = render(<HallChainProfile chainProfile={{ ...base, icon_url: own }} logo="/logo/cosmos.png" />);
+    expect([...container.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([own]);
   });
 
   it("routes a WP-hosted icon through next/image", () => {
