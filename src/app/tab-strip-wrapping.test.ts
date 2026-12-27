@@ -160,9 +160,8 @@ describe("every scrolling tab strip also wraps", () => {
     }
   });
 
-  it("the three that were already correct still are", () => {
+  it("the two that were already correct still are", () => {
     for (const f of [
-      "src/components/profile/ProfileTabs.tsx",
       "src/components/entity/EntityTabs.tsx",
       "src/components/groups/GroupTabs.tsx",
     ]) {
@@ -275,12 +274,11 @@ describe("every scrolling navigation strip has a rail", () => {
     ).toHaveLength(0);
   });
 
-  it("names the six wired strips explicitly", () => {
+  it("names the five wired strips explicitly", () => {
     // The generic rule above would pass if a file stopped scrolling; this
     // pins the actual coverage so a silent regression is visible.
     for (const f of [
       "src/components/profile/SubTabNav.tsx",
-      "src/components/profile/ProfileTabs.tsx",
       "src/components/watching/WatchingTabs.tsx",
       "src/components/search/SearchResultsPage.tsx",
       "src/components/entity/EntityTabs.tsx",
@@ -300,6 +298,8 @@ describe("every scrolling navigation strip has a rail", () => {
     // about nothing.
     for (const f of [
       "src/components/profile/panels/PhotosPanel.tsx",
+      // Since About joined it (project owner, 2026-12-26): two lines on a phone.
+      "src/components/profile/ProfileTabs.tsx",
     ]) {
       const src = read(f);
       const classes = tablistClassNames(src);

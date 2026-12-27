@@ -6,8 +6,10 @@
  * surface for the Trust Attestation Layer.
  *
  * Vouch + Backing toggle cast / revoke based on
- * `viewer_attestation`. Report is the SOLE negative action here — it
- * opens the moderation modal (POST /report-user) on person surfaces.
+ * `viewer_attestation`. Report is the SOLE negative action here, and only
+ * for page targets: a member is reported from the menu beside their name
+ * (MemberMoreActions), and there is no way yet to report a page, so the
+ * button never works.
  * Vote-disputes are a separate, owner-only mechanism that lives in the
  * DisputeCallout (gated on can_open_dispute) on page surfaces, not in
  * this cluster. (The dead can_dispute "attestation cast" button — which
@@ -56,7 +58,6 @@
  *     the button is sufficient feedback.
  */
 
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
@@ -64,15 +65,6 @@ import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
 import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 
-// Code-split — the report dialog only mounts behind the REPORT click,
-// so its chunk stays out of the profile bundle until then.
-const ReportMemberModal = dynamic(
-  () =>
-    import("@/components/profile/ReportMemberModal").then(
-      (m) => m.ReportMemberModal
-    ),
-  { ssr: false }
-);
 import {
   useCastAttestation,
   useRevokeAttestation,
@@ -187,15 +179,8 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const canMutate =
     targetKind !== undefined && targetId !== undefined && targetId > 0;
 
-  // REPORT wires to POST /report-user, which targets a MEMBER. Only
-  // user_profile surfaces can report (the endpoint takes a
-  // reported_user_id); on entity-card surfaces the REPORT scaffold stays
-  // un-clickable — there is no entity-report endpoint.
-  const canReportMember = canMutate && targetKind === "user_profile";
-
   const [errorText, setErrorText] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerState>(INITIAL_PICKER);
-  const [reportOpen, setReportOpen] = useState(false);
   const noteId = useId();
 
   // The pages that hold this cluster are server-rendered, so
@@ -469,7 +454,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       permission: props.canReport,
       isCast: false,
       tone: "utility",
-      onClick: canReportMember ? () => setReportOpen(true) : undefined,
+      onClick: undefined,
       isPending: false,
     });
   }
@@ -501,7 +486,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
     // while the group keeps its name. In reading order VOUCH → BACK → REPORT,
     // one size and one lettering with Share, Watch and Message. REPORT stays
     // the quietest by tone (§J trust-not-adversarial weighting).
-    <section aria-label="Vouch, back and report" className="contents">
+    <section aria-label={props.canReport !== undefined ? "Vouch, back and report" : "Vouch and back"} className="contents">
       {shown.map((action) => (
         <ActionButton key={action.key} action={action} describedBy={noteIdFor.get(action.key)} />
       ))}
@@ -547,12 +532,6 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         onDismiss={handleDismissPicker}
       />
 
-      {reportOpen && targetId !== undefined && (
-        <ReportMemberModal
-          reportedUserId={targetId}
-          onClose={() => setReportOpen(false)}
-        />
-      )}
     </section>
   );
 }

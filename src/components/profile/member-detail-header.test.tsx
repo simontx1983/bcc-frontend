@@ -25,13 +25,15 @@ vi.mock("@/components/profile/AttestationActionCluster", () => ({
 vi.mock("@/components/identity/MemberFollowButton", () => ({
   MemberFollowButton: () => <button type="button">Watch</button>,
 }));
-vi.mock("@/components/profile/ProfileMessageButton", () => ({
-  ProfileMessageButton: () => <button type="button">Message</button>,
+vi.mock("@/components/profile/MemberMoreActions", () => ({
+  MemberMoreActions: ({ name, children }: { name: string; children: React.ReactNode }) => (
+    <div data-testid="more-actions" data-name={name}>
+      {children}
+    </div>
+  ),
+  MemberMoreMenu: () => <button type="button">More actions</button>,
+  MemberMoreLines: () => <p data-testid="more-lines" />,
 }));
-vi.mock("@/components/review/ReviewCallout", () => ({
-  ReviewCallout: () => <button type="button">Write a review</button>,
-}));
-vi.mock("@/components/profile/BlockToggle", () => ({ BlockToggle: () => <button type="button">Block</button> }));
 vi.mock("@/components/settings/RecoveryEmailNudge", () => ({
   RecoveryEmailNudge: (p: Record<string, unknown>) => {
     nudge.props.push(p);
@@ -206,19 +208,6 @@ describe("MemberDetailHeader: what it shows", () => {
     expect(screen.queryByText("NEW MEMBER")).toBeNull();
     expect(screen.queryByText("JOURNEYMAN")).toBeNull();
   });
-
-  it("a sub-page's back link (About → the profile)", () => {
-    render(
-      <MemberDetailHeader
-        profile={makeProfile()}
-        isOwner={false}
-        viewerAuthed={false}
-        backHref={"/u/alice" as never}
-        backLabel="Back to profile"
-      />,
-    );
-    expect(screen.getByRole("link", { name: /BACK TO PROFILE/ })).toHaveAttribute("href", "/u/alice");
-  });
 });
 
 describe("MemberDetailHeader: what it never shows", () => {
@@ -235,21 +224,42 @@ describe("MemberDetailHeader: what it never shows", () => {
 });
 
 describe("MemberDetailHeader: actions", () => {
-  it("a signed-in visitor: Watch, Message, Vouch/Back/Report in one cluster, Review, Block", () => {
+  it("a signed-in visitor: Watch, Vouch and Back in the row, everything else in the menu beside the name", () => {
     render(<MemberDetailHeader profile={makeProfile()} isOwner={false} viewerAuthed />);
-    for (const name of ["Watch", "Message", "Write a review", "Block"]) {
-      expect(screen.getByRole("button", { name })).toBeInTheDocument();
-    }
+    const row = document.querySelector("[data-header-actions]") as HTMLElement;
+    expect(within(row).getByRole("button", { name: "Watch" })).toBeInTheDocument();
+    expect(within(row).getByTestId("attestation-cluster")).toBeInTheDocument();
+    // What an action of the menu says stands under the row, not in the menu.
+    expect(within(row).getByTestId("more-lines")).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toBe(
+      screen.getByRole("button", { name: "More actions" }),
+    );
+    expect(screen.getByTestId("more-actions")).toHaveAttribute("data-name", "Alice");
+    // Share is in the menu.
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
     expect(cluster.props).toHaveLength(1);
     const p = cluster.props[0]!;
     expect(p["targetKind"]).toBe("user_profile");
     expect(p["targetId"]).toBe(7);
-    expect(Object.keys(p)).toEqual(expect.arrayContaining(["canVouch", "canStandBehind", "canReport"]));
+    expect(Object.keys(p)).toEqual(expect.arrayContaining(["canVouch", "canStandBehind"]));
+    expect(p).not.toHaveProperty("canReport");
     expect(screen.queryByRole("link", { name: "Edit profile" })).toBeNull();
     expect(screen.queryByTestId("recovery-nudge")).toBeNull();
   });
 
-  it("signed out: one SIGN IN TO VOUCH link in the cluster's place, and Block; no Watch, Message or Review", () => {
+  it("on a phone Watch and Vouch share a line and Back has the next (project owner, 2026-12-26)", () => {
+    render(<MemberDetailHeader profile={makeProfile()} isOwner={false} viewerAuthed />);
+    const classes = (screen.getByRole("button", { name: "Watch" }).parentElement as HTMLElement).className.split(" ");
+    expect(classes).toEqual([
+      "contents",
+      "max-sm:[&>button]:basis-[calc(50%-0.25rem)]",
+      "max-sm:[&>section>button]:basis-[calc(50%-0.25rem)]",
+      "max-sm:[&>section>button:nth-of-type(2)]:basis-full",
+    ]);
+  });
+
+  it("signed out: Share and one SIGN IN TO VOUCH link; no Watch and no menu", () => {
     render(<MemberDetailHeader profile={makeProfile()} isOwner={false} viewerAuthed={false} />);
     // Not the cluster: three locked buttons each saying "Sign in to…" read
     // as broken (credibility audit 2026-12-03, #4).
@@ -258,11 +268,10 @@ describe("MemberDetailHeader: actions", () => {
     const link = screen.getByRole("link", { name: "SIGN IN TO VOUCH" });
     expect(link).toHaveAttribute("href", "/login?callbackUrl=%2Fu%2Falice");
     expect(screen.getByText("Members can vouch for, back and report other members.")).toBeInTheDocument();
-    for (const name of ["Watch", "Message", "Write a review"]) {
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    for (const name of ["Watch", "More actions"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
-    // Block self-hides via can_block; signed out it still mounts.
-    expect(screen.getByRole("button", { name: "Block" })).toBeInTheDocument();
   });
 
   it("signed in, the cluster is the real one and the sign-in link is absent", () => {
@@ -282,7 +291,8 @@ describe("MemberDetailHeader: actions", () => {
     expect(nudge.props).toHaveLength(1);
     expect(nudge.props[0]?.["href"]).toBe("/u/alice?tab=account");
     expect(screen.queryByTestId("attestation-cluster")).toBeNull();
-    for (const name of ["Watch", "Message", "Write a review", "Block"]) {
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    for (const name of ["Watch", "More actions"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });

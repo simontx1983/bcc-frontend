@@ -55,11 +55,8 @@ export function memberDescription(member: MemberProfile): string {
   );
 }
 
-export function memberSubpageDescription(member: MemberProfile, subpage: "about" | "articles" | "reviews"): string {
-  const name = presentationTitle(member);
-  if (subpage === "reviews") return `Reviews of ${nameWithHandle(member)}, written by other members of ${SITE_NAME}.`;
-  if (subpage === "articles") return `Articles by ${nameWithHandle(member)}, a member of ${SITE_NAME}.`;
-  if (oneLine(member.bio) !== "") return `About ${name}, a member of ${SITE_NAME}, in their own words.`;
-  const month = inWords(formatJoinDate(member.joined_at));
-  return `About ${name}, a member of ${SITE_NAME}${month === null ? "" : ` who joined in ${month}`}.`;
+export function memberSubpageDescription(member: MemberProfile, subpage: "articles" | "reviews"): string {
+  return subpage === "reviews"
+    ? `Reviews of ${nameWithHandle(member)}, written by other members of ${SITE_NAME}.`
+    : `Articles by ${nameWithHandle(member)}, a member of ${SITE_NAME}.`;
 }

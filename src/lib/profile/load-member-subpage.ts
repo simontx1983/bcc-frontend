@@ -1,6 +1,6 @@
 /**
- * Shared server-side read for the /u/[handle] sub-pages (/about, /articles,
- * /reviews). Mirrors the profile page's read-failure split exactly, so a
+ * Shared server-side read for the /u/[handle] sub-pages (/articles, /reviews,
+ * /about/edit). Mirrors the profile page's read-failure split exactly, so a
  * hidden, private, suspended or blocked member behaves the same on every
  * URL under /u/[handle]:
  *
@@ -30,7 +30,10 @@ import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 import { memberSubpageDescription } from "@/lib/profile/member-search-text";
 
 /** "about/edit" is owner-only; its page does the gating (see that page). */
-export type MemberSubpage = "about" | "about/edit" | "articles" | "reviews";
+export type MemberSubpage = "about/edit" | MemberListPage;
+
+/** The pages anyone may open, with a title and description of their own. */
+export type MemberListPage = "articles" | "reviews";
 
 export type MemberSubpageLoad =
   | {
@@ -86,10 +89,9 @@ export async function loadMemberSubpage(
  * Whether the profile says this sub-page has nothing on it. Exactly 0: an
  * absent count (an older backend) is not an answer.
  */
-function isEmptySubpage(profile: MemberProfile, subpage: MemberSubpage): boolean {
-  if (subpage === "reviews") return profile.counts?.reviews_received === 0;
-  if (subpage === "articles") return profile.counts?.blog_posts_written === 0;
-  return false;
+function isEmptySubpage(profile: MemberProfile, subpage: MemberListPage): boolean {
+  const count = subpage === "reviews" ? profile.counts?.reviews_received : profile.counts?.blog_posts_written;
+  return count === 0;
 }
 
 /**
@@ -99,7 +101,7 @@ function isEmptySubpage(profile: MemberProfile, subpage: MemberSubpage): boolean
  */
 export async function memberSubpageMetadata(
   handle: string,
-  subpage: MemberSubpage,
+  subpage: MemberListPage,
   titlePrefix: string,
 ): Promise<Metadata> {
   let profile: MemberProfile;
@@ -124,9 +126,7 @@ export async function memberSubpageMetadata(
 
   const name = presentationTitle(profile);
   const title = `${titlePrefix} ${name}`;
-  // The owner's edit form is no page of its own to a search engine: it
-  // reads as the page it edits.
-  const description = memberSubpageDescription(profile, subpage === "about/edit" ? "about" : subpage);
+  const description = memberSubpageDescription(profile, subpage);
   const canonical = `/u/${encodeURIComponent(profile.handle)}/${subpage}`;
   // The server's own answer (v1.228), never `flags` (empty for non-owners).
   const indexable =

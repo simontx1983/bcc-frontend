@@ -60,6 +60,7 @@ import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-r
 import { humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
+import { resolveMemberMessageAction } from "@/lib/messages/member-message";
 import { signInHref, useSignInLink } from "@/lib/auth/sign-in-link";
 import { SIGN_IN_REASON_CODES, isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import {
@@ -323,12 +324,6 @@ function SignInPill({
   );
 }
 
-/** Denial codes whose disabled pill + hint the viewer can act on. */
-const VISIBLE_DENIAL_CODES: ReadonlySet<string> = new Set([
-  "auth_required",
-  "sender_chat_disabled",
-]);
-
 /**
  * How the Message control looks: "pill" on a card's action row, "button"
  * (the secondary button role, like a validator page's Message) in a detail
@@ -364,38 +359,22 @@ export function MessagePill({
   onLocked: (reason: string) => void;
   look?: MessageLook;
 }) {
-  const allowed = isAllowed(permissions, "can_message");
-  const hint = unlockHint(permissions, "can_message");
-  const hintId = `card-message-hint-${recipientId}`;
-
-  // A denial carrying a reason_code is read as a CLOSED list, like
-  // MessageValidatorButton: only these codes render the disabled pill;
-  // every other code (`unavailable` from F-99, `not_applicable`,
-  // `messaging_unavailable`, anything new) is hidden even with a hint,
-  // because a structural deny is never shown as a dead control.
-  // The profile view-model does not forward reason_code today, so an
-  // ABSENT code keeps the hint-based rule below rather than hiding
-  // every disabled pill on /u/[handle].
-  const code = reasonCode(permissions, "can_message");
-  if (!allowed && code !== null && !VISIBLE_DENIAL_CODES.has(code)) {
-    return null;
-  }
-
-  // Denied with no explanation to offer — say nothing rather than show a
-  // dead control the operator cannot act on.
-  if (!allowed && (hint === null || hint === "")) {
-    return null;
-  }
-
-  if (!allowed) {
-    // Narrowing doesn't carry across the two guards above; the early
-    // return already proved this is a non-empty string.
-    return <DisabledMessagePill hint={hint ?? ""} hintId={hintId} onLocked={onLocked} look={look} />;
+  const action = resolveMemberMessageAction(permissions, recipientHandle);
+  if (action.kind === "hidden") return null;
+  if (action.kind === "locked") {
+    return (
+      <DisabledMessagePill
+        hint={action.hint}
+        hintId={`card-message-hint-${recipientId}`}
+        onLocked={onLocked}
+        look={look}
+      />
+    );
   }
 
   return (
     <MessageLinkPill
-      href={`/messages/new?to_handle=${encodeURIComponent(recipientHandle)}`}
+      href={action.href}
       ariaLabel={`Message ${recipientName}`}
       look={look}
     />

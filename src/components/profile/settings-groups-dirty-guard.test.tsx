@@ -54,6 +54,7 @@ function stub(id: string) {
   return S;
 }
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("panel-reviews") }));
+vi.mock("./panels/AboutPanel", () => ({ AboutPanel: stub("panel-about") }));
 vi.mock("./panels/ActivityPanel", () => ({ ActivityPanel: stub("panel-activity") }));
 vi.mock("./panels/BackingPanel", () => ({ BackingPanel: stub("panel-backing") }));
 vi.mock("./panels/DisputesPanel", () => ({ DisputesPanel: stub("panel-disputes") }));

@@ -7,7 +7,7 @@
  *
  * It was a grid of three columns of its own, each with its note under its
  * button, beside differently sized buttons. Entity and member pages render
- * the same cluster.
+ * the same cluster; on a member page REPORT is in the menu beside the name.
  */
 
 import { cleanup, render, screen } from "@testing-library/react";
@@ -36,7 +36,7 @@ describe("AttestationActionCluster in the header's row", () => {
   it("adds no box of its own: the buttons, in order, then what explains them", () => {
     render(
       <AttestationActionCluster
-        targetKind="user_profile"
+        targetKind="validator_card"
         targetId={7}
         canVouch={allow}
         canStandBehind={allow}
@@ -45,13 +45,13 @@ describe("AttestationActionCluster in the header's row", () => {
     );
     expect(group().className).toBe("contents");
     expect(names()).toEqual(["VOUCH", "BACK", "REPORT"]);
-    expect([...group().children].map((el) => el.tagName)).toEqual(["BUTTON", "BUTTON", "BUTTON", "P", "P", "P"]);
+    expect([...group().children].map((el) => el.tagName)).toEqual(["BUTTON", "BUTTON", "BUTTON", "P", "P"]);
   });
 
   it("every button is the roles' one size, usable or locked", () => {
     render(
       <AttestationActionCluster
-        targetKind="user_profile"
+        targetKind="validator_card"
         targetId={7}
         canVouch={allow}
         canStandBehind={locked("Reach Trusted to back a page.")}
@@ -68,7 +68,7 @@ describe("AttestationActionCluster in the header's row", () => {
   it("a note under the row says which button it is about, and belongs to it", () => {
     render(
       <AttestationActionCluster
-        targetKind="user_profile"
+        targetKind="validator_card"
         targetId={7}
         canVouch={allow}
         canStandBehind={locked("Reach Trusted to back a page.")}
@@ -78,16 +78,13 @@ describe("AttestationActionCluster in the header's row", () => {
     expect(screen.getByRole("button", { name: "VOUCH" })).toHaveAccessibleDescription("Trust signal. Not a like.");
     // The server's hint, verbatim: it names its own action.
     expect(screen.getByRole("button", { name: "BACK" })).toHaveAccessibleDescription("Reach Trusted to back a page.");
-    expect(screen.getByRole("button", { name: "REPORT" })).toHaveAccessibleDescription(
-      "Moderation flag. Not disagreement.",
-    );
   });
 
   it("one reason for several buttons is said once, and each still has it", () => {
     const hint = "Reach level 2 to do this.";
     render(
       <AttestationActionCluster
-        targetKind="user_profile"
+        targetKind="validator_card"
         targetId={7}
         canVouch={locked(hint)}
         canStandBehind={locked(hint)}
@@ -101,11 +98,11 @@ describe("AttestationActionCluster in the header's row", () => {
 
   it("BACK without VOUCH, and REPORT alone: only what is offered, nothing in its place", () => {
     render(
-      <AttestationActionCluster targetKind="user_profile" targetId={7} canStandBehind={allow} canReport={allow} />,
+      <AttestationActionCluster targetKind="validator_card" targetId={7} canStandBehind={allow} canReport={allow} />,
     );
     expect(names()).toEqual(["BACK", "REPORT"]);
     cleanup();
-    render(<AttestationActionCluster targetKind="user_profile" targetId={7} canReport={allow} />);
+    render(<AttestationActionCluster targetKind="validator_card" targetId={7} canReport={allow} />);
     expect(names()).toEqual(["REPORT"]);
   });
 });

@@ -157,6 +157,8 @@ const OLD_WORDPRESS_MOVES: RouteMove[] = [
  *   - `/blog` was the member's article list until 2026-05-14, and `/blogs`
  *     until December 2026, when Blogs became Articles. Both go straight to
  *     `/articles`, one hop each.
+ *   - `/about` was a page of its own until December 2026 and is a tab of the
+ *     profile now. Its owner's `/about/edit` is still a page.
  *   - The other four never had a page, so they go to the profile.
  *     `/watching` and `/disputes` without `/u/:handle` are the signed-in
  *     member's own pages and are not touched.
@@ -164,6 +166,7 @@ const OLD_WORDPRESS_MOVES: RouteMove[] = [
 const PROFILE_ADDRESS_MOVES: RouteMove[] = [
   { source: "/u/:handle/blog", destination: "/u/:handle/articles", permanent: true },
   { source: "/u/:handle/blogs", destination: "/u/:handle/articles", permanent: true },
+  { source: "/u/:handle/about", destination: "/u/:handle?tab=about", permanent: true },
   { source: "/u/:handle/watching", destination: "/u/:handle", permanent: true },
   { source: "/u/:handle/disputes", destination: "/u/:handle", permanent: true },
   { source: "/u/:handle/network", destination: "/u/:handle", permanent: true },
