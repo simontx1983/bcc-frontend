@@ -1,0 +1,50 @@
+/**
+ * The sentence under a chain Hall's name: "The open community for everyone
+ * on Akash." (the owner, 2026-12-26).
+ *
+ * The server writes a Hall's description itself ("The Akash union hall — an
+ * open floor for everyone on Akash. Auto-managed."). These functions put the
+ * plain sentence in its place, once, where a card or a page receives the
+ * record, as `nft-collection.ts` does for an NFT collection.
+ *
+ * Three Halls keep the description they have:
+ *   - one whose description a person wrote;
+ *   - a topic Hall, which has no chain to name;
+ *   - one whose chain is switched off: nobody is "on" it any more.
+ *
+ * A plain module (no "use client"): server and client components read it.
+ */
+
+import type { Card, GroupDetailResponse } from "@/lib/api/types";
+import { isGeneratedDescription } from "@/lib/communities/generated-description";
+import { isSwitchedOffChain } from "@/lib/validators/chain-catalog";
+
+/** "Cosmos Hub Hall" is the Hall of "Cosmos Hub". */
+export function hallChainName(name: string): string {
+  return name.replace(/\s+Hall$/u, "");
+}
+
+/** The sentence for this chain's Hall, or null when it has no chain or a switched-off one. */
+export function hallSentence(name: string, chain: string | null): string | null {
+  if (chain === null || chain === "" || isSwitchedOffChain(chain)) return null;
+  return `The open community for everyone on ${hallChainName(name)}.`;
+}
+
+/** What to say instead of this description, or null to keep it. */
+function insteadOf(description: string, name: string, chain: string | null): string | null {
+  return isGeneratedDescription(description) ? hallSentence(name, chain) : null;
+}
+
+/** A chain Hall's card with the plain sentence; any other card unchanged. */
+export function asHallCard(card: Card): Card {
+  if (card.card_kind !== "community" || card.community_dossier?.type !== "hall") return card;
+  const bio = insteadOf(card.bio, card.name, card.community_dossier.chain_tag);
+  return bio === null ? card : { ...card, bio };
+}
+
+/** A chain Hall's page with the plain sentence; any other group unchanged. */
+export function asHallGroup(group: GroupDetailResponse): GroupDetailResponse {
+  if (group.type !== "hall") return group;
+  const description = insteadOf(group.description ?? "", group.name, group.chain_tag);
+  return description === null ? group : { ...group, description, card: asHallCard(group.card) };
+}

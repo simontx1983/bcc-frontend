@@ -58,6 +58,7 @@ import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
+import { asHallGroup } from "@/lib/communities/hall-words";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { EXPLORE_GROUP_LISTS } from "@/components/communities/explore-group-lists";
@@ -93,8 +94,9 @@ export async function CommunityDetail({
 
   let group: GroupDetailResponse;
   try {
-    // An NFT collection's group in the collection's own words, for all below.
-    group = asNftCollectionGroup(await getGroup(slug, token, guestCopy));
+    // An NFT collection's group in the collection's own words, and a chain
+    // Hall's with its plain sentence, for all below.
+    group = asHallGroup(asNftCollectionGroup(await getGroup(slug, token, guestCopy)));
   } catch (groupErr) {
     // A Hall can still render from its own read.
     const hall = await getHall(slug, token, guestCopy).catch(() => null);
