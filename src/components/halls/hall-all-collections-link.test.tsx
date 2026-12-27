@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 
 const api = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/api/groups-discovery-endpoints", () => ({ getGroupsDiscoveryAnon: api.list }));
 
 const { HallAllCollectionsLink } = await import("@/components/halls/HallAllCollectionsLink");

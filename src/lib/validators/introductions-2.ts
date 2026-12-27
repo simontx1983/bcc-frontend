@@ -13,6 +13,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "P2P.org",
     shortName: "P2P.org",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "P2P.org: Cosmos Hub validator commission and rank",
     description: "P2P.org's own Cosmos page lists this validator and mentions a private offer. See what that means for you, and how far its commission can go.",
     paragraphs: [
@@ -41,6 +42,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Blockdaemon",
     shortName: "Blockdaemon",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Blockdaemon: Cosmos Hub validator commission and rank",
     description: "Blockdaemon says it works for large financial institutions, but anyone can stake ATOM with it. See its commission limits and the chain's record.",
     paragraphs: [
@@ -71,6 +73,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Nansen | Stake to Stack Points",
     shortName: "Nansen",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Nansen: Cosmos Hub validator commission and rank",
     description: "This validator used to be StakeWithUs. Nansen, a blockchain data company, bought it in 2024. See what its points are and its commission limits.",
     paragraphs: [
@@ -99,6 +102,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Kraken03",
     shortName: "Kraken03",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Kraken03: Cosmos Hub validator commission and rank",
     description: "Kraken's older Cosmos Hub validator is closing and sends people to Kraken03. See what moving involves and how far its commission can go.",
     paragraphs: [
@@ -127,6 +131,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Figment",
     shortName: "Figment",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Figment: Cosmos Hub validator commission and rank",
     description: "Figment runs validators and also owns Rated, which measures how validators perform. See its commission limits on Cosmos Hub and a past mistake.",
     paragraphs: [
@@ -155,6 +160,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Binance Node",
     shortName: "Binance Node",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Binance Node: Cosmos Hub validator commission and rank",
     description: "Only the name links this validator to Binance: its record has no website or description. See what we checked and how Binance Staking differs.",
     paragraphs: [
@@ -184,6 +190,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Ledger by Bitwise",
     shortName: "Ledger by Bitwise",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Ledger by Bitwise: Cosmos Hub validator commission and rank",
     description: "Ledger's name is on this validator, but Ledger doesn't run it. See who does, how that changed, and how far its commission can go.",
     paragraphs: [
@@ -212,6 +219,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "SG-1",
     shortName: "SG-1",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "SG-1: Cosmos Hub validator commission and rank",
     description: "SG-1's homepage and its terms both talk about stake cuts. See what each one says, its commission limits and the chain's own record.",
     paragraphs: [
@@ -238,6 +246,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "DokiaCapital",
     shortName: "DokiaCapital",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "DokiaCapital: Cosmos Hub validator commission and rank",
     description: "DokiaCapital's commission can't go above 15% on Cosmos Hub. A second validator, DKCMC, has the same identity code and very different limits.",
     paragraphs: [
@@ -266,6 +275,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "OKXEarn",
     shortName: "OKXEarn",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "OKXEarn: Cosmos Hub validator commission and rank",
     description: "OKXEarn gives OKX's website on Cosmos Hub, but staking here isn't the same as OKX's own service. See the difference and its commission limits.",
     paragraphs: [
@@ -291,6 +301,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Informal Systems",
     shortName: "Informal Systems",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Informal Systems: Cosmos Hub validator commission and rank",
     description: "This validator still says Informal Systems, but OZ21 runs it now. See what changed for people who stake here, and its commission limits.",
     paragraphs: [
@@ -320,6 +331,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Coinbase02",
     shortName: "Coinbase02",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Coinbase02: Cosmos Hub validator commission and rank",
     description: "Coinbase02 is the validator Coinbase's own guide names for staking ATOM from your wallet. See its commission limits and how it differs from the app.",
     paragraphs: [
@@ -348,6 +360,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Everstake",
     shortName: "Everstake",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Everstake: Injective validator commission and rank",
     description: "Everstake publishes guides for staking INJ from several wallets. See its commission limits on Injective and what the chain's record shows.",
     paragraphs: [
@@ -378,6 +391,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Binance Staking",
     shortName: "Binance Staking",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Binance Staking: Injective validator commission and rank",
     description: "Binance Staking can raise its commission on Injective to 100%, one point a day. See what we could check about it and what the chain's record shows.",
     paragraphs: [
@@ -408,6 +422,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Kiln",
     shortName: "Kiln",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Kiln: Injective validator commission and rank",
     description: "Kiln has had two validators on Injective. This is the current one. See how to tell them apart, its commission limits and the 2025 break-in.",
     paragraphs: [
@@ -436,6 +451,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Imperator.co",
     shortName: "Imperator.co",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Imperator.co: Injective validator commission and rank",
     description: "Imperator.co was bought by Hyperdash in 2026. See what we could check about this Injective validator, its commission limits and its record.",
     paragraphs: [
@@ -465,6 +481,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Forbole",
     shortName: "Forbole",
     written: "25 December 2026",
+    changed: "2026-12-26",
     title: "Forbole: Akash validator commission and rank",
     description: "Forbole built Big Dipper, an open-source website for looking things up on a blockchain. See its commission limits as a validator on Akash.",
     paragraphs: [
@@ -493,6 +510,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Lavender.Five Nodes 🐝",
     shortName: "Lavender.Five Nodes",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Lavender.Five Nodes: Akash validator commission and rank",
     description: "Lavender.Five Nodes says it gives part of its income to environmental causes. See what else it does and how far its commission can go on Akash.",
     paragraphs: [
@@ -517,6 +535,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Allnodes",
     shortName: "Allnodes",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "Allnodes: Osmosis validator commission and rank",
     description: "Allnodes also runs PublicNode, a free service that connects apps to Osmosis and other blockchains. See its commission limits as a validator.",
     paragraphs: [
@@ -547,6 +566,7 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "01node",
     shortName: "01node",
     written: "25 December 2026",
+    changed: "2026-12-25",
     title: "01node: Osmosis validator commission and rank",
     description: "01node has had two validators on Osmosis. The first was shut out for good in March 2025. See what happened and how to recognise the new one.",
     paragraphs: [
