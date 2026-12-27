@@ -95,15 +95,18 @@ export interface BlogComposerProps {
 
 /**
  * Factual, shown once after a post moves here: what became of its text, then
- * of its picture. Null when nothing came along.
+ * of its picture. Null when nothing came along. An article that has a cover
+ * already isn't told to add one.
  */
-function handoffCopy({ text, notice, cover }: LongFormHandoff): string | null {
+function handoffCopy({ text, notice, cover }: LongFormHandoff, hasCover: boolean): string | null {
   const lines = [
     text === "moved" && "Your post text moved here.",
     text === "added" && "Your post text is at the end of your draft.",
     text === "none" && cover !== null && "Your photo is the cover now.",
-    notice === "photo_failed" && "The photo couldn't be used as a cover; you can add one below.",
-    notice === "gif_dropped" && "A GIF can't be used as a cover; you can add an image below.",
+    notice === "photo_failed" &&
+      `The photo couldn't be used as a cover${hasCover ? "." : "; you can add one below."}`,
+    notice === "gif_dropped" &&
+      `A GIF can't be used as a cover${hasCover ? "." : "; you can add an image below."}`,
   ];
   return lines.filter((line) => line !== false).join(" ") || null;
 }
@@ -212,7 +215,12 @@ export function BlogComposer({
     // A cover that was chosen here stays; the sentence says so.
     const coverKept = handoff.cover !== null && cover !== null;
     if (handoff.cover !== null && !coverKept) setCover(handoff.cover);
-    setHandoffNotice(handoffCopy(coverKept ? { ...handoff, cover: null, notice: "photo_failed" } : handoff));
+    setHandoffNotice(
+      handoffCopy(
+        coverKept ? { ...handoff, cover: null, notice: "photo_failed" } : handoff,
+        cover !== null,
+      ),
+    );
     // Whoever chose "Article" in the composer came for this form, not for the
     // top of their profile. The form, not a field: a field would open the
     // phone's keyboard over it. A frame later, because the window that closes

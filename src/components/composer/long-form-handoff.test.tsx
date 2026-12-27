@@ -540,7 +540,7 @@ describe("Post | Article", () => {
 describe("an article editor that is already open", () => {
   const body = () => screen.getByPlaceholderText(/write/i) as HTMLTextAreaElement;
   const notice = () =>
-    within(screen.getByRole("form", { name: "Compose an article" })).getByText(/your (post|photo)|the photo/i);
+    within(screen.getByRole("form", { name: "Compose an article" })).getByText(/your (post|photo)|the photo|a gif/i);
   const both = () =>
     render(
       wrap(
@@ -603,6 +603,35 @@ describe("an article editor that is already open", () => {
     },
   );
 
+  it("an editor that is still empty takes the text as its draft", () => {
+    signedIn();
+    both();
+    fireEvent.change(inlineTextarea(), { target: { value: post } });
+    fireEvent.click(article());
+    expect(body()).toHaveValue(post);
+    expect(notice()).toHaveTextContent("Your post text moved here.");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a photo that can't be uploaded", "The photo couldn't be used as a cover."],
+    ["a GIF", "A GIF can't be used as a cover."],
+  ])("has a cover: %s, and nobody is told to add one", async (what, sentence) => {
+    signedIn();
+    window.localStorage.setItem(HANDOFF_KEY, JSON.stringify({ cover: COVER, notice: "none", text: "none" }));
+    both();
+    if (what === "a GIF") {
+      fireEvent.click(screen.getByRole("button", { name: "Attach a GIF" }));
+      fireEvent.click(screen.getByRole("button", { name: "pick test gif" }));
+    } else {
+      uploadBlogCoverImage.mockRejectedValue(new Error("offline"));
+      await attachPhoto(new File(["png"], "shot.png", { type: "image/png" }));
+    }
+    fireEvent.click(article());
+    await waitFor(() => expect(notice().textContent).toBe(sentence));
+    expect(screen.getByAltText("Cover image preview")).toHaveAttribute("src", COVER.url);
+  });
+
   it("keeps the cover it has", async () => {
     signedIn();
     window.localStorage.setItem(HANDOFF_KEY, JSON.stringify({ cover: COVER, notice: "none", text: "none" }));
@@ -612,9 +641,7 @@ describe("an article editor that is already open", () => {
     await attachPhoto(new File(["png"], "shot.png", { type: "image/png" }));
     fireEvent.click(article());
     await waitFor(() =>
-      expect(notice()).toHaveTextContent(
-        "The photo couldn't be used as a cover; you can add one below.",
-      ),
+      expect(notice().textContent).toBe("The photo couldn't be used as a cover."),
     );
     expect(screen.getByAltText("Cover image preview")).toHaveAttribute("src", COVER.url);
   });
