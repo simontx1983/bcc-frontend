@@ -28,12 +28,32 @@ afterEach(() => {
 });
 
 const SCOPED = `${ONBOARDING_RETURN_TO_KEY}::7`;
+const STORED = () => JSON.stringify({ path: "/v/atlas", until: Date.now() + 1000 });
 
 describe("onboarding return-to", () => {
   it("keeps a relative path with its query, used once", () => {
     writeOnboardingReturnTo("/v/atlas?tab=reviews", "7");
-    expect(window.sessionStorage.getItem(SCOPED)).toBe("/v/atlas?tab=reviews");
+    expect(window.sessionStorage.getItem(SCOPED)).toContain('"/v/atlas?tab=reviews"');
     expect(takeOnboardingReturnTo("7")).toBe("/v/atlas?tab=reviews");
+    expect(window.sessionStorage.getItem(SCOPED)).toBeNull();
+    expect(takeOnboardingReturnTo("7")).toBeNull();
+  });
+
+  it("is kept for a day, whoever loads a page: then it is ignored and removed", () => {
+    const start = 1_800_000_000_000;
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    writeOnboardingReturnTo("/v/atlas", "7");
+    writeOnboardingReturnTo("/v/other", "8");
+    vi.setSystemTime(start + 24 * 60 * 60 * 1000 - 1);
+    tidySignupReturnTo(true);
+    tidySignupReturnTo(false);
+    expect(takeOnboardingReturnTo("8")).toBe("/v/other");
+    vi.setSystemTime(start + 24 * 60 * 60 * 1000);
+    expect(window.sessionStorage.getItem(SCOPED)).not.toBeNull();
+    tidySignupReturnTo(true);
+    expect(window.sessionStorage.getItem(SCOPED)).toBeNull();
+    writeOnboardingReturnTo("/v/atlas", "7");
+    vi.setSystemTime(start + 48 * 60 * 60 * 1000);
     expect(takeOnboardingReturnTo("7")).toBeNull();
   });
 
@@ -46,26 +66,29 @@ describe("onboarding return-to", () => {
     },
   );
 
-  it("a tampered stored value is refused on read", () => {
-    window.sessionStorage.setItem(SCOPED, "//evil.example");
-    expect(takeOnboardingReturnTo("7")).toBeNull();
-  });
+  it.each(["//evil.example", "/v/atlas", '{"path":"//evil.example","until":U}', '{"path":"/v/atlas"}'])(
+    "a tampered stored value is refused on read: %s",
+    (raw) => {
+      window.sessionStorage.setItem(SCOPED, raw.replace("U", String(Date.now() + 1000)));
+      expect(takeOnboardingReturnTo("7")).toBeNull();
+    },
+  );
 
   it("another member's target is not followed, and is left for its owner", () => {
     writeOnboardingReturnTo("/v/atlas", "7");
     expect(takeOnboardingReturnTo("8")).toBeNull();
-    expect(window.sessionStorage.getItem(SCOPED)).toBe("/v/atlas");
+    expect(takeOnboardingReturnTo("7")).toBe("/v/atlas");
   });
 
   it("ignores an unscoped bare key", () => {
-    window.sessionStorage.setItem(ONBOARDING_RETURN_TO_KEY, "/v/atlas");
+    window.sessionStorage.setItem(ONBOARDING_RETURN_TO_KEY, STORED());
     expect(takeOnboardingReturnTo("7")).toBeNull();
   });
 
   it.each([null, "anon"])("neither writes nor reads for scope %s", (scope) => {
     writeOnboardingReturnTo("/v/atlas", scope);
     expect(Object.keys(window.sessionStorage)).toEqual([]);
-    window.sessionStorage.setItem(`${ONBOARDING_RETURN_TO_KEY}::anon`, "/v/atlas");
+    window.sessionStorage.setItem(`${ONBOARDING_RETURN_TO_KEY}::anon`, STORED());
     expect(takeOnboardingReturnTo(scope)).toBeNull();
   });
 });

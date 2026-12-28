@@ -17,7 +17,8 @@
  * (lib/auth/viewer-storage): one member's navigation is never followed
  * by another who signs in on the same tab. Unknown (null) and anonymous
  * scopes neither read nor write; the bare unscoped key is a legacy key
- * the arrival sweep deletes, and is never read.
+ * the arrival sweep deletes, and is never read. It is kept for a day at
+ * most, as the Cookie Policy says.
  *
  * ## Before the account exists
  *
@@ -40,7 +41,7 @@
 import type { Route } from "next";
 
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
-import { ANON_SCOPE, scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
+import { ANON_SCOPE, scopedKey, scopePrefix, type ViewerScope } from "@/lib/auth/viewer-scope";
 
 export const ONBOARDING_RETURN_TO_KEY = "bcc:onboarding-return-to";
 export const SIGNUP_RETURN_TO_KEY = "bcc:signup-return-to";
@@ -68,16 +69,7 @@ export function writeOnboardingReturnTo(
   if (typeof window === "undefined") return;
   const key = keyFor(scope);
   if (key === null) return;
-  const safe = worthKeeping(path);
-  try {
-    if (safe === null) {
-      window.sessionStorage.removeItem(key);
-    } else {
-      window.sessionStorage.setItem(key, safe);
-    }
-  } catch {
-    // Ignore — onboarding ends on the Floor instead.
-  }
+  keep("sessionStorage", forADay(path), key);
 }
 
 /** Read AND clear: the target is used once. Null when none (go to "/"). */
@@ -85,13 +77,9 @@ export function takeOnboardingReturnTo(scope: ViewerScope): Route | null {
   if (typeof window === "undefined") return null;
   const key = keyFor(scope);
   if (key === null) return null;
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    window.sessionStorage.removeItem(key);
-    return safeCallbackPath(raw);
-  } catch {
-    return null;
-  }
+  const path = readKept("sessionStorage", key)?.path ?? null;
+  keep("sessionStorage", null, key);
+  return path;
 }
 
 /** As long as the link in the confirmation email works. */
@@ -104,19 +92,26 @@ interface Kept {
   owner?: string;
 }
 
-function keep(store: "localStorage" | "sessionStorage", kept: Kept | null): void {
+function forADay(path: string | null | undefined): Kept | null {
+  const target = worthKeeping(path);
+  return target === null ? null : { path: target, until: Date.now() + KEPT_MS };
+}
+
+type Store = "localStorage" | "sessionStorage";
+
+function keep(store: Store, kept: Kept | null, key: string = SIGNUP_RETURN_TO_KEY): void {
   try {
-    if (kept === null) window[store].removeItem(SIGNUP_RETURN_TO_KEY);
-    else window[store].setItem(SIGNUP_RETURN_TO_KEY, JSON.stringify(kept));
+    if (kept === null) window[store].removeItem(key);
+    else window[store].setItem(key, JSON.stringify(kept));
   } catch {
     // Ignore — onboarding ends on the Floor instead.
   }
 }
 
 /** What is kept, or null. One that is over, or that isn't ours, is removed as it is read. */
-function readKept(store: "localStorage" | "sessionStorage"): Kept | null {
+function readKept(store: Store, key: string = SIGNUP_RETURN_TO_KEY): Kept | null {
   try {
-    const raw = window[store].getItem(SIGNUP_RETURN_TO_KEY);
+    const raw = window[store].getItem(key);
     if (raw === null) return null;
     const kept = JSON.parse(raw) as Partial<Kept> | null;
     const path = worthKeeping(kept?.path);
@@ -128,7 +123,7 @@ function readKept(store: "localStorage" | "sessionStorage"): Kept | null {
   } catch {
     // Unreadable: nothing to use.
   }
-  keep(store, null);
+  keep(store, null, key);
   return null;
 }
 
@@ -147,8 +142,7 @@ export function rememberSignupReturnTo(path: string | null): void {
 
 /** The same sign-up goes on (its email still has to be confirmed): only the tab's page changes. */
 export function rememberInTab(path: string | null): void {
-  const target = worthKeeping(path);
-  keep("sessionStorage", target === null ? null : { path: target, until: Date.now() + KEPT_MS });
+  keep("sessionStorage", forADay(path));
 }
 
 /** The page this tab remembers. */
@@ -158,10 +152,10 @@ export function readSignupReturnTo(): Route | null {
 
 /** After a sign-up by email: for the link that opens another tab. */
 export async function keepForEmailLink(path: string | null, handle: string): Promise<void> {
-  const target = worthKeeping(path);
-  if (target === null) return;
+  const kept = forADay(path);
+  if (kept === null) return;
   try {
-    keep("localStorage", { path: target, until: Date.now() + KEPT_MS, owner: await ownerOf(target, handle) });
+    keep("localStorage", { ...kept, owner: await ownerOf(kept.path, handle) });
   } catch {
     // Not kept: the code still leads there, in the tab they signed up in.
   }
@@ -172,6 +166,12 @@ export async function keepForEmailLink(path: string | null, handle: string): Pro
  * after a day, and nothing at all once somebody is signed in here.
  */
 export function tidySignupReturnTo(signedIn: boolean): void {
+  try {
+    const steps = Object.keys(window.sessionStorage).filter((key) => key.startsWith(scopePrefix(ONBOARDING_RETURN_TO_KEY)));
+    for (const key of steps) readKept("sessionStorage", key);
+  } catch {
+    // No storage, nothing kept.
+  }
   if (signedIn) {
     rememberSignupReturnTo(null);
     return;
