@@ -6,10 +6,11 @@
  */
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { NextApiRequest, NextApiResponse } from "next";
-import NextAuth from "next-auth";
+import type { NextAuthOptions } from "next-auth";
 import GitHubProvider from "next-auth/providers/github";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { nextAuthBrowser } from "@/test-support/next-auth-server";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
@@ -31,50 +32,17 @@ import { LoginPageClient } from "@/app/(auth)/login/LoginPageClient";
 
 const US = window.location.origin;
 
-/** A browser's cookies, over several requests to the real NextAuth. */
-function browser() {
-  const jar: Record<string, string> = {};
-  return async (method: string, path: string, body: Record<string, string> = {}) => {
-    const url = new URL(path, US);
-    const action = url.pathname.replace("/api/auth/", "").split("/");
-    let to = "";
-    let answer: unknown;
-    const res = {
-      status: () => res,
-      getHeader: () => undefined,
-      setHeader: (name: string, value: string | string[]) => {
-        if (name === "Location") to = String(value);
-        if (name !== "Set-Cookie") return;
-        for (const line of [value].flat()) {
-          const [pair = ""] = line.split(";");
-          const at = pair.indexOf("=");
-          jar[pair.slice(0, at)] = decodeURIComponent(pair.slice(at + 1));
-        }
-      },
-      redirect: (next: string) => { to = next; },
-      json: (value: unknown) => { answer = value; },
-      send: () => undefined,
-      end: () => undefined,
-    };
-    const req = {
-      method, body, cookies: jar, headers: { host: url.host },
-      query: { nextauth: action, ...Object.fromEntries(url.searchParams) },
-    };
-    await NextAuth(req as unknown as NextApiRequest, res as unknown as NextApiResponse, {
-      providers: [GitHubProvider({ clientId: "id", clientSecret: "secret" })],
-      secret: "test",
-      pages: { signIn: "/login", error: "/auth-error" },
-      logger: { error: () => {}, warn: () => {}, debug: () => {} },
-    });
-    return { to, answer };
-  };
-}
+const OPTIONS: NextAuthOptions = {
+  secret: "test",
+  pages: { signIn: "/login", error: "/auth-error" },
+  logger: { error: () => {}, warn: () => {}, debug: () => {} },
+  providers: [GitHubProvider({ clientId: "id", clientSecret: "secret" })],
+};
 
 /** Starts at GitHub's button with `callbackUrl`, cancels there, and follows NextAuth back. */
 async function cancelAtGitHub(callbackUrl: string): Promise<URL> {
-  const go = browser();
-  const { answer } = await go("GET", "/api/auth/csrf");
-  const { csrfToken } = answer as { csrfToken: string };
+  const { request: go } = nextAuthBrowser(OPTIONS);
+  const { csrfToken } = (await go("GET", "/api/auth/csrf")).json as { csrfToken: string };
   await go("POST", "/api/auth/signin/github", { csrfToken, callbackUrl });
   let { to } = await go("GET", "/api/auth/callback/github?error=access_denied");
   for (let step = 0; step < 3 && to.includes("/api/auth/"); step++) ({ to } = await go("GET", to));
