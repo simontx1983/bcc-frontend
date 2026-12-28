@@ -24,7 +24,6 @@ vi.mock("@/hooks/useUserActivity", async (original) => ({
     hasNextPage: false,
   }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/components/identity/AuthorBadge", () => ({ AuthorBadge: () => null }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));

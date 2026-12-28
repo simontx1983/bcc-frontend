@@ -103,7 +103,6 @@ function InlinePostedNotice({ posted, className }: PostedNoticeProps) {
               {" — "}
               <Link
                 href={`/post/${posted.actId}` as Route}
-                prefetch={false}
                 className="text-bcc-accent-text underline-offset-2 hover:underline"
               >
                 {VIEW_POST_COPY}
@@ -227,7 +226,6 @@ function FloatingPostedNotice({ posted, onDismiss, triggerRef }: PostedNoticePro
               {" — "}
               <Link
                 href={`/post/${posted.actId}` as Route}
-                prefetch={false}
                 className="text-bcc-accent-text underline-offset-2 hover:underline"
               >
                 {VIEW_POST_COPY}

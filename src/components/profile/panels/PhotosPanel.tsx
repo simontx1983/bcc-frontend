@@ -31,7 +31,6 @@ import { useState } from "react";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { isWpMediaUrl } from "@/lib/media";
 
-import { useHoverPrefetch } from "@/hooks/useHoverPrefetch";
 import {
   ALBUM_PHOTOS_QUERY_KEY_ROOT,
   USER_ACTIVITY_QUERY_KEY_ROOT,
@@ -384,7 +383,6 @@ function PhotoTile({
   item: FeedItem & { body: PhotoBody };
 }) {
   const href = (item.links.self !== "" ? item.links.self : "#") as Route;
-  const hoverPrefetch = useHoverPrefetch(href);
   const photoUrl = item.body.photo_url;
   // Plain text: the tile is one link, so a mention in it can't be another.
   const caption = textWithMentions(item.body.caption ?? "", readMentions(item.body)).trim();
@@ -394,8 +392,6 @@ function PhotoTile({
     <li>
       <Link
         href={href}
-        prefetch={false}
-        {...hoverPrefetch}
         className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
         aria-label={alt}
       >
