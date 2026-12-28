@@ -30,6 +30,7 @@ import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
+import { WrongWalletError } from "@/lib/wallet/confirmFlow";
 import { humanizeWalletProviderError, walletInstallUrl } from "@/lib/wallet/dispatch";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -243,6 +244,7 @@ export function RecoveryEmailForm({
     request.mutate({
       chainSlug: selected.slug,
       chainType: selected.chainType,
+      address: selected.address,
       email: email.trim(),
     });
   }
@@ -453,8 +455,9 @@ function hasUsableAt(err: unknown): boolean {
 
 /**
  * Recovery-email copy (E-208). The request step signs with a wallet, so the
- * wallet app's own messages come first. The server's refusals of the wallet
- * itself read as they do on the account forms (humanizeConfirmError). The
+ * wallet app's own messages come first. A wallet app on another account and
+ * the server's refusals of the wallet itself read as they do on the account
+ * forms (humanizeConfirmError). The
  * exception is a 403 with no date: here it has one meaning, because this
  * route takes no password. Branches on `.code` and `data`, never `.message`.
  */
@@ -464,7 +467,7 @@ export function humanizeRecoveryError(err: unknown): string {
 
   if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
   if (isCode(err, "bcc_forbidden") && !hasUsableAt(err)) return SIGN_IN_AGAIN;
-  if (isCode(err, "bcc_forbidden") || isCode(err, "bcc_unavailable")) {
+  if (err instanceof WrongWalletError || isCode(err, "bcc_forbidden") || isCode(err, "bcc_unavailable")) {
     const refused = humanizeConfirmError(err, "wallet");
     if (refused !== null) return refused;
   }

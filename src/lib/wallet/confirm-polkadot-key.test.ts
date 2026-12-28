@@ -34,7 +34,7 @@ vi.mock("@polkadot/util-crypto/address/eq", async (original) => {
   };
 });
 
-const { signAccountConfirmation, WrongWalletError } = await import("@/lib/wallet/confirmFlow");
+const { signAccountConfirmation, signWithLinkedWallet, WrongWalletError } = await import("@/lib/wallet/confirmFlow");
 
 // Public example addresses from the Polkadot documentation.
 const OWN_STORED = "1NthTCKurNHLW52mMa6iA8Gz7UFYW5UnM3yTSpVdGu4Th7h";
@@ -103,6 +103,27 @@ describe("confirming with a Polkadot wallet", () => {
     const credential = await signAccountConfirmation("confirm_email_change", LINKED);
 
     expect(credential).toMatchObject({ wallet_address: OWN_42 });
+  });
+});
+
+describe("adding a recovery email with a Polkadot wallet", () => {
+  it("signs the ordinary challenge with the picked account, not with the first one", async () => {
+    walletShows(OTHER_42, OWN_42);
+
+    const proof = await signWithLinkedWallet(LINKED);
+
+    expect(proof).toEqual({ wallet_address: OWN_42, chain_slug: "polkadot", signature: "0xsig" });
+    // No `purpose`: the recovery route takes the ordinary challenge.
+    expect(nonce.mock.calls).toEqual([[{ chain_slug: "polkadot", wallet_address: OWN_42 }]]);
+    expect(sign.mock.calls[0]?.[2]).toMatchObject({ address: OWN_42 });
+  });
+
+  it("refuses another key before anything is signed", async () => {
+    walletShows(OTHER_42);
+
+    await expect(signWithLinkedWallet(LINKED)).rejects.toBeInstanceOf(WrongWalletError);
+    expect(nonce).not.toHaveBeenCalled();
+    expect(sign).not.toHaveBeenCalled();
   });
 });
 
