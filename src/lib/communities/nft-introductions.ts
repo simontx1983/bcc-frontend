@@ -250,7 +250,7 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   {
     groupId: 6499,
     path: "/communities/holders-ibc-frens",
-    changed: "2026-12-26",
+    changed: "2026-12-28",
     chain: "cosmos",
     contract: "cosmos1xe4yh0lgfta454g0ecywt29n63t7ypqxc3ttnlxacnwgcyrqlpwsc7h7wa",
     name: "IBC Frens",
@@ -262,7 +262,7 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
     questions: [
       {
         question: "Do IBC Frens holders own part of IBCNFTs?",
-        answer: "The project's website says they do, through a members' group called the IBC Frens DAO. The site is dated 2022, and we couldn't confirm how it works today.",
+        answer: "That was the plan in 2022, through a members' group called the IBC Frens DAO. The project's original website is gone, and we couldn't confirm that the group still exists. We can't tell who runs the site at the old address now, so we don't link to it.",
       },
       {
         question: "Does it matter whether I have an alien or a robot?",
@@ -271,7 +271,6 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
     ],
     links: [
       { links: [{ href: "/communities/cosmos-hub-hall", text: "Cosmos Hub Hall" }] },
-      { links: [{ href: "https://ibcnfts.com/stargaze-nfts/ibc-frens/", text: "IBC Frens on IBCNFTs" }] },
     ],
   },
   {

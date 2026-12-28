@@ -20,6 +20,15 @@ const RightRailOutlet = dynamic(
   { ssr: false, loading: RightRailSkeleton },
 );
 
+/** Open, unless this browser saved it closed. With site data blocked, reading throws. */
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem("bcc-sidebar-collapsed") === "true";
+  } catch {
+    return false;
+  }
+}
+
 /** The seeds come from the (app) layout; the client (detail) layout has none,
  * and then the rail loads in the browser as before. */
 interface AppShellProps extends RightRailSeeds {
@@ -52,14 +61,14 @@ export function AppShell({
     if (window.innerWidth < 1280) {
       setCollapsed(true);
     } else {
-      setCollapsed(localStorage.getItem("bcc-sidebar-collapsed") === "true");
+      setCollapsed(readSidebarCollapsed());
     }
 
     const handleResize = () => {
       if (window.innerWidth < 1280) {
         setCollapsed(true);
       } else {
-        setCollapsed(localStorage.getItem("bcc-sidebar-collapsed") === "true");
+        setCollapsed(readSidebarCollapsed());
       }
     };
     window.addEventListener("resize", handleResize, { passive: true });
@@ -70,7 +79,11 @@ export function AppShell({
     const next = !collapsed;
     setCollapsed(next);
     if (window.innerWidth >= 1280) {
-      localStorage.setItem("bcc-sidebar-collapsed", String(next));
+      try {
+        localStorage.setItem("bcc-sidebar-collapsed", String(next));
+      } catch {
+        // Site data blocked: the choice holds until the page is left.
+      }
     }
   }
 
