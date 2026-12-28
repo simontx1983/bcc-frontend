@@ -192,6 +192,32 @@ function isTabKey(value: string | null | undefined): value is TabKey {
 }
 
 /**
+ * Every viewer — owner and visitor alike — lands on "activity"
+ * (Figma Handoff v1 dev note 31, user-approved design). The trust
+ * headline lives in the member's header above the tabs
+ * (MemberDetailHeader), so the tab strip no longer has to carry it by
+ * opening on Supporters.
+ */
+const FALLBACK_TAB: TabKey = "activity";
+
+/** The tab a `?tab=` value means; none, or an unknown one, is the fallback. */
+function tabFromUrl(value: string | null | undefined): TabKey {
+  return isTabKey(value) ? value : FALLBACK_TAB;
+}
+
+/** The tab the address bar means right now. */
+function tabInAddress(): TabKey {
+  return tabFromUrl(new URLSearchParams(window.location.search).get("tab"));
+}
+
+/** Put a tab in the address, without a navigation. The rest of the query stays. */
+function writeTabToAddress(key: TabKey): void {
+  const params = new URLSearchParams(window.location.search);
+  params.set("tab", key);
+  window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+}
+
+/**
  * The eight owner-only settings sections, grouped under the "My Profile"
  * parent tab.
  *
@@ -643,47 +669,41 @@ export function ProfileTabs({
   const searchParams = useSearchParams();
   const urlTab = searchParams?.get("tab") ?? null;
 
-  // Every viewer — owner and visitor alike — lands on "activity"
-  // (Figma Handoff v1 dev note 31, user-approved design). The trust
-  // headline lives in the member's header above the tabs
-  // (MemberDetailHeader), so the tab strip no longer has to carry it by
-  // opening on Supporters.
-  const fallbackTab: TabKey = "activity";
-  const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
-  const [active, setActive] = useState<TabKey>(initialTab);
-
-  // Tab we just wrote to the URL. Until the History update propagates
-  // back through useSearchParams we ignore the (still stale) URL, so a
-  // click can never be reverted by its own echo — and if propagation
-  // never lands, we degrade to "URL follows clicks" rather than fighting.
-  const pendingTab = useRef<TabKey | null>(null);
-
-  // Follow the URL when it genuinely changes underneath us (an in-page
-  // link to ?tab=…, or a deep link arriving while already mounted).
-  useEffect(() => {
-    if (!isTabKey(urlTab)) return;
-    if (pendingTab.current !== null) {
-      if (urlTab === pendingTab.current) pendingTab.current = null;
-      return;
-    }
-    if (urlTab !== active) setActive(urlTab);
-  }, [urlTab, active]);
+  const [active, setActive] = useState<TabKey>(tabFromUrl(urlTab));
 
   const handleTabChange = useCallback((key: TabKey) => {
     setActive(key);
     if (typeof window === "undefined") return;
-    pendingTab.current = key;
-    const params = new URLSearchParams(window.location.search);
-    params.set("tab", key);
-    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    // An address that already means this tab stays as the link wrote it.
+    if (tabInAddress() !== key) writeTabToAddress(key);
   }, []);
 
   // Everything that can change tabs goes through requestNavigation instead
   // of handleTabChange. handleTabChange stays the RAW move and is called
   // only by the guard — the choke point is what makes this one wrapper
-  // enough to cover clicks, Enter and Space on both strips.
+  // enough to cover clicks, Enter and Space on both strips, and links.
   const dirtyGuard = useSettingsDirtyGuard(handleTabChange);
-  const { requestNavigation } = dirtyGuard;
+  const { requestNavigation, anyDirty, anySaving } = dirtyGuard;
+
+  // Follow the address when a link or Back changes it while the page stays
+  // open. An address without a tab ("My profile" in the menu) means
+  // Activity, as on a first visit.
+  //
+  // Only a CHANGE counts, so a question answered with "keep editing" does
+  // not come back on the next render. And only the newest address counts:
+  // `useSearchParams` can still deliver an older one after two quick
+  // clicks, and following that would undo the second click.
+  const seenUrlTab = useRef(urlTab);
+  useEffect(() => {
+    if (urlTab === seenUrlTab.current) return;
+    seenUrlTab.current = urlTab;
+    const wanted = tabFromUrl(urlTab);
+    if (wanted === active || wanted !== tabInAddress()) return;
+    // While the question is open the form is still on the screen, so the
+    // address says so too; a reload would otherwise open something else.
+    if (anyDirty || anySaving) writeTabToAddress(active);
+    requestNavigation(wanted);
+  }, [urlTab, active, anyDirty, anySaving, requestNavigation]);
 
   // The six (or five) top-level groups this viewer sees.
   const groups = useMemo(() => visibleGroups(isOwner), [isOwner]);
@@ -746,7 +766,7 @@ export function ProfileTabs({
     [isOwner],
   );
 
-  const effectiveActive: TabKey = validLeafKeys.has(active) ? active : fallbackTab;
+  const effectiveActive: TabKey = validLeafKeys.has(active) ? active : FALLBACK_TAB;
 
   // Which top-level tab lights up. A leaf (`account`, `following`) selects its
   // GROUP up top while the sub-strip selects the leaf itself. Derived from the
@@ -792,9 +812,9 @@ export function ProfileTabs({
   const activateGroup = useCallback(
     (groupKey: ProfileGroupKey) => {
       if (groupKey === activeGroupKey) return;
-      requestNavigation(defaultLeafOfProfileGroup(groupKey, isOwner, fallbackTab));
+      requestNavigation(defaultLeafOfProfileGroup(groupKey, isOwner, FALLBACK_TAB));
     },
-    [activeGroupKey, isOwner, requestNavigation, fallbackTab],
+    [activeGroupKey, isOwner, requestNavigation],
   );
 
   /** Same no-op rule one level down, for the settings group strip. */

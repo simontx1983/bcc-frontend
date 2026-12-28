@@ -30,7 +30,7 @@
  */
 
 import { useEffect, useId, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   SettingsSaveStatus,
@@ -82,6 +82,7 @@ export function BioEditor({ profile }: BioEditorProps) {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const router = useRouter();
   const searchParams = useSearchParams();
   const focusRequested = searchParams?.get("focus") === "bio";
   const focusHandled = useRef(false);
@@ -95,6 +96,9 @@ export function BioEditor({ profile }: BioEditorProps) {
       setSavedBio(data.bio);
       setDraft(data.bio);
       setServerError(null);
+      // About and a reopened editor read the profile the server rendered
+      // with the page, so have it rendered again.
+      router.refresh();
     },
     onError: (err: BccApiError | Error) => {
       // Draft and baseline both untouched, so the row stays dirty and the

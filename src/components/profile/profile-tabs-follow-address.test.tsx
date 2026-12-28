@@ -1,0 +1,249 @@
+/**
+ * A link to the member's own page while it is already open.
+ *
+ * The page stays mounted, so the tabs have to follow the address: "My
+ * profile" in the menu is `/u/dana` without a tab and means Activity. A
+ * half-filled form is never closed by it; the same question comes up as for
+ * a click on a tab.
+ *
+ * `useSearchParams` here follows the real address, including
+ * `history.replaceState`, as Next's does.
+ */
+
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const reg = vi.hoisted(() => ({
+  use: null as null | ((o: { id: string; label: string; isDirty: boolean; isSaving: boolean }) => void),
+  dirty: false,
+  saving: false,
+}));
+const address = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    useSearchParams: () =>
+      new URLSearchParams(
+        useSyncExternalStore(
+          (cb) => {
+            address.listeners.add(cb);
+            return () => address.listeners.delete(cb);
+          },
+          () => window.location.search,
+        ),
+      ),
+  };
+});
+vi.mock("next/dynamic", () => ({
+  default: () => {
+    const P = () => {
+      reg.use?.({ id: "lazy-form", label: "Lazy form", isDirty: reg.dirty, isSaving: reg.saving });
+      return <div data-testid="lazy-panel" />;
+    };
+    P.displayName = "LazyPanel";
+    return P;
+  },
+}));
+
+function stub(id: string) {
+  const S = () => <div data-testid={id} />;
+  S.displayName = id;
+  return S;
+}
+vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("panel-reviews") }));
+vi.mock("./panels/AboutPanel", () => ({ AboutPanel: stub("panel-about") }));
+vi.mock("./panels/ActivityPanel", () => ({ ActivityPanel: stub("panel-activity") }));
+vi.mock("./panels/BackingPanel", () => ({ BackingPanel: stub("panel-backing") }));
+vi.mock("./panels/DisputesPanel", () => ({ DisputesPanel: stub("panel-disputes") }));
+vi.mock("./panels/GroupsPanel", () => ({ GroupsPanel: stub("panel-groups") }));
+vi.mock("./panels/PhotosPanel", () => ({ PhotosPanel: stub("panel-photos") }));
+vi.mock("./panels/ReviewsPanel", () => ({ ReviewsPanel: stub("panel-written") }));
+vi.mock("./panels/SetupPanel", () => ({ SetupPanel: stub("panel-setup") }));
+vi.mock("./panels/WatchingPanel", () => ({ WatchingPanel: stub("panel-watching") }));
+vi.mock("./panels/ProfileEditPanel", () => ({
+  ProfileEditPanel: () => {
+    reg.use?.({ id: "details-form", label: "Details", isDirty: reg.dirty, isSaving: reg.saving });
+    return <div data-testid="panel-profile" />;
+  },
+}));
+
+const { useDirtyRegistration } = await import("@/hooks/useDirtyRegistration");
+reg.use = useDirtyRegistration;
+
+const { ProfileTabs } = await import("@/components/profile/ProfileTabs");
+
+const PROFILE = { handle: "dana", display_name: "Dana", user_id: 42, bio: "" } as never;
+
+const page = (isOwner: boolean) => (
+  <ProfileTabs
+    handle="dana" displayName="Dana" isOwner={isOwner} targetUserId={42}
+    reputationScore={50} profile={PROFILE} reliability={undefined}
+    isSignedIn viewerHandle={isOwner ? "dana" : "someone-else"}
+  />
+);
+
+const realReplace = window.history.replaceState.bind(window.history);
+const realPush = window.history.pushState.bind(window.history);
+const announce = () => address.listeners.forEach((cb) => cb());
+
+/** Follow a link inside the site: the address changes, the page stays. */
+const follow = (href: string) => act(() => { window.history.pushState(null, "", href); });
+
+function open(href: string, isOwner = true) {
+  realReplace(null, "", href);
+  return render(page(isOwner));
+}
+
+const groupTab = (label: string) =>
+  within(screen.getByRole("tablist", { name: "Member sections" }))
+    .getAllByRole("tab")
+    .find((t) => (t.firstChild?.textContent ?? "").trim() === label)!;
+const dialog = () => screen.queryByRole("dialog");
+const press = (name: RegExp) =>
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+const tabInAddress = () => new URLSearchParams(window.location.search).get("tab");
+
+beforeAll(() => {
+  window.matchMedia = ((q: string) => ({
+    matches: false, media: q, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {},
+    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  Element.prototype.scrollIntoView = () => {};
+  window.history.replaceState = (...a) => { realReplace(...a); announce(); };
+  window.history.pushState = (...a) => { realPush(...a); announce(); };
+});
+afterAll(() => {
+  window.history.replaceState = realReplace;
+  window.history.pushState = realPush;
+});
+beforeEach(() => {
+  reg.dirty = false;
+  reg.saving = false;
+});
+afterEach(cleanup);
+
+describe("a link to the page that is already open", () => {
+  it("without a tab opens Activity", () => {
+    open("/u/dana?tab=profile");
+    expect(screen.getByTestId("panel-profile")).toBeInTheDocument();
+    follow("/u/dana");
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("panel-profile")).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
+  it("without a tab leaves the address as the link wrote it", () => {
+    open("/u/dana?tab=profile");
+    follow("/u/dana");
+    expect(window.location.search).toBe("");
+  });
+
+  it("with an unknown tab opens Activity, as a first visit does", () => {
+    open("/u/dana?tab=watching");
+    follow("/u/dana?tab=nonsense");
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+  });
+
+  it("works again and again, also after clicks on the tabs", () => {
+    open("/u/dana");
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(groupTab("Network"));
+      expect(screen.getByTestId("panel-backing")).toBeInTheDocument();
+      follow("/u/dana");
+      expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+      follow("/u/dana?tab=profile");
+      expect(screen.getByTestId("panel-profile")).toBeInTheDocument();
+    }
+  });
+
+  it("is followed after a click on the tab that was already open", () => {
+    open("/u/dana?tab=watching");
+    fireEvent.click(
+      screen.getAllByRole("tab").find((t) => t.id === "profile-leaf-tab-watching")!,
+    );
+    follow("/u/dana?tab=disputes");
+    expect(screen.getByTestId("panel-disputes")).toBeInTheDocument();
+  });
+
+  it("two quick clicks end on the second tab", () => {
+    open("/u/dana");
+    act(() => {
+      fireEvent.click(groupTab("Network"));
+      fireEvent.click(groupTab("About"));
+    });
+    expect(screen.getByTestId("panel-about")).toBeInTheDocument();
+    expect(tabInAddress()).toBe("about");
+  });
+
+  it("a visitor asking for an owner's tab stays on Activity", () => {
+    open("/u/dana?tab=watching", false);
+    follow("/u/dana?tab=account");
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("lazy-panel")).toBeNull();
+    follow("/u/dana?tab=watching");
+    expect(screen.getByTestId("panel-watching")).toBeInTheDocument();
+  });
+});
+
+describe("with something not saved yet", () => {
+  it.each([["no tab", "/u/dana"], ["another tab", "/u/dana?tab=watching"]])(
+    "a link with %s asks first and keeps the form",
+    (_name, href) => {
+      reg.dirty = true;
+      open("/u/dana?tab=profile");
+      follow(href);
+      expect(dialog()).not.toBeNull();
+      expect(screen.getByTestId("panel-profile")).toBeInTheDocument();
+      // The address says what is on the screen, or a reload would open
+      // something else.
+      expect(tabInAddress()).toBe("profile");
+    },
+  );
+
+  it("keep editing: the form stays, and the question does not come back by itself", () => {
+    reg.dirty = true;
+    open("/u/dana?tab=profile");
+    follow("/u/dana");
+    press(/stay|cancel|keep/i);
+    expect(dialog()).toBeNull();
+    expect(screen.getByTestId("panel-profile")).toBeInTheDocument();
+    // The form changes state: still no question.
+    reg.dirty = false;
+    act(() => { window.history.replaceState(null, "", "/u/dana?tab=profile&x=1"); });
+    expect(dialog()).toBeNull();
+    expect(screen.getByTestId("panel-profile")).toBeInTheDocument();
+  });
+
+  it("keep editing, then the same link again: it asks again", () => {
+    reg.dirty = true;
+    open("/u/dana?tab=profile");
+    follow("/u/dana");
+    press(/stay|cancel|keep/i);
+    follow("/u/dana");
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("discard: goes where the link pointed, once", () => {
+    reg.dirty = true;
+    open("/u/dana?tab=profile");
+    follow("/u/dana?tab=watching");
+    press(/discard|leave|don.t save/i);
+    expect(dialog()).toBeNull();
+    expect(screen.getByTestId("panel-watching")).toBeInTheDocument();
+    expect(tabInAddress()).toBe("watching");
+  });
+
+  it("a save in progress: waits, then goes", () => {
+    reg.saving = true;
+    const view = open("/u/dana?tab=profile");
+    follow("/u/dana");
+    expect(dialog()).not.toBeNull();
+    expect(screen.getByTestId("panel-profile")).toBeInTheDocument();
+    reg.saving = false;
+    view.rerender(page(true));
+    expect(dialog()).toBeNull();
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+  });
+});
