@@ -170,6 +170,15 @@ describe("outcomes of complete", () => {
     ).toBeInTheDocument();
   });
 
+  it("a suspended account", async () => {
+    await failWith(
+      new BccApiError("bcc_forbidden", "x", 403, {
+        error: { code: "bcc_forbidden", message: "x", status: 403, data: { reason_code: "account_suspended" } },
+      } as never),
+    );
+    expect(await screen.findByText("Your account is suspended, so you can't do this.")).toBeInTheDocument();
+  });
+
   it("too many attempts", async () => {
     await failWith(apiError(429, "bcc_rate_limited"));
     expect(
