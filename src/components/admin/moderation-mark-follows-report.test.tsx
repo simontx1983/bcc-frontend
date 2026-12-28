@@ -25,7 +25,7 @@ const server = vi.hoisted(() => ({
   hidden: new Set<number>(),
   decided: [] as string[],
   /** What the server does to its list when a decision arrives. */
-  onDecision: (_id: number) => {},
+  onDecision: (() => {}) as (id: number) => void,
   answerUndo: [] as Array<{ ok: () => void; refuse: (code: string) => void }>,
 }));
 
