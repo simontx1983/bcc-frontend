@@ -1034,7 +1034,6 @@ describe("a genuine external URL change re-derives group and leaf", () => {
     expect(selectedGroupLabel()).toBe("Network");
 
     sp.query = "tab=disputes";
-    window.history.replaceState(null, "", "/u/dana?tab=disputes");
     rerender(
       <ProfileTabs
         handle="dana" displayName="Dana" isOwner targetUserId={42}

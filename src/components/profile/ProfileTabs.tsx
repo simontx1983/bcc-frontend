@@ -689,16 +689,14 @@ export function ProfileTabs({
   // open. An address without a tab ("My profile" in the menu) means
   // Activity, as on a first visit.
   //
-  // Only a CHANGE counts, so a question answered with "keep editing" does
-  // not come back on the next render. And only the newest address counts:
-  // `useSearchParams` can still deliver an older one after two quick
-  // clicks, and following that would undo the second click.
+  // Only a CHANGE counts. After a click `useSearchParams` still gives the
+  // old tab for a moment, and following that would undo the click.
   const seenUrlTab = useRef(urlTab);
   useEffect(() => {
     if (urlTab === seenUrlTab.current) return;
     seenUrlTab.current = urlTab;
     const wanted = tabFromUrl(urlTab);
-    if (wanted === active || wanted !== tabInAddress()) return;
+    if (wanted === active) return;
     // While the question is open the form is still on the screen, so the
     // address says so too; a reload would otherwise open something else.
     if (anyDirty || anySaving) writeTabToAddress(active);

@@ -7,7 +7,8 @@
  * a click on a tab.
  *
  * `useSearchParams` here follows the real address, including
- * `history.replaceState`, as Next's does.
+ * `history.replaceState`, as Next's does; `late` makes it come a moment
+ * later than the click, as Next's also does.
  */
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -18,7 +19,7 @@ const reg = vi.hoisted(() => ({
   dirty: false,
   saving: false,
 }));
-const address = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+const address = vi.hoisted(() => ({ listeners: new Set<() => void>(), shown: "", late: false }));
 
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
@@ -30,7 +31,7 @@ vi.mock("next/navigation", async () => {
             address.listeners.add(cb);
             return () => address.listeners.delete(cb);
           },
-          () => window.location.search,
+          () => address.shown,
         ),
       ),
   };
@@ -85,13 +86,18 @@ const page = (isOwner: boolean) => (
 
 const realReplace = window.history.replaceState.bind(window.history);
 const realPush = window.history.pushState.bind(window.history);
-const announce = () => address.listeners.forEach((cb) => cb());
+const announce = () => {
+  address.shown = window.location.search;
+  address.listeners.forEach((cb) => cb());
+};
+const moved = () => { if (!address.late) announce(); };
 
 /** Follow a link inside the site: the address changes, the page stays. */
 const follow = (href: string) => act(() => { window.history.pushState(null, "", href); });
 
 function open(href: string, isOwner = true) {
   realReplace(null, "", href);
+  announce();
   return render(page(isOwner));
 }
 
@@ -111,8 +117,8 @@ beforeAll(() => {
     addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
   Element.prototype.scrollIntoView = () => {};
-  window.history.replaceState = (...a) => { realReplace(...a); announce(); };
-  window.history.pushState = (...a) => { realPush(...a); announce(); };
+  window.history.replaceState = (...a) => { realReplace(...a); moved(); };
+  window.history.pushState = (...a) => { realPush(...a); moved(); };
 });
 afterAll(() => {
   window.history.replaceState = realReplace;
@@ -121,6 +127,7 @@ afterAll(() => {
 beforeEach(() => {
   reg.dirty = false;
   reg.saving = false;
+  address.late = false;
 });
 afterEach(cleanup);
 
@@ -167,12 +174,22 @@ describe("a link to the page that is already open", () => {
     expect(screen.getByTestId("panel-disputes")).toBeInTheDocument();
   });
 
+  it("a click is not undone while the address is still on its way", () => {
+    address.late = true;
+    open("/u/dana?tab=profile");
+    fireEvent.click(groupTab("Network"));
+    expect(screen.getByTestId("panel-backing")).toBeInTheDocument();
+    act(announce);
+    expect(screen.getByTestId("panel-backing")).toBeInTheDocument();
+    expect(tabInAddress()).toBe("backing");
+  });
+
   it("two quick clicks end on the second tab", () => {
+    address.late = true;
     open("/u/dana");
-    act(() => {
-      fireEvent.click(groupTab("Network"));
-      fireEvent.click(groupTab("About"));
-    });
+    fireEvent.click(groupTab("Network"));
+    fireEvent.click(groupTab("About"));
+    act(announce);
     expect(screen.getByTestId("panel-about")).toBeInTheDocument();
     expect(tabInAddress()).toBe("about");
   });
@@ -241,6 +258,7 @@ describe("with something not saved yet", () => {
     follow("/u/dana");
     expect(dialog()).not.toBeNull();
     expect(screen.getByTestId("panel-profile")).toBeInTheDocument();
+    expect(tabInAddress()).toBe("profile");
     reg.saving = false;
     view.rerender(page(true));
     expect(dialog()).toBeNull();
