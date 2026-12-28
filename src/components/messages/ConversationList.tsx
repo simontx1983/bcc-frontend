@@ -15,6 +15,7 @@ import Link from "next/link";
 
 import { Avatar } from "@/components/identity/Avatar";
 import type { ConversationSummary } from "@/lib/api/types";
+import { peopleInTitle, personName, titleWithoutPeople } from "@/lib/messages/chat-title";
 
 interface ConversationListProps {
   items: ConversationSummary[];
@@ -115,17 +116,8 @@ const ConversationRow = memo(function ConversationRow({
 });
 
 function resolveTitle(conv: ConversationSummary): string {
-  if (!conv.is_group && conv.peer !== null) {
-    return conv.peer.display_name !== ""
-      ? conv.peer.display_name
-      : conv.peer.handle;
-  }
-  // Group convo or unresolvable peer — list participant handles.
-  const handles = conv.participants
-    .map((p) => p.display_name !== "" ? p.display_name : p.handle)
-    .filter((s) => s !== "");
-  if (handles.length === 0) return "Conversation";
-  return handles.join(", ");
+  const people = peopleInTitle(conv);
+  return people.length > 0 ? people.map(personName).join(", ") : titleWithoutPeople(conv);
 }
 
 function previewLine(conv: ConversationSummary): string {
@@ -139,13 +131,16 @@ function previewLine(conv: ConversationSummary): string {
   // name prefixed (the title already names them).
   // This is a UI convenience only; the server doesn't tell us "you
   // sent this." We infer it: in a 1-on-1 the peer is `conv.peer`,
-  // so any other author MUST be the viewer.
-  if (!conv.is_group && conv.peer !== null && author.id !== conv.peer.id) {
+  // so any other author MUST be the viewer. Without a peer the viewer is
+  // the only participant.
+  const byViewer = conv.peer !== null
+    ? author.id !== conv.peer.id
+    : conv.participants.some((person) => person.id === author.id);
+  if (!conv.is_group && byViewer) {
     return `You: ${preview}`;
   }
   if (conv.is_group) {
-    const name = author.display_name !== "" ? author.display_name : author.handle;
-    return `${name}: ${preview}`;
+    return `${personName(author)}: ${preview}`;
   }
   return preview;
 }

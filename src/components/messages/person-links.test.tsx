@@ -128,7 +128,7 @@ describe("nobody to go to", () => {
 });
 
 describe("the name at the top of the conversation", () => {
-  const top = (conversation: { is_group: boolean; peer: MessageUserMini | null; participants: MessageUserMini[] }) => {
+  const top = (conversation: { is_group: boolean; peer: MessageUserMini | null; participants: MessageUserMini[]; peer_deleted?: boolean }) => {
     page.conversation = { id: 3, ...conversation };
     render(<ConversationPage />);
     const heading = screen.getByRole("heading", { level: 1 });
@@ -152,10 +152,13 @@ describe("the name at the top of the conversation", () => {
     });
   });
 
-  it("a deleted account leaves the heading as it was: no link", () => {
-    expect(top({ is_group: false, peer: null, participants: [ME] })).toMatchObject({ text: "Ada", hrefs: [] });
+  it("nobody else to show: not the viewer's own name, and no link", () => {
+    expect(top({ is_group: false, peer: null, participants: [ME], peer_deleted: true })).toMatchObject({ text: "Deleted member", hrefs: [] });
     cleanup();
-    expect(top({ is_group: false, peer: null, participants: [] })).toMatchObject({ text: "Conversation", hrefs: [] });
+    // Blocked by either side, or not known right now: the same word, no reason.
+    expect(top({ is_group: false, peer: null, participants: [ME], peer_deleted: false })).toMatchObject({ text: "Conversation", hrefs: [] });
+    cleanup();
+    expect(top({ is_group: false, peer: null, participants: [ME] })).toMatchObject({ text: "Conversation", hrefs: [] });
   });
 
   it("no display name: the handle; no handle: no link", () => {

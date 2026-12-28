@@ -7870,6 +7870,12 @@ export interface ConversationSummary {
   is_group: boolean;
   participants: MessageUserMini[];
   peer: MessageUserMini | null;
+  /**
+   * v1.321: the other person of a 1-on-1 deleted their account; `peer` is
+   * null then. `peer: null` without it means they aren't known right now:
+   * never call that member deleted.
+   */
+  peer_deleted?: boolean;
   last_message: ConversationLastMessage;
   unread_count: number;
   last_activity: string;
@@ -7880,6 +7886,8 @@ export interface ConversationDetail {
   is_group: boolean;
   participants: MessageUserMini[];
   peer: MessageUserMini | null;
+  /** v1.321: as in {@link ConversationSummary}. */
+  peer_deleted?: boolean;
   /**
    * F-246 (contract v1.NEXT, additive): would a reply be accepted right
    * now? The reply path's exact gates; reason codes are the `can_message`
