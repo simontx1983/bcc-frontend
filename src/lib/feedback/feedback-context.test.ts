@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readBrowser, readFeedbackContext } from "@/lib/feedback/feedback-context";
 import { feedbackPath } from "@/lib/feedback/feedback-path";
+import { EMPTY_FEEDBACK, keepFeedback, readKeptFeedback } from "@/lib/feedback/kept-feedback";
+import { ANON_SCOPE } from "@/lib/auth/viewer-scope";
 import { clearViewerStorage } from "@/lib/auth/viewer-storage";
 
 describe("the page", () => {
@@ -84,6 +86,24 @@ describe("the device and the rest", () => {
   it("leaves out what it can't read", () => {
     document.documentElement.removeAttribute("data-theme");
     expect(readFeedbackContext(null)).toMatchObject({ path: null, theme: null, site_version: null });
+  });
+});
+
+describe("what is kept", () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it("keeps nothing for someone who isn't signed in, or while that is unclear", () => {
+    keepFeedback(ANON_SCOPE, { ...EMPTY_FEEDBACK, message: "Words" });
+    keepFeedback(null, { ...EMPTY_FEEDBACK, message: "Words" });
+    expect(window.sessionStorage).toHaveLength(0);
+  });
+
+  it("reads only what it understands", () => {
+    const keep = (value: unknown) => window.sessionStorage.setItem("bcc.feedback.draft::7", JSON.stringify(value));
+    keep({ kind: "other", message: 5, followUps: { good: 5, bad: "Because" }, mayMessage: "yes", clientKey: 1 });
+    expect(readKeptFeedback("7")).toEqual({ ...EMPTY_FEEDBACK, followUps: { bad: "Because" } });
+    keep("text");
+    expect(readKeptFeedback("7")).toBeNull();
   });
 });
 

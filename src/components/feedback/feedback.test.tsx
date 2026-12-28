@@ -264,6 +264,16 @@ describe("refusals", () => {
   });
 });
 
+it("the window never says whose profile it was opened on", async () => {
+  nav.pathname = "/u/dana/reviews";
+  openWindow();
+  pick(/^The good/);
+  type("Words");
+  press();
+  await screen.findByText("We got your feedback.");
+  expect(sent()["context"]).toMatchObject({ path: "/u" });
+});
+
 describe("the page on a phone", () => {
   const openPage = () => show(() => <FeedbackPageForm />);
   const send = async () => {
@@ -273,9 +283,9 @@ describe("the page on a phone", () => {
     await screen.findByText("We got your feedback.");
   };
 
-  it("is about the page it was opened from, and goes back there", async () => {
-    nav.pathname = "/p/some-project";
-    const menuClosed = vi.fn();
+  const menuClosed = vi.fn();
+  const useMenu = (from: string) => {
+    nav.pathname = from;
     const menu = show(() => <FeedbackMenuBox signedIn onNavigate={menuClosed} />);
     const link = screen.getByRole("link", { name: /^Give feedback/ });
     expect(link).toHaveAttribute("href", "/feedback");
@@ -283,6 +293,12 @@ describe("the page on a phone", () => {
     fireEvent.click(link);
     expect(menuClosed).toHaveBeenCalled();
     menu.leave();
+  };
+
+  it("is about the page it was opened from, and goes back there", async () => {
+    useMenu("/p/some-project");
+    // Pressed once more on the form's own page: still about the first one.
+    useMenu("/feedback");
     openPage();
     await send();
     expect(sent()["context"]).toMatchObject({ path: "/p/some-project" });
@@ -298,6 +314,14 @@ describe("the page on a phone", () => {
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     expect(nav.push).toHaveBeenCalledWith("/");
     expect(nav.back).not.toHaveBeenCalled();
+  });
+
+  it("forgets the page once it is left", async () => {
+    useMenu("/p/some-project");
+    openPage().leave();
+    openPage();
+    await send();
+    expect(sent()["context"]).toMatchObject({ path: null });
   });
 
   it("the menu sends a visitor to the contact page", () => {
