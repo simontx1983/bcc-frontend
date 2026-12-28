@@ -105,7 +105,7 @@ export function createComment(request: CreateCommentRequest): Promise<CreateComm
 
   return bccFetchAsClient<CreateCommentResponse>(
     `posts/${encodeURIComponent(request.feed_id)}/comments`,
-    { method: "POST", body }
+    { method: "POST", body, onlyAsShownMember: true }
   );
 }
 

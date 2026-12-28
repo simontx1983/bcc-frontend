@@ -72,7 +72,7 @@ const SECTIONS: ToggleSection[] = [
         key: "follower_count_hidden",
         label: "Hide my watcher count",
         helper:
-          "Others see 0 watchers on your profile and card. The list itself stays open unless you hide your watchlist too. Pages you own still show their number.",
+          "Others see 0 watchers on your profile and card. Pages you own show no number. The names stay listed. “Hide my watchlist” takes them off your profile, but not off your pages.",
       },
     ],
   },

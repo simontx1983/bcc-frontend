@@ -418,6 +418,8 @@ describe("a list that can't be read again", () => {
 
 describe("a viewer who lost the role", () => {
   const LOST = "You can't manage who joins this community.";
+  // A suspended owner still has the role, so the sentence is about the account.
+  const PAUSED = "Your account is suspended, so you can't do this.";
   const refusal = (code: string, status: number) => new BccApiError(code, "raw", status, null);
   const FORBIDDEN = refusal("bcc_permission_denied", 403);
   const HIDDEN = refusal("bcc_invalid_request", 404);
@@ -434,10 +436,10 @@ describe("a viewer who lost the role", () => {
     await screen.findByRole("button", { name: REVOKE });
   };
   /** Both lists, the search, the hidden lines and the cached answers. */
-  const expectGone = async () => {
+  const expectGone = async (why = LOST) => {
     // First the search field: a refused Deny or Revoke shows the same sentence.
     await waitFor(() => expect(screen.queryByRole("searchbox", { hidden: true })).toBeNull());
-    expect(screen.getByText(LOST)).toBeInTheDocument();
+    expect(screen.getByText(why)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Jo Rigger|Kim Welder|out of date/);
     expect(screen.queryByRole("button")).toBeNull();
     // The page's memory is emptied right after the sentence is on the screen.
@@ -450,24 +452,24 @@ describe("a viewer who lost the role", () => {
   };
 
   it.each([
-    ["requests", "403", FORBIDDEN],
-    ["requests", "404", HIDDEN],
-    ["requests", "a suspended account", SUSPENDED],
-    ["invitations", "403", FORBIDDEN],
-    ["invitations", "404", HIDDEN],
-    ["invitations", "a suspended account", SUSPENDED],
-  ] as const)("%s, refresh answered with %s: every name goes, for good", async (list, _answer, error) => {
+    ["requests", "403", FORBIDDEN, LOST],
+    ["requests", "404", HIDDEN, LOST],
+    ["requests", "a suspended account", SUSPENDED, PAUSED],
+    ["invitations", "403", FORBIDDEN, LOST],
+    ["invitations", "404", HIDDEN, LOST],
+    ["invitations", "a suspended account", SUSPENDED, PAUSED],
+  ] as const)("%s, refresh answered with %s: every name goes, for good", async (list, _answer, error, why) => {
     await show();
     reads[list].mockRejectedValue(error);
     await act(() => client.invalidateQueries());
-    await expectGone();
+    await expectGone(why);
 
     // A later failure says nothing about the role, and nothing is asked again.
     const before = [api.getGroupJoinRequests.mock.calls.length, api.getGroupInvites.mock.calls.length];
     for (const read of Object.values(reads)) read.mockRejectedValue(DOWN);
     await act(() => client.invalidateQueries());
     expect([api.getGroupJoinRequests.mock.calls.length, api.getGroupInvites.mock.calls.length]).toEqual(before);
-    await expectGone();
+    await expectGone(why);
   });
 
   it.each(["requests", "invitations"] as const)("%s: a refused further page counts too", async (list) => {
@@ -487,15 +489,17 @@ describe("a viewer who lost the role", () => {
   };
 
   it.each([
-    ["DENY, 404", api.denyJoinRequest, HIDDEN],
-    ["APPROVE, 404", api.approveJoinRequest, HIDDEN],
-    ["APPROVE, suspended", api.approveJoinRequest, SUSPENDED],
-    ["REVOKE, 404", api.revokeGroupInvite, HIDDEN],
-  ])("a refused press takes them away: %s", async (what, call, error) => {
+    ["DENY, 404", api.denyJoinRequest, HIDDEN, LOST],
+    ["APPROVE, 404", api.approveJoinRequest, HIDDEN, LOST],
+    ["APPROVE, suspended", api.approveJoinRequest, SUSPENDED, PAUSED],
+    ["DENY, suspended", api.denyJoinRequest, SUSPENDED, PAUSED],
+    ["REVOKE, 404", api.revokeGroupInvite, HIDDEN, LOST],
+    ["REVOKE, suspended", api.revokeGroupInvite, SUSPENDED, PAUSED],
+  ])("a refused press takes them away: %s", async (what, call, error, why) => {
     await show();
     call.mockRejectedValue(error);
     pressIt(what);
-    await expectGone();
+    await expectGone(why);
   });
 
   it("the spoken line goes with them", async () => {
@@ -655,7 +659,7 @@ describe("a viewer who lost the role", () => {
   it("INVITE by a suspended viewer: the names go", async () => {
     await show();
     await invite(SUSPENDED);
-    await expectGone();
+    await expectGone(PAUSED);
   });
 });
 
