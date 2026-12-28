@@ -32,7 +32,7 @@ export function MemberFaces({ members }: { members: readonly MemberFace[] }) {
             prefetch={false}
             title={name}
             aria-label={name}
-            className="flex h-7 w-6 items-center justify-center rounded-full [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9"
+            className="flex h-7 w-6 items-center justify-center rounded [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9"
           >
             <Avatar avatarUrl={avatarUrl} handle={handle} displayName={displayName} size="xs" />
           </Link>
