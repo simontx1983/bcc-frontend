@@ -194,6 +194,33 @@ describe("a link to the page that is already open", () => {
     expect(tabInAddress()).toBe("about");
   });
 
+  it("an older click that arrives late does not overwrite the newer one", () => {
+    address.late = true;
+    open("/u/dana");
+    fireEvent.click(groupTab("Network"));
+    // Next shows the first click's address after the second click was made.
+    const arrive = (query: string) => act(() => {
+      address.shown = query;
+      address.listeners.forEach((cb) => cb());
+    });
+    fireEvent.click(groupTab("About"));
+    arrive("?tab=backing");
+    expect(tabInAddress()).toBe("about");
+    arrive("?tab=about");
+    expect(screen.getByTestId("panel-about")).toBeInTheDocument();
+    expect(tabInAddress()).toBe("about");
+  });
+
+  it("a click always writes the address, also when it seems to be there already", () => {
+    open("/u/dana?tab=watching");
+    const write = vi.spyOn(window.history, "replaceState");
+    fireEvent.click(
+      screen.getAllByRole("tab").find((t) => t.id === "profile-leaf-tab-watching")!,
+    );
+    expect(write).toHaveBeenCalledTimes(1);
+    write.mockRestore();
+  });
+
   it("a visitor asking for an owner's tab stays on Activity", () => {
     open("/u/dana?tab=watching", false);
     follow("/u/dana?tab=account");

@@ -205,11 +205,6 @@ function tabFromUrl(value: string | null | undefined): TabKey {
   return isTabKey(value) ? value : FALLBACK_TAB;
 }
 
-/** The tab the address bar means right now. */
-function tabInAddress(): TabKey {
-  return tabFromUrl(new URLSearchParams(window.location.search).get("tab"));
-}
-
 /** Put a tab in the address, without a navigation. The rest of the query stays. */
 function writeTabToAddress(key: TabKey): void {
   const params = new URLSearchParams(window.location.search);
@@ -674,8 +669,7 @@ export function ProfileTabs({
   const handleTabChange = useCallback((key: TabKey) => {
     setActive(key);
     if (typeof window === "undefined") return;
-    // An address that already means this tab stays as the link wrote it.
-    if (tabInAddress() !== key) writeTabToAddress(key);
+    writeTabToAddress(key);
   }, []);
 
   // Everything that can change tabs goes through requestNavigation instead
@@ -690,16 +684,21 @@ export function ProfileTabs({
   // Activity, as on a first visit.
   //
   // Only a CHANGE counts. After a click `useSearchParams` still gives the
-  // old tab for a moment, and following that would undo the click.
+  // old tab for a moment, and following that would undo the click. And
+  // following never writes the address: a newer click may already have.
   const seenUrlTab = useRef(urlTab);
   useEffect(() => {
     if (urlTab === seenUrlTab.current) return;
     seenUrlTab.current = urlTab;
     const wanted = tabFromUrl(urlTab);
     if (wanted === active) return;
+    if (!anyDirty && !anySaving) {
+      setActive(wanted);
+      return;
+    }
     // While the question is open the form is still on the screen, so the
     // address says so too; a reload would otherwise open something else.
-    if (anyDirty || anySaving) writeTabToAddress(active);
+    writeTabToAddress(active);
     requestNavigation(wanted);
   }, [urlTab, active, anyDirty, anySaving, requestNavigation]);
 
