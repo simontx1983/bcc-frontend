@@ -11,7 +11,8 @@
  * Renders NOTHING when `chainProfile` is `null`/`undefined` (a chainless Hall,
  * or a backend that predates the block), so the page is identical to today on
  * the old path. Every content field is independently nullable and each has a
- * graceful fallback: no icon → monogram (never a broken <img>); no
+ * graceful fallback: no icon → our logo of the network, then a monogram
+ * (never a broken <img>); no
  * token / explorer / description → that row simply doesn't render.
  *
  * Server component — no state, effects, or browser APIs. The only transition
@@ -23,6 +24,7 @@
 import Image from "next/image";
 
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
+import { FallbackImg } from "@/components/ui/FallbackImg";
 import { isWpMediaUrl } from "@/lib/media";
 import type { ChainProfile } from "@/lib/api/types";
 
@@ -59,6 +61,15 @@ function safeExternalUrl(raw: string | null): string | null {
   }
 }
 
+/**
+ * Juno's stored text, out of date since the network's emergency fix of 18
+ * December 2026: code for a new app now takes a vote. Exactly this text is
+ * not shown, so the corrected one appears by itself when the server has it.
+ * REMOVE this and its tests once `GET /halls/juno-hall` sends other words.
+ */
+const OUTDATED_JUNO_TEXT =
+  "Juno is a blockchain where anyone can publish and use apps. People who stake its token, JUNO, vote on changes to the network. This Hall is for people who use Juno.";
+
 function monogram(label: string): string {
   const trimmed = label.trim();
   return trimmed === "" ? "?" : trimmed.slice(0, 1).toUpperCase();
@@ -67,6 +78,8 @@ function monogram(label: string): string {
 export interface HallChainProfileProps {
   /** From `getHall().chain_profile`. Null/undefined → renders nothing. */
   chainProfile: ChainProfile | null | undefined;
+  /** Our logo for this Hall (`hallLogo`), used when the server sends no icon. */
+  logo?: string | null;
   /**
    * Outer container classes. Defaults to the unified shell's 1440 gutter so
    * the hero aligns with the group shell on the happy path; the degraded path
@@ -77,6 +90,7 @@ export interface HallChainProfileProps {
 
 export function HallChainProfile({
   chainProfile,
+  logo = null,
   containerClassName = "mx-auto max-w-[1440px] px-4 sm:px-7",
 }: HallChainProfileProps) {
   // Old-backend / chainless safety: nothing new renders when the block is
@@ -98,9 +112,21 @@ export function HallChainProfile({
       ? chainProfile.native_token
       : null;
   const about =
-    chainProfile.description !== null && chainProfile.description.trim() !== ""
+    chainProfile.description !== null &&
+    chainProfile.description.trim() !== "" &&
+    !(chainProfile.slug === "juno" && chainProfile.description.trim() === OUTDATED_JUNO_TEXT)
       ? chainProfile.description
       : null;
+
+  const letter = (
+    <span
+      aria-hidden="true"
+      className="bcc-stencil flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-bcc-surface-raised text-2xl text-bcc-text-secondary"
+      style={accent !== null ? { color: accent } : undefined}
+    >
+      {monogram(chainProfile.name)}
+    </span>
+  );
 
   return (
     <section aria-labelledby="hall-chain-name" className={containerClassName}>
@@ -135,13 +161,16 @@ export function HallChainProfile({
               />
             )
           ) : (
-            <span
-              aria-hidden="true"
-              className="bcc-stencil flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-bcc-surface-raised text-2xl text-bcc-text-secondary"
-              style={accent !== null ? { color: accent } : undefined}
-            >
-              {monogram(chainProfile.name)}
-            </span>
+            <FallbackImg
+              src={logo}
+              placeholder={letter}
+              alt=""
+              width={56}
+              height={56}
+              loading="lazy"
+              decoding="async"
+              className="h-14 w-14 shrink-0 rounded-md object-cover"
+            />
           )}
 
           <div className="min-w-0 flex-1">

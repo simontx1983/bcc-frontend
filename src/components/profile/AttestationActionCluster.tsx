@@ -1,13 +1,17 @@
 "use client";
 
 /**
- * AttestationActionCluster — the three primary Layer-1 actions per
- * §J.6: Vouch / Back / Report. The load-bearing interaction
- * surface for the Trust Attestation Layer.
+ * AttestationActionCluster — the two primary Layer-1 actions per
+ * §J.6: Vouch / Back. The load-bearing interaction surface for the
+ * Trust Attestation Layer.
  *
  * Vouch + Backing toggle cast / revoke based on
- * `viewer_attestation`. Report is the SOLE negative action here — it
- * opens the moderation modal (POST /report-user) on person surfaces.
+ * `viewer_attestation`. Taking a vouch back asks first (project owner,
+ * 2026-12-27; RevokeVouchDialog). It is always possible, also for a member
+ * whose standing no longer lets them give one: the server asks for no
+ * standing to take one's own vouch or backing back.
+ * No report here: a member is reported from the menu beside their name
+ * (MemberMoreActions), and there is no way yet to report a page.
  * Vote-disputes are a separate, owner-only mechanism that lives in the
  * DisputeCallout (gated on can_open_dispute) on page surfaces, not in
  * this cluster. (The dead can_dispute "attestation cast" button — which
@@ -26,7 +30,7 @@
  *     violate the heuristic. The only secondary copy is the inline
  *     unlock_hint on disabled buttons.
  *
- * The three are part of the header's one row of buttons, at its size and
+ * Both are part of the header's one row of buttons, at its size and
  * lettering (project owner, 2026-12-17). Their notes sit under the whole row
  * (DetailLayout, HEADER_ACTIONS), tied to their button by
  * `aria-describedby`; when the server gives two buttons the same reason, it
@@ -56,23 +60,14 @@
  *     the button is sufficient feedback.
  */
 
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
+import { RevokeVouchDialog } from "@/components/profile/RevokeVouchDialog";
 import { SlotHoldersPicker } from "@/components/profile/SlotHoldersPicker";
 import { BUTTON_GATED, BUTTON_LOCKED, BUTTON_SIZE } from "@/components/ui/button-roles";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 
-// Code-split — the report dialog only mounts behind the REPORT click,
-// so its chunk stays out of the profile bundle until then.
-const ReportMemberModal = dynamic(
-  () =>
-    import("@/components/profile/ReportMemberModal").then(
-      (m) => m.ReportMemberModal
-    ),
-  { ssr: false }
-);
 import {
   useCastAttestation,
   useRevokeAttestation,
@@ -110,6 +105,8 @@ export interface AttestationActionClusterProps {
    */
   targetKind?: AttestationTargetKind | undefined;
   targetId?: number | undefined;
+  /** The page's or member's name, for the question before a vouch is removed. */
+  targetName: string;
   /**
    * Server-resolved permissions per §J.6 / §N7. Undefined → backend
    * hasn't shipped this gate yet, action is hidden. Defined →
@@ -119,7 +116,6 @@ export interface AttestationActionClusterProps {
    */
   canVouch?: ActionPermission | undefined;
   canStandBehind?: ActionPermission | undefined;
-  canReport?: ActionPermission | undefined;
   /**
    * Has the viewer already cast an attestation on this target?
    * Drives the cast-state copy ("VOUCHED" / "BACKING")
@@ -141,6 +137,9 @@ export interface AttestationActionClusterProps {
    */
   viewerHasEndorsed?: boolean | undefined;
 }
+
+/** One's own vouch or backing can always be taken back. */
+const TAKE_BACK: ActionPermission = { allowed: true, unlock_hint: null };
 
 interface PickerState {
   open: boolean;
@@ -187,15 +186,9 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const canMutate =
     targetKind !== undefined && targetId !== undefined && targetId > 0;
 
-  // REPORT wires to POST /report-user, which targets a MEMBER. Only
-  // user_profile surfaces can report (the endpoint takes a
-  // reported_user_id); on entity-card surfaces the REPORT scaffold stays
-  // un-clickable — there is no entity-report endpoint.
-  const canReportMember = canMutate && targetKind === "user_profile";
-
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [askingRevoke, setAskingRevoke] = useState(false);
   const [picker, setPicker] = useState<PickerState>(INITIAL_PICKER);
-  const [reportOpen, setReportOpen] = useState(false);
   const noteId = useId();
 
   // The pages that hold this cluster are server-rendered, so
@@ -267,28 +260,19 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
       );
     },
   });
-  const kindOf = (attestationId: number | undefined): AttestationKind | undefined =>
-    attestationId === undefined
-      ? undefined
-      : attestationId === props.viewerAttestation?.stand_behind?.id
-        ? "stand_behind"
-        : attestationId === props.viewerAttestation?.vouch?.id
-          ? "vouch"
-          : undefined;
+  // Takes back a backing. A vouch is removed by its question (RevokeVouchDialog).
   const revokeMutation = useRevokeAttestation({
-    onSuccess: (_data, attestationId) => {
+    onSuccess: () => {
       if (!inPickerFlow.current) {
         setErrorText(null);
-        refreshPage(kindOf(attestationId) ?? null);
+        refreshPage(backingId === null ? null : "stand_behind");
       }
     },
-    onError: (err, attestationId) => {
+    onError: (err) => {
       if (inPickerFlow.current) {
         return;
       }
-      setErrorText(
-        humanizeAttestationError(err, { pageTargetCast: false, kind: kindOf(attestationId) }),
-      );
+      setErrorText(humanizeAttestationError(err, { pageTargetCast: false, kind: "stand_behind" }));
     },
   });
 
@@ -366,11 +350,15 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
     setPicker(INITIAL_PICKER);
   };
 
+  const vouchId = props.viewerAttestation?.vouch?.id ?? null;
+  const backingId = props.viewerAttestation?.stand_behind?.id ?? null;
+
   const handleVouchClick = () => {
     if (!canMutate || !targetKind || !targetId) return;
     setErrorText(null);
-    if (hasVouched && props.viewerAttestation?.vouch?.id != null) {
-      revokeMutation.mutate(props.viewerAttestation.vouch.id);
+    if (vouchId !== null) {
+      // Only asks. Nothing is sent until the question is answered.
+      setAskingRevoke(true);
       return;
     }
     castMutation.mutate({
@@ -383,8 +371,8 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   const handleStandBehindClick = () => {
     if (!canMutate || !targetKind || !targetId) return;
     setErrorText(null);
-    if (isStandingBehind && props.viewerAttestation?.stand_behind?.id != null) {
-      revokeMutation.mutate(props.viewerAttestation.stand_behind.id);
+    if (backingId !== null) {
+      revokeMutation.mutate(backingId);
       return;
     }
     castMutation.mutate({
@@ -398,9 +386,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   // During Phase 1 backend rollout this means the cluster doesn't
   // appear yet — it surfaces as gates ship in Week 2.
   const hasAnyPermission =
-    props.canVouch !== undefined ||
-    props.canStandBehind !== undefined ||
-    props.canReport !== undefined;
+    props.canVouch !== undefined || props.canStandBehind !== undefined;
   if (!hasAnyPermission) {
     return null;
   }
@@ -410,8 +396,6 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
   // kind by looking at the mutation variables.
   const isVouchPending =
     (castMutation.isPending && castMutation.variables?.kind === "vouch") ||
-    (revokeMutation.isPending &&
-      revokeMutation.variables === props.viewerAttestation?.vouch?.id) ||
     (refreshing && refreshingKind === "vouch");
   const isStandBehindPending =
     (castMutation.isPending &&
@@ -434,7 +418,7 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
           ? "VOUCHED"
           : "VOUCH",
       description: "Trust signal. Not a like.",
-      permission: props.canVouch,
+      permission: vouchId !== null ? TAKE_BACK : props.canVouch,
       isCast: hasVouched,
       tone: "positive",
       onClick: canMutate ? handleVouchClick : undefined,
@@ -453,24 +437,11 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
           ? ATTESTATION_COPY.backing_active
           : formatBackLabel(props.standBehindSlotsUsed, props.standBehindSlotsTotal),
       description: "Strongest conviction. Not a follow.",
-      permission: props.canStandBehind,
+      permission: backingId !== null ? TAKE_BACK : props.canStandBehind,
       isCast: isStandingBehind,
       tone: "conviction",
       onClick: canMutate ? handleStandBehindClick : undefined,
       isPending: isStandBehindPending,
-    });
-  }
-  if (props.canReport !== undefined) {
-    actions.push({
-      key: "report",
-      name: "Report",
-      label: "REPORT",
-      description: "Moderation flag. Not disagreement.",
-      permission: props.canReport,
-      isCast: false,
-      tone: "utility",
-      onClick: canReportMember ? () => setReportOpen(true) : undefined,
-      isPending: false,
     });
   }
   // §N7 structural-deny: allowed=false AND unlock_hint=null → hidden, not
@@ -498,10 +469,9 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
 
   return (
     // `contents`: the buttons and the notes are items of the header's row,
-    // while the group keeps its name. In reading order VOUCH → BACK → REPORT,
-    // one size and one lettering with Share, Watch and Message. REPORT stays
-    // the quietest by tone (§J trust-not-adversarial weighting).
-    <section aria-label="Vouch, back and report" className="contents">
+    // while the group keeps its name. In reading order VOUCH → BACK, one
+    // size and one lettering with Share, Watch and Message.
+    <section aria-label="Vouch and back" className="contents">
       {shown.map((action) => (
         <ActionButton key={action.key} action={action} describedBy={noteIdFor.get(action.key)} />
       ))}
@@ -529,6 +499,16 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         </p>
       )}
 
+      {askingRevoke && (
+        <RevokeVouchDialog
+          vouchId={vouchId}
+          name={props.targetName}
+          whose={targetKind === "user_profile" ? "their" : "its"}
+          onRemoved={() => refreshPage(vouchId === null ? null : "vouch")}
+          onClose={() => setAskingRevoke(false)}
+        />
+      )}
+
       <SlotHoldersPicker
         open={picker.open}
         holders={picker.holders}
@@ -546,13 +526,6 @@ export function AttestationActionCluster(props: AttestationActionClusterProps) {
         }
         onDismiss={handleDismissPicker}
       />
-
-      {reportOpen && targetId !== undefined && (
-        <ReportMemberModal
-          reportedUserId={targetId}
-          onClose={() => setReportOpen(false)}
-        />
-      )}
     </section>
   );
 }
@@ -589,10 +562,10 @@ function parseBandwidthExhaustedData(
   };
 }
 
-type ActionTone = "positive" | "conviction" | "utility";
+type ActionTone = "positive" | "conviction";
 
 interface ClusterAction {
-  key: "vouch" | "back" | "report";
+  key: "vouch" | "back";
   /** The action's own word, put before its caption under the row. */
   name: string;
   label: string;
@@ -687,8 +660,7 @@ function ActionButton({
 
 // The shared size (button-roles): 44px, 13px label, the roles' lettering and
 // padding, as Share, Watch and Message beside them. The tones below add only
-// colour and edge. REPORT was a smaller 11px label, and all three filled a
-// grid column of their own, so they read as a different set of buttons.
+// colour and edge.
 const BASE_BUTTON_CLASS = BUTTON_SIZE;
 
 /** `.bcc-btn` sets `border: none`; the tones' 1px edge needs its style set too. */
@@ -744,10 +716,6 @@ function buttonClassFor(
       // This stays distinct from the cast state above, which is verified
       // border + verified tint + verified text.
       return `${base} border border-bcc-text text-bcc-text hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
-    case "utility":
-      // Report — least prominent. Functional moderation surface,
-      // not a primary trust signal.
-      return `${base} border border-bcc-border text-bcc-text-secondary hover:border-bcc-text hover:shadow-[inset_0_0_0_1px_var(--bcc-text)]`;
     case "positive":
     default:
       // Vouch — primary positive action. Always available to

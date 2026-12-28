@@ -38,7 +38,7 @@ const locked = { allowed: false, unlock_hint: "Synthetic hint." };
 describe("AttestationActionCluster: busy is not locked", () => {
   it("busy VOUCH keeps its tone and dims with BUTTON_LOCKED, never the gated look", () => {
     state.pending = true;
-    render(<AttestationActionCluster targetKind="user_profile" targetId={7} canVouch={allow} canReport={allow} />);
+    render(<AttestationActionCluster targetKind="user_profile" targetId={7} canVouch={allow} targetName="Alice" />);
     const vouch = screen.getByRole("button", { name: /^vouching/i });
     expect(vouch).toBeDisabled();
     expect(vouch).toHaveAttribute("aria-busy", "true");
@@ -48,7 +48,7 @@ describe("AttestationActionCluster: busy is not locked", () => {
   });
 
   it("locked VOUCH (not allowed, with a hint) takes the gated look, without BUTTON_LOCKED", () => {
-    render(<AttestationActionCluster targetKind="user_profile" targetId={7} canVouch={locked} canReport={allow} />);
+    render(<AttestationActionCluster targetKind="user_profile" targetId={7} canVouch={locked} targetName="Alice" />);
     const vouch = screen.getByRole("button", { name: /^vouch$/i });
     expect(vouch.className).toContain(BUTTON_GATED);
     expect(vouch.className).not.toContain("aria-disabled:opacity-[0.45]");
@@ -56,7 +56,7 @@ describe("AttestationActionCluster: busy is not locked", () => {
 
   it("an idle VOUCH has neither, and its nudge dot drops its own margin (the button's gap spaces it)", () => {
     const { container } = render(
-      <AttestationActionCluster targetKind="user_profile" targetId={7} canVouch={allow} canReport={allow} />,
+      <AttestationActionCluster targetKind="user_profile" targetId={7} canVouch={allow} targetName="Alice" />,
     );
     const vouch = screen.getByRole("button", { name: /^vouch$/i });
     expect(vouch.className).not.toContain(BUTTON_GATED);

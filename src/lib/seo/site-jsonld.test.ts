@@ -48,6 +48,8 @@ describe("buildSiteGraph", () => {
       "@type": "Organization",
       "@id": `${ORIGIN}/#organization`,
       name: "Blue Collar Crypto",
+      description:
+        "Blue Collar Crypto is a social platform with education first, for the people who run crypto networks (validators) and the members who rely on them. Members read free staking guides, look up validators and join communities. It's free to join, it has no token, and it doesn't buy or sell anything. Reputation here can't be bought.",
       url: `${ORIGIN}/`,
       logo: `${ORIGIN}${SITE_LOGO_PATH}`,
       sameAs: ["https://www.facebook.com/BlueCollarCrypto.io", "https://x.com/BCCrypto_io"],

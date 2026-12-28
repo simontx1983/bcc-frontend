@@ -196,15 +196,18 @@ export function purgeLegacyUnscopedKeys(): number {
     return 0;
   }
   let removed = 0;
-  for (const store of [window.localStorage, window.sessionStorage]) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
     // Enumerate first, then delete: removing while iterating by index
     // re-indexes the store and skips keys.
+    let store: Storage;
     let present: string[];
     try {
+      store = window[name];
       present = Object.keys(store);
     } catch {
       // Storage can throw outright in private modes and with site data
-      // blocked. Nothing here is load-bearing enough to fail over.
+      // blocked, already at `window[name]`. Nothing here is load-bearing
+      // enough to fail over.
       continue;
     }
     for (const key of present) {

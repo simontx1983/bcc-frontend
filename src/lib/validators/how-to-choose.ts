@@ -202,6 +202,7 @@ export const HOW_TO_CHOOSE: LongPage = {
       label: stakingPageLinkLabel(STAKING_CHAIN_PAGES[slug]),
     })),
     { href: "/unstaking-times", label: "How long does unstaking take?" },
+    { href: "/what-is-staking", label: "What is staking?" },
     { href: "/what-is-a-validator", label: "What is a validator?" },
   ],
 };

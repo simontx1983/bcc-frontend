@@ -90,7 +90,7 @@ export function MemberFollowButton({
         aria-describedby={showReason ? reasonId : undefined}
         // F-261: no aria-pressed. The name already swaps between "Watch X"
         // and "Stop watching X", so a pressed state on top read as "Stop
-        // watching X, pressed" (as BlockToggle's did, F-264).
+        // watching X, pressed" (as the block button's did, F-264).
         aria-label={watch.watching ? `Stop watching${who}` : `Watch${who}`}
         title={watch.unknown ? WATCH_UNKNOWN_COPY : undefined}
         className={

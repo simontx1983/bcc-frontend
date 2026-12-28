@@ -39,11 +39,14 @@
  * review lists (received tab + the author's Written tab), then
  * `router.refresh()` so the server component re-renders with
  * `viewer_has_reviewed` flipped.
+ *
+ * `useReviewAction` holds all of that; ReviewCallout draws it as a button. A
+ * member's header draws it as an item of its "more" menu (MemberMoreActions).
  */
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { Fragment, useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -78,8 +81,8 @@ export type ReviewCalloutTarget =
  */
 export const REMOVE_REVIEW_COPY = {
   title: "Remove your review?",
-  body: (pageName: string) =>
-    `Your review of ${pageName} will be deleted, including what you wrote, and will stop counting toward its trust.`,
+  body: (name: string, whose: "its" | "their") =>
+    `Your review of ${name} will be deleted, including what you wrote, and will stop counting toward ${whose} trust.`,
   confirm: "Remove review",
   cancel: "Keep review",
   retry: "Try again",
@@ -103,20 +106,34 @@ interface ReviewCalloutProps {
   viewerAuthed: boolean;
 }
 
-export function ReviewCallout({
+/** What a control for one's own review needs, whatever it looks like. */
+export interface ReviewAction {
+  kind: "write" | "remove";
+  label: string;
+  /** Not allowed yet: `hint` says why. */
+  locked: boolean;
+  /** A removal is on its way. */
+  busy: boolean;
+  /** What the control does, or why it's locked. */
+  hint: string;
+  onSelect: () => void;
+  /**
+   * The windows and lines the action needs. Render it beside the control and
+   * never inside something the press closes.
+   */
+  after: ReactNode;
+}
+
+export function useReviewAction({
   target,
   pageName,
   canReview,
   unlockHint,
   hasReviewed,
   viewerAuthed,
-}: ReviewCalloutProps) {
+}: ReviewCalloutProps): ReviewAction {
   const router = useRouter();
   const pathname = usePathname();
-  // Ties a locked WRITE A REVIEW to its visible reason line (F-321), whose
-  // sign-in link returns to this page, path and query.
-  const reasonId = useId();
-  const signIn = useSignInLink();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
@@ -200,10 +217,9 @@ export function ReviewCallout({
     }
   };
 
-  // Last in both branches below, so it is the same element when the refreshed
-  // page turns WRITE A REVIEW into REMOVE YOUR REVIEW. Mounted empty, so a
-  // screen reader reads what is put into it; out of the layout while empty,
-  // so it adds no gap to the row.
+  // The same element when the refreshed page turns WRITE A REVIEW into REMOVE
+  // YOUR REVIEW, hence the keys. Mounted empty, so a screen reader reads what is put into it;
+  // out of the layout while empty, so it adds no gap to the row.
   const postedLine = (
     <p
       key="posted"
@@ -219,43 +235,38 @@ export function ReviewCallout({
   // pre-v1.49 member payloads — where re-submitting acts as a
   // review update, matching the old behavior.)
   if (viewerAuthed && hasReviewed && removeId !== undefined) {
-    return (
-      <>
-        <button
-          type="button"
-          onClick={handleRemoveClick}
-          disabled={removing}
-          aria-disabled={removing}
-          title={`Remove your review of ${pageName}.`}
-          // The quiet role: removing your own review is a low-emphasis
-          // undo, dimmed by BUTTON_LOCKED while it runs. It was a cream
-          // cardstock slab on the theme surface (UI audit A9).
-          className={buttonRoleClass("quiet", removing)}
-        >
-          {removing ? "REMOVING…" : "REMOVE YOUR REVIEW"}
-        </button>
-        {/* While the dialog is open it shows the failure itself. */}
-        {error !== null && !confirmingRemove && (
-          <p role="alert" className="bcc-mono mt-2 text-[11px] text-bcc-text-error">
-            {error}
-          </p>
-        )}
-        {confirmingRemove && (
-          <ConfirmDialog
-            title={REMOVE_REVIEW_COPY.title}
-            body={REMOVE_REVIEW_COPY.body(pageName)}
-            confirmLabel={REMOVE_REVIEW_COPY.confirm}
-            cancelLabel={REMOVE_REVIEW_COPY.cancel}
-            retryLabel={REMOVE_REVIEW_COPY.retry}
-            errorMessage={error}
-            pending={removing}
-            onConfirm={() => { void handleRemove(); }}
-            onCancel={cancelRemove}
-          />
-        )}
-        {postedLine}
-      </>
-    );
+    return {
+      kind: "remove",
+      label: removing ? "REMOVING…" : "REMOVE YOUR REVIEW",
+      locked: false,
+      busy: removing,
+      hint: `Remove your review of ${pageName}.`,
+      onSelect: handleRemoveClick,
+      after: (
+        <>
+          {/* While the dialog is open it shows the failure itself. */}
+          {error !== null && !confirmingRemove && (
+            <p role="alert" className="bcc-mono mt-2 text-[11px] text-bcc-text-error">
+              {error}
+            </p>
+          )}
+          {confirmingRemove && (
+            <ConfirmDialog
+              title={REMOVE_REVIEW_COPY.title}
+              body={REMOVE_REVIEW_COPY.body(pageName, target.kind === "member" ? "their" : "its")}
+              confirmLabel={REMOVE_REVIEW_COPY.confirm}
+              cancelLabel={REMOVE_REVIEW_COPY.cancel}
+              retryLabel={REMOVE_REVIEW_COPY.retry}
+              errorMessage={error}
+              pending={removing}
+              onConfirm={() => { void handleRemove(); }}
+              onCancel={cancelRemove}
+            />
+          )}
+          {postedLine}
+        </>
+      ),
+    };
   }
 
   // ── Default state → WRITE A REVIEW (enabled or visible-disabled) ──
@@ -266,25 +277,85 @@ export function ReviewCallout({
       ? unlockHint ?? `You can't review ${pageName} yet — keep watching cards and posting on the Floor.`
       : `Write a review of ${pageName}.`;
 
+  return {
+    kind: "write",
+    label: "WRITE A REVIEW",
+    locked: !enabled,
+    busy: false,
+    hint: tooltip,
+    onSelect: () => {
+      if (!enabled) return;
+      setJustPosted(false);
+      setOpen(true);
+    },
+    after: (
+      <>
+        {open && (
+          <Composer
+            variant="modal"
+            defaultMode="review"
+            {...(target.kind === "entity"
+              ? { reviewTargetId: target.pageId }
+              : { reviewTargetUserId: target.userId })}
+            reviewTargetName={pageName}
+            onReviewPosted={() => setJustPosted(true)}
+            onClose={() => {
+              setOpen(false);
+              router.refresh();
+            }}
+          />
+        )}
+        {postedLine}
+      </>
+    ),
+  };
+}
+
+export function ReviewCallout(props: ReviewCalloutProps) {
+  const { viewerAuthed } = props;
+  const review = useReviewAction(props);
+  // Ties a locked WRITE A REVIEW to its visible reason line (F-321), whose
+  // sign-in link returns to this page, path and query.
+  const reasonId = useId();
+  const signIn = useSignInLink();
+
+  if (review.kind === "remove") {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={review.onSelect}
+          disabled={review.busy}
+          aria-disabled={review.busy}
+          title={review.hint}
+          // The quiet role: removing your own review is a low-emphasis
+          // undo, dimmed by BUTTON_LOCKED while it runs. It was a cream
+          // cardstock slab on the theme surface (UI audit A9).
+          className={buttonRoleClass("quiet", review.busy)}
+        >
+          {review.label}
+        </button>
+        <Fragment key="after">{review.after}</Fragment>
+      </>
+    );
+  }
+
+  const enabled = !review.locked;
   return (
     <>
       <button
         type="button"
-        onClick={() => {
-          if (!enabled) return;
-          setJustPosted(false);
-          setOpen(true);
-        }}
+        onClick={review.onSelect}
         disabled={!enabled}
         aria-disabled={!enabled}
         aria-describedby={!enabled ? reasonId : undefined}
-        title={tooltip}
+        title={review.hint}
         // The secondary role; locked, the shared gated look on the roles'
         // base, with the reason under it. It was a cream cardstock slab on
         // the theme surface (UI audit A9).
         className={enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`}
       >
-        WRITE A REVIEW
+        {review.label}
       </button>
       {/* F-321: why it's locked, visible on touch (a title never shows there). */}
       {!enabled && (
@@ -301,27 +372,11 @@ export function ReviewCallout({
               to write a review.
             </>
           ) : (
-            tooltip
+            review.hint
           )}
         </DisabledReason>
       )}
-
-      {open && (
-        <Composer
-          variant="modal"
-          defaultMode="review"
-          {...(target.kind === "entity"
-            ? { reviewTargetId: target.pageId }
-            : { reviewTargetUserId: target.userId })}
-          reviewTargetName={pageName}
-          onReviewPosted={() => setJustPosted(true)}
-          onClose={() => {
-            setOpen(false);
-            router.refresh();
-          }}
-        />
-      )}
-      {postedLine}
+      <Fragment key="after">{review.after}</Fragment>
     </>
   );
 }
