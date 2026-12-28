@@ -1,0 +1,49 @@
+import type { FeedbackKind } from "@/lib/api/feedback-endpoints";
+
+/** What the feedback box, its form and its page say. */
+export const FEEDBACK_COPY = {
+  boxHeading: "We're building this for you",
+  boxText: "Give us your feedback: the good, the bad and the ugly! Tell us what you want to see and how we can serve you better.",
+  open: "Give feedback",
+  menuText: "The good, the bad, the ugly, and what you want to see",
+  heading: "Your feedback",
+  pageText: "We're building this for you. Tell us what you want to see and how we can serve you better.",
+  message: "Tell us about it",
+  optional: "(optional)",
+  mayMessage: "You can message me about this",
+  noSecrets: "Never send a seed phrase or a private key.",
+  saves: "We also save the page you're on and what kind of device and browser you use.",
+  savesMore: "What we save",
+  send: "Send",
+  sending: "Sending…",
+  thanks: "Thank you.",
+  thanksText: "We got your feedback.",
+  close: "Close",
+  back: "Go back",
+  pickKind: "Pick one of the four first.",
+  writeSomething: "Write a few words first.",
+} as const;
+
+export const FEEDBACK_KINDS: ReadonlyArray<{
+  kind: FeedbackKind;
+  label: string;
+  text: string;
+  /** The optional question that belongs to this kind. */
+  followUp: string;
+}> = [
+  { kind: "good", label: "The good", text: "something you like", followUp: "What should we do more of?" },
+  { kind: "bad", label: "The bad", text: "something that bugs you", followUp: "What would you change?" },
+  { kind: "ugly", label: "The ugly", text: "something is broken", followUp: "What were you trying to do?" },
+  { kind: "idea", label: "The wish list", text: "something you want to see", followUp: "How would it help you?" },
+];
+
+/** The list behind "What we save". */
+export const FEEDBACK_SAVED: readonly string[] = [
+  "What you write here, and your name on this site",
+  "The page you were on. For a profile, a post, an article or a community: only the kind of page",
+  "Phone, tablet or computer, your browser and its version, and the window size",
+  "Light or dark, and the version of the website",
+  "The date and time",
+  "Whether you run a validator page",
+];
+export const FEEDBACK_NOT_SAVED = "We never add your IP address, your location or your wallet.";

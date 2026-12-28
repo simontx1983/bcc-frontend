@@ -21,6 +21,7 @@ import {
   Globe,
   LogOut,
   MessageSquare,
+  MessageSquareHeart,
   Moon,
   Palette,
   Search,
@@ -36,6 +37,7 @@ import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 
 import { Avatar } from "@/components/identity/Avatar";
+import { FEEDBACK_COPY } from "@/lib/feedback/copy";
 import { OpenCasesPill, youItemHref, youItemsFor } from "@/components/layout/nav-items";
 import { ConversationsPanel } from "@/components/messages/ConversationsPanel";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
@@ -434,6 +436,13 @@ function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSi
           Show me around
         </>
       ), () => requestTour(SHOW_ME_AROUND_TOUR))}
+
+      {link("feedback", "/feedback" as Route, "var(--bcc-text-secondary)", (
+        <>
+          <span style={ICON_SLOT}><MessageSquareHeart size={16} strokeWidth={1.8} aria-hidden /></span>
+          {FEEDBACK_COPY.open}
+        </>
+      ))}
 
       {canModerate && (
         <div role="group" aria-labelledby={ADMIN_GROUP_LABEL_ID}>

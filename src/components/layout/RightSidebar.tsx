@@ -25,6 +25,7 @@ import { Suspense, use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
+import { FeedbackWidget } from "@/components/feedback/FeedbackWidget";
 import { Avatar } from "@/components/identity/Avatar";
 import { AvatarHovercard } from "@/components/identity/AvatarHovercard";
 import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
@@ -49,6 +50,8 @@ export function RightSidebar({ trendingSeed, newestSeed }: RightRailSeeds = {}) 
           <NewestMembersWidget seed={newestSeed} />
         </Suspense>
       </SeedFailOpen>
+
+      <FeedbackWidget />
 
       {/* ── Trending hashtags ── */}
       <SeedFailOpen fallback={<TrendingWidget seed={undefined} />}>

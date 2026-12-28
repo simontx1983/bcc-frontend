@@ -10,6 +10,7 @@ import { useSession } from "next-auth/react";
 import { requestTour, SHOW_ME_AROUND_HREF, SHOW_ME_AROUND_TOUR } from "@/lib/tour/replay";
 import { Fragment, useState, useEffect, useRef, type RefObject } from "react";
 
+import { FeedbackMenuBox } from "@/components/feedback/FeedbackMenuBox";
 import { Avatar } from "@/components/identity/Avatar";
 import { CopyrightMark } from "@/components/layout/CopyrightMark";
 import {
@@ -313,6 +314,8 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
               </Fragment>
             ))}
           </nav>
+
+          <FeedbackMenuBox signedIn={signedIn} onClick={onClose} />
 
           {/* You — the avatar menu's items, for phones. Signed in only. */}
           {handle !== null && (
