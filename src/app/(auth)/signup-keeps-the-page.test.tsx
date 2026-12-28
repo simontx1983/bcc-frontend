@@ -209,7 +209,7 @@ describe("onboarding ends where the visitor came from", () => {
   );
 
   it.each([
-    ["the sign-in page came from there", () => {}, FROM_HALL],
+    ["the sign-in page came from there", () => Promise.resolve(), FROM_HALL],
     ["the sign-up before it did", async () => { await openSignup(FROM_HALL); await signUpByEmail(); }, ""],
   ])("after a sign-in that asks to confirm the email first, when %s", async (_name, before, query) => {
     await before();
